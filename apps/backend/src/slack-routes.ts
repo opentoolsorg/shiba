@@ -231,7 +231,7 @@ export async function handleSlackCommand(
   // second run. Slack always sends trigger_id. If the durable check cannot
   // prove this invocation is new, fail closed and let the human retry.
   const triggerId = params.get("trigger_id") ?? "";
-  if (!/^\d+(?:\.\d+)?$/.test(triggerId)) {
+  if (!/^[A-Za-z0-9._-]{8,200}$/.test(triggerId)) {
     return Response.json({ response_type: "ephemeral", text: "Malformed Slack command invocation." });
   }
   let already = false;
