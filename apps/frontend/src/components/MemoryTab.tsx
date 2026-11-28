@@ -58,6 +58,14 @@ export function filterFactsByAgent(facts: MemoryFact[], agent: string): MemoryFa
   return facts.filter((f) => f.agent === agent);
 }
 
+export function filterFactsByText(facts: MemoryFact[], text: string): MemoryFact[] {
+  const needle = text.trim().toLowerCase();
+  if (needle === "") return facts;
+  return facts.filter((fact) =>
+    [fact.fact, fact.source].some((value) => value.toLowerCase().includes(needle)),
+  );
+}
+
 function memoryDateLabel(timestamp: number): string {
   const date = new Date(timestamp);
   const today = new Date();
@@ -131,6 +139,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
 
   const [sourceFilter, setSourceFilter] = useState("all");
   const [agentFilter, setAgentFilter] = useState("all");
+  const [factTextFilter, setFactTextFilter] = useState("");
 
   const listRequestRef = useRef(0);
   const noticeTimerRef = useRef<number | null>(null);
@@ -292,8 +301,17 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
     return Array.from(agents).sort();
   }, [facts, sessions]);
 
+  const availableSources = useMemo(() => {
+    const present = new Set(facts.map((fact) => fact.source.toLowerCase()));
+    const preferred = ["run", "email"].filter((source) => present.has(source));
+    const rest = Array.from(present)
+      .filter((source) => source !== "run" && source !== "email")
+      .sort();
+    return [...preferred, ...rest];
+  }, [facts]);
+
   const visibleFacts = useMemo(() => {
-    let list = facts;
+    let list = filterFactsByText(facts, factTextFilter);
     if (sourceFilter !== "all") {
       list = filterFactsBySource(list, sourceFilter);
     }
@@ -301,7 +319,16 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
       list = filterFactsByAgent(list, agentFilter);
     }
     return list;
-  }, [facts, sourceFilter, agentFilter]);
+  }, [facts, factTextFilter, sourceFilter, agentFilter]);
+
+  const factFiltersActive =
+    factTextFilter.trim() !== "" || sourceFilter !== "all" || agentFilter !== "all";
+
+  const clearFactFilters = useCallback(() => {
+    setFactTextFilter("");
+    setSourceFilter("all");
+    setAgentFilter("all");
+  }, []);
 
   const visibleSessions = useMemo(() => {
     if (agentFilter === "all") return sessions;
@@ -315,6 +342,16 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
       : viewMode === "sources"
         ? "Workspace Sources"
         : "Recorded Sessions";
+  const emptyFactsTitle = factFiltersActive
+    ? "No facts match your filters"
+    : searchActive
+      ? `Nothing recalled for "${lastRecallQuery}"`
+      : "No memories yet";
+  const emptyFactsDescription = factFiltersActive
+    ? "No banked facts match the current text, source, or agent filters. Clear the local filters to inspect everything currently visible."
+    : searchActive
+      ? "Try a different recall query or check your source filters. Saved sources and recorded sessions remain inspectable even when recall finds no match."
+      : "Save a fact manually above, or let facts extracted during agent runs and sessions appear here.";
 
   return (
     <div className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${className}`.trim()}>
@@ -445,10 +482,11 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                 {viewMode === "facts" ? (
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="uppercase tracking-wider text-[10px] font-mono">Source:</span>
-                    {(["all", "run", "email"] as const).map((src) => (
+                    {["all", ...availableSources].map((src) => (
                       <button
                         key={src}
                         type="button"
+                        aria-pressed={sourceFilter === src}
                         onClick={() => setSourceFilter(src)}
                         className={`px-2 py-0.5 rounded-md border text-xs font-mono transition-colors  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
                           sourceFilter === src
@@ -553,9 +591,37 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
               <h4 className="text-xs font-semibold uppercase font-mono tracking-wider text-[#71717a] dark:text-zinc-400">
                 {searchActive ? "Recall results" : "Banked Facts"}
               </h4>
-              <span className="text-xs font-mono text-[#71717a] dark:text-zinc-400">
+              <span
+                aria-live="polite"
+                className="text-xs font-mono text-[#71717a] dark:text-zinc-400"
+              >
                 {visibleFacts.length} {visibleFacts.length === 1 ? "fact" : "facts"}
               </span>
+            </div>
+
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#71717a] dark:text-zinc-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Filter visible facts"
+                value={factTextFilter}
+                onChange={(event) => setFactTextFilter(event.target.value)}
+                placeholder="Filter by text or source…"
+                className={`${FIELD} pl-8 pr-8`}
+              />
+              {factTextFilter !== "" ? (
+                <button
+                  type="button"
+                  onClick={() => setFactTextFilter("")}
+                  aria-label="Clear fact filter"
+                  className="absolute inset-y-0 right-0 flex w-8 items-center justify-center text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
             </div>
 
             <form
@@ -588,26 +654,28 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             {loading ? (
               <MemoriesLoadingState />
             ) : visibleFacts.length === 0 ? (
-              <EmptyState
-                icon={Brain}
-                title={
-                  searchActive ? `Nothing recalled for "${lastRecallQuery}"` : "No memories yet"
-                }
-                description={
-                  searchActive
-                    ? "Try a different recall query or check your source filters. Saved sources and recorded sessions remain inspectable even when recall finds no match."
-                    : "Save a fact manually above, or let facts extracted during agent runs and sessions appear here."
-                }
-                action={
-                  <button
-                    type="button"
-                    onClick={() => handleSelectView("sources")}
-                    className={BUTTON}
-                  >
-                    Manage private sources
-                  </button>
-                }
-              />
+              <div role="status" aria-live="polite">
+                <EmptyState
+                  icon={Brain}
+                  title={emptyFactsTitle}
+                  description={emptyFactsDescription}
+                  action={
+                    factFiltersActive ? (
+                      <button type="button" onClick={clearFactFilters} className={BUTTON}>
+                        Clear filters
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectView("sources")}
+                        className={BUTTON}
+                      >
+                        Manage private sources
+                      </button>
+                    )
+                  }
+                />
+              </div>
             ) : (
               <ol className="flex flex-col gap-2.5">
                 {visibleFacts.map((fact, index) => {

@@ -258,6 +258,56 @@ describe("MemoryTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "EMAIL" }));
     expect(screen.queryByText(/User prefers pnpm/)).toBeNull();
     expect(screen.getByText(/Primary production mailbox/)).toBeDefined();
+    expect(screen.getByRole("button", { name: "EMAIL" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+
+  it("filters visible facts client-side by text or source and exposes an accessible clear", () => {
+    render(<MemoryTab initialFacts={mockFacts} initialSessions={mockSessions} />);
+
+    const filter = screen.getByLabelText("Filter visible facts");
+    fireEvent.change(filter, { target: { value: "typescript" } });
+    expect(screen.getByText(/User prefers pnpm/)).toBeDefined();
+    expect(screen.queryByText(/Primary production mailbox/)).toBeNull();
+
+    fireEvent.change(filter, { target: { value: "email" } });
+    expect(screen.queryByText(/User prefers pnpm/)).toBeNull();
+    expect(screen.getByText(/Primary production mailbox/)).toBeDefined();
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear fact filter" }));
+    expect(screen.getByText(/User prefers pnpm/)).toBeDefined();
+    expect(screen.getByText(/Primary production mailbox/)).toBeDefined();
+  });
+
+  it("shows an accessible filtered empty state that can clear local filters", () => {
+    render(<MemoryTab initialFacts={mockFacts} initialSessions={mockSessions} />);
+
+    fireEvent.change(screen.getByLabelText("Filter visible facts"), {
+      target: { value: "not-a-memory" },
+    });
+    expect(screen.getByRole("status").textContent).toContain("No facts match your filters");
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByText(/User prefers pnpm/)).toBeDefined();
+    expect(screen.getByText(/Primary production mailbox/)).toBeDefined();
+  });
+
+  it("offers source chips for manual facts in addition to run and email facts", () => {
+    const manualFact: MemoryFact = {
+      id: "f_manual",
+      fact: "Remember to use Hugeicons in the dashboard.",
+      source: "manual",
+      agent: "architect",
+      created_at: Date.now(),
+    };
+    render(<MemoryTab initialFacts={[...mockFacts, manualFact]} initialSessions={mockSessions} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "MANUAL" }));
+    expect(screen.getByText(/Remember to use Hugeicons/)).toBeDefined();
+    expect(screen.queryByText(/User prefers pnpm/)).toBeNull();
+    expect(screen.queryByText(/Primary production mailbox/)).toBeNull();
   });
 
   it("shows empty state when facts list is empty", async () => {
