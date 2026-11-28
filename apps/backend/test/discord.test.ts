@@ -58,8 +58,23 @@ async function signedRequest(
   });
 }
 
+function automationsFixture() {
+  const seen = new Set<string>();
+  return {
+    idFromName: () => "automations",
+    get: () => ({
+      fetch: async (input: Request | string) => {
+        const body = (await new Request(input).json()) as { key?: string };
+        if (typeof body.key === "string" && seen.has(body.key)) return Response.json({ seen: true });
+        if (typeof body.key === "string") seen.add(body.key);
+        return Response.json({ seen: false });
+      },
+    }),
+  };
+}
+
 function env(overrides: Record<string, unknown> = {}) {
-  return { DISCORD_PUBLIC_KEY: "00".repeat(32), ...overrides } as never;
+  return { DISCORD_PUBLIC_KEY: "00".repeat(32), Automations: automationsFixture(), ...overrides } as never;
 }
 
 function pingBody() {
@@ -68,6 +83,7 @@ function pingBody() {
 
 function commandBody(overrides: Record<string, unknown> = {}) {
   return JSON.stringify({
+    id: "900000000000000001",
     type: 2,
     application_id: APP_ID,
     token: "tok-abc",
@@ -86,6 +102,7 @@ function commandBody(overrides: Record<string, unknown> = {}) {
 
 function componentBody(customId: string, userId = "42") {
   return JSON.stringify({
+    id: "900000000000000002",
     type: 3,
     application_id: APP_ID,
     token: "tok-abc",
@@ -422,6 +439,26 @@ describe("handleDiscordInteractions /shiba command", () => {
   });
 });
 
+describe("Discord dedupe hardening", () => {
+  it("fails closed without queueing when interaction dedupe is unavailable", async () => {
+    const { keyPair } = await makeKeys();
+    const brokenAutomations = {
+      idFromName: () => "automations",
+      get: () => ({ fetch: async () => Response.json({ error: "down" }, { status: 500 }) }),
+    };
+    const { deps, resolveOrchestrator } = makeDeps();
+    const request = await signedRequest(keyPair, commandBody());
+    const response = await handleDiscordInteractions(
+      request,
+      env({ DISCORD_PUBLIC_KEY: toHex(new Uint8Array(await crypto.subtle.exportKey("raw", keyPair.publicKey))), Automations: brokenAutomations }),
+      undefined,
+      deps,
+    );
+    expect(JSON.stringify(await responseJson(response))).toContain("could not confirm");
+    expect(resolveOrchestrator).not.toHaveBeenCalled();
+  });
+});
+
 describe("postDiscordPublicationApproval", () => {
   it("posts the publication pointer with approve and reject buttons to the source channel", async () => {
     const posts: unknown[] = [];
@@ -554,6 +591,7 @@ describe("handleDiscordInteractions approval buttons", () => {
     const { keyPair, publicKeyHex } = await makeKeys();
     const { deps } = makeDeps();
     const body = JSON.stringify({
+      id: "900000000000000005",
       type: 5,
       application_id: APP_ID,
       token: "tok-abc",

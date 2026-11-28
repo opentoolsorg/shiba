@@ -58,7 +58,7 @@ const testKv = {
 
 export function productionEnvStubs(): Pick<
   Env,
-  "ModelConfig" | "Mailbox" | "MEMORY_ENABLED" | "AI_GATEWAY_TOKEN" | "AGENT_TOKENS" | "MODEL_CREDENTIAL_KEY" | "INTERNAL_SIGNING_KEY" | "DASHBOARD_APPROVERS"
+  "ModelConfig" | "Mailbox" | "Automations" | "MEMORY_ENABLED" | "AI_GATEWAY_TOKEN" | "AGENT_TOKENS" | "MODEL_CREDENTIAL_KEY" | "INTERNAL_SIGNING_KEY" | "DASHBOARD_APPROVERS"
 > {
   return {
     AI_GATEWAY_TOKEN: "test-gateway-token",
@@ -80,6 +80,22 @@ export function productionEnvStubs(): Pick<
           fetch: async () => Response.json({ mailboxes: [] }),
         }) as unknown as DurableObjectStub,
     } as unknown as Env["Mailbox"],
+    Automations: {
+      idFromName: () => ({}) as DurableObjectId,
+      get: () => {
+        const seen = new Set<string>();
+        return {
+          fetch: async (input: Request | string) => {
+            const request = new Request(input);
+            if (new URL(request.url).pathname !== "/internal/dedupe") return Response.json({ ok: true });
+            const body = (await request.json()) as { key?: string };
+            if (typeof body.key === "string" && seen.has(body.key)) return Response.json({ seen: true });
+            if (typeof body.key === "string") seen.add(body.key);
+            return Response.json({ seen: false });
+          },
+        } as unknown as DurableObjectStub;
+      },
+    } as unknown as Env["Automations"],
     MEMORY_ENABLED: "0",
   };
 }

@@ -42,7 +42,7 @@ import { redactSecrets } from "./security.js";
 import { isApprover, parseApproverAllowlist, type ExecutionContextLike } from "./slack-approval.js";
 import { log } from "./obs/log.js";
 
-export { decisionButtons, DISCORD_REPLAY_WINDOW_SECONDS, postDiscordPublicationApproval, verifyDiscordRequest } from "./channels/discord/index.js";
+export { DISCORD_REPLAY_WINDOW_SECONDS, postDiscordPublicationApproval, verifyDiscordRequest } from "./channels/discord/index.js";
 
 export const DISCORD_INTERACTIONS_PATH = "/api/discord/interactions";
 export const DISCORD_COMMAND = DISCORD_COMMAND_NAME;
@@ -205,14 +205,20 @@ export async function handleDiscordInteractions(
   const inbound = discordTransport.parse(rawBody);
   // Discord retries interactions inside the signature window; dedupe on the
   // server-assigned interaction id so a replayed signed payload cannot queue
-  // a second run. Dedupe failures fail open (a duplicate is recoverable, a
-  // dropped command is not) — the signature still gates unauthenticated calls.
+  // a second run. Discord always sends a snowflake id. If the durable check
+  // cannot prove this interaction is new, fail closed and let the human retry.
   const interactionId = interaction.id ?? "";
-  if (interactionId !== "") {
-    const already = await seenDelivery(env, `discord-interaction:${interactionId}`).catch(() => false);
-    if (already) {
-      return ephemeral("Already processed.");
-    }
+  if (!/^\d{6,24}$/.test(interactionId)) {
+    return ephemeral("Malformed interaction.");
+  }
+  let already = false;
+  try {
+    already = await seenDelivery(env, `discord-interaction:${interactionId}`);
+  } catch {
+    return ephemeral("Shiba could not confirm whether this interaction was already processed. Try again.");
+  }
+  if (already) {
+    return ephemeral("Already processed.");
   }
   const applicationId = interaction.application_id ?? "";
   const token = interaction.token ?? "";
