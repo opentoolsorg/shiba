@@ -200,6 +200,40 @@ describe("FilesView", () => {
     await screen.findByText("notes.md", { selector: "span" });
   });
 
+  it("keeps archived cards restore-only and non-openable", async () => {
+    const record = { id: "file-1", name: "notes.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: "folder-1", ingestion: { state: "done" }, archivedAt: 2 };
+    let restored = false;
+    const api = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [{ id: "folder-1", name: "Documents" }] });
+      if (url.pathname === "/api/files/file-1/restore" && init?.method === "POST") {
+        restored = true;
+        return Response.json({ file: { ...record, archivedAt: null } });
+      }
+      if (url.pathname === "/api/files") {
+        if (url.searchParams.get("archived") === "1") return Response.json({ files: restored ? [] : [record] });
+        return Response.json({ files: [] });
+      }
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    await screen.findByText("No files yet");
+    fireEvent.click(screen.getByRole("button", { name: "Cards layout" }));
+    fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
+    await screen.findByText("notes.md", { selector: "span" });
+
+    expect((screen.getByRole("button", { name: "Archived notes.md" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Open notes.md" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Move notes.md" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete notes.md" })).toBeNull();
+    expect(screen.getByText("Documents", { selector: "p" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore notes.md" }));
+    await waitFor(() => expect(api.mock.calls.some(([url, init]) => String(url).includes("/api/files/file-1/restore") && init?.method === "POST")).toBe(true));
+    await screen.findByText("No archived files");
+  });
+
   it("selects and deletes files in bulk", async () => {
     const record = { id: "file-1", name: "notes.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
     let archived = false;
