@@ -5,7 +5,7 @@ import { CHANNEL_CAPABILITY_MATRIX, ChannelMatrix, type ChannelSurfaceId } from 
 
 afterEach(cleanup);
 
-const SURFACES: ChannelSurfaceId[] = ["slack", "discord", "teams", "telegram", "gmail", "ios"];
+const SURFACES: ChannelSurfaceId[] = ["slack", "discord", "teams", "telegram", "email", "ios"];
 
 describe("ChannelMatrix", () => {
   it("renders every surface row with a setup link and no fake live claims by default", () => {
@@ -27,17 +27,37 @@ describe("ChannelMatrix", () => {
     const slack = screen.getByTestId("channel-matrix-row-slack");
     expect(within(slack).getByText("Not verified here")).toBeTruthy();
     expect(within(slack).getByText("Implemented")).toBeTruthy();
+    expect(within(slack).getByText(/real Slack app/i)).toBeTruthy();
   });
 
-  it("shows Live only for surfaces with a real connected read", () => {
-    render(<ChannelMatrix live={{ slack: "connected", discord: "disconnected", gmail: "checking" }} />);
-    expect(within(screen.getByTestId("channel-matrix-row-slack")).getByText("Live")).toBeTruthy();
+  it("distinguishes local configuration, real connection reads, and checking state", () => {
+    render(<ChannelMatrix connections={{ slack: "configured", discord: "disconnected", email: "checking" }} />);
+    expect(within(screen.getByTestId("channel-matrix-row-slack")).getByText("Configured locally")).toBeTruthy();
     expect(within(screen.getByTestId("channel-matrix-row-discord")).getByText("Not connected")).toBeTruthy();
-    expect(within(screen.getByTestId("channel-matrix-row-gmail")).getByText("Checking…")).toBeTruthy();
+    expect(within(screen.getByTestId("channel-matrix-row-email")).getByText("Checking…")).toBeTruthy();
     expect(within(screen.getByTestId("channel-matrix-row-teams")).getByText("Not verified here")).toBeTruthy();
   });
 
-  it("states the real backend limitations for Teams, Telegram, Gmail, and iOS", () => {
+  it("labels configured local setup without claiming live delivery", () => {
+    render(<ChannelMatrix connections={{ slack: "configured", email: "partiallyConfigured" }} />);
+    const slack = screen.getByTestId("channel-matrix-row-slack");
+    expect(within(slack).getByText("Configured locally")).toBeTruthy();
+    expect(within(slack).getByText(/live delivery is not verified/i)).toBeTruthy();
+    expect(within(slack).queryByText("Live")).toBeNull();
+
+    const email = screen.getByTestId("channel-matrix-row-email");
+    expect(within(email).getByText("Partially configured")).toBeTruthy();
+    expect(within(email).queryByText("Live")).toBeNull();
+  });
+
+  it("states that email requires Cloudflare Email Routing before the lane is live", () => {
+    render(<ChannelMatrix connections={{ email: "configured" }} />);
+    const email = screen.getByTestId("channel-matrix-row-email");
+    expect(within(email).getByText(/Cloudflare Email Routing must deliver a registered address/i)).toBeTruthy();
+    expect(screen.getByText(/does not prove Slack access or email delivery/i)).toBeTruthy();
+  });
+
+  it("states the real backend limitations for Teams, Telegram, email, and iOS", () => {
     render(<ChannelMatrix />);
     const teams = screen.getByTestId("channel-matrix-row-teams");
     expect(within(teams).getAllByText("No").length).toBeGreaterThanOrEqual(2);
@@ -48,9 +68,9 @@ describe("ChannelMatrix", () => {
     expect(within(telegram).getByText(/originating Telegram chat or topic/i)).toBeTruthy();
     expect(within(telegram).getByText(/Bot API has no message history/i)).toBeTruthy();
 
-    const gmail = screen.getByTestId("channel-matrix-row-gmail");
-    expect(within(gmail).getByText("Partially implemented")).toBeTruthy();
-    expect(within(gmail).getByText(/never decided over email/i)).toBeTruthy();
+    const email = screen.getByTestId("channel-matrix-row-email");
+    expect(within(email).getByText("Partially implemented")).toBeTruthy();
+    expect(within(email).getByText(/never decided over email/i)).toBeTruthy();
 
     const ios = screen.getByTestId("channel-matrix-row-ios");
     expect(within(ios).getByText("Queue only")).toBeTruthy();

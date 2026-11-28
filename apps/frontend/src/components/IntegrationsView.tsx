@@ -162,6 +162,15 @@ interface IntegrationsViewProps {
 const UNREAD_PRIVATE_BINDINGS: IntegrationBindingInputs = { setupLoading: true, mailboxCount: undefined, mailboxLoading: true,
   gmailConnected: null, gmailLoading: true, externalMcpServerCount: undefined, externalMcpCatalogConnections: undefined, externalMcpLoading: true };
 
+function localChannelConnectionState(
+  local: "configured" | "partial" | "missing" | "unknown",
+): ChannelConnectionState {
+  if (local === "configured") return "configured";
+  if (local === "partial") return "partiallyConfigured";
+  if (local === "missing") return "notConfigured";
+  return "unknown";
+}
+
 export function IntegrationsView(props: IntegrationsViewProps): JSX.Element {
   if (!props.workspaceId && props.allowPersonalScope === false) return <section aria-label="Workspace app setup unavailable" className="p-4 text-[var(--ink)]"><h2 className="text-xl">Select a workspace for app setup</h2><p className="mt-2 text-sm">Personal integration setup is unavailable for this session. Choose an active team workspace to view explicitly shared accounts.</p>{props.onChooseWorkspace && <button type="button" className="mt-4 min-h-11 border border-[var(--line)] px-3 text-xs" onClick={props.onChooseWorkspace}>Choose a workspace</button>}</section>;
   if (props.workspaceId) return <WorkspaceIntegrationSettings key={`${props.actorId}:${props.workspaceId}:${props.workspaceRole}`} {...props} workspaceId={props.workspaceId} />;
@@ -626,9 +635,15 @@ function PersonalIntegrationsView({
     return items;
   }, [status, mailboxes.state, providers, savedSkills, toolDirectory, libraryCatalog, spacesCatalog]);
 
-  // Only surfaces with a real deployment read may report a connection state;
-  // everything else stays "Not verified here" rather than claiming live status.
-  const channelLive = useMemo<Partial<Record<ChannelSurfaceId, ChannelConnectionState>>>(() => ({
+  // Slack and email expose deployment-local setup facts only. Discord has a
+  // real installation read; everything else stays "Not verified here" rather
+  // than claiming live delivery.
+  const channelConnections = useMemo<Partial<Record<ChannelSurfaceId, ChannelConnectionState>>>(() => ({
+    slack: loading
+      ? "checking"
+      : status?.channels?.slack
+        ? localChannelConnectionState(status.channels.slack.localConfiguration)
+        : "unknown",
     discord: discord.loading
       ? "checking"
       : !discord.status
@@ -636,8 +651,12 @@ function PersonalIntegrationsView({
         : discord.status.installations.some((installation) => installation.state === "active")
           ? "connected"
           : "disconnected",
-    gmail: gmailLoading ? "checking" : gmailConnected === null ? "unknown" : gmailConnected ? "connected" : "disconnected",
-  }), [discord.loading, discord.status, gmailLoading, gmailConnected]);
+    email: loading
+      ? "checking"
+      : status?.channels?.email
+        ? localChannelConnectionState(status.channels.email.localConfiguration)
+        : "unknown",
+  }), [loading, status?.channels, discord.loading, discord.status]);
 
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
   const sectionCrumb = activeTab === "skills" ? "Skills" : activeTab === "mcp" ? "MCP Servers" : activeTab === "logins" ? "Saved logins" : "Connectors";
@@ -847,6 +866,9 @@ function PersonalIntegrationsView({
               }
             >
               <p>Approve runs and talk to your agents from Slack.</p>
+              <p className="mt-0.5 text-[11px]">
+                Requires credentials from a real Slack app. Present credential values do not prove live Slack access or delivery.
+              </p>
               {status && !(status.slack.signingSecret && status.slack.botToken) ? (
                 <p className="mt-0.5 text-[11px]">
                   {status.slack.signingSecret || status.slack.botToken
@@ -894,7 +916,7 @@ function PersonalIntegrationsView({
                     label={mailboxes.state.kind === "error" ? "Status error" : mailboxes.state.kind === "loading" ? "Checking…" : "Not set up"}
                   />
                 ) : mailboxList.length > 0 ? (
-                  <ToneChip tone="ok" label={`${mailboxList.length} connected`} />
+                  <ToneChip tone="pending" label={`${mailboxList.length} registered locally`} />
                 ) : (
                   <ToneChip tone="neutral" label="Not set up" />
                 )
@@ -906,6 +928,9 @@ function PersonalIntegrationsView({
               }
             >
               <p>Inbound mail triage and drafts; outbound sends wait for your approval.</p>
+              <p className="mt-0.5 text-[11px]">
+                A registered mailbox is local configuration only. Cloudflare Email Routing must deliver it to this Worker, and live delivery is not verified here.
+              </p>
               {mailboxList && mailboxList.length > 0 ? (
                 <p className="mt-0.5 font-mono text-[11px]">
                   {mailboxList
@@ -936,7 +961,7 @@ function PersonalIntegrationsView({
                   <button type="button" onClick={() => onNavigate?.("employee-tools")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)]">Review employee permissions</button>
                 </div>
               </section>
-              <ChannelMatrix live={channelLive} />
+              <ChannelMatrix connections={channelConnections} />
               <WorkspaceConnectorsPanel bindingInputs={bindingInputs} actorId={actorId} onManagePermissions={() => onNavigate?.("employee-tools")} onChooseWorkspace={onChooseWorkspace} onChanged={() => setCatalogRefresh((value) => value + 1)} />
             </div>
           </div>

@@ -43,6 +43,132 @@ describe("readSetupStatus mailbox signals", () => {
   });
 });
 
+
+describe("readSetupStatus channel setup truthfulness", () => {
+  const mailboxNamespace = (addresses: string[]) => ({
+    idFromName: (name: string) => name,
+    get: () => ({
+      fetch: async () => Response.json({ mailboxes: addresses.map((address) => ({ address })) }),
+    }),
+  }) as unknown as Env["Mailbox"];
+
+  it("reports Slack app credential presence as local setup, never live verification", async () => {
+    const signingSecret = "private-slack-signing-secret";
+    const botToken = "xoxb-private-slack-token";
+    const status = await readSetupStatus(setupStatusEnv({
+      SLACK_SIGNING_SECRET: signingSecret,
+      SLACK_BOT_TOKEN: botToken,
+      SLACK_APPROVERS: "U123,U456",
+    }), false);
+
+    expect(status.channels.slack).toEqual({
+      localConfiguration: "configured",
+      liveConnection: "unverified",
+      credentialValuesPresent: true,
+      approversConfigured: true,
+      missingPieces: [],
+      requirements: ["slack-app-credentials"],
+    });
+    expect(JSON.stringify(status)).not.toContain(signingSecret);
+    expect(JSON.stringify(status)).not.toContain(botToken);
+  });
+
+  it("names missing Slack app and approver pieces without treating placeholders as connected", async () => {
+    const status = await readSetupStatus(setupStatusEnv({ SLACK_BOT_TOKEN: "not-empty" }), false);
+
+    expect(status.channels.slack).toMatchObject({
+      localConfiguration: "partial",
+      liveConnection: "unverified",
+      credentialValuesPresent: false,
+      approversConfigured: false,
+      missingPieces: ["SLACK_SIGNING_SECRET", "SLACK_APPROVERS"],
+    });
+  });
+
+  it("reports email as locally configured only when registry, intake, and outbound pieces exist", async () => {
+    const status = await readSetupStatus(setupStatusEnv({
+      Mailbox: mailboxNamespace(["dev@example.test"]),
+      EMAIL_TASK_SENDERS: "owner@example.test",
+      EMAIL_TASK_EMPLOYEES: JSON.stringify({ "dev@example.test": "engineering" }),
+      SEND_EMAIL: {} as never,
+    }), false);
+
+    expect(status.channels.email).toEqual({
+      localConfiguration: "configured",
+      liveDelivery: "unverified",
+      registeredMailboxes: 1,
+      registeredTaskMailbox: true,
+      intakeConfigured: true,
+      outboundConfigured: true,
+      missingPieces: [],
+      requirements: ["registered-mailbox", "cloudflare-email-routing"],
+    });
+    expect(JSON.stringify(status)).not.toContain("dev@example.test");
+    expect(JSON.stringify(status)).not.toContain("owner@example.test");
+  });
+
+  it("keeps Cloudflare Email Routing external and unverified even for complete local email setup", async () => {
+    const status = await readSetupStatus(setupStatusEnv({
+      Mailbox: mailboxNamespace(["dev@example.test"]),
+      EMAIL_TASK_SENDERS: "owner@example.test",
+      EMAIL_TASK_EMPLOYEES: JSON.stringify({ "dev@example.test": "engineering" }),
+      SEND_EMAIL: {} as never,
+    }), false);
+
+    expect(status.channels.email.liveDelivery).toBe("unverified");
+    expect(status.channels.email.requirements).toContain("cloudflare-email-routing");
+    expect(JSON.stringify(status.channels.email)).not.toMatch(/"liveDelivery":"connected"/);
+  });
+
+  it("does not call email locally configured when intake maps an unregistered mailbox", async () => {
+    const status = await readSetupStatus(setupStatusEnv({
+      Mailbox: mailboxNamespace(["other@example.test"]),
+      EMAIL_TASK_SENDERS: "owner@example.test",
+      EMAIL_TASK_EMPLOYEES: JSON.stringify({ "dev@example.test": "engineering" }),
+      SEND_EMAIL: {} as never,
+    }), false);
+
+    expect(status.channels.email).toMatchObject({
+      localConfiguration: "partial",
+      registeredMailboxes: 1,
+      registeredTaskMailbox: false,
+      missingPieces: ["REGISTERED_TASK_MAILBOX"],
+    });
+  });
+
+  it("does not treat malformed or absent email intake configuration as configured", async () => {
+    const status = await readSetupStatus(setupStatusEnv({
+      Mailbox: mailboxNamespace([]),
+      EMAIL_TASK_SENDERS: "owner@example.test",
+      EMAIL_TASK_EMPLOYEES: "not-json",
+      SEND_EMAIL: {} as never,
+    }), false);
+
+    expect(status.channels.email).toMatchObject({
+      localConfiguration: "partial",
+      registeredMailboxes: 0,
+      intakeConfigured: false,
+      outboundConfigured: true,
+      missingPieces: ["EMAIL_TASK_EMPLOYEES", "REGISTERED_MAILBOX"],
+    });
+  });
+
+  it("reports unknown rather than zero when the mailbox registry cannot be read", async () => {
+    const status = await readSetupStatus(setupStatusEnv({
+      EMAIL_TASK_SENDERS: "owner@example.test",
+      EMAIL_TASK_EMPLOYEES: JSON.stringify({ "dev@example.test": "engineering" }),
+      SEND_EMAIL: {} as never,
+    }), false);
+
+    expect(status.channels.email).toMatchObject({
+      localConfiguration: "unknown",
+      registeredMailboxes: null,
+      liveDelivery: "unverified",
+    });
+    expect(status.channels.email.missingPieces).not.toContain("REGISTERED_MAILBOX");
+  });
+});
+
 describe("GET /api/setup/status subscription diagnostics", () => {
   it("offers the provider fix on a fresh workspace without a gateway", async () => {
     const response = await handleMeta(new Request("https://app.test/api/setup/status", {

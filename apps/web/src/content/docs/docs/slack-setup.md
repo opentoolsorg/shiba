@@ -49,6 +49,8 @@ Set these values through your deployment's configuration source:
 
 Keep secrets in your deployment's secret configuration, not in URLs or channel messages. If you use Alchemy, maintain its environment source rather than relying on secrets written separately through Wrangler. See [Configuration](/docs/configuration/).
 
+`/api/setup/status` and the Integrations matrix report only whether these local values are present. They do not validate them with Slack. The lane requires credentials from a real installed Slack app; placeholder text, an old token for another app, or a signing secret alone is not a live connection. Use the test below to verify live behavior.
+
 ## Check the connection
 
 For the operator-provisioned bot, invite it to a test channel and mention it with a small task. Verify that an approval card appears in the same thread, an unlisted user cannot approve it, and rejecting it starts no work. Then approve a fresh request and look for the result in its originating thread. Use a repository URL for repository work, or `workspace:slack-check` for a repo-free test.
