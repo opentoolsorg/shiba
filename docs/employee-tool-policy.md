@@ -23,6 +23,12 @@ Each native action has an Ask / Auto / Off level per employee, stored in `employ
 
 `GET /policy` returns `levels` with each action's allowed levels, its default, and `suggestStanding` once two one-time approvals were decided in 14 days. A decision with `alwaysApprove: true` approves the call and sets the tool to Auto when Auto is allowed and the decider can manage the employee. `GET /api/employee-tools/approvals?view=history` lists decisions visible to the same audience as the original request, with `levelAtDecision` and `levelAtExecution`.
 
+## Paused runs waiting on an app account
+
+An app call refused because the account is missing, replaced or no longer ready pauses the run instead of ending the turn. The Worker stores one `run_connection_pauses` row (migration `0080`) keyed by run, action and argument hash, and adds one `connect_app` block so the dashboard chat shows a Connect card. The row freezes only the request: run, owner, workspace, employee version, capability, action, resource and exact arguments. It is never a permission.
+
+Resuming answers that card. The Worker re-resolves the employee context from current stores and re-enters the normal dispatch, so the current employee version, grants, connection generation and Ask level apply again. A write becomes a fresh exact-payload approval for the current connection; a completed write returns its recorded receipt and never dispatches twice. While the account is still missing the answer is refused with `app_connection_missing`, the card stays pending and nothing is executed. Chat-channel runs keep their existing refusal text and get no card; `connect_app` blocks are not actionable from Slack.
+
 For Ask reads, pass a new `readRequestId` (1–96 letters, digits, underscores or hyphens) to `tool_call` or the employee `/call` endpoint when making a distinct read with identical arguments. Reuse that ID when retrying the same request. The ID separates approval requests; it never supplies consent, and writes reject it.
 
 ## Local verification

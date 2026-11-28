@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { validateUiAnswer, type UiAnswer, type UiBlock } from "@shiba/shared";
+import { ConnectAppCard } from "./ConnectAppCard";
 
 export interface UiBlockCardProps {
   runId: string;
@@ -15,7 +16,7 @@ const inputClass = "rounded border border-[var(--border-1)] bg-[var(--bg)] px-2 
 
 export function UiBlockCard(props: UiBlockCardProps) {
   const candidate = props.block as Partial<UiBlock> | null;
-  if (!candidate || candidate.version !== 1 || !["confirm", "quick_replies", "choice", "form"].includes(candidate.type ?? "")) {
+  if (!candidate || candidate.version !== 1 || !["confirm", "quick_replies", "choice", "form", "connect_app"].includes(candidate.type ?? "")) {
     return <pre className="whitespace-pre-wrap text-sm">{props.fallbackText}</pre>;
   }
   return <KnownUiBlockCard key={`${props.runId}:${candidate.id}`} {...props} block={candidate as UiBlock} />;
@@ -23,11 +24,22 @@ export function UiBlockCard(props: UiBlockCardProps) {
 
 function answerText(block: UiBlock, answer: UiAnswer): string {
   if (block.type === "confirm") return answer.confirmed ? block.confirmLabel : block.cancelLabel;
+  if (block.type === "connect_app") return block.resumeLabel;
   if (block.type === "form") return block.fields.filter((field) => answer.values?.[field.id] !== undefined).map((field) => `${field.label}: ${String(answer.values?.[field.id])}`).join("; ");
   return block.options.filter((option) => answer.optionIds?.includes(option.id)).map((option) => option.label).join(", ");
 }
 
-function KnownUiBlockCard({ runId, block, fallbackText, status = "pending", answer, sessionId }: UiBlockCardProps & { block: UiBlock }) {
+function KnownUiBlockCard(props: UiBlockCardProps & { block: UiBlock }) {
+  // A connect card owns its own connect and resume controls; it never executes an action.
+  if (props.block.type === "connect_app") {
+    return <ConnectAppCard runId={props.runId} sessionId={props.sessionId} blockId={props.block.id} providerKey={props.block.providerKey}
+      prompt={props.block.prompt} actionLabel={props.block.actionLabel} connectLabel={props.block.connectLabel}
+      resumeLabel={props.block.resumeLabel} cancelled={props.status === "cancelled"} />;
+  }
+  return <InteractiveUiBlockCard {...props} block={props.block} />;
+}
+
+function InteractiveUiBlockCard({ runId, block, fallbackText, status = "pending", answer, sessionId }: UiBlockCardProps & { block: Exclude<UiBlock, { type: "connect_app" }> }) {
   const [selected, setSelected] = useState<string[]>(answer?.optionIds ?? []);
   const [values, setValues] = useState<Record<string, string | boolean>>(answer?.values ?? {});
   const [staged, setStaged] = useState<UiAnswer | null>(null);
