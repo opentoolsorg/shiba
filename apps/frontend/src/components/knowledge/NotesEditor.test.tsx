@@ -345,6 +345,25 @@ describe("NotesEditor", () => {
     expect(current.editor!.getText()).not.toContain("/heading");
     expect(screen.queryByRole("listbox", { name: "Insert block" })).toBeNull();
   });
+  it("applies task, alignment, highlight, and underline slash commands", async () => {
+    await openNote();
+
+    await typeTrigger("/task");
+    fireEvent.click(screen.getByRole("option", { name: /Task list/ }));
+    expect(current.editor!.isActive("taskList")).toBe(true);
+
+    await typeTrigger("/align");
+    fireEvent.click(screen.getByRole("option", { name: /Align center/ }));
+    expect(current.editor!.isActive({ textAlign: "center" })).toBe(true);
+
+    await typeTrigger("/highlight");
+    fireEvent.click(screen.getByRole("option", { name: /Highlight/ }));
+    expect(current.editor!.isActive("highlight")).toBe(true);
+
+    await typeTrigger("/underline");
+    fireEvent.click(screen.getByRole("option", { name: /Underline/ }));
+    expect(current.editor!.isActive("underline")).toBe(true);
+  });
   it("shows no matching blocks and dismisses with Escape", async () => {
     await openNote(); await typeTrigger("/xyz");
     expect(screen.getByText("No matching blocks")).toBeTruthy();
