@@ -20,6 +20,22 @@ async function readJson<T>(response: Response, fallback: string): Promise<T> {
   return body;
 }
 
+function readProjectQuery(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("project");
+}
+
+function writeProjectQuery(projectId: string | null, mode: "push" | "replace" = "push") {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (projectId) url.searchParams.set("project", projectId);
+  else url.searchParams.delete("project");
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (next === current) return;
+  window.history[mode === "push" ? "pushState" : "replaceState"](null, "", next);
+}
+
 export function ProjectsView({
   onNavigate,
   workspaceId,
@@ -32,7 +48,7 @@ export function ProjectsView({
   actorId?: string;
 } = {}): JSX.Element {
   const [projects, setProjects] = useState<KnowledgeProject[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => readProjectQuery());
   const [detail, setDetail] = useState<KnowledgeProjectDetail | null>(null);
   const [availableFiles, setAvailableFiles] = useState<KnowledgeFile[]>([]);
   const [availableNotes, setAvailableNotes] = useState<KnowledgeNote[]>([]);
@@ -59,10 +75,20 @@ export function ProjectsView({
       "Projects unavailable.",
     );
     if (!Array.isArray(body.projects)) throw new Error("Projects unavailable.");
-    const firstProjectId = body.projects[0]?.id ?? null;
-    setProjects(body.projects);
+    const loadedProjects = body.projects;
+    const firstProjectId = loadedProjects[0]?.id ?? null;
+    const requestedProjectId = readProjectQuery();
+    const requestedProjectExists = Boolean(
+      requestedProjectId && loadedProjects.some((item) => item.id === requestedProjectId),
+    );
+    if (requestedProjectId && !requestedProjectExists) writeProjectQuery(null, "replace");
+    setProjects(loadedProjects);
     setLoaded(true);
-    setSelectedId((current) => current ?? firstProjectId);
+    setSelectedId((current) => {
+      if (requestedProjectExists) return requestedProjectId;
+      if (current && loadedProjects.some((item) => item.id === current)) return current;
+      return firstProjectId;
+    });
   }, [workspaceHeaders]);
 
   const loadDetail = useCallback(
@@ -75,6 +101,7 @@ export function ProjectsView({
       const body = await readJson<KnowledgeProjectDetail>(response, "Project unavailable.");
       setDetail(body);
       setRename(body.project.name);
+      setError(null);
     },
     [workspaceHeaders],
   );
@@ -112,16 +139,35 @@ export function ProjectsView({
     );
   }, [load]);
   useEffect(() => {
-    if (selectedId)
+    if (selectedId && loaded)
       void loadDetail(selectedId).catch((err: unknown) =>
         setError(err instanceof Error ? err.message : "Project failed to load."),
       );
-  }, [selectedId, loadDetail]);
+  }, [selectedId, loaded, loadDetail]);
   useEffect(() => {
     void loadLibrary().catch(() => {
       /* The picker remains unavailable; project contents still load. */
     });
   }, [loadLibrary]);
+  useEffect(() => {
+    function syncSelectionFromLocation() {
+      const requestedProjectId = readProjectQuery();
+      const requestedProjectExists = Boolean(
+        requestedProjectId && projects.some((item) => item.id === requestedProjectId),
+      );
+      if (requestedProjectId && !requestedProjectExists) writeProjectQuery(null, "replace");
+      setSelectedId(
+        requestedProjectExists ? requestedProjectId : (projects[0]?.id ?? null),
+      );
+    }
+    window.addEventListener("popstate", syncSelectionFromLocation);
+    return () => window.removeEventListener("popstate", syncSelectionFromLocation);
+  }, [projects]);
+
+  function selectProject(projectId: string) {
+    setSelectedId(projectId);
+    writeProjectQuery(projectId);
+  }
 
   const unassignedFiles = useMemo(
     () => availableFiles.filter((file) => file.projectId !== selectedId),
@@ -163,7 +209,7 @@ export function ProjectsView({
     try {
       const body = await readJson<{ project?: KnowledgeProject }>(response, "Create failed.");
       setName("");
-      if (body.project) setSelectedId(body.project.id);
+      if (body.project) selectProject(body.project.id);
       await load();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Create failed.");
@@ -235,7 +281,8 @@ export function ProjectsView({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSelectedId(item.id)}
+                  onClick={() => selectProject(item.id)}
+                  aria-current={item.id === selectedId ? "page" : undefined}
                   className={`flex min-h-12 w-full items-center justify-between rounded-[8px] border px-4 text-left text-sm transition-colors ${item.id === selectedId ? "border-[var(--border-2)] bg-[var(--panel)] font-medium" : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--card-hover)]"}`}
                 >
                   <span className="truncate">{item.name}</span>
@@ -295,6 +342,7 @@ export function ProjectsView({
                                 },
                               );
                               await readJson(response, "Could not delete project.");
+                              writeProjectQuery(null, "replace");
                               setSelectedId(null);
                               setDetail(null);
                               await Promise.all([load(), loadLibrary()]);
