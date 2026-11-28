@@ -68,8 +68,12 @@ export async function handleDiscordMention(
   if (!discordOAuthConfigured(env)) return { outcome: "ignored", reason: "Discord installation setup is incomplete" };
   const access = await checkDiscordGuildAccess(env, message.guild_id);
   if (!access.ok) return { outcome: "rejected", reason: access.message };
-  const seen = deps.seen ?? ((key: string) => seenDelivery(env, key).catch(() => false));
-  if (await seen(`discord-message:${message.id}`)) return { outcome: "ignored", reason: "duplicate delivery" };
+  const seen = deps.seen ?? ((key: string) => seenDelivery(env, key));
+  try {
+    if (await seen(`discord-message:${message.id}`)) return { outcome: "ignored", reason: "duplicate delivery" };
+  } catch {
+    return { outcome: "failed", reason: "Discord message dedupe is unavailable" };
+  }
 
   const text = stripDiscordMentions(message.content ?? "");
   if (!text) {

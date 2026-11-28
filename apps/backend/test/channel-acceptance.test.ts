@@ -138,7 +138,7 @@ const discordKeys = crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign"
 
 function discordInteractionBody() {
   return JSON.stringify({
-    id: "interaction-acc-1",
+    id: "900000000000000101",
     type: 2,
     application_id: "999000111",
     token: "tok-abc",
@@ -325,7 +325,7 @@ const discordRowPromise = (async (): Promise<ChannelAcceptanceRow> => {
       const signature = await crypto.subtle.sign({ name: "Ed25519" }, keys.privateKey, new TextEncoder().encode(timestamp + rawBody));
       return new Headers({ "X-Signature-Ed25519": hex(signature), "X-Signature-Timestamp": timestamp });
     },
-    message: { rawBody: discordInteractionBody(), deliveryId: "interaction-acc-1", conversationKey: "discord:777777777777777777" },
+    message: { rawBody: discordInteractionBody(), deliveryId: "900000000000000101", conversationKey: "discord:777777777777777777" },
     action: {
       rawBody: JSON.stringify({
         id: "interaction-acc-2",
