@@ -90,6 +90,10 @@ function slackLane(): LaneAcceptanceFixture {
     signedTaskRequest: async () => request(await slackSign(slackMessageBody)),
     unsignedTaskRequest: async () => request(new Headers()),
     handle: (req) => handleSlackEvents(req, env, passThroughCtx, { onEvent: async () => { work += 1; } }),
+    handleDedupeFailure: (req) => handleSlackEvents(req, env, passThroughCtx, {
+      onEvent: async () => { work += 1; },
+      dedupe: async () => { throw new Error("dedupe unavailable"); },
+    }),
     workCount: () => work,
   };
 }
@@ -128,6 +132,10 @@ function telegramLane(): LaneAcceptanceFixture {
     signedTaskRequest: async () => request(TG_SECRET),
     unsignedTaskRequest: async () => request("wrong-secret"),
     handle: (req) => handleTelegramWebhook(req, env, undefined, deps),
+    handleDedupeFailure: (req) => handleTelegramWebhook(req, env, undefined, {
+      ...deps,
+      dedupe: async () => { throw new Error("dedupe unavailable"); },
+    }),
     workCount: () => runBodies.length,
   };
 }
@@ -169,6 +177,10 @@ async function discordLane(keys: CryptoKeyPair, publicKey: string): Promise<Lane
   const { runBodies, resolveOrchestrator } = orchestrator("dc-approval");
   const automations = fakeAutomationsNamespace();
   const env = { DISCORD_PUBLIC_KEY: publicKey, DISCORD_BOT_TOKEN: "discord-bot", Automations: automations.namespace } as unknown as Env;
+  const brokenAutomations = {
+    idFromName: () => "acceptance",
+    get: () => ({ fetch: async () => { throw new Error("dedupe unavailable"); } }),
+  };
   const deps: DiscordDeps = {
     send: async () => {},
     resolveOrchestrator,
@@ -188,6 +200,12 @@ async function discordLane(keys: CryptoKeyPair, publicKey: string): Promise<Lane
     signedTaskRequest: async () => request(await sign(discordInteractionBody(), keys)),
     unsignedTaskRequest: async () => request(new Headers({ "Content-Type": "application/json" })),
     handle: (req) => handleDiscordInteractions(req, env, undefined, deps),
+    handleDedupeFailure: (req) => handleDiscordInteractions(
+      req,
+      { ...env, Automations: brokenAutomations } as unknown as Env,
+      undefined,
+      deps,
+    ),
     workCount: () => runBodies.length,
   };
 }
@@ -272,11 +290,16 @@ async function teamsLane(keys: CryptoKeyPair): Promise<LaneAcceptanceFixture> {
   return {
     reset: () => {
       runBodies.length = 0;
+      fixture.sqlite.prepare("DELETE FROM teams_task_replies").run();
       clearSeenTeamsActivities();
     },
     signedTaskRequest: async () => request(await signedHeaders()),
     unsignedTaskRequest: async () => request(new Headers()),
     handle: (req) => handleTeamsMessages(req, env, undefined, deps),
+    handleDedupeFailure: (req) => handleTeamsMessages(req, env, undefined, {
+      ...deps,
+      dedupe: async () => { throw new Error("dedupe unavailable"); },
+    }),
     workCount: () => runBodies.length,
   };
 }
