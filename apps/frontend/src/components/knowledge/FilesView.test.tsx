@@ -272,6 +272,82 @@ describe("FilesView", () => {
     await screen.findByText("notes.md", { selector: "span" });
   });
 
+  it("selects and restores archived files in bulk", async () => {
+    const first = { id: "file-1", name: "notes.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" }, archivedAt: 2 };
+    const second = { id: "file-2", name: "release.md", mime: "text/markdown", size: 21, updatedAt: 1, folderId: null, ingestion: { state: "done" }, archivedAt: 2 };
+    const archived = [first, second];
+    const restored = new Set<string>();
+    const api = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      const restoreMatch = url.pathname.match(/^\/api\/files\/([^/]+)\/restore$/);
+      if (restoreMatch && init?.method === "POST") {
+        restored.add(decodeURIComponent(restoreMatch[1] ?? ""));
+        return Response.json({ ok: true });
+      }
+      if (url.pathname === "/api/files") {
+        if (url.searchParams.get("archived") === "1") return Response.json({ files: archived.filter((file) => !restored.has(file.id)) });
+        return Response.json({ files: archived.filter((file) => restored.has(file.id)).map((file) => ({ ...file, archivedAt: null })) });
+      }
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    await screen.findByText("No files yet");
+    fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+    await screen.findByText("notes.md", { selector: "span" });
+    await screen.findByText("release.md", { selector: "span" });
+    expect((screen.getByRole("button", { name: "Select items" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Select items" }));
+    expect(screen.queryByRole("button", { name: /Delete \(/ })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select notes.md" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select release.md" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore (2)" }));
+    await waitFor(() => {
+      const restoreCalls = api.mock.calls.filter(([url, init]) => String(url).includes("/restore") && init?.method === "POST");
+      expect(new Set(restoreCalls.map(([url]) => String(url)))).toEqual(new Set(["/api/files/file-1/restore", "/api/files/file-2/restore"]));
+    });
+    await screen.findByText("No archived files");
+    expect(screen.getByRole("button", { name: "Select items" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+    await screen.findByText("notes.md", { selector: "span" });
+    await screen.findByText("release.md", { selector: "span" });
+  });
+
+  it("keeps failed bulk restores selected and reports the remaining count", async () => {
+    const readonlyFile = { id: "file-readonly", name: "readonly.md", mime: "text/markdown", size: 9, updatedAt: 1, folderId: null, ingestion: { state: "done" }, archivedAt: 2 };
+    const ownedFile = { id: "file-owned", name: "owned.md", mime: "text/markdown", size: 8, updatedAt: 1, folderId: null, ingestion: { state: "done" }, archivedAt: 2 };
+    const archived = [readonlyFile, ownedFile];
+    const restored = new Set<string>();
+    const api = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files/file-readonly/restore" && init?.method === "POST") return Response.json({ error: "You do not have permission to edit this resource." }, { status: 403 });
+      if (url.pathname === "/api/files/file-owned/restore" && init?.method === "POST") {
+        restored.add("file-owned");
+        return Response.json({ file: { ...ownedFile, archivedAt: null } });
+      }
+      if (url.pathname === "/api/files") {
+        if (url.searchParams.get("archived") === "1") return Response.json({ files: archived.filter((file) => !restored.has(file.id)) });
+        return Response.json({ files: [] });
+      }
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    await screen.findByText("No files yet");
+    fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+    await screen.findByText("readonly.md", { selector: "span" });
+    fireEvent.click(screen.getByRole("button", { name: "Select items" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select readonly.md" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select owned.md" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore (2)" }));
+    await screen.findByText("1 selected file could not be restored.");
+    expect(screen.getByRole("button", { name: "Restore (1)" })).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: "Select readonly.md" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole("checkbox", { name: "Select owned.md" })).toBeNull();
+  });
+
   it("selects and deletes files in bulk", async () => {
     const record = { id: "file-1", name: "notes.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
     let archived = false;
