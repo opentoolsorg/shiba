@@ -315,7 +315,9 @@ export async function handleTelegramWebhook(
         return new Response("", { status: 200 });
       }
     } catch {
-      // Dedupe backend down: ack anyway — a duplicate beats a lost update.
+      // Dedupe is part of the at-most-once boundary. Return a retryable
+      // failure instead of dispatching a delivery we cannot prove is new.
+      return Response.json({ error: "Telegram update dedupe is unavailable. Telegram will retry." }, { status: 503 });
     }
   }
   seenUpdates.add(key);
