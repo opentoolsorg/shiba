@@ -18,8 +18,12 @@ vi.mock("../../state/workspace-events", () => ({ useWorkspaceEvents: (options: U
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
 
 const note = { id: "note-1", title: "Plan", version: 1, updatedAt: 1 };
+const archivedNote = { ...note, id: "archived-note", title: "Old plan", archivedAt: 2 };
 const noteMarkdown = "## Existing heading\r\n\r\nA **bold** plan for C:\\Users\\Ada.\r\n\r\n";
 async function defaultFetch(url: string, init?: RequestInit) {
+  const restoreMatch = /^\/api\/notes\/([^/]+)\/restore$/.exec(url);
+  if (restoreMatch && init?.method === "POST") return Response.json({ note: { ...archivedNote, id: restoreMatch[1], archivedAt: null, updatedAt: 3 } });
+  if (url.startsWith("/api/notes/archived?")) return Response.json({ notes: [archivedNote] });
   if (url.endsWith("/body")) return new Response(noteMarkdown);
   if (init?.method === "DELETE") return Response.json({ note: { ...note, archivedAt: 2 } });
   if (init?.method === "PATCH") return Response.json({ note: { ...note, ...JSON.parse(String(init.body)), version: 2 } });
@@ -181,6 +185,26 @@ describe("NotesEditor", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Plan" })).toBeNull());
     expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes("/api/notes/note-1") && init?.method === "DELETE")).toBe(true);
     expect(screen.getByRole("textbox", { name: "Note title" })).toHaveProperty("value", "Research");
+  });
+
+  it("shows archived notes without editing controls and restores one", async () => {
+    await openNote();
+    fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+    expect(await screen.findByText("Old plan")).toBeTruthy();
+    expect(screen.getByText(/Archived notes are read-only/)).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Note title" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New note" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New Note" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete Plan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Toggle note chat" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore Old plan" }));
+    await waitFor(() => expect(screen.queryByText("Old plan")).toBeNull());
+    expect(fetchMock.mock.calls.some(([url, init]) => url === "/api/notes/archived-note/restore" && init?.method === "POST")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Active" }));
+    expect(await screen.findByRole("button", { name: "Old plan" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Note title" })).toBeTruthy();
   });
 
   it("leaves a deleted open note instead of trapping the draft", async () => {
