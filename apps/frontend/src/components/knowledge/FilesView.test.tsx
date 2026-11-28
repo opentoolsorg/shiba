@@ -6,8 +6,9 @@ import { FilesView } from "./FilesView";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function mockApi(failFirst = false) {
-  const uploaded: Array<{ id: string; name: string; size: number; ingestion: { state: string } }> = [];
+  const uploaded: Array<{ id: string; name: string; mime: string; size: number; version: number; ingestion: { state: string } }> = [];
   let name = "";
+  let mime = "";
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input, "http://localhost");
     if (url.pathname === "/api/files/folders" && init?.method !== "POST") return Response.json({ folders: [{ id: "folder-1", name: "Documents" }] });
@@ -20,11 +21,12 @@ function mockApi(failFirst = false) {
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
     if (body?.action === "begin") {
       name = body.name;
+      mime = body.mime;
       if (failFirst && name === "bad.md") return Response.json({ error: "Upload rate limit exceeded." }, { status: 429 });
       return Response.json({ session: { sessionId: "session-1", partSize: 5 * 1024 * 1024 } });
     }
     if (body?.action === "complete") {
-      uploaded.push({ id: name, name, size: 17, ingestion: { state: "done" } });
+      uploaded.push({ id: name, name, mime, size: 17, version: 1, ingestion: { state: "done" } });
       return Response.json({ file: uploaded.at(-1) }, { status: 201 });
     }
     return Response.json({ part: { partNumber: 1, etag: "real-etag" } });
@@ -130,6 +132,20 @@ describe("FilesView", () => {
     ]);
     const begin = api.mock.calls.find(([, init]) => typeof init?.body === "string" && init.body.includes('"name":"inner.md"'));
     expect(JSON.parse(String(begin?.[1]?.body))).toMatchObject({ folderId: "created-sub" });
+  });
+
+  it("creates a named markdown file and opens it", async () => {
+    const api = mockApi();
+    render(<FilesView />);
+    await screen.findByRole("option", { name: "Documents" });
+    fireEvent.click(screen.getByRole("button", { name: "Create folder" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /New File/ }));
+    fireEvent.change(screen.getByLabelText("New file name"), { target: { value: "draft.md" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create named file" }));
+    await waitFor(() => expect(api.mock.calls.some(([, init]) => typeof init?.body === "string" && init.body.includes('"action":"complete"'))).toBe(true));
+    const begin = api.mock.calls.find(([, init]) => typeof init?.body === "string" && init.body.includes('"name":"draft.md"'));
+    expect(JSON.parse(String(begin?.[1]?.body))).toMatchObject({ mime: "text/markdown", folderId: null });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("file")).toBe("draft.md"));
   });
 
   it("queues note creation when New Note navigates to Notes", async () => {

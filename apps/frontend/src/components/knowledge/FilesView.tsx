@@ -12,6 +12,14 @@ import { queueNewNoteIntent } from "./new-note-intent";
 
 type FolderRow = { id: string; name: string; parent_id?: string | null };
 
+function textFileMime(name: string): string {
+  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  if (["md", "markdown"].includes(extension)) return "text/markdown";
+  if (["htm", "html"].includes(extension)) return "text/html";
+  if (extension === "json") return "application/json";
+  return "text/plain";
+}
+
 function folderPathLabel(folder: FolderRow, folders: FolderRow[], depth = 0): string {
   if (!folder.parent_id || depth > 12) return folder.name;
   const parent = folders.find((item) => item.id === folder.parent_id);
@@ -139,12 +147,14 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   const [searchHits, setSearchHits] = useState<KnowledgeSearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [folderName, setFolderName] = useState("");
+  const [fileName, setFileName] = useState("");
   const [folders, setFolders] = useState<FolderRow[]>([]);
   const [folderId, setFolderId] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const folderUploadRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadingRef = useRef(false);
   const fileRequest = useRef(0);
   const folderRequest = useRef(0);
@@ -154,6 +164,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   const [searchOpen, setSearchOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [folderFormOpen, setFolderFormOpen] = useState(false);
+  const [fileFormOpen, setFileFormOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectMode, setSelectMode] = useState(false);
@@ -228,8 +239,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   }, [searchOpen]);
 
   useEffect(() => {
-    if (createOpen) folderInputRef.current?.focus();
-  }, [createOpen]);
+    if (!createOpen) return;
+    if (fileFormOpen) fileInputRef.current?.focus();
+    else if (folderFormOpen) folderInputRef.current?.focus();
+  }, [createOpen, fileFormOpen, folderFormOpen]);
 
   useEffect(() => {
     if (!files.some((file) => file.ingestion.state === "pending" || file.ingestion.state === "processing")) return;
@@ -303,6 +316,30 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       await loadFolders();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Folder create failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createTextFile() {
+    const name = fileName.trim();
+    if (!name || busy) return;
+    if (/[\\/]/.test(name) || name.length > 200) {
+      setError("File name must be 1–200 characters without slashes.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const file = new File(["\n"], name, { type: textFileMime(name) });
+      const created = await uploadFile(file, { scope, folderId: folderId || null, headers: workspaceHeaders });
+      setFileName("");
+      setCreateOpen(false);
+      setFileFormOpen(false);
+      await load();
+      if (created) openFile(created);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "File create failed.");
     } finally {
       setBusy(false);
     }
@@ -800,24 +837,37 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             <button type="button" title="Create" aria-label="Create folder" aria-expanded={createOpen} aria-haspopup="menu" onClick={() => {
                 setCreateOpen((open) => !open);
                 setFolderFormOpen(false);
+                setFileFormOpen(false);
                 setUploadOpen(false);
               }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">
               <Plus size={15} />
             </button>
             {createOpen ? <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-40 rounded-lg border border-[var(--border-1)] bg-[var(--card)] py-1 shadow-lg">
-              {!folderFormOpen ? <>
+              {!folderFormOpen && !fileFormOpen ? <>
                 <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => {
                   setCreateOpen(false);
                   setFolderFormOpen(false);
+                  setFileFormOpen(false);
                   if (onNavigate) queueNewNoteIntent(scope);
                   onNavigate?.("notes");
                 }}>
                   <BookOpen size={13} /> New Note
                 </button>
+                <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => setFileFormOpen(true)}>
+                  <FileText size={13} /> New File
+                </button>
                 <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => setFolderFormOpen(true)}>
                   <FolderPlus size={13} /> New Folder
                 </button>
-              </> : <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
+              </> : fileFormOpen ? <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
+                e.preventDefault();
+                void createTextFile();
+              }}>
+                <input ref={fileInputRef} aria-label="New file name" className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={fileName} onChange={(e) => setFileName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setCreateOpen(false); }} placeholder="filename.md" />
+                <button type="submit" aria-label="Create named file" title="Create file" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" disabled={busy}>
+                  <FileText size={13} />
+                </button>
+              </form> : <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
                 e.preventDefault();
                 void createFolder();
               }}>
@@ -841,6 +891,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
               setUploadOpen((open) => !open);
               setCreateOpen(false);
               setFolderFormOpen(false);
+              setFileFormOpen(false);
             }}>
               <Upload size={15} />
             </button>
