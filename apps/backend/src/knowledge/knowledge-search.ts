@@ -18,6 +18,7 @@ export interface RankedChunk {
   scope: "personal" | "workspace";
   createdBy: string;
   sourceName: string;
+  vectorScore?: number;
 }
 
 async function embedQuery(env: Env, query: string): Promise<number[]> {
@@ -33,14 +34,20 @@ async function vectorCandidates(env: Env, workspaceId: string, vector: number[])
     returnMetadata: true,
     filter: { workspace: workspaceId, kind: "knowledge" },
   });
-  const ids = (matches.matches ?? []).map((match) => match.id);
+  const vectorMatches = matches.matches ?? [];
+  const ids = vectorMatches.map((match) => match.id);
   if (!ids.length) return [];
+  const scoreById = new Map(vectorMatches.flatMap((match) => (
+    typeof match.score === "number" && Number.isFinite(match.score) ? [[match.id, match.score] as const] : []
+  )));
   // Vector deletion is asynchronous; D1 is authoritative for text and source state.
   const chunks = await currentChunks(env, workspaceId, `kc.id IN (${ids.map(() => "?").join(",")})`, ids);
   const byId = new Map(chunks.map((chunk) => [chunk.chunkId, chunk]));
   return ids.flatMap((id) => {
     const chunk = byId.get(id);
-    return chunk ? [chunk] : [];
+    if (!chunk) return [];
+    const vectorScore = scoreById.get(id);
+    return [{ ...chunk, ...(vectorScore === undefined ? {} : { vectorScore }) }];
   });
 }
 
@@ -131,6 +138,11 @@ export async function hybridKnowledgeSearch(
   const fused = reciprocalRankFusion([vectorList, ftsList]);
   const byId = new Map<string, RankedChunk>();
   for (const item of [...vectorList, ...ftsList]) byId.set(item.chunkId, item);
+  const vectorIds = new Set(vectorList.map((item) => item.chunkId));
+  const keywordIds = new Set(ftsList.map((item) => item.chunkId));
+  const vectorScoreById = new Map(vectorList.flatMap((item) => (
+    typeof item.vectorScore === "number" ? [[item.chunkId, item.vectorScore] as const] : []
+  )));
   const sorted = [...fused.entries()].sort((a, b) => b[1] - a[1]);
   const hits: KnowledgeSearchHit[] = [];
   for (const [chunkId, score] of sorted) {
@@ -145,6 +157,11 @@ export async function hybridKnowledgeSearch(
       resourceKind: chunk.sourceKind,
     };
     if (!(await canAccessKnowledgeResource(env, viewerUserId, access))) continue;
+    const matchedBy = [
+      ...(vectorIds.has(chunkId) ? ["vector" as const] : []),
+      ...(keywordIds.has(chunkId) ? ["keyword" as const] : []),
+    ];
+    const vectorScore = vectorScoreById.get(chunkId);
     hits.push({
       chunkId,
       sourceKind: chunk.sourceKind,
@@ -155,6 +172,8 @@ export async function hybridKnowledgeSearch(
       text: chunk.text,
       score,
       rank: hits.length + 1,
+      matchedBy,
+      ...(vectorScore === undefined ? {} : { vectorScore }),
     });
   }
   return hits;
