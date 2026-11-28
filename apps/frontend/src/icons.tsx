@@ -89,6 +89,7 @@ import {
   LicensePinIcon,
   Link02Icon,
   ListChecksIcon,
+  ListEndIcon,
   LoaderCircleIcon,
   Loading03Icon,
   LockIcon,
@@ -226,6 +227,7 @@ export const LayoutGrid = defineIcon("LayoutGrid", LayoutGridIcon);
 export const Link2 = defineIcon("Link2", Link02Icon);
 export const List = defineIcon("List", LeftToRightListDashIcon);
 export const ListChecks = defineIcon("ListChecks", ListChecksIcon);
+export const ListEnd = defineIcon("ListEnd", ListEndIcon);
 export const ListTodo = defineIcon("ListTodo", CheckListIcon);
 export const ListOrdered = defineIcon("ListOrdered", LeftToRightListNumberIcon);
 export const Loader2 = defineIcon("Loader2", Loading03Icon);
