@@ -223,7 +223,7 @@ Shipped: `/shiba <github-repo-url> <task>` (`POST /api/slack/command`) and `@shi
 
 **`SLACK_APPROVERS` unset means nobody can approve from Slack.** That is deliberate: a valid signature authenticates Slack, not the human who clicked, and a Block Kit button in a public channel is clickable by every member.
 
-No P3 live workspace verification is claimed. The P3 acceptance bar in `PLAN.md` §15 (Request URL verification with Access enabled, non-approver clicks refused with no container started, one run per burst, secret redaction) has not been exercised against a real workspace.
+No P3 live workspace verification is claimed. The P3 acceptance bar in `PLAN.md` §15 (Request URL verification with Access enabled, non-approver clicks refused with no container started, one run per burst, secret redaction) has not been exercised against a real workspace. Operator setup validation is documented in [docs/slack-setup-validation.md](docs/slack-setup-validation.md); it performs static, signed no-op endpoint, and optional `auth.test` checks without claiming live workspace success.
 
 ## Automations
 
