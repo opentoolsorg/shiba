@@ -242,6 +242,34 @@ describe("FilesView", () => {
     expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ folderId: "folder-1" });
   });
 
+  it("shows archived files and restores one through the restore action", async () => {
+    const record = { id: "file-1", name: "notes.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" }, archivedAt: 2 };
+    let restored = false;
+    const api = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files/file-1/restore" && init?.method === "POST") {
+        restored = true;
+        return Response.json({ file: { ...record, archivedAt: null } });
+      }
+      if (url.pathname === "/api/files") {
+        if (url.searchParams.get("archived") === "1") return Response.json({ files: restored ? [] : [record] });
+        return Response.json({ files: restored ? [{ ...record, archivedAt: null }] : [] });
+      }
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    await screen.findByText("No files yet");
+    fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
+    await screen.findByText("notes.md", { selector: "span" });
+    fireEvent.click(screen.getByRole("button", { name: "Restore notes.md" }));
+    await waitFor(() => expect(api.mock.calls.some(([url, init]) => String(url).includes("/api/files/file-1/restore") && init?.method === "POST")).toBe(true));
+    await screen.findByText("No archived files");
+    fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
+    await screen.findByText("notes.md", { selector: "span" });
+  });
+
   it("selects and deletes files in bulk", async () => {
     const record = { id: "file-1", name: "notes.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
     let archived = false;

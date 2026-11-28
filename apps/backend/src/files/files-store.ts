@@ -174,6 +174,22 @@ export async function listFiles(
   return rows.results.map((row) => fileDto(row as Record<string, unknown>));
 }
 
+export async function listArchivedFiles(
+  env: Env,
+  workspaceId: string,
+  scope: KnowledgeScope,
+  viewer: string,
+): Promise<KnowledgeFile[]> {
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT * FROM files WHERE workspace_id=? AND scope=? AND archived_at IS NOT NULL
+       AND (scope='workspace' OR created_by=?)
+     ORDER BY archived_at DESC LIMIT 200`,
+  )
+    .bind(workspaceId, scope, viewer)
+    .all();
+  return rows.results.map((row) => fileDto(row as Record<string, unknown>));
+}
+
 export async function listProjectFiles(
   env: Env,
   workspaceId: string,
@@ -426,6 +442,17 @@ export async function archiveFile(env: Env, fileId: string): Promise<KnowledgeFi
   const now = Date.now();
   await env.AGENT_AUDIT.prepare(`UPDATE files SET archived_at=?, updated_at=? WHERE id=?`)
     .bind(now, now, fileId)
+    .run();
+  const updated = await getFile(env, fileId);
+  if (!updated) throw new FilesStoreError("File missing.", 500);
+  return updated;
+}
+
+export async function restoreFile(env: Env, fileId: string): Promise<KnowledgeFile> {
+  const file = await getFile(env, fileId);
+  if (!file || !file.archivedAt) throw new KnowledgeAccessError("File not found.", 404);
+  await env.AGENT_AUDIT.prepare(`UPDATE files SET archived_at=NULL, updated_at=? WHERE id=?`)
+    .bind(Date.now(), fileId)
     .run();
   const updated = await getFile(env, fileId);
   if (!updated) throw new FilesStoreError("File missing.", 500);

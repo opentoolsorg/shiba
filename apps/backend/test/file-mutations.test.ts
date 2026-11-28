@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env.js";
 import {
-  archiveFile, createFolder, insertFileRecord, listFiles, updateFileDetails, updateTextFileContent,
+  archiveFile, createFolder, insertFileRecord, listArchivedFiles, listFiles, restoreFile, updateFileDetails, updateTextFileContent,
 } from "../src/files/files-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
@@ -56,6 +56,11 @@ describe("file mutations", () => {
       const archived = await archiveFile(env, record.id);
       expect(archived.archivedAt).toEqual(expect.any(Number));
       expect(await listFiles(env, "ws", "personal", "alice@example.test")).toEqual([]);
+      expect(await listArchivedFiles(env, "ws", "personal", "alice@example.test")).toHaveLength(1);
+      const restored = await restoreFile(env, record.id);
+      expect(restored.archivedAt).toBeNull();
+      expect(await listFiles(env, "ws", "personal", "alice@example.test")).toHaveLength(1);
+      expect(await listArchivedFiles(env, "ws", "personal", "alice@example.test")).toEqual([]);
     } finally {
       sqlite.close();
     }
