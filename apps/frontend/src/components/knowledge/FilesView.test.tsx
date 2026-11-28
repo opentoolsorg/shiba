@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FilesView } from "./FilesView";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function mockApi(failFirst = false) {
-  const uploaded: Array<{ id: string; name: string; mime: string; size: number; version: number; ingestion: { state: string } }> = [];
+  const uploaded: Array<{ id: string; name: string; mime: string; size: number; version: number; folderId?: string | null; ingestion: { state: string } }> = [];
   let name = "";
   let mime = "";
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
@@ -16,6 +16,21 @@ function mockApi(failFirst = false) {
       const folder = JSON.parse(String(init.body));
       const id = `created-${folder.name}`;
       return Response.json({ folder: { id, name: folder.name } }, { status: 201 });
+    }
+    if (url.pathname === "/api/files" && init?.method === "POST") {
+      const create = JSON.parse(String(init.body)) as { name: string; folderId?: string | null };
+      const extension = create.name.split(".").pop()?.toLowerCase();
+      const created = {
+        id: `file-${create.name}`,
+        name: create.name,
+        mime: extension === "md" ? "text/markdown" : extension === "json" ? "application/json" : "text/plain",
+        size: 0,
+        version: 1,
+        folderId: create.folderId ?? null,
+        ingestion: { state: "done" },
+      };
+      uploaded.push(created);
+      return Response.json({ file: created, jobId: "ingest-test" }, { status: 201 });
     }
     if (url.pathname === "/api/files") return Response.json({ files: [...uploaded] });
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
@@ -134,7 +149,45 @@ describe("FilesView", () => {
     expect(JSON.parse(String(begin?.[1]?.body))).toMatchObject({ folderId: "created-sub" });
   });
 
-  it("creates a named markdown file and opens it", async () => {
+  it("navigates folders through child rows, cards, and breadcrumbs", async () => {
+    const rootFile = { id: "root-file", name: "root.md", mime: "text/markdown", size: 4, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
+    const childFile = { id: "child-file", name: "child.md", mime: "text/markdown", size: 5, updatedAt: 1, folderId: "folder-1", ingestion: { state: "done" } };
+    const nestedFile = { id: "nested-file", name: "nested.md", mime: "text/markdown", size: 6, updatedAt: 1, folderId: "folder-2", ingestion: { state: "done" } };
+    const api = vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") {
+        return Response.json({ folders: [
+          { id: "folder-1", name: "Documents", parent_id: null },
+          { id: "folder-2", name: "Archive", parent_id: "folder-1" },
+        ] });
+      }
+      if (url.pathname === "/api/files") {
+        const folderId = url.searchParams.get("folderId");
+        return Response.json({ files: folderId === "folder-1" ? [childFile] : folderId === "folder-2" ? [nestedFile] : [rootFile] });
+      }
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open folder Documents" }));
+    await screen.findByText("child.md", { selector: "span" });
+    expect(screen.queryByText("root.md", { selector: "span" })).toBeNull();
+    expect(api.mock.calls.some(([url]) => String(url).includes("folderId=folder-1"))).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cards layout" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open folder Archive" }));
+    await screen.findByText("nested.md", { selector: "span" });
+    const breadcrumb = screen.getByRole("navigation", { name: "Folder breadcrumb" });
+    expect(within(breadcrumb).getByText("All files")).toBeTruthy();
+    expect(within(breadcrumb).getByText("Archive")).toBeTruthy();
+
+    fireEvent.click(within(breadcrumb).getByRole("button", { name: "Documents" }));
+    await screen.findByText("child.md", { selector: "span" });
+    expect(screen.queryByText("nested.md", { selector: "span" })).toBeNull();
+  });
+
+  it("creates a truly empty named markdown file through the direct create route and opens it", async () => {
     const api = mockApi();
     render(<FilesView />);
     await screen.findByRole("option", { name: "Documents" });
@@ -142,10 +195,11 @@ describe("FilesView", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /New File/ }));
     fireEvent.change(screen.getByLabelText("New file name"), { target: { value: "draft.md" } });
     fireEvent.click(screen.getByRole("button", { name: "Create named file" }));
-    await waitFor(() => expect(api.mock.calls.some(([, init]) => typeof init?.body === "string" && init.body.includes('"action":"complete"'))).toBe(true));
-    const begin = api.mock.calls.find(([, init]) => typeof init?.body === "string" && init.body.includes('"name":"draft.md"'));
-    expect(JSON.parse(String(begin?.[1]?.body))).toMatchObject({ mime: "text/markdown", folderId: null });
-    await waitFor(() => expect(new URLSearchParams(window.location.search).get("file")).toBe("draft.md"));
+    await waitFor(() => expect(api.mock.calls.some(([url, init]) => String(url).startsWith("/api/files?") && init?.method === "POST")).toBe(true));
+    const create = api.mock.calls.find(([url, init]) => String(url).startsWith("/api/files?") && init?.method === "POST");
+    expect(JSON.parse(String(create?.[1]?.body))).toEqual({ name: "draft.md", folderId: null });
+    expect(api.mock.calls.some(([, init]) => typeof init?.body === "string" && init.body.includes('"action":"complete"'))).toBe(false);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("file")).toBe("file-draft.md"));
   });
 
   it("queues note creation when New Note navigates to Notes", async () => {
