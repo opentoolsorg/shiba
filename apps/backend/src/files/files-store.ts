@@ -1,7 +1,14 @@
-import type { IngestionState, KnowledgeFile, KnowledgeScope } from "@shiba/shared";
+import {
+  isEditableKnowledgeTextFile,
+  KNOWLEDGE_TEXT_EDIT_MAX_BYTES,
+  type IngestionState,
+  type KnowledgeFile,
+  type KnowledgeScope,
+} from "@shiba/shared";
 import type { Env } from "../env.js";
 import { randomHex } from "../mailbox-store.js";
 import { KnowledgeAccessError } from "../knowledge/knowledge-access.js";
+import { filesBucket } from "../knowledge/knowledge-ingestion.js";
 
 export class FilesStoreError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -117,6 +124,48 @@ export async function insertFileRecord(
   return file;
 }
 
+
+export async function updateTextFileContent(
+  env: Env,
+  fileId: string,
+  input: { content: string; expectedVersion: number },
+): Promise<{ file: KnowledgeFile; r2Key: string }> {
+  const file = await getFile(env, fileId);
+  if (!file || file.archivedAt) throw new KnowledgeAccessError("File not found.", 404);
+  if (!isEditableKnowledgeTextFile(file)) {
+    throw new FilesStoreError("Only complete text, Markdown, HTML, and source files up to 256 KiB can be edited.");
+  }
+  if (!Number.isInteger(input.expectedVersion) || input.expectedVersion < 1) {
+    throw new FilesStoreError("Reload the file before editing it.", 409);
+  }
+  const bytes = new TextEncoder().encode(input.content);
+  if (bytes.byteLength > KNOWLEDGE_TEXT_EDIT_MAX_BYTES) {
+    throw new FilesStoreError("Edited file exceeds the 256 KiB text editing limit.", 413);
+  }
+  const stored = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM files WHERE id=?`)
+    .bind(fileId).first<{ r2_key: string }>();
+  if (!stored) throw new KnowledgeAccessError("File not found.", 404);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const nextVersion = file.version + 1;
+  const nextKey = `file-revisions/${file.workspaceId}/${file.id}/${nextVersion}-${randomHex(6)}`;
+  if (!env.FILES && !env.ARTIFACTS) throw new FilesStoreError("File storage unavailable.", 503);
+  const bucket = filesBucket(env);
+  await bucket.put(nextKey, bytes, { httpMetadata: { contentType: file.mime } });
+  const updated = await env.AGENT_AUDIT.prepare(
+    `UPDATE files
+     SET size=?, sha256=?, r2_key=?, version=version+1, updated_at=?, ingestion_state='pending', ingestion_error=NULL
+     WHERE id=? AND version=? AND archived_at IS NULL`,
+  ).bind(bytes.byteLength, sha256, nextKey, Date.now(), fileId, input.expectedVersion).run();
+  if (updated.meta.changes !== 1) {
+    await bucket.delete(nextKey).catch(() => undefined);
+    throw new FilesStoreError("The file changed elsewhere. Reload it before saving.", 409);
+  }
+  await bucket.delete(stored.r2_key).catch(() => undefined);
+  const updatedFile = await getFile(env, fileId);
+  if (!updatedFile) throw new FilesStoreError("File missing after edit.", 500);
+  return { file: updatedFile, r2Key: nextKey };
+}
 
 export async function updateFileDetails(
   env: Env,
