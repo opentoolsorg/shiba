@@ -70,6 +70,15 @@ function viewerKind(file: KnowledgeFile): FileViewerKind {
   return "other";
 }
 
+function retrievalLabel(hit: KnowledgeSearchHit): string | null {
+  const vector = hit.matchedBy?.includes("vector") ?? false;
+  const keyword = hit.matchedBy?.includes("keyword") ?? false;
+  if (vector && keyword) return "Semantic + keyword";
+  if (vector) return "Semantic";
+  if (keyword) return "Keyword";
+  return null;
+}
+
 function parseCsvPreview(source: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
@@ -952,6 +961,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate text-xs font-medium">{hit.sourceName || (hit.sourceKind === "note" ? "Untitled note" : "Untitled file")}</span>
                         <span className={`shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground-2)] ${REVEAL_ON_HOVER}`}>{hit.sourceKind === "note" ? "Note" : "File"}{hit.scope ? ` · ${hit.scope === "workspace" ? "Workspace" : "Personal"}` : ""}</span>
+                        {retrievalLabel(hit) ? <span
+                          className="shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground-2)]"
+                          title={hit.vectorScore === undefined ? "Retrieval channel reported by the search backend." : `Retrieval channel reported by the search backend. Raw vector similarity: ${hit.vectorScore.toFixed(3)}.`}
+                        >{retrievalLabel(hit)}</span> : null}
                       </div>
                       <p className="mt-1 line-clamp-3 text-xs leading-5 text-[var(--muted-foreground-1)]"><MarkedSnippet text={hit.text.slice(0, 600)} query={query} /></p>
                     </li>

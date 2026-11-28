@@ -109,6 +109,10 @@ export const knowledgeSearchHitSchema = z.object({
   text: z.string(),
   score: z.number(),
   rank: z.number().int().positive(),
+  /** Retrieval channels that actually produced this hit; never inferred from its fused score. */
+  matchedBy: z.array(z.enum(["vector", "keyword"])).min(1).optional(),
+  /** Raw vector similarity when the vector channel produced this hit. */
+  vectorScore: z.number().optional(),
 });
 export type KnowledgeSearchHit = z.infer<typeof knowledgeSearchHitSchema>;
 
