@@ -63,7 +63,7 @@ export function ConnectAppCard(props: ConnectAppCardProps) {
       void readAccounts();
     };
     const timer = window.setInterval(() => {
-      if (popup.current && popup.current.closed) { popup.current = null; setConnecting(false); }
+      if (popup.current?.closed) { popup.current = null; setConnecting(false); }
       if (popup.current || !alive.current) return;
       void readAccounts();
     }, 5_000);

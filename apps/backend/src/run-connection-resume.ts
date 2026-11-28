@@ -43,7 +43,7 @@ export async function resumeRunConnectionPause(env: Env, input: {
   ownerId: string; runId: string; blockId: string;
 }): Promise<RunConnectionResumeOutcome | null> {
   const question = await getUiBlock(env, input.ownerId, input.runId, input.blockId);
-  if (!question?.block || question.block.type !== "connect_app") return null;
+  if (question?.block?.type !== "connect_app") return null;
   const block = question.block;
   if (question.status !== "pending") {
     return { status: "not_pending", pauseId: block.id, pauseStatus: question.status === "cancelled" ? "cancelled" : "answered" };

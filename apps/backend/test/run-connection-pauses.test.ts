@@ -58,7 +58,7 @@ async function fixture() {
   expect(policy?.status, await policy?.clone().text()).toBe(200);
   authState.dashboard = false;
   integrations.ready = false;
-  return { env, db, employee };
+  return { env, employee };
 }
 
 function answerRequest(runId: string, blockId: string) {
@@ -76,7 +76,7 @@ beforeEach(() => {
 
 describe("paused app calls resume the same run", () => {
   it("pauses a browser run once for a missing app account and offers a card", async () => {
-    const { env, db, employee } = await fixture();
+    const { env, employee } = await fixture();
     const first = await dispatchEmployeeToolForPrincipal(env, employee.id, principal(), "integrations.execute", ARGS, RUN);
     expect(first.status).toBe(409);
     const paused = await first.json() as { status: string; pauseId: string; blockId: string; providerKey: string };
@@ -94,7 +94,7 @@ describe("paused app calls resume the same run", () => {
   });
 
   it("keeps the ordinary refusal for a chat thread run", async () => {
-    const { env, db, employee } = await fixture();
+    const { env, employee } = await fixture();
     const response = await dispatchEmployeeToolForPrincipal(env, employee.id, principal(), "integrations.execute", ARGS, "slack:T1:C1:1.2");
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ ok: false, error: "integration_connection_disconnected" });
