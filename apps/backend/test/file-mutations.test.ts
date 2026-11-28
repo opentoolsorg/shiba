@@ -121,4 +121,17 @@ describe("file mutations", () => {
       sqlite.close();
     }
   });
+
+  it("does not move a personal file into another user's personal folder", async () => {
+    const { env, sqlite } = fixture();
+    try {
+      const foreignFolder = await createFolder(env, {
+        workspaceId: "ws", scope: "personal", name: "Private", createdBy: "other@example.test",
+      });
+      const record = await file(env);
+      await expect(updateFileDetails(env, record.id, { folderId: foreignFolder.id })).rejects.toThrow("Folder not found.");
+    } finally {
+      sqlite.close();
+    }
+  });
 });

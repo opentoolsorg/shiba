@@ -23,6 +23,33 @@ export interface FolderRow {
   created_by: string; created_at: number;
 }
 
+const EMPTY_FILE_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+const CREATE_TEXT_EXTENSIONS = new Set([
+  "md", "markdown", "htm", "html", "json", "txt", "log", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh",
+]);
+
+function emptyTextFileMime(name: string): string | null {
+  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  if (!CREATE_TEXT_EXTENSIONS.has(extension)) return null;
+  if (["md", "markdown"].includes(extension)) return "text/markdown";
+  if (["htm", "html"].includes(extension)) return "text/html";
+  if (extension === "json") return "application/json";
+  return "text/plain";
+}
+
+async function requireFolderInScope(
+  env: Env,
+  folderId: string,
+  input: { workspaceId: string; scope: KnowledgeScope; createdBy: string },
+): Promise<void> {
+  const folder = await env.AGENT_AUDIT.prepare(
+    `SELECT id, created_by FROM folders WHERE id=? AND workspace_id=? AND scope=?`,
+  ).bind(folderId, input.workspaceId, input.scope).first<{ id: string; created_by: string }>();
+  if (!folder || (input.scope === "personal" && folder.created_by !== input.createdBy)) {
+    throw new FilesStoreError("Folder not found.", 404);
+  }
+}
+
 function fileDto(row: Record<string, unknown>): KnowledgeFile {
   return {
     id: String(row.id),
@@ -54,6 +81,9 @@ export async function createFolder(
   const now = Date.now();
   const name = input.name.trim();
   if (!name || name.length > 200) throw new FilesStoreError("Folder name must be 1–200 characters.");
+  if (input.parentId) {
+    await requireFolderInScope(env, input.parentId, input);
+  }
   await env.AGENT_AUDIT.prepare(
     `INSERT INTO folders (id, workspace_id, scope, parent_id, name, created_by, created_at)
      VALUES (?,?,?,?,?,?,?)`,
@@ -126,6 +156,44 @@ export async function insertFileRecord(
 }
 
 
+export async function createEmptyTextFile(
+  env: Env,
+  input: { workspaceId: string; scope: KnowledgeScope; folderId?: string | null; name: string; createdBy: string },
+): Promise<{ file: KnowledgeFile; r2Key: string }> {
+  const name = input.name.trim();
+  if (!name || name.length > 200 || /[\\/]/.test(name) || /[\u0000-\u001f\u007f]/.test(name) || name === "." || name === "..") {
+    throw new FilesStoreError("File name must be 1–200 characters without slashes or control characters.");
+  }
+  const mime = emptyTextFileMime(name);
+  if (!mime || !isEditableKnowledgeTextFile({ name, mime, size: 0 })) {
+    throw new FilesStoreError("New files must use an editable text extension such as .md, .txt, .html, .json, or a source-file extension.");
+  }
+  if (input.folderId) {
+    await requireFolderInScope(env, input.folderId, input);
+  }
+  if (!env.FILES && !env.ARTIFACTS) throw new FilesStoreError("File storage unavailable.", 503);
+  const bucket = filesBucket(env);
+  const r2Key = `files/${input.workspaceId}/${input.scope}/created/${randomHex(12)}`;
+  await bucket.put(r2Key, new Uint8Array(), { httpMetadata: { contentType: mime } });
+  try {
+    const file = await insertFileRecord(env, {
+      workspaceId: input.workspaceId,
+      scope: input.scope,
+      folderId: input.folderId ?? null,
+      name,
+      mime,
+      size: 0,
+      r2Key,
+      sha256: EMPTY_FILE_SHA256,
+      createdBy: input.createdBy,
+    });
+    return { file, r2Key };
+  } catch (error) {
+    await bucket.delete(r2Key).catch(() => undefined);
+    throw error;
+  }
+}
+
 export async function updateTextFileContent(
   env: Env,
   fileId: string,
@@ -192,10 +260,11 @@ export async function updateFileDetails(
   if (!name || name.length > 240) throw new FilesStoreError("File name must be 1–240 characters.");
   const folderId = input.folderId === undefined ? file.folderId : input.folderId;
   if (folderId) {
-    const folder = await env.AGENT_AUDIT.prepare(
-      `SELECT id FROM folders WHERE id=? AND workspace_id=? AND scope=?`,
-    ).bind(folderId, file.workspaceId, file.scope).first<{ id: string }>();
-    if (!folder) throw new FilesStoreError("Folder not found.", 404);
+    await requireFolderInScope(env, folderId, {
+      workspaceId: file.workspaceId,
+      scope: file.scope,
+      createdBy: file.createdBy,
+    });
   }
   await env.AGENT_AUDIT.prepare(
     `UPDATE files SET name=?, folder_id=?, updated_at=? WHERE id=?`,
