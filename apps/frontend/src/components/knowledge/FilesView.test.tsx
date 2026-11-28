@@ -263,6 +263,8 @@ describe("FilesView", () => {
     await screen.findByText("No files yet");
     fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
     await screen.findByText("notes.md", { selector: "span" });
+    expect((screen.getByRole("button", { name: "Archived notes.md" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Open notes.md" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Restore notes.md" }));
     await waitFor(() => expect(api.mock.calls.some(([url, init]) => String(url).includes("/api/files/file-1/restore") && init?.method === "POST")).toBe(true));
     await screen.findByText("No archived files");
