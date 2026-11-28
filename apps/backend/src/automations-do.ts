@@ -6,6 +6,8 @@ import { APPROVAL_TTL_MS } from "./pending-approvals.js";
 import { LOCAL_INTAKE_HEADER } from "@shiba/shared";
 import { signInternalRequest } from "./edge-identity.js";
 import { listAutomationWorkflowRuns } from "./platform/automation-workflow-store.js";
+import { blockedWritesFor } from "./dry-run.js";
+import type { DryRunBlockedAction } from "@shiba/shared";
 import { MAX_APPROVED_TASK_CHARS } from "./task-limits.js";
 import { generateInboundSecret, verifyInboundSignature } from "./webhooks/inbound-signing.js";
 import { openInboundSecret, sealInboundSecret } from "./webhooks/secrets.js";
@@ -18,6 +20,7 @@ import {
 } from "@shiba/shared";
 import { reviewerTask } from "./review/prompt.js";
 import {
+  automationThreadKey,
   fireMatchingAutomations,
   buildAutomationTask,
   githubWebhookToEvent,
@@ -144,7 +147,10 @@ async function queueOnOrchestrator(
     signal: AbortSignal.timeout(30_000),
   });
   if (input.routineRun && env) {
-    request.headers.set(LOCAL_INTAKE_HEADER, `routine:${encodeURIComponent(input.routineRun.automationId)}:${input.routineRun.test ? "test" : "scheduled"}`);
+    request.headers.set(
+      LOCAL_INTAKE_HEADER,
+      `routine:${encodeURIComponent(input.routineRun.automationId)}:${input.routineRun.test ? "test" : "scheduled"}${input.routineRun.dryRun ? ":dry" : ""}`,
+    );
     await signInternalRequest(request, env);
   }
   const queued = await stub.fetch(request);
@@ -492,6 +498,33 @@ export class Automations {
     return fired;
   }
 
+  /**
+   * Recent test runs of this routine with what each run refused. Widget data
+   * only: every write is already refused at its own boundary, so a read
+   * failure here hides the report and never enables a write.
+   */
+  private async readTestRuns(automation: Automation): Promise<unknown[]> {
+    try {
+      const response = await (await this.orchestrator()).fetch(
+        new Request("https://internal/api/runs?limit=500&view=summary", { method: "GET", signal: AbortSignal.timeout(10_000) }),
+      );
+      if (!response.ok) return [];
+      const body = await response.json() as {
+        runs?: { runId?: string; status?: string; createdAt?: number; routineRun?: { automationId?: string; dryRun?: boolean } }[];
+      };
+      const matches = (body.runs ?? []).filter((run) =>
+        run.runId && run.routineRun?.dryRun === true && run.routineRun.automationId === automation.id);
+      return await Promise.all(matches.slice(0, 3).map(async (run) => ({
+        runId: run.runId,
+        status: run.status ?? "unknown",
+        at: run.createdAt ?? null,
+        blocked: blockedWritesFor(automation.testRunBlocked, run.runId!),
+      })));
+    } catch {
+      return [];
+    }
+  }
+
   private async orchestrator(): Promise<OrchestratorStub> {
     return orchestratorFor(this.env, { workspaceId: this.scope.workspaceId });
   }
@@ -594,6 +627,37 @@ export class Automations {
 
   private async fetchLocal(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === "/internal/test-run-blocked") {
+      let body: unknown;
+      try {
+        body = await request.json();
+      } catch {
+        return Response.json({ error: "Request body is not valid JSON." }, { status: 400 });
+      }
+      const record = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
+      const kinds = ["repository_write", "pull_request", "connector_write", "unknown_write"];
+      if (typeof record.automationId !== "string" || typeof record.runId !== "string" ||
+          typeof record.target !== "string" || typeof record.kind !== "string" || !kinds.includes(record.kind)) {
+        return Response.json({ error: "Invalid blocked-write record." }, { status: 400 });
+      }
+      const entry = {
+        runId: record.runId.slice(0, 200),
+        kind: record.kind as DryRunBlockedAction["kind"],
+        target: record.target.slice(0, 512),
+        at: Number.isFinite(record.at) ? Number(record.at) : Date.now(),
+      };
+      return this.ctx.storage.transaction(async (transaction) => {
+        const state = await transaction.get<AutomationsState>("state") ?? { items: [] };
+        const latest = state.items.find((item) => item.id === record.automationId);
+        if (!latest) return Response.json({ error: "Automation not found." }, { status: 404 });
+        // Keep the newest 100 refusals; the report only shows recent test runs.
+        const testRunBlocked = [...(latest.testRunBlocked ?? []), entry].slice(-100);
+        await transaction.put("state", {
+          items: state.items.map((item) => item.id === latest.id ? { ...item, testRunBlocked } : item),
+        } satisfies AutomationsState);
+        return Response.json({ ok: true });
+      });
+    }
     if (request.method === "POST" && url.pathname === "/internal/tick") {
       const result = await this.tick(await this.orchestrator());
       return Response.json(result);
@@ -930,7 +994,8 @@ export class Automations {
       const automation = (await this.load()).get(id);
       if (!automation) return Response.json({ error: "Automation not found." }, { status: 404 });
       const runs = this.env.AGENT_AUDIT ? await listAutomationWorkflowRuns(this.env, id) : [];
-      return Response.json({ automation: publicAutomation(automation), runs });
+      const testRuns = await this.readTestRuns(automation);
+      return Response.json({ automation: publicAutomation(automation), runs, testRuns });
     }
     if (itemId && (request.method === "PATCH" || request.method === "DELETE")) {
       let id: string;
@@ -1102,6 +1167,41 @@ export class Automations {
         await transaction.put("state", { items: state.items.map((item) => item.id === id ? updated : item) } satisfies AutomationsState);
         return Response.json({ automation: publicAutomation(updated) });
       });
+    }
+    const testRunId = /^\/api\/automations\/([^/]+)\/test-run\/?$/.exec(url.pathname)?.[1];
+    if (testRunId && request.method === "POST") {
+      let id: string;
+      try { id = decodeURIComponent(testRunId); }
+      catch { return Response.json({ error: "Automation not found." }, { status: 404 }); }
+      const automation = (await this.load()).get(id);
+      if (!automation) {
+        return Response.json({ error: "Automation not found." }, { status: 404 });
+      }
+      if (!automationsEnabled(this.env.AUTOMATIONS_ENABLED)) {
+        return Response.json({ error: "Automations are disabled globally." }, { status: 409 });
+      }
+      // A test run is a rehearsal: it may run while the routine is paused, and
+      // it never publishes, because every write is refused downstream.
+      try {
+        const queued = await queueOnOrchestrator(await this.orchestrator(), {
+          routineRun: { automationId: automation.id, test: true, dryRun: true },
+          repoUrl: automation.repoUrl,
+          ...(automation.executionTarget !== undefined ? { executionTarget: automation.executionTarget } : {}),
+          task: automation.prompt,
+          publishPullRequest: false,
+          threadKey: automationThreadKey(automation.id),
+          ...(automation.customAgentId ? { customAgentId: automation.customAgentId } : {}),
+          ...(automation.customAgentPin ? {
+            expectedCustomAgentVersion: automation.customAgentPin.version,
+            orgId: automation.customAgentPin.orgId,
+          } : {}),
+        }, this.env);
+        return Response.json({ ok: true, id: automation.id, approvalId: queued.approvalId, dryRun: true });
+      } catch (error) {
+        return Response.json({
+          error: error instanceof Error ? error.message : "Test run could not be queued.",
+        }, { status: 502 });
+      }
     }
     const manualId = /^\/api\/automations\/([^/]+)\/run\/?$/.exec(url.pathname)?.[1];
     if (manualId && request.method === "POST") {

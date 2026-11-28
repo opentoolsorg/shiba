@@ -6,7 +6,10 @@ import type { Env } from "./env.js";
 import { AUTOMATIONS_DO_NAME } from "./automation-runner.js";
 import { AUTOMATION_WORKSPACE_HEADER } from "./platform/automations-scope.js";
 
-export function automationsStub(env: Env, workspaceId?: string) {
+/** Only the binding and scope flag decide where the automations object lives. */
+type AutomationsStubEnv = Pick<Env, "Automations" | "SHIBA_SCOPED_DO">;
+
+export function automationsStub(env: AutomationsStubEnv, workspaceId?: string) {
   const stub = env.Automations.get(env.Automations.idFromName(AUTOMATIONS_DO_NAME));
   if (env.SHIBA_SCOPED_DO !== "1") return stub;
   return {

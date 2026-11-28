@@ -15,7 +15,7 @@ export const TOOL_INPUT_MARKER = "SHIBA_AI_COWORKER_CODING_TASK_JSON";
 export const RESULT_MARKER = "SHIBA_AI_COWORKER_CODING_RESULT_JSON";
 
 const codingTaskInputSchema = z.object({
-  routineRun: z.object({ automationId: z.string().min(1), test: z.boolean() }).optional(),
+  routineRun: z.object({ automationId: z.string().min(1), test: z.boolean(), dryRun: z.boolean().optional() }).optional(),
   draftTaskId: draftTaskReferenceSchema.shape.draftTaskId.optional(),
   draftTaskVersion: draftTaskReferenceSchema.shape.draftTaskVersion.optional(),
   onboardingSourceSnapshot: onboardingSourceSnapshotSchema.optional(),
@@ -29,6 +29,8 @@ const codingTaskInputSchema = z.object({
   /** Worker-authored. Publishing proposes a separate human action after the sandbox settles. */
   deferPullRequestPublish: z.boolean().optional(),
   sandboxId: z.string().min(1),
+  /** Run identity for the dry-run ledger; carried, never trusted for policy. */
+  runId: z.string().min(1).max(512).optional(),
   /** Org context for per-org sandbox settings and model keys. */
   orgId: z.string().min(1).max(128).optional(),
   /** Frozen sandbox provider id for this run (task/org/agent override). */

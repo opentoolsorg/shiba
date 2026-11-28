@@ -34,6 +34,8 @@ export interface SandboxEgressPin {
   >;
   /** GitHub REST scope: allowed repo path prefix, e.g. `/owner/repo`. */
   githubRepoPath?: string;
+  /** Routine test run that refuses (and records) every repository write. */
+  dryRun?: { runId: string; automationId: string; workspaceId?: string };
   /** Org context for per-org model key and egress handling. */
   orgId?: string;
   /** Authenticated user whose credentials may be attached at egress. */

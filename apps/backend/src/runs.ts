@@ -54,7 +54,7 @@ export {
 } from "@shiba/shared";
 
 export function createRun(args: OnboardingRunFields & {
-  routineRun?: { automationId: string; test: boolean };
+  routineRun?: { automationId: string; test: boolean; dryRun?: boolean };
   outputArchive?: import("@shiba/shared").RunOutputArchivePolicy;
   runId: string;
   sandboxId: string;

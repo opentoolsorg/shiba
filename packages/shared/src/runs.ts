@@ -44,7 +44,7 @@ export interface DashboardRunProvenance {
 }
 
 export interface DelegatedRun extends OnboardingRunFields {
-  routineRun?: { automationId: string; test: boolean };
+  routineRun?: { automationId: string; test: boolean; dryRun?: boolean };
   routineOutcome?: { noUpdate: boolean; failureReason?: string };
   sandboxMeter?: import("./usage-budget.js").SandboxMeter;
   /**

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { routineCadence, routineCron, routineInfo, WEEKDAYS, type RoutinePreset, type RoutineRecord, type RoutineSource } from "../routines";
+import { routineCadence, routineCron, routineInfo, WEEKDAYS, type RoutinePreset, type RoutineRecord, type RoutineSource, type RoutineTestRun } from "../routines";
 import { WorkDetailModal } from "./WorkDetailModal";
 
 const control = "min-h-11 rounded border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--fg)] disabled:opacity-50";
@@ -44,8 +44,43 @@ interface RoutineHistoryRun {
   created_at: number;
 }
 
+const BLOCKED_LABEL: Record<string, string> = {
+  repository_write: "Repository write",
+  pull_request: "Pull request",
+  connector_write: "Connector write",
+  unknown_write: "Unverified write",
+};
+const TEST_RUN_LABEL: Record<string, string> = {
+  queued: "Waiting to start",
+  running: "Running",
+  completed: "Finished",
+  error: "Failed",
+  aborted: "Stopped",
+  cancelled: "Cancelled",
+  unknown: "Outcome unknown",
+};
+
+function TestRuns({ testRuns }: { testRuns: RoutineTestRun[] }) {
+  if (!testRuns.length) return null;
+  return <div className="w-full min-w-0 space-y-2 border-t border-[var(--border-1)] pt-2">
+    <p className="text-xs font-medium">Test runs</p>
+    {testRuns.map((run) => <details key={run.runId} className="text-xs">
+      <summary className="min-h-11 cursor-pointer content-center break-words rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fg)]">
+        Test run · {TEST_RUN_LABEL[run.status] ?? run.status} · {run.blocked.length} {run.blocked.length === 1 ? "write blocked" : "writes blocked"}
+        {run.at ? <span className="ml-2 tabular-nums text-[var(--muted-foreground-2)]">{new Date(run.at).toLocaleString()}</span> : null}
+      </summary>
+      {run.blocked.length ? <ul className="mt-1 space-y-1 pl-4">
+        {run.blocked.map((action) => <li key={`${action.kind}-${action.at}-${action.target}`} className="break-words">
+          {BLOCKED_LABEL[action.kind] ?? action.kind}: <code className="break-all">{action.target}</code> — not executed
+        </li>)}
+      </ul> : <p className="mt-1 text-[var(--muted-foreground-2)]">No writes were attempted, so nothing was blocked.</p>}
+    </details>)}
+  </div>;
+}
+
 function RoutineHistory({ record }: { record: RoutineRecord }) {
   const [runs, setRuns] = useState<RoutineHistoryRun[]>([]);
+  const [testRuns, setTestRuns] = useState<RoutineTestRun[]>(record.testRuns ?? []);
   const [error, setError] = useState("");
   useEffect(() => {
     let current = true;
@@ -53,8 +88,8 @@ function RoutineHistory({ record }: { record: RoutineRecord }) {
       try {
         const response = await fetch(`/api/automations/${encodeURIComponent(record.id)}`);
         if (!response.ok) throw new Error(`Could not load recent runs (${response.status}).`);
-        const body = await response.json() as { runs?: RoutineHistoryRun[] };
-        if (current) { setRuns(body.runs ?? []); setError(""); }
+        const body = await response.json() as { runs?: RoutineHistoryRun[]; testRuns?: RoutineTestRun[] };
+        if (current) { setRuns(body.runs ?? []); setTestRuns((body.testRuns ?? []).filter((run) => run.runId)); setError(""); }
       } catch (cause) {
         if (current) setError(cause instanceof Error ? cause.message : "Could not load recent runs.");
       }
@@ -64,6 +99,7 @@ function RoutineHistory({ record }: { record: RoutineRecord }) {
   }, [record]);
   return <div className="w-full min-w-0">
     {error ? <p role="alert" className="text-xs text-[var(--destructive-fg)]">{error}</p> : null}
+    <TestRuns testRuns={testRuns} />
     {runs.length ? <ul aria-label={`Recent runs for ${routineInfo(record).name}`} className="divide-y divide-[var(--border-1)] border-t border-[var(--border-1)]">
       {runs.map((run) => {
         const timestamp = <time dateTime={new Date(run.created_at).toISOString()} className="text-xs font-normal tabular-nums text-[var(--muted-foreground-2)]">{new Date(run.created_at).toLocaleString()}</time>;
@@ -85,6 +121,7 @@ function RoutineHistory({ record }: { record: RoutineRecord }) {
 export function RoutinesList({ routines, error, onChanged }: { routines: RoutineRecord[]; error?: string; onChanged(): void }) {
   const [busy, setBusy] = useState("");
   const [mutationError, setMutationError] = useState("");
+  const [testRunNotice, setTestRunNotice] = useState("");
   const [revealed, setRevealed] = useState<{ id: string; secret: string } | null>(null);
   const changeSecret = async (id: string, method: "POST" | "DELETE") => {
     setBusy(id); setMutationError(""); setRevealed(null);
@@ -95,6 +132,16 @@ export function RoutinesList({ routines, error, onChanged }: { routines: Routine
       if (body.hookSecret) setRevealed({ id, secret: body.hookSecret });
       onChanged();
     } catch (cause) { setMutationError(cause instanceof Error ? cause.message : "Could not change webhook secret."); }
+    finally { setBusy(""); }
+  };
+  const startTestRun = async (routine: RoutineRecord) => {
+    setBusy(`test-${routine.id}`); setMutationError(""); setTestRunNotice("");
+    try {
+      const response = await fetch(`/api/automations/${encodeURIComponent(routine.id)}/test-run`, { method: "POST" });
+      const body = await response.json() as { approvalId?: string; error?: string };
+      if (!response.ok) throw new Error(body.error || "Could not queue a test run.");
+      setTestRunNotice("Test run queued. Approve it in Approvals to start it; every write stays blocked.");
+    } catch (cause) { setMutationError(cause instanceof Error ? cause.message : "Could not queue a test run."); }
     finally { setBusy(""); }
   };
   const toggle = async (routine: RoutineRecord) => {
@@ -108,6 +155,7 @@ export function RoutinesList({ routines, error, onChanged }: { routines: Routine
   };
   return <section aria-label="Routines" className="min-h-0 overflow-y-auto p-4">
     {error || mutationError ? <p role="alert">{error || mutationError}</p> : null}
+    {testRunNotice ? <p role="status" className="border-b border-[var(--border-1)] pb-2 text-sm">{testRunNotice}</p> : null}
     {!error && !routines.length ? <p className="text-sm text-[var(--muted-foreground-2)]">No routines yet. Choose “Repeat this…” on a task to schedule recurring work.</p> : null}
     {routines.map((record) => {
       const routine = routineInfo(record);
@@ -123,7 +171,13 @@ export function RoutinesList({ routines, error, onChanged }: { routines: Routine
             {revealed?.id === record.id ? <div><p>Save this secret now. It will not be shown again.</p><code className="break-all">{revealed.secret}</code><button type="button" className={control} onClick={() => void navigator.clipboard.writeText(revealed.secret).catch(() => setMutationError("Could not copy secret."))}>Copy secret</button><button type="button" className={control} onClick={() => setRevealed(null)}>Hide secret</button></div> : null}
           </div> : null}
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={control} disabled={busy === `test-${record.id}`} onClick={() => void startTestRun(record)}>Start test run</button>
         <button type="button" role="switch" aria-checked={record.enabled} aria-label={`Enable ${routine.name}`} disabled={busy === record.id} className={control} onClick={() => void toggle(record)}>{record.enabled ? "On" : "Off"}</button>
+        </div>
+        <p className="w-full min-w-0 text-xs text-[var(--muted-foreground-2)]">
+          A test run executes the routine once with every write refused and recorded, and it starts only after you approve it in Approvals.
+        </p>
         <RoutineHistory record={record} />
       </article>;
     })}

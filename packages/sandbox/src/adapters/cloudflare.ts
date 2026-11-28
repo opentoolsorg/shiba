@@ -17,7 +17,10 @@ export interface CloudflareSandboxRpc {
   approveEgressOverrides(
     overrides: Array<{ host: string; handler: string; params?: Record<string, string> }>,
   ): Promise<void>;
-  approveRepoScope(allowedPath: string): Promise<void>;
+  approveRepoScope(
+    allowedPath: string,
+    dryRun?: { runId: string; automationId: string },
+  ): Promise<void>;
   setOutboundOrgId?(orgId: string): Promise<void>;
   setOutboundInitiatorUserId?(userId: string): Promise<void>;
   setOutboundGatewayByokAlias?(alias: string): Promise<void>;
@@ -93,7 +96,8 @@ function wrapRpc(
         }
       }
       if (pin.githubRepoPath) {
-        await rpc.approveRepoScope(pin.githubRepoPath);
+        if (pin.dryRun) await rpc.approveRepoScope(pin.githubRepoPath, pin.dryRun);
+        else await rpc.approveRepoScope(pin.githubRepoPath);
       }
       if (pin.orgId && rpc.setOutboundOrgId) {
         await rpc.setOutboundOrgId(pin.orgId);

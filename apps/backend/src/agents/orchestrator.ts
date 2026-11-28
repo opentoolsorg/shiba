@@ -2289,6 +2289,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         publishPullRequest: input.publishPullRequest,
         deferPullRequestPublish: input.publishPullRequest,
         sandboxId,
+        runId,
         accessAgent: this.name,
         approvalThreadKey: pointer?.threadKey ?? this.name,
         ...((() => {

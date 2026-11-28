@@ -35,7 +35,7 @@ import { isActiveStatus, isTerminalStatus, normalizeRun } from "./runs.js";
 
 /** The creation payload a `queue` command carries — createRun's args. */
 export interface QueuedRunInput extends OnboardingRunFields {
-  routineRun?: { automationId: string; test: boolean };
+  routineRun?: { automationId: string; test: boolean; dryRun?: boolean };
   outputArchive?: import("./run-output-archive.js").RunOutputArchivePolicy;
   sandboxId: string;
   repoUrl: string;
