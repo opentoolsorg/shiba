@@ -93,9 +93,19 @@ describe("ttl purge on read", () => {
   it("purges expired facts lazily and keeps durable rows", () => {
     const store = makeStore();
     const now = 10_000;
-    const expired = store.bankFact({ fact: "short-lived", source: "run", ttl: now - 1, nowMs: now });
+    const expired = store.bankFact({
+      fact: "short-lived",
+      source: "run",
+      ttl: now - 1,
+      nowMs: now,
+    });
     const durable = store.bankFact({ fact: "forever", source: "run", nowMs: now });
-    const future = store.bankFact({ fact: "still fresh", source: "run", ttl: now + 60_000, nowMs: now });
+    const future = store.bankFact({
+      fact: "still fresh",
+      source: "run",
+      ttl: now + 60_000,
+      nowMs: now,
+    });
     // Purge happens inside the read path — no sweeper exists.
     expect(store.getFact(expired.id, now)).toBeNull();
     expect(store.listFacts({ nowMs: now }).map((f) => f.id)).toEqual([future.id, durable.id]);
@@ -267,7 +277,9 @@ function makeHarness(envOverrides: { memoryEnabled?: string } = {}): Harness {
       ) => {
         const matches = [...vectors.entries()]
           .filter(([, v]) =>
-            options?.filter?.agent === undefined ? true : v.metadata?.agent === options.filter.agent,
+            options?.filter?.agent === undefined
+              ? true
+              : v.metadata?.agent === options.filter.agent,
           )
           .map(([id, v]) => ({
             id,
@@ -314,7 +326,12 @@ function send(stub: FakeStub, method: string, path: string, body?: unknown): Pro
   );
 }
 
-async function bank(stub: FakeStub, fact: string, source = "run", extra: Record<string, unknown> = {}) {
+async function bank(
+  stub: FakeStub,
+  fact: string,
+  source = "run",
+  extra: Record<string, unknown> = {},
+) {
   const res = await send(stub, "POST", "/facts", { fact, source, ...extra });
   return {
     res,
@@ -339,6 +356,29 @@ describe("Memory DO routes", () => {
       fact: { id: string; agent: string };
     };
     expect(fetched.fact.agent).toBe("intern");
+  });
+
+  it("edits a fact in place and refreshes its vector metadata", async () => {
+    const h = makeHarness();
+    const { body } = await bank(h.stub("intern"), "deploys happen on Fridays");
+    const id = body.fact?.id ?? "";
+    const res = await send(h.stub("intern"), "PATCH", `/facts/${id}`, {
+      fact: "deploys happen on Thursdays",
+      source: "manual",
+    });
+    expect(res.status).toBe(200);
+    const edited = (await res.json()) as {
+      fact: { id: string; fact: string; source: string; created_at: number };
+    };
+    expect(edited.fact.id).toBe(id);
+    expect(edited.fact.fact).toBe("deploys happen on Thursdays");
+    expect(edited.fact.source).toBe("manual");
+    expect(h.vectors.get(id)?.metadata?.fact).toBe("deploys happen on Thursdays");
+    expect(h.vectors.get(id)?.metadata?.source).toBe("manual");
+    const fetched = (await (await get(h.registry, `/facts/${id}`)).json()) as {
+      fact: { fact: string; agent: string };
+    };
+    expect(fetched.fact).toMatchObject({ fact: "deploys happen on Thursdays", agent: "intern" });
   });
 
   it("merges cross-agent fact listing on the registry stub", async () => {
@@ -399,12 +439,15 @@ describe("Memory DO routes", () => {
     const { body } = await bank(owner, "retained searchable fact");
     const id = body.fact!.id;
     const originalFetch = h.registry.fetch;
-    h.registry.fetch = (request) => request.method === "DELETE"
-      ? Promise.resolve(new Response("unavailable", { status: 503 }))
-      : originalFetch(request);
+    h.registry.fetch = (request) =>
+      request.method === "DELETE"
+        ? Promise.resolve(new Response("unavailable", { status: 503 }))
+        : originalFetch(request);
     expect((await send(owner, "DELETE", `/facts/${id}`)).status).toBe(503);
     expect(h.vectors.has(id)).toBe(true);
-    const recalled = await (await get(h.registry, "/facts/search?q=retained")).json() as { facts: Array<{ id: string }> };
+    const recalled = (await (await get(h.registry, "/facts/search?q=retained")).json()) as {
+      facts: Array<{ id: string }>;
+    };
     expect(recalled.facts.map((fact) => fact.id)).toEqual([id]);
     h.registry.fetch = originalFetch;
     expect((await send(owner, "DELETE", `/facts/${id}`)).status).toBe(200);
@@ -422,10 +465,14 @@ describe("Memory DO routes", () => {
     const originalFetch = h.registry.fetch;
     h.registry.fetch = () => Promise.resolve(new Response("unavailable", { status: 503 }));
     expect((await get(owner, `/facts/${id}`)).status).toBe(200);
-    expect(h.dbs.get("intern")!.prepare("SELECT * FROM index_repair_pending").all()).toHaveLength(1);
+    expect(h.dbs.get("intern")!.prepare("SELECT * FROM index_repair_pending").all()).toHaveLength(
+      1,
+    );
     h.registry.fetch = originalFetch;
     expect((await get(owner, `/facts/${id}`)).status).toBe(200);
-    expect(h.dbs.get("intern")!.prepare("SELECT * FROM index_repair_pending").all()).toHaveLength(0);
+    expect(h.dbs.get("intern")!.prepare("SELECT * FROM index_repair_pending").all()).toHaveLength(
+      0,
+    );
     expect(h.vectors.has(id)).toBe(true);
   });
 
@@ -511,9 +558,9 @@ describe("Memory DO routes", () => {
       started_at: 1_000,
     });
     expect(okSession.status).toBe(201);
-    expect(((await okSession.json()) as { session: { started_at: number } }).session.started_at).toBe(
-      1_000,
-    );
+    expect(
+      ((await okSession.json()) as { session: { started_at: number } }).session.started_at,
+    ).toBe(1_000);
   });
 
   it("rejects caller ids that shadow the /facts routes or already exist", async () => {
@@ -547,14 +594,16 @@ describe("Memory DO routes", () => {
       sessions: Array<{ agent: string }>;
     };
     expect(listed.sessions).toEqual([expect.objectContaining({ agent: "intern" })]);
-    expect((await send(h.stub("intern"), "POST", "/sessions", { agent: "x", summary: "y" })).status).toBe(
-      400,
-    );
+    expect(
+      (await send(h.stub("intern"), "POST", "/sessions", { agent: "x", summary: "y" })).status,
+    ).toBe(400);
   });
 
   it("rejects bank on the registry stub", async () => {
     const h = makeHarness();
-    expect((await send(h.registry, "POST", "/facts", { fact: "x", source: "run" })).status).toBe(400);
+    expect((await send(h.registry, "POST", "/facts", { fact: "x", source: "run" })).status).toBe(
+      400,
+    );
   });
 
   it("supports a duration-style ttl_ms on bank", async () => {
@@ -760,25 +809,28 @@ describe("Memory DO routes", () => {
     expect(scoped.facts).toHaveLength(1);
   });
 
-  it.each([true, false])("skips a failing agent stub in cross-agent recall (metadata: %s)", async (metadata) => {
-    const h = makeHarness();
-    await bank(h.stub("intern"), "alpha survives");
-    const { body } = await bank(h.stub("flaky"), "beta unreachable");
-    const id = body.fact?.id ?? "";
-    expect(id).toBeTruthy();
-    // Exercise both metadata validation and the legacy join path.
-    const vector = h.vectors.get(id);
-    if (vector && !metadata) vector.metadata = { agent: "flaky" };
-    const flaky = h.stubs.get("flaky");
-    expect(flaky).toBeDefined();
-    if (flaky) {
-      flaky.fetch = () => Promise.resolve(new Response("boom", { status: 500 }));
-    }
-    const res = await get(h.registry, "/facts/search?q=a%20query");
-    expect(res.status).toBe(200);
-    const facts = ((await res.json()) as { facts: Array<{ agent: string }> }).facts;
-    expect(facts.map((f) => f.agent)).toEqual(["intern"]);
-  });
+  it.each([true, false])(
+    "skips a failing agent stub in cross-agent recall (metadata: %s)",
+    async (metadata) => {
+      const h = makeHarness();
+      await bank(h.stub("intern"), "alpha survives");
+      const { body } = await bank(h.stub("flaky"), "beta unreachable");
+      const id = body.fact?.id ?? "";
+      expect(id).toBeTruthy();
+      // Exercise both metadata validation and the legacy join path.
+      const vector = h.vectors.get(id);
+      if (vector && !metadata) vector.metadata = { agent: "flaky" };
+      const flaky = h.stubs.get("flaky");
+      expect(flaky).toBeDefined();
+      if (flaky) {
+        flaky.fetch = () => Promise.resolve(new Response("boom", { status: 500 }));
+      }
+      const res = await get(h.registry, "/facts/search?q=a%20query");
+      expect(res.status).toBe(200);
+      const facts = ((await res.json()) as { facts: Array<{ agent: string }> }).facts;
+      expect(facts.map((f) => f.agent)).toEqual(["intern"]);
+    },
+  );
 
   it("validates metadata-backed hits against the live owning stub", async () => {
     const h = makeHarness();
@@ -796,8 +848,9 @@ describe("Memory DO routes", () => {
     }
     const res = await get(h.registry, "/facts/search?q=metadata");
     expect(res.status).toBe(200);
-    const facts = ((await res.json()) as { facts: Array<{ id: string; fact: string; agent: string }> })
-      .facts;
+    const facts = (
+      (await res.json()) as { facts: Array<{ id: string; fact: string; agent: string }> }
+    ).facts;
     expect(facts).toEqual([]);
   });
 
@@ -922,7 +975,9 @@ describe("Memory DO routes", () => {
     const other = await bank(h.stub("scout"), "shared fact text");
     expect(other.res.status).toBe(201);
     expect((other.body.fact as { duplicate_of?: string }).duplicate_of).toBeUndefined();
-    const scoutFacts = (await (await get(h.stub("scout"), "/facts")).json()) as { facts: unknown[] };
+    const scoutFacts = (await (await get(h.stub("scout"), "/facts")).json()) as {
+      facts: unknown[];
+    };
     expect(scoutFacts.facts).toHaveLength(1);
   });
 

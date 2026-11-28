@@ -2,12 +2,13 @@
  * MemoryTab — Durable agent memory view (banked facts, recorded sessions, workspace sources).
  * Renders inside MainCard with a 48px header row, breadcrumb navigation, and search/sync actions.
  */
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+
 import { Brain, ChevronRight, History, RefreshCw, Search, X } from "lucide-react";
+import { Fragment, type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MemoryFact, MemorySession } from "../types";
 import { formatTimeAgo } from "../ui-helpers";
-import { MemoriesLoadingState } from "./knowledge/MemoriesLoadingState";
 import type { AppNavView } from "./AppNavRail";
+import { MemoriesLoadingState } from "./knowledge/MemoriesLoadingState";
 import { MemorySourcesView } from "./MemorySourcesView";
 import { EmptyState, type Scope } from "./ui/ContextPanel";
 
@@ -24,7 +25,9 @@ async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   const body = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) {
-    throw new Error(typeof body.error === "string" ? body.error : `Request failed: ${response.status}`);
+    throw new Error(
+      typeof body.error === "string" ? body.error : `Request failed: ${response.status}`,
+    );
   }
   return body;
 }
@@ -101,15 +104,24 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
   const [searchActive, setSearchActive] = useState(false);
   const [showSearchInput, setShowSearchInput] = useState(false);
   const [lastRecallQuery, setLastRecallQuery] = useState("");
-  const [loading, setLoading] = useState(initialFacts === undefined && initialSessions === undefined);
+  const [loading, setLoading] = useState(
+    initialFacts === undefined && initialSessions === undefined,
+  );
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [expandedSession, setExpandedSession] = useState<string | null>(null);
   const [confirmForget, setConfirmForget] = useState<string | null>(null);
   const [forgetBusy, setForgetBusy] = useState<string | null>(null);
+  const [newFact, setNewFact] = useState("");
+  const [addBusy, setAddBusy] = useState(false);
+  const [editingFactId, setEditingFactId] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
+  const [editBusy, setEditBusy] = useState<string | null>(null);
 
-  const [internalViewMode, setInternalViewMode] = useState<MemoryViewMode>(props.initialViewMode ?? "facts");
+  const [internalViewMode, setInternalViewMode] = useState<MemoryViewMode>(
+    props.initialViewMode ?? "facts",
+  );
   const viewMode = externalView ?? internalViewMode;
 
   const handleSelectView = (view: MemoryViewMode) => {
@@ -209,6 +221,70 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
     [onForgetFact, onCountsChange],
   );
 
+  const flashNotice = useCallback((message: string) => {
+    setNotice(message);
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => {
+      noticeTimerRef.current = null;
+      setNotice(null);
+    }, 4000);
+  }, []);
+
+  const addFact = useCallback(async () => {
+    const factText = newFact.trim();
+    if (factText === "") return;
+    setAddBusy(true);
+    setError(null);
+    try {
+      const body = await apiJson<{ fact?: MemoryFact }>("/api/memory/facts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fact: factText, source: "manual" }),
+      });
+      if (!body.fact) throw new Error("Memory write returned no fact.");
+      setFacts((prev) => [body.fact as MemoryFact, ...prev]);
+      totalFactsRef.current += 1;
+      onCountsChange?.({ facts: totalFactsRef.current });
+      setNewFact("");
+      flashNotice("Memory saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAddBusy(false);
+    }
+  }, [flashNotice, newFact, onCountsChange]);
+
+  const saveFactEdit = useCallback(
+    async (factId: string) => {
+      const factText = editText.trim();
+      if (factText === "") return;
+      setEditBusy(factId);
+      setError(null);
+      try {
+        const body = await apiJson<{ fact?: MemoryFact }>(
+          `/api/memory/facts/${encodeURIComponent(factId)}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fact: factText }),
+          },
+        );
+        if (!body.fact) throw new Error("Memory edit returned no fact.");
+        setFacts((prev) =>
+          prev.map((fact) => (fact.id === factId ? (body.fact as MemoryFact) : fact)),
+        );
+        setEditingFactId(null);
+        setEditText("");
+        flashNotice("Memory updated.");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setEditBusy(null);
+      }
+    },
+    [editText, flashNotice],
+  );
+
   const availableAgents = useMemo(() => {
     const agents = new Set<string>();
     for (const f of facts) if (f.agent) agents.add(f.agent);
@@ -237,14 +313,17 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
     viewMode === "facts"
       ? "Banked Facts"
       : viewMode === "sources"
-      ? "Workspace Sources"
-      : "Recorded Sessions";
+        ? "Workspace Sources"
+        : "Recorded Sessions";
 
   return (
     <div className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${className}`.trim()}>
       {/* 48px Header row: Breadcrumb + Actions */}
       <div className="h-12 border-b border-[#e4e4e7] dark:border-zinc-800 px-4 flex items-center justify-between shrink-0">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs font-mono text-[#71717a] dark:text-zinc-400">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1.5 text-xs font-mono text-[#71717a] dark:text-zinc-400"
+        >
           <span>{scopeLabel}</span>
           <span className="text-[#a1a1aa] dark:text-zinc-600">/</span>
           <span>Memory</span>
@@ -276,7 +355,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
 
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
         {/* Controlled views still need section access when their sidebar is hidden. */}
-        <nav aria-label="Memory sections" className={`${externalView && !sidebarCollapsed ? "lg:hidden " : ""}flex flex-wrap items-center gap-1 bg-[#f4f4f5] dark:bg-zinc-800/80 p-1 rounded-lg border border-[#e4e4e7] dark:border-zinc-800`}>
+        <nav
+          aria-label="Memory sections"
+          className={`${externalView && !sidebarCollapsed ? "lg:hidden " : ""}flex flex-wrap items-center gap-1 bg-[#f4f4f5] dark:bg-zinc-800/80 p-1 rounded-lg border border-[#e4e4e7] dark:border-zinc-800`}
+        >
           <button
             type="button"
             onClick={() => handleSelectView("facts")}
@@ -361,23 +443,23 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             {viewMode === "facts" || (viewMode === "sessions" && availableAgents.length > 1) ? (
               <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-[#71717a] dark:text-zinc-400">
                 {viewMode === "facts" ? (
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="uppercase tracking-wider text-[10px] font-mono">Source:</span>
-                  {(["all", "run", "email"] as const).map((src) => (
-                    <button
-                      key={src}
-                      type="button"
-                      onClick={() => setSourceFilter(src)}
-                      className={`px-2 py-0.5 rounded-md border text-xs font-mono transition-colors  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
-                        sourceFilter === src
-                          ? "bg-white dark:bg-zinc-800 text-[#0a0a0a] dark:text-zinc-100 border-[#0a0a0a] dark:border-zinc-400 font-semibold shadow-xs"
-                          : "bg-transparent border-transparent hover:border-[#e4e4e7] dark:hover:border-zinc-700 text-[#71717a] dark:text-zinc-400"
-                      }`}
-                    >
-                      {src === "all" ? "All" : src.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="uppercase tracking-wider text-[10px] font-mono">Source:</span>
+                    {(["all", "run", "email"] as const).map((src) => (
+                      <button
+                        key={src}
+                        type="button"
+                        onClick={() => setSourceFilter(src)}
+                        className={`px-2 py-0.5 rounded-md border text-xs font-mono transition-colors  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
+                          sourceFilter === src
+                            ? "bg-white dark:bg-zinc-800 text-[#0a0a0a] dark:text-zinc-100 border-[#0a0a0a] dark:border-zinc-400 font-semibold shadow-xs"
+                            : "bg-transparent border-transparent hover:border-[#e4e4e7] dark:hover:border-zinc-700 text-[#71717a] dark:text-zinc-400"
+                        }`}
+                      >
+                        {src === "all" ? "All" : src.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
                 ) : null}
 
                 {availableAgents.length > 1 ? (
@@ -404,7 +486,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
 
         {/* Notifications & Error Feedback */}
         {notice !== null ? (
-          <div role="status" className="border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/60 p-3 rounded-xl text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2">
+          <div
+            role="status"
+            className="border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/60 p-3 rounded-xl text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2"
+          >
             <span>{notice}</span>
             <button
               type="button"
@@ -417,7 +502,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         ) : null}
 
         {error !== null ? (
-          <div role="alert" className="border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/60 p-3 rounded-xl text-xs text-rose-800 dark:text-rose-300 flex items-center justify-between gap-2">
+          <div
+            role="alert"
+            className="border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/60 p-3 rounded-xl text-xs text-rose-800 dark:text-rose-300 flex items-center justify-between gap-2"
+          >
             <span className="flex-1">{error}</span>
             <button
               type="button"
@@ -433,7 +521,8 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         {searchActive ? (
           <div className="flex items-center justify-between gap-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl px-3.5 py-2 text-xs text-blue-800 dark:text-blue-300">
             <span>
-              Recall query: <strong>"{lastRecallQuery}"</strong> ({visibleFacts.length} match{visibleFacts.length === 1 ? "" : "es"})
+              Recall query: <strong>"{lastRecallQuery}"</strong> ({visibleFacts.length} match
+              {visibleFacts.length === 1 ? "" : "es"})
             </span>
             <button
               type="button"
@@ -449,11 +538,17 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         ) : null}
 
         {/* Sources View */}
-        {viewMode === "sources" ? <MemorySourcesView onCountsChange={onCountsChange} onNavigate={onNavigate} /> : null}
+        {viewMode === "sources" ? (
+          <MemorySourcesView onCountsChange={onCountsChange} onNavigate={onNavigate} />
+        ) : null}
 
         {/* Facts View */}
         {viewMode === "facts" ? (
-          <section aria-label="Banked Facts" data-testid="memories-list" className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+          <section
+            aria-label="Banked Facts"
+            data-testid="memories-list"
+            className="mx-auto flex w-full max-w-3xl flex-col gap-3"
+          >
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-semibold uppercase font-mono tracking-wider text-[#71717a] dark:text-zinc-400">
                 {searchActive ? "Recall results" : "Banked Facts"}
@@ -463,19 +558,52 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
               </span>
             </div>
 
+            <form
+              aria-label="Add memory fact"
+              className="flex flex-col gap-2 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void addFact();
+              }}
+            >
+              <textarea
+                aria-label="New memory fact"
+                value={newFact}
+                onChange={(event) => setNewFact(event.target.value)}
+                placeholder="Save a preference, convention, or fact Shiba should remember…"
+                rows={2}
+                className={FIELD}
+              />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  className={PRIMARY}
+                  disabled={addBusy || newFact.trim() === ""}
+                >
+                  {addBusy ? "Saving…" : "Save memory"}
+                </button>
+              </div>
+            </form>
+
             {loading ? (
               <MemoriesLoadingState />
             ) : visibleFacts.length === 0 ? (
               <EmptyState
                 icon={Brain}
-                title={searchActive ? `Nothing recalled for "${lastRecallQuery}"` : "No memories yet"}
+                title={
+                  searchActive ? `Nothing recalled for "${lastRecallQuery}"` : "No memories yet"
+                }
                 description={
                   searchActive
                     ? "Try a different recall query or check your source filters. Saved sources and recorded sessions remain inspectable even when recall finds no match."
-                    : "Facts extracted during agent runs and sessions will appear here automatically."
+                    : "Save a fact manually above, or let facts extracted during agent runs and sessions appear here."
                 }
                 action={
-                  <button type="button" onClick={() => handleSelectView("sources")} className={BUTTON}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectView("sources")}
+                    className={BUTTON}
+                  >
                     Manage private sources
                   </button>
                 }
@@ -490,21 +618,53 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                   const dateLabel = memoryDateLabel(fact.created_at);
                   return (
                     <Fragment key={fact.id}>
-                      {(!previous || memoryDateLabel(previous.created_at) !== dateLabel) ? (
-                        <li className="mt-3 text-[11px] font-medium text-[var(--muted-foreground-2)]">{dateLabel}</li>
+                      {!previous || memoryDateLabel(previous.created_at) !== dateLabel ? (
+                        <li className="mt-3 text-[11px] font-medium text-[var(--muted-foreground-2)]">
+                          {dateLabel}
+                        </li>
                       ) : null}
                       <li
                         data-testid="memory-row"
                         className="border border-[var(--border-1)] rounded-xl bg-[var(--card)] px-3 py-3 flex flex-col gap-2 transition-colors"
                       >
-                        <p className="text-sm text-[var(--fg)] whitespace-pre-wrap break-words leading-relaxed">
-                          {fact.fact}
-                        </p>
+                        {editingFactId === fact.id ? (
+                          <div className="flex flex-col gap-2">
+                            <textarea
+                              aria-label={`Edit fact ${fact.id}`}
+                              value={editText}
+                              onChange={(event) => setEditText(event.target.value)}
+                              rows={3}
+                              className={FIELD}
+                            />
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                className={PRIMARY}
+                                disabled={editBusy === fact.id || editText.trim() === ""}
+                                onClick={() => void saveFactEdit(fact.id)}
+                              >
+                                {editBusy === fact.id ? "Saving…" : "Save"}
+                              </button>
+                              <button
+                                type="button"
+                                className={BUTTON}
+                                onClick={() => {
+                                  setEditingFactId(null);
+                                  setEditText("");
+                                }}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-[var(--fg)] whitespace-pre-wrap break-words leading-relaxed">
+                            {fact.fact}
+                          </p>
+                        )}
 
                         <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                          <span
-                            className="text-[10px] border border-[var(--border-1)] bg-[var(--surface-subtle)] text-[var(--muted-foreground-2)] rounded-full px-2 py-0.5"
-                          >
+                          <span className="text-[10px] border border-[var(--border-1)] bg-[var(--surface-subtle)] text-[var(--muted-foreground-2)] rounded-full px-2 py-0.5">
                             {fact.source}
                           </span>
 
@@ -531,15 +691,28 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
 
                           <span className="flex-1 min-w-[8px]" />
 
-                          {!isConfirming ? (
-                            <button
-                              type="button"
-                              className={BUTTON}
-                              onClick={() => setConfirmForget(fact.id)}
-                              aria-label={`Forget fact ${fact.id}`}
-                            >
-                              Forget
-                            </button>
+                          {!isConfirming && editingFactId !== fact.id ? (
+                            <>
+                              <button
+                                type="button"
+                                className={BUTTON}
+                                onClick={() => {
+                                  setEditingFactId(fact.id);
+                                  setEditText(fact.fact);
+                                }}
+                                aria-label={`Edit fact ${fact.id}`}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className={BUTTON}
+                                onClick={() => setConfirmForget(fact.id)}
+                                aria-label={`Forget fact ${fact.id}`}
+                              >
+                                Forget
+                              </button>
+                            </>
                           ) : null}
                         </div>
 
@@ -587,7 +760,9 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
               </span>
             </div>
 
-            {loading ? <MemoriesLoadingState /> : visibleSessions.length === 0 ? (
+            {loading ? (
+              <MemoriesLoadingState />
+            ) : visibleSessions.length === 0 ? (
               <EmptyState
                 icon={History}
                 title="No sessions recorded yet"
@@ -612,7 +787,9 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                     <li
                       key={session.id}
                       className={`border rounded-xl bg-white dark:bg-zinc-900 overflow-hidden transition-colors ${
-                        expanded ? "border-[#0a0a0a] dark:border-zinc-500 shadow-xs" : "border-[#e4e4e7] dark:border-zinc-800 hover:border-zinc-400"
+                        expanded
+                          ? "border-[#0a0a0a] dark:border-zinc-500 shadow-xs"
+                          : "border-[#e4e4e7] dark:border-zinc-800 hover:border-zinc-400"
                       }`}
                     >
                       <button

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryTab } from "./MemoryTab";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemoryFact, MemorySession } from "../types";
+import { MemoryTab } from "./MemoryTab";
 
 const json = (value: unknown) => Response.json(value);
 
@@ -47,12 +48,23 @@ afterEach(() => {
 describe("MemoryTab", () => {
   it("keeps controlled section navigation available when its sidebar is collapsed", async () => {
     const onSelectView = vi.fn();
-    render(<MemoryTab activeView="facts" onSelectView={onSelectView} sidebarCollapsed initialFacts={[]} initialSessions={[]} />);
+    render(
+      <MemoryTab
+        activeView="facts"
+        onSelectView={onSelectView}
+        sidebarCollapsed
+        initialFacts={[]}
+        initialSessions={[]}
+      />,
+    );
     const sections = screen.getByRole("navigation", { name: "Memory sections" });
     expect(sections.className).not.toContain("lg:hidden");
     fireEvent.click(screen.getByRole("button", { name: "Workspace Memory" }));
     expect(onSelectView).toHaveBeenCalledWith("sources");
-    expect(fetch).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "POST" }));
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 
   it("renders breadcrumb header and banked facts list", async () => {
@@ -88,9 +100,7 @@ describe("MemoryTab", () => {
     vi.stubGlobal("fetch", fetcher);
 
     const onSelectView = vi.fn();
-    const { rerender } = render(
-      <MemoryTab activeView="facts" onSelectView={onSelectView} />,
-    );
+    const { rerender } = render(<MemoryTab activeView="facts" onSelectView={onSelectView} />);
 
     await waitFor(() => {
       expect(screen.getByText(/User prefers pnpm and TypeScript/)).toBeDefined();
@@ -142,6 +152,53 @@ describe("MemoryTab", () => {
     });
   });
 
+  it("creates a manual memory fact with POST", async () => {
+    let posted: unknown = null;
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "/api/memory/facts" && init?.method === "POST") {
+        posted = JSON.parse(String(init.body));
+        return json({
+          fact: {
+            id: "f_new",
+            fact: "Use Hugeicons.",
+            source: "manual",
+            agent: "alice@example.test",
+            created_at: Date.now(),
+          },
+        });
+      }
+      return json({});
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<MemoryTab initialFacts={mockFacts} initialSessions={mockSessions} />);
+    fireEvent.change(screen.getByLabelText("New memory fact"), {
+      target: { value: "Use Hugeicons." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save memory" }));
+    await waitFor(() => expect(posted).toEqual({ fact: "Use Hugeicons.", source: "manual" }));
+    expect(await screen.findByText("Use Hugeicons.")).toBeDefined();
+  });
+
+  it("edits a memory fact with PATCH", async () => {
+    let patched: unknown = null;
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "/api/memory/facts/f_1" && init?.method === "PATCH") {
+        patched = JSON.parse(String(init.body));
+        return json({ fact: { ...mockFacts[0], fact: "User prefers pnpm everywhere." } });
+      }
+      return json({});
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<MemoryTab initialFacts={mockFacts} initialSessions={mockSessions} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit fact f_1" }));
+    fireEvent.change(screen.getByLabelText("Edit fact f_1"), {
+      target: { value: "User prefers pnpm everywhere." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(patched).toEqual({ fact: "User prefers pnpm everywhere." }));
+    expect(await screen.findByText("User prefers pnpm everywhere.")).toBeDefined();
+  });
+
   it("handles two-step confirm forget fact with DELETE request", async () => {
     let deletedId: string | null = null;
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -175,9 +232,18 @@ describe("MemoryTab", () => {
   });
 
   it("reports the remaining total fact count after forgetting", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => json({ ok: true })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ ok: true })),
+    );
     const onCountsChange = vi.fn();
-    render(<MemoryTab initialFacts={mockFacts} initialSessions={mockSessions} onCountsChange={onCountsChange} />);
+    render(
+      <MemoryTab
+        initialFacts={mockFacts}
+        initialSessions={mockSessions}
+        onCountsChange={onCountsChange}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Forget fact f_1" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm forget" }));
     await waitFor(() => expect(onCountsChange).toHaveBeenCalledWith({ facts: 1 }));
@@ -201,8 +267,15 @@ describe("MemoryTab", () => {
   });
   it("shows the memory skeleton while loading and replaces it with rows", async () => {
     let resolve!: (response: Response) => void;
-    const pending = new Promise<Response>((done) => { resolve = done; });
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("/facts") ? pending : json({ sessions: [] })));
+    const pending = new Promise<Response>((done) => {
+      resolve = done;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith("/facts") ? pending : json({ sessions: [] }),
+      ),
+    );
     render(<MemoryTab />);
     expect(screen.getByRole("status", { name: "Loading memories" })).toBeDefined();
     resolve(json({ facts: mockFacts }));
@@ -222,9 +295,16 @@ describe("MemoryTab", () => {
   it("filters recorded sessions by agent from the sessions tab", () => {
     const sessions: MemorySession[] = [
       ...mockSessions,
-      { id: "sess_2", agent: "assistant", summary: "Triaged the shared mailbox.", started_at: Date.now() - 400_000 },
+      {
+        id: "sess_2",
+        agent: "assistant",
+        summary: "Triaged the shared mailbox.",
+        started_at: Date.now() - 400_000,
+      },
     ];
-    render(<MemoryTab initialViewMode="sessions" initialFacts={mockFacts} initialSessions={sessions} />);
+    render(
+      <MemoryTab initialViewMode="sessions" initialFacts={mockFacts} initialSessions={sessions} />,
+    );
 
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "assistant" } });
     expect(screen.getByText(/Session sess_2/)).toBeDefined();
@@ -233,10 +313,19 @@ describe("MemoryTab", () => {
 
   it("offers a conversations link from the empty sessions state only when navigation is wired", () => {
     const onNavigate = vi.fn();
-    const { rerender } = render(<MemoryTab initialViewMode="sessions" initialFacts={[]} initialSessions={[]} />);
+    const { rerender } = render(
+      <MemoryTab initialViewMode="sessions" initialFacts={[]} initialSessions={[]} />,
+    );
     expect(screen.queryByRole("button", { name: "Open conversations" })).toBeNull();
 
-    rerender(<MemoryTab initialViewMode="sessions" initialFacts={[]} initialSessions={[]} onNavigate={onNavigate} />);
+    rerender(
+      <MemoryTab
+        initialViewMode="sessions"
+        initialFacts={[]}
+        initialSessions={[]}
+        onNavigate={onNavigate}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Open conversations" }));
     expect(onNavigate).toHaveBeenCalledWith("threads");
   });

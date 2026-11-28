@@ -195,7 +195,9 @@ export class MemoryStore {
   }
 
   pendingIndexRepairs(): string[] {
-    return this.exec(`SELECT fact_id FROM index_repair_pending LIMIT 128`).map((row) => String(row.fact_id));
+    return this.exec(`SELECT fact_id FROM index_repair_pending LIMIT 128`).map((row) =>
+      String(row.fact_id),
+    );
   }
 
   clearIndexRepair(id: string): void {
@@ -311,6 +313,37 @@ export class MemoryStore {
     return row ? rowToFact(row) : null;
   }
 
+  /**
+   * Replace editable fact fields while preserving identity and creation time.
+   * The DO owns embedding/index synchronization; this is only the row write.
+   */
+  updateFact(
+    id: string,
+    input: { fact: string; source: string; ttl: number | null; embedding_id?: string | null },
+  ): FactRecord | null {
+    const fact = requireNonEmpty(input.fact, "fact");
+    const source = requireNonEmpty(input.source, "source");
+    if (input.ttl !== null) {
+      if (!Number.isFinite(input.ttl)) {
+        throw new InputError("ttl must be a finite epoch-milliseconds deadline.");
+      }
+      if (input.ttl < 0) {
+        throw new InputError("ttl must not be negative.");
+      }
+    }
+    this.purgeExpiredFacts();
+    this.exec(
+      `UPDATE facts SET fact = ?, source = ?, ttl = ?, embedding_id = ? WHERE id = ?`,
+      fact,
+      source,
+      input.ttl,
+      input.embedding_id ?? id,
+      id,
+    );
+    const row = this.exec(`SELECT * FROM facts WHERE id = ?`, id)[0];
+    return row ? rowToFact(row) : null;
+  }
+
   /** Hard delete — returns whether a row was removed. */
   forgetFact(id: string): boolean {
     const rows = this.exec(`DELETE FROM facts WHERE id = ? RETURNING id`, id);
@@ -356,10 +389,9 @@ export class MemoryStore {
         limit,
       ).map(rowToSession);
     }
-    return this.exec(
-      `SELECT * FROM sessions ORDER BY started_at DESC LIMIT ?`,
-      limit,
-    ).map(rowToSession);
+    return this.exec(`SELECT * FROM sessions ORDER BY started_at DESC LIMIT ?`, limit).map(
+      rowToSession,
+    );
   }
 
   // -- fact registry (global stub) -------------------------------------------
@@ -388,10 +420,7 @@ export class MemoryStore {
 
   /** Owning agent for a fact id, or null when unregistered. */
   factOwner(factId: string): string | null {
-    const row = this.exec(
-      `SELECT agent FROM fact_registry WHERE fact_id = ?`,
-      factId,
-    )[0];
+    const row = this.exec(`SELECT agent FROM fact_registry WHERE fact_id = ?`, factId)[0];
     return row ? String(row.agent) : null;
   }
 
@@ -404,10 +433,7 @@ export class MemoryStore {
 
   /** Drop a registry row on forget — returns whether a row was removed. */
   unregisterFact(factId: string): boolean {
-    const rows = this.exec(
-      `DELETE FROM fact_registry WHERE fact_id = ? RETURNING fact_id`,
-      factId,
-    );
+    const rows = this.exec(`DELETE FROM fact_registry WHERE fact_id = ? RETURNING fact_id`, factId);
     return rows.length > 0;
   }
 }
