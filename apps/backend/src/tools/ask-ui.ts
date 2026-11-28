@@ -1,4 +1,4 @@
-import { parseUiBlock, uiBlockSchema } from "@shiba/shared";
+import { askUiBlockSchema, parseUiBlock } from "@shiba/shared";
 import { tool, type ToolSet } from "ai";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -69,7 +69,7 @@ export function createAskUiAgentTools(env: Env, resolveRunContext: () => AskUiRu
   return {
     ask_ui: tool({
       description: ASK_UI_DESCRIPTION,
-      inputSchema: uiBlockSchema,
+      inputSchema: askUiBlockSchema,
       execute: async (block) => {
         const reply = await askUiAndWait(env, await resolveRunContext(), block, deps);
         return { ...reply.structuredContent, ...(reply.isError ? { isError: true } : {}) };

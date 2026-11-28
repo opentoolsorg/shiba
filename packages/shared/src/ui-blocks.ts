@@ -31,19 +31,24 @@ function utf8Size(text: string): number {
   return size;
 }
 
-export const uiBlockSchema = z.discriminatedUnion("type", [
+/** A paused run waiting on an app account. Only the Worker creates this block. */
+export const connectAppBlockSchema = z.object({ ...common, type: z.literal("connect_app"),
+  providerKey: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actionLabel: label, connectLabel: label, resumeLabel: label,
+  // The frozen call the run paused on. It is the request, never a permission:
+  // resuming re-enters dispatch, so grants and approval are checked again.
+  orgId: z.string().min(1).max(200), employeeId: z.string().min(1).max(100), action: z.string().min(1).max(100),
+  frozenArguments: plain(4000), requestHash: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+
+/**
+ * Blocks a model may ask for. A connect card carries a frozen call and a
+ * connection request, so only the Worker writes one; keeping it out of this
+ * schema keeps the asking tool small.
+ */
+export const askUiBlockSchema = z.discriminatedUnion("type", [
   z.object({ ...common, type: z.literal("confirm"), confirmLabel: label, cancelLabel: label, danger: z.boolean().optional() }).strict(),
   z.object({ ...common, type: z.literal("quick_replies"), options: z.array(quickOption).min(1).max(10) }).strict(),
   z.object({ ...common, type: z.literal("choice"), options: z.array(option).min(2).max(25), multiple: z.boolean().optional(), minSelections: z.number().int().min(0).optional(), maxSelections: z.number().int().positive().optional() }).strict(),
   z.object({ ...common, type: z.literal("form"), fields: z.array(field).min(1).max(8), submitLabel: label }).strict(),
-  // A paused run waiting on an app account. Confirming only asks the Worker to
-  // resume the frozen call; it never executes an external action on its own.
-  z.object({ ...common, type: z.literal("connect_app"), providerKey: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
-    actionLabel: label, connectLabel: label, resumeLabel: label,
-    // The frozen call the run paused on. It is the request, never a permission:
-    // resuming re-enters dispatch, so grants and approval are checked again.
-    orgId: z.string().min(1).max(200), employeeId: z.string().min(1).max(100), action: z.string().min(1).max(100),
-    frozenArguments: plain(4000), requestHash: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
 ]).superRefine((block, ctx) => {
   const ids = [block.id];
   if (block.type === "choice" || block.type === "quick_replies") ids.push(...block.options.map((item) => item.id));
@@ -63,6 +68,9 @@ export const uiBlockSchema = z.discriminatedUnion("type", [
   }
   if (utf8Size(JSON.stringify(block)) > 8192) ctx.addIssue({ code: "custom", message: "Block exceeds 8 KB" });
 });
+
+/** Every stored or rendered block, including the Worker-written connect card. */
+export const uiBlockSchema = z.union([askUiBlockSchema, connectAppBlockSchema]);
 
 export type UiBlock = z.infer<typeof uiBlockSchema>;
 export const uiAnswerSchema = z.object({

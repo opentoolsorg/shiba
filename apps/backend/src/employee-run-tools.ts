@@ -294,7 +294,7 @@ export function createEmployeeRunTools(
       },
     }),
     employee_tool_call: tool({
-      description: "Call one supported Shiba app tool listed by employee_tool_catalog. The Worker rechecks employee version, grants, resource and exact-payload approval for every call. A result with status paused_needs_connection means the app account is not connected: tell the person which app to connect and stop; do not retry the call in this turn.",
+      description: "Call one supported Shiba app tool listed by employee_tool_catalog. The Worker rechecks employee version, grants, resource and exact-payload approval for every call. A paused_needs_connection result means the person must connect that app; tell them which one and stop.",
       inputSchema,
       execute: async ({ tool: toolName, args, readRequestId }, options) => callTool(toolName, args, options, readRequestId),
     }),
