@@ -513,6 +513,11 @@ export function App(): React.JSX.Element {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Queued chat follow-ups, scoped to the conversation they were typed in.
+  // They are plain chat turns: each one drains in order only after the current
+  // response finishes, and any work inside them still needs human approval.
+  const [chatQueueItems, setChatQueueItems] = useState<{ id: string; text: string; scope: string }[]>([]);
+  const [chatQueuePaused, setChatQueuePaused] = useState(false);
   const [cancellingRunId, setCancellingRunId] = useState<string | null>(null);
   const cancellingRunRef = useRef<string | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -2022,6 +2027,77 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     [refreshRuns],
   );
 
+  // Sends one chat turn. Shared by the composer submit path and the queued
+  // follow-up drain so both carry the same mode, lookup and viewer metadata.
+  const sendChatText = useCallback(
+    async (draft: string, options?: { create?: ChatCreateChoice; computerRunId?: string }) => {
+      if (!composerScope) return;
+      if (!draft.trim()) {
+        setNotice("Enter a message first.");
+        return;
+      }
+      if (!orchestratorName || agent.connectionError || !agent.identified) {
+        setNotice(
+          `Message not sent: ${agent.connectionError
+            ? `connection error: ${agent.connectionError.message ?? "unknown"}`
+            : !orchestratorName
+              ? "still resolving your agent identity"
+              : "still connecting to the orchestrator"}.`,
+        );
+        return;
+      }
+      const draftSession = composerScope;
+      setNotice(null);
+      // Only clear the box when it still holds this exact draft: a queued send
+      // must never wipe a newer follow-up the person is typing.
+      setTask((current) => (current === draft ? "" : current));
+      submitInFlight.current = true;
+      submitFailed.current = false;
+      setIsSubmitting(true);
+      try {
+        const streamId = startRealtimeStream(draft.trim());
+        try {
+          await chat.sendMessage({
+            text: draft.trim(),
+            metadata: {
+              shibaMode: "chat",
+              ...(options?.computerRunId ? { shibaComputerRunId: options.computerRunId } : {}),
+              shibaRoomViewerId: realtimeViewerId,
+              ...(options?.create ? { shibaChatCreate: options.create } : {}),
+              ...(selectedChatLookups(chatLookupsRef.current).length ? { shibaChatTools: selectedChatLookups(chatLookupsRef.current) } : {}),
+            },
+          });
+          finishRealtimeStream(streamId, "complete");
+        } catch (error) {
+          finishRealtimeStream(streamId, "failed");
+          throw error;
+        }
+        // The failed user turn remains in the transcript; retrying it must
+        // regenerate that turn rather than append a duplicate user message.
+        // A successfully sent message also resumes a paused follow-up queue.
+        setChatQueuePaused(false);
+        return true;
+      } catch (error) {
+        restoreDraft(draftSession, draft, activeOnboardingRef);
+        setNotice(`Message could not be sent: ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        submitInFlight.current = false;
+        setIsSubmitting(false);
+      }
+    },
+    [
+      orchestratorName,
+      agent,
+      composerScope,
+      chat,
+      realtimeViewerId,
+      startRealtimeStream,
+      finishRealtimeStream,
+      restoreDraft,
+      activeOnboardingRef,
+    ],
+  );
+
   const submitTask = useCallback(
     async (event?: React.FormEvent, options?: { forceWork?: boolean; customAgentId?: string; create?: ChatCreateChoice; computerRunId?: string }) => {
       if (threadLinkPending) return;
@@ -2037,56 +2113,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         return;
       }
       if (!options?.forceWork && conversationMode === "chat") {
-        if (!task.trim()) {
-          setNotice("Enter a message first.");
-          return;
-        }
-        if (!orchestratorName || agent.connectionError || !agent.identified) {
-          setNotice(
-            `Message not sent: ${agent.connectionError
-              ? `connection error: ${agent.connectionError.message ?? "unknown"}`
-              : !orchestratorName
-                ? "still resolving your agent identity"
-                : "still connecting to the orchestrator"}.`,
-          );
-          return;
-        }
-        const draft = task;
-        const draftSession = composerScope;
-        setNotice(null);
-        setTask("");
-        submitInFlight.current = true;
-        submitFailed.current = false;
-        setIsSubmitting(true);
-        try {
-          const streamId = startRealtimeStream(draft.trim());
-          try {
-            await chat.sendMessage({
-              text: draft.trim(),
-              metadata: {
-                shibaMode: "chat",
-                ...(options?.computerRunId ? { shibaComputerRunId: options.computerRunId } : {}),
-                shibaRoomViewerId: realtimeViewerId,
-                ...(options?.create ? { shibaChatCreate: options.create } : {}),
-                ...(selectedChatLookups(chatLookupsRef.current).length ? { shibaChatTools: selectedChatLookups(chatLookupsRef.current) } : {}),
-              },
-            });
-            finishRealtimeStream(streamId, "complete");
-          } catch (error) {
-            finishRealtimeStream(streamId, "failed");
-            throw error;
-          }
-          // The failed user turn remains in the transcript; retrying it must
-          // regenerate that turn rather than append a duplicate user message.
-          return true;
-        } catch (error) {
-          restoreDraft(draftSession, draft, activeOnboardingRef);
-          setNotice(`Message could not be sent: ${error instanceof Error ? error.message : String(error)}`);
-        } finally {
-          submitInFlight.current = false;
-          setIsSubmitting(false);
-        }
-        return;
+        return sendChatText(task, options);
       }
       if (selectedOnboardingDraftRef && !activeOnboardingRef) {
         setNotice("The linked first task draft is unavailable or changed. Review its saved version before sending.");
@@ -2472,8 +2499,46 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       localComputersLoading,
       localComputersError,
       restoreDraft,
+      sendChatText,
     ],
   );
+
+  const enqueueChatMessage = useCallback(
+    (text: string) => {
+      if (!composerScope) return;
+      const scope = composerScope;
+      setChatQueueItems((items) => [...items, { id: crypto.randomUUID(), text, scope }]);
+    },
+    [composerScope],
+  );
+
+  const editQueuedChatMessage = useCallback(
+    (id: string) => {
+      const item = chatQueueItems.find((entry) => entry.id === id);
+      if (!item) return;
+      setChatQueueItems((items) => items.filter((entry) => entry.id !== id));
+      setTask(item.text);
+    },
+    [chatQueueItems],
+  );
+
+  const removeQueuedChatMessage = useCallback((id: string) => {
+    setChatQueueItems((items) => items.filter((entry) => entry.id !== id));
+  }, []);
+
+  // Queued follow-ups drain one at a time, in order, only when this thread is
+  // idle — never into a running stream and never across a thread switch. After
+  // the person stops a response the queue stays paused until they send again.
+  const chatResponseActive = chat.isStreaming || chat.isRecovering || chat.status === "streaming" || chat.status === "submitted";
+  useEffect(() => {
+    if (conversationMode !== "chat" || !composerVisible) return;
+    if (chatResponseActive || chatQueuePaused) return;
+    if (submitInFlight.current) return;
+    const next = chatQueueItems.find((item) => item.scope === composerScope);
+    if (!next) return;
+    setChatQueueItems((items) => items.filter((item) => item.id !== next.id));
+    void sendChatText(next.text);
+  }, [conversationMode, composerVisible, chatResponseActive, chatQueuePaused, chatQueueItems, composerScope, sendChatText, isSubmitting]);
 
   const confirmClearAll = useCallback(async () => {
     setShowClearModal(false);
@@ -4514,11 +4579,18 @@ function employeeConversationRoomTitle(name: string): string {
                         onPrepareWork={() => setConversationMode("work")}
                         onSubmit={submitTask}
                         onVideoHandoff={composerVisible && videoHandoffScope === composerScope ? consumeVideoHandoff : undefined}
-                        onStop={() => { void chat.stop(); }}
+                        onStop={() => { setChatQueuePaused(true); void chat.stop(); }}
                         onRetry={() => { void chat.regenerate(); }}
                         busy={!composerVisible || isSubmitting || clearing || threadLinkPending}
                         streaming={chat.isStreaming || chat.isRecovering || chat.status === "streaming" || chat.status === "submitted"}
                         failed={Boolean(chat.error)}
+                        queue={{
+                          items: chatQueueItems.filter((item) => item.scope === composerScope),
+                          paused: chatQueuePaused,
+                          onEnqueue: enqueueChatMessage,
+                          onEditItem: editQueuedChatMessage,
+                          onRemoveItem: removeQueuedChatMessage,
+                        }}
                         lookups={chatLookups}
                         computerRunId={privateDataEnabled && !teamWorkspaceId && chatAgentName && chatAgentName !== "default" && composerVisible && reviewRun?.computer && reviewRun.status === "running" ? reviewRun.runId : undefined}
                         onToggleLookup={(id) => setChatLookupIds((current) => current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id])}

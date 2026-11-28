@@ -51,16 +51,42 @@ vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({ task, onTaskChang
   <button type="submit" disabled={isSubmitting}>Queue fixture task</button>
 </form> }));
 vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
-  value, onChange, onPrepareWork, onSubmit, lookups, onToggleLookup,
-}: ComponentProps<typeof import("./components/ChatMessageComposer").ChatMessageComposer>) => (
-  <form data-testid="chat-composer" onSubmit={onSubmit}>
-    <textarea aria-label="Task draft" value={value} onChange={(event) => onChange(event.target.value)} />
-    {onPrepareWork ? <button type="button" onClick={onPrepareWork}>Review as work</button> : null}
-    {lookups?.filter((lookup) => lookup.id === "browser").map((lookup) => (
-      <button key={lookup.id} type="button" aria-pressed={lookup.on} onClick={() => onToggleLookup?.(lookup.id)}>Toggle fixture browser</button>
-    ))}
-  </form>
-) }));
+  value, onChange, onPrepareWork, onSubmit, lookups, onToggleLookup, streaming, queue,
+}: ComponentProps<typeof import("./components/ChatMessageComposer").ChatMessageComposer>) => {
+  // Mirrors the real composer's streaming-time contract so app-level wiring
+  // (enqueue, drain, pause) is exercised here; the component's own rendering
+  // and key handling are covered in ChatMessageComposer.test.tsx.
+  const enqueue = () => {
+    if (!queue || !value.trim()) return false;
+    queue.onEnqueue(value.trim());
+    onChange("");
+    return true;
+  };
+  return (
+    <form data-testid="chat-composer" onSubmit={(event) => {
+      if (streaming) { event.preventDefault(); enqueue(); return; }
+      onSubmit(event);
+    }}>
+      {queue && queue.items.length > 0 ? (
+        <div role="group" aria-label="Queued messages">
+          <span>{queue.items.length} queued</span>
+          {queue.items.map((item) => <span key={item.id}>{item.text}</span>)}
+        </div>
+      ) : null}
+      <textarea aria-label="Task draft" value={value} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          if (streaming) { enqueue(); return; }
+          if (value.trim()) event.currentTarget.closest("form")?.requestSubmit();
+        }
+      }} />
+      {onPrepareWork ? <button type="button" onClick={onPrepareWork}>Review as work</button> : null}
+      {lookups?.filter((lookup) => lookup.id === "browser").map((lookup) => (
+        <button key={lookup.id} type="button" aria-pressed={lookup.on} onClick={() => onToggleLookup?.(lookup.id)}>Toggle fixture browser</button>
+      ))}
+    </form>
+  );
+} }));
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/work/");
@@ -503,6 +529,46 @@ describe("app Work and Threads routing", () => {
     expect(window.location.pathname).toBe("/threads/");
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
     expect(localStorage.getItem("shiba:conversation-mode:default")).toBe("work");
+  });
+
+  it("queues Chat follow-ups during streaming and drains them in order without interrupting", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const previousStreaming = mocks.chat.isStreaming;
+    try {
+      const view = render(<App />);
+      const draft = await screen.findByRole("textbox", { name: "Task draft" });
+      // An ordinary first message proves the agent identity resolved, so the
+      // composer scope the queue is keyed to is the real one.
+      fireEvent.change(draft, { target: { value: "Start the analysis" } });
+      await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
+      const sentBefore = mocks.chat.sendMessage.mock.calls.length;
+      mocks.chat.isStreaming = true;
+      view.rerender(<App />);
+      fireEvent.change(draft, { target: { value: "First follow-up" } });
+      fireEvent.keyDown(draft, { key: "Enter" });
+      // Nothing sends mid-stream: the turn waits in the tray and the box clears.
+      expect(mocks.chat.sendMessage.mock.calls.length).toBe(sentBefore);
+      expect(screen.getByRole("group", { name: "Queued messages" }).textContent).toContain("First follow-up");
+      expect((draft as HTMLTextAreaElement).value).toBe("");
+      fireEvent.change(draft, { target: { value: "Second follow-up" } });
+      fireEvent.keyDown(draft, { key: "Enter" });
+      expect(screen.getByRole("group", { name: "Queued messages" }).textContent).toContain("2 queued");
+      // When the response finishes the queue drains in order through the
+      // ordinary chat send path — one chat turn each, no work dispatched.
+      mocks.chat.isStreaming = false;
+      view.rerender(<App />);
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "First follow-up" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Second follow-up" })));
+      const calls = mocks.chat.sendMessage.mock.calls.map(([message]) => (message as { text?: string }).text);
+      expect(calls.indexOf("First follow-up")).toBeLessThan(calls.indexOf("Second follow-up"));
+      expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
+      await waitFor(() => expect(screen.queryByRole("group", { name: "Queued messages" })).toBeNull());
+    } finally {
+      mocks.chat.isStreaming = previousStreaming;
+      mocks.chat.sendMessage.mockClear();
+    }
   });
 
   it.each([
