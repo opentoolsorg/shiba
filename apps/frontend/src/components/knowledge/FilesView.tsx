@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
-import { ArrowLeft, BookOpen, Code, Download, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderPlus, LayoutGrid, List, SquareMousePointer, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Code, Download, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderPlus, LayoutGrid, List, RotateCcw, SquareMousePointer, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import type { KnowledgeFile, KnowledgeScope, KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
@@ -400,7 +400,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     }
   }
 
-  async function restoreFileEntry(file: KnowledgeFile): Promise<void> {
+  async function restoreFileEntry(file: KnowledgeFile): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
@@ -412,8 +412,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "File could not be restored.");
       await load();
+      return true;
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "File could not be restored.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -462,6 +464,24 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     }
     setSelectedIds((current) => new Set([...current].filter((id) => !deleted.has(id))));
     setError(`${failed.size} selected ${failed.size === 1 ? "file" : "files"} could not be deleted.`);
+  }
+
+  async function restoreSelectedFiles() {
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    const selectedFiles = files.filter((file) => selectedIds.has(file.id));
+    const failed = new Set<string>();
+    const restored = new Set<string>();
+    for (const file of selectedFiles) {
+      if (await restoreFileEntry(file)) restored.add(file.id);
+      else failed.add(file.id);
+    }
+    if (!failed.size) {
+      exitSelectMode();
+      return;
+    }
+    setSelectedIds((current) => new Set([...current].filter((id) => !restored.has(id))));
+    setError(`${failed.size} selected ${failed.size === 1 ? "file" : "files"} could not be restored.`);
   }
 
   function moveControls(file: KnowledgeFile) {
@@ -721,11 +741,11 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
           <button type="button" title={searchOpen ? "Close search files" : "Search files"} aria-label={searchOpen ? "Close search files" : "Search files"} aria-pressed={searchOpen} onClick={() => { searchOpen ? closeSearch() : setSearchOpen(true); }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">
             <Search size={15} />
           </button>
-          {!selectMode ? <button type="button" title="Select items" aria-label="Select items" disabled={showArchived} onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+          {!selectMode ? <button type="button" title="Select items" aria-label="Select items" onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
             <SquareMousePointer size={15} />
           </button> : <>
             <button type="button" onClick={exitSelectMode} className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"><X size={13} />Cancel</button>
-            <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={13} />Delete ({selectedIds.size})</button>
+            {showArchived ? <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void restoreSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs leading-none text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw size={13} />Restore ({selectedIds.size})</button> : <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={13} />Delete ({selectedIds.size})</button>}
           </>}
           <div className="flex h-8 items-center rounded-md border border-[var(--border-1)] bg-[var(--panel)] p-0.5">
             <button type="button" title="List" aria-label="List layout" aria-pressed={layout === "list"} onClick={() => setLayout("list")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "list" ? "bg-[var(--card)] text-[var(--fg)] shadow-xs" : "text-[var(--muted-light)] hover:text-[var(--fg)]"}`}><List size={14} /></button>
