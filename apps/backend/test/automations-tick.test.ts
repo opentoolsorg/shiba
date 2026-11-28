@@ -408,6 +408,51 @@ describe("routine approval gate", () => {
     expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(2);
   });
 
+  it("edits the single schedule trigger without queueing execution or changing trigger membership", async () => {
+    const item = createAutomation({ id: "schedule-edit", prompt: "Summarize", repoUrl: REPO,
+      triggers: [{ kind: "schedule", cron: "0 10 * * 3", timezone: "UTC", runWhen: "still relevant", structured: { mode: "weekly", weekday: 3, hour: 10, minute: 0, timezone: "UTC" } }, { kind: "manual" }],
+    }).automation;
+    const { automation, storage, fetch } = makeDo([item]);
+    const response = await automation.fetch(new Request("https://internal/api/automations/schedule-edit", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ schedule: { cron: "30 9 * * 1-5", timezone: "America/New_York" } }),
+    }));
+    expect(response.status).toBe(200);
+    const body = await response.json() as { automation: Automation };
+    expect(body.automation.triggers).toEqual([
+      { kind: "schedule", cron: "30 9 * * 1-5", timezone: "America/New_York", runWhen: "still relevant" },
+      { kind: "manual" },
+    ]);
+    const saved = (await storage.get<AutomationsState>("state"))?.items[0];
+    expect(saved?.triggers[0]).toMatchObject({ cron: "30 9 * * 1-5", timezone: "America/New_York" });
+    expect(saved?.scheduleFiredAt?.t0).toBe(0);
+    expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(0);
+  });
+
+  it("fails closed for invalid or ambiguous schedule edits", async () => {
+    const single = createAutomation({ id: "single-schedule", prompt: "Summarize", repoUrl: REPO,
+      triggers: [{ kind: "schedule", cron: "0 10 * * 3", timezone: "UTC" }],
+    }).automation;
+    const multiple = createAutomation({ id: "multiple-schedules", prompt: "Summarize", repoUrl: REPO,
+      triggers: [{ kind: "schedule", cron: "0 10 * * 3" }, { kind: "schedule", cron: "0 11 * * 3" }],
+    }).automation;
+    const { automation, storage } = makeDo([single, multiple]);
+    const patch = (id: string, body: unknown) => automation.fetch(new Request(`https://internal/api/automations/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }));
+    for (const schedule of [
+      { cron: "* * * * *", timezone: "UTC" },
+      { cron: "0 9 * * *", timezone: "Mars/Olympus" },
+      { cron: "0 9 * * *", timezone: "UTC", extra: true },
+    ]) {
+      expect((await patch("single-schedule", { schedule })).status).toBe(400);
+    }
+    expect((await patch("multiple-schedules", { schedule: { cron: "0 9 * * *", timezone: "UTC" } })).status).toBe(400);
+    const saved = await storage.get<AutomationsState>("state");
+    expect(saved?.items[0]?.triggers[0]).toMatchObject({ cron: "0 10 * * 3", timezone: "UTC" });
+    expect(saved?.items[1]?.triggers.map((trigger) => trigger.kind)).toEqual(["schedule", "schedule"]);
+  });
+
   it("creates, lists, and deletes a paused weekly routine through the dashboard API", async () => {
     const { automation } = makeDo([]);
     const response = await automation.fetch(new Request("https://internal/api/automations", {
