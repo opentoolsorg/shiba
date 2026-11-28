@@ -22,7 +22,7 @@ An approver decides in one of two places:
 - **Dashboard**: the request appears in **Approvals** with the full task. Only people on `DASHBOARD_APPROVERS` can decide it.
 - **Slack**: when `SLACK_APPROVALS_CHANNEL` is set, an approval card is posted there. Only people on `SLACK_APPROVERS` can press its buttons.
 
-After approval, the selected employee runs the task. Progress and results are in the dashboard, and the email request doesn't ask Shiba to publish a pull request.
+After approval, the selected employee runs the task. Progress and results are in the dashboard. If the approved work produces repository changes, publishing them as a pull request requires a separate approval in the dashboard or Slack; the email thread never supplies that approval.
 
 ## Set up email intake
 
@@ -33,6 +33,10 @@ This part is for your installation administrator. Email intake is off until you 
 3. Set `EMAIL_TASK_SENDERS` to a comma-separated list of exact sender addresses, such as `alice@your-company.example,bob@your-company.example`. Leaving it empty turns task intake off.
 4. Optionally set `EMAIL_TASK_REPOS` to a JSON map from mailbox address to repository, for example `{"dev@your-company.example": "https://github.com/owner/repo"}`.
 5. Make sure `DASHBOARD_APPROVERS` (and `SLACK_APPROVERS` if you use the Slack card) names the people who should decide. Sender allowlisting lets people request work, not approve it.
+
+Mailbox keys in `EMAIL_TASK_EMPLOYEES` and `EMAIL_TASK_REPOS` must be lowercase exact addresses; uppercase keys never match because inbound recipients are normalized before lookup. `GET /api/setup/status` includes setup-doctor findings for malformed JSON, invalid sender entries, unusable mailbox keys, and invalid repository URLs. The findings use counts and setting names only, never the configured addresses or repository values.
+
+That status check is local configuration validation only. It cannot prove that the domain's DNS, Cloudflare Email Routing rule, or registered mailbox is correct. Send a real message from an allowed address to prove end-to-end delivery.
 
 ### Which mail is accepted
 

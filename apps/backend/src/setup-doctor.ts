@@ -16,6 +16,7 @@ import { sandboxFeatureMatrix } from "@shiba/shared";
 import { defaultCodingFromConnection, soleReadyConnection } from "./model-defaults.js";
 import { readModelConfig, resolveCodingRoute, type ModelConfigSnapshot } from "./model-policy.js";
 import { attachDoctorFixes, type DoctorFixAction } from "./setup-fixes.js";
+import { describeEmailTaskIntake } from "./email-task-validation.js";
 
 export type DoctorSeverity = "ok" | "warn" | "error";
 
@@ -191,6 +192,36 @@ async function roleRows(env: Env, snapshot: ModelConfigSnapshot, initiatorUserId
   return rows;
 }
 
+function checkEmailTaskIntake(env: Env, findings: DoctorFinding[]): void {
+  const intake = describeEmailTaskIntake(env);
+  if (!intake.configured) return;
+
+  const missing: string[] = [];
+  if (intake.senders.validEntries === 0) missing.push("EMAIL_TASK_SENDERS has no valid sender entry");
+  if (intake.employees.validMailboxes === 0) missing.push("EMAIL_TASK_EMPLOYEES has no usable lowercase mailbox→employee entry");
+  const malformed: string[] = [];
+  if (intake.senders.invalidEntries > 0) malformed.push(`${intake.senders.invalidEntries} invalid EMAIL_TASK_SENDERS entr${intake.senders.invalidEntries === 1 ? "y" : "ies"}`);
+  if (intake.employees.invalidEntries > 0) malformed.push(`${intake.employees.invalidEntries} invalid EMAIL_TASK_EMPLOYEES entr${intake.employees.invalidEntries === 1 ? "y" : "ies"}`);
+  if (intake.repos.invalidEntries > 0) malformed.push(`${intake.repos.invalidEntries} invalid EMAIL_TASK_REPOS entr${intake.repos.invalidEntries === 1 ? "y" : "ies"}`);
+
+  if (missing.length > 0 || malformed.length > 0) {
+    push(
+      findings,
+      "email.task-intake",
+      "warn",
+      `Email task intake is not ready locally: ${[...missing, ...malformed].join("; ")}.`,
+      "Set exact sender addresses in EMAIL_TASK_SENDERS and lowercase mailbox keys in the EMAIL_TASK_EMPLOYEES/EMAIL_TASK_REPOS JSON maps. Values are intentionally not shown here.",
+    );
+    return;
+  }
+  push(
+    findings,
+    "email.task-intake",
+    "ok",
+    `Email task intake settings are valid locally (${intake.senders.validEntries} sender${intake.senders.validEntries === 1 ? "" : "s"}, ${intake.employees.validMailboxes} mailbox${intake.employees.validMailboxes === 1 ? "" : "es"}). Cloudflare Email Routing delivery still requires a real-message test.${intake.replyConfigured ? "" : " SEND_EMAIL is not bound, so requesters receive no reply."}`,
+  );
+}
+
 function checkGateway(
   gateway: { token: boolean; reachable: "yes" | "unauthorized" | "error" | "unknown" },
   findings: DoctorFinding[],
@@ -313,6 +344,7 @@ export async function runSetupDoctor(
         "Configure the listed environment settings, then retry GET /api/setup/status.");
     }
   }
+  checkEmailTaskIntake(env, findings);
   checkGateway(hints.gateway, findings);
   await checkSandboxProvider(env, findings);
   checkContainers(env, findings);
