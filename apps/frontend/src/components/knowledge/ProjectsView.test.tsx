@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectsView } from "./ProjectsView";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
 });
 
 const project = {
@@ -46,6 +47,7 @@ const note = {
 };
 
 function api(projects: Array<typeof project> = [project]) {
+  const rows = [...projects];
   const membershipCalls: Array<{ resourceKind: string; resourceId: string; assign: boolean }> = [];
   const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -59,8 +61,21 @@ function api(projects: Array<typeof project> = [project]) {
       );
       return Response.json({ project, files: [{ ...file, projectId: project.id }], notes: [] });
     }
-    if (url === "/api/projects") return Response.json({ projects });
-    if (url.startsWith("/api/projects/")) return Response.json({ project, files: [], notes: [] });
+    if (url === "/api/projects") {
+      if (init?.method === "POST") {
+        const payload = JSON.parse(String(init.body)) as { name?: string };
+        const created = { ...project, id: "created-project", name: payload.name ?? "Untitled" };
+        rows.unshift(created);
+        return Response.json({ project: created });
+      }
+      return Response.json({ projects: rows });
+    }
+    if (url.startsWith("/api/projects/")) {
+      const projectId = decodeURIComponent(url.split("/").at(-1) ?? "");
+      const selectedProject = rows.find((item) => item.id === projectId);
+      if (!selectedProject) return Response.json({ error: "Project unavailable." }, { status: 404 });
+      return Response.json({ project: selectedProject, files: [], notes: [] });
+    }
     if (url.startsWith("/api/files"))
       return Response.json({ files: url.includes("personal") ? [file] : [] });
     if (url.startsWith("/api/notes"))
@@ -99,6 +114,94 @@ describe("ProjectsView", () => {
     await waitFor(() =>
       expect(membershipCalls).toEqual([{ resourceKind: "file", resourceId: "f1", assign: true }]),
     );
+  });
+
+  it("restores the project query and records project selection in the URL", async () => {
+    const secondProject = { ...project, id: "p2", name: "Launch evidence" };
+    window.history.replaceState(null, "", "/projects/?project=p2");
+    api([project, secondProject]);
+    render(<ProjectsView />);
+
+    await waitFor(() =>
+      expect((screen.getByLabelText("Rename project") as HTMLInputElement).value).toBe(
+        "Launch evidence",
+      ),
+    );
+    expect(
+      screen.getByRole("button", { name: /Launch evidence/ }).getAttribute("aria-current"),
+    ).toBe("page");
+
+    fireEvent.click(screen.getByRole("button", { name: /Release preparation/ }));
+    await waitFor(() =>
+      expect(new URLSearchParams(window.location.search).get("project")).toBe("p1"),
+    );
+    await waitFor(() =>
+      expect((screen.getByLabelText("Rename project") as HTMLInputElement).value).toBe(
+        "Release preparation",
+      ),
+    );
+  });
+
+  it("follows project popstate navigation", async () => {
+    const secondProject = { ...project, id: "p2", name: "Launch evidence" };
+    api([project, secondProject]);
+    render(<ProjectsView />);
+    await waitFor(() =>
+      expect((screen.getByLabelText("Rename project") as HTMLInputElement).value).toBe(
+        "Release preparation",
+      ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Launch evidence/ }));
+    await waitFor(() =>
+      expect((screen.getByLabelText("Rename project") as HTMLInputElement).value).toBe(
+        "Launch evidence",
+      ),
+    );
+    expect(new URLSearchParams(window.location.search).get("project")).toBe("p2");
+
+    act(() => {
+      window.history.replaceState(null, "", "/projects/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await waitFor(() =>
+      expect((screen.getByLabelText("Rename project") as HTMLInputElement).value).toBe(
+        "Release preparation",
+      ),
+    );
+    expect(new URLSearchParams(window.location.search).get("project")).toBeNull();
+  });
+
+  it("deep-links a newly created project", async () => {
+    api([]);
+    render(<ProjectsView />);
+    fireEvent.change(await screen.findByLabelText("Project name"), {
+      target: { value: "Launch plan" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() =>
+      expect(new URLSearchParams(window.location.search).get("project")).toBe("created-project"),
+    );
+    await waitFor(() =>
+      expect((screen.getByLabelText("Rename project") as HTMLInputElement).value).toBe(
+        "Launch plan",
+      ),
+    );
+  });
+
+  it("clears a stale project query after falling back to an available project", async () => {
+    window.history.replaceState(null, "", "/projects/?project=missing");
+    api();
+    render(<ProjectsView />);
+
+    await waitFor(() =>
+      expect((screen.getByLabelText("Rename project") as HTMLInputElement).value).toBe(
+        "Release preparation",
+      ),
+    );
+    expect(new URLSearchParams(window.location.search).get("project")).toBeNull();
+    expect(screen.queryByText("Project unavailable.")).toBeNull();
   });
 
   it("links to files and notes only when navigation is wired", async () => {
