@@ -1,31 +1,56 @@
 import {
+  type IngestionState,
   isEditableKnowledgeTextFile,
   isUtf8TextBytes,
   KNOWLEDGE_TEXT_EDIT_MAX_BYTES,
-  type IngestionState,
   type KnowledgeFile,
   type KnowledgeScope,
 } from "@shiba/shared";
 import type { Env } from "../env.js";
-import { randomHex } from "../mailbox-store.js";
 import { KnowledgeAccessError } from "../knowledge/knowledge-access.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
+import { randomHex } from "../mailbox-store.js";
 
 export class FilesStoreError extends Error {
-  constructor(message: string, readonly status = 400) {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
     super(message);
     this.name = "FilesStoreError";
   }
 }
 
 export interface FolderRow {
-  id: string; workspace_id: string; scope: KnowledgeScope; parent_id: string | null; name: string;
-  created_by: string; created_at: number;
+  id: string;
+  workspace_id: string;
+  scope: KnowledgeScope;
+  parent_id: string | null;
+  name: string;
+  created_by: string;
+  created_at: number;
 }
 
 const EMPTY_FILE_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const CREATE_TEXT_EXTENSIONS = new Set([
-  "md", "markdown", "htm", "html", "json", "txt", "log", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh",
+  "md",
+  "markdown",
+  "htm",
+  "html",
+  "json",
+  "txt",
+  "log",
+  "js",
+  "jsx",
+  "ts",
+  "tsx",
+  "css",
+  "xml",
+  "yaml",
+  "yml",
+  "toml",
+  "py",
+  "sh",
 ]);
 
 function emptyTextFileMime(name: string): string | null {
@@ -44,7 +69,9 @@ async function requireFolderInScope(
 ): Promise<void> {
   const folder = await env.AGENT_AUDIT.prepare(
     `SELECT id, created_by FROM folders WHERE id=? AND workspace_id=? AND scope=?`,
-  ).bind(folderId, input.workspaceId, input.scope).first<{ id: string; created_by: string }>();
+  )
+    .bind(folderId, input.workspaceId, input.scope)
+    .first<{ id: string; created_by: string }>();
   if (!folder || (input.scope === "personal" && folder.created_by !== input.createdBy)) {
     throw new FilesStoreError("Folder not found.", 404);
   }
@@ -75,56 +102,101 @@ function fileDto(row: Record<string, unknown>): KnowledgeFile {
 
 export async function createFolder(
   env: Env,
-  input: { workspaceId: string; scope: KnowledgeScope; parentId?: string | null; name: string; createdBy: string },
+  input: {
+    workspaceId: string;
+    scope: KnowledgeScope;
+    parentId?: string | null;
+    name: string;
+    createdBy: string;
+  },
 ): Promise<FolderRow> {
   const id = `folder_${randomHex(10)}`;
   const now = Date.now();
   const name = input.name.trim();
-  if (!name || name.length > 200) throw new FilesStoreError("Folder name must be 1–200 characters.");
+  if (!name || name.length > 200)
+    throw new FilesStoreError("Folder name must be 1–200 characters.");
   if (input.parentId) {
     await requireFolderInScope(env, input.parentId, input);
   }
   await env.AGENT_AUDIT.prepare(
     `INSERT INTO folders (id, workspace_id, scope, parent_id, name, created_by, created_at)
      VALUES (?,?,?,?,?,?,?)`,
-  ).bind(id, input.workspaceId, input.scope, input.parentId ?? null, name, input.createdBy, now).run();
-  return { id, workspace_id: input.workspaceId, scope: input.scope, parent_id: input.parentId ?? null, name, created_by: input.createdBy, created_at: now };
+  )
+    .bind(id, input.workspaceId, input.scope, input.parentId ?? null, name, input.createdBy, now)
+    .run();
+  return {
+    id,
+    workspace_id: input.workspaceId,
+    scope: input.scope,
+    parent_id: input.parentId ?? null,
+    name,
+    created_by: input.createdBy,
+    created_at: now,
+  };
 }
 
-export async function listFolders(env: Env, workspaceId: string, scope: KnowledgeScope, viewer: string): Promise<FolderRow[]> {
+export async function listFolders(
+  env: Env,
+  workspaceId: string,
+  scope: KnowledgeScope,
+  viewer: string,
+): Promise<FolderRow[]> {
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT * FROM folders WHERE workspace_id=? AND scope=? AND (scope='workspace' OR created_by=?)
      ORDER BY created_at ASC`,
-  ).bind(workspaceId, scope, viewer).all<FolderRow>();
+  )
+    .bind(workspaceId, scope, viewer)
+    .all<FolderRow>();
   return rows.results;
 }
 
-export async function listFiles(env: Env, workspaceId: string, scope: KnowledgeScope, viewer: string, folderId?: string | null): Promise<KnowledgeFile[]> {
+export async function listFiles(
+  env: Env,
+  workspaceId: string,
+  scope: KnowledgeScope,
+  viewer: string,
+  folderId?: string | null,
+): Promise<KnowledgeFile[]> {
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT * FROM files WHERE workspace_id=? AND scope=? AND archived_at IS NULL
        AND (scope='workspace' OR created_by=?)
        AND (? IS NULL OR folder_id IS ?)
      ORDER BY updated_at DESC LIMIT 200`,
-  ).bind(workspaceId, scope, viewer, folderId ?? null, folderId ?? null).all();
+  )
+    .bind(workspaceId, scope, viewer, folderId ?? null, folderId ?? null)
+    .all();
   return rows.results.map((row) => fileDto(row as Record<string, unknown>));
 }
 
-export async function listProjectFiles(env: Env, workspaceId: string, viewer: string, projectId: string): Promise<KnowledgeFile[]> {
+export async function listProjectFiles(
+  env: Env,
+  workspaceId: string,
+  viewer: string,
+  projectId: string,
+): Promise<KnowledgeFile[]> {
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT * FROM files WHERE workspace_id=? AND project_id=? AND archived_at IS NULL
        AND (scope='workspace' OR created_by=?)
      ORDER BY updated_at DESC`,
-  ).bind(workspaceId, projectId, viewer).all();
+  )
+    .bind(workspaceId, projectId, viewer)
+    .all();
   return rows.results.map((row) => fileDto(row as Record<string, unknown>));
 }
 
-export async function countProjectFiles(env: Env, workspaceId: string, viewer: string): Promise<Map<string, number>> {
+export async function countProjectFiles(
+  env: Env,
+  workspaceId: string,
+  viewer: string,
+): Promise<Map<string, number>> {
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT project_id, COUNT(*) AS count FROM files
      WHERE workspace_id=? AND project_id IS NOT NULL AND archived_at IS NULL
        AND (scope='workspace' OR created_by=?)
      GROUP BY project_id`,
-  ).bind(workspaceId, viewer).all<{ project_id: string; count: number }>();
+  )
+    .bind(workspaceId, viewer)
+    .all<{ project_id: string; count: number }>();
   return new Map(rows.results.map((row) => [String(row.project_id), Number(row.count)]));
 }
 
@@ -136,8 +208,17 @@ export async function getFile(env: Env, fileId: string): Promise<KnowledgeFile |
 export async function insertFileRecord(
   env: Env,
   input: {
-    workspaceId: string; scope: KnowledgeScope; folderId?: string | null; name: string; mime: string;
-    size: number; r2Key: string; sha256: string; createdBy: string; projectId?: string | null; ingestionState?: "pending" | "done";
+    workspaceId: string;
+    scope: KnowledgeScope;
+    folderId?: string | null;
+    name: string;
+    mime: string;
+    size: number;
+    r2Key: string;
+    sha256: string;
+    createdBy: string;
+    projectId?: string | null;
+    ingestionState?: "pending" | "done";
   },
 ): Promise<KnowledgeFile> {
   const id = `file_${randomHex(12)}`;
@@ -146,27 +227,65 @@ export async function insertFileRecord(
     `INSERT INTO files
      (id, workspace_id, scope, folder_id, name, mime, size, r2_key, sha256, project_id, created_by, version, created_at, updated_at, ingestion_state)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`,
-  ).bind(
-    id, input.workspaceId, input.scope, input.folderId ?? null, input.name, input.mime, input.size,
-    input.r2Key, input.sha256, input.projectId ?? null, input.createdBy, now, now, input.ingestionState ?? "pending",
-  ).run();
+  )
+    .bind(
+      id,
+      input.workspaceId,
+      input.scope,
+      input.folderId ?? null,
+      input.name,
+      input.mime,
+      input.size,
+      input.r2Key,
+      input.sha256,
+      input.projectId ?? null,
+      input.createdBy,
+      now,
+      now,
+      input.ingestionState ?? "pending",
+    )
+    .run();
   const file = await getFile(env, id);
   if (!file) throw new FilesStoreError("File record missing after insert.", 500);
   return file;
 }
 
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
 
 export async function createEmptyTextFile(
   env: Env,
-  input: { workspaceId: string; scope: KnowledgeScope; folderId?: string | null; name: string; createdBy: string },
+  input: {
+    workspaceId: string;
+    scope: KnowledgeScope;
+    folderId?: string | null;
+    name: string;
+    createdBy: string;
+  },
 ): Promise<{ file: KnowledgeFile; r2Key: string }> {
   const name = input.name.trim();
-  if (!name || name.length > 200 || /[\\/]/.test(name) || /[\u0000-\u001f\u007f]/.test(name) || name === "." || name === "..") {
-    throw new FilesStoreError("File name must be 1–200 characters without slashes or control characters.");
+  if (
+    !name ||
+    name.length > 200 ||
+    /[\\/]/.test(name) ||
+    hasControlCharacter(name) ||
+    name === "." ||
+    name === ".."
+  ) {
+    throw new FilesStoreError(
+      "File name must be 1–200 characters without slashes or control characters.",
+    );
   }
   const mime = emptyTextFileMime(name);
   if (!mime || !isEditableKnowledgeTextFile({ name, mime, size: 0 })) {
-    throw new FilesStoreError("New files must use an editable text extension such as .md, .txt, .html, .json, or a source-file extension.");
+    throw new FilesStoreError(
+      "New files must use an editable text extension such as .md, .txt, .html, .json, or a source-file extension.",
+    );
   }
   if (input.folderId) {
     await requireFolderInScope(env, input.folderId, input);
@@ -202,7 +321,9 @@ export async function updateTextFileContent(
   const file = await getFile(env, fileId);
   if (!file || file.archivedAt) throw new KnowledgeAccessError("File not found.", 404);
   if (!isEditableKnowledgeTextFile(file)) {
-    throw new FilesStoreError("Only complete text, Markdown, HTML, and source files up to 256 KiB can be edited.");
+    throw new FilesStoreError(
+      "Only complete text, Markdown, HTML, and source files up to 256 KiB can be edited.",
+    );
   }
   if (!Number.isInteger(input.expectedVersion) || input.expectedVersion < 1) {
     throw new FilesStoreError("Reload the file before editing it.", 409);
@@ -215,7 +336,8 @@ export async function updateTextFileContent(
     throw new FilesStoreError("Edited content contains control characters that cannot be round-tripped safely. Remove them before saving.", 422);
   }
   const stored = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM files WHERE id=?`)
-    .bind(fileId).first<{ r2_key: string }>();
+    .bind(fileId)
+    .first<{ r2_key: string }>();
   if (!stored) throw new KnowledgeAccessError("File not found.", 404);
   if (!env.FILES && !env.ARTIFACTS) throw new FilesStoreError("File storage unavailable.", 503);
   const bucket = filesBucket(env);
@@ -230,7 +352,9 @@ export async function updateTextFileContent(
     throw new FilesStoreError("File contents are not valid UTF-8 text, so they cannot be edited safely. Download the file instead.", 422);
   }
   const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const sha256 = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
   const nextVersion = file.version + 1;
   const nextKey = `file-revisions/${file.workspaceId}/${file.id}/${nextVersion}-${randomHex(6)}`;
   await bucket.put(nextKey, bytes, { httpMetadata: { contentType: file.mime } });
@@ -238,7 +362,9 @@ export async function updateTextFileContent(
     `UPDATE files
      SET size=?, sha256=?, r2_key=?, version=version+1, updated_at=?, ingestion_state='pending', ingestion_error=NULL
      WHERE id=? AND version=? AND archived_at IS NULL`,
-  ).bind(bytes.byteLength, sha256, nextKey, Date.now(), fileId, input.expectedVersion).run();
+  )
+    .bind(bytes.byteLength, sha256, nextKey, Date.now(), fileId, input.expectedVersion)
+    .run();
   if (updated.meta.changes !== 1) {
     await bucket.delete(nextKey).catch(() => undefined);
     throw new FilesStoreError("The file changed elsewhere. Reload it before saving.", 409);
@@ -266,9 +392,9 @@ export async function updateFileDetails(
       createdBy: file.createdBy,
     });
   }
-  await env.AGENT_AUDIT.prepare(
-    `UPDATE files SET name=?, folder_id=?, updated_at=? WHERE id=?`,
-  ).bind(name, folderId ?? null, Date.now(), fileId).run();
+  await env.AGENT_AUDIT.prepare(`UPDATE files SET name=?, folder_id=?, updated_at=? WHERE id=?`)
+    .bind(name, folderId ?? null, Date.now(), fileId)
+    .run();
   const updated = await getFile(env, fileId);
   if (!updated) throw new FilesStoreError("File missing.", 500);
   return updated;
@@ -278,22 +404,30 @@ export async function archiveFile(env: Env, fileId: string): Promise<KnowledgeFi
   const file = await getFile(env, fileId);
   if (!file || file.archivedAt) throw new KnowledgeAccessError("File not found.", 404);
   const now = Date.now();
-  await env.AGENT_AUDIT.prepare(
-    `UPDATE files SET archived_at=?, updated_at=? WHERE id=?`,
-  ).bind(now, now, fileId).run();
+  await env.AGENT_AUDIT.prepare(`UPDATE files SET archived_at=?, updated_at=? WHERE id=?`)
+    .bind(now, now, fileId)
+    .run();
   const updated = await getFile(env, fileId);
   if (!updated) throw new FilesStoreError("File missing.", 500);
   return updated;
 }
 
-export async function retryFileIngestion(env: Env, fileId: string, viewer: string): Promise<KnowledgeFile> {
+export async function retryFileIngestion(
+  env: Env,
+  fileId: string,
+  viewer: string,
+): Promise<KnowledgeFile> {
   const file = await getFile(env, fileId);
   if (!file) throw new KnowledgeAccessError("File not found.", 404);
-  if (file.scope === "personal" && file.createdBy !== viewer) throw new KnowledgeAccessError("File not found.", 404);
-  if (file.ingestion.state !== "failed") throw new FilesStoreError("Only failed ingestions can be retried.");
+  if (file.scope === "personal" && file.createdBy !== viewer)
+    throw new KnowledgeAccessError("File not found.", 404);
+  if (file.ingestion.state !== "failed")
+    throw new FilesStoreError("Only failed ingestions can be retried.");
   await env.AGENT_AUDIT.prepare(
     `UPDATE files SET ingestion_state='pending', ingestion_error=NULL, updated_at=? WHERE id=?`,
-  ).bind(Date.now(), fileId).run();
+  )
+    .bind(Date.now(), fileId)
+    .run();
   const updated = await getFile(env, fileId);
   if (!updated) throw new FilesStoreError("File missing.", 500);
   return updated;
