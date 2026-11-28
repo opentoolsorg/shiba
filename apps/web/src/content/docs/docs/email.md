@@ -22,7 +22,7 @@ An approver decides in one of two places:
 - **Dashboard**: the request appears in **Approvals** with the full task. Only people on `DASHBOARD_APPROVERS` can decide it.
 - **Slack**: when `SLACK_APPROVALS_CHANNEL` is set, an approval card is posted there. Only people on `SLACK_APPROVERS` can press its buttons.
 
-After approval, the selected employee runs the task. Progress and results are in the dashboard, and the email request doesn't ask Shiba to publish a pull request.
+After approval, the selected employee runs the task. Progress and results are in the dashboard. If approved repository work produces changes, Shiba asks for a separate publication approval before pushing those changes and opening a pull request. That publication decision never happens by email; it stays in the dashboard or Slack. Rejecting it leaves the completed work unpublished.
 
 ## Set up email intake
 
