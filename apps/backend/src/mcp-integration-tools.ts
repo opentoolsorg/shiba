@@ -8,10 +8,12 @@ import { getIntegrationProvider } from "./ports/connector/registry.js";
 const service = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const base = z.object({ toolkitSlug: service, employeeId: z.string().min(1).max(120).optional() });
 const search = base.extend({ query: z.string().max(200).optional(), limit: z.number().int().min(1).max(50).optional() }).strict();
+/** The public MCP search carries the employee read identity as its own field, never inside the dispatched action args. */
+const publicSearch = search.extend({ readRequestId: z.string().regex(/^[A-Za-z0-9_-]{1,96}$/).optional() });
 const execute = base.extend({ toolSlug: z.string().min(1).max(200), arguments: z.record(z.string(), z.unknown()) }).strict();
 
 export function integrationToolInput(name: string, args: unknown): boolean {
-  return (name === "integrations.search_actions" ? search : execute).safeParse(args).success;
+  return (name === "integrations.search_actions" ? publicSearch : execute).safeParse(args).success;
 }
 function result(payload: Record<string, unknown>): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload };
@@ -22,13 +24,24 @@ export function registerIntegrationTools(registry: ToolRegistry, env: Env, owner
   for (const name of ["integrations.search_actions", "integrations.execute"] as const) {
     const isSearch = name === "integrations.search_actions";
     registry.registerTool(name, isSearch ? "integrations:read" : "integrations:execute", async (args, context) => {
-      const schema = isSearch ? search : execute;
+      const schema = !isSearch ? execute : owner ? search : publicSearch;
       if (!schema.safeParse(args).success) throw new Error("Invalid integration tool input.");
       if (!owner) {
         if (typeof args.employeeId !== "string") throw new Error("An employeeId with current integration grants is required.");
-        const response = await dispatchEmployeeToolForPrincipal(env, args.employeeId, context.principal, name, args);
+        const { readRequestId: requestedId, ...actionArgs } = args;
+        // Every public search carries a read identity so an approval retry is
+        // distinguishable from a new search even when the caller omits one.
+        const readRequestId = isSearch ? (typeof requestedId === "string" ? requestedId : context.invocationId) : undefined;
+        const response = await dispatchEmployeeToolForPrincipal(env, args.employeeId, context.principal, name, actionArgs,
+          undefined, undefined, undefined, readRequestId);
         const body = await response.json() as Record<string, unknown>;
         const nested = body.result as CallToolResult | undefined;
+        if (readRequestId) {
+          body.readRequestId = readRequestId;
+          if (body.status === "pending") body.status = "pending_approval";
+          const receipt = nested?._meta?.["com.shiba/invocation"] as { replayed?: boolean } | undefined;
+          if (receipt?.replayed) body.status = "replayed";
+        }
         return { ...result(body), ...(!response.ok || nested?.isError ? { isError: true } : {}) };
       }
       await revalidate?.();
@@ -46,8 +59,8 @@ export function registerIntegrationTools(registry: ToolRegistry, env: Env, owner
         ...(revalidate ? { beforeDispatch: revalidate } : {}), ...(signal ? { signal } : {}), ...(approvedUntil !== undefined ? { approvedUntil } : {}) });
       return { ...result({ ...output }), ...(!output.ok ? { isError: true } : {}) };
     }, {
-      description: isSearch ? "Search actions on an employee-authorized connected integration. Requires employeeId and toolkitSlug." : "Request an integration action using employee grants. Every execution requires human approval of these exact arguments; retry after approval. Never auto-approves.",
-      inputSchema: (isSearch ? search : execute).shape,
+      description: isSearch ? "Search actions on an employee-authorized connection. Requires employeeId and toolkitSlug. If pending approval, retry the same search with the returned readRequestId after approval. Omit the ID for a new search." : "Request an integration action using employee grants. Every execution requires human approval of these exact arguments; retry after approval. Never auto-approves.",
+      inputSchema: (isSearch ? publicSearch : execute).shape,
       annotations: { readOnlyHint: isSearch, destructiveHint: !isSearch },
     });
   }

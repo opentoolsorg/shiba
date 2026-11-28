@@ -575,29 +575,27 @@ export async function dispatchEmployeeToolForPrincipal(
     }
     if (level === "ask" && saved && saved.status !== "approved") return Response.json({ ok: true, status: saved.status, approvalId: saved.approvalId,
       ...(saved.accountId ? { approvalSurface: "employee_tool_policy" } : {}) }, { status: 202, headers: { "cache-control": "no-store" } });
-    if (saved?.status === "approved" && (level === "ask" || (saved.consumedAt === undefined && saved.consumedInvocationId === undefined && Date.now() < saved.expiresAt))) {
+    const consumed = saved?.consumedAt !== undefined || saved?.consumedInvocationId !== undefined;
+    // A consumed Ask read keeps its receipt fence after the level changes to Auto,
+    // but only for the same read identity; a new readRequestId is a new read.
+    if (saved?.status === "approved" && (level === "ask" || (consumed ? Boolean(readRequestId) : Date.now() < saved.expiresAt))) {
       if (!await nativeApprovalDecisionCurrent(env, saved)) return jsonError("employee_approval_authority_changed", 403);
       const idempotencyKey = `${EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX}${saved.approvalId}`;
-      if (Date.now() >= saved.expiresAt) {
+      if (Date.now() >= saved.expiresAt || (consumed && level === "auto")) {
+        await beforeDispatch?.();
         const receipt = await getCapabilityInvocationByIdempotencyKey(env, {
           orgId, principal: actorId, idempotencyKey,
         });
-        if (!receipt) return jsonError(saved.consumedAt !== undefined || saved.consumedInvocationId
+        if (!receipt) return jsonError(consumed
           ? "employee_invocation_receipt_pruned_no_replay"
           : "employee_approval_expired_retry_for_consent", 409);
         if (receipt.tool !== toolName || receipt.argsHash !== await hashToolArgs(args)) {
           return jsonError("employee_invocation_payload_conflict", 409);
         }
-        // Expired approvals with receipts can only return the frozen receipt.
+        // Expired or consumed approvals with receipts can only return the frozen receipt.
         // Never re-enter dispatch: a receipt may describe a write whose outcome
         // is unknown, or a Shiba approval that is still being processed.
-        return Response.json({ ok: true, result: {
-          content: [{ type: "text", text: `Request replay suppressed; inspect invocation ${receipt.invocationId} for its recorded status.` }],
-          _meta: { "com.shiba/invocation": {
-            invocationId: receipt.invocationId, status: receipt.status,
-            ...(receipt.approvalId ? { approvalId: receipt.approvalId } : {}), replayed: true,
-          } },
-        } }, { headers: { "cache-control": "no-store" } });
+        return Response.json({ ok: true, result: employeeReceiptReplay(receipt) }, { headers: { "cache-control": "no-store" } });
       }
       nativeApprovalRecord = saved;
       approval = asEmployeeActionApproval(saved);

@@ -59,7 +59,7 @@ import type { Env } from "./env.js";
 import { resolveTeamCollaborationScope } from "./team-collaboration-scope.js";
 import { resolveRequestIdentity } from "./request-auth.js";
 import { queueCollaborationRun } from "./runs-routes.js";
-import { isSupportedEmployeeToolScope, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
+import { hasEmployeeRunToolGrants, isSupportedEmployeeToolScope, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
 import { signInternalRequest } from "./edge-identity.js";
 import { bindCollaborationContextApproval, freezeCollaborationContext, isCollaborationContextCurrent, prepareCollaborationEmployeeContext, prepareCollaborationHumanAssignment, readCollaborationHumanAssignment } from "./collaboration-context.js";
 import { consumeSlackCoworkerSubmission, bindSlackCoworkerApproval } from "./slack-coworker-execution.js";
@@ -1450,7 +1450,7 @@ export async function handleCollaboration(
             collaborationEmployeeOrgId(scope),
             scope.userId,
           );
-          if (!toolPolicy || configuredScopes.some((toolScope) => !toolPolicy.allowed.includes(toolScope))) {
+          if (!hasEmployeeRunToolGrants(toolPolicy, profile.version, configuredScopes)) {
             return json({ error: "The requesting room member does not have the employee's active app-tool grants. Update policy before requesting work." }, 403);
           }
         }
