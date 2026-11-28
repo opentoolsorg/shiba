@@ -34,6 +34,38 @@ export const knowledgeFileSchema = z.object({
 });
 export type KnowledgeFile = z.infer<typeof knowledgeFileSchema>;
 
+/** Largest text file the dashboard may edit as one complete in-memory document. */
+export const KNOWLEDGE_TEXT_EDIT_MAX_BYTES = 256 * 1024;
+
+/** Whether the file's type and size are safe for complete text editing. */
+export function isEditableKnowledgeTextFile(
+  file: Pick<KnowledgeFile, "name" | "mime" | "size">,
+): boolean {
+  if (file.size > KNOWLEDGE_TEXT_EDIT_MAX_BYTES) return false;
+  const mime = file.mime.split(";")[0]!.trim().toLowerCase();
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (mime === "text/csv" || extension === "csv") return false;
+  if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return true;
+  if (mime.includes("html") || ["htm", "html"].includes(extension)) return true;
+  if (mime === "text/plain" || mime === "application/json") return true;
+  return [
+    "txt",
+    "log",
+    "json",
+    "js",
+    "jsx",
+    "ts",
+    "tsx",
+    "css",
+    "xml",
+    "yaml",
+    "yml",
+    "toml",
+    "py",
+    "sh",
+  ].includes(extension);
+}
+
 /** Queue payload bound as `INGEST_QUEUE`. */
 export const ingestQueueMessageSchema = z.object({
   jobId: z.string(),

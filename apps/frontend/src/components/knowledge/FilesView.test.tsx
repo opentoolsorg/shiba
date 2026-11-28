@@ -245,6 +245,44 @@ describe("FilesView", () => {
     expect(new URL(window.location.href).searchParams.get("file")).toBeNull();
   });
 
+  it("edits markdown source, saves it with the current version, and returns to preview", async () => {
+    const record = {
+      id: "file-1",
+      name: "notes.md",
+      mime: "text/markdown",
+      size: 31,
+      version: 1,
+      updatedAt: 1,
+      folderId: null,
+      ingestion: { state: "done" },
+    };
+    const api = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [record] });
+      if (url.pathname === "/api/files/file-1/download") return new Response("# Release checklist\n\nShip it.", { status: 200 });
+      if (url.pathname === "/api/files/file-1" && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body)) as { content?: string };
+        return Response.json({ file: { ...record, version: 2, size: body.content?.length ?? record.size, ingestion: { state: "pending" } } });
+      }
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open notes.md" }));
+    await screen.findByText("Release checklist");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const editor = screen.getByLabelText("File contents") as HTMLTextAreaElement;
+    expect(editor.value).toBe("# Release checklist\n\nShip it.");
+    fireEvent.change(editor, { target: { value: "# Release checklist\n\nShip it today." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.mock.calls.some(([url, init]) => String(url).includes("/api/files/file-1") && init?.method === "PATCH")).toBe(true));
+    const patch = api.mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ content: "# Release checklist\n\nShip it today.", expectedVersion: 1 });
+    await screen.findByText("Release checklist");
+    expect(screen.queryByLabelText("File contents")).toBeNull();
+  });
+
   it("uses the sandboxed generated-page preview for generated HTML files", async () => {
     const record = { id: "file-html", name: "report.html", mime: "text/html", size: 40, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
     const api = vi.fn(async (input: string) => {
