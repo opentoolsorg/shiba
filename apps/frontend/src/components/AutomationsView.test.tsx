@@ -84,6 +84,38 @@ describe("AutomationsView", () => {
     expect(await screen.findByRole("button", { name: `${enabled ? "Enable" : "Disable"} nightly-lint` })).toBeTruthy();
   });
 
+  it("shows schedule status and edits cron and timezone without running the automation", async () => {
+    const automation = {
+      id: "weekday-summary",
+      repoUrl: "https://github.com/acme/app",
+      prompt: "Summarize",
+      enabled: true,
+      runCount: 2,
+      nextRunAt: Date.UTC(2026, 10, 23, 14, 30),
+      triggers: [{ kind: "schedule", cron: "30 9 * * 1-5", timezone: "America/New_York" }],
+      occurrences: [{ id: "occ-1", scheduledAt: Date.UTC(2026, 10, 17, 14, 30), status: "queued", outcome: "approval-pending", updatedAt: Date.UTC(2026, 10, 17, 14, 31) }],
+    };
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return Response.json({ automation });
+      return Response.json({ automations: [automation] });
+    });
+    render(<AutomationsView />);
+    expect((await screen.findByText(/Next run:/)).textContent).toContain("Latest: Approval pending");
+    fireEvent.click(screen.getByRole("button", { name: "Edit schedule for weekday-summary" }));
+    const form = screen.getByRole("form", { name: "Edit schedule for weekday-summary" });
+    expect((screen.getByLabelText("Schedule (cron)") as HTMLInputElement).value).toBe("30 9 * * 1-5");
+    fireEvent.change(screen.getByLabelText("Schedule (cron)"), { target: { value: "0 8 * * 1-5" } });
+    fireEvent.change(screen.getByLabelText("Time zone (IANA)"), { target: { value: "Asia/Kolkata" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/automations/weekday-summary", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ schedule: { cron: "0 8 * * 1-5", timezone: "Asia/Kolkata" } }),
+    }));
+    expect(await screen.findByText('Schedule updated for "weekday-summary". Future runs still require approval.')).toBeTruthy();
+    expect(fetchMock.mock.calls.some((call) => String(call[0]).endsWith("/run"))).toBe(false);
+  });
+
   it("keeps an automation unchanged when its update fails", async () => {
     respond([{ id: "nightly-lint", repoUrl: "https://github.com/acme/app", prompt: "Lint", enabled: true, triggers: [{ kind: "schedule" }] }]);
     render(<AutomationsView />);

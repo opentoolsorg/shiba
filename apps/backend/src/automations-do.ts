@@ -33,8 +33,10 @@ import {
   automationsEnabled,
   collectDueSchedules,
   createAutomation,
+  isValidAutomationTimeZone,
   recordTrigger,
   parseAutomationWebhookPath,
+  validateCron,
   verifyWebhookSecret,
   type Automation,
   type AutomationMatchEvent,
@@ -907,7 +909,8 @@ export class Automations {
         return Response.json({ error: message }, { status: 400 });
       }
     }
-    // Update (enabled/prompt only) and delete, used by the /api/v1 automations facade.
+    // Update configuration and delete. Trigger membership and execution targets stay immutable;
+    // the single schedule trigger's cron/timezone can be edited through the explicit schedule patch.
     const itemId = /^\/api\/automations\/([^/]+)\/?$/.exec(url.pathname)?.[1];
     if (itemId && request.method === "GET") {
       let id: string;
@@ -954,10 +957,31 @@ export class Automations {
         reviewSkillPins?: unknown;
         executionTarget?: unknown;
         triggers?: unknown;
+        schedule?: unknown;
       };
       if (patch.executionTarget !== undefined || patch.triggers !== undefined) {
-        return Response.json({ error: "Execution target, deliverables, and triggers are immutable after creation." }, { status: 400 });
+        return Response.json({ error: "Execution target, deliverables, and trigger membership are immutable after creation." }, { status: 400 });
       }
+      const schedulePatch = typeof patch.schedule === "object" && patch.schedule !== null && !Array.isArray(patch.schedule)
+        ? patch.schedule as Record<string, unknown>
+        : undefined;
+      const scheduleKeys = schedulePatch ? Object.keys(schedulePatch) : [];
+      const scheduleCron = schedulePatch?.cron;
+      const scheduleTimezone = schedulePatch?.timezone;
+      if (
+        patch.schedule !== undefined &&
+        (!schedulePatch ||
+          scheduleKeys.some((key) => key !== "cron" && key !== "timezone") ||
+          typeof scheduleCron !== "string" ||
+          !validateCron(scheduleCron) ||
+          (scheduleTimezone !== undefined && (typeof scheduleTimezone !== "string" || !isValidAutomationTimeZone(scheduleTimezone.trim()))))
+      ) {
+        return Response.json({ error: "Invalid schedule update; expected a valid five-field cron and optional IANA timezone." }, { status: 400 });
+      }
+      const validSchedulePatch = patch.schedule === undefined || !schedulePatch ? undefined : {
+        cron: String(scheduleCron).trim(),
+        timezone: typeof scheduleTimezone === "string" && scheduleTimezone.trim() ? scheduleTimezone.trim() : "UTC",
+      };
       if (
         (patch.name !== undefined && (typeof patch.name !== "string" || !patch.name.trim() || patch.name.trim().length > 120)) ||
         (patch.skipWhilePending !== undefined && typeof patch.skipWhilePending !== "boolean") ||
@@ -1038,7 +1062,28 @@ export class Automations {
             (selectsCustomAgent && patch.customAgentId !== null && latest.customAgentId !== customAgentId && patch.reviewCustomAgent !== true)) {
           return Response.json({ error: "Automation employee changed during review. Reload before updating it." }, { status: 409 });
         }
-        const updated: Automation = { ...latest, ...config };
+        let triggers = latest.triggers;
+        let scheduleFiredAt = latest.scheduleFiredAt;
+        if (validSchedulePatch) {
+          const scheduleIndexes = latest.triggers.flatMap((trigger, index) => trigger.kind === "schedule" ? [index] : []);
+          if (scheduleIndexes.length !== 1) {
+            return Response.json({ error: "Schedule editing requires exactly one schedule trigger." }, { status: 400 });
+          }
+          const scheduleIndex = scheduleIndexes[0]!;
+          const current = latest.triggers[scheduleIndex];
+          if (current?.kind !== "schedule") {
+            return Response.json({ error: "Automation schedule changed during update. Reload before editing it." }, { status: 409 });
+          }
+          const { structured: _structured, ...scheduleBase } = current;
+          triggers = latest.triggers.map((trigger, index) => index === scheduleIndex
+            ? { ...scheduleBase, cron: validSchedulePatch.cron, timezone: validSchedulePatch.timezone }
+            : trigger);
+          // Do not let the old schedule's fire marker suppress the first occurrence
+          // of the edited schedule. The five-minute due window still prevents a
+          // past occurrence from firing immediately merely because it was edited.
+          scheduleFiredAt = { ...(latest.scheduleFiredAt ?? {}), [`t${scheduleIndex}`]: 0 };
+        }
+        const updated: Automation = { ...latest, ...config, triggers, ...(scheduleFiredAt ? { scheduleFiredAt } : {}) };
         await transaction.put("state", { items: state.items.map((item) => item.id === id ? updated : item) } satisfies AutomationsState);
         return Response.json({ automation: publicAutomation(updated) });
       });
