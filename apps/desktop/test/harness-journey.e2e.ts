@@ -241,7 +241,7 @@ beforeAll(async () => {
         return json(res, { events, approvals, diff: liveDiff });
       if (url.pathname === "/github/repos/acme/widgets/pulls")
         return json(res, { html_url: PR_URL });
-      if (url.pathname === "/app" || url.pathname.startsWith("/app/")) {
+      if (url.pathname === "/app" || url.pathname.startsWith("/app/") || url.pathname === "/activity/") {
         res.setHeader("content-type", "text/html");
         res.end(PAGE);
         return;
@@ -356,7 +356,7 @@ test("run, stream a harness approval, render the diff, and open a pull request",
         { timeout: 10_000 },
       )
       .toBeGreaterThan(0);
-    await win.waitForURL(`${stubUrl}/app/?tab=activity`, { timeout: 10_000 });
+    await win.waitForURL(`${stubUrl}/activity/`, { timeout: 10_000 });
   } finally {
     await app.close();
   }

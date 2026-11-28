@@ -54,7 +54,11 @@ it.each<DaemonStatusMessage>([
   expect(runFinishedNotification(msg)).toBeNull();
 });
 
-it("click shows the window and loads the activity tab — never a ?run= link (D1)", () => {
+it("uses the dashboard's canonical activity path", () => {
+  expect(ACTIVITY_PATH).toBe("/activity/");
+});
+
+it("click shows the window and loads the activity view — never a ?run= link (D1)", () => {
   const loadURL = vi.fn();
   const showWindow = vi.fn();
   let onClick: (() => void) | undefined;
