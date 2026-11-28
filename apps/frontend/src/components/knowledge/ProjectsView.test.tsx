@@ -73,7 +73,8 @@ function api(projects: Array<typeof project> = [project]) {
     if (url.startsWith("/api/projects/")) {
       const projectId = decodeURIComponent(url.split("/").at(-1) ?? "");
       const selectedProject = rows.find((item) => item.id === projectId);
-      if (!selectedProject) return Response.json({ error: "Project unavailable." }, { status: 404 });
+      if (!selectedProject)
+        return Response.json({ error: "Project unavailable." }, { status: 404 });
       return Response.json({ project: selectedProject, files: [], notes: [] });
     }
     if (url.startsWith("/api/files"))
@@ -122,6 +123,7 @@ describe("ProjectsView", () => {
     api([project, secondProject]);
     render(<ProjectsView />);
 
+    expect(screen.queryByText("Choose a project.")).toBeNull();
     await waitFor(() =>
       expect((screen.getByLabelText("Rename project") as HTMLInputElement).value).toBe(
         "Launch evidence",

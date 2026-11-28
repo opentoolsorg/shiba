@@ -139,11 +139,11 @@ export function ProjectsView({
     );
   }, [load]);
   useEffect(() => {
-    if (selectedId && loaded)
+    if (selectedId)
       void loadDetail(selectedId).catch((err: unknown) =>
         setError(err instanceof Error ? err.message : "Project failed to load."),
       );
-  }, [selectedId, loaded, loadDetail]);
+  }, [selectedId, loadDetail]);
   useEffect(() => {
     void loadLibrary().catch(() => {
       /* The picker remains unavailable; project contents still load. */
@@ -156,9 +156,7 @@ export function ProjectsView({
         requestedProjectId && projects.some((item) => item.id === requestedProjectId),
       );
       if (requestedProjectId && !requestedProjectExists) writeProjectQuery(null, "replace");
-      setSelectedId(
-        requestedProjectExists ? requestedProjectId : (projects[0]?.id ?? null),
-      );
+      setSelectedId(requestedProjectExists ? requestedProjectId : (projects[0]?.id ?? null));
     }
     window.addEventListener("popstate", syncSelectionFromLocation);
     return () => window.removeEventListener("popstate", syncSelectionFromLocation);
@@ -233,7 +231,8 @@ export function ProjectsView({
 
   const project = detail?.project ?? null;
   const normalizedActorId = actorId?.trim().toLowerCase();
-  const canMutateProject = !workspaceId ||
+  const canMutateProject =
+    !workspaceId ||
     workspaceRole === "owner" ||
     workspaceRole === "admin" ||
     Boolean(project?.createdBy && project.createdBy.trim().toLowerCase() === normalizedActorId);
@@ -241,11 +240,11 @@ export function ProjectsView({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex min-h-16 shrink-0 flex-col justify-center border-b border-[var(--border-1)] px-6 py-3">
-          <h1 className="text-sm leading-5 font-medium">Projects</h1>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
-            Group files and notes into focused workspaces. Deleting a project keeps every file and
-            note.
-          </p>
+        <h1 className="text-sm leading-5 font-medium">Projects</h1>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
+          Group files and notes into focused workspaces. Deleting a project keeps every file and
+          note.
+        </p>
       </header>
       <div className="mx-auto w-full max-w-5xl flex-1 overflow-y-auto px-6 py-6">
         <div className="mb-4 flex max-w-xl gap-2">
@@ -308,7 +307,12 @@ export function ProjectsView({
                     <button
                       type="button"
                       className={buttonClass}
-                      disabled={!canMutateProject || busy || !rename.trim() || rename.trim() === project.name}
+                      disabled={
+                        !canMutateProject ||
+                        busy ||
+                        !rename.trim() ||
+                        rename.trim() === project.name
+                      }
                       onClick={() =>
                         void mutate(
                           {
@@ -365,7 +369,10 @@ export function ProjectsView({
                     </p>
                   ) : null}
                   <div className="grid gap-4 2xl:grid-cols-2">
-                    <section aria-label="Project files" className="rounded-[8px] border border-[var(--border-1)] p-4">
+                    <section
+                      aria-label="Project files"
+                      className="rounded-[8px] border border-[var(--border-1)] p-4"
+                    >
                       <h2 className="mb-2 font-medium">
                         Files{" "}
                         <span className="text-xs text-[var(--muted-foreground-2)]">
@@ -420,7 +427,10 @@ export function ProjectsView({
                         ) : null}
                       </ul>
                     </section>
-                    <section aria-label="Project notes" className="rounded-[8px] border border-[var(--border-1)] p-4">
+                    <section
+                      aria-label="Project notes"
+                      className="rounded-[8px] border border-[var(--border-1)] p-4"
+                    >
                       <h2 className="mb-2 font-medium">
                         Notes{" "}
                         <span className="text-xs text-[var(--muted-foreground-2)]">
@@ -478,7 +488,9 @@ export function ProjectsView({
                   </div>
                 </>
               ) : (
-                <p className="text-sm text-[var(--muted-foreground-2)]">Choose a project.</p>
+                <p className="text-sm text-[var(--muted-foreground-2)]">
+                  {selectedId ? "Loading project…" : "Choose a project."}
+                </p>
               )}
             </section>
           </div>
