@@ -32,7 +32,7 @@ import { createDashboardTrust, createLocalBrowserTrust, createSetupTrust } from 
 import { LOCAL_BROWSER_CHANNELS } from "./local-browser-contract.js";
 import { hasAsciiControlCharacter, nativeWindowAvailability, parseLocalBrowserAddress } from "./local-browser-policy.js";
 import { createLocalControlBoundary } from "./local-control.js";
-import { linuxChromeDesktopName } from "./linux-desktop.js";
+import { normalizedLinuxChromeDesktopName } from "./linux-desktop.js";
 import { HOSTED_ORIGIN, dashboardPath, resolveConfiguredOrigin } from "./launch.js";
 import type { Logger } from "./logs.js";
 import { createLogger } from "./logs.js";
@@ -68,9 +68,12 @@ app.setName("Shiba");
 // Electron resolves Linux scheme handlers through CHROME_DESKTOP, and GIO
 // expects the installed filename including its .desktop suffix.
 const desktopPackage = createRequire(__filename)("../package.json") as { desktopName?: string };
-const linuxDesktopFile = linuxChromeDesktopName(desktopPackage.desktopName);
-if (process.platform === "linux" && app.isPackaged && linuxDesktopFile && !process.env.CHROME_DESKTOP) {
-  process.env.CHROME_DESKTOP = linuxDesktopFile;
+const linuxDesktopFile = normalizedLinuxChromeDesktopName(
+  process.env.CHROME_DESKTOP,
+  desktopPackage.desktopName,
+);
+if (process.platform === "linux" && app.isPackaged && linuxDesktopFile) {
+  app.setDesktopName(linuxDesktopFile);
 }
 // Packaged setup and local-browser pages ship in app.asar.unpacked/dist (asarUnpack in
 // electron-builder.yml): file:// can't see inside app.asar on modern Electron,
