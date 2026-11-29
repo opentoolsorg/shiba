@@ -200,10 +200,12 @@ const finalSchemas = schema
         </a>
         <button type="button" id="nav-menu-btn" class="nav-menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation menu"><span class="nav-ico menu-ico" aria-hidden="true">≡</span><span class="nav-ico close-ico" aria-hidden="true">×</span></button>
         <nav aria-label="Main navigation" class="nav-links" id="site-nav">
+          <a href="/features/" class="nav-link" aria-current={path.startsWith('/features/') ? 'page' : undefined}>Features</a>
           <a href="/why-shiba/" class="nav-link" aria-current={path === '/why-shiba/' ? 'page' : undefined}>Why Shiba</a>
           <a href="/about/" class="nav-link" aria-current={path === '/about/' ? 'page' : undefined}>About</a>
           <a href="/employees/" class="nav-link" aria-current={path === '/employees/' ? 'page' : undefined}>Employees</a>
           <a href="/integrations/" class="nav-link" aria-current={path === '/integrations/' ? 'page' : undefined}>Integrations</a>
+          <a href="/industries/" class="nav-link" aria-current={path.startsWith('/industries/') ? 'page' : undefined}>Industries</a>
           <a href="/docs/overview/" class="nav-link" aria-current={path === '/docs/overview/' ? 'page' : undefined}>Docs</a>
         </nav>
         <div class="nav-actions">
@@ -249,6 +251,9 @@ const finalSchemas = schema
             <ul class="space-y-2 text-[var(--ink-2)]">
               <li><a href="/why-shiba/" class="hover:text-[var(--navy)] transition-colors">Why I'm building Shiba</a></li>
               <li><a href="/about/" class="hover:text-[var(--navy)] transition-colors">Goal &amp; milestones</a></li>
+              <li><a href="/features/" class="hover:text-[var(--navy)] transition-colors">Features</a></li>
+              <li><a href="/industries/" class="hover:text-[var(--navy)] transition-colors">Industries</a></li>
+              <li><a href="/research/" class="hover:text-[var(--navy)] transition-colors">Research</a></li>
               <li><a href="/blog/" class="hover:text-[var(--navy)] transition-colors">Journal</a></li>
               <li><a href="/integrations/" class="hover:text-[var(--navy)] transition-colors">Integrations</a></li>
               <li><a href="/network/" class="hover:text-[var(--navy)] transition-colors">Network</a></li>

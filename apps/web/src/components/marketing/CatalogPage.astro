@@ -1,0 +1,66 @@
+---
+import '../../styles/landing.css';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import type { MarketingItem } from '../../data/marketing-catalogs';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  eyebrow: string;
+  headline: string;
+  lead: string;
+  items: MarketingItem[];
+  basePath: string;
+  breadcrumbs: Array<{ name: string; path: string }>;
+}
+const { title, description, path, eyebrow, headline, lead, items, basePath, breadcrumbs } = Astro.props;
+---
+<MarketingPage title={title} description={description} path={path} breadcrumbs={breadcrumbs}>
+  <div class="landing catalog-page">
+    <section class="catalog-hero lp-workspace-grid" data-motion="hero">
+      <div class="lp-shell catalog-hero-inner">
+        <p class="lp-eyebrow">{eyebrow}</p>
+        <h1>{headline}</h1>
+        <p class="catalog-lead">{lead}</p>
+        <div class="catalog-metrics"><span>{items.length} guides</span><span>Shiba brand system</span><span>Approval-first</span></div>
+      </div>
+    </section>
+    <section class="lp-shell catalog-grid-section" aria-label={`${eyebrow} catalog`}>
+      <div class="catalog-grid">
+        {items.map((item, index) => (
+          <a class="catalog-card lp-card-lift" data-motion="reveal" href={`${basePath}/${item.slug}/`}>
+            <div class="catalog-card-top"><span>{item.eyebrow}</span><span>{String(index + 1).padStart(2, '0')}</span></div>
+            <h2>{item.name}</h2>
+            <p>{item.summary}</p>
+            <div class="catalog-card-meta"><span>{item.outcome}</span><span>{item.cadence}</span></div>
+          </a>
+        ))}
+      </div>
+    </section>
+  </div>
+</MarketingPage>
+<script>
+  import { initLandingMotion } from '../../lib/landing-motion';
+  initLandingMotion();
+</script>
+<style>
+  .catalog-hero { padding: 88px 0 62px; text-align: center; border-bottom: 1px solid var(--lp-line); overflow: hidden; }
+  .catalog-hero-inner { display: flex; flex-direction: column; align-items: center; }
+  .catalog-hero h1 { margin: 18px 0 20px; max-width: 920px; font-size: clamp(46px, 7vw, 84px); line-height: .98; letter-spacing: -.055em; font-weight: 500; text-wrap: balance; }
+  .catalog-lead { max-width: 700px; margin: 0; color: var(--lp-ink2); font-size: 18px; line-height: 1.62; }
+  .catalog-metrics { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 28px; }
+  .catalog-metrics span { padding: 7px 12px; border: 1px solid var(--lp-line); border-radius: 999px; background: var(--lp-card); color: var(--lp-ink2); font: 600 11px/1.4 var(--lp-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+  .catalog-grid-section { padding-block: 64px 88px; }
+  .catalog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .catalog-card { min-width: 0; display: flex; flex-direction: column; min-height: 260px; padding: 24px; border: 1px solid var(--lp-line); border-radius: 22px; background: var(--lp-card); color: inherit; text-decoration: none; }
+  .catalog-card-top { display: flex; justify-content: space-between; gap: 12px; color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .09em; text-transform: uppercase; }
+  .catalog-card-top span:first-child { padding: 4px 8px; border: 1px solid var(--lp-line2); border-radius: 999px; }
+  .catalog-card h2 { margin: 34px 0 10px; font-size: 25px; letter-spacing: -.03em; }
+  .catalog-card p { margin: 0; color: var(--lp-ink2); font-size: 14px; line-height: 1.6; }
+  .catalog-card-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 22px; }
+  .catalog-card-meta span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+  .catalog-card-meta span + span::before { content: '·'; margin-right: 8px; }
+  @media (max-width: 980px) { .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 620px) { .catalog-grid { grid-template-columns: 1fr; } .catalog-hero { padding-top: 64px; } .catalog-hero h1 { font-size: clamp(36px, 11vw, 48px); } .catalog-card { min-height: 0; } }
+</style>

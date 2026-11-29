@@ -20,4 +20,14 @@ for (const file of ['index.html', 'docs/overview/index.html', 'reference/api/ind
 const landing = await readFile(join(dist, 'index.html'), 'utf8');
 if (!landing.includes('Build an AI workforce')) throw new Error('Landing page is missing its title');
 await access(join(dist, 'employees/index.html'));
-console.log('Existing docs URLs, agent Markdown, API reference, search, landing, and employee catalog are present.');
+await access(join(dist, 'features/index.html'));
+await access(join(dist, 'features/approval-gates/index.html'));
+await access(join(dist, 'industries/index.html'));
+await access(join(dist, 'industries/agencies/index.html'));
+await access(join(dist, 'research/index.html'));
+await access(join(dist, 'research/approval-first-ai/index.html'));
+const sitemap = await readFile(join(dist, 'sitemap.xml'), 'utf8');
+for (const route of ['/employees/', '/features/approval-gates/', '/industries/agencies/', '/research/approval-first-ai/']) {
+  if (!sitemap.includes(`https://tryshiba.dev${route}`)) throw new Error(`Sitemap is missing ${route}`);
+}
+console.log('Existing docs URLs, agent Markdown, API reference, search, landing, and marketing catalogs are present.');

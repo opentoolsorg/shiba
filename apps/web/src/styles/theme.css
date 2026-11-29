@@ -1,6 +1,6 @@
 /* bezalel.sh paper-OS design system — Starlight theme tokens.
    See design.md at repo root. Cream paper, navy #0000a8 accent,
-   radius 0, hard offset shadows only, Geist / Geist Mono / Geist. */
+   rounded panels, soft layered shadows, Geist / Geist Mono / Geist. */
 
 @import url('/fonts/fonts.css');
 
@@ -141,11 +141,12 @@
   color-scheme: light;
 }
 
-/* Square corners are a hard rule of the system. */
-*,
-*::before,
-*::after {
-  border-radius: 0 !important;
+/* Rounded surfaces are part of the Shiba workspace system. */
+:root {
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
 }
 
 ::selection {

@@ -1,0 +1,15 @@
+---
+import CatalogPage from '../../components/marketing/CatalogPage.astro';
+import { FEATURES } from '../../data/marketing-catalogs';
+---
+<CatalogPage
+  title="Features — Shiba AI Employees"
+  description="Explore Shiba features: approval gates, self-hosted control, employee templates, private workspaces, reviewable runs, and bounded integrations."
+  path="/features/"
+  eyebrow="Features"
+  headline="The control plane for AI employees."
+  lead="Shiba's neutral workspace system is built around clear scope, human approval, owned infrastructure, and reviewable output."
+  items={FEATURES}
+  basePath="/features"
+  breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Features', path: '/features/' }]}
+/>

@@ -209,7 +209,10 @@ Marketing pages may use stronger editorial composition than the dashboard while
 keeping Shiba's neutral brand: oversized centered headlines, a floating compact
 navigation shell, a visible product or employee catalog in the first viewport,
 workspace-grid backgrounds, rounded catalog cards, and finite staggered entrance
-motion. Do not import another product's accent palette, brand assets, glassy
+motion. Marketing catalogs use reusable data-driven index and detail pages for
+features, industries, research, and employee templates. Docs use the same neutral
+brand with rounded, low-shadow reading surfaces while keeping long-form content
+quiet. Do not import another product's accent palette, brand assets, glassy
 color treatment, or continuous decorative animation. Robot mascots, approval
 boundaries, and self-hosting copy remain the Shiba identity.
 
