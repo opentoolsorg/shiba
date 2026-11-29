@@ -4,6 +4,7 @@ import type { RetainedRun, StoredApproval } from "../types";
 import { extractCompletedDiff, type PendingApproval, statusLabel } from "../ui-helpers";
 import type { WorkPeekTab } from "../work-search";
 import { ApprovalCard } from "./ApprovalCard";
+import { BrowserPanel } from "./BrowserPanel";
 import { DiffViewer } from "./DiffViewer";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunLivePanel } from "./RunLivePanel";
@@ -235,12 +236,15 @@ export function WorkPeek(props: WorkPeekProps) {
           </p>
         )}
         {run && props.sessionId !== undefined ? (
-          <RunLivePanel
-            key={`${props.sessionId}:${run.runId}`}
-            runId={run.runId}
-            sessionId={props.sessionId}
-            showDiff={false}
-          />
+          <>
+            <RunLivePanel
+              key={`${props.sessionId}:${run.runId}`}
+              runId={run.runId}
+              sessionId={props.sessionId}
+              showDiff={false}
+            />
+            <BrowserPanel sessionId={props.sessionId} />
+          </>
         ) : null}
       </div>
     ));
