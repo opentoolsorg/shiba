@@ -18,7 +18,7 @@ The recipe appears under **Deployed Automations** after it is saved. Setting up 
 
 The gallery includes recipes for nightly lint fixes, weekly dependency checks, documentation updates, and pull request reviews. Other recipes respond to configured Slack messages or wait for you to start them.
 
-Recipes have preset tasks and triggers. Ask your administrator if you need a different schedule, event, or prompt. Connected services must be set up before their events can reach Shiba.
+Recipes have preset tasks and triggers. For a deployed automation with one schedule, choose **Edit schedule** to change its cron expression and IANA time zone. The change applies only to future requests and never approves or starts execution. Ask your administrator if you need a different event or prompt. Connected services must be set up before their events can reach Shiba.
 
 ## Follow an automated task
 
