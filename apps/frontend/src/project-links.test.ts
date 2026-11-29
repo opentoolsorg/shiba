@@ -74,6 +74,14 @@ describe("project deep links", () => {
     expect(new URLSearchParams(window.location.search).get("workspace")).toBe(workspaceId);
   });
 
+  it("restores the personal workspace for a personal project link", async () => {
+    window.history.replaceState(null, "", "/projects/?project=personal-project");
+    const value = { ...directory(), selectedWorkspaceId: workspaceId };
+    renderHook(() => useProjectWorkspaceRoute(value));
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await waitFor(() => expect(value.selectWorkspace).toHaveBeenCalledWith(""));
+  });
+
   it("leaves the current selection alone when it already matches the link", async () => {
     window.history.replaceState(null, "", `/projects/?project=p1&workspace=${workspaceId}`);
     const value = { ...directory(), selectedWorkspaceId: workspaceId };

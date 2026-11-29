@@ -47,11 +47,17 @@ export function useProjectWorkspaceRoute(directory: Directory) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   useEffect(() => {
-    const workspaceId =
-      typeof window === "undefined" ? null : readProjectLink(window.location.search)?.workspaceId;
-    if (!workspaceId || !directory.verified || directory.error || directory.loading) return;
+    const link = typeof window === "undefined" ? null : readProjectLink(window.location.search);
+    if (!link || !directory.verified || directory.error || directory.loading) return;
     // A room link owns its workspace selection; never compete with it.
     if (readRoomLink(window.location.search) !== null) return;
+    if (!link.workspaceId) {
+      // Copied team links always carry their workspace. No workspace half is the
+      // personal-project form, so browser traversal must leave any team context.
+      if (directory.selectedWorkspaceId !== "") directory.selectWorkspace("");
+      return;
+    }
+    const workspaceId = link.workspaceId;
     const member = directory.workspaces.some((workspace) => workspace.workspaceId === workspaceId);
     if (!member) {
       const url = new URL(window.location.href);
