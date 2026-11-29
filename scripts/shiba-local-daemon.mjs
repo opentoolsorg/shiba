@@ -231,7 +231,10 @@ async function loadDeviceKey() {
   return publicKey;
 }
 async function agentCredentialProof(hostId, proofChallenge) {
-  return signAgentHost(`shiba-agent-host-enrollment-v1\n${hostId}\n${proofChallenge}`);
+  const timestamp = String(Date.now());
+  const nonce = randomUUID();
+  const signature = await signAgentHost(["shiba-agent-host-enrollment-v2", hostId, proofChallenge, timestamp, nonce].join("\n"));
+  return { timestamp, nonce, signature };
 }
 async function signedAgentPost(sub, body, timeoutMs = 10_000) {
   if (!agentHost?.credential) throw Object.assign(new Error("agent host credential unavailable"), { status: 401 });
