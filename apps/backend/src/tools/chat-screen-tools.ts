@@ -167,10 +167,8 @@ export function createChatScreenTools(env: Env, ctx: {
       description: "Execute up to 12 validated cloud-computer actions in order under one desktop lock. Submit, buy, or delete clicks require risk plus confirm:true. Requires human confirmation.",
       inputSchema: screenRunStepsInputSchema,
       needsApproval: true,
-      execute: async ({ runId, steps }) => {
-        const { screenshotBase64: _screenshotBase64, ...result } = await act(runId, { type: "steps", steps });
-        return { ...result, screenshot: _screenshotBase64 !== undefined };
-      },
+      execute: ({ runId, steps }) => capture(runId, undefined, { type: "steps", steps }),
+      toModelOutput: captureModelOutput,
     }),
     screen_scroll: tool({
       description: "Compatibility alias for computer_scroll.",
