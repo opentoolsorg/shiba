@@ -64,14 +64,14 @@ export function useRoomLinkRoute(actorId: string | null, directory: Directory) {
   const clear = useCallback(() => {
     clearIntent();
     const url = new URL(window.location.href);
-    const hadWorkspaceLink = url.searchParams.has("workspace");
     url.searchParams.delete("room");
     url.searchParams.delete("workspace");
-    // Explicit navigation away from a team link leaves its project context too;
-    // a bare personal project link has no team context to leave behind.
-    if (hadWorkspaceLink) url.searchParams.delete("project");
+    url.searchParams.delete("project");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, [clearIntent]);
+  const clearForWorkspaceSelection = useCallback((targetWorkspaceId: string) => {
+    if (targetWorkspaceId !== directory.selectedWorkspaceId) clear();
+  }, [clear, directory.selectedWorkspaceId]);
   const onRoomChange = useCallback((roomId: string, options: { push?: boolean } = {}) => {
     if (!actorId || !directory.verified || directory.error || !isRoomId(roomId) ||
       !directory.workspaces.some((workspace) => workspace.workspaceId === directory.selectedWorkspaceId && workspace.membership.workspaceId === directory.selectedWorkspaceId && workspace.membership.userId === actorId)) return;
@@ -92,5 +92,5 @@ export function useRoomLinkRoute(actorId: string | null, directory: Directory) {
     pendingRoom.current = null;
     if (pending.actorId === actorId && pending.workspaceId === directory.selectedWorkspaceId) onRoomChange(pending.roomId);
   }, [actorId, directory.loading, directory.selectedWorkspaceId, onRoomChange]);
-  return { ready, pending: Boolean(intent && !ready && directory.loading), roomId: ready ? target?.roomId : undefined, clear, clearIntent, onRoomChange };
+  return { ready, pending: Boolean(intent && !ready && directory.loading), roomId: ready ? target?.roomId : undefined, clear, clearForWorkspaceSelection, clearIntent, onRoomChange };
 }

@@ -115,14 +115,32 @@ describe("canonical workspace room links", () => {
 
     expect(window.location.search).toBe("");
   });
-  it("keeps a bare personal project selector when clearing personal context", () => {
+  it("clears a bare personal project selector when navigation changes workspace", () => {
     window.history.replaceState(null, "", "/projects/?project=personal-project");
     const value = directory();
     const { result } = renderHook(() => useRoomLinkRoute(actor, value));
 
-    act(() => result.current.clear());
+    act(() => result.current.clearForWorkspaceSelection(workspaceId));
+
+    expect(window.location.search).toBe("");
+  });
+  it("keeps a bare personal project selector when the personal selection is unchanged", () => {
+    window.history.replaceState(null, "", "/projects/?project=personal-project");
+    const value = directory();
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+
+    act(() => result.current.clearForWorkspaceSelection(""));
 
     expect(window.location.search).toBe("?project=personal-project");
+  });
+  it("keeps a team project selector when that team selection is unchanged", () => {
+    window.history.replaceState(null, "", `/projects/?workspace=${workspaceId}&project=team-project`);
+    const value = { ...directory(), selectedWorkspaceId: workspaceId };
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+
+    act(() => result.current.clearForWorkspaceSelection(workspaceId));
+
+    expect(window.location.search).toBe(`?workspace=${workspaceId}&project=team-project`);
   });
 
   it("does not resurrect an old linked room after explicitly switching workspace and a popstate", () => {

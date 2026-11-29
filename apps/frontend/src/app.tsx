@@ -1003,12 +1003,11 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const scope: Scope = teamWorkspaceId ? "workspace" : "personal";
   const handleScopeChange = (next: Scope) => {
     if (teamDirectory.loading) return;
-    roomRoute.clear();
-    if (next === "personal") { flushDraft(); teamDirectory.selectWorkspace(""); return; }
+    if (next === "personal") { flushDraft(); roomRoute.clearForWorkspaceSelection(""); teamDirectory.selectWorkspace(""); return; }
     const rememberedId = orchestratorName ? lastTeamWorkspace(orchestratorName.trim().toLowerCase()) : "";
     const remembered = rememberedId ? teamDirectory.workspaces.find((item) => item.workspaceId === rememberedId) : undefined;
     const target = remembered ?? (teamDirectory.workspaces.length === 1 ? teamDirectory.workspaces[0] : undefined);
-    if (target) { flushDraft(); teamDirectory.selectWorkspace(target.workspaceId); } else openView("team");
+    if (target) { flushDraft(); roomRoute.clearForWorkspaceSelection(target.workspaceId); teamDirectory.selectWorkspace(target.workspaceId); } else { roomRoute.clear(); openView("team"); }
   };
   setSavedLibraryActor(privateDataEnabled ? orchestratorName : null);
   const savedRepos = useSavedRepos(privateDataEnabled ? orchestratorName : null);
@@ -3634,10 +3633,10 @@ function employeeConversationRoomTitle(name: string): string {
     <AppShell activeView={mainView} onNavigate={openView} pendingApprovalCount={teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length}>
       {/* LEFT: app navigation rail (lg+; phones use the sheet below) */}
       <AppNavRail
-        workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clear(); teamDirectory.selectWorkspace(id); }} onManage={() => openView("team")} />}
+        workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }} onManage={() => openView("team")} />}
         workspaces={teamDirectory.workspaces}
         selectedWorkspaceId={teamWorkspaceId}
-        onSelectWorkspace={(id) => { flushDraft(); roomRoute.clear(); teamDirectory.selectWorkspace(id); }}
+        onSelectWorkspace={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }}
         collapsed={mainView === "work" ? workPanelCollapsed : sessionsCollapsed}
         sidebarPanelId={mainView === "work" ? "work-panel" : "app-context-panel"}
         activeView={mainView}
@@ -3683,7 +3682,7 @@ function employeeConversationRoomTitle(name: string): string {
           />
           <div className="absolute inset-y-0 left-0 shadow-[var(--sh-overlay)] animate-enter-x">
             <AppNavRail
-              workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clear(); teamDirectory.selectWorkspace(id); }} onManage={() => { openView("team"); setMobileNavOpen(false); }} />}
+              workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }} onManage={() => { openView("team"); setMobileNavOpen(false); }} />}
               variant="sheet"
               activeView={mainView}
               onNavigate={(view) => {
@@ -3870,7 +3869,7 @@ function employeeConversationRoomTitle(name: string): string {
                 workspaces: teamDirectory.workspaces.map((item) => ({ id: item.workspaceId, name: item.name, role: item.membership?.role })),
                 selectedId: teamWorkspaceId || null,
                 canCreate: workspaceAuthorityReady && !restrictedTeamMember && !teamDirectory.error,
-                onSelect: (id) => { flushDraft(); roomRoute.clear(); teamDirectory.selectWorkspace(id ?? ""); },
+                onSelect: (id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id ?? ""); teamDirectory.selectWorkspace(id ?? ""); },
                 onCreate: createJourneyWorkspace,
               }}
               provider={{
@@ -3924,7 +3923,7 @@ function employeeConversationRoomTitle(name: string): string {
             <TeamWorkspaceView actorId={orchestratorName?.trim().toLowerCase() ?? null} invitationToken={invitationToken}
               onOpenAgents={() => openView("custom-agents")} onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
               onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
-              onSelectWorkspace={(id) => { roomRoute.clear(); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }} />
+              onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }} />
           ) : personalOnlyNotice ? (
             <section className="m-4 min-w-0 border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--fg)]" aria-label="Personal workspace feature"><h1 className="text-xl font-medium">Open this feature in your personal workspace</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">This view uses personal or deployment settings. Team messages, context and results stay in the selected team’s shared chat and Work views.</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Switch to personal workspace</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => openView("threads")}>Open team chat</button></section>
           ) : mainView === "inbox" ? null : mainView === "work" ? (
@@ -4916,7 +4915,7 @@ function employeeConversationRoomTitle(name: string): string {
             <TeamWorkspaceView actorId={signedIn ? orchestratorName?.trim().toLowerCase() ?? null : null} workspaceId={teamWorkspaceId || undefined} invitationToken={invitationToken}
               onOpenAgents={() => openView("custom-agents")} onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
               onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
-              onSelectWorkspace={(id) => { roomRoute.clear(); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }}
+              onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }}
               onOpenChat={() => openView("threads")} onOpenWork={() => openView("work")} onOpenApps={() => openView("integrations")} />
           ) : mainView === "providers" ? (
             restrictedTeamMember ? <section className="m-4 border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--fg)]" aria-label="Personal provider setup unavailable"><h1 className="text-xl font-medium">Personal provider setup needs an explicit account grant</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">Your invitation gives you team collaboration access. Connecting Claude or Codex and launching employee execution are unavailable for invited accounts until an owned provider and its billing permissions are verified. A deployment operator can request approved work and share its results in your team room.</p><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">Your account will not fall back to a deployment credential. You can continue using shared chat, selected context, workspace membership and permitted employee recipes.</p></section> : <ProvidersView onProviderStateChanged={refreshProviderReadiness} onOpenSettings={(section) => { setSettingsSection(section); openView("settings"); }} />
@@ -5011,7 +5010,7 @@ function employeeConversationRoomTitle(name: string): string {
               slackActorId={orchestratorName ?? undefined}
               invitationToken={invitationToken}
               onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
-              onSelectWorkspace={(id) => { roomRoute.clear(); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
+              onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
               onChanged={() => { void teamDirectory.refresh(); }}
               onOpenChat={() => openView("threads")}
               onOpenWork={() => openView("work")} onOpenApps={() => openView("integrations")}
