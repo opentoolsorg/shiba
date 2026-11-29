@@ -54,7 +54,13 @@ const CREATE_TEXT_EXTENSIONS = new Set([
 ]);
 
 function emptyTextFileMime(name: string): string | null {
-  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  const lower = name.toLowerCase();
+  // Extensionless names and single-dot hidden names are plain text in the
+  // existing upload/edit contract (README, .gitignore, .env).
+  if (!lower.includes(".") || (lower.startsWith(".") && lower.indexOf(".") === lower.lastIndexOf("."))) {
+    return "text/plain";
+  }
+  const extension = lower.split(".").pop() ?? "";
   if (!CREATE_TEXT_EXTENSIONS.has(extension)) return null;
   if (["md", "markdown"].includes(extension)) return "text/markdown";
   if (["htm", "html"].includes(extension)) return "text/html";
@@ -245,9 +251,23 @@ export async function insertFileRecord(
       input.ingestionState ?? "pending",
     )
     .run();
-  const file = await getFile(env, id);
-  if (!file) throw new FilesStoreError("File record missing after insert.", 500);
-  return file;
+  return {
+    id,
+    workspaceId: input.workspaceId,
+    scope: input.scope,
+    folderId: input.folderId ?? null,
+    name: input.name,
+    mime: input.mime,
+    size: input.size,
+    sha256: input.sha256,
+    projectId: input.projectId ?? null,
+    version: 1,
+    createdBy: input.createdBy,
+    createdAt: now,
+    updatedAt: now,
+    archivedAt: null,
+    ingestion: { state: input.ingestionState ?? "pending" },
+  };
 }
 
 function hasControlCharacter(value: string): boolean {

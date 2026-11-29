@@ -73,6 +73,20 @@ describe("empty text file creation", () => {
     }
   });
 
+  it("creates common extensionless and hidden plain-text files", async () => {
+    const { env, sqlite } = fixture();
+    try {
+      for (const name of ["README", ".gitignore", ".env"]) {
+        const response = await handleFiles(createRequest({ name }), env);
+        expect(response?.status).toBe(201);
+        const body = await response?.json() as { file?: { mime?: string } };
+        expect(body.file?.mime).toBe("text/plain");
+      }
+    } finally {
+      sqlite.close();
+    }
+  });
+
   it("rejects names outside the editable text-file boundary", async () => {
     const { env, sqlite, objects, sent } = fixture();
     try {
