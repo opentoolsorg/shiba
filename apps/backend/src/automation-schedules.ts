@@ -7,6 +7,7 @@ import { SCHEDULE_FLOOR_MINUTES, nextScheduleOccurrenceMs, type ScheduleTrigger 
 export type StructuredSchedule =
   | { mode: "interval"; everyMinutes: number; timezone: string }
   | { mode: "daily"; hour: number; minute: number; timezone: string }
+  | { mode: "weekdays"; hour: number; minute: number; timezone: string }
   | { mode: "weekly"; weekday: number; hour: number; minute: number; timezone: string }
   | { mode: "monthly"; dayOfMonth: number; hour: number; minute: number; timezone: string };
 
@@ -28,6 +29,8 @@ export function structuredScheduleToCron(schedule: StructuredSchedule): string {
     }
     case "daily":
       return `${schedule.minute} ${schedule.hour} * * *`;
+    case "weekdays":
+      return `${schedule.minute} ${schedule.hour} * * 1-5`;
     case "weekly":
       return `${schedule.minute} ${schedule.hour} * * ${schedule.weekday}`;
     case "monthly":

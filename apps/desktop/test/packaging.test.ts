@@ -4,6 +4,7 @@
  * and a test cannot claim a signed or notarized bundle without credentials.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -11,7 +12,44 @@ const desktop = path.resolve(import.meta.dirname, "..");
 const config = readFileSync(path.join(desktop, "electron-builder.yml"), "utf8");
 const packageJson = JSON.parse(readFileSync(path.join(desktop, "package.json"), "utf8")) as {
   main: string;
+  desktopName?: string;
 };
+
+type LinuxDesktopEntryHelper = {
+  packager: {
+    appInfo: { productName: string; sanitizedProductName: string; version: string };
+    executableName: string;
+    info: { metadata: { desktopName?: string } };
+    config: { protocols: Array<{ name: string; schemes: string[] }> };
+    platformSpecificBuildOptions: { syncDesktopName: boolean };
+    fileAssociations: unknown[];
+  };
+  computeDesktopEntry(
+    options: Record<string, unknown>,
+    exec: string | null,
+    extra: Record<string, string>,
+  ): Promise<string>;
+  getDesktopFileName(): string;
+};
+
+/** Build electron-builder's real Linux entry generator against this package's metadata. */
+function linuxDesktopEntryHelper(): LinuxDesktopEntryHelper {
+  const requireFromDesktop = createRequire(path.join(desktop, "package.json"));
+  const builderRequire = createRequire(requireFromDesktop.resolve("electron-builder/package.json"));
+  const { LinuxTargetHelper } = builderRequire("app-builder-lib/out/targets/LinuxTargetHelper.js") as {
+    LinuxTargetHelper: { prototype: object };
+  };
+  const helper = Object.create(LinuxTargetHelper.prototype) as LinuxDesktopEntryHelper;
+  helper.packager = {
+    appInfo: { productName: "Shiba", sanitizedProductName: "Shiba", version: "0.1.0" },
+    executableName: "shiba",
+    info: { metadata: { desktopName: packageJson.desktopName } },
+    config: { protocols: [{ name: "Shiba", schemes: ["shiba"] }] },
+    platformSpecificBuildOptions: { syncDesktopName: true },
+    fileAssociations: [],
+  };
+  return helper;
+}
 
 function fuses(): Record<string, string> {
   const start = config.indexOf("electronFuses:");
@@ -51,6 +89,22 @@ describe("electron fuses", () => {
       "grantFileProtocolExtraPrivileges",
     ]);
     for (const [name] of Object.entries(fuses())) expect(insecure).toContain(name);
+  });
+});
+
+describe("Linux desktop entry", () => {
+  it("uses a reverse-DNS identity and synchronizes the installed desktop filename", () => {
+    expect(packageJson.desktopName).toBe("dev.tryshiba.shiba");
+    expect(config).toMatch(/^linux:\n(?: {2}#.*\n)* {2}syncDesktopName: true$/m);
+    expect(linuxDesktopEntryHelper().getDesktopFileName()).toBe(packageJson.desktopName);
+  });
+
+  it("generates a matching shiba: scheme-handler entry", async () => {
+    const helper = linuxDesktopEntryHelper();
+    const entry = await helper.computeDesktopEntry({}, "AppRun %U", {});
+    expect(entry).toContain(`StartupWMClass=${packageJson.desktopName}`);
+    expect(entry).toContain("MimeType=x-scheme-handler/shiba;");
+    expect(entry).toContain("Exec=AppRun %U");
   });
 });
 

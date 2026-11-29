@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { INTEGRATION_CATALOG, setupRequiredCatalog } from "@shiba/shared";
 import { IntegrationsView } from "./IntegrationsView";
 import { META_ACTOR, META_WORKSPACE, metaScope } from "../founder-meta-fixtures";
@@ -13,10 +13,31 @@ afterEach(() => {
 
 function defaultSetup() {
   return {
+    channels: {
+      slack: {
+        localConfiguration: "configured",
+        liveConnection: "unverified",
+        credentialValuesPresent: true,
+        approversConfigured: true,
+        missingPieces: [],
+        requirements: ["slack-app-credentials"],
+      },
+      email: {
+        localConfiguration: "partial",
+        liveDelivery: "unverified",
+        registeredMailboxes: 1,
+        registeredTaskMailbox: false,
+        intakeConfigured: false,
+        outboundConfigured: true,
+        missingPieces: ["EMAIL_TASK_SENDERS", "EMAIL_TASK_EMPLOYEES"],
+        requirements: ["registered-mailbox", "cloudflare-email-routing"],
+      },
+    },
     slack: { signingSecret: true, botToken: true, approvers: 2, channelRepos: true },
     github: { token: true, app: false, publish: true, webhookSecret: true },
     linear: { webhookSecret: false, apiToken: false, defaultRepo: false },
     slackVerification: { signingSecret: true },
+    teams: { appId: true, appPassword: true, tenantId: true, workspaceId: true, approvers: 2, channelRepos: true },
     gateway: { id: "gw", token: true, reachable: "yes" },
     access: { required: false },
     betterAuth: { configured: true },
@@ -103,6 +124,20 @@ describe("IntegrationsView native catalog", () => {
     expect(onNavigate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Hide setup details" }));
     expect(await screen.findByRole("heading", { name: "Configured connections" })).toBeTruthy();
+  });
+
+  it("shows Slack and email as local setup state rather than live delivery", async () => {
+    stubIntegrationsFetch();
+    render(<IntegrationsView />);
+
+    const slack = await screen.findByTestId("channel-matrix-row-slack");
+    expect(await within(slack).findByText("Configured locally")).toBeTruthy();
+    expect(within(slack).queryByText("Live")).toBeNull();
+    expect(within(slack).getByText(/live delivery is not verified/i)).toBeTruthy();
+
+    const email = screen.getByTestId("channel-matrix-row-email");
+    expect(within(email).getByText("Partially configured")).toBeTruthy();
+    expect(within(email).queryByText("Live")).toBeNull();
   });
 
   it.each([
@@ -219,10 +254,26 @@ describe("IntegrationsView native catalog", () => {
     await screen.findByTestId("integration-catalog-row-github");
     const githubRow = screen.getByTestId("integration-catalog-row-github");
     expect(githubRow.textContent).toMatch(/Configured/);
+    fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "microsoft teams" } });
+    const teamsRow = await screen.findByTestId("integration-catalog-row-microsoft-teams");
+    expect(teamsRow.textContent).toContain("Implemented product path");
+    expect(teamsRow.textContent).not.toContain("Reference integration");
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "hubspot" } });
     const hubspotRow = await screen.findByTestId("integration-catalog-row-hubspot");
     expect(hubspotRow.textContent).toMatch(/Available|Catalog/i);
     expect(screen.getByText(/OPEN_CONNECTOR_ADMIN_TOKEN/i)).toBeTruthy();
+  });
+
+  it("shows Microsoft Teams in setup details with live deployment presence signals", async () => {
+    stubIntegrationsFetch();
+    render(<IntegrationsView />);
+    await screen.findByRole("heading", { name: "Configured connections" });
+    fireEvent.click(screen.getByRole("button", { name: "Show setup details" }));
+    const row = await screen.findByTestId("integration-teams");
+    expect(row.textContent).toContain("Microsoft Teams");
+    expect(row.textContent).toContain("Configured");
+    expect(row.textContent).toContain("Adaptive Cards");
+    expect(row.textContent).not.toContain("private-client-secret");
   });
 
   it("preserves setup detail panels behind Show setup details", async () => {
