@@ -2,29 +2,39 @@ import type { Env } from "../env.js";
 import { redactSecrets } from "../security.js";
 import { browserCommand } from "./browser-sessions.js";
 import { selectorRequiresSubmitApproval } from "./browser-url.js";
+import type { BrowserProfileRef } from "./browser-profiles.js";
+import type { BrowserSnapshot, BrowserStep } from "./browser-page.js";
 
 type BrowserEnv = Pick<Env, "BrowserSession">;
 
-export function browserOpen(env: BrowserEnv, key: string, runId: string, url: string) {
-  return browserCommand<{ sessionId: string; title: string; url: string }>(env, key, { kind: "open", runId, url });
+export function browserOpen(env: BrowserEnv, key: string, runId: string, url: string, profile?: BrowserProfileRef) {
+  return browserCommand<{ sessionId: string; title: string; url: string; snapshot: BrowserSnapshot }>(env, key, { kind: "open", runId, url, ...(profile ? { profile } : {}) });
 }
 
 export function browserRead(env: BrowserEnv, key: string) {
   return browserCommand<{ text: string; title: string; url: string }>(env, key, { kind: "read" });
 }
 
-export async function browserClick(env: BrowserEnv, key: string, selector: string, options?: { approved?: boolean }) {
-  if (!options?.approved && selectorRequiresSubmitApproval(selector)) {
-    throw new Error("browser_click requires human approval for submit-like selectors.");
-  }
-  return browserCommand<{ clicked: boolean; selector: string }>(env, key, { kind: "click", selector });
+export function browserSnapshot(env: BrowserEnv, key: string) {
+  return browserCommand<{ snapshot: BrowserSnapshot }>(env, key, { kind: "snapshot" });
 }
 
-export async function browserType(env: BrowserEnv, key: string, selector: string, text: string, options?: { approved?: boolean }) {
-  if (!options?.approved && selectorRequiresSubmitApproval(selector, text)) {
+export async function browserClick(env: BrowserEnv, key: string, selector: string | undefined, options?: { approved?: boolean; ref?: string }) {
+  if (!options?.approved && selector && selectorRequiresSubmitApproval(selector)) {
+    throw new Error("browser_click requires human approval for submit-like selectors.");
+  }
+  return browserCommand<{ clicked: boolean; selector: string; ref?: string; snapshot: BrowserSnapshot }>(env, key, { kind: "click", ...(selector ? { selector } : {}), ...(options?.ref ? { ref: options.ref } : {}), ...(options?.approved ? { approved: true } : {}) });
+}
+
+export async function browserType(env: BrowserEnv, key: string, selector: string | undefined, text: string, options?: { approved?: boolean; ref?: string }) {
+  if (!options?.approved && selector && selectorRequiresSubmitApproval(selector, text)) {
     throw new Error("browser_type requires human approval for password or submit fields.");
   }
-  return browserCommand<{ typed: boolean; selector: string }>(env, key, { kind: "type", selector, text });
+  return browserCommand<{ typed: boolean; selector: string; ref?: string; snapshot: BrowserSnapshot }>(env, key, { kind: "type", ...(selector ? { selector } : {}), ...(options?.ref ? { ref: options.ref } : {}), ...(options?.approved ? { approved: true } : {}), text });
+}
+
+export function browserRunSteps(env: BrowserEnv, key: string, steps: BrowserStep[]) {
+  return browserCommand<{ results: Array<Record<string, unknown>>; snapshot: BrowserSnapshot }>(env, key, { kind: "steps", steps, approved: true });
 }
 
 export function browserScreenshot(env: BrowserEnv, key: string, runId: string) {

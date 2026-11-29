@@ -10,6 +10,9 @@ type BrowserFrame = {
   width?: number;
   height?: number;
   controlling?: boolean;
+  recording?: boolean;
+  skillId?: string;
+  steps?: number;
 };
 type BrowserInput =
   | { kind: "click"; x: number; y: number }
@@ -17,7 +20,7 @@ type BrowserInput =
   | { kind: "text"; text: string }
   | { kind: "key"; key: string };
 type BrowserAction =
-  | { action: "takeover" | "handback" | "stop" }
+  | { action: "takeover" | "handback" | "stop" | "record-start" | "record-stop" }
   | { action: "input"; input: BrowserInput };
 
 const STATUS = {
@@ -187,7 +190,14 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
         </div>
         {active ? <div className="flex flex-wrap gap-2">
           {controlling ? (
-            <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "handback" }); }}>Hand back</button>
+            <>
+              <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "handback" }); }}>Hand back</button>
+              {frame.recording ? (
+                <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "record-stop" }); }}>Finish demo</button>
+              ) : (
+                <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "record-start" }); }}>Record demo</button>
+              )}
+            </>
           ) : frame.state === "live" ? (
             <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "takeover" }); }}>Take over</button>
           ) : null}
@@ -206,7 +216,8 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
         <div>
           <div className="flex min-w-0 flex-wrap justify-between gap-2 border-t border-[var(--line)] px-3 py-2 text-xs">
             <div className="min-w-0 break-all text-[var(--ink-2)]"><span className="sr-only">Current URL: </span>{frame.url ?? "Waiting for browser address…"}</div>
-            {frame.state === "paused" ? <p className="text-[var(--ink)]">{controlling ? "You’re in control. Shiba is paused." : "Shiba is paused while a person controls the browser."}</p> : null}
+            {frame.state === "paused" ? <p className="text-[var(--ink)]">{controlling ? frame.recording ? "You’re recording a demonstration. Secrets you type are masked." : "You’re in control. Shiba is paused." : "Shiba is paused while a person controls the browser."}</p> : null}
+            {frame.skillId ? <p className="text-[var(--ink)]">Demo drafted as a disabled skill ({frame.steps ?? 0} steps). Review it in Skills before enabling.</p> : null}
           </div>
           <div id={previewId} hidden={!expanded}>
           {expanded && image ? (

@@ -5,12 +5,14 @@ import type { ToolRegistry } from "../mcp-gateway.js";
 import { registerAskUserTool } from "./ws08-ask-user.js";
 import { registerAskUiTool } from "./ask-ui.js";
 import { registerKnowledgeSearchTool } from "../knowledge/knowledge-tool.js";
-import { browserClick, browserOpen, browserRead, browserScreenshot, browserToolError, browserType } from "./browser.js";
+import { browserClick, browserOpen, browserRead, browserRunSteps, browserScreenshot, browserSnapshot, browserToolError, browserType } from "./browser.js";
 import { loginIdSchema } from "./browser-logins.js";
 import { videoCapability, videoInputSchema } from "./video-gen.js";
 import { generateImage } from "./image-gen.js";
 import { imageInputSchema } from "./image-models.js";
 import { WEB_SEARCH_DESCRIPTION, runWebSearch, webSearchConfigured, webSearchInputSchema, webSearchInputShape, webSearchQueries } from "./web-search.js";
+import { browserStepsSchema } from "./browser-page.js";
+import type { BrowserProfileRef } from "./browser-profiles.js";
 import { DEFAULT_WEB_SEARCH_BUDGET, incrementToolUsage } from "./tool-usage-store.js";
 
 function jsonResult(payload: Record<string, unknown>): CallToolResult {
@@ -22,8 +24,13 @@ function runIdFromArgs(args: Record<string, unknown>, ctxRunId?: string): string
   return ctxRunId?.trim() || "mcp-session";
 }
 
-function browserMcpKey(orgId: string | undefined, principal: string, runId: string) {
-  return JSON.stringify(["mcp", orgId ?? "self-hosted", principal, runId]);
+function browserMcpKey(orgId: string | undefined, principal: string, runId: string, profile?: BrowserProfileRef) {
+  return JSON.stringify(profile ? ["mcp-profile", profile.orgId, profile.employeeId, principal, runId] : ["mcp", orgId ?? "self-hosted", principal, runId]);
+}
+
+function browserProfileFor(ctx: { principal: { orgId?: string }; employeeContext?: { orgId: string; employeeId: string } }): BrowserProfileRef | undefined {
+  const orgId = ctx.principal.orgId ?? "self-hosted";
+  return ctx.employeeContext?.orgId === orgId ? ctx.employeeContext : undefined;
 }
 
 /** Single MCP registration entry for WS10 agent media tools. */
@@ -74,8 +81,8 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
-        const key = browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId);
-        const opened = await browserOpen(env, key, key, String(args.url ?? ""));
+        const key = browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx));
+        const opened = await browserOpen(env, key, key, String(args.url ?? ""), browserProfileFor(ctx));
         return jsonResult({ ok: true, ...opened });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -94,7 +101,7 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
-        const content = await browserRead(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId));
+        const content = await browserRead(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)));
         return jsonResult({ ok: true, ...content });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -113,8 +120,9 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
-        const selector = String(args.selector ?? "");
-        const clicked = await browserClick(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId), selector);
+        const selector = typeof args.selector === "string" && args.selector ? args.selector : undefined;
+        const ref = typeof args.ref === "string" && args.ref ? args.ref : undefined;
+        const clicked = await browserClick(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)), selector, { ...(ref ? { ref } : {}) });
         return jsonResult({ ok: true, ...clicked });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -122,7 +130,7 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     },
     {
       description: "Click an element in the active browser session. Use dashboard chat for approval-required selectors.",
-      inputSchema: { ...browserRunSchema, selector: z.string().min(1).max(500) },
+      inputSchema: { ...browserRunSchema, selector: z.string().min(1).max(500).optional(), ref: z.string().min(1).max(80).optional() },
       annotations: { readOnlyHint: false },
     },
   );
@@ -133,9 +141,10 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
-        const selector = String(args.selector ?? "");
+        const selector = typeof args.selector === "string" && args.selector ? args.selector : undefined;
+        const ref = typeof args.ref === "string" && args.ref ? args.ref : undefined;
         const text = String(args.text ?? "");
-        const typed = await browserType(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId), selector, text);
+        const typed = await browserType(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)), selector, text, { ...(ref ? { ref } : {}) });
         return jsonResult({ ok: true, ...typed });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -145,9 +154,71 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
       description: "Type into an element. Use dashboard chat for approval-required selectors.",
       inputSchema: {
         ...browserRunSchema,
-        selector: z.string().min(1).max(500),
+        selector: z.string().min(1).max(500).optional(),
+        ref: z.string().min(1).max(80).optional(),
         text: z.string().max(2000),
       },
+      annotations: { readOnlyHint: false },
+    },
+  );
+
+  registry.registerTool(
+    "browser_snapshot",
+    "api:read",
+    async (args, ctx) => {
+      try {
+        const runId = runIdFromArgs(args, ctx.principal.principal);
+        const result = await browserSnapshot(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)));
+        return jsonResult({ ok: true, ...result });
+      } catch (error) {
+        return jsonResult({ ok: false, ...browserToolError(error) });
+      }
+    },
+    {
+      description: "Capture a redacted semantic page snapshot with fresh element references.",
+      inputSchema: browserRunSchema,
+      annotations: { readOnlyHint: true },
+    },
+  );
+
+  registry.registerTool(
+    "browser_run_steps",
+    "sandbox:exec",
+    async (args, ctx) => {
+      try {
+        const parsed = browserStepsSchema.safeParse(args.steps);
+        if (!parsed.success) return jsonResult({ ok: false, error: "Provide 1-12 bounded snapshot-reference browser steps." });
+        const runId = runIdFromArgs(args, ctx.principal.principal);
+        const result = await browserRunSteps(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)), parsed.data);
+        return jsonResult({ ok: true, ...result });
+      } catch (error) {
+        return jsonResult({ ok: false, ...browserToolError(error) });
+      }
+    },
+    {
+      description: "Run a bounded batch of snapshot-reference browser actions. Disabled after saved sign-in.",
+      inputSchema: { ...browserRunSchema, steps: browserStepsSchema },
+      annotations: { readOnlyHint: false },
+    },
+  );
+
+  registry.registerTool(
+    "browser_close",
+    "api:write",
+    async (args, ctx) => {
+      try {
+        const runId = runIdFromArgs(args, ctx.principal.principal);
+        const key = browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx));
+        const { browserCommand } = await import("./browser-sessions.js");
+        const closed = await browserCommand<{ closed: boolean }>(env, key, { kind: "close" });
+        return jsonResult({ ok: true, ...closed });
+      } catch (error) {
+        return jsonResult({ ok: false, ...browserToolError(error) });
+      }
+    },
+    {
+      description: "Close the active browser session. Employee profile state remains encrypted for later approved use.",
+      inputSchema: browserRunSchema,
       annotations: { readOnlyHint: false },
     },
   );
@@ -158,7 +229,7 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
-        const key = browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId);
+        const key = browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx));
         const shot = await browserScreenshot(env, key, key);
         return jsonResult({ ok: true, ...shot });
       } catch (error) {
