@@ -30,26 +30,47 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Validate inputs and plan the release
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+        run: |
+          node scripts/release.mjs plan "$RELEASE_VERSION" "$RELEASE_CHANNEL" > "$RUNNER_TEMP/release-plan"
+          release_tag=$(sed -n 's/^tag=//p' "$RUNNER_TEMP/release-plan")
+          release_title=$(sed -n 's/^title=//p' "$RUNNER_TEMP/release-plan")
+          release_prerelease=$(sed -n 's/^prerelease=//p' "$RUNNER_TEMP/release-plan")
+          test -n "$release_tag"
+          test -n "$release_title"
+          printf 'RELEASE_TAG=%s\n' "$release_tag" >> "$GITHUB_ENV"
+          printf 'RELEASE_TITLE=%s\n' "$release_title" >> "$GITHUB_ENV"
+          printf 'RELEASE_PRERELEASE=%s\n' "$release_prerelease" >> "$GITHUB_ENV"
       - name: Stamp CHANGELOG.md and package.json
-        run: node scripts/release.mjs stamp "${{ inputs.version }}"
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+        run: node scripts/release.mjs stamp "$RELEASE_VERSION" "$RELEASE_CHANNEL"
+      - name: Validate release content before tagging
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: node scripts/release.mjs check "$RELEASE_VERSION" pre-tag
       - name: Commit and tag the release
         run: |
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -am "chore(release): v${{ inputs.version }}"
-          git tag -a "v${{ inputs.version }}" -m "v${{ inputs.version }}"
+              commit -am "chore(release): $RELEASE_TAG"
+          git tag -a "$RELEASE_TAG" -m "$RELEASE_TAG"
           git push origin HEAD:main
-          git push origin "v${{ inputs.version }}"
+          git push origin "$RELEASE_TAG"
       - name: Verify and publish the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CHANNEL: ${{ inputs.channel }}
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          node scripts/release.mjs check "${{ inputs.version }}"
-          node scripts/release.mjs notes "${{ inputs.version }}" > /tmp/notes.md
-          TITLE="Shiba ${{ inputs.version }}"
-          EXTRA="--latest"
-          if [ "$CHANNEL" = "edge" ]; then TITLE="$TITLE (edge)"; EXTRA="--prerelease"; fi
-          gh release create "v${{ inputs.version }}" \
-            --title "$TITLE" \
-            --notes-file /tmp/notes.md $EXTRA
+          node scripts/release.mjs check "$RELEASE_VERSION" post-tag
+          node scripts/release.mjs notes "$RELEASE_VERSION" > /tmp/notes.md
+          release_flags=(--latest)
+          if [ "$RELEASE_PRERELEASE" = "true" ]; then release_flags=(--prerelease); fi
+          gh release create "$RELEASE_TAG" \
+            --title "$RELEASE_TITLE" \
+            --notes-file /tmp/notes.md \
+            "${release_flags[@]}"

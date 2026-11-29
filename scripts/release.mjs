@@ -4,10 +4,10 @@
  * Used by .github/workflows/release.yml (the one-button release lane) and by
  * maintainers locally. Node stdlib only.
  *
- *   node scripts/release.mjs check  <version>   # changelog section + package version present, tag absent
- *   node scripts/release.mjs stamp  <version>   # move Unreleased into a dated section, bump package.json
- *   node scripts/release.mjs notes  <version>   # print the changelog body for that version
- *   node scripts/release.mjs plan   <version> [stable|edge]  # print tag/title/prerelease decision
+ *   node scripts/release.mjs check  <version> [pre-tag|post-tag]  # changelog/package/tag validation
+ *   node scripts/release.mjs stamp  <version> [stable|edge]       # move Unreleased into a dated section, bump package.json
+ *   node scripts/release.mjs notes  <version>                     # print the changelog body for that version
+ *   node scripts/release.mjs plan   <version> [stable|edge]       # print tag/title/prerelease decision
  */
 
 import { spawnSync } from "node:child_process";
@@ -113,33 +113,49 @@ function today() {
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
-function cmdStamp(versionInput) {
+function cmdStamp(versionInput, channel = "stable") {
+  const plan = planRelease(versionInput, channel);
   const version = parseVersion(versionInput);
   const changelog = readFileSync("CHANGELOG.md", "utf8");
   writeFileSync("CHANGELOG.md", stampChangelog(changelog, version, today()));
   const pkg = readJson("package.json");
   pkg.version = versionString(version);
   writeFileSync("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
-  console.log(`Stamped v${versionString(version)} in CHANGELOG.md and package.json`);
+  console.log(`Stamped ${plan.tag} in CHANGELOG.md and package.json`);
 }
 
-function cmdCheck(versionInput) {
+export function releaseContentErrors({ changelog, pkgVersion, versionInput, tagExists, mode = "pre-tag" }) {
   const version = parseVersion(versionInput);
+  if (!["pre-tag", "post-tag"].includes(mode)) {
+    throw new Error(`Unknown check mode "${mode}" — use pre-tag or post-tag`);
+  }
   const errors = [];
-  const body = extractChangelogSection(readFileSync("CHANGELOG.md", "utf8"), version);
+  const body = extractChangelogSection(changelog, version);
   if (body === null) errors.push(`CHANGELOG.md has no [${versionString(version)}] section`);
   else if (!/^- \S/m.test(body))
     errors.push(`CHANGELOG.md [${versionString(version)}] section is empty`);
-  const pkgVersion = readJson("package.json").version;
   if (pkgVersion !== versionString(version)) {
     errors.push(
       `package.json version is ${pkgVersion}, expected ${versionString(version)} — run release.mjs stamp`,
     );
   }
+  if (mode === "pre-tag" && tagExists) errors.push(`git tag v${versionString(version)} already exists`);
+  if (mode === "post-tag" && !tagExists) errors.push(`git tag v${versionString(version)} does not exist`);
+  return errors;
+}
+
+function cmdCheck(versionInput, mode = "pre-tag") {
+  const version = parseVersion(versionInput);
   const tag = spawnSync("git", ["tag", "--list", `v${versionString(version)}`], {
     encoding: "utf8",
   }).stdout.trim();
-  if (tag) errors.push(`git tag v${versionString(version)} already exists`);
+  const errors = releaseContentErrors({
+    changelog: readFileSync("CHANGELOG.md", "utf8"),
+    pkgVersion: readJson("package.json").version,
+    versionInput,
+    tagExists: Boolean(tag),
+    mode,
+  });
   if (errors.length) {
     for (const e of errors) console.error(`  ✗ ${e}`);
     process.exit(1);
@@ -166,11 +182,11 @@ function cmdPlan(versionInput, channel = "stable") {
 
 function main(argv) {
   const [cmd, arg, arg2] = argv;
-  if (cmd === "check") return cmdCheck(arg);
-  if (cmd === "stamp") return cmdStamp(arg);
+  if (cmd === "check") return cmdCheck(arg, arg2 ?? "pre-tag");
+  if (cmd === "stamp") return cmdStamp(arg, arg2 ?? "stable");
   if (cmd === "notes") return cmdNotes(arg);
   if (cmd === "plan") return cmdPlan(arg, arg2 ?? "stable");
-  console.error("usage: node scripts/release.mjs check|stamp|notes|plan <version> [stable|edge]");
+  console.error("usage: node scripts/release.mjs check|stamp|notes|plan <version> [stable|edge|pre-tag|post-tag]");
   process.exit(2);
 }
 

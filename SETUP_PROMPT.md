@@ -6,8 +6,7 @@ self-contained; copy the whole fenced block.
 
 The agent works locally on your checkout. It will ask you for values it cannot
 know (Cloudflare account, Access emails, Slack credentials). Do not paste
-secrets into the chat — type them only when the agent prompts you inside the
-terminal or edits `.env`/`.dev.vars` files directly.
+secrets into the chat or terminal prompts — edit `.env`/`.dev.vars` directly instead.
 
 ## Prompt 1 — Run Shiba locally
 
@@ -44,8 +43,8 @@ Deploy a self-hosted Shiba instance on my Cloudflare account.
 Rules while you work:
 - Read AGENTS.md, docs/DEPLOY.md, and README.md "Deploy" first. Follow
   docs/DEPLOY.md exactly; it is the runbook.
-- Secrets live only in .env (gitignored) or are entered through
-  `pnpm run bootstrap` prompts. Never commit secrets, never echo them, and do
+- Secrets live only in .env (gitignored); bootstrap never asks for them
+  interactively. Never commit secrets, never echo them, and do
   not run `wrangler secret put` values through the chat.
 - Stop and ask before deploying, before touching an existing production
   Worker, and before any destructive command.
@@ -54,9 +53,9 @@ Steps:
 1. Check prerequisites from docs/DEPLOY.md: Node.js 22.15+, pnpm 10+, Docker,
    a Cloudflare account with Workers Paid, and `npx wrangler login` or a
    CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID I provide through .env.
-2. Run `pnpm install`, then `pnpm run bootstrap`. It collects config into .env,
-   connects Alchemy to Cloudflare via browser OAuth, and deploys. Pause for my
-   input whenever it asks.
+2. Run `pnpm install`, then `pnpm run bootstrap`. It collects non-secret config
+   into .env, connects Alchemy to Cloudflare via browser OAuth, and deploys.
+   Edit .env directly for optional secrets, then re-run bootstrap.
 3. When the deploy finishes, run remote D1 migrations:
    `npx wrangler d1 migrations apply shiba-audit --remote --config apps/backend/wrangler.jsonc`
    — ask me first, since this mutates the account.

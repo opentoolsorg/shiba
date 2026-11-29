@@ -60,47 +60,13 @@ console.log("\n== Access (dashboard login for web + iPhone) ==");
 await ask("ACCESS_EMAILS", "emails allowed to sign in, comma-separated", env.ACCESS_EMAILS ?? accountEmail);
 await ask("WORKERS_SUBDOMAIN", "your account's workers.dev subdomain (the <x> in *.<x>.workers.dev)");
 
-console.log("\n== Secrets (blank = skip; stored only in .env) ==");
-for (const [name, hint] of [
-  ["GITHUB_TOKEN", "fine-grained GitHub PAT (clone + open PRs)"],
-  ["AI_GATEWAY_TOKEN", "AI Gateway token, if the 'default' gateway is authenticated"],
-  ["SLACK_SIGNING_SECRET", "Slack app signing secret"],
-  ["SLACK_BOT_TOKEN", "Slack bot token xoxb-…"],
-  ["SLACK_APPROVERS", "Slack user ids allowed to approve, comma-separated"],
-  ["SLACK_CHANNEL_REPOS", "JSON channel→repo map, e.g. {\"C0123\":\"https://github.com/o/r\"}"],
-  ["SLACK_APPROVALS_CHANNEL", "channel id that hosts approval cards"],
-  ["GITHUB_WEBHOOK_SECRET", "GitHub webhook secret (automations)"],
-  ["TYPESAFE_API_KEY", "TypeSafe key (optional)"],
-  ["LOCAL_ADAPTER_TOKEN", "bearer for the `shiba local` daemon (optional)"],
-  ["BETTER_AUTH_SECRET", "dashboard login secret, >=32 chars (`openssl rand -base64 48`; blank = no built-in login)"],
-  ["TELEGRAM_BOT_TOKEN", "Telegram bot token from @BotFather (optional)"],
-  ["TELEGRAM_WEBHOOK_SECRET", "Telegram webhook secret_token (optional)"],
-  ["DISCORD_PUBLIC_KEY", "Discord app's Ed25519 public key (optional)"],
-]) {
-  await ask(name, hint);
-}
-
-console.log("\n== Optional monitoring (blank keeps it off) ==");
+console.log("\n== Optional monitoring (non-secret choices only) ==");
 for (const [name, hint, fallback] of [
   ["SHIBA_ERROR_REPORTING", "none or sentry", "none"],
-  ["SENTRY_DSN", "outbound Sentry DSN (optional)", ""],
   ["SHIBA_ANALYTICS", "none or posthog", "none"],
-  ["POSTHOG_HOST", "HTTPS PostHog collector origin (optional)", ""],
-  ["POSTHOG_API_KEY", "PostHog project key (optional)", ""],
   ["SHIBA_OPEN_TELEMETRY", "1 to export lifecycle metrics; 0 keeps them off", "0"],
-  ["OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "full HTTPS OTLP metrics endpoint (optional)", ""],
-  ["OTEL_EXPORTER_OTLP_HEADERS", "URL-encoded key=value headers, comma-separated (optional)", ""],
 ]) {
   await ask(name, hint, env[name] ?? fallback);
-}
-
-console.log("\n== Subscription credentials (your paid CLIs — blank = lane stays dark) ==");
-for (const [name, hint] of [
-  ["CLAUDE_SUBSCRIPTION_TOKEN", "`claude setup-token` output"],
-  ["CODEX_SUBSCRIPTION_AUTH_JSON", "`codex login` auth.json contents, verbatim"],
-  ["CURSOR_SUBSCRIPTION_TOKEN", "Cursor Agent API key"],
-]) {
-  await ask(name, hint);
 }
 
 console.log("\n== Feature flags (1 = on, blank = dark; stored as plain vars) ==");
@@ -130,6 +96,7 @@ console.log("\n== Agent mailbox (inbound email identity for runs) ==");
 await ask("AGENT_MAILBOX", "address the agent uses to sign up/receive OTPs", "dev@tryshiba.dev");
 save();
 ok(".env written (mode 600, gitignored) — alchemy.run.ts binds every secret present there");
+console.log("Secret values are never typed into this terminal. Edit .env directly for optional tokens/keys/DSNs, then re-run `pnpm run bootstrap`.");
 rl.close();
 
 // 4. Build + deploy. Alchemy replaces all secrets on each deploy, so .env is the source of truth.
