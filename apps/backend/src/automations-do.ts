@@ -1078,10 +1078,11 @@ export class Automations {
           triggers = latest.triggers.map((trigger, index) => index === scheduleIndex
             ? { ...scheduleBase, cron: validSchedulePatch.cron, timezone: validSchedulePatch.timezone }
             : trigger);
-          // Do not let the old schedule's fire marker suppress the first occurrence
-          // of the edited schedule. The five-minute due window still prevents a
-          // past occurrence from firing immediately merely because it was edited.
-          scheduleFiredAt = { ...(latest.scheduleFiredAt ?? {}), [`t${scheduleIndex}`]: 0 };
+          // Do not let the old schedule's fire marker suppress the first future
+          // occurrence of the edited schedule. The edit time is the watermark:
+          // an occurrence whose minute already passed before this save must not
+          // fire merely because it still falls inside the coalescing window.
+          scheduleFiredAt = { ...(latest.scheduleFiredAt ?? {}), [`t${scheduleIndex}`]: Date.now() };
         }
         const updated: Automation = { ...latest, ...config, triggers, ...(scheduleFiredAt ? { scheduleFiredAt } : {}) };
         await transaction.put("state", { items: state.items.map((item) => item.id === id ? updated : item) } satisfies AutomationsState);

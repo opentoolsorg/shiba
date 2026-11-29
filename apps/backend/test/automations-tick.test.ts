@@ -425,8 +425,34 @@ describe("routine approval gate", () => {
     ]);
     const saved = (await storage.get<AutomationsState>("state"))?.items[0];
     expect(saved?.triggers[0]).toMatchObject({ cron: "30 9 * * 1-5", timezone: "America/New_York" });
-    expect(saved?.scheduleFiredAt?.t0).toBe(0);
+    expect(saved?.scheduleFiredAt?.t0).toBeGreaterThan(0);
     expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(0);
+  });
+
+  it("does not queue an occurrence whose minute passed before the schedule edit", async () => {
+    vi.useFakeTimers();
+    try {
+      const editNow = NOW + 30_000;
+      vi.setSystemTime(editNow);
+      const item = createAutomation({ id: "schedule-edit-watermark", prompt: "Summarize", repoUrl: REPO,
+        triggers: [{ kind: "schedule", cron: "0 9 * * 3", timezone: "UTC" }],
+      }).automation;
+      const { automation, storage, orchestrator, fetch } = makeDo([item]);
+      const response = await automation.fetch(new Request("https://internal/api/automations/schedule-edit-watermark", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schedule: { cron: "0 10 * * 3", timezone: "UTC" } }),
+      }));
+      expect(response.status).toBe(200);
+      const saved = (await storage.get<AutomationsState>("state"))?.items[0];
+      expect(saved?.scheduleFiredAt?.t0).toBe(editNow);
+
+      expect(await automation.tick(orchestrator, NOW + 60_000)).toEqual({ fired: 0 });
+      expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(0);
+      expect(await automation.tick(orchestrator, NOW + 7 * 86_400_000)).toEqual({ fired: 1 });
+      expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("fails closed for invalid or ambiguous schedule edits", async () => {
