@@ -46,6 +46,18 @@ sleep 0.3
 xdotool search --onlyvisible --class '^chromium-browser$' getwindowname %@ | grep -F -- "$payload"
 test ! -e /tmp/unexpected
 "$C" tool scroll '{"dx":0,"dy":120}'
+windows="$($C tool list_windows '{}')"
+printf '%s' "$windows" | grep -q '"windows"'
+tree="$($C tool accessibility_tree '{}')"
+printf '%s' "$tree" | grep -q 'window:'
+printf '%s' "$tree" | grep -q 'AT-SPI controls'
+wid=$(printf '%s' "$windows" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin)["windows"][0]["id"])')
+launch="$($C tool launch_app '{"app":"browser"}')"
+printf '%s' "$launch" | grep -q '"ok": true'
+focus="$($C tool focus_window "{\"window\":\"$wid\"}")"
+printf '%s' "$focus" | grep -q '"ok": true'
+zoom="$($C tool zoom '{}')"
+printf '%s' "$zoom" | grep -q '^iVBORw0KGgo'
 latest=/tmp/shiba-run-computer/latest.png
 test "$("$C" tool shot '{}')" = "$latest"
 cp "$latest" /tmp/agent.png

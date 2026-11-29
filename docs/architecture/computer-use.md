@@ -14,12 +14,16 @@ and the desktop flag are approved together.
 `src/screen-control.ts` is the input pipeline — the only way input reaches
 the display:
 
-- Five actions: `click` (integer coords inside 1280×800), `type`
-  (≤ 4000 chars), `scroll` (bounded deltas and tick count), `key`
-  (≤ 16 chorded keys), `shot` (screenshot, ≤ 500 KB base64 frame).
+- Twelve action kinds behind the canonical MCP vocabulary: `click` (a
+  window element token or integer coords inside 1280×800, with bounded
+  click count), `drag`, `type` (≤ 4000 chars), `scroll` (bounded deltas
+  and tick count), `key`, `hotkey`, `shot`, `zoom`, `list_windows`,
+  `accessibility_tree`, `launch_app`, and `focus_window`.
 - Each action validates to argv before it can run; argv goes through
   `scopedExec` with a hardcoded allowlist — `shiba-run-computer action` and
-  `shiba-run-computer control` only. No path from a model's text to a shell.
+  `shiba-run-computer control` only. Pseudo-argv such as `computer windows`
+  is interpreted by the in-sandbox driver and is never executed as a binary.
+  No path from a model's text to a shell.
 - Frames come back through `SCREEN_INTAKE_PREFIX`-tagged output
   (`screen:<base64 png>`), emitted to the run event stream that the
   frontend's computer panel renders.
@@ -30,6 +34,43 @@ The sandbox image must actually contain `shiba-run-computer` — deployments
 pin an image tag in `wrangler.jsonc` / `wrangler.dogfood.jsonc`, and an image
 that predates the binary fails the desktop at start. When the image changes,
 pin the new tag in both.
+
+## Computer interface and MCP contract
+
+`src/computer.ts` is the placement-aware interface. `SandboxComputer` is the
+first real adapter and wraps the approved run sandbox desktop; the orchestrator
+calls that interface instead of treating the sandbox exec as the product
+contract. `COMPUTER_PLACEMENTS` in `packages/shared/src/computer.ts` names the
+other placements — persistent `ComputerSession`, paired desktop, local
+container/VM, and BYO VPS — so adapters can be added without changing the wire
+vocabulary.
+
+Every computer tool input carries optional `target: "cloud" | "local"`. An
+absent or `cloud` target resolves to `cloud-sandbox`. `local` fails closed with
+`computer_target_unsupported` until a paired-machine adapter ships; it never
+falls back to the cloud desktop silently. Unknown targets fail with
+`computer_target_invalid`.
+
+`src/mcp-computer-tools.ts` registers the canonical `computer_*` MCP tools:
+`computer_screenshot`, `computer_click`, `computer_drag`, `computer_type`,
+`computer_key`, `computer_hotkey`, `computer_scroll`, `computer_zoom`,
+`computer_list_windows`, `computer_accessibility_tree`, `computer_launch_app`,
+and `computer_focus_window`. Agents use those typed tools rather than shell commands. The internal Chat harness activates
+the same canonical `computer_*` vocabulary. The older `screen_*` MCP tools remain
+compatibility aliases over the same orchestrator serialization point; new callers should use
+`computer_*`.
+
+`computer_accessibility_tree` is deliberately honest about adapter capability:
+the X11 adapter currently exposes visible top-level windows as `window:<id>`
+element tokens, with frames and focus/click actions. It does not claim to expose
+AT-SPI controls inside applications yet. `computer_click` accepts either one of
+those element tokens (preferred) or an x/y pixel pair, so a future AT-SPI adapter
+can return richer tokens without changing the tool shape.
+
+`zoom` captures the focused window rather than the whole display. `launch_app`
+currently supports only the closed `browser` app. Window title lookup, process
+id, geometry, launch, and focus results return structured JSON through the same
+`ScreenActionResult` path as frames.
 
 ## Shared computer (persistent desktop)
 

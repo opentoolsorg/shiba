@@ -20,11 +20,12 @@ import { signInternalRequest } from "./edge-identity.js";
 import type { ToolRegistry } from "./mcp-gateway.js";
 
 
-function jsonResult(payload: Record<string, unknown>): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload };
+export function jsonResult(payload: Record<string, unknown>, isError = false): CallToolResult {
+  return { content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload, ...(isError ? { isError: true as const } : {}) };
 }
 
-async function orchestratorScreen(
+
+export async function orchestratorScreen(
   env: Env,
   runId: string,
   action: Record<string, unknown>,
