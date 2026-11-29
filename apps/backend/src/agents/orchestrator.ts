@@ -4969,7 +4969,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
       ...(liveCanvasUrl ? { liveCanvas: true } : {}),
     }).then((result) => {
       if (result.status === "posted") return;
-      if (result.status === "unrouted") {
+      if (result.status === "unrouted" || (result.status === "unsupported" && result.channel === "email")) {
+        // Email has no interactive reply surface for publication cards. Its
+        // fallback is the dashboard plus the configured Slack approvals
+        // channel; other unsupported channels still fail closed here.
         this.postEmailApprovalCard(card);
         return;
       }
