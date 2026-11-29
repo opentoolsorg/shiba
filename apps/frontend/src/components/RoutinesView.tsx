@@ -73,7 +73,7 @@ function TestRuns({ testRuns }: { testRuns: RoutineTestRun[] }) {
         {run.blocked.map((action) => <li key={`${action.kind}-${action.at}-${action.target}`} className="break-words">
           {BLOCKED_LABEL[action.kind] ?? action.kind}: <code className="break-all">{action.target}</code> — not executed
         </li>)}
-      </ul> : <p className="mt-1 text-[var(--muted-foreground-2)]">No writes were attempted, so nothing was blocked.</p>}
+      </ul> : <p className="mt-1 text-[var(--muted-foreground-2)]">No blocked writes were recorded.</p>}
     </details>)}
   </div>;
 }

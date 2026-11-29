@@ -62,6 +62,29 @@ describe("routine test run intake", () => {
     expect(request.headers.get(LOCAL_INTAKE_HEADER)).toBe("routine:nightly:test:dry");
   });
 
+  it("rehearses the reviewed skill snapshots the schedule would run", async () => {
+    const { post } = makeDo([routine({ skillPins: [{
+      id: "weekly-report", version: "3", source: "drive", instructions: "Write the weekly report.",
+      sha256: "a".repeat(64), enabled: true,
+    }] })]);
+    const response = await post("/api/automations/nightly/test-run");
+    expect(response.status).toBe(200);
+    const body = await (stub.fetch.mock.calls[0]?.[0] as unknown as Request).clone().json() as Record<string, unknown>;
+    expect(String(body.task)).toContain("Skill: weekly-report @ 3");
+    expect(String(body.task)).toContain("Write the weekly report.");
+  });
+
+  it("routes a scoped rehearsal to the routine's own workspace", async () => {
+    const { instance, post } = makeDo([routine()], { SHIBA_SCOPED_DO: "1" });
+    Object.assign(instance as unknown as { scope: unknown }, {
+      scope: { workspaceId: "ws-acme", fetch: (request: Request, local: (r: Request) => Promise<Response>) => local(request) },
+    });
+    const response = await post("/api/automations/nightly/test-run");
+    expect(response.status).toBe(200);
+    const body = await (stub.fetch.mock.calls[0]?.[0] as unknown as Request).clone().json() as Record<string, unknown>;
+    expect(body.orgId).toBe("ws-acme");
+  });
+
   it("refuses a rehearsal while automations are disabled globally", async () => {
     const { post } = makeDo([routine()], { AUTOMATIONS_ENABLED: "off" });
     const response = await post("/api/automations/nightly/test-run");

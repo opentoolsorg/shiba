@@ -578,6 +578,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
               automationId,
               kind: "pull_request",
               target: input.repoUrl || "artifact-workspace",
+              workspaceId: input.orgId ?? DASHBOARD_ORG_ID,
             });
           }
           const publishPullRequest = !dryRun && input.publishPullRequest && (!input.routineRun ||

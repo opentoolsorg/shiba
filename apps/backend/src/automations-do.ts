@@ -1187,7 +1187,7 @@ export class Automations {
           routineRun: { automationId: automation.id, test: true, dryRun: true },
           repoUrl: automation.repoUrl,
           ...(automation.executionTarget !== undefined ? { executionTarget: automation.executionTarget } : {}),
-          task: automation.prompt,
+          task: buildAutomationTask(automation, { kind: "manual" }),
           publishPullRequest: false,
           threadKey: automationThreadKey(automation.id),
           ...(automation.customAgentId ? { customAgentId: automation.customAgentId } : {}),
@@ -1195,6 +1195,9 @@ export class Automations {
             expectedCustomAgentVersion: automation.customAgentPin.version,
             orgId: automation.customAgentPin.orgId,
           } : {}),
+          // Same scoped routing as scheduled dispatch, so the run belongs to
+          // this workspace's orchestrator and not the dashboard org.
+          ...(this.env.SHIBA_SCOPED_DO === "1" ? { orgId: this.scope.workspaceId } : {}),
         }, this.env);
         return Response.json({ ok: true, id: automation.id, approvalId: queued.approvalId, dryRun: true });
       } catch (error) {

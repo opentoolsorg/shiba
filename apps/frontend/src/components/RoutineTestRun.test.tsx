@@ -71,7 +71,7 @@ it("lists what each test run refused, and says when nothing was attempted", asyn
 
   const second = screen.getByText(/0 writes blocked/);
   fireEvent.click(second);
-  expect(screen.getByText("No writes were attempted, so nothing was blocked.")).toBeTruthy();
+  expect(screen.getByText("No blocked writes were recorded.")).toBeTruthy();
 });
 
 it("says a test run needs approval and refuses writes before anyone queues one", async () => {
