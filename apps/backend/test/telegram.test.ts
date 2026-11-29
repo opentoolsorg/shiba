@@ -522,14 +522,14 @@ describe("handleTelegramWebhook dedupe", () => {
     expect(calls.some((c) => c.method === "sendMessage")).toBe(true);
   });
 
-  it("acks anyway when the dedupe backend is down", async () => {
+  it("fails closed with a retryable 503 when the dedupe backend is down", async () => {
     const { deps, calls } = makeDeps({
       dedupe: async () => {
         throw new Error("kv down");
       },
     });
     const response = await handleTelegramWebhook(webhookRequest(messageUpdate("/start")), env(), undefined, deps);
-    expect(response?.status).toBe(200);
-    expect(calls.some((c) => c.method === "sendMessage")).toBe(true);
+    expect(response?.status).toBe(503);
+    expect(calls.some((c) => c.method === "sendMessage")).toBe(false);
   });
 });

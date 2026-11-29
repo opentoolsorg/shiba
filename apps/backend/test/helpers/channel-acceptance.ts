@@ -7,7 +7,8 @@
  * Invariants covered (docs/architecture/security-model.md):
  * - signature/auth: every lane authenticates its own deliveries and fails
  *   closed when its secrets are unset.
- * - dedupe: one redelivered delivery produces at most one unit of work.
+ * - dedupe: one redelivered delivery produces at most one unit of work, and
+ *   a dedupe-backend failure queues nothing and leaves the delivery retryable.
  * - no execution before approval: intake only mints a pending approval;
  *   the publication executor refuses anything but a current human decision.
  * - approver binding: a decision only counts from the channel's own
@@ -57,6 +58,8 @@ export interface LaneAcceptanceFixture {
   /** The same delivery with its authentication stripped or broken. */
   unsignedTaskRequest(): Promise<Request>;
   handle(request: Request): Promise<Response | null>;
+  /** Handle the delivery while the durable dedupe backend fails. */
+  handleDedupeFailure(request: Request): Promise<Response | null>;
   /** Units of work the delivery triggered (queued runs or dispatched events). */
   workCount(): number;
 }
@@ -221,6 +224,20 @@ export function runChannelAcceptanceSuite(name: string, makeRow: () => ChannelAc
       const response = await r.lane.handle(await r.lane.unsignedTaskRequest());
       expect(response?.status).toBe(401);
       expect(r.lane.workCount()).toBe(0);
+    });
+
+    it("a dedupe backend failure queues nothing and does not consume the delivery", async () => {
+      const r = await row();
+      if (!r.lane) return;
+      r.lane.reset();
+      const failed = await r.lane.handleDedupeFailure(await r.lane.signedTaskRequest());
+      expect(failed).not.toBeNull();
+      expect(r.lane.workCount()).toBe(0);
+      // The unproven delivery must remain retryable: once durable dedupe is
+      // healthy, the same authenticated delivery can still queue its one run.
+      const retry = await r.lane.handle(await r.lane.signedTaskRequest());
+      expect(retry?.status).toBe(200);
+      expect(r.lane.workCount()).toBe(1);
     });
   });
 
