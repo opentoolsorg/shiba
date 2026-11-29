@@ -134,7 +134,8 @@ export async function handleSlackEvents(
   }
   // One mention, one run. event_id is the idempotency key. The in-memory
   // ring answers same-isolate retries for free; the durable dep covers
-  // retries that land on another isolate.
+  // retries that land on another isolate; when it is unavailable the handler
+  // returns a retryable 503 rather than dispatching an unproven delivery.
   if (hasSeenSlackEvent(body.event_id)) {
     return new Response("", { status: 200 });
   }
@@ -145,7 +146,9 @@ export async function handleSlackEvents(
         return new Response("", { status: 200 });
       }
     } catch {
-      // Dedupe backend down: ack anyway — a duplicate beats a lost event.
+      // Dedupe is part of the at-most-once boundary. Return a retryable
+      // failure instead of dispatching a delivery we cannot prove is new.
+      return Response.json({ error: "Slack event dedupe is unavailable. Slack will retry." }, { status: 503 });
     }
   }
   recordSeenSlackEvent(body.event_id);
