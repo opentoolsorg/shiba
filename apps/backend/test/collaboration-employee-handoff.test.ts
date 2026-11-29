@@ -7,6 +7,7 @@ import { handleRuns, queueCollaborationRun } from "../src/runs-routes.js";
 import type { ExecutionTarget } from "@shiba/shared";
 import { cancelCollaborationHandoff, cancelCreatedCollaborationHandoff, COLLAB_TENANT_ID, COLLAB_WORKSPACE_ID, createCollaborationSlackLink, isCollaborationHandoffDispatchable, listCollaborationHandoffs, observeCollaborationSlackThread } from "../src/collaboration-store.js";
 import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
+import { setEmployeeToolLevel } from "../src/employee-tool-levels.js";
 import { isCollaborationApprovalDispatchable, isCollaborationContextCurrent } from "../src/collaboration-context.js";
 import { revokeCollaborationMemory } from "../src/collaboration-memory.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -631,7 +632,7 @@ describe("approval-gated employee handoffs", () => {
     expect(handoffs[0]?.runId ?? null).toBeNull();
   });
 
-  it("allows only recognized app-tool scopes into rooms and keeps missing grants fail-closed", async () => {
+  it.each(["auto", "off"] as const)("allows only recognized app-tool scopes into rooms and keeps missing grants fail-closed (level %s)", async (level) => {
     const f = fixture();
     const supported = await createCustomAgent(f.env, "self-hosted", "reader", {
       name: "Run Reader",
@@ -655,6 +656,9 @@ describe("approval-gated employee handoffs", () => {
     });
     expect(supportedMember?.status).toBe(201);
     const supportedMemberBody = await json<{ member: { actorId: string } }>(supportedMember);
+    await setEmployeeToolLevel(f.env, {
+      orgId: "self-hosted", employeeId: supported.id, capabilityId: "mcp:shiba:run_status", level, setBy: state.userId,
+    });
     const denied = await f.send(`/rooms/${roomId}/handoffs`, "POST", {
       handoffId: "policy-without-grants",
       taskId: "policy-task",
@@ -682,6 +686,9 @@ describe("approval-gated employee handoffs", () => {
     });
     expect(permitted?.status).toBe(201);
     expect(state.queued?.customAgentId).toBe(supported.id);
+    expect(state.approvalStatus).toBe("pending");
+    expect(state.run).toBeNull();
+    expect(handleApprovals).not.toHaveBeenCalled();
     expect((await f.send(`/rooms/${roomId}/agents`, "POST", {
       profileId: unsupported.id,
       profileVersion: unsupported.version,

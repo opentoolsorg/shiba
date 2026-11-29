@@ -123,7 +123,7 @@ import { createAskUiAgentTools } from "../tools/ask-ui.js";
 import { renderUiBlockToSlack } from "../slack-ui-blocks.js";
 import { uiBlockRunId } from "../ui-block-scope.js";
 import { closeBrowserSession } from "../tools/browser-sessions.js";
-import { createEmployeeRunTools, employeeCanRetainDraft, employeeRunToolPolicyMode, isEmployeeAppToolName, isLazyCatalogToolName, isLegacyCatalogToolName, resolveAppToolsEmployeeContext, resolveEmployeeRunToolContext } from "../employee-run-tools.js";
+import { createEmployeeRunTools, employeeCanRetainDraft, employeeRunToolPolicyMode, hasEmployeeRunToolGrants, isEmployeeAppToolName, isLazyCatalogToolName, isLegacyCatalogToolName, resolveAppToolsEmployeeContext, resolveEmployeeRunToolContext } from "../employee-run-tools.js";
 import { onboardingRunFields, onboardingSourceInstructions, type OnboardingRunFields } from "@shiba/shared";
 import { readDraftTaskReference, resolveOnboardingTaskBinding, revalidateOnboardingBinding } from "../onboarding-task-binding.js";
 import { handleEmployeeDraftRequest, MAX_EMPLOYEE_DRAFTS, type EmployeeDraft, type EmployeeDraftStore, type EmployeeReadReceipt } from "../employee-drafts.js";
@@ -2173,7 +2173,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           }
           if (current.config.toolScopes?.length) {
             const policy = await resolveEmployeeRunToolContext(this.env, current.id, orgId);
-            if (!policy || policy.employeeVersion !== reserved.employeeToolPolicyVersion || policy.allowed.length !== current.config.toolScopes.length) {
+            if (!hasEmployeeRunToolGrants(policy, reserved.employeeToolPolicyVersion, current.config.toolScopes)) {
               throw new Error("Employee tool policy changed or is unavailable. Requeue the run after reviewing grants.");
             }
           }
@@ -3295,7 +3295,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
       if (agent.config.toolScopes?.length) {
         const policy = await resolveEmployeeRunToolContext(this.env, agent.id, intakeOrgId);
-        if (!policy || policy.allowed.length !== agent.config.toolScopes.length) {
+        if (!hasEmployeeRunToolGrants(policy, agent.version, agent.config.toolScopes)) {
           return Response.json({ error: "Bot tool policy is unavailable or contains unsupported actions. Review the employee tool grants before starting this bot." }, { status: 409 });
         }
         employeeToolPolicyVersion = agent.version;
@@ -4169,7 +4169,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         }
         if (available.config.toolScopes?.length) {
           const policy = await resolveEmployeeRunToolContext(this.env, available.id, queued.orgId ?? "self-hosted");
-          if (!policy || policy.allowed.length !== available.config.toolScopes.length) {
+          if (!hasEmployeeRunToolGrants(policy, available.version, available.config.toolScopes)) {
             return Response.json({ error: "Bot tool policy is no longer valid. Review employee grants and requeue this run." }, { status: 409 });
           }
         }
@@ -4407,7 +4407,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       if (!agent) throw new Error("Bot not found. Choose an available bot before submitting this task.");
       if (agent.config.toolScopes?.length) {
         const policy = await resolveEmployeeRunToolContext(this.env, agent.id, intakeOrgId);
-        if (!policy || policy.allowed.length !== agent.config.toolScopes.length) {
+        if (!hasEmployeeRunToolGrants(policy, agent.version, agent.config.toolScopes)) {
           throw new Error("Bot tool policy is unavailable or contains unsupported actions. Review the employee tool grants before starting this bot.");
         }
         employeeToolPolicyVersion = agent.version;
