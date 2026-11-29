@@ -34,10 +34,6 @@ export async function sha256Hex(value: string | Uint8Array): Promise<string> {
   return [...await sha256Bytes(value)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function sha256Base64Url(value: string | Uint8Array): Promise<string> {
-  return bytesToBase64Url(await sha256Bytes(value));
-}
-
 export function randomBase64Url(bytes = 24): string {
   const out = new Uint8Array(bytes);
   crypto.getRandomValues(out);
