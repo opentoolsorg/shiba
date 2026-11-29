@@ -6,29 +6,47 @@ one input pipeline.
 ## Cloud computer (run-scoped sandbox desktop)
 
 A coding run may provision a desktop inside its Sandbox container: Xvfb on
-`DISPLAY=:1`, a browser, and the `shiba-run-computer` agent binary baked into
-the image. The composer offers "Cloud computer"; the approval card freezes
-that choice with the run's inputs, so the sandbox image, the egress allowlist
-and the desktop flag are approved together.
+`DISPLAY=:0`, an openbox window manager, Chromium, ffmpeg, and the
+`shiba-run-computer` agent binary baked into the image. The composer offers
+"Cloud computer" and a bounded display size (`1024x768`, `1280x800`,
+`1440x900`, or `1920x1080`); the approval card freezes both choices with the
+run's inputs, so the sandbox image, egress allowlist, desktop flag and display
+size are approved together.
 
 `src/screen-control.ts` is the input pipeline — the only way input reaches
 the display:
 
-- Twelve action kinds behind the canonical MCP vocabulary: `click` (a
-  window element token or integer coords inside 1280×800, with bounded
-  click count), `drag`, `type` (≤ 4000 chars), `scroll` (bounded deltas
-  and tick count), `key`, `hotkey`, `shot`, `zoom`, `list_windows`,
-  `accessibility_tree`, `launch_app`, and `focus_window`.
+- Twelve canonical action kinds: `click` (a window element token or integer
+  coords inside the approved display, with bounded click count), `drag`,
+  `type` (≤ 4000 chars), `scroll` (bounded deltas and tick count), `key`,
+  `hotkey`, `shot`, `zoom`, `list_windows`, `accessibility_tree`,
+  `launch_app`, and `focus_window`.
+- A `steps` action batches 1–12 validated primitive click/type/scroll/key/shot
+  actions in order under one desktop lock. Batches validate every step before
+  any input executes; they are serialized, not rollback-atomic.
+  `screen_run_steps` exposes the same batch to Chat/MCP, and the in-container
+  driver accepts `tool run_steps`.
+- A click whose consequence is `submit`, `buy`, or `delete` must declare that
+  `risk` plus `confirm: true`; missing or false confirmation is refused by
+  both the Worker and the in-container driver. Chat batches and primitive
+  click/type/key tools remain human-approval tools.
 - Each action validates to argv before it can run; argv goes through
-  `scopedExec` with a hardcoded allowlist — `shiba-run-computer action` and
-  `shiba-run-computer control` only. Pseudo-argv such as `computer windows`
-  is interpreted by the in-sandbox driver and is never executed as a binary.
-  No path from a model's text to a shell.
+  `scopedExec` with a hardcoded allowlist — `shiba-run-computer action`,
+  `steps`, and `control` for screen input, plus the separate `start`,
+  `evidence`, and `recording` operations. Pseudo-argv such as
+  `computer windows` is interpreted by the in-sandbox driver and is never
+  executed as a binary. No path from a model's text to a shell.
 - Frames come back through `SCREEN_INTAKE_PREFIX`-tagged output
   (`screen:<base64 png>`), emitted to the run event stream that the
   frontend's computer panel renders.
 - Human take-over / release works like the browser tool's: while a person
   holds control, agent input is refused and frames stop reaching the model.
+- ffmpeg records the X display for the run with `-draw_mouse 1`; successful
+  agent clicks also stamp a high-contrast cursor marker into PNG evidence.
+  At settlement the worker finalizes a best-effort MP4 (≤ 8 MB) with chapter
+  marks for each recorded agent/human action and saves it through
+  `run-computer-output.ts` as private output evidence. Recording failure never
+  fails an otherwise verified run.
 
 The sandbox image must actually contain `shiba-run-computer` — deployments
 pin an image tag in `wrangler.jsonc` / `wrangler.dogfood.jsonc`, and an image
@@ -55,10 +73,11 @@ falls back to the cloud desktop silently. Unknown targets fail with
 `computer_screenshot`, `computer_click`, `computer_drag`, `computer_type`,
 `computer_key`, `computer_hotkey`, `computer_scroll`, `computer_zoom`,
 `computer_list_windows`, `computer_accessibility_tree`, `computer_launch_app`,
-and `computer_focus_window`. Agents use those typed tools rather than shell commands. The internal Chat harness activates
-the same canonical `computer_*` vocabulary. The older `screen_*` MCP tools remain
-compatibility aliases over the same orchestrator serialization point; new callers should use
-`computer_*`.
+and `computer_focus_window`. Agents use those typed tools rather than shell
+commands. The internal Chat harness activates the same canonical `computer_*`
+vocabulary plus `screen_run_steps` for validated batches. The older `screen_*`
+MCP tools remain compatibility aliases over the same orchestrator
+serialization point; new callers should use `computer_*`.
 
 `computer_accessibility_tree` is deliberately honest about adapter capability:
 the X11 adapter currently exposes visible top-level windows as `window:<id>`

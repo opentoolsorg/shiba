@@ -29,10 +29,10 @@ export interface Computer {
 export class SandboxComputer implements Computer {
   readonly placement = "cloud-sandbox" as const;
 
-  constructor(private readonly ops: SandboxOps) {}
+  constructor(private readonly ops: SandboxOps, private readonly display?: string | null) {}
 
   act(action: ScreenAction, actor: ComputerActor, signals?: RunSignal[]): Promise<ScreenActionResult> {
-    return runScreenAction(this.ops, action, actor, signals);
+    return runScreenAction(this.ops, action, actor, signals, this.display);
   }
 }
 

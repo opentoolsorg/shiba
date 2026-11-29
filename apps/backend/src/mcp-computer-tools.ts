@@ -99,6 +99,8 @@ export function registerComputerTools(registry: ToolRegistry, env: Env): void {
         : { x: input.x, y: input.y }),
       ...(input.button !== undefined ? { button: input.button } : {}),
       ...(input.clicks !== undefined ? { clicks: input.clicks } : {}),
+      ...(input.risk !== undefined ? { risk: input.risk } : {}),
+      ...(input.confirm !== undefined ? { confirm: input.confirm } : {}),
     }),
     description: `Click once, twice, or three times by accessibility elementToken or pixel coordinate. ${note}`,
   });

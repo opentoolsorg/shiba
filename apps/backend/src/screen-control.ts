@@ -1,4 +1,4 @@
-import type { RunSignal } from "@shiba/shared";
+import { computerDisplayDimensions, RISKY_COMPUTER_CLICKS, type RiskyComputerClick, type RunSignal } from "@shiba/shared";
 import { scopedExec } from "./exec-allowlist.js";
 import { redactSecrets, shellJoin } from "./security.js";
 import type { SandboxOps } from "./runtime.js";
@@ -6,12 +6,12 @@ import type { SandboxOps } from "./runtime.js";
 export const SCREEN_INTAKE_PREFIX = "screen:";
 export const SCREEN_FRAME_BASE64_LIMIT = 500_000;
 const SCREEN_TIMEOUT_MS = 8_000;
-const SCREEN_WIDTH = 1280;
-const SCREEN_HEIGHT = 800;
+const SCREEN_BATCH_TIMEOUT_MS = 30_000;
 const MAX_SCROLL_DELTA = 100_000;
 const MAX_TYPE_CHARS = 4_000;
 const MAX_SCROLL_TICKS = 100;
 const MAX_KEYS = 16;
+const MAX_STEPS = 12;
 const SCREENSHOT_PATH = "/tmp/shiba-screen.png";
 const ZOOM_ARGV = [
   ["scrot", "-u", "-o", SCREENSHOT_PATH],
@@ -25,26 +25,35 @@ const MAX_WINDOW_SPEC_CHARS = 200;
 const BUTTON_IDS = { left: 1, middle: 2, right: 3 } as const;
 type ButtonName = keyof typeof BUTTON_IDS;
 
-export type ScreenAction =
-  | {
-      type: "click";
-      x?: number;
-      y?: number;
-      elementToken?: string;
-      button?: ButtonName | 1 | 2 | 3;
-      clicks?: number;
-    }
-  | { type: "drag"; x1: number; y1: number; x2: number; y2: number; button?: ButtonName | 1 | 2 | 3 }
+export type ScreenClickAction = {
+  type: "click";
+  x?: number;
+  y?: number;
+  elementToken?: string;
+  button?: ButtonName | 1 | 2 | 3;
+  clicks?: number;
+  /** Names a submit/buy/delete consequence; such clicks are invalid unless confirm is true. */
+  risk?: RiskyComputerClick;
+  confirm?: boolean;
+};
+
+export type ScreenStep =
+  | ScreenClickAction
   | { type: "type"; text: string }
   | { type: "scroll"; dx: number; dy: number }
   | { type: "key"; keys: string }
+  | { type: "shot" };
+
+export type ScreenAction =
+  | ScreenStep
+  | { type: "drag"; x1: number; y1: number; x2: number; y2: number; button?: ButtonName | 1 | 2 | 3 }
   | { type: "hotkey"; keys: string }
-  | { type: "shot" }
   | { type: "zoom" }
   | { type: "list_windows" }
   | { type: "accessibility_tree" }
   | { type: "launch_app"; app: string }
-  | { type: "focus_window"; window: string };
+  | { type: "focus_window"; window: string }
+  | { type: "steps"; steps: ScreenStep[] };
 
 /** Actions that answer with a captured frame instead of `{ ok }`. */
 const FRAME_ACTIONS = new Set(["shot", "zoom"]);
@@ -52,7 +61,11 @@ const FRAME_ACTIONS = new Set(["shot", "zoom"]);
 const JSON_ACTIONS = new Set(["list_windows", "accessibility_tree", "launch_app", "focus_window"]);
 const WINDOW_ELEMENT_TOKEN = /^window:(?:0|[1-9]\d{0,18})$/;
 
-const SCREEN_EXEC_ALLOWLIST = [["shiba-run-computer", "action"], ["shiba-run-computer", "control"]] as const;
+const SCREEN_EXEC_ALLOWLIST = [
+  ["shiba-run-computer", "action"],
+  ["shiba-run-computer", "steps"],
+  ["shiba-run-computer", "control"],
+] as const;
 
 /** Input failed validation before it could become argv. */
 export class ScreenActionError extends Error {
@@ -150,9 +163,18 @@ const windowElementToken = (value: unknown): string => {
  * Pseudo-argv (`computer …`) is expanded by the in-sandbox driver, never
  * executed as a binary.
  */
-export function screenActionArgv(action: ScreenAction): string[][] {
+export function screenActionArgv(action: Exclude<ScreenAction, { type: "steps" }>, display?: string | null): string[][] {
   switch (action.type) {
     case "click": {
+      if (action.confirm !== undefined && action.confirm !== true) {
+        throw new ScreenActionError("confirm must be true when present.");
+      }
+      if (action.risk !== undefined && !(RISKY_COMPUTER_CLICKS as readonly string[]).includes(action.risk)) {
+        throw new ScreenActionError("risk must be submit, buy, or delete.");
+      }
+      if (action.risk !== undefined && action.confirm !== true) {
+        throw new ScreenActionError("A submit, buy, or delete click requires confirm:true.");
+      }
       const b = buttonId(action.button);
       const clicks = clickCount(action.clicks);
       if (action.elementToken !== undefined) {
@@ -161,18 +183,20 @@ export function screenActionArgv(action: ScreenAction): string[][] {
         }
         return [["computer", "click", windowElementToken(action.elementToken), String(clicks), String(b)]];
       }
-      const x = coord(action.x, "x", SCREEN_WIDTH - 1);
-      const y = coord(action.y, "y", SCREEN_HEIGHT - 1);
+      const dimensions = computerDisplayDimensions(display);
+      const x = coord(action.x, "x", dimensions.width - 1);
+      const y = coord(action.y, "y", dimensions.height - 1);
       return [
         ["xdotool", "mousemove", String(x), String(y)],
         clickArgv(b, clicks),
       ];
     }
     case "drag": {
-      const x1 = coord(action.x1, "x1", SCREEN_WIDTH - 1);
-      const y1 = coord(action.y1, "y1", SCREEN_HEIGHT - 1);
-      const x2 = coord(action.x2, "x2", SCREEN_WIDTH - 1);
-      const y2 = coord(action.y2, "y2", SCREEN_HEIGHT - 1);
+      const dimensions = computerDisplayDimensions(display);
+      const x1 = coord(action.x1, "x1", dimensions.width - 1);
+      const y1 = coord(action.y1, "y1", dimensions.height - 1);
+      const x2 = coord(action.x2, "x2", dimensions.width - 1);
+      const y2 = coord(action.y2, "y2", dimensions.height - 1);
       const b = buttonId(action.button);
       return [
         [
@@ -260,9 +284,37 @@ export function screenActionArgv(action: ScreenAction): string[][] {
   }
 }
 
+/** Validate either one action or a bounded `steps` batch before any input executes. */
+export function validateScreenAction(action: ScreenAction, display?: string | null): void {
+  if (action.type !== "steps") {
+    screenActionArgv(action, display);
+    return;
+  }
+  if (!Array.isArray(action.steps) || action.steps.length === 0 || action.steps.length > MAX_STEPS) {
+    throw new ScreenActionError(`steps must contain 1-${MAX_STEPS} screen actions.`);
+  }
+  for (const step of action.steps) {
+    if (
+      step === null ||
+      typeof step !== "object" ||
+      Array.isArray(step) ||
+      (step as { type?: string }).type === undefined ||
+      (step as { type?: string }).type === "steps" ||
+      !["click", "type", "scroll", "key", "shot"].includes((step as { type: string }).type)
+    ) {
+      throw new ScreenActionError("steps must contain primitive screen actions.");
+    }
+    if ((step as { type?: string; elementToken?: unknown }).type === "click" && (step as { elementToken?: unknown }).elementToken !== undefined) {
+      throw new ScreenActionError("steps clicks must use x/y coordinates.");
+    }
+    screenActionArgv(step, display);
+  }
+}
+
 export interface ScreenActionResult {
   ok: boolean;
   screenshotBase64?: string;
+  steps?: number;
   /** Parsed JSON payload for window/app query actions. */
   data?: unknown;
   paused?: true;
@@ -285,13 +337,31 @@ export async function runScreenAction(
   action: ScreenAction,
   actor: "agent" | "human" | "view",
   signals?: RunSignal[],
+  display?: string | null,
 ): Promise<ScreenActionResult> {
+  validateScreenAction(action, display);
+  const batched = action.type === "steps";
+  const argv = batched
+    ? ["shiba-run-computer", "steps", actor, JSON.stringify(action)]
+    : ["shiba-run-computer", "action", actor, JSON.stringify(screenActionArgv(action, display))];
   const result = await scopedExec(
-    ops, shellJoin(["shiba-run-computer", "action", actor, JSON.stringify(screenActionArgv(action))]),
-    { timeoutMs: SCREEN_TIMEOUT_MS, allowlist: SCREEN_EXEC_ALLOWLIST, signals, activeOnly: true,
-      receiptLabel: `screen_${action.type}`, maxOutputChars: SCREEN_FRAME_BASE64_LIMIT },
+    ops, shellJoin(argv),
+    { timeoutMs: batched ? SCREEN_BATCH_TIMEOUT_MS : SCREEN_TIMEOUT_MS, allowlist: SCREEN_EXEC_ALLOWLIST, signals, activeOnly: true,
+      receiptLabel: `screen_${action.type}`, maxOutputChars: SCREEN_FRAME_BASE64_LIMIT + 4_096 },
   );
   if (result.exitCode !== 0) return { ok: false, ...(result.exitCode === 75 ? { paused: true } : {}) };
+  if (batched) {
+    let batch: { ok?: unknown; steps?: unknown; screenshotBase64?: unknown };
+    try {
+      batch = JSON.parse(result.stdout) as typeof batch;
+    } catch {
+      return { ok: false };
+    }
+    if (batch.ok !== true || typeof batch.steps !== "number" || batch.steps !== action.steps.length) return { ok: false };
+    const screenshotBase64 = typeof batch.screenshotBase64 === "string" ? batch.screenshotBase64 : undefined;
+    if (screenshotBase64 !== undefined && !decodeScreenPng(screenshotBase64)) return { ok: false };
+    return { ok: true, steps: batch.steps, ...(screenshotBase64 !== undefined ? { screenshotBase64 } : {}) };
+  }
   if (FRAME_ACTIONS.has(action.type)) {
     const screenshotBase64 = result.stdout.trim();
     return decodeScreenPng(screenshotBase64) ? { ok: true, screenshotBase64 } : { ok: false };

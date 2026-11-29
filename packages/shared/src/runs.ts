@@ -14,6 +14,7 @@ import type { RuntimeSelection } from "./local-runtime.js";
 import type { ApprovedRoute } from "./model.js";
 import type { Receipt } from "./receipts.js";
 import type { RunAttachment } from "./run-attachments.js";
+import type { ComputerDisplay } from "./computer.js";
 import type { RunErrorCode } from "./run-errors.js";
 import type { RunSignal } from "./run-signals.js";
 import type { SteeringNote } from "./steering.js";
@@ -203,6 +204,8 @@ export interface DelegatedRun extends OnboardingRunFields {
   runSetup?: boolean;
   /** Approved opt-in to an ephemeral desktop in the run sandbox. */
   computer?: boolean;
+  /** Bounded desktop size frozen with the cloud-computer opt-in. */
+  computerDisplay?: ComputerDisplay;
   /** Profile version whose effective instructions and route this run approved. */
   customAgentVersion?: number;
   /** Profile version whose employee app-tool grants this approval permits. */

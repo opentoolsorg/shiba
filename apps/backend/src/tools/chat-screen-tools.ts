@@ -14,6 +14,7 @@ import {
   computerZoomInputSchema,
   screenClickInputSchema,
   screenKeyInputSchema,
+  screenRunStepsInputSchema,
   screenScrollInputSchema,
   screenShotInputSchema,
   screenTypeInputSchema,
@@ -83,6 +84,8 @@ export function createChatScreenTools(env: Env, ctx: {
         ...(input.elementToken !== undefined ? { elementToken: input.elementToken } : { x: input.x, y: input.y }),
         ...(input.button !== undefined ? { button: input.button } : {}),
         ...(input.clicks !== undefined ? { clicks: input.clicks } : {}),
+      ...(input.risk !== undefined ? { risk: input.risk } : {}),
+      ...(input.confirm !== undefined ? { confirm: input.confirm } : {}),
       }),
     }),
     computer_drag: tool({
@@ -159,6 +162,15 @@ export function createChatScreenTools(env: Env, ctx: {
       inputSchema: screenKeyInputSchema,
       needsApproval: true,
       execute: ({ runId, keys }) => act(runId, { type: "key", keys }),
+    }),
+    screen_run_steps: tool({
+      description: "Execute up to 12 validated cloud-computer actions in order under one desktop lock. Submit, buy, or delete clicks require risk plus confirm:true. Requires human confirmation.",
+      inputSchema: screenRunStepsInputSchema,
+      needsApproval: true,
+      execute: async ({ runId, steps }) => {
+        const { screenshotBase64: _screenshotBase64, ...result } = await act(runId, { type: "steps", steps });
+        return { ...result, screenshot: _screenshotBase64 !== undefined };
+      },
     }),
     screen_scroll: tool({
       description: "Compatibility alias for computer_scroll.",

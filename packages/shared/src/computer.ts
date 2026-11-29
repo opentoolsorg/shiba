@@ -7,6 +7,38 @@
  */
 import { z } from "zod";
 
+
+/** Bounded desktop sizes a human may approve for a cloud computer run. */
+export const COMPUTER_DISPLAYS = ["1024x768", "1280x800", "1440x900", "1920x1080"] as const;
+export type ComputerDisplay = (typeof COMPUTER_DISPLAYS)[number];
+export const DEFAULT_COMPUTER_DISPLAY: ComputerDisplay = "1280x800";
+export const computerDisplaySchema = z.enum(COMPUTER_DISPLAYS);
+
+export interface ComputerDisplayDimensions {
+  width: number;
+  height: number;
+}
+
+/** Parse a bounded display preset; unknown values fail closed to the legacy default. */
+export function computerDisplayDimensions(display?: string | null): ComputerDisplayDimensions {
+  switch (display) {
+    case "1024x768":
+      return { width: 1024, height: 768 };
+    case "1440x900":
+      return { width: 1440, height: 900 };
+    case "1920x1080":
+      return { width: 1920, height: 1080 };
+    case "1280x800":
+    default:
+      return { width: 1280, height: 800 };
+  }
+}
+
+/** Click consequences the driver treats as risky and requires `confirm: true` for. */
+export const RISKY_COMPUTER_CLICKS = ["submit", "buy", "delete"] as const;
+export type RiskyComputerClick = (typeof RISKY_COMPUTER_CLICKS)[number];
+export const riskyComputerClickSchema = z.enum(RISKY_COMPUTER_CLICKS);
+
 /** Tool-level target selector. `cloud` = the run's approved CF sandbox desktop. */
 export const COMPUTER_TARGETS = ["cloud", "local"] as const;
 export type ComputerTarget = (typeof COMPUTER_TARGETS)[number];
@@ -62,6 +94,8 @@ export const computerClickInputSchema = z.object({
       "Accessibility element token returned by computer_accessibility_tree. Prefer this over pixels when available; the current cloud adapter issues window:<id> tokens.",
     ),
   button: z.enum(["left", "middle", "right"]).optional().describe("Mouse button. Defaults to left."),
+  risk: riskyComputerClickSchema.optional().describe("Declare when this click submits a form, buys, or deletes. Such clicks require confirm:true."),
+  confirm: z.literal(true).optional().describe("Required with risk to confirm a submit/buy/delete click."),
   clicks: z.number().int().min(1).max(3).optional().describe("Click count: 1 click, 2 double-click, 3 triple-click."),
 }).refine(
   (value) =>

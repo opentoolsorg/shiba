@@ -2,7 +2,8 @@
 // run's sandbox screen — click, type, scroll, key, screenshot. Each call
 // forwards one typed action to the orchestrator's /api/runs/<id>/screen
 // route; the DO is the serialization point (live-run check, exec
-// allowlist, signal receipts). Deliberately no batch/multi-action tool.
+// allowlist, signal receipts). `screen_run_steps` batches validated
+// primitive actions into one serialized desktop operation.
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { orchestratorFor } from "./platform/do-resolver.js";
 import { orgIdForRecord, type TokenRecord } from "./agent-tokens.js";
@@ -10,6 +11,7 @@ import {
   AGENT_PRINCIPAL_HEADER,
   screenClickInputSchema,
   screenKeyInputSchema,
+  screenRunStepsInputSchema,
   screenScrollInputSchema,
   screenShotInputSchema,
   screenTypeInputSchema,
@@ -67,6 +69,8 @@ export function registerScreenTools(registry: ToolRegistry, env: Env): void {
             x: args.x,
             y: args.y,
             ...(args.button !== undefined ? { button: args.button } : {}),
+            ...(args.risk !== undefined ? { risk: args.risk } : {}),
+            ...(args.confirm !== undefined ? { confirm: args.confirm } : {}),
           },
           ctx.principal,
         ),
@@ -131,6 +135,34 @@ export function registerScreenTools(registry: ToolRegistry, env: Env): void {
     {
       description: `Send key names (xdotool syntax, e.g. "ctrl+s", "Return") to the run's screen. ${SCREEN_TOOL_NOTE}`,
       inputSchema: screenKeyInputSchema.shape,
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+  );
+
+  registry.registerTool(
+    "screen_run_steps",
+    "sandbox:exec",
+    async (args, ctx) => {
+      const body = await orchestratorScreen(
+        env,
+        String(args.runId),
+        { type: "steps", steps: args.steps },
+        ctx.principal,
+      );
+      const data = typeof body.screenshotBase64 === "string" ? body.screenshotBase64 : "";
+      if (data === "") return jsonResult(body);
+      const { screenshotBase64: _screenshotBase64, ...metadata } = body;
+      return {
+        content: [
+          { type: "text", text: JSON.stringify(metadata) },
+          { type: "image", data, mimeType: "image/png" },
+        ],
+        structuredContent: { ...metadata, screenshotBytes: Math.floor((data.length * 3) / 4) },
+      };
+    },
+    {
+      description: `Execute up to 12 validated click/type/scroll/key/shot actions in order under one desktop lock. Submit, buy, or delete clicks must carry risk plus confirm:true. ${SCREEN_TOOL_NOTE}`,
+      inputSchema: screenRunStepsInputSchema.shape,
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
   );

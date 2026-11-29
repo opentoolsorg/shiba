@@ -7,6 +7,7 @@ export * from "./audit.js";
 export * from "./observability.js";
 export * from "./approvals.js";
 export * from "./chat.js";
+export * from "./computer.js";
 export * from "./decide.js";
 export * from "./events.js";
 export * from "./projector.js";

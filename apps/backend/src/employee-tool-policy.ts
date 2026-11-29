@@ -253,6 +253,7 @@ export const AGENT_MEDIA_TOOL_DEFAULTS: Record<string, { risk: AgentMediaToolRis
   screen_click: { risk: "approval_required", description: "Click the approved cloud computer" },
   screen_type: { risk: "approval_required", description: "Type non-secret text on the approved cloud computer" },
   screen_key: { risk: "approval_required", description: "Send a key to the approved cloud computer" },
+  screen_run_steps: { risk: "approval_required", description: "Execute a confirmed batch on the approved cloud computer" },
   generate_video: { risk: "approval_required", description: "Generate a paid MP4 after human confirmation" },
   generate_image: { risk: "mutate", description: "Generate PNG with Workers AI" },
   knowledge_search: { risk: "read", description: "Workspace knowledge search (WS07)" },

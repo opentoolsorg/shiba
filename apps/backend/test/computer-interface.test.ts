@@ -81,9 +81,12 @@ describe("in-sandbox computer driver validation", () => {
 import importlib.util, json, sys, types
 pil = types.ModuleType('PIL')
 image = types.ModuleType('PIL.Image')
+draw = types.ModuleType('PIL.ImageDraw')
 pil.Image = image
+pil.ImageDraw = draw
 sys.modules['PIL'] = pil
 sys.modules['PIL.Image'] = image
+sys.modules['PIL.ImageDraw'] = draw
 spec = importlib.util.spec_from_file_location('driver', ${JSON.stringify(driver)})
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
