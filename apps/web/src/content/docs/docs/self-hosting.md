@@ -90,12 +90,12 @@ The complete local state directory is `.shiba/local-state`; it contains local D1
 
 ### Path A — Alchemy (recommended for first production)
 
-Interactive bootstrap provisions the Worker, Durable Objects, container image binding, KV/R2/D1/Vectorize, and can create Access apps when `ACCESS_EMAILS` + `WORKERS_SUBDOMAIN` are set.
+Interactive bootstrap patches `.env` in place (it never rewrites comments or unchanged secrets), mints missing operational secrets without printing them, provisions the Worker, Durable Objects, container image binding, KV/R2/D1/Vectorize/Queues through Alchemy, and can create Access apps when `ACCESS_EMAILS` + `WORKERS_SUBDOMAIN` are set. When the operator confirms a first self-hosted install it uses a resumable lock-first sequence: upload a closed Worker, create the Access app and machine-caller bypasses, then upload the real Worker with the Access audience and verify `/internal/health`. State lives in gitignored `.shiba/selfhost-install.json`; re-running `pnpm run bootstrap` resumes the first incomplete step. After the sequence is verified, later bootstrap runs use the normal open deploy so upgrades are not locked.
 
 ```sh
 pnpm install
 pnpm typecheck && pnpm test && pnpm build
-pnpm run bootstrap   # writes .env, builds, alchemy deploy
+pnpm run bootstrap   # writes .env, builds, lock-first install or normal upgrade deploy
 ```
 
 Re-deploy: `pnpm run deploy:alchemy`. Preview plan: `pnpm deploy:preview`. Details: [Launch](/docs/launch/) and [Deployment](/docs/deployment/).
