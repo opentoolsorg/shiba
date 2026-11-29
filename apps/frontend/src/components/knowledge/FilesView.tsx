@@ -152,6 +152,7 @@ function CsvPreview({ source }: { source: string }) {
 export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavigate?: (view: AppNavView) => void; appPreviewOwner?: string; workspaceId?: string | null } = {}): JSX.Element {
   const [scope, setScope] = useState<KnowledgeScope>("personal");
   const [files, setFiles] = useState<KnowledgeFile[]>([]);
+  const filesRef = useRef<KnowledgeFile[]>([]);
   const [filePage, setFilePage] = useState<{ hasMore: boolean; nextCursor: string | null }>({ hasMore: false, nextCursor: null });
   const [loadingMoreFiles, setLoadingMoreFiles] = useState(false);
   const [query, setQuery] = useState("");
@@ -249,15 +250,39 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     closeFile();
   }
 
+  useEffect(() => {
+    filesRef.current = files;
+  }, [files]);
+
   const load = useCallback(async () => {
     const request = ++fileRequest.current;
+    const previousCount = filesRef.current.length;
     setError(null);
-    const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
-    const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
-    if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
+    const fetchPage = async (cursor: string | null) => {
+      const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
+      const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
+      if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
+      return body;
+    };
+    const first = await fetchPage(null);
+    const filesAcrossLoadedPages = [...first.files!];
+    let hasMore = first.hasMore === true;
+    let nextCursor = first.nextCursor ?? null;
+    const seen = new Set(filesAcrossLoadedPages.map((file) => file.id));
+    while (hasMore && nextCursor && filesAcrossLoadedPages.length < previousCount) {
+      const page = await fetchPage(nextCursor);
+      for (const file of page.files!) {
+        if (!seen.has(file.id)) {
+          seen.add(file.id);
+          filesAcrossLoadedPages.push(file);
+        }
+      }
+      hasMore = page.hasMore === true;
+      nextCursor = page.nextCursor ?? null;
+    }
     if (request === fileRequest.current) {
-      setFiles(body.files);
-      setFilePage({ hasMore: body.hasMore === true, nextCursor: body.nextCursor ?? null });
+      setFiles(filesAcrossLoadedPages);
+      setFilePage({ hasMore, nextCursor });
     }
   }, [scope, folderId, showArchived, workspaceHeaders]);
 
@@ -581,7 +606,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     setSourceOpenFor(null);
   }
 
-  async function restoreFileEntry(file: KnowledgeFile): Promise<boolean> {
+  async function restoreFileEntry(file: Pick<KnowledgeFile, "id">): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
@@ -650,12 +675,11 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   async function restoreSelectedFiles() {
     const ids = [...selectedIds];
     if (!ids.length) return;
-    const selectedFiles = files.filter((file) => selectedIds.has(file.id));
     const failed = new Set<string>();
     const restored = new Set<string>();
-    for (const file of selectedFiles) {
-      if (await restoreFileEntry(file)) restored.add(file.id);
-      else failed.add(file.id);
+    for (const id of ids) {
+      if (await restoreFileEntry({ id })) restored.add(id);
+      else failed.add(id);
     }
     if (!failed.size) {
       exitSelectMode();
