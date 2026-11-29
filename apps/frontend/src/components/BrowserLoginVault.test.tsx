@@ -106,6 +106,9 @@ describe("BrowserLoginVault", () => {
       method: "PATCH", body: JSON.stringify({ origin: "https://other.example.test", password: "fixture-replacement", totpSecret: null }),
     }));
 
+    // A successful mutation refreshes the saved-login list. Let that reload
+    // settle before measuring whether the member scope performs no fetch.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     const callsBefore = fetchMock.mock.calls.length;
     rerender(<BrowserLoginVault workspaceId={workspaceId} workspaceRole="member" />);
     expect(screen.getByText("Only workspace owners and admins can manage browser logins.")).toBeTruthy();

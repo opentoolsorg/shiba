@@ -523,6 +523,7 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/threads/");
     render(<App />);
     const draft = await screen.findByRole("textbox", { name: "Task draft" });
+    await act(async () => {});
     fireEvent.change(draft, { target: { value: "@Fixture inspect the release plan" } });
     fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
     await screen.findByTestId("task-composer");
@@ -2236,6 +2237,28 @@ describe("bot page without a thread", () => {
     await screen.findByRole("heading", { name: "Usage" });
     await waitFor(() => expect(window.location.pathname).toBe("/analytics/"));
     expect(bots.mock.calls.some(([url]) => String(url).endsWith("/resume"))).toBe(false);
+  });
+
+  it("opens Analytics at its own address after a same-view history traversal", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    mocks.chat.messages = [];
+    const bots = stubBots();
+    const run = { runId: "recent-run", task: "Compile the weekly brief", status: "completed", repoUrl: "", sandboxId: "s", baseBranch: "main", publishPullRequest: false, generation: 1, createdAt: 1, updatedAt: 2 };
+    vi.stubGlobal("fetch", vi.fn((url: string | URL | Request, options?: RequestInit) =>
+      String(url).startsWith("/api/runs") ? Promise.resolve(Response.json({ runs: [run] })) : bots(url, options)));
+    render(<App />);
+    await screen.findByRole("button", { name: /Compile the weekly brief/ });
+
+    // A Back/Forward step inside one view never re-runs the URL-sync effect, so it
+    // must not arm the traversal flag the next navigation depends on.
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Compile the weekly brief/ }));
+    await screen.findByRole("heading", { name: "Usage" });
+    await waitFor(() => expect(window.location.pathname).toBe("/analytics/"));
   });
 
   it("shows the conversation's unarchived run in both progress and Work details, not a newer archived run", async () => {
