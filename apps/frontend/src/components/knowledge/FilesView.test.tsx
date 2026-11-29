@@ -6,8 +6,9 @@ import { FilesView } from "./FilesView";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function mockApi(failFirst = false) {
-  const uploaded: Array<{ id: string; name: string; size: number; ingestion: { state: string } }> = [];
+  const uploaded: Array<{ id: string; name: string; mime: string; size: number; version: number; ingestion: { state: string } }> = [];
   let name = "";
+  let mime = "";
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input, "http://localhost");
     if (url.pathname === "/api/files/folders" && init?.method !== "POST") return Response.json({ folders: [{ id: "folder-1", name: "Documents" }] });
@@ -20,11 +21,12 @@ function mockApi(failFirst = false) {
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
     if (body?.action === "begin") {
       name = body.name;
+      mime = body.mime;
       if (failFirst && name === "bad.md") return Response.json({ error: "Upload rate limit exceeded." }, { status: 429 });
       return Response.json({ session: { sessionId: "session-1", partSize: 5 * 1024 * 1024 } });
     }
     if (body?.action === "complete") {
-      uploaded.push({ id: name, name, size: 17, ingestion: { state: "done" } });
+      uploaded.push({ id: name, name, mime, size: 17, version: 1, ingestion: { state: "done" } });
       return Response.json({ file: uploaded.at(-1) }, { status: 201 });
     }
     return Response.json({ part: { partNumber: 1, etag: "real-etag" } });
@@ -130,6 +132,20 @@ describe("FilesView", () => {
     ]);
     const begin = api.mock.calls.find(([, init]) => typeof init?.body === "string" && init.body.includes('"name":"inner.md"'));
     expect(JSON.parse(String(begin?.[1]?.body))).toMatchObject({ folderId: "created-sub" });
+  });
+
+  it("creates a named markdown file and opens it", async () => {
+    const api = mockApi();
+    render(<FilesView />);
+    await screen.findByRole("option", { name: "Documents" });
+    fireEvent.click(screen.getByRole("button", { name: "Create folder" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /New File/ }));
+    fireEvent.change(screen.getByLabelText("New file name"), { target: { value: "draft.md" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create named file" }));
+    await waitFor(() => expect(api.mock.calls.some(([, init]) => typeof init?.body === "string" && init.body.includes('"action":"complete"'))).toBe(true));
+    const begin = api.mock.calls.find(([, init]) => typeof init?.body === "string" && init.body.includes('"name":"draft.md"'));
+    expect(JSON.parse(String(begin?.[1]?.body))).toMatchObject({ mime: "text/markdown", folderId: null });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("file")).toBe("draft.md"));
   });
 
   it("queues note creation when New Note navigates to Notes", async () => {
@@ -245,6 +261,44 @@ describe("FilesView", () => {
     expect(new URL(window.location.href).searchParams.get("file")).toBeNull();
   });
 
+  it("edits markdown source, saves it with the current version, and returns to preview", async () => {
+    const record = {
+      id: "file-1",
+      name: "notes.md",
+      mime: "text/markdown",
+      size: 31,
+      version: 1,
+      updatedAt: 1,
+      folderId: null,
+      ingestion: { state: "done" },
+    };
+    const api = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [record] });
+      if (url.pathname === "/api/files/file-1/download") return new Response("# Release checklist\n\nShip it.", { status: 200 });
+      if (url.pathname === "/api/files/file-1" && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body)) as { content?: string };
+        return Response.json({ file: { ...record, version: 2, size: body.content?.length ?? record.size, ingestion: { state: "pending" } } });
+      }
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open notes.md" }));
+    await screen.findByText("Release checklist");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const editor = screen.getByLabelText("File contents") as HTMLTextAreaElement;
+    expect(editor.value).toBe("# Release checklist\n\nShip it.");
+    fireEvent.change(editor, { target: { value: "# Release checklist\n\nShip it today." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.mock.calls.some(([url, init]) => String(url).includes("/api/files/file-1") && init?.method === "PATCH")).toBe(true));
+    const patch = api.mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ content: "# Release checklist\n\nShip it today.", expectedVersion: 1 });
+    await screen.findByText("Release checklist");
+    expect(screen.queryByLabelText("File contents")).toBeNull();
+  });
+
   it("uses the sandboxed generated-page preview for generated HTML files", async () => {
     const record = { id: "file-html", name: "report.html", mime: "text/html", size: 40, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
     const api = vi.fn(async (input: string) => {
@@ -276,6 +330,120 @@ describe("FilesView", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open image.png" }));
     const image = await screen.findByRole("img", { name: "image.png" });
     expect(image.getAttribute("src")).toBe("/api/files/file-image/download");
+  });
+
+  it("disables editing for a binary file renamed to a text extension", async () => {
+    const record = { id: "file-bin", name: "disguised.txt", mime: "text/plain", size: 10, version: 1, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
+    const binary = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+    const api = vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [record] });
+      if (url.pathname === "/api/files/file-bin/download") return new Response(binary, { status: 200 });
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open disguised.txt" }));
+    await screen.findByRole("region", { name: "disguised.txt viewer" });
+    await screen.findByText("Not UTF-8 text", { exact: false });
+    expect(screen.queryByLabelText("File contents")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
+  it("keeps a dirty draft on its base version after the file changes elsewhere and surfaces the conflict", async () => {
+    const polls: Array<() => void> = [];
+    vi.spyOn(globalThis, "setInterval").mockImplementation((callback) => {
+      polls.push(callback as () => void);
+      return 1 as unknown as ReturnType<typeof setInterval>;
+    });
+    vi.spyOn(globalThis, "clearInterval").mockImplementation(() => {});
+    const server = { version: 1, ingestion: "pending", content: "# Release checklist\n\nShip it." };
+    const record = () => ({
+      id: "file-1", name: "notes.md", mime: "text/markdown", size: server.content.length,
+      version: server.version, updatedAt: 1, folderId: null, ingestion: { state: server.ingestion },
+    });
+    const api = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [record()] });
+      if (url.pathname === "/api/files/file-1/download") return new Response(server.content, { status: 200 });
+      if (url.pathname === "/api/files/file-1" && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body)) as { content?: string; expectedVersion?: number };
+        if (body.expectedVersion !== server.version) {
+          return Response.json({ error: "The file changed elsewhere. Reload it before saving." }, { status: 409 });
+        }
+        server.version += 1;
+        server.content = body.content ?? server.content;
+        return Response.json({ file: record() });
+      }
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open notes.md" }));
+    await screen.findByText("Release checklist");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const editor = screen.getByLabelText("File contents") as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "# Release checklist\n\nMy local edits." } });
+    // Someone else saves version 2 while our draft is open.
+    server.version = 2;
+    server.ingestion = "done";
+    server.content = "# Release checklist\n\nShipped by someone else.";
+    await act(async () => { for (const cb of polls) cb(); });
+    // Flush the list refresh and the viewer refetch chains so the viewer is ready.
+    await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
+    await waitFor(() => expect(api.mock.calls.filter(([url]) => String(url).startsWith("/api/files?")).length).toBeGreaterThan(1));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    // The save must use the draft's base version (1), not the refreshed list
+    // version (2), so it conflicts instead of overwriting the newer content.
+    await waitFor(() => expect(api.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(true));
+    const patch = api.mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ content: "# Release checklist\n\nMy local edits.", expectedVersion: 1 });
+    await screen.findByText("The file changed elsewhere. Reload it before saving.");
+    // The draft is preserved so the user does not lose work.
+    expect((screen.getByLabelText("File contents") as HTMLTextAreaElement).value).toBe("# Release checklist\n\nMy local edits.");
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+    expect(server.content).toBe("# Release checklist\n\nShipped by someone else.");
+  });
+
+  it("drops an undone draft so a newer revision becomes the clean editing base", async () => {
+    const polls: Array<() => void> = [];
+    vi.spyOn(globalThis, "setInterval").mockImplementation((callback) => {
+      polls.push(callback as () => void);
+      return 1 as unknown as ReturnType<typeof setInterval>;
+    });
+    vi.spyOn(globalThis, "clearInterval").mockImplementation(() => {});
+    const server = { version: 1, ingestion: "pending", content: "before" };
+    const record = () => ({
+      id: "file-undo", name: "notes.md", mime: "text/markdown", size: server.content.length,
+      version: server.version, updatedAt: 1, folderId: null, ingestion: { state: server.ingestion },
+    });
+    const api = vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [record()] });
+      if (url.pathname === "/api/files/file-undo/download") return new Response(server.content, { status: 200 });
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open notes.md" }));
+    await screen.findByText("before");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const editor = screen.getByLabelText("File contents") as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "local edit" } });
+    fireEvent.change(editor, { target: { value: "before" } });
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+    server.version = 2;
+    server.ingestion = "done";
+    server.content = "changed elsewhere";
+    await act(async () => { for (const cb of polls) cb(); });
+    await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
+    await waitFor(() => expect((screen.getByLabelText("File contents") as HTMLTextAreaElement).value).toBe("changed elsewhere"));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
   });
 
   it("links to memory sources only when navigation is wired, without saving anything", async () => {

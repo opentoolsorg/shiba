@@ -8,7 +8,7 @@ import { enqueueIngestion } from "../knowledge/knowledge-ingestion.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
 import { GENERATED_DOCUMENT_PREFIX } from "../tools/document-gen.js";
 import {
-  archiveFile, createFolder, FilesStoreError, getFile, listFiles, listFolders, retryFileIngestion, updateFileDetails,
+  archiveFile, createFolder, FilesStoreError, getFile, listFiles, listFolders, retryFileIngestion, updateFileDetails, updateTextFileContent,
 } from "./files-store.js";
 import {
   completeMultipartUpload, createMultipartUploadSession, uploadPart,
@@ -158,7 +158,7 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
       const jobId = await enqueueIngestion(env, {
         sourceKind: "file", sourceId: updated.id, workspaceId: updated.workspaceId, scope: updated.scope,
         sha256: updated.sha256, version: updated.version, r2Key: storage.r2_key, mime: storage.mime,
-      });
+      }, { restartExisting: true });
       return json({ file: updated, jobId });
     } catch (error) {
       if (error instanceof FilesStoreError || error instanceof KnowledgeAccessError) {
@@ -216,7 +216,12 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
   if (!suffix && request.method === "PATCH") {
     const blocked = requireSameOriginBrowserMutation(request);
     if (blocked) return blocked;
-    const body = await request.json().catch(() => null) as { name?: string; folderId?: string | null } | null;
+    const body = await request.json().catch(() => null) as {
+      name?: string;
+      folderId?: string | null;
+      content?: string;
+      expectedVersion?: number;
+    } | null;
     try {
       await assertKnowledgeWrite(env, userId, {
         workspaceId: file.workspaceId,
@@ -225,6 +230,27 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
         resourceId: file.id,
         resourceKind: "file",
       });
+      if (body && Object.hasOwn(body, "content")) {
+        if (typeof body.content !== "string") return json({ error: "File content must be text." }, 400);
+        if (Object.hasOwn(body, "name") || Object.hasOwn(body, "folderId")) {
+          return json({ error: "Content edits cannot be combined with file metadata changes." }, 400);
+        }
+        const edited = await updateTextFileContent(env, fileId, {
+          content: body.content,
+          expectedVersion: Number(body.expectedVersion),
+        });
+        const jobId = await enqueueIngestion(env, {
+          sourceKind: "file",
+          sourceId: edited.file.id,
+          workspaceId: edited.file.workspaceId,
+          scope: edited.file.scope,
+          sha256: edited.file.sha256,
+          version: edited.file.version,
+          r2Key: edited.r2Key,
+          mime: edited.file.mime,
+        });
+        return json({ file: edited.file, jobId });
+      }
       const updated = await updateFileDetails(env, fileId, {
         ...(body && Object.hasOwn(body, "name") ? { name: body.name } : {}),
         ...(body && Object.hasOwn(body, "folderId") ? { folderId: body.folderId ?? null } : {}),
