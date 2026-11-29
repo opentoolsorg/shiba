@@ -1467,7 +1467,10 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
           orgId: this.employeeToolOrgId(),
           budgetKey: this.chatBudgetKey(),
           userId: initiatorUserIdFromOrchestratorName(this.name),
-          ...(isDashboardAgentName(this.name) ? { canUseBrowserLogins: () => this.canUseBrowserLogins() } : {}),
+          ...(isDashboardAgentName(this.name) ? {
+            canUseBrowserLogins: () => this.canUseBrowserLogins(),
+            canUseChromeBrowser: () => this.canUseBrowserLogins(),
+          } : {}),
         }),
       };
     }
@@ -1643,7 +1646,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
       const create = chatCreateTool(this.messages);
       const enabled = chatOptInTools(this.messages);
       const names = enabled.flatMap((name) => name === "browser"
-        ? ["browser_open", "browser_read", "browser_click", "browser_type", "browser_screenshot", "browser_sign_in", "browser_close"]
+        ? ["browser_open", "browser_read", "browser_click", "browser_type", "browser_screenshot", "browser_sign_in", "browser_close", "chrome_browser"]
         : [name]);
       if (this.selectedChatComputer()) names.push("screen_click", "screen_type", "screen_key", "screen_scroll", "screen_shot");
       return { activeTools: [...names, ...(create ? [create] : [])].filter((name) => name in ctx.tools), instructions: system };

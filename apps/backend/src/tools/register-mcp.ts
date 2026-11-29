@@ -172,6 +172,15 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     },
   );
 
+  registry.registerTool("chrome_browser", "api:write", async () => ({
+    ...jsonResult({ ok: false, status: "direct_human_required", error: "chrome_browser is available only inside a signed-in human's direct dashboard Chat request. API keys, automations, Slack, and agent-to-agent requests cannot use it." }),
+    isError: true,
+  }), {
+    description: "Use the signed-in person's Chrome through the side-panel extension. Direct dashboard Chat only.",
+    inputSchema: { action: z.string() },
+    annotations: { readOnlyHint: false },
+  });
+
   registry.registerTool("browser_sign_in", "api:write", async () => ({
     ...jsonResult({ status: "approval_required", error: "Use browser_sign_in in dashboard Chat so a person can approve this specific use. MCP cannot supply that approval." }),
     isError: true,

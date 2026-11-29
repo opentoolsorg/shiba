@@ -1,0 +1,8 @@
+{
+  "name": "shiba-chrome-sidepanel-browser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MV3 Chrome side-panel bridge for direct human Shiba browser requests.",
+  "type": "module",
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

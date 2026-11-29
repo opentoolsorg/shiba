@@ -1,0 +1,229 @@
+import { GROUP_TITLE, PROTOCOL_VERSION, approvalKey, exactHost, parsePageUrl, senderUrlAllowed, validCommand } from "./policy.js";
+
+const state = { dashboardOrigin: null, hostApprovals: {}, groupId: null, tabIds: new Set(), stoppedAt: 0, processing: false };
+const DASHBOARD_ORIGIN = "dashboardOrigin";
+const HOST_APPROVALS = "hostApprovals";
+
+chrome.runtime.onInstalled.addListener(() => chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined));
+chrome.action?.onClicked.addListener((tab) => chrome.sidePanel?.open({ windowId: tab.windowId }).catch(() => undefined));
+
+async function load() {
+  const stored = await chrome.storage.local.get([DASHBOARD_ORIGIN, HOST_APPROVALS]);
+  state.dashboardOrigin = stored[DASHBOARD_ORIGIN] ?? null;
+  state.hostApprovals = stored[HOST_APPROVALS] ?? {};
+  if (!state.dashboardOrigin) await closeOwnedTabs();
+}
+async function saveDashboardOrigin() { await chrome.storage.local.set({ [DASHBOARD_ORIGIN]: state.dashboardOrigin }); }
+async function saveHostApprovals() { await chrome.storage.local.set({ [HOST_APPROVALS]: state.hostApprovals }); }
+await load();
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes[DASHBOARD_ORIGIN]) {
+    const next = changes[DASHBOARD_ORIGIN].newValue ?? null;
+    if (next !== state.dashboardOrigin) { state.dashboardOrigin = next; void closeOwnedTabs(); }
+  }
+  if (changes[HOST_APPROVALS]) state.hostApprovals = changes[HOST_APPROVALS].newValue ?? {};
+});
+
+function sendStatus(status) { chrome.runtime.sendMessage({ type: "shiba.status", ...status }).catch(() => undefined); }
+function commandError(command, error) {
+  return { version: PROTOCOL_VERSION, commandId: command.id, result: { ok: false, action: command.input.action, error } };
+}
+async function postDashboard(path, body) {
+  if (!state.dashboardOrigin) throw new Error("Connect the extension from Shiba first.");
+  const response = await fetch(new URL(path, state.dashboardOrigin), {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let error = `Bridge failed (${response.status}).`;
+    try { error = (await response.json()).error ?? error; } catch {}
+    throw new Error(error);
+  }
+}
+async function report(command, result) {
+  try { await postDashboard("/api/chrome-browser/result", { version: PROTOCOL_VERSION, commandId: command.id, result }); }
+  catch (error) { sendStatus({ state: "error", detail: error.message }); }
+}
+
+async function tab(id) {
+  try { return await chrome.tabs.get(id); } catch { return null; }
+}
+async function ownTab(id) {
+  if (!state.tabIds.has(id)) return null;
+  return tab(id);
+}
+async function closeOwnedTabs() {
+  const ids = [...state.tabIds];
+  state.tabIds.clear();
+  if (ids.length) await chrome.tabs.remove(ids).catch(() => undefined);
+  state.groupId = null;
+}
+async function group() {
+  if (state.groupId !== null) {
+    try { return await chrome.tabGroups.get(state.groupId); } catch { state.groupId = null; }
+  }
+  return null;
+}
+async function openTab(url) {
+  const created = await chrome.tabs.create({ url, active: true });
+  state.tabIds.add(created.id);
+  const existing = await group();
+  state.groupId = existing ? await chrome.tabs.group({ groupId: existing.id, tabIds: [created.id] }) : await chrome.tabs.group({ tabIds: [created.id] });
+  await chrome.tabGroups.update(state.groupId, { title: GROUP_TITLE, color: "blue", collapsed: false });
+  return created;
+}
+function hostApproved(url) {
+  const host = exactHost(url);
+  const approval = state.hostApprovals[approvalKey(state.dashboardOrigin, host)];
+  if (approval === true) return true;
+  delete state.hostApprovals[approvalKey(state.dashboardOrigin, host)];
+  void saveHostApprovals();
+  return false;
+}
+async function waitApproval(url) {
+  const host = exactHost(url);
+  if (!hostApproved(url)) {
+    await chrome.tabs.create({ url: chrome.runtime.getURL(`approval.html?host=${encodeURIComponent(host)}`) });
+    return { approval: "required" };
+  }
+  return {};
+}
+async function executeInTab(tabId, input) {
+  const [result] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: async (action, selector, text) => {
+      const sensitive = (element) => {
+        if (!(element instanceof HTMLElement)) return false;
+        const type = element.getAttribute("type")?.toLowerCase() ?? "";
+        const autocomplete = element.getAttribute("autocomplete")?.toLowerCase() ?? "";
+        const name = `${element.getAttribute("name") ?? ""} ${element.id ?? ""} ${element.getAttribute("aria-label") ?? ""}`.toLowerCase();
+        return type === "password" || autocomplete.startsWith("cc-") || autocomplete === "one-time-code" || autocomplete.includes("password") ||
+          /password|otp|one-time-code|cc-number|cc-csc|card-number|cvv|cvc/.test(name);
+      };
+      if (action === "read") {
+        const body = document.body?.innerText ?? "";
+        return { ok: true, action, title: document.title, url: location.href, text: body.slice(0, 8000), truncated: body.length > 8000 };
+      }
+      const element = document.querySelector(selector);
+      if (!(element instanceof HTMLElement)) return { ok: false, action, url: location.href, error: "Element not found." };
+      if (sensitive(element)) return { ok: false, action, url: location.href, error: "Password, one-time-code, and payment card fields are never automated." };
+      element.scrollIntoView({ block: "center", inline: "center" });
+      const disabled = element.matches(":disabled,[aria-disabled='true']");
+      if (disabled) return { ok: false, action, url: location.href, error: "Element is disabled." };
+      if (action === "click") { element.click(); return { ok: true, action, url: location.href }; }
+      if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element.isContentEditable)) return { ok: false, action, url: location.href, error: "Element cannot receive text." };
+      element.focus();
+      if (element.isContentEditable) element.textContent = text;
+      else {
+        element.value = text;
+        element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+      }
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+      return { ok: true, action, url: location.href };
+    },
+    args: [input.action, input.selector ?? "", input.text ?? ""],
+  });
+  return result?.result ?? { ok: false, action: input.action, error: "Chrome could not act in the tab." };
+}
+
+async function execute(command) {
+  const input = command.input;
+  try {
+    if (input.action === "stop") {
+      await closeOwnedTabs();
+      state.stoppedAt = Date.now();
+      return { ok: true, action: "stop", stopped: true };
+    }
+    const url = input.action === "open" ? parsePageUrl(input.url) : null;
+    if (input.action === "open" && !url) return { ok: false, action: input.action, error: "Unsupported page URL." };
+    if (url) {
+      const approval = await waitApproval(url);
+      if (approval.approval) return { ok: false, action: input.action, approval: "required", error: `Exact host approval is required for ${exactHost(url)}.` };
+      const created = await openTab(url.href);
+      return { ok: true, action: input.action, url: url.href, tabId: created.id, title: created.title ?? "" };
+    }
+    let target = null;
+    for (const id of state.tabIds) {
+      const candidate = await ownTab(id);
+      if (candidate && candidate.active) { target = candidate; break; }
+      if (!target && candidate) target = candidate;
+    }
+    if (!target) return { ok: false, action: input.action, error: "The agent owns no browser tab. Open a URL first." };
+    const current = parsePageUrl(target.url ?? "");
+    if (!current) return { ok: false, action: input.action, error: "The active owned tab is not on a supported HTTP or HTTPS page." };
+    if (!hostApproved(current)) return { ok: false, action: input.action, approval: "required", error: `Exact host approval is required for ${exactHost(current)}.` };
+    return await executeInTab(target.id, input);
+  } catch (error) {
+    return { ok: false, action: input.action, error: error instanceof Error ? error.message : "Chrome browser action failed." };
+  }
+}
+
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  void (async () => {
+    if (!senderUrlAllowed(sender.url, state.dashboardOrigin) || typeof message !== "object" || message === null || message.version !== PROTOCOL_VERSION) {
+      sendResponse({ ok: false, error: "Sender is not an allowed Shiba dashboard page." });
+      return;
+    }
+    if (message.type === "shiba.connect") {
+      state.stoppedAt = 0;
+      sendResponse({ ok: true, connected: true });
+      return;
+    }
+    if (message.type === "shiba.command") {
+      if (state.stoppedAt && message.command?.input?.action !== "stop") {
+        sendResponse({ ok: false, error: "Session is stopped." });
+        return;
+      }
+      const command = validCommand(message.command);
+      if (!command) {
+        sendResponse({ ok: false, error: "Malformed or forbidden command." });
+        return;
+      }
+      sendResponse({ ok: true, accepted: true });
+      const result = await execute(command);
+      await report(command, result);
+      return;
+    }
+    sendResponse({ ok: false, error: "Unknown extension message." });
+  })().catch((error) => sendResponse({ ok: false, error: error instanceof Error ? error.message : "Extension failure." }));
+  return true;
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || typeof message !== "object" || message === null) return false;
+  void (async () => {
+    if (message.type === "shiba.host.approve") {
+      if (!state.dashboardOrigin || !sender.url?.startsWith(chrome.runtime.getURL("approval.html"))) throw new Error("Invalid approval sender.");
+      state.hostApprovals[approvalKey(state.dashboardOrigin, message.host)] = true;
+      await saveHostApprovals();
+      sendResponse({ ok: true });
+      return;
+    }
+    if (message.type === "shiba.host.revoke") {
+      delete state.hostApprovals[approvalKey(state.dashboardOrigin, message.host)];
+      await saveHostApprovals();
+      sendResponse({ ok: true });
+      return;
+    }
+    if (message.type === "shiba.stop") {
+      state.stoppedAt = Date.now();
+      await closeOwnedTabs();
+      if (state.dashboardOrigin) await postDashboard("/api/chrome-browser/stop", { stoppedAt: state.stoppedAt }).catch(() => undefined);
+      sendResponse({ ok: true });
+      return;
+    }
+    if (message.type === "shiba.panel.configure") {
+      state.dashboardOrigin = message.origin;
+      await saveDashboardOrigin();
+      sendResponse({ ok: true });
+      return;
+    }
+    if (message.type === "shiba.panel.state") {
+      sendResponse({ ok: true, origin: state.dashboardOrigin, hostApprovals: Object.keys(state.hostApprovals), stoppedAt: state.stoppedAt });
+      return;
+    }
+    sendResponse({ ok: false, error: "Unknown panel message." });
+  })().catch((error) => sendResponse({ ok: false, error: error.message ?? "Extension failure." }));
+  return true;
+});
