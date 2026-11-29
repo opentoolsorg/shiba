@@ -758,7 +758,7 @@ export function ProvidersBoard({
   scope?: Scope;
   embedded?: boolean;
 }): JSX.Element {
-  const ready =
+  const configured =
     snapshot?.providers.filter((provider) => provider.connection.phase === "connected").length ?? 0;
   const total = snapshot?.providers.length ?? 0;
   const defaultLabel = snapshot?.defaultProviderId
@@ -808,7 +808,7 @@ export function ProvidersBoard({
             </span>
           ) : null}
           <span className="border border-[#e4e4e7] bg-[#fafafa] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717a] dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
-            {snapshot ? `${ready} of ${total} connected` : "—"}
+            {snapshot ? `${configured} of ${total} configured` : "—"}
           </span>
         </div>
       </header> : null}
@@ -843,18 +843,24 @@ export function ProvidersBoard({
                 onDisconnect={onDisconnect}
                 onDefault={onDefault}
               />
-              {!embedded ? (
+              {embedded ? (
+                <p className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
+                  Configured means setup is recorded, not that it has been checked or approved for work.
+                  Use <span className="font-medium text-[var(--fg)]">Check saved configuration</span> before making a provider your default.
+                  Every task still requires approval before a sandbox starts.
+                </p>
+              ) : (
                 <section aria-label="Connection stages" className="text-xs text-[var(--muted-foreground-2)]">
                   <h4 className="font-semibold text-[var(--fg)]">Connection stages</h4>
                   <ol className="mt-1 list-decimal space-y-0.5 pl-4">
                     <li>Start sign-in or enter the supported credential.</li>
                     <li>For browser sign-in, finish on the provider’s page; the connection stays waiting until then.</li>
-                    <li>Shiba stores the connection. A connected badge means it is stored, not that it works.</li>
+                    <li>Shiba stores the connection. A configured badge means setup is recorded, not that it works.</li>
                     <li>Test the connection before choosing it as your default.</li>
                   </ol>
                   <p className="mt-1">Disconnecting removes the stored sign-in or credential for that provider. It does not delete your agents.</p>
                 </section>
-              ) : null}
+              )}
             </section>
           )}
 

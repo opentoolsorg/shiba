@@ -110,6 +110,8 @@ describe("ProvidersView sign-in", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => url === "/api/providers" ? { org: "self-hosted", defaultProviderId: "codex", providers: [provider] } : { connections: [], connectionOrder: [], policy: { version: 1, models: {}, updatedAt: 0 }, purposes: [] } })));
     render(<ProvidersView />);
     expect(await screen.findByText("Default")).toBeTruthy();
+    expect(screen.getByText("1 of 1 configured")).toBeTruthy();
+    expect(screen.queryByText(/connected$/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Set as my default" })).toBeNull();
   });
 
@@ -124,7 +126,7 @@ describe("ProvidersView sign-in", () => {
     expect(screen.getByTestId("provider-status-codex").textContent).not.toContain("failed");
   });
 
-  it("opens the vendor page and finishes at Connected", async () => {
+  it("opens the vendor page and finishes at Configured · unchecked", async () => {
     const open = vi.fn(() => ({ closed: false }) as Window);
     vi.stubGlobal("open", open);
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -152,7 +154,7 @@ describe("ProvidersView sign-in", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Finish sign-in" }));
     await waitFor(() => {
-      expect(screen.getByTestId("provider-status-codex").textContent).toContain("Connected");
+      expect(screen.getByTestId("provider-status-codex").textContent).toContain("Configured · unchecked");
     });
     expect(screen.getByTestId("provider-signin-message-codex").textContent).toMatch(/connected/i);
   });
@@ -273,7 +275,7 @@ describe("ProvidersView sign-in", () => {
     const onOpenSettings = vi.fn();
     const { unmount } = render(<ProvidersView />);
     const stages = await screen.findByRole("region", { name: "Connection stages" });
-    expect(stages.textContent).toContain("A connected badge means it is stored, not that it works.");
+    expect(stages.textContent).toContain("A configured badge means setup is recorded, not that it works.");
     expect(stages.textContent).toContain("It does not delete your agents.");
     expect(screen.queryByRole("button", { name: "Model routing" })).toBeNull();
     unmount();
@@ -281,6 +283,8 @@ describe("ProvidersView sign-in", () => {
     const embedded = render(<ProvidersView embedded onOpenSettings={onOpenSettings} />);
     await screen.findByText("Coding connections");
     expect(screen.queryByRole("region", { name: "Connection stages" })).toBeNull();
+    expect(screen.getByText(/Configured means setup is recorded/)).toBeTruthy();
+    expect(screen.getByText(/requires approval before a sandbox starts/)).toBeTruthy();
     embedded.unmount();
 
     render(<ProvidersView onOpenSettings={onOpenSettings} />);
