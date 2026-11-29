@@ -115,6 +115,17 @@ describe("canonical workspace room links", () => {
 
     expect(window.location.search).toBe("");
   });
+  it("clears an inaccessible room link when the personal selection is unchanged", () => {
+    openLink();
+    const value = { ...directory(), workspaces: [] };
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+    expect(result.current.ready).toBe(false);
+
+    act(() => result.current.clearForWorkspaceSelection(""));
+
+    expect(window.location.search).toBe("");
+    expect(result.current.ready).toBe(true);
+  });
   it("clears a bare personal project selector when navigation changes workspace", () => {
     window.history.replaceState(null, "", "/projects/?project=personal-project");
     const value = directory();
