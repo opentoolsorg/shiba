@@ -427,6 +427,31 @@ describe("Memory DO routes", () => {
     expect(row).toEqual({ fact: "expires while editing", ttl: null });
   });
 
+  it("rolls back failed edit text while preserving a concurrent durability change", async () => {
+    const h = makeHarness();
+    const expires = Date.now() + 60_000;
+    const { body } = await bank(h.stub("intern"), "before durability edit", "run", {
+      ttl: expires,
+    });
+    const id = body.fact?.id ?? "";
+    const obj = h.objects.get("intern");
+    if (!obj) throw new Error("intern object missing");
+    const env = (obj as unknown as { env: Env }).env;
+    env.MEMORY_VECTORS.upsert = async () => {
+      h.dbs.get("intern")?.prepare(`UPDATE facts SET ttl = NULL WHERE id = ?`).run(id);
+      throw new Error("vector unavailable");
+    };
+    const status = await send(h.stub("intern"), "PATCH", `/facts/${id}`, {
+      fact: "failed correction",
+    }).then((res) => res.status, () => 500);
+    expect(status).toBe(500);
+    const row = h.dbs
+      .get("intern")
+      ?.prepare(`SELECT fact, ttl FROM facts WHERE id = ?`)
+      .get(id) as { fact: string; ttl: number | null };
+    expect(row).toEqual({ fact: "before durability edit", ttl: null });
+  });
+
   it("does not roll a failed edit back over a newer concurrent edit", async () => {
     const h = makeHarness();
     const { body } = await bank(h.stub("intern"), "before first edit");

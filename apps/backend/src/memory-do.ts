@@ -1005,7 +1005,7 @@ export class Memory {
       await this.upsertVector(id, this.agent, vector, factMetadata(this.agent, updated));
     } catch (error) {
       try {
-        this.store.updateFact(
+        this.store.rollbackFactUpdate(
           id,
           {
             fact: existing.fact,

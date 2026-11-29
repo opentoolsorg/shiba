@@ -365,6 +365,36 @@ export class MemoryStore {
     return rows.length > 0;
   }
 
+  /**
+   * Roll back edit-owned text/source after an index failure without undoing a
+   * concurrent durability change or overwriting a newer text edit.
+   */
+  rollbackFactUpdate(
+    id: string,
+    input: { fact: string; source: string; ttl: number | null; embedding_id?: string | null },
+    expected: { fact: string; source: string; ttl: number | null },
+  ): FactRecord | null {
+    this.purgeExpiredFacts();
+    const rows = this.exec(
+      `UPDATE facts
+       SET fact = ?, source = ?,
+           ttl = CASE WHEN ttl IS ? THEN ? ELSE ttl END,
+           embedding_id = ?
+       WHERE id = ? AND fact = ? AND source = ?
+       RETURNING *`,
+      input.fact,
+      input.source,
+      expected.ttl,
+      input.ttl,
+      input.embedding_id ?? id,
+      id,
+      expected.fact,
+      expected.source,
+    );
+    const row = rows[0];
+    return row ? rowToFact(row) : null;
+  }
+
   /** Delete only when a concurrent edit has not changed the swept snapshot. */
   forgetFactIfUnchanged(
     id: string,
