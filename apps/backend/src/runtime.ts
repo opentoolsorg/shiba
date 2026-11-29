@@ -853,8 +853,12 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
               activeOnly: true, requiredJournalJobId: settlementJournalJobId,
               maxOutputChars: Math.ceil(RUN_COMPUTER_MAX_MP4_BYTES / 3) * 4 + 128,
             });
-            if (!opts.signal?.aborted && recording.exitCode === 0 && recording.stdout.startsWith("AAAA")) {
-              await opts.exportComputerRecording(recording.stdout.trim());
+            if (!opts.signal?.aborted && recording.exitCode === 0) {
+              const file = await ops.readFile("/tmp/shiba-run-computer/recording.mp4", {
+                maxBytes: RUN_COMPUTER_MAX_MP4_BYTES,
+                signal: opts.signal,
+              });
+              if (file.kind === "base64") await opts.exportComputerRecording(file.content);
             }
           } catch {
             // Recording is proof-of-work evidence, never a reason to fail an otherwise verified run.

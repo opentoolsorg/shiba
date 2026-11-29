@@ -44,7 +44,9 @@ function fixture(desktopExit = 0, harnessExit = 0, evidenceExit = 0) {
     gitCheckout: vi.fn(async () => { events.push("checkout"); }),
     pinEgress: vi.fn(async () => { events.push("pin"); }),
     writeFile: vi.fn(async () => {}),
-    readFile: vi.fn<SandboxOps["readFile"]>(async () => ({ kind: "utf8", content: "" })),
+    readFile: vi.fn<SandboxOps["readFile"]>(async (path) => path === "/tmp/shiba-run-computer/recording.mp4"
+      ? { kind: "base64", content: "AAAAFGZ0eXBpc29t" }
+      : { kind: "utf8", content: "" }),
   } satisfies SandboxOps;
   return { events, ops };
 }
