@@ -30,24 +30,30 @@
  */
 import type { Env } from "./env.js";
 import {
+  type FactRecord,
   MAX_LIST_LIMIT,
   MemoryStore,
   randomHex,
-  type FactRecord,
   type SqlExec,
   type SqlRow,
 } from "./memory-store.js";
-import { InputError } from "./security.js";
-import { contextImportUpload, MAX_MEMORY_UPLOAD_BYTES, memoryContentHash, readMemoryUpload, validateMemoryText } from "./owner-memory-ingestion.js";
+import { log } from "./obs/log.js";
 import {
-  OwnerMemoryStore,
+  contextImportUpload,
+  MAX_MEMORY_UPLOAD_BYTES,
+  memoryContentHash,
+  readMemoryUpload,
+  validateMemoryText,
+} from "./owner-memory-ingestion.js";
+import {
   OwnerMemoryConflictError,
   type OwnerMemoryProjectInput,
   type OwnerMemoryProjectPatch,
   type OwnerMemorySourceInput,
   type OwnerMemorySourcePatch,
+  OwnerMemoryStore,
 } from "./owner-memory-store.js";
-import { log } from "./obs/log.js";
+import { InputError } from "./security.js";
 
 /** Reserved DO name for the shared registry + sessions instance. */
 export const MEMORY_REGISTRY_NAME = "global";
@@ -222,7 +228,9 @@ export async function ownerMemoryStub(env: Env, owner: string): Promise<DurableO
   const canonical = owner.trim().toLocaleLowerCase();
   if (canonical === "") throw new InputError("Memory owner identity is required.");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
-  const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const hash = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
   return env.Memory.get(env.Memory.idFromName(`owner-memory:${hash}`));
 }
 
@@ -251,6 +259,11 @@ function requiredString(value: unknown, field: string): string {
     throw new InputError(`${field} must be a non-empty string.`);
   }
   return value;
+}
+
+/** Registry and vector keys normalize at the boundary before ownership checks. */
+function requiredId(value: unknown, field: string): string {
+  return requiredString(value, field).trim();
 }
 
 /**
@@ -305,9 +318,7 @@ function topKParam(raw: string | null): number | undefined {
   // Anything above the index's topK ceiling errors inside Vectorize (a 500)
   // and would fan out one fact fetch per match — reject it up front.
   if (value !== undefined && value > MAX_RECALL_TOP_K) {
-    throw new InputError(
-      `limit must be a positive integer no greater than ${MAX_RECALL_TOP_K}.`,
-    );
+    throw new InputError(`limit must be a positive integer no greater than ${MAX_RECALL_TOP_K}.`);
   }
   return value;
 }
@@ -368,7 +379,12 @@ export class Memory {
     const exec: SqlExec = (sql, ...params) =>
       ctx.storage.sql.exec(sql, ...params).toArray() as unknown as SqlRow[];
     this.store = new MemoryStore(exec);
-    this.ownerStore = new OwnerMemoryStore(exec, typeof ctx.storage.transactionSync === "function" ? (fn) => ctx.storage.transactionSync(fn) : undefined);
+    this.ownerStore = new OwnerMemoryStore(
+      exec,
+      typeof ctx.storage.transactionSync === "function"
+        ? (fn) => ctx.storage.transactionSync(fn)
+        : undefined,
+    );
     ctx.blockConcurrencyWhile(async () => {
       this.store.init();
       // Append-only CREATE IF NOT EXISTS migration preserves legacy facts and
@@ -521,10 +537,9 @@ export class Memory {
 
   private async dropRegistryEntryStrict(factId: string): Promise<void> {
     const res = await memoryRegistryStub(this.env).fetch(
-      new Request(
-        `https://internal${ROUTE_PREFIX}/registry/${encodeURIComponent(factId)}`,
-        { method: "DELETE" },
-      ),
+      new Request(`https://internal${ROUTE_PREFIX}/registry/${encodeURIComponent(factId)}`, {
+        method: "DELETE",
+      }),
     );
     if (!res.ok) {
       throw new Error(`Memory registry unregister failed (${res.status}).`);
@@ -626,13 +641,27 @@ export class Memory {
       const survivor = outlivesTtl(fact.ttl, dupe.fact.ttl) ? { fact, vector } : dupe;
       const merged = survivor.fact.id === fact.id ? dupe.fact : fact;
       kept[dupeIndex] = survivor;
-      if (this.store.forgetFact(merged.id)) {
+      if (
+        this.store.forgetFactIfUnchanged(merged.id, {
+          fact: merged.fact,
+          source: merged.source,
+          ttl: merged.ttl,
+        })
+      ) {
         await this.deleteVector(merged.id);
         await this.dropRegistryEntry(merged.id);
       }
-      if (survivor.fact.id === fact.id) {
+      const liveSurvivor = this.store.getFact(survivor.fact.id);
+      if (
+        survivor.fact.id === fact.id &&
+        liveSurvivor !== null &&
+        liveSurvivor.fact === survivor.fact.fact &&
+        liveSurvivor.source === survivor.fact.source &&
+        liveSurvivor.ttl === survivor.fact.ttl
+      ) {
         // The survivor's stored metadata predates the merge — rewrite it so
-        // stored-metadata recall keeps answering the hit.
+        // stored-metadata recall keeps answering the hit. A concurrent edit
+        // owns its own vector refresh, so a changed row is not overwritten.
         await this.upsertVector(
           survivor.fact.id,
           this.agent,
@@ -655,9 +684,7 @@ export class Memory {
    */
   private async bank(request: Request): Promise<Response> {
     if (this.isRegistry) {
-      return badRequest(
-        `bank targets a per-agent instance, not ${MEMORY_REGISTRY_NAME}.`,
-      );
+      return badRequest(`bank targets a per-agent instance, not ${MEMORY_REGISTRY_NAME}.`);
     }
     const body = await this.jsonBody(request);
     const factText = boundedString(body.fact, "fact", MAX_FACT_CHARS);
@@ -679,7 +706,7 @@ export class Memory {
     // `/facts/search`, and a "/" splits into extra route segments.
     let factId: string;
     if (body.id !== undefined) {
-      const id = requiredString(body.id, "id");
+      const id = requiredId(body.id, "id");
       if (id === "search") {
         throw new InputError(`id "${id}" collides with the /facts/:id route.`);
       }
@@ -724,8 +751,7 @@ export class Memory {
             try {
               const prior = await this.env.MEMORY_VECTORS.getByIds([existing.id]);
               // VectorFloatArray isn't a plain number[] — copy it into one.
-              const values =
-                prior[0]?.values !== undefined ? Array.from(prior[0].values) : vector;
+              const values = prior[0]?.values !== undefined ? Array.from(prior[0].values) : vector;
               await this.upsertVector(
                 existing.id,
                 this.agent,
@@ -863,7 +889,9 @@ export class Memory {
           live = await this.fetchFact(agent, factId);
         } catch (error) {
           log.warn("memory_recall_fetch_failed", {
-            factId, agent, error: error instanceof Error ? error.message : String(error),
+            factId,
+            agent,
+            error: error instanceof Error ? error.message : String(error),
           });
           continue;
         }
@@ -881,14 +909,9 @@ export class Memory {
           await this.deleteVector(factId);
           continue;
         }
-        hits.push({
-          id: factId,
-          fact: meta.fact,
-          source: meta.source,
-          agent,
-          created_at: meta.created_at,
-          score: match.score,
-        });
+        // Metadata can carry a byte-truncated preview for large facts; the
+        // live row already fetched above is authoritative for edit payloads.
+        hits.push({ ...factJson(live, agent), score: match.score });
         continue;
       }
       // Pre-metadata vector — one sequential stub fetch per hit, bounded
@@ -936,6 +959,73 @@ export class Memory {
     return body.fact ?? null;
   }
 
+  /**
+   * `PATCH /facts/:id` — edit one owner-scoped fact and refresh its vector
+   * metadata. Identity, owning partition, and creation time are immutable.
+   */
+  private async updateFact(request: Request, id: string): Promise<Response> {
+    if (this.isRegistry) {
+      return badRequest(`fact edits target a per-agent instance, not ${MEMORY_REGISTRY_NAME}.`);
+    }
+    const body = await this.jsonBody(request);
+    await this.collectPurged(this.store.purgeExpiredFacts());
+    const existing = this.store.getFact(id);
+    if (existing === null) return notFound("Fact not found.");
+
+    const factText =
+      body.fact === undefined ? existing.fact : boundedString(body.fact, "fact", MAX_FACT_CHARS);
+    const source =
+      body.source === undefined
+        ? existing.source
+        : boundedString(body.source, "source", MAX_ID_CHARS);
+    let ttl = existing.ttl;
+    if (body.ttl !== undefined) ttl = optNumber(body.ttl, "ttl") ?? null;
+    if (body.ttl_ms !== undefined) {
+      const ttlMs = optNumber(body.ttl_ms, "ttl_ms");
+      if (ttlMs === undefined || ttlMs <= 0) throw new InputError("ttl_ms must be positive.");
+      ttl = Date.now() + ttlMs;
+    }
+
+    const vector = await this.embed(factText);
+    const updated = this.store.updateFact(
+      id,
+      {
+        fact: factText,
+        source,
+        ttl,
+        embedding_id: existing.embedding_id ?? id,
+      },
+      { fact: existing.fact, source: existing.source, ttl: existing.ttl },
+    );
+    if (updated === null) {
+      if (this.store.getFact(id) === null) return notFound("Fact not found.");
+      throw new ConflictError(`Fact "${id}" changed while the edit was embedding; retry the edit.`);
+    }
+    try {
+      await this.upsertVector(id, this.agent, vector, factMetadata(this.agent, updated));
+    } catch (error) {
+      try {
+        this.store.rollbackFactUpdate(
+          id,
+          {
+            fact: existing.fact,
+            source: existing.source,
+            ttl: existing.ttl,
+            embedding_id: existing.embedding_id,
+          },
+          { fact: updated.fact, source: updated.source, ttl: updated.ttl },
+        );
+      } catch (rollbackError) {
+        log.error("memory_fact_update_rollback_failed", {
+          id,
+          error: rollbackError instanceof Error ? rollbackError.message : String(rollbackError),
+        });
+      }
+      throw error;
+    }
+    return json({ fact: factJson(updated, this.agent) });
+  }
+
   private async facts(request: Request, url: URL, seg: string[]): Promise<Response> {
     if (seg.length === 1) {
       if (request.method === "GET") {
@@ -973,6 +1063,9 @@ export class Memory {
           return notFound("Fact not found.");
         }
         return json({ fact: factJson(fact, agent) });
+      }
+      if (request.method === "PATCH") {
+        return await this.updateFact(request, id);
       }
       if (request.method === "DELETE") {
         return await this.forget(id);
@@ -1036,13 +1129,19 @@ export class Memory {
       try {
         const fact = this.store.getFact(id);
         if (fact !== null) {
-          await this.upsertVector(id, this.agent, await this.embed(fact.fact), factMetadata(this.agent, fact));
+          await this.upsertVector(
+            id,
+            this.agent,
+            await this.embed(fact.fact),
+            factMetadata(this.agent, fact),
+          );
           await this.registerFact(id, this.agent);
         }
         this.store.clearIndexRepair(id);
       } catch (error) {
         log.warn("memory_index_repair_failed", {
-          id, error: error instanceof Error ? error.message : String(error),
+          id,
+          error: error instanceof Error ? error.message : String(error),
         });
       }
     }
@@ -1083,7 +1182,9 @@ export class Memory {
       return notFound("Fact not found.");
     }
     const res = await memoryStub(this.env, agent).fetch(
-      new Request(`https://internal${ROUTE_PREFIX}/facts/${encodeURIComponent(id)}`, { method: "DELETE" }),
+      new Request(`https://internal${ROUTE_PREFIX}/facts/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }),
     );
     if (res.ok || res.status === 404) {
       // A 404 means the row vanished out from under the index — either way
@@ -1104,9 +1205,7 @@ export class Memory {
   /** Sessions live only on the registry — writes elsewhere land nowhere. */
   private async sessions(request: Request, url: URL, seg: string[]): Promise<Response> {
     if (!this.isRegistry) {
-      return badRequest(
-        `Sessions are served by the ${MEMORY_REGISTRY_NAME} instance.`,
-      );
+      return badRequest(`Sessions are served by the ${MEMORY_REGISTRY_NAME} instance.`);
     }
     if (seg.length === 2) {
       // Single-row read — a writer verifying a 409 tells its own replayed
@@ -1168,9 +1267,7 @@ export class Memory {
    */
   private async registry(request: Request, seg: string[]): Promise<Response> {
     if (!this.isRegistry) {
-      return badRequest(
-        `The fact registry is served by the ${MEMORY_REGISTRY_NAME} instance.`,
-      );
+      return badRequest(`The fact registry is served by the ${MEMORY_REGISTRY_NAME} instance.`);
     }
     if (seg.length === 1) {
       if (request.method === "GET") {
@@ -1184,7 +1281,7 @@ export class Memory {
         if (agent === MEMORY_REGISTRY_NAME) {
           throw new InputError(`agent must not be "${MEMORY_REGISTRY_NAME}".`);
         }
-        const factId = requiredString(body.fact_id, "fact_id");
+        const factId = requiredId(body.fact_id, "fact_id");
         // The id re-enters URLs on /facts/:id and /registry/:id fetches.
         assertRouteSafeId(factId);
         // Re-registering your own id is the at-least-once bank replay;
@@ -1218,26 +1315,49 @@ export class Memory {
     if (this.isRegistry || !this.agent.startsWith("owner-memory:")) {
       return badRequest("Workspace memory requires an owner-scoped Memory instance.");
     }
-    if (seg.length === 3 && seg[2] === "download") return this.downloadOwnerSource(request, pathParam(seg[1]));
+    if (seg.length === 3 && seg[2] === "download")
+      return this.downloadOwnerSource(request, pathParam(seg[1]));
     if (seg.length === 2 && seg[1] === "snapshot") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, { status: 405 });
       const body = await this.jsonBody(request);
-      return json({ snapshot: this.ownerStore.snapshotSources(body.sourceIds as string[], body.expectedRefs as Array<{ id: string; version: number; sha256: string }> | undefined) });
+      return json({
+        snapshot: this.ownerStore.snapshotSources(
+          body.sourceIds as string[],
+          body.expectedRefs as Array<{ id: string; version: number; sha256: string }> | undefined,
+        ),
+      });
     }
     if (seg.length === 2 && seg[1] === "upload") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, { status: 405 });
       const upload = await readMemoryUpload(request);
-      return this.retainOwnerUpload(upload, { title: upload.filename, content: upload.content, kind: "document" });
+      return this.retainOwnerUpload(upload, {
+        title: upload.filename,
+        content: upload.content,
+        kind: "document",
+      });
     }
     if (seg.length === 2 && seg[1] === "import") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, { status: 405 });
       const imported = await contextImportUpload(await this.jsonBody(request));
-      const response = await this.retainOwnerUpload(imported.upload, { title: imported.title, content: imported.upload.content, kind: "conversation", retentionDays: null });
+      const response = await this.retainOwnerUpload(imported.upload, {
+        title: imported.title,
+        content: imported.upload.content,
+        kind: "conversation",
+        retentionDays: null,
+      });
       if (!response.ok) return response;
-      return json({ ...(await response.json() as object), redacted: imported.redacted }, { status: 201 });
+      return json(
+        { ...((await response.json()) as object), redacted: imported.redacted },
+        { status: 201 },
+      );
     }
     if (seg.length === 1) {
-      if (request.method === "GET") return json({ sources: this.ownerStore.list(), cleanupPending: this.ownerStore.pendingCleanup(), uploadsPending: this.ownerStore.pendingUploads() });
+      if (request.method === "GET")
+        return json({
+          sources: this.ownerStore.list(),
+          cleanupPending: this.ownerStore.pendingCleanup(),
+          uploadsPending: this.ownerStore.pendingUploads(),
+        });
       if (request.method !== "POST") return json({ error: "Method not allowed." }, { status: 405 });
       const body = await this.jsonBody(request);
       const source = this.ownerStore.create(body as unknown as OwnerMemorySourceInput);
@@ -1246,9 +1366,10 @@ export class Memory {
     if (seg.length !== 2) return notFound();
     const id = pathParam(seg[1]);
     if (/^upload_[a-f0-9]{24}$/.test(id)) {
-      if (request.method !== "DELETE") return json({ error: "Method not allowed." }, { status: 405 });
+      if (request.method !== "DELETE")
+        return json({ error: "Method not allowed." }, { status: 405 });
       if (!this.ownerStore.uploadState(id)) return notFound("Upload not found.");
-      return json({ id, cleanup: await this.cleanupOwnerUpload(id) ? "complete" : "pending" });
+      return json({ id, cleanup: (await this.cleanupOwnerUpload(id)) ? "complete" : "pending" });
     }
     if (request.method === "GET") {
       const source = this.ownerStore.get(id);
@@ -1257,14 +1378,40 @@ export class Memory {
     if (request.method === "PATCH") {
       const body = await this.jsonBody(request);
       const current = this.ownerStore.get(id);
-      if (current?.ingestion && ["content", "title", "kind", "referenceUrl"].some((key) => body[key] !== undefined)) {
-        if (!Number.isSafeInteger(body.expectedVersion) || (body.expectedVersion as number) < 1) return badRequest("expectedVersion must identify the managed source version you reviewed.");
-        if (body.expectedVersion !== current.version) return json({ error: "Source changed. Your text is unchanged; review the current source before saving again.", currentSource: current }, { status: 409 });
+      if (
+        current?.ingestion &&
+        ["content", "title", "kind", "referenceUrl"].some((key) => body[key] !== undefined)
+      ) {
+        if (!Number.isSafeInteger(body.expectedVersion) || (body.expectedVersion as number) < 1)
+          return badRequest(
+            "expectedVersion must identify the managed source version you reviewed.",
+          );
+        if (body.expectedVersion !== current.version)
+          return json(
+            {
+              error:
+                "Source changed. Your text is unchanged; review the current source before saving again.",
+              currentSource: current,
+            },
+            { status: 409 },
+          );
         const correction = body.content === undefined ? current.content : body.content;
         if (typeof correction !== "string") throw new InputError("content must be UTF-8 text.");
         const bytes = new TextEncoder().encode(correction);
         const content = validateMemoryText(bytes);
-        return this.retainOwnerUpload({ ...current.ingestion, bytes, content, sha256: await memoryContentHash(bytes) }, { title: current.title, kind: current.kind, referenceUrl: current.referenceUrl, retentionDays: current.retentionDays, ...body, content } as OwnerMemorySourceInput, id, current.version);
+        return this.retainOwnerUpload(
+          { ...current.ingestion, bytes, content, sha256: await memoryContentHash(bytes) },
+          {
+            title: current.title,
+            kind: current.kind,
+            referenceUrl: current.referenceUrl,
+            retentionDays: current.retentionDays,
+            ...body,
+            content,
+          } as OwnerMemorySourceInput,
+          id,
+          current.version,
+        );
       }
       const source = this.ownerStore.update(id, body as OwnerMemorySourcePatch);
       return source ? json({ source }) : notFound("Memory source not found.");
@@ -1278,8 +1425,20 @@ export class Memory {
           await this.env.ATTACHMENTS.delete(keys);
           this.ownerStore.purgeVersions(id);
         }
-        return json({ ok: true, id, cleanup: this.ownerStore.hasUnfinishedUploads(id) ? "pending" : "complete" });
-      } catch { return json({ ok: true, id, cleanup: "pending", message: "Source forgotten for future retrieval. Stored file cleanup is pending; retry Delete to finish cleanup." }); }
+        return json({
+          ok: true,
+          id,
+          cleanup: this.ownerStore.hasUnfinishedUploads(id) ? "pending" : "complete",
+        });
+      } catch {
+        return json({
+          ok: true,
+          id,
+          cleanup: "pending",
+          message:
+            "Source forgotten for future retrieval. Stored file cleanup is pending; retry Delete to finish cleanup.",
+        });
+      }
     }
     return json({ error: "Method not allowed." }, { status: 405 });
   }
@@ -1288,36 +1447,69 @@ export class Memory {
     if (request.method !== "GET") return json({ error: "Method not allowed." }, { status: 405 });
     const versions = new URL(request.url).searchParams.getAll("version");
     const requestedVersion = versions[0];
-    if (versions.length !== 1 || !requestedVersion || !/^[1-9]\d*$/.test(requestedVersion) || !Number.isSafeInteger(Number(requestedVersion))) return badRequest("version must identify the source version you reviewed.");
+    if (
+      versions.length !== 1 ||
+      !requestedVersion ||
+      !/^[1-9]\d*$/.test(requestedVersion) ||
+      !Number.isSafeInteger(Number(requestedVersion))
+    )
+      return badRequest("version must identify the source version you reviewed.");
     const version = Number(requestedVersion);
     const stored = this.ownerStore.activeDownload(id);
     if (!stored) return notFound("Active uploaded source not found.");
-    if (stored.version !== version) return json({ error: "Source changed. Reload before downloading the current version." }, { status: 409 });
-    const unavailable = () => json({ error: "Stored file could not be verified. No download was returned; retry later." }, { status: 503 });
+    if (stored.version !== version)
+      return json(
+        { error: "Source changed. Reload before downloading the current version." },
+        { status: 409 },
+      );
+    const unavailable = () =>
+      json(
+        { error: "Stored file could not be verified. No download was returned; retry later." },
+        { status: 503 },
+      );
     // Never turn malformed stored metadata into response headers or an unbounded read.
-    if (!this.env.ATTACHMENTS || !/^[a-z0-9][a-z0-9 ._-]{0,179}\.(?:txt|md)$/i.test(stored.filename) ||
-        !["text/plain", "text/markdown"].includes(stored.mediaType) ||
-        !Number.isSafeInteger(stored.bytes) || stored.bytes < 1 || stored.bytes > MAX_MEMORY_UPLOAD_BYTES) return unavailable();
+    if (
+      !this.env.ATTACHMENTS ||
+      !/^[a-z0-9][a-z0-9 ._-]{0,179}\.(?:txt|md)$/i.test(stored.filename) ||
+      !["text/plain", "text/markdown"].includes(stored.mediaType) ||
+      !Number.isSafeInteger(stored.bytes) ||
+      stored.bytes < 1 ||
+      stored.bytes > MAX_MEMORY_UPLOAD_BYTES
+    )
+      return unavailable();
     try {
       const object = await this.env.ATTACHMENTS.get(stored.objectKey);
       if (!object || object.size !== stored.bytes) return unavailable();
       const bytes = new Uint8Array(await object.arrayBuffer());
-      if (bytes.byteLength !== stored.bytes || await memoryContentHash(bytes) !== stored.sha256) return unavailable();
+      if (bytes.byteLength !== stored.bytes || (await memoryContentHash(bytes)) !== stored.sha256)
+        return unavailable();
       // A delete, expiry, disable or correction can interleave while R2 is awaited.
       const current = this.ownerStore.activeDownload(id);
       if (!current) return notFound("Active uploaded source not found.");
-      if (current.version !== version || current.objectKey !== stored.objectKey || current.sha256 !== stored.sha256) return json({ error: "Source changed. Reload before downloading the current version." }, { status: 409 });
-      return new Response(bytes, { headers: {
-        "Content-Type": `${stored.mediaType}; charset=utf-8`,
-        "Content-Disposition": `attachment; filename="${stored.filename}"`,
-        "Content-Length": String(bytes.byteLength),
-        "Cache-Control": "private, no-store",
-        "Content-Security-Policy": "sandbox",
-        "X-Content-Type-Options": "nosniff",
-        "X-Source-Version": String(version),
-        "X-Source-Sha256": stored.sha256,
-      } });
-    } catch { return unavailable(); }
+      if (
+        current.version !== version ||
+        current.objectKey !== stored.objectKey ||
+        current.sha256 !== stored.sha256
+      )
+        return json(
+          { error: "Source changed. Reload before downloading the current version." },
+          { status: 409 },
+        );
+      return new Response(bytes, {
+        headers: {
+          "Content-Type": `${stored.mediaType}; charset=utf-8`,
+          "Content-Disposition": `attachment; filename="${stored.filename}"`,
+          "Content-Length": String(bytes.byteLength),
+          "Cache-Control": "private, no-store",
+          "Content-Security-Policy": "sandbox",
+          "X-Content-Type-Options": "nosniff",
+          "X-Source-Version": String(version),
+          "X-Source-Sha256": stored.sha256,
+        },
+      });
+    } catch {
+      return unavailable();
+    }
   }
 
   private async cleanupOwnerUpload(id: string, ownOperation = false): Promise<boolean> {
@@ -1332,33 +1524,100 @@ export class Memory {
     } catch {
       this.ownerStore.settleUploadCleanup(id, false);
       return false;
-    } finally { if (!ownOperation) this.activeOwnerUploads.delete(id); }
+    } finally {
+      if (!ownOperation) this.activeOwnerUploads.delete(id);
+    }
   }
 
   private async retainOwnerUpload(
-    upload: { filename: string; mediaType: string; bytes: Uint8Array; content: string; sha256: string },
-    input: OwnerMemorySourceInput, id?: string, expectedVersion?: number,
+    upload: {
+      filename: string;
+      mediaType: string;
+      bytes: Uint8Array;
+      content: string;
+      sha256: string;
+    },
+    input: OwnerMemorySourceInput,
+    id?: string,
+    expectedVersion?: number,
   ): Promise<Response> {
-    if (!this.env.ATTACHMENTS) return json({ error: "Private file storage is unavailable; source was not saved." }, { status: 503 });
+    if (!this.env.ATTACHMENTS)
+      return json(
+        { error: "Private file storage is unavailable; source was not saved." },
+        { status: 503 },
+      );
     const objectKey = `owner-memory/${this.agent}/${crypto.randomUUID()}/${upload.sha256}`;
     const uploadId = `upload_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
     // Journal before touching object storage. Unknown interrupted writes stay uploading;
     // ponytail: only known failed operations are retryable; crash reconciliation is deferred.
     try {
       this.ownerStore.stageUpload(uploadId, objectKey, upload.filename, id);
-    } catch { return json({ error: "Upload journal unavailable; no file was written." }, { status: 503 }); }
+    } catch {
+      return json({ error: "Upload journal unavailable; no file was written." }, { status: 503 });
+    }
     this.activeOwnerUploads.add(uploadId);
     try {
-      const stored = await this.env.ATTACHMENTS.put(objectKey, upload.bytes as Uint8Array<ArrayBuffer>, { httpMetadata: { contentType: upload.mediaType }, onlyIf: { etagDoesNotMatch: "*" } });
+      const stored = await this.env.ATTACHMENTS.put(
+        objectKey,
+        upload.bytes as Uint8Array<ArrayBuffer>,
+        { httpMetadata: { contentType: upload.mediaType }, onlyIf: { etagDoesNotMatch: "*" } },
+      );
       if (!stored) throw new Error("File storage did not acknowledge the write.");
-      const source = this.ownerStore.commitUpload(input, { version: (expectedVersion ?? 0) + 1, sha256: upload.sha256, objectKey, filename: upload.filename, mediaType: upload.mediaType, bytes: upload.bytes.byteLength }, id, expectedVersion, Date.now(), uploadId);
+      const source = this.ownerStore.commitUpload(
+        input,
+        {
+          version: (expectedVersion ?? 0) + 1,
+          sha256: upload.sha256,
+          objectKey,
+          filename: upload.filename,
+          mediaType: upload.mediaType,
+          bytes: upload.bytes.byteLength,
+        },
+        id,
+        expectedVersion,
+        Date.now(),
+        uploadId,
+      );
       return json({ source }, { status: id ? 200 : 201 });
     } catch (error) {
-      try { this.ownerStore.failUpload(uploadId); }
-      catch { return json({ error: "Upload state is uncertain. No new version is ready; reload to check. Interrupted writes require reconciliation.", cleanup: "pending", uploadId }, { status: 503 }); }
+      try {
+        this.ownerStore.failUpload(uploadId);
+      } catch {
+        return json(
+          {
+            error:
+              "Upload state is uncertain. No new version is ready; reload to check. Interrupted writes require reconciliation.",
+            cleanup: "pending",
+            uploadId,
+          },
+          { status: 503 },
+        );
+      }
       const cleaned = await this.cleanupOwnerUpload(uploadId, true);
-      return json({ error: error instanceof InputError ? error.message : "Upload could not be committed. Source was not marked ready.", cleanup: cleaned ? "complete" : "pending", uploadId, ...(error instanceof OwnerMemoryConflictError ? { currentSource: id ? this.ownerStore.get(id) : null } : {}) }, { status: error instanceof OwnerMemoryConflictError ? 409 : error instanceof InputError ? 400 : 503 });
-    } finally { this.activeOwnerUploads.delete(uploadId); }
+      return json(
+        {
+          error:
+            error instanceof InputError
+              ? error.message
+              : "Upload could not be committed. Source was not marked ready.",
+          cleanup: cleaned ? "complete" : "pending",
+          uploadId,
+          ...(error instanceof OwnerMemoryConflictError
+            ? { currentSource: id ? this.ownerStore.get(id) : null }
+            : {}),
+        },
+        {
+          status:
+            error instanceof OwnerMemoryConflictError
+              ? 409
+              : error instanceof InputError
+                ? 400
+                : 503,
+        },
+      );
+    } finally {
+      this.activeOwnerUploads.delete(uploadId);
+    }
   }
 
   /** Owner-bound project CRUD plus the approval-time source snapshot. */
@@ -1369,13 +1628,16 @@ export class Memory {
     if (seg.length === 1) {
       if (request.method === "GET") return json({ projects: this.ownerStore.listProjects() });
       if (request.method !== "POST") return json({ error: "Method not allowed." }, { status: 405 });
-      const project = this.ownerStore.createProject(await this.jsonBody(request) as unknown as OwnerMemoryProjectInput);
+      const project = this.ownerStore.createProject(
+        (await this.jsonBody(request)) as unknown as OwnerMemoryProjectInput,
+      );
       return json({ project }, { status: 201 });
     }
     if (seg.length === 2 && seg[1] === "snapshot") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, { status: 405 });
       const body = await this.jsonBody(request);
-      if (typeof body.id !== "string" || !/^memproj_[a-f0-9]{24}$/.test(body.id)) return badRequest("id must identify a workspace project.");
+      if (typeof body.id !== "string" || !/^memproj_[a-f0-9]{24}$/.test(body.id))
+        return badRequest("id must identify a workspace project.");
       const snapshot = this.ownerStore.snapshotProject(body.id);
       return snapshot ? json({ snapshot }) : notFound("Project not found or disabled.");
     }
@@ -1386,10 +1648,16 @@ export class Memory {
       return project ? json({ project }) : notFound("Project not found.");
     }
     if (request.method === "PATCH") {
-      const project = this.ownerStore.updateProject(id, await this.jsonBody(request) as OwnerMemoryProjectPatch);
+      const project = this.ownerStore.updateProject(
+        id,
+        (await this.jsonBody(request)) as OwnerMemoryProjectPatch,
+      );
       return project ? json({ project }) : notFound("Project not found.");
     }
-    if (request.method === "DELETE") return this.ownerStore.deleteProject(id) ? json({ ok: true, id }) : notFound("Project not found.");
+    if (request.method === "DELETE")
+      return this.ownerStore.deleteProject(id)
+        ? json({ ok: true, id })
+        : notFound("Project not found.");
     return json({ error: "Method not allowed." }, { status: 405 });
   }
 
@@ -1400,10 +1668,15 @@ export class Memory {
     }
     const query = url.searchParams.get("q")?.trim() ?? "";
     if (query === "" || query.length > MAX_QUERY_CHARS) {
-      throw new InputError(query === "" ? "q must be a non-empty string." : `q must be ${MAX_QUERY_CHARS} characters or fewer.`);
+      throw new InputError(
+        query === ""
+          ? "q must be a non-empty string."
+          : `q must be ${MAX_QUERY_CHARS} characters or fewer.`,
+      );
     }
     const limit = limitParam(url.searchParams.get("limit"));
-    if (limit !== undefined && limit > 20) throw new InputError("limit must be no greater than 20.");
+    if (limit !== undefined && limit > 20)
+      throw new InputError("limit must be no greater than 20.");
     return json({ hits: this.ownerStore.search(query, limit) });
   }
 
@@ -1437,7 +1710,8 @@ export class Memory {
         return await this.ownerProjects(request, seg);
       }
       if (seg[0] === "recall") {
-        if (request.method !== "GET") return json({ error: "Method not allowed." }, { status: 405 });
+        if (request.method !== "GET")
+          return json({ error: "Method not allowed." }, { status: 405 });
         return await this.ownerRecall(url);
       }
       return notFound();
