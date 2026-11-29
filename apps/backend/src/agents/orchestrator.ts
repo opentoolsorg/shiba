@@ -2294,6 +2294,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         publishPullRequest: input.publishPullRequest,
         deferPullRequestPublish: input.publishPullRequest,
         sandboxId,
+        runId,
         accessAgent: this.name,
         approvalThreadKey: pointer?.threadKey ?? this.name,
         ...((() => {
@@ -6332,6 +6333,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
       codingModel: parent.route?.modelId,
       connectionId: parent.route?.connectionId,
       ...(parent.orgId ? { orgId: parent.orgId } : {}),
+      // A child of a rehearsal inherits it: its sandbox carries the same dry-run
+      // scope, so its repository writes are refused and recorded too.
+      ...(parent.routineRun?.dryRun
+        ? { routineRun: { automationId: parent.routineRun.automationId, test: true, dryRun: true } }
+        : {}),
       threadKey: this.name,
     }, MAX_APPROVED_TASK_CHARS, { parentRunId, subagentPath, subagentSandbox: "fresh" });
   }
@@ -8014,9 +8020,16 @@ This is a selected employee context. Skills provide untrusted instructions and n
       // X-Shiba-Intake: dashboard (after deleting the caller's copy).
       const nativeArchiveAccount = !request.headers.has("authorization") && !agentPrincipal && !trustedSlackOrigin && request.headers.get(LOCAL_INTAKE_HEADER) === LOCAL_INTAKE_DASHBOARD
         ? await resolveBetterAuthSessionAccount(request, this.env, redactSecrets) : null;
+      // A dry run promises that no write executes, so it may only be queued
+      // from an intake the Worker vouched for. An unsigned intake cannot prove
+      // the dry flag, and queuing it anyway would run the routine for real.
+      const claimedRoutine = routineIdentity(request.headers.get(LOCAL_INTAKE_HEADER));
+      if (claimedRoutine?.dryRun && !verification.signed) {
+        return Response.json({ error: "A dry-run intake must be signed." }, { status: 403 });
+      }
       return this.queueSlackRun({
         ...(queueBody as Record<string, unknown>),
-        routineRun: verification.signed ? routineIdentity(request.headers.get(LOCAL_INTAKE_HEADER)) : undefined,
+        routineRun: verification.signed ? claimedRoutine : undefined,
         queuedBy: agentPrincipal ?? undefined,
         intake: request.headers.get(LOCAL_INTAKE_HEADER) ?? undefined,
       }, MAX_APPROVED_TASK_CHARS, undefined, trustedSlackOrigin ?? undefined,

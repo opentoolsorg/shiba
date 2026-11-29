@@ -9,6 +9,7 @@ export * from "./approvals.js";
 export * from "./chat.js";
 export * from "./computer.js";
 export * from "./decide.js";
+export * from "./dry-run.js";
 export * from "./events.js";
 export * from "./projector.js";
 export * from "./command-receipts.js";

@@ -21,7 +21,7 @@
  * Worker, in Vitest, and anywhere else without modification.
  */
 import { InputError, parseGitHubRepoUrl } from "./security.js";
-import { executionTargetSchema, type ExecutionTarget } from "@shiba/shared";
+import { executionTargetSchema, type DryRunBlockedAction, type ExecutionTarget } from "@shiba/shared";
 import { postSystemOne, readNoulAnswer, type TypeSafeFetch } from "./typesafe.js";
 
 /** Minimum gap between two schedule firings, in minutes. */
@@ -147,6 +147,8 @@ export interface Automation {
   skillPins?: ReviewedSkillPin[];
   /** Bounded occurrence history for reload/recovery. */
   occurrences?: ScheduleOccurrence[];
+  /** Refused writes from recent test runs, newest last. Never executed. */
+  testRunBlocked?: DryRunBlockedAction[];
   /** Emit outbound WS09 `automation.finished` when the run reaches a terminal state. */
   terminalWebhook?: boolean;
 }

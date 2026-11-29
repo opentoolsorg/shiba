@@ -76,6 +76,7 @@ import { createRunJournalPublisher } from "../run-journal-publisher.js";
 import type { PreparedRuntimeExecution } from "../runtime-recovery.js";
 import { prepareRunOutputArchive } from "../run-output-archive-admission.js";
 import { isQuietRoutine } from "../routine-outcome.js";
+import { recordBlockedWrite } from "../dry-run.js";
 import { DASHBOARD_ORG_ID } from "../org-request-auth.js";
 import { saveRunComputerRecording, saveRunComputerScreenshot } from "../run-computer-output.js";
 import { log } from "../obs/log.js";
@@ -112,6 +113,7 @@ export async function pinSandboxEgress(
     allowedHosts: egressHosts ?? [],
     ...(outboundByHost ? { outboundByHost } : {}),
     ...(githubRepoPath ? { githubRepoPath } : {}),
+    ...(githubRepoPath && selection.dryRun ? { dryRun: selection.dryRun } : {}),
     ...(selection.orgId ? { orgId: selection.orgId } : {}),
     ...(selection.initiatorUserId ? { initiatorUserId: selection.initiatorUserId } : {}),
   });
@@ -374,7 +376,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
             roomPublisher = createRunRoomPublisher(this.env, input.runRoom, (text) => this.safeText(text, text.length));
           }
           if (isEphemeralWorkspace(input.executionTarget)) assertWorkspaceArtifactConfiguration(this.env);
-          if (input.publishPullRequest && input.deferPullRequestPublish !== true && !this.env.GITHUB_TOKEN) {
+          if (input.publishPullRequest && input.deferPullRequestPublish !== true && !input.routineRun?.dryRun && !this.env.GITHUB_TOKEN) {
             throw new Error("publishPullRequest was requested but GITHUB_TOKEN is not configured.");
           }
           // The approval froze the harness (and model) for this run. The
@@ -479,6 +481,9 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
               orgId: effectiveOrgId,
               initiatorUserId: runInput.initiatorUserId,
               taskProviderId: runInput.sandboxProvider,
+              ...(runInput.routineRun?.dryRun && runInput.runId
+                ? { dryRun: { runId: runInput.runId, automationId: runInput.routineRun.automationId } }
+                : {}),
             });
             result = await awaitRunWithSignal(adapter.runCodingTask(ops, runInput, emit, {
               signal,
@@ -570,7 +575,19 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
           let pullUrl: string | undefined;
           let screenshotUrl: string | undefined;
           let browserE2eManifestUrl: string | undefined;
-          const publishPullRequest = input.publishPullRequest && (!input.routineRun ||
+          // A routine test run reports what it would publish instead of writing.
+          const dryRun = input.routineRun?.dryRun === true;
+          const automationId = input.routineRun?.automationId;
+          if (dryRun && input.publishPullRequest && automationId && input.runId) {
+            await recordBlockedWrite(this.env, {
+              runId: input.runId,
+              automationId,
+              kind: "pull_request",
+              target: input.repoUrl || "artifact-workspace",
+              workspaceId: input.orgId ?? DASHBOARD_ORG_ID,
+            });
+          }
+          const publishPullRequest = !dryRun && input.publishPullRequest && (!input.routineRun ||
             result.changedFiles.length > 0 || result.files.length > 0 || result.diff.trim() !== "");
           if (result.status === "completed" && input.routineRun && publishPullRequest && result.routineOutcome?.noUpdate) {
             result = { ...result, routineOutcome: { ...result.routineOutcome, noUpdate: false } };
