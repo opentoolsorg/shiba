@@ -203,6 +203,40 @@ describe("orchestrator external publication approval", () => {
     }
   });
 
+  it("posts an email-originated publication approval to the configured Slack approvals channel", async () => {
+    const approvalId = "pr-publish:agent-tool:email-source";
+    const approval: PendingApproval = {
+      threadKey: "email:alice@example.com",
+      approvalId,
+      repoUrl: REPO,
+      task: "Publish pull request: fix the source.",
+      baseBranch: "main",
+      publishPullRequest: false,
+      kind: "pr_publish",
+      payload: { runId: "agent-tool:email-source" },
+      status: "pending",
+      createdAt: Date.now(),
+    };
+    const context = host({ runs: [], pendingApprovals: [approval] });
+    context.instance.env.SLACK_APPROVALS_CHANNEL = "C0APPROVALS";
+    context.instance.env.SLACK_BOT_TOKEN = "xoxb-test";
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal("fetch", vi.fn(async (_input: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+      return Response.json({ ok: true, channel: "C0APPROVALS", ts: "111.222" });
+    }));
+    try {
+      (context.instance as unknown as { postPublicationCard(id: string): void }).postPublicationCard(approvalId);
+      await drainHeldWork(context.held);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({ channel: "C0APPROVALS" });
+    expect(bodies[0]).not.toHaveProperty("thread_ts");
+    expect(JSON.stringify(bodies[0]?.blocks)).toContain(approvalId);
+  });
+
   it("adds one inert body-free observation without resolving the SDK approval tool part", async () => {
     const pendingPart = { type: "dynamic-tool" as const, toolName: "delegate_coding_task", toolCallId: "unresolved-tool", state: "approval-requested" as const, input: {}, approval: { id: "sdk-approval" } };
     const context = await completeRun(undefined, async (instance) => {
