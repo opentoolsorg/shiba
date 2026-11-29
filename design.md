@@ -127,7 +127,7 @@ status:
 | Surface | Status |
 | --- | --- |
 | `apps/frontend` | Closest to this direction because it already uses neutral workspace tokens, rounded radii, and soft elevation. |
-| `apps/web` | Marketing uses the neutral Shiba palette with Rerun-inspired composition: large centered heroes, visible product or employee catalog in the first viewport, rounded cards, workspace grids, and finite entrance motion. Docs may still carry migration debt. |
+| `apps/web` | Marketing uses the neutral Shiba palette with editorial catalog composition: large centered heroes, visible product or employee catalog in the first viewport, rounded cards, workspace grids, and finite entrance motion. Docs may still carry migration debt. |
 
 ## Colors
 
@@ -211,7 +211,7 @@ navigation shell, a visible product or employee catalog in the first viewport,
 workspace-grid backgrounds, rounded catalog cards, and finite staggered entrance
 motion. Marketing catalogs use reusable data-driven index and detail pages for
 features, industries, research, and employee templates. The marketing theme uses
-the Rerun-inspired violet accent family (`#5a43f5` light, `#b1a6ff` dark) over
+the violet accent family (`#5a43f5` light, `#b1a6ff` dark) over
 Shiba robot/copy assets, with deep ink surfaces and soft neutral cards. Docs use the same neutral
 brand with rounded, low-shadow reading surfaces while keeping long-form content
 quiet. Do not import another product's accent palette, brand assets, glassy
