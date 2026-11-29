@@ -18,5 +18,6 @@ async function verifyPages(dir) {
 await verifyPages(content);
 for (const file of ['index.html', 'docs/overview/index.html', 'reference/api/index.html', 'reference/api/get/threads/index.md', 'llms.txt', 'pagefind/pagefind.js']) await access(join(dist, file));
 const landing = await readFile(join(dist, 'index.html'), 'utf8');
-if (!landing.includes('AI Employees for the Work Behind Your Company')) throw new Error('Landing page is missing its title');
-console.log('Existing docs URLs, agent Markdown, API reference, search, and landing page are present.');
+if (!landing.includes('Build an AI workforce')) throw new Error('Landing page is missing its title');
+await access(join(dist, 'employees/index.html'));
+console.log('Existing docs URLs, agent Markdown, API reference, search, landing, and employee catalog are present.');

@@ -94,7 +94,7 @@ const controls = [
         <h2 id="approve-title" class="lp-h2 section-title">Autonomous,<br />not unsupervised.</h2>
         <ol class="steps">
           {steps.map((s) => (
-            <li class="step" data-motion="reveal">
+            <li class="step lp-card-lift" data-motion="reveal">
               <span class="step-num" aria-hidden="true">{s.n}</span>
               <h3>{s.t}</h3>
               <p>{s.d}</p>
@@ -184,14 +184,16 @@ const controls = [
   .hero {
     position: relative;
     overflow: hidden;
-    padding: 88px 0 20px;
+    padding: 72px 0 8px;
     text-align: center;
   }
   .hero-dots {
     position: absolute;
     inset: 0;
-    background-image: radial-gradient(var(--lp-dot) 1.2px, transparent 1.4px);
-    background-size: 14px 14px;
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--lp-ink) 5%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, var(--lp-ink) 5%, transparent) 1px, transparent 1px);
+    background-size: 56px 56px;
     -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 0%, transparent 75%);
     mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 0%, transparent 75%);
   }
@@ -215,10 +217,10 @@ const controls = [
   }
   .hero-title {
     max-width: none;
-    margin: 28px 0 22px;
+    margin: 24px 0 18px;
     color: var(--lp-ink);
     font-family: var(--lp-font-sans);
-    font-size: clamp(46px, 5.4vw, 64px);
+    font-size: clamp(52px, 6vw, 78px);
     font-weight: 500;
     line-height: 1.04;
     letter-spacing: -0.035em;
@@ -227,7 +229,7 @@ const controls = [
   .hero-accent { color: inherit; }
   .hero-lead {
     max-width: 640px;
-    margin: 0 0 34px;
+    margin: 0 0 28px;
     color: var(--lp-ink2);
     font-size: 20px;
     line-height: 1.55;
@@ -243,7 +245,7 @@ const controls = [
   }
   .hero-team {
     max-width: 720px;
-    margin: 40px auto 0;
+    margin: 30px auto 0;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -268,7 +270,7 @@ const controls = [
   }
 
   /* Dashboard */
-  .dashboard { padding: 32px 0 80px; }
+  .dashboard { padding: 12px 0 80px; }
   .dashboard-inner { max-width: calc(1120px + 2 * var(--lp-gutter)); }
 
   /* Shared section heading spacing */
@@ -287,7 +289,7 @@ const controls = [
   .step {
     padding: 28px;
     border: 1px solid var(--lp-line2);
-    border-radius: 12px;
+    border-radius: 20px;
     background: var(--lp-raised);
     box-shadow: var(--lp-shadow);
   }
@@ -316,7 +318,7 @@ const controls = [
   .cmp {
     overflow: hidden;
     border: 1px solid var(--lp-line2);
-    border-radius: 12px;
+    border-radius: 20px;
     background: var(--lp-raised);
   }
   .cmp-row {
@@ -365,7 +367,7 @@ const controls = [
     padding: 0;
     list-style: none;
     border: 1px solid var(--lp-line2);
-    border-radius: 12px;
+    border-radius: 20px;
     background: var(--lp-raised);
   }
   .control {

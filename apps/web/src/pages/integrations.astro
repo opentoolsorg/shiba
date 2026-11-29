@@ -105,7 +105,7 @@ const boundaries = [
         </div>
         <div class="workflow-grid">
           {workflows.map((flow) => (
-            <article class="workflow" data-motion="reveal">
+            <article class="workflow lp-card-lift" data-motion="reveal">
               <div class="workflow-art">
                 <span class="mini-chip mini-left">{flow.left}</span>
                 <RobotAvatar character={flow.robot} size="card" />
@@ -134,7 +134,7 @@ const boundaries = [
       <div class="catalog-heading"><div><p class="eyebrow">APP DIRECTORY</p><h2 id="app-catalog-title">Tools for your team's work</h2></div><p class="catalog-meta">Catalog entries, not connected accounts. OpenConnector availability depends on your deployment.</p></div>
       <div class="integration-grid">
         {INTEGRATION_CATALOG.map((app) => (
-          <article class="integration-card">
+          <article class="integration-card lp-card-lift">
             <div class="card-heading"><IntegrationLogos providerKey={app.id} /><h3>{app.name}</h3></div>
             <p class="card-description">{app.summary}</p>
             <div class="card-bottom"><p class="verification">{app.openConnectorServiceIds?.length ? 'OpenConnector catalog mapping · requires service availability and account connection.' : app.kind === 'mcp' ? 'MCP catalog entry · requires server setup and authorization.' : app.kind === 'webhook' ? 'Webhook setup path · configure and verify in your workspace.' : 'Native setup path · verify access in your workspace.'} Not evidence of a live-tested account.</p><a class="docs-link" href={app.docsUrl}>Provider reference <span aria-hidden="true">↗</span></a></div>
@@ -147,7 +147,7 @@ const boundaries = [
       <div class="catalog-heading"><div><p class="eyebrow">REMOTE MCP SERVERS</p><h2 id="mcp-presets-title">Bring tools into a task</h2></div><p class="catalog-meta">Curated server presets, not automatic connections. Sign-in depends on deployment and vendor support.</p></div>
       <div class="integration-grid">
         {CURATED_MCP_VENDORS.map((vendor) => (
-          <article class="integration-card">
+          <article class="integration-card lp-card-lift">
             <div class="card-heading"><IntegrationLogos providerKey={vendor.catalogId} /><h3>{vendor.name}</h3></div>
             <p class="card-description">Configure the {vendor.name} remote MCP preset in your workspace, then authorize the account and tools you want to use.</p>
             <div class="card-bottom"><p class="verification">Requires configuration and a connection test. Sensitive actions still need approval.</p><a class="docs-link" href={vendor.docsUrl}>Server documentation <span aria-hidden="true">↗</span></a></div>
@@ -160,7 +160,7 @@ const boundaries = [
       <div class="catalog-heading"><div><p class="eyebrow">REUSABLE WORKFLOWS</p><h2 id="skill-templates-title">Start with a skill template</h2></div><p class="catalog-meta">Install from the workspace skill library as a draft, review the instructions, then select it for a task. Skills do not connect accounts.</p></div>
       <div class="integration-grid">
         {SKILL_LIBRARY.map((skill) => (
-          <article class="integration-card">
+          <article class="integration-card lp-card-lift">
             <div class="card-heading"><h3>{skill.name}</h3></div>
             <p class="card-description">{skill.summary}</p>
             <div class="card-bottom"><p class="verification">Draft workflow template · review before use. No automatic execution or publishing.</p><a class="docs-link" href="/docs/skills/">Skill setup guide <span aria-hidden="true">→</span></a></div>
@@ -223,7 +223,7 @@ const boundaries = [
   .catalog-meta, .card-description, .verification { color: var(--lp-ink2); line-height: 1.65; }
   .catalog-meta { margin: 0; }
   .integration-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .integration-card { display: flex; flex-direction: column; padding: 24px; border: 1px solid var(--lp-line); border-radius: 12px; background: var(--lp-card); }
+  .integration-card { display: flex; flex-direction: column; padding: 24px; border: 1px solid var(--lp-line); border-radius: 20px; background: var(--lp-card); }
   .card-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .card-heading h3 { font-size: 21px; line-height: 1.25; margin: 0; }
   .card-description { font-size: 15px; }

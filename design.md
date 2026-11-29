@@ -127,7 +127,7 @@ status:
 | Surface | Status |
 | --- | --- |
 | `apps/frontend` | Closest to this direction because it already uses neutral workspace tokens, rounded radii, and soft elevation. |
-| `apps/web` | Still carries the older cream/navy paper-OS system. Treat that as migration debt when touching docs or marketing visuals. |
+| `apps/web` | Marketing uses the neutral Shiba palette with Rerun-inspired composition: large centered heroes, visible product or employee catalog in the first viewport, rounded cards, workspace grids, and finite entrance motion. Docs may still carry migration debt. |
 
 ## Colors
 
@@ -202,6 +202,16 @@ component, not in a page-local copy.
 Chat and run surfaces use one composer pattern: attachments and context controls
 on the left, model or execution controls near the submit action, and one clear
 submit or stop state. Tool and approval rows stay compact and text-first.
+
+## Marketing composition
+
+Marketing pages may use stronger editorial composition than the dashboard while
+keeping Shiba's neutral brand: oversized centered headlines, a floating compact
+navigation shell, a visible product or employee catalog in the first viewport,
+workspace-grid backgrounds, rounded catalog cards, and finite staggered entrance
+motion. Do not import another product's accent palette, brand assets, glassy
+color treatment, or continuous decorative animation. Robot mascots, approval
+boundaries, and self-hosting copy remain the Shiba identity.
 
 ## Do's and Don'ts
 

@@ -11,7 +11,7 @@
 /* ---------- index: post list ---------- */
 
 .blog-index-hero {
-	padding-block: clamp(48px, 7vw, 92px) clamp(28px, 4vw, 48px);
+	padding-block: clamp(56px, 7vw, 96px) clamp(28px, 4vw, 48px);
 	border-bottom: 1px solid var(--line);
 }
 
@@ -68,6 +68,7 @@
 
 /* Compact rounded filters share the site's surface tokens. */
 .blog-filter {
+	border-radius: 999px;
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
@@ -105,15 +106,22 @@ html[data-theme='dark'] .blog-filter[aria-current='true'] {
 
 .post-list {
 	display: grid;
-	gap: 0;
+	gap: 14px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
-	border-top: 1px solid var(--line);
 }
 
 .post-row {
-	border-bottom: 1px solid var(--line);
+	border: 1px solid var(--line);
+	border-radius: 20px;
+	background: var(--card);
+	box-shadow: var(--shadow-soft);
+	transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+@media (hover: hover) {
+	.post-row:hover { transform: translateY(-3px); border-color: var(--ink-2); }
 }
 
 .post-card {
@@ -122,7 +130,7 @@ html[data-theme='dark'] .blog-filter[aria-current='true'] {
 	   sidebar without stealing measure from the summary. */
 	grid-template-columns: 8.5rem minmax(0, 1fr);
 	gap: 0 28px;
-	padding: 26px 0 28px;
+	padding: 26px 24px 28px;
 	text-decoration: none;
 	color: inherit;
 	transition: background 140ms ease;

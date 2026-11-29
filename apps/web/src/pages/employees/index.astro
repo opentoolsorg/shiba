@@ -1,0 +1,96 @@
+---
+import '../../styles/landing.css';
+import RobotAvatar from '../../components/RobotAvatar.astro';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+
+const roles = [
+  { slug: 'marketing', name: 'Marketing', kind: 'Built-in template', robot: 'marketing', summary: 'Turn a product brief into launch plans, campaign drafts, and channel-ready copy for review.', outputs: ['Launch brief', 'Campaign copy'], cadence: 'On demand' },
+  { slug: 'engineering', name: 'Engineering', kind: 'Built-in template', robot: 'engineering', summary: 'Make focused repository changes, run available checks, and hand back a reviewable pull request.', outputs: ['Code changes', 'Checks report'], cadence: 'Per approved run' },
+  { slug: 'research', name: 'Research', kind: 'Built-in template', robot: 'research', summary: 'Answer a focused question with sources, uncertainty, and open questions made explicit.', outputs: ['Research report', 'Source list'], cadence: 'On demand' },
+  { slug: 'operations', name: 'Operations', kind: 'Built-in template', robot: 'operations', summary: 'Turn repeated work into checklists, handoffs, recovery notes, and operating runbooks.', outputs: ['Runbook', 'Handoff checklist'], cadence: 'Recurring' },
+  { slug: 'sales', name: 'Sales', kind: 'Custom role example', robot: 'sales', summary: 'Prepare account research and outreach drafts from context your team supplies.', outputs: ['Account brief', 'Draft outreach'], cadence: 'On demand' },
+  { slug: 'design', name: 'Design', kind: 'Custom role example', robot: 'design', summary: 'Map user flows, draft interface copy, and document states before the team builds.', outputs: ['Flow map', 'Design notes'], cadence: 'Per brief' },
+  { slug: 'product', name: 'Product', kind: 'Custom role example', robot: 'product', summary: 'Turn customer evidence into product briefs, scope options, and acceptance checks.', outputs: ['Product brief', 'Acceptance checks'], cadence: 'Per cycle' },
+  { slug: 'qa', name: 'QA & Testing', kind: 'Custom role example', robot: 'engineering', summary: 'Check a feature and document what passed, failed, and what needs another look.', outputs: ['Test report', 'Reproduction steps'], cadence: 'Before release' },
+];
+---
+<MarketingPage
+  title="AI Employee Templates — Shiba"
+  description="Browse built-in and custom AI employee templates for engineering, marketing, research, operations, sales, design, product, and QA work."
+  path="/employees/"
+  breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Employees', path: '/employees/' }]}
+>
+  <div class="landing employees-page">
+    <section class="employees-hero lp-workspace-grid" data-motion="hero" aria-labelledby="employees-page-title">
+      <div class="lp-shell employees-hero-inner">
+        <p class="lp-eyebrow">AI employee templates</p>
+        <h1 id="employees-page-title">Choose the teammate. Keep the final say.</h1>
+        <p class="employees-lead">Start from a built-in employee template or shape a custom role around the work your team repeats. Every proposed run still waits for human approval.</p>
+        <div class="employee-count"><span>{roles.length} templates</span><span>4 built in</span><span>Approval-first</span></div>
+      </div>
+    </section>
+
+    <section class="lp-shell employees-grid-section" aria-label="Employee template catalog">
+      <div class="employees-grid">
+        {roles.map((role, index) => (
+          <article class="employee-card lp-card-lift" data-motion="reveal">
+            <div class="employee-card-top">
+              <span>{role.kind}</span>
+              <span>{String(index + 1).padStart(2, '0')}</span>
+            </div>
+            <div class="employee-avatar"><RobotAvatar character={role.robot} size="card" /></div>
+            <h2>{role.name}</h2>
+            <p>{role.summary}</p>
+            <dl>
+              <div><dt>Example outputs</dt><dd>{role.outputs.join(' · ')}</dd></div>
+              <div><dt>Cadence</dt><dd>{role.cadence}</dd></div>
+            </dl>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="lp-shell employee-boundary" data-motion="reveal" aria-labelledby="employee-boundary-title">
+      <p class="lp-eyebrow">Boundary</p>
+      <h2 id="employee-boundary-title">A template is a brief, not blanket permission.</h2>
+      <p>Roles use only the context and access you configure. They do not connect accounts, publish work, send messages, move money, or bypass the approval gate.</p>
+      <div class="boundary-actions">
+        <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open the app</a>
+        <a class="lp-btn lp-btn-secondary" href="/docs/getting-started/">Read the quickstart</a>
+      </div>
+    </section>
+  </div>
+</MarketingPage>
+
+<script>
+  import { initLandingMotion } from '../../lib/landing-motion';
+  initLandingMotion();
+</script>
+
+<style>
+  .employees-hero { padding: 88px 0 64px; text-align: center; border-bottom: 1px solid var(--lp-line); }
+  .employees-hero-inner { display: flex; flex-direction: column; align-items: center; }
+  .employees-hero h1 { margin: 18px 0 20px; max-width: 920px; font-size: clamp(52px, 7vw, 86px); line-height: .98; letter-spacing: -.055em; font-weight: 500; text-wrap: balance; }
+  .employees-lead { max-width: 680px; margin: 0; color: var(--lp-ink2); font-size: 19px; line-height: 1.6; }
+  .employee-count { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 30px; }
+  .employee-count span { padding: 7px 12px; border: 1px solid var(--lp-line); border-radius: 999px; background: var(--lp-card); color: var(--lp-ink2); font: 600 11px/1.4 var(--lp-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+  .employees-grid-section { padding-block: 64px 80px; }
+  .employees-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .employee-card { min-width: 0; padding: 22px; border: 1px solid var(--lp-line); border-radius: 22px; background: var(--lp-card); }
+  .employee-card-top { display: flex; justify-content: space-between; gap: 12px; color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .09em; text-transform: uppercase; }
+  .employee-card-top span:first-child { padding: 4px 8px; border: 1px solid var(--lp-line2); border-radius: 999px; }
+  .employee-avatar { display: grid; place-items: center; min-height: 124px; margin: 12px 0 6px; }
+  .employee-avatar svg { width: 108px; height: 108px; }
+  .employee-card h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: -.025em; }
+  .employee-card > p { min-height: 84px; margin: 0 0 18px; color: var(--lp-ink2); font-size: 13px; line-height: 1.55; }
+  .employee-card dl { margin: 0; padding-top: 14px; border-top: 1px dashed var(--lp-line2); }
+  .employee-card dl div + div { margin-top: 10px; }
+  .employee-card dt { color: var(--lp-ink2); font: 700 9px/1.4 var(--lp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
+  .employee-card dd { margin: 2px 0 0; color: var(--lp-ink); font-size: 12px; line-height: 1.45; }
+  .employee-boundary { max-width: 880px; padding: 72px 24px 96px; text-align: center; }
+  .employee-boundary h2 { margin: 0 auto 16px; max-width: 720px; font-size: clamp(36px, 5vw, 56px); line-height: 1.02; letter-spacing: -.045em; }
+  .employee-boundary > p:not(.lp-eyebrow) { max-width: 640px; margin: 0 auto; color: var(--lp-ink2); font-size: 16px; line-height: 1.65; }
+  .boundary-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
+  @media (max-width: 1100px) { .employees-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 620px) { .employees-grid { grid-template-columns: 1fr; } .employees-hero { padding-top: 64px; overflow: hidden; } .employees-hero h1 { font-size: clamp(32px, 9vw, 42px); line-height: 1; } .employees-lead { font-size: 16px; } .employee-card > p { min-height: 0; } }
+</style>

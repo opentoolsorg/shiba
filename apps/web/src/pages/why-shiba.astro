@@ -103,10 +103,10 @@ const examples = [
 </MarketingPage>
 
 <style>
-  .hero { padding-block: clamp(56px, 8vw, 104px); border-bottom: 1px solid var(--line); }
-  .hero h1 { max-width: 1000px; font-size: clamp(2.4rem, 5vw, 4.5rem); }
-  .hero .lead { max-width: 68ch; }
-  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .hero { padding-block: clamp(64px, 8vw, 104px); border-bottom: 1px solid var(--line); text-align: center; background-image: linear-gradient(color-mix(in srgb, var(--ink) 4%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--ink) 4%, transparent) 1px, transparent 1px); background-size: 56px 56px; }
+  .hero h1 { max-width: 1000px; margin-inline: auto; font-size: clamp(3rem, 6vw, 5.7rem); line-height: .96; letter-spacing: -.055em; font-weight: 500; }
+  .hero .lead { max-width: 68ch; margin-inline: auto; font-size: 18px; line-height: 1.65; }
+  .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
   .hero-actions .button { min-height: 44px; }
   .story-section { display: grid; grid-template-columns: minmax(120px, .7fr) minmax(0, 3fr); gap: clamp(28px, 5vw, 80px); padding-block: clamp(44px, 7vw, 80px); border-bottom: 1px solid var(--line); }
   .section-label { margin: 8px 0 0; font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--ink-2); }
@@ -115,7 +115,7 @@ const examples = [
   .prose-body p, .closing-section p { max-width: 68ch; color: var(--ink-2); line-height: 1.75; }
   .prose-body blockquote { margin: 28px 0; padding-left: 22px; border-left: 2px solid var(--navy); color: var(--ink); font-size: 1.2rem; line-height: 1.6; }
   .work-list { margin-block: 28px; }
-  .work-list > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; padding-block: 16px; border-top: 1px solid var(--line); }
+  .work-list > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; padding: 18px 20px; margin-top: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow-soft); }
   .work-list dt { color: var(--ink); font-weight: 600; }
   .work-list dd { margin: 0; color: var(--ink-2); line-height: 1.65; }
   .principles { padding-left: 1.2rem; color: var(--ink-2); }

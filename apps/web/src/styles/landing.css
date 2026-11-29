@@ -15,7 +15,7 @@
   --lp-line: #ebebeb;
   --lp-line2: #e2e2e2;
   --lp-dot: rgba(23, 23, 23, 0.14);
-  --lp-shadow: 0 3px 6px #00000008, 0 14px 38px #00000014;
+  --lp-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 2px 6px #00000008, 0 24px 70px #00000014;
   --lp-accent: #171717;
   --lp-onaccent: #ffffff;
   --lp-ctabg: #171717;
@@ -46,7 +46,7 @@ html[data-theme='dark'] .landing {
   --lp-line: rgba(250, 250, 250, 0.14);
   --lp-line2: rgba(250, 250, 250, 0.2);
   --lp-dot: rgba(250, 250, 250, 0.22);
-  --lp-shadow: 0 14px 38px #00000066;
+  --lp-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 70px #00000066;
   --lp-accent: #ededed;
   --lp-onaccent: #171127;
   --lp-ctabg: #ededed;
@@ -65,7 +65,7 @@ html[data-theme='dark'] .landing {
     --lp-line: rgba(250, 250, 250, 0.14);
     --lp-line2: rgba(250, 250, 250, 0.2);
     --lp-dot: rgba(250, 250, 250, 0.22);
-    --lp-shadow: 0 14px 38px #00000066;
+    --lp-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 70px #00000066;
     --lp-accent: #ededed;
     --lp-onaccent: #171127;
     --lp-ctabg: #ededed;
@@ -138,12 +138,12 @@ html[data-theme='dark'] .landing {
   min-height: 44px;
   padding: 0 20px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 14px;
   font: 600 14px/1.2 var(--lp-font-sans);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .lp-btn-primary {
@@ -159,8 +159,27 @@ html[data-theme='dark'] .landing {
 }
 
 @media (hover: hover) {
-  .lp-btn-primary:hover { filter: brightness(1.12); }
-  .lp-btn-secondary:hover { border-color: var(--lp-ink); }
+  .lp-btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  .lp-btn-secondary:hover { border-color: var(--lp-ink); transform: translateY(-1px); }
+}
+
+.lp-workspace-grid {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--lp-ink) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--lp-ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.lp-card-lift {
+  transition: transform 180ms var(--lp-motion-ease), box-shadow 180ms var(--lp-motion-ease), border-color 180ms var(--lp-motion-ease);
+}
+
+@media (hover: hover) {
+  .lp-card-lift:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--lp-ink) 26%, var(--lp-line));
+    box-shadow: var(--lp-shadow);
+  }
 }
 
 /* Focus */
