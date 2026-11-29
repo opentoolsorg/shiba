@@ -125,6 +125,32 @@ describe("handleTeamsMessages", () => {
     expect(runBodies).toHaveLength(1);
   });
 
+  it("skips an activity the durable dedupe backend already recorded", async () => {
+    const { deps, posts, runBodies } = makeDeps({ dedupe: async () => true });
+    const response = await handleTeamsMessages(post(activity(mention(`${REPO} fix it`))), env, undefined, deps);
+    expect(response?.status).toBe(200);
+    expect(runBodies).toEqual([]);
+    expect(posts).toEqual([]);
+  });
+
+  it("fails closed with a retryable 503 when durable dedupe is unavailable", async () => {
+    const failing = makeDeps({
+      dedupe: async () => {
+        throw new Error("kv down");
+      },
+    });
+    const body = activity(mention(`${REPO} fix it`));
+    const response = await handleTeamsMessages(post(body), env, undefined, failing.deps);
+    expect(response?.status).toBe(503);
+    expect(failing.runBodies).toEqual([]);
+    expect(failing.posts).toEqual([]);
+
+    const healthy = makeDeps({ dedupe: async () => false });
+    const retry = await handleTeamsMessages(post(body), env, undefined, healthy.deps);
+    expect(retry?.status).toBe(200);
+    expect(healthy.runBodies).toHaveLength(1);
+  });
+
   it("lets an approver decide and updates the card", async () => {
     const { deps, approvalBodies, edits } = makeDeps();
     await handleTeamsMessages(post(activity(mention(`${REPO} fix it`))), env, undefined, deps);

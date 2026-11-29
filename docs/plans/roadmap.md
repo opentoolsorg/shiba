@@ -95,7 +95,7 @@ Detailed phasing lives in [`docs/plans/credits-and-chat-channels.md`](./credits-
 
 ### 6. Migrate the interface to the neutral workspace design
 
-**Why:** `design.md` now selects the Overlay-inspired neutral workspace direction. The older cream/navy paper-OS language is migration debt, not the target product identity.
+**Why:** `design.md` now selects the neutral workspace direction. The older cream/navy paper-OS language is migration debt, not the target product identity.
 
 **Acceptance:** dashboard, docs, and marketing surfaces use the same token contract, with no hard offset shadows, pixel chrome, dot-grid default background, or navy accent as the default product language. Visual changes carry screenshots in QA.
 

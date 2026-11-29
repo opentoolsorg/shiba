@@ -94,4 +94,93 @@ describe("ChatMessageComposer", () => {
     expect(screen.getByRole("button", { name: "Add to message" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mention" })).toBeTruthy();
   });
+
+  it("keeps the textbox editable while a response is streaming", () => {
+    render(<ChatMessageComposer value="Draft" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={true} streaming={true} failed={false} />);
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false);
+  });
+
+  it("queues the draft on Enter while streaming instead of submitting or interrupting", () => {
+    const onEnqueue = vi.fn();
+    const onChange = vi.fn();
+    const onSubmit = vi.fn();
+    const queue = { items: [], paused: false, onEnqueue, onEditItem: vi.fn(), onRemoveItem: vi.fn() };
+    render(<ChatMessageComposer value="Follow up on the tests" onChange={onChange} onSubmit={onSubmit} onStop={vi.fn()} onRetry={vi.fn()} busy={true} streaming={true} failed={false} queue={queue} />);
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter", shiftKey: false });
+    expect(onEnqueue).toHaveBeenCalledWith("Follow up on the tests");
+    expect(onChange).toHaveBeenCalledWith("");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("queues the draft from the send button while streaming and never submits mid-stream", () => {
+    const onEnqueue = vi.fn();
+    const onSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => event.preventDefault());
+    const queue = { items: [], paused: false, onEnqueue, onEditItem: vi.fn(), onRemoveItem: vi.fn() };
+    render(<ChatMessageComposer value="Also check the logs" onChange={vi.fn()} onSubmit={onSubmit} onStop={vi.fn()} onRetry={vi.fn()} busy={true} streaming={true} failed={false} queue={queue} />);
+    const button = screen.getByRole("button", { name: "Queue message" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(onEnqueue).toHaveBeenCalledWith("Also check the logs");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps the send action disabled while streaming when no queue is wired", () => {
+    render(<ChatMessageComposer value="Draft" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={true} streaming={true} failed={false} />);
+    expect((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("does not queue an empty draft", () => {
+    const onEnqueue = vi.fn();
+    const queue = { items: [], paused: false, onEnqueue, onEditItem: vi.fn(), onRemoveItem: vi.fn() };
+    render(<ChatMessageComposer value="   " onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={true} streaming={true} failed={false} queue={queue} />);
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter", shiftKey: false });
+    expect(onEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("lists queued follow-ups in order with edit and remove actions", () => {
+    const onEditItem = vi.fn();
+    const onRemoveItem = vi.fn();
+    const queue = {
+      items: [{ id: "one", text: "First follow-up" }, { id: "two", text: "Second follow-up" }],
+      paused: false,
+      onEnqueue: vi.fn(),
+      onEditItem,
+      onRemoveItem,
+    };
+    render(<ChatMessageComposer value="" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={true} streaming={true} failed={false} queue={queue} />);
+    const tray = screen.getByRole("group", { name: "Queued messages" });
+    expect(tray.textContent).toContain("2 queued");
+    expect(tray.textContent).toContain("Sends when the response finishes");
+    expect(tray.textContent).toContain("First follow-up");
+    expect(tray.textContent).toContain("Second follow-up");
+    const edits = screen.getAllByRole("button", { name: "Edit queued message" });
+    fireEvent.click(edits[0]!);
+    expect(onEditItem).toHaveBeenCalledWith("one");
+    fireEvent.click(screen.getByRole("button", { name: "Remove queued message 2" }));
+    expect(onRemoveItem).toHaveBeenCalledWith("two");
+  });
+
+  it("disables queued-message editing while the composer holds a draft", () => {
+    const queue = {
+      items: [{ id: "one", text: "Queued" }],
+      paused: false,
+      onEnqueue: vi.fn(),
+      onEditItem: vi.fn(),
+      onRemoveItem: vi.fn(),
+    };
+    render(<ChatMessageComposer value="Unsent draft" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={true} streaming={true} failed={false} queue={queue} />);
+    expect((screen.getByRole("button", { name: "Edit queued message" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("says the queue is paused after the person stopped the response", () => {
+    const queue = {
+      items: [{ id: "one", text: "Queued" }],
+      paused: true,
+      onEnqueue: vi.fn(),
+      onEditItem: vi.fn(),
+      onRemoveItem: vi.fn(),
+    };
+    render(<ChatMessageComposer value="" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={false} streaming={false} failed={false} queue={queue} />);
+    expect(screen.getByRole("group", { name: "Queued messages" }).textContent).toContain("Paused until you send a message");
+  });
 });
