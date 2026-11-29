@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSpreadsheet, FileText, Folder, FolderInput, FolderPlus, LayoutGrid, List, RotateCcw, SquareMousePointer, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
-import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
+import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeFilePage, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
@@ -152,6 +152,8 @@ function CsvPreview({ source }: { source: string }) {
 export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavigate?: (view: AppNavView) => void; appPreviewOwner?: string; workspaceId?: string | null } = {}): JSX.Element {
   const [scope, setScope] = useState<KnowledgeScope>("personal");
   const [files, setFiles] = useState<KnowledgeFile[]>([]);
+  const [filePage, setFilePage] = useState<{ hasMore: boolean; nextCursor: string | null }>({ hasMore: false, nextCursor: null });
+  const [loadingMoreFiles, setLoadingMoreFiles] = useState(false);
   const [query, setQuery] = useState("");
   const [searchHits, setSearchHits] = useState<KnowledgeSearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -251,10 +253,35 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     const request = ++fileRequest.current;
     setError(null);
     const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
-    const body = await response.json() as { files?: KnowledgeFile[]; error?: string };
+    const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
     if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
-    if (request === fileRequest.current) setFiles(body.files);
+    if (request === fileRequest.current) {
+      setFiles(body.files);
+      setFilePage({ hasMore: body.hasMore === true, nextCursor: body.nextCursor ?? null });
+    }
   }, [scope, folderId, showArchived, workspaceHeaders]);
+
+  const loadMoreFiles = useCallback(async () => {
+    if (!filePage.hasMore || !filePage.nextCursor || loadingMoreFiles) return;
+    const request = fileRequest.current;
+    setLoadingMoreFiles(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}&cursor=${encodeURIComponent(filePage.nextCursor)}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
+      const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
+      if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
+      if (request !== fileRequest.current) return;
+      setFiles((current) => {
+        const seen = new Set(current.map((file) => file.id));
+        return [...current, ...body.files!.filter((file) => !seen.has(file.id))];
+      });
+      setFilePage({ hasMore: body.hasMore === true, nextCursor: body.nextCursor ?? null });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Files failed to load.");
+    } finally {
+      setLoadingMoreFiles(false);
+    }
+  }, [filePage, folderId, loadingMoreFiles, scope, showArchived, workspaceHeaders]);
 
   useEffect(() => {
     void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load."));
@@ -1177,6 +1204,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
               </ul>
             )}
             {(showArchived ? !files.length : !files.length && !childFolders.length) ? <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span></div> : null}
+            {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-lg border border-[var(--border-1)] px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
           </section> : null}
         </div>
       </div>

@@ -272,6 +272,32 @@ describe("FilesView", () => {
     await screen.findByText("notes.md", { selector: "span" });
   });
 
+  it("loads older archived files with the list cursor", async () => {
+    const first = { id: "file-new", name: "newest.md", mime: "text/markdown", size: 17, updatedAt: 2, folderId: null, ingestion: { state: "done" }, archivedAt: 2 };
+    const second = { id: "file-old", name: "oldest.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" }, archivedAt: 1 };
+    const api = vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files" && url.searchParams.get("archived") === "1") {
+        if (url.searchParams.get("cursor") === "cursor-1") return Response.json({ files: [second], hasMore: false, nextCursor: null });
+        return Response.json({ files: [first], hasMore: true, nextCursor: "cursor-1" });
+      }
+      if (url.pathname === "/api/files") return Response.json({ files: [], hasMore: false, nextCursor: null });
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
+    await screen.findByText("newest.md", { selector: "span" });
+    expect(screen.queryByText("oldest.md")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Load more files" }));
+
+    await screen.findByText("oldest.md", { selector: "span" });
+    expect(api.mock.calls.some(([url]) => String(url).includes("cursor=cursor-1"))).toBe(true);
+    expect(screen.queryByRole("button", { name: "Load more files" })).toBeNull();
+  });
+
   it("selects and restores archived files in bulk", async () => {
     const first = { id: "file-1", name: "notes.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" }, archivedAt: 2 };
     const second = { id: "file-2", name: "release.md", mime: "text/markdown", size: 21, updatedAt: 1, folderId: null, ingestion: { state: "done" }, archivedAt: 2 };
