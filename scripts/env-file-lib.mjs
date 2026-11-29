@@ -9,7 +9,7 @@ export function isSensitiveEnvName(name) {
 export function parseEnvText(text) {
   const env = {};
   for (const line of text.split("\n")) {
-    const match = /^(?:export\s+)?([A-Z0-9_]+)=(.*)$/.exec(line.replace(/\r$/, ""));
+    const match = /^\s*(?:export\s+)?([A-Z0-9_]+)=(.*)$/.exec(line.replace(/\r$/, ""));
     if (match) env[match[1]] = match[2];
   }
   return env;
@@ -58,7 +58,7 @@ export function serializeEnvAssignment(key, value) {
 }
 
 function envAssignment(line) {
-  const match = /^(export\s+)?([A-Z0-9_]+)=([\s\S]*)$/.exec(line);
+  const match = /^(\s*(?:export\s+)?)([A-Z0-9_]+)=([\s\S]*)$/.exec(line);
   if (!match) return null;
   return { prefix: match[1] ?? "", key: match[2], valueText: match[3] };
 }

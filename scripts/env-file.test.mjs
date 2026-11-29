@@ -46,6 +46,9 @@ test("export assignments and backtick quoting round-trip without losing valid pr
   const original = "export HOOK=\"hook#secret\" # operator comment\n";
   assert.equal(patchEnvText(original, { HOOK: "hook#secret" }), original);
   assert.deepEqual(parseEnvText("export A=1\n"), { A: "1" });
+  assert.deepEqual(parseEnvText("  export A=1\n"), { A: "1" });
+  const indented = "  export HOOK=\"hook#secret\" # operator comment\n";
+  assert.equal(patchEnvText(indented, { HOOK: "hook#secret" }), indented);
   const mixed = "both\\\"quotes'\nnewline";
   const serialized = serializeEnvAssignment("A", mixed);
   assert.equal(serialized, `\`${mixed}\``);
