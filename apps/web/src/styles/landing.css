@@ -6,19 +6,19 @@
  */
 
 .landing {
-  --lp-paper: #ffffff;
+  --lp-paper: #f3f4f8;
   --lp-card: #ffffff;
-  --lp-panel: #f7f7f7;
+  --lp-panel: #ececee;
   --lp-raised: #ffffff;
-  --lp-ink: #171717;
-  --lp-ink2: #737373;
-  --lp-line: #ebebeb;
+  --lp-ink: #05060c;
+  --lp-ink2: #4a4d60;
+  --lp-line: #cfcfd4;
   --lp-line2: #e2e2e2;
   --lp-dot: rgba(23, 23, 23, 0.14);
   --lp-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 2px 6px #00000008, 0 24px 70px #00000014;
-  --lp-accent: #171717;
+  --lp-accent: #5a43f5;
   --lp-onaccent: #ffffff;
-  --lp-ctabg: #171717;
+  --lp-ctabg: #5a43f5;
   --lp-ctafg: #fafafa;
   --lp-logowell: #f7f7f7;
 
@@ -37,42 +37,45 @@
 }
 
 html[data-theme='dark'] .landing {
-  --lp-paper: #09090b;
-  --lp-card: #18181b;
-  --lp-panel: #27272a;
-  --lp-raised: #27272a;
+  --lp-paper: #05060c;
+  --lp-card: #17171d;
+  --lp-panel: #24263a;
+  --lp-raised: #24263a;
   --lp-ink: #fafafa;
   --lp-ink2: #a1a1aa;
   --lp-line: rgba(250, 250, 250, 0.14);
   --lp-line2: rgba(250, 250, 250, 0.2);
   --lp-dot: rgba(250, 250, 250, 0.22);
   --lp-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 70px #00000066;
-  --lp-accent: #ededed;
-  --lp-onaccent: #171127;
-  --lp-ctabg: #ededed;
-  --lp-ctafg: #111111;
+  --lp-accent: #b1a6ff;
+  --lp-onaccent: #05060c;
+  --lp-ctabg: #b1a6ff;
+  --lp-ctafg: #05060c;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   html:not([data-theme='light']) .landing {
-    --lp-paper: #09090b;
-    --lp-card: #18181b;
-    --lp-panel: #27272a;
-    --lp-raised: #27272a;
+    --lp-paper: #05060c;
+    --lp-card: #17171d;
+    --lp-panel: #24263a;
+    --lp-raised: #24263a;
     --lp-ink: #fafafa;
     --lp-ink2: #a1a1aa;
     --lp-line: rgba(250, 250, 250, 0.14);
     --lp-line2: rgba(250, 250, 250, 0.2);
     --lp-dot: rgba(250, 250, 250, 0.22);
     --lp-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 70px #00000066;
-    --lp-accent: #ededed;
-    --lp-onaccent: #171127;
-    --lp-ctabg: #ededed;
-    --lp-ctafg: #111111;
+    --lp-accent: #b1a6ff;
+    --lp-onaccent: #05060c;
+    --lp-ctabg: #b1a6ff;
+    --lp-ctafg: #05060c;
     color-scheme: dark;
   }
 }
+
+.catalog-card-top span:first-child { color: var(--lp-accent); border-color: color-mix(in srgb, var(--lp-accent) 34%, var(--lp-line2)); }
+.detail-metrics span:first-child, .catalog-metrics span:first-child { color: var(--lp-accent); border-color: color-mix(in srgb, var(--lp-accent) 34%, var(--lp-line)); }
 
 /* Layout */
 

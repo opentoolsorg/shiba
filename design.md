@@ -210,7 +210,9 @@ keeping Shiba's neutral brand: oversized centered headlines, a floating compact
 navigation shell, a visible product or employee catalog in the first viewport,
 workspace-grid backgrounds, rounded catalog cards, and finite staggered entrance
 motion. Marketing catalogs use reusable data-driven index and detail pages for
-features, industries, research, and employee templates. Docs use the same neutral
+features, industries, research, and employee templates. The marketing theme uses
+the Rerun-inspired violet accent family (`#5a43f5` light, `#b1a6ff` dark) over
+Shiba robot/copy assets, with deep ink surfaces and soft neutral cards. Docs use the same neutral
 brand with rounded, low-shadow reading surfaces while keeping long-form content
 quiet. Do not import another product's accent palette, brand assets, glassy
 color treatment, or continuous decorative animation. Robot mascots, approval

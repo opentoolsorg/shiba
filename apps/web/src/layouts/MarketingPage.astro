@@ -247,7 +247,7 @@ const finalSchemas = schema
             </div>
           </div>
           <div class="space-y-3 text-xs">
-            <div class="footer-h text-[var(--ink)]">Product &amp; Story</div>
+            <div class="footer-h text-[var(--ink)]">Product</div>
             <ul class="space-y-2 text-[var(--ink-2)]">
               <li><a href="/why-shiba/" class="hover:text-[var(--navy)] transition-colors">Why I'm building Shiba</a></li>
               <li><a href="/about/" class="hover:text-[var(--navy)] transition-colors">Goal &amp; milestones</a></li>
@@ -256,13 +256,14 @@ const finalSchemas = schema
               <li><a href="/research/" class="hover:text-[var(--navy)] transition-colors">Research</a></li>
               <li><a href="/blog/" class="hover:text-[var(--navy)] transition-colors">Journal</a></li>
               <li><a href="/integrations/" class="hover:text-[var(--navy)] transition-colors">Integrations</a></li>
+              <li><a href="/employees/" class="hover:text-[var(--navy)] transition-colors">Employees</a></li>
               <li><a href="/network/" class="hover:text-[var(--navy)] transition-colors">Network</a></li>
-              <li><a href="/waitlist/" class="hover:text-[var(--navy)] transition-colors">Join Waitlist &amp; Contribute</a></li>
+              <li><a href="/waitlist/" class="hover:text-[var(--navy)] transition-colors">Waitlist</a></li>
               <li><a href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--navy)] transition-colors">GitHub Repository ↗</a></li>
             </ul>
           </div>
           <div class="space-y-3 text-xs">
-            <div class="footer-h text-[var(--ink)]">Help &amp; guides</div>
+            <div class="footer-h text-[var(--ink)]">Resources</div>
             <ul class="space-y-2 text-[var(--ink-2)]">
               <li><a href="/docs/overview/" class="hover:text-[var(--navy)] transition-colors">Overview</a></li>
               <li><a href="/docs/getting-started/" class="hover:text-[var(--navy)] transition-colors">Quickstart</a></li>
@@ -324,25 +325,25 @@ const finalSchemas = schema
   /* marketing system in Shiba colors */
   :root {
     color-scheme: light;
-    --paper: #FFFFFF;
+    --paper: #F3F4F8;
     --card: #FFFFFF;
-    --panel-2: #F7F7F7;
+    --panel-2: #ECECEE;
     --raised: #FFFFFF;
-    --ink: #0A0A0A;
-    --ink-2: #71717A;
+    --ink: #05060C;
+    --ink-2: #4A4D60;
     --hairline: rgba(17, 17, 17, 0.12);
     --line: rgba(17, 17, 17, 0.12);
     --line-2: rgba(17, 17, 17, 0.2);
     --input-line: #7d7e73;
     --border: #111111;
-    --accent: #171717;
-    --accent-border: #171717;
-    --accent-hover: #404040;
+    --accent: #5A43F5;
+    --accent-border: #5A43F5;
+    --accent-hover: #2A1AA8;
     --on-accent: #ffffff;
     --shadow-hard: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
     --shadow-accent: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
-    --navy: #171717;
-    --navy-2: #525252;
+    --navy: #5A43F5;
+    --navy-2: #2A1AA8;
     --paper-title: #171717;
     --paper-title-fg: #ffffff;
     --paper-shadow: #2527261c;
@@ -370,10 +371,10 @@ const finalSchemas = schema
 
   html[data-theme='dark'] {
     color-scheme: dark;
-    --paper: #09090B;
-    --card: #18181B;
-    --panel-2: #1F1F1F;
-    --raised: #242424;
+    --paper: #05060C;
+    --card: #17171D;
+    --panel-2: #24263A;
+    --raised: #24263A;
     --ink: #FAFAFA;
     --ink-2: #A1A1AA;
     --hairline: rgba(246, 241, 230, 0.14);
@@ -381,14 +382,14 @@ const finalSchemas = schema
     --line-2: rgba(246, 241, 230, 0.22);
     --input-line: #85877b;
     --border: #F6F1E6;
-    --accent: #FAFAFA;
-    --accent-border: #FAFAFA;
-    --accent-hover: #D4D4D8;
-    --on-accent: #111111;
+    --accent: #B1A6FF;
+    --accent-border: #B1A6FF;
+    --accent-hover: #CFC6FF;
+    --on-accent: #05060C;
     --shadow-hard: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
     --shadow-accent: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-    --navy: #FAFAFA;
-    --navy-2: #D4D4D8;
+    --navy: #B1A6FF;
+    --navy-2: #CFC6FF;
     --paper-title: #222320;
     --paper-title-fg: #eae8e1;
     --paper-shadow: rgba(0, 0, 0, 0.5);
@@ -409,10 +410,10 @@ const finalSchemas = schema
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) {
       color-scheme: dark;
-      --paper: #09090B;
-      --card: #18181B;
-      --panel-2: #1F1F1F;
-      --raised: #242424;
+      --paper: #05060C;
+      --card: #17171D;
+      --panel-2: #24263A;
+      --raised: #24263A;
       --ink: #FAFAFA;
       --ink-2: #A1A1AA;
       --hairline: rgba(246, 241, 230, 0.14);
@@ -420,14 +421,14 @@ const finalSchemas = schema
       --line-2: rgba(246, 241, 230, 0.22);
       --input-line: #85877b;
       --border: #F6F1E6;
-      --accent: #FAFAFA;
-      --accent-border: #FAFAFA;
-      --accent-hover: #D4D4D8;
-      --on-accent: #111111;
+      --accent: #B1A6FF;
+      --accent-border: #B1A6FF;
+      --accent-hover: #CFC6FF;
+      --on-accent: #05060C;
       --shadow-hard: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
       --shadow-accent: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-      --navy: #FAFAFA;
-      --navy-2: #D4D4D8;
+      --navy: #B1A6FF;
+      --navy-2: #CFC6FF;
       --paper-title: #222320;
       --paper-title-fg: #eae8e1;
       --paper-shadow: rgba(0, 0, 0, 0.5);
