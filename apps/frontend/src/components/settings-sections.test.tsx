@@ -9,6 +9,26 @@ afterEach(() => {
 });
 
 const setupStatus = {
+  channels: {
+    slack: {
+      localConfiguration: "configured",
+      liveConnection: "unverified",
+      credentialValuesPresent: true,
+      approversConfigured: true,
+      missingPieces: [],
+      requirements: ["slack-app-credentials"],
+    },
+    email: {
+      localConfiguration: "partial",
+      liveDelivery: "unverified",
+      registeredMailboxes: 1,
+      registeredTaskMailbox: false,
+      intakeConfigured: false,
+      outboundConfigured: true,
+      missingPieces: ["EMAIL_TASK_SENDERS", "EMAIL_TASK_EMPLOYEES", "REGISTERED_TASK_MAILBOX"],
+      requirements: ["registered-mailbox", "cloudflare-email-routing"],
+    },
+  },
   slack: { signingSecret: true, botToken: true, approvers: 2, channelRepos: true },
   github: { token: true, app: false, publish: true, webhookSecret: false },
   gateway: { id: "default", token: true, reachable: "yes" },
@@ -61,6 +81,9 @@ describe("Environments section", () => {
     expect(automations.getByText("TypeSafe key")).toBeTruthy();
     const mailbox = card("Mailbox");
     expect(mailbox.getByText("Transactional email queue")).toBeTruthy();
+    expect(mailbox.getByText("Registered task mailbox")).toBeTruthy();
+    expect(mailbox.getByText(/Cloudflare Email Routing is external/)).toBeTruthy();
+    expect(slack.getAllByText(/presence is not live validation/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Open automations →" }));
     expect(onNavigate).toHaveBeenLastCalledWith("automations");
     fireEvent.click(screen.getByRole("button", { name: "Open mailbox →" }));

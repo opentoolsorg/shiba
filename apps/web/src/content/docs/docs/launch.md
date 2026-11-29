@@ -52,7 +52,7 @@ see [Model authentication modes](/docs/model-auth/).
   `setWebhook` to `/api/telegram/webhook` with `TELEGRAM_WEBHOOK_SECRET`;
   Discord via the Interactions Endpoint at `/api/discord/interactions` with
   `DISCORD_PUBLIC_KEY`.
-- **Check** — `https://<host>/api/setup/status` after signing in.
+- **Check** — `https://<host>/api/setup/status` after signing in. It reports local configuration and bindings; for Slack and email it does not prove live provider access or delivery, so still run the channel-specific live tests.
 
 ## When `alchemy deploy` can't plan (narrow API token)
 

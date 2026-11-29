@@ -762,7 +762,7 @@ export class Automations {
     }
     if (request.method === "POST" && url.pathname === "/internal/dedupe") {
       // Cross-isolate idempotency for retried Slack event deliveries:
-      // {key} → {seen}. Keys expire after one hour — Slack retries stop
+      // {key} → {seen}. Keys are bounded and expire after one hour — Slack retries stop
       // long before that, so the set stays tiny.
       let body: unknown;
       try {
@@ -774,16 +774,27 @@ export class Automations {
       if (typeof key !== "string" || !key) {
         return Response.json({ error: "Missing dedupe key." }, { status: 400 });
       }
-      const isGitHubPayload = key.startsWith("gh-payload:");
-      const storageKey = (isGitHubPayload ? GITHUB_PAYLOAD_PREFIX : DEDUPE_PREFIX) + key.slice(0, 200);
-      if (
-        await this.ctx.storage.get<number>(storageKey) ||
-        (isGitHubPayload && await this.ctx.storage.get<number>(DEDUPE_PREFIX + key.slice(0, 200)))
-      ) {
-        return Response.json({ seen: true });
+      if (key.length > 256 || [...key].some((char) => { const code = char.charCodeAt(0); return code < 32 || code === 127; })) {
+        return Response.json({ error: "Invalid dedupe key." }, { status: 400 });
       }
+      const isGitHubPayload = key.startsWith("gh-payload:");
+      const storageKey = (isGitHubPayload ? GITHUB_PAYLOAD_PREFIX : DEDUPE_PREFIX) + key;
+      const legacyGitHubKey = isGitHubPayload ? DEDUPE_PREFIX + key : "";
       const now = Date.now();
-      await this.ctx.storage.put(storageKey, now);
+      // The check and insert are one storage transaction. Concurrent retries
+      // may interleave around individual gets/puts even inside one Durable
+      // Object; neither may pass the admission check twice.
+      const seen = await this.ctx.storage.transaction(async (transaction) => {
+        if (
+          await transaction.get<number>(storageKey) ||
+          (legacyGitHubKey && await transaction.get<number>(legacyGitHubKey))
+        ) {
+          return true;
+        }
+        await transaction.put(storageKey, now);
+        return false;
+      });
+      if (seen) return Response.json({ seen: true });
       try {
         await this.sweepDedupe(now);
       } catch (error) {

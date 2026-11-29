@@ -29,6 +29,7 @@ export async function seenDelivery(env: Env, key: string): Promise<boolean> {
       body: JSON.stringify({ key }),
     }),
   );
+  if (!response.ok) throw new Error(`Delivery dedupe failed (${response.status}).`);
   const body = (await response.json().catch(() => ({}))) as { seen?: boolean };
-  return response.ok && body.seen === true;
+  return body.seen === true;
 }

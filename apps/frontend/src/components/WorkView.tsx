@@ -17,6 +17,7 @@ import { WorkLeftPanel, type WorkLeftPanelProps, type WorkScope } from "./WorkLe
 import { WORK_LIST_GROUPS, WorkListFooter, WorkListView, WorkStatusIcon, workListGroup, type WorkListGroup } from "./WorkListView";
 import { type OrganizationEmployee, type OrganizationUser, WorkOrganizationView } from "./WorkOrganizationView";
 import { WorkPeek, type WorkPeekProps } from "./WorkPeek";
+import { isBudgetHeldRun, runVisibilityLabel } from "./run-visibility";
 import { WorkQuickAdd } from "./WorkQuickAdd";
 import { WorkTimelineView } from "./WorkTimelineView";
 
@@ -313,7 +314,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
     for (const r of runs) {
       if (r.archivedAt !== undefined) continue;
       const group: WorkTask["group"] = r.status === "pending" ? "queued" : r.status === "running" ? "running" : r.status !== "completed" ? "attention" : r.pullUrl ? "pr-open" : "done";
-      map.set(`run-${r.runId}`, { id: r.runId, kind: "run", title: r.task || "Untitled run", repo: parseRepoName(r.repoUrl) || "", group, stateLabel: group === "attention" ? statusLabel(r.status) : STATUS_GROUPS.find((g) => g.id === group)!.name, createdAt: r.createdAt, updatedAt: r.updatedAt || r.createdAt, rawStatus: r.status, routine: r.routine });
+      map.set(`run-${r.runId}`, { id: r.runId, kind: "run", title: r.task || "Untitled run", repo: parseRepoName(r.repoUrl) || "", group, stateLabel: isBudgetHeldRun(r) ? runVisibilityLabel(r) : group === "attention" ? statusLabel(r.status) : STATUS_GROUPS.find((g) => g.id === group)!.name, createdAt: r.createdAt, updatedAt: r.updatedAt || r.createdAt, rawStatus: r.status, routine: r.routine });
     }
     const runIds = new Set(runs.map((r) => r.runId));
     for (const s of sessions) {

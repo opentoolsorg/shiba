@@ -14,13 +14,17 @@ in two test-only files:
   omitting parts of the row unless the platform genuinely lacks the surface
   (the row's `lane` fixture is the only optional part, and omitting it means
   the matrix proves nothing about that lane's replay handling).
+- `apps/backend/test/telegram-production-dedupe.test.ts` — production Worker
+  ingress proof that the Telegram route wires the durable Automations dedupe
+  boundary and returns a retryable, redacted 503 when that boundary fails.
+  Handler-level injection alone cannot catch a missing production wire.
 
 ## Invariants and where they are locked
 
 | Invariant | What the matrix proves |
 | --- | --- |
 | Signature/auth | The lane's real transport accepts a correctly authenticated delivery, fails closed with 503 when its secrets are unset, refuses unauthenticated deliveries with 401 before parsing, and rejects a tampered body where the platform signs the bytes. Telegram (shared secret) and Teams (JWT bound to the serviceUrl) authenticate the delivery rather than the body; the row declares that with `bodyUnsigned`. |
-| Dedupe | Parsing a delivery twice yields the same non-empty delivery id, message and action ids differ, conversation keys are namespaced `<channel>:` so lanes never share a dedupe or orchestrator namespace, and a replayed authenticated delivery through the real webhook handler triggers at most one unit of work. |
+| Dedupe | Parsing a delivery twice yields the same non-empty delivery id, message and action ids differ, conversation keys are namespaced `<channel>:` so lanes never share a dedupe or orchestrator namespace, and a replayed authenticated delivery through the real webhook handler triggers at most one unit of work, and dedupe-backend failure closes the lane to a retryable/no-queue outcome rather than dispatching an unproven duplicate. |
 | No execution before approval | Intake (`queueChatRun`) only ever POSTs `/api/runs` — one call, no sandbox or execution endpoint — and queues nothing when the orchestrator cannot mint an approval. A replayed or expired decision resolves nothing. The publication executor refuses pending, rejected, executed, future-dated, or TTL-expired approvals. |
 | Approver binding | Publication executes only for the channel's own allowlisted human (`SLACK_APPROVERS`, `TELEGRAM_APPROVERS`, `DISCORD_APPROVERS`, `TEAMS_APPROVERS`); a decider missing from the list, an `agent:`/`system:`/`automation:` prefix, or a decider allowlisted only on a different channel is refused before any GitHub traffic. |
 | Result/postback shape | Approval card text carries the exact repo, frozen task, approval id, and the separate-publication notice within `CARD_TASK_LIMIT` bounds; the decision line names the decider and whether a run started; postbacks are capped per platform (Discord 2000, others 4000) and never post into web or unknown threads. |

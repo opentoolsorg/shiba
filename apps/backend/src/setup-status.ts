@@ -13,11 +13,15 @@ import { isAccessConfigured } from "./request-auth.js";
 import { isHostedProviderAccessStopped } from "./hosted-provider-kill-switch.js";
 import { runSetupDoctor, type SetupDoctorReport } from "./setup-doctor.js";
 import { listMissingSetupSecrets, type SetupSecretRow } from "./setup-missing-secrets.js";
-import { LOCAL_RUNTIME_FLAG } from "@shiba/shared";
+import { LOCAL_RUNTIME_FLAG, type ChannelSetupStatuses } from "@shiba/shared";
 import { readModelRoute, readToolSetup, type ModelRouteStatus, type ToolSetupRow } from "./model-route-status.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
+import { mailboxDirectoryStub } from "./mailbox-do.js";
+import { EMAIL_ADDRESS_RE } from "./email-task-validation.js";
+import { parseChannelRepoMap } from "./slack-context.js";
 
 export interface SetupStatus {
+  channels: ChannelSetupStatuses;
   slack: {
     signingSecret: boolean;
     botToken: boolean;
@@ -69,15 +73,111 @@ async function probeGateway(env: Env): Promise<SetupStatus["gateway"]["reachable
   }
 }
 
+/**
+ * Count the mailbox registry without making setup status depend on it. `null`
+ * means the dashboard could not read local registry state; it never means zero.
+ */
+interface RegisteredMailboxSummary {
+  count: number;
+  addresses: ReadonlySet<string>;
+}
+
+async function readRegisteredMailboxSummary(env: Env): Promise<RegisteredMailboxSummary | null> {
+  if (!env.Mailbox || typeof env.Mailbox.get !== "function" || typeof env.Mailbox.idFromName !== "function") {
+    return null;
+  }
+  try {
+    const response = await mailboxDirectoryStub(env).fetch(new Request("https://internal/internal/mailbox/mailboxes"));
+    if (!response.ok) return null;
+    const body = (await response.json()) as { mailboxes?: unknown };
+    if (!Array.isArray(body.mailboxes)) return null;
+    const addresses = new Set<string>();
+    for (const row of body.mailboxes) {
+      if (typeof row === "object" && row !== null && typeof (row as { address?: unknown }).address === "string") {
+        addresses.add((row as { address: string }).address.trim().toLowerCase());
+      }
+    }
+    return { count: body.mailboxes.length, addresses };
+  } catch {
+    return null;
+  }
+}
+
+function hasConfiguredSender(raw: string | undefined): boolean {
+  return Boolean(raw?.split(",").some((entry) => EMAIL_ADDRESS_RE.test(entry.trim())));
+}
+
+function readChannelSetupStatuses(env: Env, approverCount: number, registeredMailboxes: RegisteredMailboxSummary | null): ChannelSetupStatuses {
+  const slackMissing: string[] = [];
+  if (!env.SLACK_SIGNING_SECRET?.trim()) slackMissing.push("SLACK_SIGNING_SECRET");
+  if (!env.SLACK_BOT_TOKEN?.trim()) slackMissing.push("SLACK_BOT_TOKEN");
+  if (approverCount === 0) slackMissing.push("SLACK_APPROVERS");
+  const slackCredentials = !slackMissing.includes("SLACK_SIGNING_SECRET") && !slackMissing.includes("SLACK_BOT_TOKEN");
+
+  const emailMissing: string[] = [];
+  const sendersConfigured = hasConfiguredSender(env.EMAIL_TASK_SENDERS);
+  const employeeMap = Object.fromEntries(Object.entries(parseChannelRepoMap(env.EMAIL_TASK_EMPLOYEES))
+    .filter(([address, employee]) => EMAIL_ADDRESS_RE.test(address) && employee.trim().length > 0));
+  const employeesConfigured = Object.keys(employeeMap).length > 0;
+  // Runtime lookup is the exact lowercase envelope recipient key; do not
+  // normalize away a config spelling that would miss at runtime.
+  const registeredTaskMailbox = registeredMailboxes !== null && Object.keys(employeeMap)
+    .some((address) => registeredMailboxes.addresses.has(address));
+  if (!sendersConfigured) emailMissing.push("EMAIL_TASK_SENDERS");
+  if (!employeesConfigured) emailMissing.push("EMAIL_TASK_EMPLOYEES");
+  if (registeredMailboxes?.count === 0) {
+    emailMissing.push("REGISTERED_MAILBOX");
+  } else if (employeesConfigured && registeredMailboxes !== null && !registeredTaskMailbox) {
+    emailMissing.push("REGISTERED_TASK_MAILBOX");
+  }
+  if (env.SEND_EMAIL === undefined) emailMissing.push("SEND_EMAIL");
+  const emailKnownPieces = [
+    sendersConfigured,
+    employeesConfigured,
+    registeredMailboxes !== null ? registeredMailboxes.count > 0 : null,
+    env.SEND_EMAIL !== undefined,
+  ];
+  const emailConfigured = registeredMailboxes !== null && registeredTaskMailbox && emailMissing.length === 0;
+
+  return {
+    slack: {
+      localConfiguration: slackMissing.length === 0 ? "configured" : slackMissing.length === 3 ? "missing" : "partial",
+      liveConnection: "unverified",
+      credentialValuesPresent: slackCredentials,
+      approversConfigured: approverCount > 0,
+      missingPieces: slackMissing,
+      requirements: ["slack-app-credentials"],
+    },
+    email: {
+      localConfiguration: registeredMailboxes === null
+        ? "unknown"
+        : emailConfigured
+          ? "configured"
+          : emailKnownPieces.some((piece) => piece === true)
+            ? "partial"
+            : "missing",
+      liveDelivery: "unverified",
+      registeredMailboxes: registeredMailboxes?.count ?? null,
+      registeredTaskMailbox,
+      intakeConfigured: sendersConfigured && employeesConfigured,
+      outboundConfigured: env.SEND_EMAIL !== undefined,
+      missingPieces: emailMissing,
+      requirements: ["registered-mailbox", "cloudflare-email-routing"],
+    },
+  };
+}
+
 export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: string): Promise<SetupStatus> {
   const approvers = (env.SLACK_APPROVERS ?? "")
     .split(",")
     .map((id) => id.trim())
     .filter(Boolean);
+  const registeredMailboxes = await readRegisteredMailboxSummary(env);
+  const channels = readChannelSetupStatuses(env, approvers.length, registeredMailboxes);
   const sso = getSsoReadiness(env);
   const modelSnapshot = await readModelConfig(env);
   const rolePins = modelSnapshot.policy.rolePins;
-  const base: Omit<SetupStatus, "doctor" | "deployment" | "missingSecrets" | "modelRoute" | "toolSetup"> = {
+  const base: Omit<SetupStatus, "channels" | "doctor" | "deployment" | "missingSecrets" | "modelRoute" | "toolSetup"> = {
     slack: {
       signingSecret: Boolean(env.SLACK_SIGNING_SECRET),
       botToken: Boolean(env.SLACK_BOT_TOKEN),
@@ -139,6 +239,7 @@ export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: 
   const openConnectorBound = Boolean(env.OPEN_CONNECTOR) || Boolean(env.OPEN_CONNECTOR_URL?.trim());
   return {
     ...base,
+    channels,
     deployment: {
       localRuntime: env[LOCAL_RUNTIME_FLAG] === "1" && env.LocalDispatch !== undefined,
       openConnectorBound,
