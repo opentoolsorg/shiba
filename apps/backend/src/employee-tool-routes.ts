@@ -589,7 +589,7 @@ export async function dispatchEmployeeToolForPrincipal(
   if (constraint?.resourcesByCapability) {
     const constrainedResources = constraint.resourcesByCapability[id] ?? [];
     const requested = toolName === "gmail_read" && Array.isArray(gmailIds) ? gmailIds as string[] : [resourceId];
-    if (!requested.every((resource) => constrainedResources.includes(resource))) return jsonError("employee_resource_outside_delegation_ceiling", 403);
+    if (!requested.every((resource) => constrainedResources.includes(resource))) return jsonError("employee_connection_or_resource_grant_missing", 403);
   }
   const pauseContext = {
     orgId, employeeId, actorId, executionContextId, toolName, args, resourceId,
@@ -737,7 +737,7 @@ export async function dispatchEmployeeToolForPrincipal(
       if (!nativeApprovalRecord || !await nativeApprovalDecisionCurrent(env, nativeApprovalRecord)) return employeeClaimFailure("approval authority changed");
       const claim = await claimEmployeeActionInvocation(env, {
         approvalId: approvedAction.approvalId, orgId, principal: actorId, tool: name,
-        argsHash: await hashToolArgs(toolArgs), idempotencyKey, employeeLevel: standaloneLevel as "ask" | "auto",
+        argsHash: await hashToolArgs(toolArgs), idempotencyKey, employeeLevel: standaloneLevel as "ask" | "auto", missingEmployeeLevel: defaultEmployeeToolLevel(action.risk),
       });
       if (claim.kind === "claimed") {
         return guardedDispatchRegistry.invoke(name, toolArgs, callPrincipal, {

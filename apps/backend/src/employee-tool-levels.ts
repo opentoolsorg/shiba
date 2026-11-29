@@ -22,7 +22,7 @@ export function allowedEmployeeToolLevels(toolName: string): EmployeeToolLevel[]
   return ASK_OR_OFF_ONLY.has(toolName) ? ["ask", "off"] : ["ask", "auto", "off"];
 }
 
-export function defaultEmployeeToolLevel(risk: "read" | "external_write"): EmployeeToolLevel {
+export function defaultEmployeeToolLevel(risk: "read" | "external_write"): "ask" | "auto" {
   return risk === "read" ? "auto" : "ask";
 }
 

@@ -128,7 +128,7 @@ describe("native employee approval owner and operator authorization", () => {
         allowedCapabilityIds: [capability], resourcesByCapability: { [capability]: resources }, levelsByCapability: { [capability]: level },
       },
     );
-    expect(await (await constrained(["slack"])).json()).toMatchObject({ error: "employee_resource_outside_delegation_ceiling" });
+    expect(await (await constrained(["slack"])).json()).toMatchObject({ error: "employee_connection_or_resource_grant_missing" });
     expect((await constrained(["slack"])).status).toBe(403);
     expect(await (await constrained([f.resourceId], "off")).json()).toMatchObject({ error: "employee_tool_off" });
     noEffects();
