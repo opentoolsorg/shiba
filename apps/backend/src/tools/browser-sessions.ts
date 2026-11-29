@@ -35,7 +35,8 @@ export type BrowserCommand =
   | { kind: "chrome-status"; actor: string; runId: string; commandId: string }
   | { kind: "chrome-poll"; actor: string; runId: string }
   | { kind: "chrome-result"; actor: string; runId: string; commandId: string; result: ChromeBrowserResult }
-  | { kind: "chrome-stop"; actor: string; runId: string };
+  | { kind: "chrome-stop"; actor: string; runId: string }
+  | { kind: "chrome-start"; actor: string; runId: string };
 
 export function chatBrowserKey(threadName: string) {
   return JSON.stringify(["chat", threadName]);

@@ -49,7 +49,7 @@ async function privateThread(request: Request, env: Env): Promise<{ actor: strin
  */
 export async function handleChromeBrowserBridge(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname !== "/api/chrome-browser/pending" && url.pathname !== "/api/chrome-browser/result" && url.pathname !== "/api/chrome-browser/stop") return null;
+  if (url.pathname !== "/api/chrome-browser/pending" && url.pathname !== "/api/chrome-browser/result" && url.pathname !== "/api/chrome-browser/stop" && url.pathname !== "/api/chrome-browser/start") return null;
   const thread = await privateThread(request, env);
   if (thread instanceof Response) return thread;
   const key = chromeBrowserKey(thread.name);
@@ -70,7 +70,7 @@ export async function handleChromeBrowserBridge(request: Request, env: Env): Pro
       }));
     }
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
-    return json(await browserCommand(env, key, { kind: "chrome-stop", actor: thread.actor, runId: thread.name }));
+    return json(await browserCommand(env, key, { kind: url.pathname.endsWith("/start") ? "chrome-start" : "chrome-stop", actor: thread.actor, runId: thread.name }));
   } catch (error) {
     return json({ error: error instanceof BrowserSessionError ? error.message : "Chrome browser bridge is unavailable." }, 409);
   }

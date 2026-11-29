@@ -564,6 +564,10 @@ export class BrowserSession extends DurableObject<Env> {
           ...(relay.stoppedAt ? { stopped: true } : {}),
         });
       }
+      case "chrome-start": {
+        await this.writeChromeRelay({ ...relay, actor: command.actor, runId: command.runId, stoppedAt: undefined });
+        return json({ ok: true, state: "active" });
+      }
       case "chrome-poll": {
         const now = Date.now();
         const available = relay.commands.filter((item) => item.status === "pending").slice(0, 8);

@@ -38,7 +38,7 @@ export function ChromeBrowserBridge() {
           if (parsed.success) {
             if (parsed.data.state === "stopped") await fetch("/api/chrome-browser/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
             const connected = await sendChromeMessage({ version: 1, type: "shiba.connect" });
-            if (connected?.stoppedAt) await fetch("/api/chrome-browser/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
+            if (connected?.stoppedAt) await fetch("/api/chrome-browser/start", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
             for (const command of parsed.data.commands) {
               const completed = await sendChromeMessage({ version: 1, type: "shiba.command", command });
               if (completed?.ok) delay = 300;
