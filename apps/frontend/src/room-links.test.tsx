@@ -106,6 +106,15 @@ describe("canonical workspace room links", () => {
     expect(window.location.search).toBe("");
     expect(result.current.roomId).toBeUndefined();
   });
+  it("clears a project selector when explicit navigation clears its workspace", () => {
+    window.history.replaceState(null, "", `/projects/?workspace=${workspaceId}&project=team-project`);
+    const value = { ...directory(), selectedWorkspaceId: workspaceId };
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+
+    act(() => result.current.clear());
+
+    expect(window.location.search).toBe("");
+  });
   it("does not resurrect an old linked room after explicitly switching workspace and a popstate", () => {
     openLink(); const value = { ...directory(), selectedWorkspaceId: workspaceId };
     const { result, rerender } = renderHook(({ value }) => useRoomLinkRoute(actor, value), { initialProps: { value } });
