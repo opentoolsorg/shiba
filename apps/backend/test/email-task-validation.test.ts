@@ -68,4 +68,20 @@ describe("describeEmailTaskIntake", () => {
     expect(malformedJson.employees).toEqual({ configured: true, validMailboxes: 0, invalidEntries: 1 });
     expect(malformedJson.enabled).toBe(false);
   });
+
+  it("does not count repository defaults for mailboxes that cannot receive tasks", () => {
+    const status = describeEmailTaskIntake(env({
+      EMAIL_TASK_SENDERS: "alice@example.com",
+      EMAIL_TASK_EMPLOYEES: JSON.stringify({ "mapped@shiba.example": "engineering" }),
+      EMAIL_TASK_REPOS: JSON.stringify({
+        "unmapped@shiba.example": "https://github.com/owner/repo",
+        "mapped@shiba.example": "https://github.com/owner/repo",
+      }),
+    }));
+
+    expect(status.repos).toEqual({ configured: true, validMailboxes: 1, invalidEntries: 1 });
+    expect(status.wellFormed).toBe(false);
+    expect(status.locallyReady).toBe(false);
+  });
+
 });

@@ -155,3 +155,27 @@ test("auth.test summary verifies installation identity and scopes truthfully", (
   const unknown = summarizeSlackAuthTest({ ok: true, team_id: "T123" }, "");
   assert.ok(unknown.some((row) => row.severity === "warn" && row.message.includes("unknown rather than absent")));
 });
+
+
+test("manifest validation requires the registered command, events, interactivity, and bot scopes", () => {
+  const broken = manifest
+    .replace("command: /shiba", "command: /renamed")
+    .replace("      - app_mention\n", "")
+    .replace("is_enabled: true", "is_enabled: false");
+  const result = validateManifest(broken);
+  assert.equal(hasErrors(result.findings), true);
+  for (const id of ["manifest.command.name", "manifest.events.app_mention", "manifest.interactivity.enabled"]) {
+    assert.ok(result.findings.some((row) => row.id === id && row.severity === "error"), id);
+  }
+  const userOnly = manifest.replace("    bot:\n", "    user:\n");
+  const userResult = validateManifest(userOnly);
+  assert.ok(userResult.findings.some((row) => row.id === "manifest.scopes.core" && row.severity === "error"));
+});
+
+test("dotenv and yaml parsing accept deployment-compatible spacing, comments, and quotes", () => {
+  const parsed = parseDotEnv('SLACK_SIGNING_SECRET = file-secret # comment\nSLACK_BOT_TOKEN="xoxb file"\n');
+  assert.equal(parsed.SLACK_SIGNING_SECRET, "file-secret");
+  assert.equal(parsed.SLACK_BOT_TOKEN, "xoxb file");
+  const quoted = manifest.replace("url: https://YOUR-WORKER.workers.dev/api/slack/events", 'url: "https://YOUR-WORKER.workers.dev/api/slack/events" # events');
+  assert.equal(hasErrors(validateManifest(quoted).findings), false);
+});

@@ -53,11 +53,13 @@ export function parseDotEnv(text) {
   for (const line of text.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
-    const match = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(trimmed);
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(trimmed);
     if (!match) continue;
     let value = match[2];
     if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
+    } else {
+      value = value.replace(/\s+#.*$/, "").trimEnd();
     }
     values[match[1]] = value;
   }
@@ -78,7 +80,13 @@ function extractBlock(text, startPattern, endPattern) {
 }
 
 function extractYamlUrl(block) {
-  return /^\s*url:\s*(\S+)\s*$/m.exec(block)?.[1] ?? /^\s*request_url:\s*(\S+)\s*$/m.exec(block)?.[1] ?? null;
+  const raw = /^\s*url:\s*(.+?)\s*$/m.exec(block)?.[1] ?? /^\s*request_url:\s*(.+?)\s*$/m.exec(block)?.[1];
+  if (!raw) return null;
+  const uncommented = raw.replace(/\s+#.*$/, "").trim();
+  if ((uncommented.startsWith('"') && uncommented.endsWith('"')) || (uncommented.startsWith("'") && uncommented.endsWith("'"))) {
+    return uncommented.slice(1, -1);
+  }
+  return uncommented;
 }
 
 function endpointPath(urlText) {
@@ -98,13 +106,18 @@ function endpointOrigin(urlText) {
 }
 
 export function parseManifestScopes(text) {
-  const scopesBlock = extractBlock(text, /^ {2}scopes:/m, /^settings:/m);
-  return scopesBlock
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith("- "))
-    .map((line) => line.slice(2).trim())
-    .filter(Boolean);
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => /^ {4}bot:\s*$/.test(line));
+  if (start < 0) return [];
+  const scopes = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^ {6}-\s+/.test(line)) {
+      scopes.push(line.replace(/^ {6}-\s+/, "").trim());
+      continue;
+    }
+    if (line.trim() && !/^ {7,}\S/.test(line)) break;
+  }
+  return scopes.filter(Boolean);
 }
 
 export function validateManifest(text, { expectedBaseUrl = null, templateAllowed = true } = {}) {
@@ -147,6 +160,22 @@ export function validateManifest(text, { expectedBaseUrl = null, templateAllowed
         findings.push(finding("ok", `manifest.${name}.origin`, `${name} URL origin matches the configured Worker origin.`));
       }
     }
+  }
+
+  if (!/^\s*-\s*command:\s*\/(?:shiba)\s*$/m.test(blocks.command)) {
+    findings.push(finding("error", "manifest.command.name", "Slash command registration must be exactly /shiba."));
+  } else {
+    findings.push(finding("ok", "manifest.command.name", "Slash command registration is /shiba."));
+  }
+  if (!/^\s*-\s*app_mention\s*$/m.test(blocks.events)) {
+    findings.push(finding("error", "manifest.events.app_mention", "Event subscriptions must include app_mention."));
+  } else {
+    findings.push(finding("ok", "manifest.events.app_mention", "Event subscriptions include app_mention."));
+  }
+  if (!/^\s*is_enabled:\s*true\s*$/m.test(blocks.interact)) {
+    findings.push(finding("error", "manifest.interactivity.enabled", "Interactivity must be enabled for approval buttons."));
+  } else {
+    findings.push(finding("ok", "manifest.interactivity.enabled", "Interactivity is enabled."));
   }
 
   const scopes = parseManifestScopes(text);

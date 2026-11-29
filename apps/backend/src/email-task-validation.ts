@@ -75,11 +75,36 @@ function validRepoUrl(value: string): boolean {
   }
 }
 
+
+function validMailboxKeys(raw: string | undefined, valueIsUsable: (value: string) => boolean): Set<string> {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) return new Set();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return new Set();
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return new Set();
+  return new Set(Object.entries(parsed as Record<string, unknown>)
+    .filter(([mailbox, value]) => mailbox === mailbox.toLowerCase() && EMAIL_ADDRESS_RE.test(mailbox) && typeof value === "string" && value.trim() !== "" && valueIsUsable(value))
+    .map(([mailbox]) => mailbox));
+}
+
 /** Validate only local env shape; never include configured addresses or URLs in the result. */
 export function describeEmailTaskIntake(env: Env): EmailTaskIntakeDiagnostics {
   const senders = senderDiagnostics(env.EMAIL_TASK_SENDERS);
   const employees = mailboxMapDiagnostics(env.EMAIL_TASK_EMPLOYEES, () => true);
-  const repos = mailboxMapDiagnostics(env.EMAIL_TASK_REPOS, validRepoUrl);
+  const rawRepos = mailboxMapDiagnostics(env.EMAIL_TASK_REPOS, validRepoUrl);
+  const employeeMailboxes = validMailboxKeys(env.EMAIL_TASK_EMPLOYEES, () => true);
+  const usableRepoMailboxes = [...validMailboxKeys(env.EMAIL_TASK_REPOS, validRepoUrl)]
+    .filter((mailbox) => employeeMailboxes.has(mailbox)).length;
+  const unusableRepoEntries = Math.max(0, rawRepos.validMailboxes - usableRepoMailboxes);
+  const repos = {
+    ...rawRepos,
+    validMailboxes: usableRepoMailboxes,
+    invalidEntries: rawRepos.invalidEntries + unusableRepoEntries,
+  };
   const configured = senders.configured || employees.configured || repos.configured;
   const enabled = senders.validEntries > 0 && employees.validMailboxes > 0;
   const wellFormed =
