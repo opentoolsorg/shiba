@@ -719,7 +719,7 @@ function buildPoller(): void {
     ? createApprovalsPoller({
         fetch: (url) => sessionFetch(url),
         approvalsUrl: `${origin}/api/approvals`,
-        openUrl: `${origin}/app/?tab=approvals`,
+        openUrl: `${origin}${dashboardPath("approvals")}`,
         showWindow,
         loadURL: loadAppUrl,
         notify,
@@ -779,10 +779,10 @@ function onTraySelect(id: string): void {
       openPath("/app/");
       return;
     case "approvals":
-      openPath("/app/?tab=approvals");
+      openPath(dashboardPath("approvals"));
       return;
     case "connect":
-      openPath("/app/?tab=remote");
+      openPath(dashboardPath("remote"));
       return;
     case "disconnect":
       return void disconnectLocal();
