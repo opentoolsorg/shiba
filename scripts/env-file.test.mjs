@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { effectiveDeploymentEnv, isSensitiveEnvName, mintOperationalSecret, parseDeploymentEnvText, parseEnvText, patchEnvText, selectWorkerHost, serializeEnvAssignment, writeEnvFileAtomic } from "./env-file-lib.mjs";
+import { effectiveDeploymentEnv, isSensitiveEnvName, mintOperationalSecret, parseDeploymentEnvText, patchEnvText, selectWorkerHost, serializeEnvAssignment, writeEnvFileAtomic } from "./env-file-lib.mjs";
 
 test("env patching preserves comments, order, unknown lines and untouched values", () => {
   const original = "# operator notes\nGITHUB_TOKEN=keep-me\nEMPTY=\nexport NOT_SIMPLE=x\nCLOUDFLARE_ACCOUNT_ID=old\n";
@@ -14,7 +14,7 @@ test("env patching preserves comments, order, unknown lines and untouched values
     SKIPPED: "",
   });
   assert.equal(next, "# operator notes\nGITHUB_TOKEN=keep-me\nEMPTY=\nexport NOT_SIMPLE=x\nCLOUDFLARE_ACCOUNT_ID=new\nINTERNAL_SIGNING_KEY=minted\n");
-  assert.deepEqual(parseEnvText(next), {
+  assert.deepEqual(parseDeploymentEnvText(next), {
     GITHUB_TOKEN: "keep-me",
     EMPTY: "",
     NOT_SIMPLE: "x",
@@ -42,11 +42,14 @@ test("credential-bearing variable names are masked as sensitive", () => {
   assert.equal(isSensitiveEnvName("ACP_REGISTRY_JSON"), false);
 });
 
-test("export assignments and backtick quoting round-trip without losing valid prefixes", () => {
+test("export assignments stay untouched when valid, while rewrites become canonical", () => {
   const original = "export HOOK=\"hook#secret\" # operator comment\n";
   assert.equal(patchEnvText(original, { HOOK: "hook#secret" }), original);
-  assert.deepEqual(parseEnvText("export A=1\n"), { A: "1" });
-  assert.deepEqual(parseEnvText("  export A=1\n"), { A: "1" });
+  assert.equal(patchEnvText("export HOOK=old\n", { HOOK: "new" }), "HOOK=new\n");
+  assert.equal(patchEnvText("\uFEFFHOOK=old\n", { HOOK: "new" }), "HOOK=new\n");
+  assert.equal(patchEnvText("export\tHOOK=old\n", { HOOK: "new" }), "HOOK=new\n");
+  assert.deepEqual(parseDeploymentEnvText("export A=1\n"), { A: "1" });
+  assert.deepEqual(parseDeploymentEnvText("  export A=1\n"), { A: "1" });
   const indented = "  export HOOK=\"hook#secret\" # operator comment\n";
   assert.equal(patchEnvText(indented, { HOOK: "hook#secret" }), indented);
   const mixed = "both\\\"quotes'\nnewline";

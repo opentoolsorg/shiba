@@ -6,15 +6,6 @@ export function isSensitiveEnvName(name) {
   return /TOKEN|SECRET|KEY|DSN|HEADERS|PASSWORD|CREDENTIAL|AUTH_JSON/.test(name);
 }
 
-export function parseEnvText(text) {
-  const env = {};
-  for (const line of text.split("\n")) {
-    const match = /^\s*(?:export\s+)?([A-Z0-9_]+)=(.*)$/.exec(line.replace(/\r$/, ""));
-    if (match) env[match[1]] = match[2];
-  }
-  return env;
-}
-
 export function mintOperationalSecret(name, bytes = 32) {
   if (name === "MODEL_CREDENTIAL_KEY") return randomBytes(32).toString("hex");
   return randomBytes(bytes).toString("base64url");
@@ -58,9 +49,9 @@ export function serializeEnvAssignment(key, value) {
 }
 
 function envAssignment(line) {
-  const match = /^(\s*(?:export\s+)?)([A-Z0-9_]+)=([\s\S]*)$/.exec(line);
+  const match = /^\s*(?:export\s+)?([A-Z0-9_]+)=([\s\S]*)$/.exec(line);
   if (!match) return null;
-  return { prefix: match[1] ?? "", key: match[2], valueText: match[3] };
+  return { key: match[1], valueText: match[2] };
 }
 
 function splitEnvLogicalLines(text) {
@@ -107,7 +98,7 @@ export function patchEnvText(original, values) {
     } catch {
       // Replace an unparseable assignment with a verified representation below.
     }
-    return `${assignment.prefix}${assignment.key}=${serializeEnvAssignment(assignment.key, values[assignment.key])}`;
+    return `${assignment.key}=${serializeEnvAssignment(assignment.key, values[assignment.key])}`;
   });
   for (const [key, value] of Object.entries(values)) {
     if (!seen.has(key) && value !== "") patched.push(`${key}=${serializeEnvAssignment(key, value)}`);
