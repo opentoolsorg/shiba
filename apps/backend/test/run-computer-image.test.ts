@@ -46,6 +46,18 @@ sleep 0.3
 xdotool search --onlyvisible --class '^chromium-browser$' getwindowname %@ | grep -F -- "$payload"
 test ! -e /tmp/unexpected
 "$C" tool scroll '{"dx":0,"dy":120}'
+windows="$($C tool list_windows '{}')"
+printf '%s' "$windows" | grep -q '"windows"'
+tree="$($C tool accessibility_tree '{}')"
+printf '%s' "$tree" | grep -q 'window:'
+printf '%s' "$tree" | grep -q 'AT-SPI controls'
+wid=$(printf '%s' "$windows" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin)["windows"][0]["id"])')
+launch="$($C tool launch_app '{"app":"browser"}')"
+printf '%s' "$launch" | grep -q '"ok": true'
+focus="$($C tool focus_window "{\"window\":\"$wid\"}")"
+printf '%s' "$focus" | grep -q '"ok": true'
+zoom="$($C tool zoom '{}')"
+printf '%s' "$zoom" | grep -q '^iVBORw0KGgo'
 latest=/tmp/shiba-run-computer/latest.png
 test "$("$C" tool shot '{}')" = "$latest"
 cp "$latest" /tmp/agent.png
@@ -112,6 +124,21 @@ with (root / 'lock').open() as lock:
     (root / 'lease').write_text(str(time.time_ns() // 1_000_000 + 5000))
 assert waiting.wait(timeout=3) == 75
 PY
+expect_status 64 "$C" tool click '{"x":10,"y":10,"risk":"delete"}'
+"$C" tool click '{"x":10,"y":10,"risk":"delete","confirm":true}'
+batch="$($C tool run_steps '{"steps":[{"type":"click","x":10,"y":10},{"type":"key","keys":"Return"},{"type":"shot"}]}')"
+BATCH="$batch" /usr/bin/python3 - <<'PY'
+import json, os
+batch = json.loads(os.environ['BATCH'])
+assert batch['ok'] is True and batch['steps'] == 3 and batch['screenshotBase64'].startswith('iVBORw0KGgo')
+PY
+"$C" recording | base64 -d >/tmp/recording.mp4
+/usr/bin/python3 - <<'PY'
+from pathlib import Path
+data = Path('/tmp/recording.mp4').read_bytes()
+assert 12 <= len(data) <= 8_000_000 and data[4:8] == b'ftyp'
+PY
+ffprobe -v error -show_entries chapter=chapter -of csv=p=0 /tmp/recording.mp4 | grep -q .
 rm "$latest"
 ln -s /tmp/agent.png "$latest"
 expect_status 69 "$C" evidence

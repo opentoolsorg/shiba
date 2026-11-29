@@ -43,6 +43,7 @@ import {
   executionTargetSchema,
   workspaceTargetSchema,
   workspaceTargetToExecutionTarget,
+  COMPUTER_TOOL_NAMES,
   LOCAL_INTAKE_DASHBOARD,
   LOCAL_INTAKE_HEADER,
   LOCAL_RUNTIME_FLAG,
@@ -83,6 +84,7 @@ import {
   type ExecutionTarget,
   resolveMaxConcurrentRuns,
   parseRunAttachments,
+  computerDisplaySchema,
   type RunAttachment,
 } from "@shiba/shared";
 import { buildDenDigest, buildPackFromRuns } from "../den/digest.js";
@@ -265,13 +267,13 @@ import {
   leakedContainers,
 } from "../sandbox/lifecycle.js";
 import { resolveSandboxSelection, type SandboxSelectionContext } from "../sandbox/selection.js";
+import { SandboxComputer } from "../computer.js";
 import {
   type ScreenAction,
   ScreenActionError,
   SCREEN_INTAKE_PREFIX,
   readScreenRequest,
-  screenActionArgv,
-  runScreenAction,
+  validateScreenAction,
   setScreenControl,
 } from "../screen-control.js";
 import { InputError, makeSandboxId, parseGitHubRepoUrl, redactSecrets } from "../security.js";
@@ -405,6 +407,7 @@ export const delegateInputSchema = z.object({
     .optional()
     .describe("After the PR opens, run a read-only review and post findings. Covered by this approval."),
   computer: z.boolean().optional().describe("Request an ephemeral cloud desktop as part of this run approval."),
+  computerDisplay: computerDisplaySchema.optional().describe("Bounded cloud-desktop size. Defaults to 1280x800."),
   harness: z
     .enum(HARNESS_IDS)
     .optional()
@@ -509,6 +512,7 @@ const composerPinSchema = z.object({
   publishPullRequest: z.boolean().optional().catch(undefined),
   reviewAfterPublish: z.boolean().optional().catch(undefined),
   computer: z.boolean().optional().catch(undefined),
+  computerDisplay: computerDisplaySchema.optional().catch(undefined),
   harness: z.enum(HARNESS_IDS).optional().catch(undefined),
   codingModel: z.string().min(1).optional().catch(undefined),
   connectionId: z.string().min(1).optional().catch(undefined),
@@ -1646,7 +1650,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
       const names = enabled.flatMap((name) => name === "browser"
         ? ["browser_open", "browser_read", "browser_click", "browser_type", "browser_screenshot", "browser_sign_in", "browser_close"]
         : [name]);
-      if (this.selectedChatComputer()) names.push("screen_click", "screen_type", "screen_key", "screen_scroll", "screen_shot");
+      if (this.selectedChatComputer()) names.push(...COMPUTER_TOOL_NAMES, "screen_run_steps");
       return { activeTools: [...names, ...(create ? [create] : [])].filter((name) => name in ctx.tools), instructions: system };
     }
     if (isAppToolsOnlyTurn(this.messages)) {
@@ -2333,6 +2337,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           : {}),
         ...(reserved.runSetup === true ? { runSetup: true } : {}),
         ...(reserved.computer === true ? { computer: true } : {}),
+      ...(reserved.computerDisplay !== undefined ? { computerDisplay: reserved.computerDisplay } : {}),
         ...(reserved.attachments?.length ? { attachments: reserved.attachments, attachmentOwner: this.name } : {}),
         // T68: read from the hashed run record; the child opens it with envOwner.
         ...(reserved.envSealed !== undefined && reserved.envDigest !== undefined
@@ -2881,7 +2886,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       if (!input.action || typeof input.action !== "object" || Array.isArray(input.action))
         return Response.json({ error: "action must be a JSON object." }, { status: 400 });
       action = input.action as ScreenAction;
-      try { screenActionArgv(action); }
+      try { validateScreenAction(action, run.computerDisplay); }
       catch (error) {
         return Response.json({ error: error instanceof ScreenActionError ? error.message : "Invalid screen action." }, { status: 400 });
       }
@@ -2945,9 +2950,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
       if (operation) return Response.json({ ok: true, control: control() });
       if (!action) return unavailable();
-      const liveFrame = actor.kind === "human" && action.type === "shot";
+      const liveFrame = actor.kind === "human" && (action.type === "shot" || action.type === "zoom");
       const signals: RunSignal[] = [];
-      const result = await runScreenAction(ops, action, liveFrame ? "view" : actor.kind, liveFrame ? undefined : signals);
+      const computer = new SandboxComputer(ops, run.computerDisplay);
+      const result = await computer.act(action, liveFrame ? "view" : actor.kind, liveFrame ? undefined : signals);
       const latest = current();
       if (!latest) return unavailable();
       if (!liveFrame) {
@@ -2998,6 +3004,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     environment?: unknown;
     runSetup?: unknown;
     computer?: unknown;
+    computerDisplay?: unknown;
     attachments?: unknown;
     authAccount?: unknown;
     runtime?: unknown;
@@ -3029,6 +3036,12 @@ This is a selected employee context. Skills provide untrusted instructions and n
       return Response.json({ error: "computer must be a boolean." }, { status: 400 });
     if (input.computer && (input.kind !== undefined && input.kind !== "run"))
       return Response.json({ error: "Only run approvals support a cloud computer." }, { status: 400 });
+    const parsedComputerDisplay = input.computerDisplay === undefined ? null : computerDisplaySchema.safeParse(input.computerDisplay);
+    if (parsedComputerDisplay && !parsedComputerDisplay.success)
+      return Response.json({ error: "computerDisplay must be one of 1024x768, 1280x800, 1440x900, or 1920x1080." }, { status: 400 });
+    const computerDisplay = parsedComputerDisplay?.success ? parsedComputerDisplay.data : undefined;
+    if (computerDisplay !== undefined && input.computer !== true)
+      return Response.json({ error: "computerDisplay requires the cloud computer opt-in." }, { status: 400 });
     if (input.collaborationHandoffId !== undefined && [input.draftTaskId, input.draftTaskVersion,
       input.onboardingSourceSnapshot, input.projectContextId].some((value) => value !== undefined))
       return Response.json({ error: "Room execution accepts only its explicitly selected shared context, never private onboarding or project context." }, { status: 403 });
@@ -3626,6 +3639,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           ...(runEnv ?? {}),
           ...(runSetup ? { runSetup: true } : {}),
           ...(input.computer ? { computer: true } : {}),
+          ...(computerDisplay !== undefined ? { computerDisplay } : {}),
           ...(attachments !== undefined ? { attachments } : {}),
           ...(customAgentVersion !== undefined ? { customAgentVersion } : {}),
           ...(employeeToolPolicyVersion !== undefined ? { employeeToolPolicyVersion } : {}),
@@ -3820,6 +3834,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
             : {}),
           ...(parent.runSetup === true ? { runSetup: true } : {}),
           ...(parent.computer === true ? { computer: true, sandboxProvider: "cloudflare" } : {}),
+          ...(parent.computerDisplay !== undefined ? { computerDisplay: parent.computerDisplay } : {}),
           ...(parent.expectedDeliverables !== undefined ? { expectedDeliverables: parent.expectedDeliverables } : {}),
           ...(parent.attachments?.length ? { attachments: parent.attachments } : {}),
           forkedFrom,
@@ -4477,6 +4492,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(runEnv ?? {}),
         ...(runSetup ? { runSetup: true } : {}),
         ...(input.computer ? { computer: true } : {}),
+        ...(input.computerDisplay !== undefined ? { computerDisplay: input.computerDisplay } : {}),
         ...(customAgentVersion !== undefined ? { customAgentVersion } : {}),
         ...(employeeToolPolicyVersion !== undefined ? { employeeToolPolicyVersion } : {}),
         ...(attachments !== undefined ? { attachments } : {}),
@@ -4556,6 +4572,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : {}),
       ...(record.runSetup === true ? { runSetup: true } : {}),
       ...(record.computer === true ? { computer: true } : {}),
+      ...(record.computerDisplay !== undefined ? { computerDisplay: record.computerDisplay } : {}),
       ...(record.customAgentVersion !== undefined ? { customAgentVersion: record.customAgentVersion } : {}),
       ...(record.employeeToolPolicyVersion !== undefined ? { employeeToolPolicyVersion: record.employeeToolPolicyVersion } : {}),
       ...(record.attachments?.length ? { attachments: record.attachments } : {}),
@@ -4596,6 +4613,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(record.envDigest !== undefined ? { envNames: record.envNames ?? [], envDigest: record.envDigest } : {}),
         ...(record.runSetup === true ? { runSetup: true } : {}),
         ...(record.computer === true ? { computer: true } : {}),
+        ...(record.computerDisplay !== undefined ? { computerDisplay: record.computerDisplay } : {}),
         ...(record.attachments?.length ? { attachments: record.attachments } : {}),
       }),
     });

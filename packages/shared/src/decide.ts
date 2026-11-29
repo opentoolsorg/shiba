@@ -28,6 +28,7 @@ import type { ApprovedRoute } from "./model.js";
 import { MAX_RECEIPTS } from "./receipts.js";
 import type { Receipt, ReceiptKind } from "./receipts.js";
 import type { RunAttachment } from "./run-attachments.js";
+import type { ComputerDisplay } from "./computer.js";
 import type { RunErrorCode } from "./run-errors.js";
 import { terminalStatusForError } from "./run-errors.js";
 import type { DelegatedRun, ForkLineage, RunPatch } from "./runs.js";
@@ -93,6 +94,7 @@ export interface QueuedRunInput extends OnboardingRunFields {
   /** T72: approval-hashed opt-in to the repo's setup script. */
   runSetup?: boolean;
   computer?: boolean;
+  computerDisplay?: ComputerDisplay;
   attachments?: RunAttachment[];
 }
 
@@ -191,6 +193,7 @@ function hashMatchesRun(evidence: ApprovalEvidence, run: RunInputFields): boolea
       ...(run.envDigest !== undefined ? { envDigest: run.envDigest } : {}),
       ...(run.runSetup === true ? { runSetup: true } : {}),
       ...(run.computer === true ? { computer: true } : {}),
+      ...(run.computerDisplay !== undefined ? { computerDisplay: run.computerDisplay } : {}),
       ...(run.sandboxProvider !== undefined ? { sandboxProvider: run.sandboxProvider } : {}),
       ...(run.customAgentId !== undefined ? { customAgentId: run.customAgentId } : {}),
       ...(run.collaborationHandoffId !== undefined ? { collaborationHandoffId: run.collaborationHandoffId } : {}),
@@ -277,6 +280,7 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
           ...(command.input.envSealed !== undefined ? { envSealed: command.input.envSealed } : {}),
           ...(command.input.runSetup === true ? { runSetup: true } : {}),
           ...(command.input.computer === true ? { computer: true } : {}),
+          ...(command.input.computerDisplay !== undefined ? { computerDisplay: command.input.computerDisplay } : {}),
           ...(command.input.attachments?.length ? { attachments: command.input.attachments } : {}),
           ...(approval !== undefined ? { approval } : {}),
           status: "pending",

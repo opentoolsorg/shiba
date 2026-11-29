@@ -41,6 +41,9 @@ it("serves only exact public health reads before the live-model gate", async () 
   expect(health.headers.get("content-type")).toMatch(/^application\/json/);
   expect(health.headers.get("cache-control")).toBe("no-store");
   expect(health.headers.get("server-timing")).toMatch(/total;dur=/);
+  const internal = await worker.fetch(request("/internal/health"), env);
+  expect(internal.status).toBe(200);
+  expect(await internal.json()).toEqual({ ok: true });
   const head = await worker.fetch(request("/api/health", { method: "HEAD" }), env);
   expect(head.status).toBe(200);
   expect(head.headers.get("cache-control")).toBe("no-store");

@@ -6,7 +6,7 @@ import type { PreparedRuntimeExecution } from "../src/runtime-recovery.js";
 import { SandboxRuntimeAdapter, type SandboxOps } from "../src/runtime.js";
 import { repositorySnapshotFixture } from "./repository-snapshot-fixture.js";
 
-const START = ["'/usr/local/bin/shiba-run-computer'", "'start'"].join(" ");
+const RECORDING = ["'/usr/local/bin/shiba-run-computer'", "'recording'"].join(" ");
 const EVIDENCE = ["'/usr/local/bin/shiba-run-computer'", "'evidence'"].join(" ");
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/CXsAAAAASUVORK5CYII=";
 const INPUT: CodingTaskInput = {
@@ -26,9 +26,10 @@ function fixture(desktopExit = 0, harnessExit = 0, evidenceExit = 0) {
   const snapshot = repositorySnapshotFixture({ status: "?? a.txt\n", files: { "a.txt": "result" } });
   const exec = vi.fn<SandboxOps["exec"]>(async (command, options) => {
     const argv = tokenizeCommand(command);
-    const desktop = command === START;
+    const desktop = argv?.[0] === "/usr/local/bin/shiba-run-computer" && argv[1] === "start";
     if (desktop) events.push("desktop");
     if (command === EVIDENCE) return { stdout: evidenceExit === 0 ? PNG : "", stderr: "", exitCode: evidenceExit };
+    if (command === RECORDING) return { stdout: "AAAAFGZ0eXBpc29t", stderr: "", exitCode: 0 };
     if (argv?.[0] === "git" && (argv[1] === "init" || argv.includes("--allow-empty"))) events.push("init");
     if (options?.journal) events.push("harness");
     return await snapshot(command) ?? {
@@ -43,7 +44,9 @@ function fixture(desktopExit = 0, harnessExit = 0, evidenceExit = 0) {
     gitCheckout: vi.fn(async () => { events.push("checkout"); }),
     pinEgress: vi.fn(async () => { events.push("pin"); }),
     writeFile: vi.fn(async () => {}),
-    readFile: vi.fn<SandboxOps["readFile"]>(async () => ({ kind: "utf8", content: "" })),
+    readFile: vi.fn<SandboxOps["readFile"]>(async (path) => path === "/tmp/shiba-run-computer/recording.mp4"
+      ? { kind: "base64", content: "AAAAFGZ0eXBpc29t" }
+      : { kind: "utf8", content: "" }),
   } satisfies SandboxOps;
   return { events, ops };
 }
@@ -68,7 +71,10 @@ describe("approved run desktop", () => {
 
     expect(result.status).toBe("completed");
     expect(events).toEqual(["checkout", "desktop", "harness", "save"]);
-    const launch = ops.exec.mock.calls.find(([command]) => command === START);
+    const launch = ops.exec.mock.calls.find(([command]) => {
+      const argv = tokenizeCommand(command);
+      return argv?.[0] === "/usr/local/bin/shiba-run-computer" && argv[1] === "start";
+    });
     expect(launch?.[1]).toMatchObject({ activeOnly: true, timeoutMs: 25_000 });
     expect(launch?.[1]?.env).toBeUndefined();
     const harness = ops.exec.mock.calls.find(([, options]) => options?.journal);
@@ -142,6 +148,38 @@ describe("approved run desktop", () => {
     const { ops } = fixture();
     expect((await adapter.runCodingTask(ops, INPUT, () => {}, { exportComputerScreenshot: save })).status).toBe("completed");
     expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("passes the approved display size to the desktop and refuses a changed size", async () => {
+    const { ops } = fixture();
+    const input = { ...INPUT, computerDisplay: "1440x900" as const };
+    const result = await new SandboxRuntimeAdapter().runCodingTask(ops, input, () => {}, { approvedInput: input });
+    expect(result.status).toBe("completed");
+    const launch = ops.exec.mock.calls.find(([command]) => tokenizeCommand(command)?.[1] === "start");
+    expect(tokenizeCommand(launch?.[0] ?? "")?.slice(0, 4)).toEqual(["/usr/local/bin/shiba-run-computer", "start", "1440", "900"]);
+    const harness = ops.exec.mock.calls.find(([, options]) => options?.journal);
+    expect(tokenizeCommand(harness?.[0] ?? "")?.at(-1)).toContain("1440×900");
+    const changed = fixture();
+    expect((await new SandboxRuntimeAdapter().runCodingTask(changed.ops, input, () => {}, {
+      approvedInput: { ...input, computerDisplay: "1280x800" },
+    })).status).toBe("error");
+    expect(changed.events).toEqual([]);
+  });
+
+  it("exports best-effort recording evidence before the final screenshot", async () => {
+    const { events, ops } = fixture();
+    const saveShot = vi.fn(async () => { events.push("shot"); });
+    const saveRecording = vi.fn(async () => { events.push("recording-save"); });
+    const result = await new SandboxRuntimeAdapter().runCodingTask(ops, INPUT, () => {}, {
+      exportComputerScreenshot: saveShot,
+      exportComputerRecording: saveRecording,
+    });
+    expect(result.status).toBe("completed");
+    expect(events).toEqual(["checkout", "desktop", "harness", "recording-save", "shot"]);
+    expect(saveRecording).toHaveBeenCalledExactlyOnceWith("AAAAFGZ0eXBpc29t");
+    const recording = ops.exec.mock.calls.find(([command]) => command === RECORDING);
+    const harness = ops.exec.mock.calls.find(([, options]) => options?.journal);
+    expect(recording?.[1]).toMatchObject({ activeOnly: true, requiredJournalJobId: harness?.[1]?.journal?.jobId });
   });
 
   it("reattaches to the frozen harness command without reinitializing the desktop", async () => {

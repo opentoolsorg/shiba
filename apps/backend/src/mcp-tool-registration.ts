@@ -6,6 +6,7 @@ import { registerEmailTools } from "./mcp-email-tools.js";
 import { registerGmailTools } from "./mcp-gmail-tools.js";
 import { registerExtensionSkillMcpTools } from "./extension-skills-tools.js";
 import { registerMemoryTools } from "./mcp-memory-tools.js";
+import { registerComputerTools } from "./mcp-computer-tools.js";
 import { registerRunTools } from "./mcp-run-tools.js";
 import { registerScreenTools } from "./mcp-screen-tools.js";
 import { registerAgentMediaMcpTools } from "./tools/register-mcp.js";
@@ -18,6 +19,7 @@ export function registerAllMcpTools(registry: ToolRegistry, env: Env): void {
   registerGmailTools(registry);
   registerMemoryTools(registry, env);
   registerRunTools(registry, env);
+  registerComputerTools(registry, env);
   registerScreenTools(registry, env);
   registerAgentMediaMcpTools(registry, env);
 }

@@ -150,7 +150,7 @@ pnpm install
 pnpm run bootstrap
 ```
 
-Re-deploy with `pnpm run deploy:alchemy`; preview with `pnpm deploy:preview`; tear down with `pnpm deploy:destroy`.
+Re-deploy with `pnpm run deploy:alchemy`; preview with `pnpm deploy:preview`; tear down with `pnpm deploy:destroy`. To let Claude Code, Codex, or a similar agent perform the install on your machine, paste a prompt from [`SETUP_PROMPT.md`](SETUP_PROMPT.md). Release channels and tags are documented in [`docs/RELEASES.md`](docs/RELEASES.md).
 
 Secure-by-default deployment behavior:
 

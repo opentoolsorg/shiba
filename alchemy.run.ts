@@ -105,10 +105,11 @@ if (!/^[a-z][a-z0-9-]{0,62}$/.test(workerName) || !/^[a-z][a-z0-9-]{0,62}$/.test
 
 // Cloudflare Access: hostname apps, not the Worker `access` prop — Worker-level
 // Access 403s WebSocket upgrades, and the dashboard runs on one.
-const { workerHost, accessEnabled, accessEmails, openDashboard } = deploymentConfig(process.env, {
+const { workerHost, accessEnabled, accessEmails, openDashboard, usesWorkersDev, deployPhase } = deploymentConfig(process.env, {
   isLiveStage, workerName, liveHost: "app.tryshiba.dev",
 });
 const workerOrigin = `https://${workerHost}`;
+const manageAccess = accessEnabled && deployPhase !== "locked";
 // Machine callers authenticate inside the Worker (Slack/GitHub HMAC, MCP bearer,
 // automation secret) and cannot complete an Access login.
 export const ACCESS_BYPASS_PATHS = [
@@ -132,10 +133,12 @@ export const ACCESS_BYPASS_PATHS = [
   "/api/hooks/*",
   "/api/waitlist",
   "/api/trigger",
+  // Thin liveness for installer/operator smoke checks; it returns only { ok: true }.
+  "/internal/health",
   // Downloads authenticate the exact archive with a short-lived signed capability.
   "/api/artifacts/download",
 ];
-const DashboardAccess = accessEnabled
+const DashboardAccess = manageAccess
   ? Cloudflare.Access.Application("DashboardAccess", {
       type: "self_hosted",
       name: workerName,
@@ -144,7 +147,7 @@ const DashboardAccess = accessEnabled
       policies: [{ name: "owners", decision: "allow", include: accessEmails.map((email: string) => ({ email })) }],
     })
   : undefined;
-const MachineBypass = accessEnabled
+const MachineBypass = manageAccess
   ? Cloudflare.Access.Application("MachineBypass", {
       type: "self_hosted",
       name: `${workerName}-machine-callers`,
@@ -163,7 +166,9 @@ const JobsDlq = Cloudflare.Queues.Queue("JOBS_DLQ", { name: `shiba-jobs-dlq${res
 
 export const Worker = Cloudflare.Worker("Worker", {
   name: workerName,
-  main: new URL("./apps/backend/src/index.ts", import.meta.url).href,
+  main: deployPhase === "open"
+    ? new URL("./apps/backend/src/index.ts", import.meta.url).href
+    : new URL("./apps/backend/src/installer-lock.ts", import.meta.url).href,
   compatibility: {
     date: "2026-06-01",
     // legacy_module_registry: alchemy otherwise adds new_module_registry; keep wrangler parity.
@@ -177,12 +182,12 @@ export const Worker = Cloudflare.Worker("Worker", {
   // public host (wrangler `workers_dev: false` parity; previews stay off).
   // Non-live (preview) stages enable workers.dev so `pr-<n>` deploys are
   // reachable at their own subdomain and never claim the live domain.
-  workersDev: isLiveStage ? { enabled: false, previewsEnabled: false } : { enabled: true, previewsEnabled: false },
+  workersDev: isLiveStage && !usesWorkersDev ? { enabled: false, previewsEnabled: false } : { enabled: true, previewsEnabled: false },
   // wrangler `routes` parity: app.tryshiba.dev is the single public
   // dashboard host (dashboard + /api same-origin). Custom domain
   // auto-manages DNS + edge TLS on the tryshiba.dev zone. Live stages only —
   // a preview stage claiming the zone route would steal prod traffic.
-  ...(isLiveStage ? { domain: { name: "app.tryshiba.dev" } } : {}),
+  ...(isLiveStage && !usesWorkersDev ? { domain: { name: workerHost } } : {}),
   crons: isPreview ? [] : ["*/5 * * * *"],
   env: {
     GATEWAY_ID: "default",
@@ -238,8 +243,8 @@ export const Worker = Cloudflare.Worker("Worker", {
     INSTANCE_TYPE: "standard-1",
     // Public hostname for preview URLs + absolute screenshot links (T33).
     // Preview stages use their validated workers.dev host, never the live origin.
-    WORKER_HOSTNAME: isLiveStage ? "app.tryshiba.dev" : workerHost,
-    BETTER_AUTH_URL: isLiveStage ? "https://app.tryshiba.dev" : workerOrigin,
+    WORKER_HOSTNAME: workerHost,
+    BETTER_AUTH_URL: workerOrigin,
     ...(openDashboard && !isPreview ? { OPEN_DASHBOARD: "1" } : {}),
     ...(isPreview ? { SHIBA_PREVIEW_COMMIT: process.env.EXPECTED_HEAD ?? "" } : {}),
 
@@ -653,7 +658,7 @@ export default Alchemy.Stack(
     if (DashboardAccess && MachineBypass) {
       yield* DashboardAccess;
       yield* MachineBypass;
-    } else if (isLiveStage) {
+    } else if (isLiveStage && deployPhase !== "locked") {
       yield* Effect.logWarning(
         "Cloudflare Access not managed here (set ACCESS_EMAILS): dashboard sign-in relies on BETTER_AUTH_SECRET.",
       );

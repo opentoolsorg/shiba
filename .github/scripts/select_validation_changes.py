@@ -10,6 +10,8 @@ IMAGE_INPUTS = frozenset(
     {
         "apps/backend/Dockerfile",
         "apps/backend/scripts/acp-install.sh",
+        "apps/backend/scripts/run-computer.py",
+        "apps/backend/scripts/run-computer.policy.json",
         ".github/workflows/desktop.yml",
         ".github/workflows/build-sandbox-image.yml",
         ".github/scripts/select_validation_changes.py",

@@ -6,13 +6,22 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { validateContext, validatePlan, proveExistingTargets } from "./preview-guard.mjs";
 import { inspectAssets, verifyHttpBuildAt } from "./preview-update-existing.mjs";
+import {
+  assertLockFirstEligible,
+  lockFirstChildArgs,
+  markLockFirstStep,
+  pendingLockFirstWork,
+  readLockFirstState,
+  verifyInternalHealth,
+  writeLockFirstState,
+} from "./lock-first-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 export function options(args, env) {
   if (args.filter((a) => a.startsWith("--stage=")).length > 1 || (args.includes("--destroy") && args.some((a) => ["--plan", "--dry-run"].includes(a)))) throw new Error("Conflicting deploy arguments");
   const stage = args.find((a) => a.startsWith("--stage="))?.slice(8) ?? env.ALCHEMY_STAGE ?? "live";
   if (!/^(prod|live|dogfood|pr-[1-9]\d*)$/.test(stage)) throw new Error("Use --stage=prod|dogfood|pr-<number>");
-  if (args.some((a) => !a.startsWith("--stage=") && !["--destroy", "--plan", "--dry-run", "--wrangler"].includes(a))) throw new Error("Unknown deploy argument");
+  if (args.some((a) => !a.startsWith("--stage=") && !["--destroy", "--plan", "--dry-run", "--wrangler", "--lock-first", "--skip-build"].includes(a))) throw new Error("Unknown deploy argument");
   const operation = args.includes("--destroy") ? "destroy" : args.includes("--plan") || args.includes("--dry-run") ? "plan" : "deploy";
   if (operation === "destroy" && (!args.some((a) => a.startsWith("--stage=")) && !env.ALCHEMY_STAGE)) throw new Error("Destroy requires an explicit stage");
   if (args.includes("--wrangler") && (stage.startsWith("pr-") || operation === "destroy")) throw new Error("Wrangler fallback is live/dogfood deploy or plan only");
@@ -58,11 +67,38 @@ export async function main(args = process.argv.slice(2)) {
     pr: JSON.parse(command("gh", ["pr", "view", stage.slice(3), "--repo", process.env.GITHUB_REPOSITORY,
       "--json", "number,state,headRefOid,headRepository,labels"])) });
   if (preview) validateContext(context());
-  if (operation === "deploy") {
+  if (operation === "deploy" && !args.includes("--skip-build")) {
     // Build without deployment or application credentials, just as in CI.
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(PATH|HOME|CI|TMPDIR|NODE_OPTIONS|PNPM_HOME)$/.test(k)));
     console.log(command("pnpm", ["build"], env));
     if (preview) assetFingerprint = await inspectAssets(resolve(root, "app-public"));
+  } else if (operation === "deploy" && preview) {
+    assetFingerprint = await inspectAssets(resolve(root, "app-public"));
+  }
+  if (args.includes("--lock-first")) {
+    assertLockFirstEligible({ stage, operation, env: process.env });
+    const context = { stage, host: process.env.WORKER_HOSTNAME.trim() };
+    let state = readLockFirstState(root);
+    const pending = pendingLockFirstWork(state, context);
+    for (const phase of pending.deployPhases) {
+      console.log(`lock-first: deploying ${phase} phase`);
+      const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...lockFirstChildArgs(args)], {
+        cwd: root,
+        env: { ...process.env, SHIBA_DEPLOY_PHASE: phase },
+        stdio: "inherit",
+      });
+      if (child.status !== 0) throw new Error(`lock-first ${phase} deploy failed`);
+      state = markLockFirstStep(state, phase, context);
+      writeLockFirstState(root, state);
+    }
+    if (pending.wake) {
+      const proof = await verifyInternalHealth({ host: context.host });
+      console.log(`lock-first: verified ${proof.url} after ${proof.attempts} attempt(s)`);
+      state = markLockFirstStep(state, "wake", context);
+      writeLockFirstState(root, state);
+    }
+    if (pending.deployPhases.length === 0 && !pending.wake) console.log("lock-first: install already verified; nothing to resume");
+    return;
   }
   if (args.includes("--wrangler")) {
     const config = stage === "dogfood" ? "apps/backend/wrangler.dogfood.jsonc" : "apps/backend/wrangler.jsonc";

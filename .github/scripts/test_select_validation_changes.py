@@ -42,6 +42,8 @@ class ValidationSelectionTests(unittest.TestCase):
         for path in (
             "apps/backend/Dockerfile",
             "apps/backend/scripts/acp-install.sh",
+            "apps/backend/scripts/run-computer.py",
+            "apps/backend/scripts/run-computer.policy.json",
             ".dockerignore",
             "apps/backend/.dockerignore",
             "apps/backend/Dockerfile.dockerignore",
@@ -55,6 +57,7 @@ class ValidationSelectionTests(unittest.TestCase):
                     self.select([{"filename": path}]),
                     {"desktop": True, "sandbox_image": True, "computer_image": path not in (
                         "apps/backend/Dockerfile", "apps/backend/scripts/acp-install.sh",
+                        "apps/backend/scripts/run-computer.py", "apps/backend/scripts/run-computer.policy.json",
                         "apps/backend/Dockerfile.dockerignore", ".github/workflows/build-sandbox-image.yml") },
                 )
 

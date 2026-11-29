@@ -437,7 +437,13 @@ const nameOk =
 if (!nameOk) {
   drift.push(`worker name: wrangler "${cfg.name}" vs alchemy.run.ts ${JSON.stringify(nameVal)}`);
 }
-if (pathValue(props.get("main"), alchemyDir) !== resolve(wranglerDir, cfg.main)) {
+const expectedMain = resolve(wranglerDir, cfg.main);
+const mainExpression = props.get("main") ?? "";
+const lockFirstMain =
+  mainExpression.includes('deployPhase === "open"') &&
+  mainExpression.includes('"./apps/backend/src/index.ts"') &&
+  mainExpression.includes('"./apps/backend/src/installer-lock.ts"');
+if (pathValue(mainExpression, alchemyDir) !== expectedMain && !(lockFirstMain && expectedMain.endsWith("/apps/backend/src/index.ts"))) {
   drift.push(`main: wrangler "${cfg.main}" vs ${JSON.stringify(props.get("main"))}`);
 }
 const compat = membersToMap(subMembers(props.get("compatibility") ?? ""));
@@ -499,9 +505,13 @@ for (const [key, value] of Object.entries(cfg.vars ?? {})) {
   const stageCond = v.match(
     /^isLiveStage\s*\?\s*(["'`](?:[^"'`\\]|\\.)*["'`])\s*:/,
   );
+  const validatedStageOrigin =
+    (key === "WORKER_HOSTNAME" && v === "workerHost") ||
+    (key === "BETTER_AUTH_URL" && v === "workerOrigin");
   const inSync =
     (envKind(v) === "var" && literal(v) === value) ||
-    (envKind(v) === "other" && stageCond !== null && literal(stageCond[1]) === value);
+    (envKind(v) === "other" && stageCond !== null && literal(stageCond[1]) === value) ||
+    (envKind(v) === "other" && validatedStageOrigin);
   if (!inSync) {
     drift.push(`var "${key}": wrangler ${JSON.stringify(value)} vs alchemy ${v}`);
   }
@@ -674,7 +684,7 @@ for (const path of bypassPaths) {
   if (path === "/api/artifacts/download" && hasArtifactDownloadRule) continue;
   if (path === "/api/automations/*/trigger" && hasAutomationRule) continue;
   if (path === "/api/hooks/*" && /hooks/.test(indexText) && hasAutomationRule) continue;
-  if (path === "/api/waitlist" && hasPublicWaitlistRule) continue;
+  if ((path === "/api/waitlist" || path === "/internal/health") && hasPublicWaitlistRule) continue;
   drift.push(`ACCESS_BYPASS_PATHS "${path}" has no Worker auth exemption in apps/backend/src/index.ts`);
 }
 for (const path of signaturePaths) {

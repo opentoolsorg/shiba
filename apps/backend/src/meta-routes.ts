@@ -57,7 +57,7 @@ async function agentPrincipals(env: Env) {
 
 export async function handleMeta(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname === "/api/health") {
+  if (url.pathname === "/api/health" || url.pathname === "/internal/health") {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return Response.json({ error: "Method not allowed." }, { status: 405 });
     }

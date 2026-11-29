@@ -77,7 +77,7 @@ import type { PreparedRuntimeExecution } from "../runtime-recovery.js";
 import { prepareRunOutputArchive } from "../run-output-archive-admission.js";
 import { isQuietRoutine } from "../routine-outcome.js";
 import { DASHBOARD_ORG_ID } from "../org-request-auth.js";
-import { saveRunComputerScreenshot } from "../run-computer-output.js";
+import { saveRunComputerRecording, saveRunComputerScreenshot } from "../run-computer-output.js";
 import { log } from "../obs/log.js";
 
 export async function pinSandboxEgress(
@@ -382,6 +382,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
           slackProgress = createSlackProgress(this.env, input.slackThread);
           let result: CodingTaskResult;
           let computerScreenshot: string | undefined;
+          let computerRecording: string | undefined;
           if (verifyStandinEnabled(this.env)) {
             result = await runVerifyStandInTask(input, emit);
           } else {
@@ -507,7 +508,10 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
                 ? { openAttachment: (attachment) => openRunAttachment(this.env, runInput.attachmentOwner ?? "", attachment) }
                 : {}),
               ...(runInput.computer === true && input.initiatorUserId && input.runRoom?.ownerId === input.initiatorUserId
-                ? { exportComputerScreenshot: async (screenshotBase64) => { computerScreenshot = screenshotBase64; } }
+                ? {
+                    exportComputerScreenshot: async (screenshotBase64) => { computerScreenshot = screenshotBase64; },
+                    exportComputerRecording: async (recordingBase64) => { computerRecording = recordingBase64; },
+                  }
                 : {}),
               // T44: an oversize diff lands in R2 instead of being truncated
               // away — the settle receipt carries this key.
@@ -639,14 +643,24 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
             if (safeResult.status === "completed") await recoveryStore.complete(input, finalText);
             else await recoveryStore.failed(input);
           }
-          if (safeResult.status === "completed" && computerScreenshot && !signal?.aborted &&
+          if (safeResult.status === "completed" && !signal?.aborted &&
               input.initiatorUserId && input.runRoom?.ownerId === input.initiatorUserId) {
-            await saveRunComputerScreenshot(this.env, {
-              screenshotBase64: computerScreenshot,
-              userId: input.initiatorUserId,
-              workspaceId: input.orgId ?? DASHBOARD_ORG_ID,
-              runId: input.runRoom.runId,
-            }).catch(() => undefined);
+            if (computerScreenshot) {
+              await saveRunComputerScreenshot(this.env, {
+                screenshotBase64: computerScreenshot,
+                userId: input.initiatorUserId,
+                workspaceId: input.orgId ?? DASHBOARD_ORG_ID,
+                runId: input.runRoom.runId,
+              }).catch(() => undefined);
+            }
+            if (computerRecording) {
+              await saveRunComputerRecording(this.env, {
+                recordingBase64: computerRecording,
+                userId: input.initiatorUserId,
+                workspaceId: input.orgId ?? DASHBOARD_ORG_ID,
+                runId: input.runRoom.runId,
+              }).catch(() => undefined);
+            }
           }
           write(finalText);
           (this.ctx as DurableObjectState | undefined)?.waitUntil?.(

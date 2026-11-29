@@ -43,6 +43,10 @@ Thank you for helping build Shiba, an **open-source, self-hostable** workspace f
 
 5. **Do not** commit secrets, `.dev.vars`, or `.env`. Keep `.dev.vars.example` in sync (`check-dev-vars-example.mjs`).
 
+6. Describe user-visible changes under `## [Unreleased]` in `CHANGELOG.md`
+   (Added/Changed/Fixed/Deprecated/Removed/Security). Internal-only changes
+   need no entry. The release contract lives in `docs/RELEASES.md`.
+
 ## PR validation labels
 
 Pull requests do not spend CI runner minutes when opened or updated. A maintainer opts in with labels; once applied, the label stays active for later pushes so checks always describe the current head.

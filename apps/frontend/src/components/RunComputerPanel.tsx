@@ -1,7 +1,7 @@
 import { Monitor } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, type RefObject, type WheelEvent as ReactWheelEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive";
-import type { RunStatus } from "@shiba/shared";
+import { computerDisplayDimensions, type RunStatus } from "@shiba/shared";
 import { CanvasWorld, computerCanvas } from "./computer-canvas";
 
 type Control = "agent" | "you" | "other";
@@ -49,7 +49,7 @@ function desktopKey(event: KeyboardEvent): Input | undefined {
   };
 }
 
-export function RunComputerPanel({ runId, sessionId, status }: { runId: string; sessionId?: string; status: RunStatus }) {
+export function RunComputerPanel({ runId, sessionId, status, display }: { runId: string; sessionId?: string; status: RunStatus; display?: string }) {
   const titleId = useId();
   const query = sessionId !== undefined ? `?${new URLSearchParams({ session: sessionId })}` : "";
   const url = `/api/runs/${encodeURIComponent(runId)}/screen${query}`;
@@ -60,13 +60,13 @@ export function RunComputerPanel({ runId, sessionId, status }: { runId: string; 
         Computer
       </h3>
       {status === "running"
-        ? <LiveComputer key={url} url={url} />
+        ? <LiveComputer key={url} url={url} display={display} />
         : <p className="p-3 text-xs text-[var(--muted-foreground-2)]">{status === "pending" ? "The screen opens when the approved run starts." : CLOSED}</p>}
     </section>
   );
 }
 
-function LiveComputer({ url }: { url: string }) {
+function LiveComputer({ url, display }: { url: string; display?: string }) {
   const [frame, setFrame] = useState<string | null>(null);
   const [control, setControl] = useState<Control | null>(null);
   const [message, setMessage] = useState("");
@@ -254,6 +254,7 @@ function LiveComputer({ url }: { url: string }) {
           screen={screen}
           viewport={viewport}
           clickScreen={clickScreen}
+          display={display}
           postKey={(event) => {
             if (!canInput) return;
             const action = desktopKey(event);
@@ -287,14 +288,16 @@ function LiveComputer({ url }: { url: string }) {
   );
 }
 
-function ScreenViewer({ frame, canInput, screen, viewport, clickScreen, postKey }: {
+function ScreenViewer({ frame, canInput, screen, viewport, clickScreen, postKey, display }: {
   frame: string;
   canInput: boolean;
   screen: RefObject<HTMLImageElement | null>;
   viewport: RefObject<HTMLButtonElement | null>;
   clickScreen: (event: MouseEvent<HTMLButtonElement>, button: "left" | "middle" | "right") => void;
   postKey: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  display?: string;
 }) {
+  const dimensions = computerDisplayDimensions(display);
   const canvas = usePrimitive(computerCanvas, {});
   const zoomScreen = (event: ReactWheelEvent<HTMLDivElement>) => {
     if (event.ctrlKey || event.metaKey) {
@@ -307,7 +310,8 @@ function ScreenViewer({ frame, canInput, screen, viewport, clickScreen, postKey 
     <>
       {usePart(canvas, "root", {}, {
         "aria-label": "Cloud computer screen viewer",
-        className: "aspect-[8/5] w-full border border-[var(--border-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]",
+        className: "w-full border border-[var(--border-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]",
+        style: { aspectRatio: `${dimensions.width} / ${dimensions.height}` },
         onWheel: zoomScreen,
         children: (
           <CanvasWorld>
@@ -322,7 +326,7 @@ function ScreenViewer({ frame, canInput, screen, viewport, clickScreen, postKey 
               onContextMenu={(event) => clickScreen(event, "right")}
               onKeyDown={postKey}
             >
-              <img ref={screen} src={frame} alt="Live view of the run desktop" width={1280} height={800} className="block h-auto w-full" draggable={false} />
+              <img ref={screen} src={frame} alt="Live view of the run desktop" width={dimensions.width} height={dimensions.height} className="block h-auto w-full" draggable={false} />
             </button>
           </CanvasWorld>
         ),
