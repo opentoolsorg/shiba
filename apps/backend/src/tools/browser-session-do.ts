@@ -55,6 +55,7 @@ type ChromeRelayState = {
   actor: string;
   runId: string;
   stoppedAt?: number;
+  lastReconnectNonce?: string;
   commands: ChromeCommandState[];
 };
 
@@ -565,7 +566,8 @@ export class BrowserSession extends DurableObject<Env> {
         });
       }
       case "chrome-start": {
-        await this.writeChromeRelay({ ...relay, actor: command.actor, runId: command.runId, stoppedAt: undefined });
+        if (command.reconnectNonce === relay.lastReconnectNonce) throw new BrowserCommandError("Chrome browser reconnect nonce was already used.");
+        await this.writeChromeRelay({ ...relay, actor: command.actor, runId: command.runId, stoppedAt: undefined, lastReconnectNonce: command.reconnectNonce });
         return json({ ok: true, state: "active" });
       }
       case "chrome-poll": {

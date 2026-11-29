@@ -59,6 +59,11 @@ export const chromeBrowserResultPostSchema = z.strictObject({
   result: chromeBrowserResultSchema,
 });
 
+export const chromeBrowserStartPostSchema = z.strictObject({
+  version: z.literal(CHROME_BROWSER_PROTOCOL_VERSION),
+  reconnectNonce: z.string().uuid(),
+});
+
 /** Every model-visible successful read is explicitly marked as hostile input. */
 export function labelUntrustedPageText(text: string): string {
   if (text.startsWith(CHROME_BROWSER_UNTRUSTED_LABEL)) return text;

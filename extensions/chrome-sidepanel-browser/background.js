@@ -1,7 +1,7 @@
 import { GROUP_TITLE, PROTOCOL_VERSION, approvalKey, exactHost, parsePageUrl, senderUrlAllowed, validCommand } from "./policy.js";
 
 const bootId = crypto.randomUUID();
-const state = { dashboardOrigin: null, hostApprovals: {}, groupId: null, tabIds: new Set(), stoppedAt: 0, processing: false };
+const state = { dashboardOrigin: null, hostApprovals: {}, groupId: null, tabIds: new Set(), stoppedAt: 0, reconnectNonce: null, processing: false };
 const DASHBOARD_ORIGIN = "dashboardOrigin";
 const HOST_APPROVALS = "hostApprovals";
 
@@ -118,6 +118,7 @@ async function execute(command) {
     if (input.action === "stop") {
       await closeOwnedTabs();
       state.stoppedAt = Date.now();
+      state.reconnectNonce = null;
       return { ok: true, action: "stop", stopped: true };
     }
     const url = input.action === "open" ? parsePageUrl(input.url) : null;
@@ -151,7 +152,9 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
       return;
     }
     if (message.type === "shiba.connect") {
-      sendResponse({ ok: true, connected: true, bootId, stoppedAt: state.stoppedAt || undefined });
+      const reconnectNonce = message.backendStopped === true ? state.reconnectNonce : null;
+      if (reconnectNonce) state.reconnectNonce = null;
+      sendResponse({ ok: true, connected: true, bootId, reconnectNonce: reconnectNonce ?? undefined, stoppedAt: state.stoppedAt || undefined });
       return;
     }
     if (message.type === "shiba.command") {
@@ -191,6 +194,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     if (message.type === "shiba.stop") {
       state.stoppedAt = Date.now();
+      state.reconnectNonce = null;
       await closeOwnedTabs();
       sendResponse({ ok: true });
       return;
@@ -201,8 +205,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ ok: true });
       return;
     }
+    if (message.type === "shiba.panel.reconnect") {
+      if (typeof message.nonce !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(message.nonce)) {
+        sendResponse({ ok: false, error: "Malformed reconnect nonce." });
+        return;
+      }
+      state.reconnectNonce = message.nonce;
+      sendResponse({ ok: true });
+      return;
+    }
     if (message.type === "shiba.panel.state") {
-      sendResponse({ ok: true, origin: state.dashboardOrigin, hostApprovals: Object.keys(state.hostApprovals), stoppedAt: state.stoppedAt });
+      sendResponse({ ok: true, origin: state.dashboardOrigin, hostApprovals: Object.keys(state.hostApprovals), stoppedAt: state.stoppedAt, bootId });
       return;
     }
     sendResponse({ ok: false, error: "Unknown panel message." });

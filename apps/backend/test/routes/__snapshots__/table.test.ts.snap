@@ -24,7 +24,7 @@ slackCoworkerResponse | authenticated | * | ^/api/slack/coworker(?:/|$) | sessio
 sharedComputerResponse | authenticated | * | ^/api/shared-computers(?:/|$) | session |
 workspaceIntegrationResponse | authenticated | * | ^/api/workspace-integrations(?:/|$) | session |
 browserResponse | authenticated | * | ^/api/(?:sessions/browser|browser-logins(?:/[^/]+)?)$ | session |
-chromeBrowserResponse | authenticated | * | ^/api/chrome-browser/(?:pending|result|stop)$ | session | Dashboard-mediated Chrome extension bridge; the extension receives no backend credential.
+chromeBrowserResponse | authenticated | * | ^/api/chrome-browser/(?:pending|result|stop|start)$ | session | Dashboard-mediated Chrome extension bridge; the extension receives no backend credential.
 personalExecutionResponse | authenticated | * | ^/api/personal-execution(?:/|$) | session |
 teamModelResponse | authenticated | * | ^/api/team-model-sessions(?:/|$) | session |
 learningResponse | authenticated | * | ^/api/learning(?:/|$) | session |

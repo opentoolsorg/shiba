@@ -1,4 +1,4 @@
-import { chromeBrowserResultPostSchema } from "@shiba/shared";
+import { chromeBrowserResultPostSchema, chromeBrowserStartPostSchema } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import type { Env } from "../env.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "../dashboard-mutation.js";
@@ -70,7 +70,12 @@ export async function handleChromeBrowserBridge(request: Request, env: Env): Pro
       }));
     }
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
-    return json(await browserCommand(env, key, { kind: url.pathname.endsWith("/start") ? "chrome-start" : "chrome-stop", actor: thread.actor, runId: thread.name }));
+    if (url.pathname.endsWith("/start")) {
+      const parsed = chromeBrowserStartPostSchema.safeParse(await request.json().catch(() => null));
+      if (!parsed.success) return json({ error: "A one-time extension reconnect nonce is required." }, 400);
+      return json(await browserCommand(env, key, { kind: "chrome-start", actor: thread.actor, runId: thread.name, reconnectNonce: parsed.data.reconnectNonce }));
+    }
+    return json(await browserCommand(env, key, { kind: "chrome-stop", actor: thread.actor, runId: thread.name }));
   } catch (error) {
     return json({ error: error instanceof BrowserSessionError ? error.message : "Chrome browser bridge is unavailable." }, 409);
   }
