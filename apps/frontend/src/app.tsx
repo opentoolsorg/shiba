@@ -518,6 +518,7 @@ export function App(): React.JSX.Element {
   // response finishes, and any work inside them still needs human approval.
   const [chatQueueItems, setChatQueueItems] = useState<{ id: string; text: string; scope: string }[]>([]);
   const [chatQueuePaused, setChatQueuePaused] = useState(false);
+  const chatQueueStopVersion = useRef(0);
   const [cancellingRunId, setCancellingRunId] = useState<string | null>(null);
   const cancellingRunRef = useRef<string | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -2030,7 +2031,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   // Sends one chat turn. Shared by the composer submit path and the queued
   // follow-up drain so both carry the same mode, lookup and viewer metadata.
   const sendChatText = useCallback(
-    async (draft: string, options?: { create?: ChatCreateChoice; computerRunId?: string }) => {
+    async (draft: string, options?: { create?: ChatCreateChoice; computerRunId?: string; preserveComposer?: boolean }) => {
       if (!composerScope) return;
       if (!draft.trim()) {
         setNotice("Enter a message first.");
@@ -2047,10 +2048,12 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         return;
       }
       const draftSession = composerScope;
+      const stopVersionAtStart = chatQueueStopVersion.current;
       setNotice(null);
-      // Only clear the box when it still holds this exact draft: a queued send
-      // must never wipe a newer follow-up the person is typing.
-      setTask((current) => (current === draft ? "" : current));
+      // Manual sends clear the box only when it still holds this exact draft.
+      // Queued sends never touch it: the composer may already hold the person's
+      // next unsent message, even when its text happens to match the queued one.
+      if (!options?.preserveComposer) setTask((current) => (current === draft ? "" : current));
       submitInFlight.current = true;
       submitFailed.current = false;
       setIsSubmitting(true);
@@ -2074,12 +2077,14 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         }
         // The failed user turn remains in the transcript; retrying it must
         // regenerate that turn rather than append a duplicate user message.
-        // A successfully sent message also resumes a paused follow-up queue.
-        setChatQueuePaused(false);
+        // A successfully sent message resumes a paused follow-up queue, except
+        // when the person stopped this response while the send was resolving.
+        if (chatQueueStopVersion.current === stopVersionAtStart) setChatQueuePaused(false);
         return true;
       } catch (error) {
-        restoreDraft(draftSession, draft, activeOnboardingRef);
+        if (!options?.preserveComposer) restoreDraft(draftSession, draft, activeOnboardingRef);
         setNotice(`Message could not be sent: ${error instanceof Error ? error.message : String(error)}`);
+        return false;
       } finally {
         submitInFlight.current = false;
         setIsSubmitting(false);
@@ -2533,12 +2538,20 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   useEffect(() => {
     if (conversationMode !== "chat" || !composerVisible) return;
     if (chatResponseActive || chatQueuePaused) return;
+    if (!orchestratorName || agent.connectionError || !agent.identified) return;
     if (submitInFlight.current) return;
     const next = chatQueueItems.find((item) => item.scope === composerScope);
     if (!next) return;
     setChatQueueItems((items) => items.filter((item) => item.id !== next.id));
-    void sendChatText(next.text);
-  }, [conversationMode, composerVisible, chatResponseActive, chatQueuePaused, chatQueueItems, composerScope, sendChatText, isSubmitting]);
+    void sendChatText(next.text, { preserveComposer: true }).then((sent) => {
+      if (sent === true) return;
+      // A queued turn is not acknowledged until the ordinary send path accepts
+      // it. Put it back at the front when the socket was not ready; pause after
+      // an attempted send failed so a persistent failure cannot retry forever.
+      setChatQueueItems((items) => items.some((item) => item.id === next.id) ? items : [next, ...items]);
+      if (sent === false) setChatQueuePaused(true);
+    });
+  }, [conversationMode, composerVisible, chatResponseActive, chatQueuePaused, chatQueueItems, composerScope, sendChatText, isSubmitting, orchestratorName, agent]);
 
   const confirmClearAll = useCallback(async () => {
     setShowClearModal(false);
@@ -4579,7 +4592,7 @@ function employeeConversationRoomTitle(name: string): string {
                         onPrepareWork={() => setConversationMode("work")}
                         onSubmit={submitTask}
                         onVideoHandoff={composerVisible && videoHandoffScope === composerScope ? consumeVideoHandoff : undefined}
-                        onStop={() => { setChatQueuePaused(true); void chat.stop(); }}
+                        onStop={() => { chatQueueStopVersion.current += 1; setChatQueuePaused(true); void chat.stop(); }}
                         onRetry={() => { void chat.regenerate(); }}
                         busy={!composerVisible || isSubmitting || clearing || threadLinkPending}
                         streaming={chat.isStreaming || chat.isRecovering || chat.status === "streaming" || chat.status === "submitted"}
