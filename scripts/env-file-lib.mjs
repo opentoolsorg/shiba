@@ -20,6 +20,24 @@ export function parseDeploymentEnvText(text) {
   return parseEnv(text);
 }
 
+export function effectiveDeploymentEnv(fileEnv, processEnv) {
+  return { ...fileEnv, ...processEnv };
+}
+
+export function serializeEnvAssignment(key, value) {
+  const candidates = [value];
+  if (!value.includes("'")) candidates.push(`'${value}'`);
+  if (!value.includes('"')) candidates.push(`"${value}"`);
+  for (const candidate of candidates) {
+    try {
+      if (parseEnv(`${key}=${candidate}\n`)[key] === value) return candidate;
+    } catch {
+      // Try the next representation.
+    }
+  }
+  throw new Error(`${key} cannot be represented losslessly in .env; edit it manually in a supported quoted form`);
+}
+
 export function patchEnvText(original, values) {
   const lines = original.length > 0 ? original.replace(/\n$/, "").split("\n") : [];
   const seen = new Set();
@@ -27,10 +45,15 @@ export function patchEnvText(original, values) {
     const match = /^([A-Z0-9_]+)=(.*)$/.exec(line);
     if (!match || !(match[1] in values)) return line;
     seen.add(match[1]);
-    return values[match[1]] === match[2] ? line : `${match[1]}=${values[match[1]]}`;
+    try {
+      if (parseEnv(`${line}\n`)[match[1]] === values[match[1]]) return line;
+    } catch {
+      // Replace an unparseable assignment with a verified representation below.
+    }
+    return `${match[1]}=${serializeEnvAssignment(match[1], values[match[1]])}`;
   });
   for (const [key, value] of Object.entries(values)) {
-    if (!seen.has(key) && value !== "") patched.push(`${key}=${value}`);
+    if (!seen.has(key) && value !== "") patched.push(`${key}=${serializeEnvAssignment(key, value)}`);
   }
   return patched.length > 0 ? `${patched.join("\n")}\n` : "";
 }

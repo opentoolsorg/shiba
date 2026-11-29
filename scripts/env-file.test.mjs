@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { mintOperationalSecret, parseDeploymentEnvText, parseEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
+import { effectiveDeploymentEnv, mintOperationalSecret, parseDeploymentEnvText, parseEnvText, patchEnvText, serializeEnvAssignment, writeEnvFileAtomic } from "./env-file-lib.mjs";
 
 test("env patching preserves comments, order, unknown lines and untouched values", () => {
   const original = "# operator notes\nGITHUB_TOKEN=keep-me\nEMPTY=\nexport NOT_SIMPLE=x\nCLOUDFLARE_ACCOUNT_ID=old\n";
@@ -33,6 +33,28 @@ test("deployment env parsing uses dotenv semantics for quotes, comments, and mul
     B: "plain",
     C: "line1\nline2",
   });
+});
+
+test("env serialization round-trips hashes, whitespace, quotes, and multiline values", () => {
+  const values = {
+    GITHUB_WEBHOOK_SECRET: "hook#secret",
+    WORKER_HOSTNAME: "quoted-host.example.workers.dev",
+    SLACK_CHANNEL_REPOS: "  spaced value  ",
+    CODEX_SUBSCRIPTION_AUTH_JSON: "{\n  \"token\": \"abc\"\n}",
+  };
+  const patched = patchEnvText("", values);
+  assert.deepEqual(parseDeploymentEnvText(patched), values);
+  assert.match(patched, /GITHUB_WEBHOOK_SECRET=(?:'hook#secret'|"hook#secret")/);
+  assert.equal(serializeEnvAssignment("A", "plain"), "plain");
+});
+
+test("env serialization fails loudly when no node:util.parseEnv representation round-trips", () => {
+  assert.throws(() => serializeEnvAssignment("A", "both\\\"quotes'\nnewline"), /cannot be represented losslessly/);
+});
+
+test("effective deployment env gives process environment precedence over .env", () => {
+  assert.equal(effectiveDeploymentEnv({ WORKER_HOSTNAME: "file.example" }, { WORKER_HOSTNAME: "exported.example" }).WORKER_HOSTNAME, "exported.example");
+  assert.equal(effectiveDeploymentEnv({ WORKER_HOSTNAME: "file.example" }, {}).WORKER_HOSTNAME, "file.example");
 });
 
 test("env patching appends missing keys once and handles an absent file", () => {
