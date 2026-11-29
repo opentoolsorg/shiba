@@ -6,7 +6,10 @@ import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
 import { browserLoginIntent, browserLoginWorkspace, decryptBrowserLogin, type BrowserLoginScope } from "./browser-logins.js";
 import { browserLoginCode, redactBrowserLoginOutput, submitBrowserLogin } from "./browser-sign-in.js";
 import { assertPublicBrowserUrl } from "./browser-url.js";
-import type { BrowserCommand } from "./browser-sessions.js";
+import type { BrowserCommand, BrowserControlInput } from "./browser-sessions.js";
+import { activeFieldSensitivity, captureBrowserRefs, captureTeachTarget, classifyBotCheck, rejectCookieBanner, settleBrowserPage, teachSkillMarkdown, type BrowserRefMap, type BrowserSnapshot, type BrowserStep } from "./browser-page.js";
+import { loadBrowserProfileState, normalizeBrowserProfileState, saveBrowserProfileState, type BrowserProfileRef } from "./browser-profiles.js";
+import { createExtensionSkill } from "../extension-skills-store.js";
 
 const IDLE_MS = 3 * 60_000;
 const APPROVAL_MS = 2 * 60_000;
@@ -20,6 +23,8 @@ type SignInApproval = {
   at: number;
 };
 
+type RecordedStep = Record<string, unknown> & { kind: string; at: number };
+
 type Session = {
   remoteId: string;
   targetId?: string;
@@ -27,6 +32,13 @@ type Session = {
   controller?: string;
   approval?: SignInApproval;
   signedIn?: SignInApproval & { usedAt: number };
+  profile?: BrowserProfileRef;
+  profileStateDigest?: string;
+  refs?: BrowserRefMap;
+  snapshotRevision?: number;
+  cookieBannerRejected?: boolean;
+  recording?: { startedAt: number; actor: string; origin: string; steps: RecordedStep[] };
+  origin?: string;
 };
 
 type ChromeCommandState = {
@@ -71,6 +83,11 @@ async function browserTargetId(target: Target): Promise<string> {
 function displayUrl(page: Page, session: Session): string {
   const url = pageUrl(page);
   return session.signedIn ? url.origin : `${url.origin}${url.pathname}`;
+}
+
+async function cookieStateDigest(cookies: unknown): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(cookies)));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export class BrowserSession extends DurableObject<Env> {
@@ -137,8 +154,128 @@ export class BrowserSession extends DurableObject<Env> {
 
   private state(session: Session, actor: string) {
     return session.controller
-      ? { state: "paused", controlling: session.controller === actor }
-      : { state: "live" };
+      ? { state: "paused", controlling: session.controller === actor, ...(session.recording ? { recording: true } : {}) }
+      : { state: "live", ...(session.recording ? { recording: true } : {}) };
+  }
+
+  private async snapshot(session: Session, page: Page, settled: boolean): Promise<BrowserSnapshot> {
+    const secrets = session.signedIn ? await this.activeSecrets(session.signedIn) : [];
+    const redact = (text: string) => redactBrowserLoginOutput(text, secrets);
+    const revision = (session.snapshotRevision ?? 0) + 1;
+    const captured = await captureBrowserRefs(page, revision, redact);
+    session.snapshotRevision = revision;
+    session.refs = captured.refs;
+    const url = displayUrl(page, session);
+    return {
+      url,
+      title: captured.snapshot.title,
+      text: captured.snapshot.text.replace(/\s+/g, " ").trim().slice(0, 12_000),
+      revision,
+      settled,
+      cookieBannerRejected: Boolean(session.cookieBannerRejected),
+      botCheck: classifyBotCheck(captured.snapshot.title, captured.snapshot.text, url),
+      elements: captured.snapshot.elements,
+    };
+  }
+
+  private async persistProfileState(session: Session, page: Page) {
+    if (!session.profile || !this.env.AGENT_AUDIT) return;
+    let origin: string;
+    try { origin = pageUrl(page).origin; } catch { return; }
+    if (typeof page.cookies !== "function") return;
+    const cookies = await page.cookies(origin).catch(() => null);
+    if (!cookies) return;
+    const state = normalizeBrowserProfileState(origin, cookies);
+    if (!state) return;
+    const digest = await cookieStateDigest(state.cookies);
+    if (digest === session.profileStateDigest) return;
+    if (await saveBrowserProfileState({ ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT }, session.profile, state)) {
+      session.profileStateDigest = digest;
+    }
+  }
+
+  private async restoreProfileState(session: Session, page: Page, origin: string) {
+    if (!session.profile || !this.env.AGENT_AUDIT) return;
+    const state = await loadBrowserProfileState({ ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT }, session.profile, origin);
+    if (!state?.cookies.length || typeof page.setCookie !== "function") return;
+    await page.setCookie(...state.cookies);
+    session.profileStateDigest = await cookieStateDigest(state.cookies);
+  }
+
+  private resolveRef(session: Session, ref: string | undefined, selector: string | undefined): { selector: string; sensitive: boolean; submitLike: boolean } {
+    if (ref) {
+      const target = session.refs?.targets[ref];
+      if (!target || session.refs?.revision !== session.snapshotRevision) {
+        throw new BrowserCommandError("That browser element reference is stale. Capture a fresh browser_snapshot.");
+      }
+      return target;
+    }
+    if (!selector) throw new BrowserCommandError("Choose a CSS selector or a fresh browser snapshot element reference.");
+    return { selector, sensitive: false, submitLike: false };
+  }
+
+  private assertRefAction(target: { sensitive: boolean; submitLike: boolean }, approved: boolean | undefined) {
+    if (target.sensitive) throw new BrowserCommandError("Credential fields require saved sign-in or direct human takeover.");
+    if (target.submitLike && !approved) throw new BrowserCommandError("Submit-like browser actions require human approval.");
+  }
+
+  private async actOnSteps(session: Session, page: Page, steps: BrowserStep[], approved?: boolean) {
+    if (session.signedIn) throw new BrowserCommandError("Batch browser actions are disabled after saved sign-in.");
+    const results: Array<Record<string, unknown>> = [];
+    for (const step of steps) {
+      if (step.kind === "wait") {
+        await new Promise((resolve) => setTimeout(resolve, step.ms));
+        results.push({ kind: "wait", ok: true });
+        continue;
+      }
+      if (step.kind === "key") {
+        await page.keyboard.press(step.key);
+        results.push({ kind: "key", key: step.key, ok: true });
+        continue;
+      }
+      const target = this.resolveRef(session, step.ref, undefined);
+      this.assertRefAction(target, approved);
+      if (step.kind === "click") await page.click(target.selector);
+      else await page.type(target.selector, step.text);
+      results.push({ kind: step.kind, ref: step.ref, ok: true });
+      await settleBrowserPage(page, 1500);
+    }
+    return results;
+  }
+
+  private async recordInput(session: Session, page: Page, input: BrowserControlInput, preClick?: { label: string; role: string; sensitive: boolean } | null, preActive?: { sensitive: boolean; label: string }) {
+    if (!session.recording) return;
+    const at = Date.now();
+    if (input.kind === "click") {
+      const target = preClick === undefined ? await captureTeachTarget(page, input.x, input.y) : preClick;
+      session.recording.steps.push({ kind: "click", at, x: input.x, y: input.y, ...(target ? { label: target.sensitive ? "a sensitive field" : target.label, role: target.role } : {}) });
+    } else if (input.kind === "scroll") {
+      session.recording.steps.push({ kind: "scroll", at, deltaX: input.deltaX, deltaY: input.deltaY });
+    } else if (input.kind === "key") {
+      session.recording.steps.push({ kind: "key", at, key: input.key });
+    } else {
+      const active = preActive ?? { sensitive: true, label: "" };
+      const masked = Boolean(session.signedIn || active.sensitive);
+      session.recording.steps.push({ kind: "text", at, masked, ...(active.label ? { label: active.label } : {}), ...(masked ? {} : { text: input.text }) });
+    }
+    if (session.recording.steps.length > 200) session.recording.steps.splice(0, session.recording.steps.length - 200);
+  }
+
+  private async finishRecording(session: Session, actor: string) {
+    const recording = session.recording;
+    if (!recording || recording.actor !== actor) throw new BrowserCommandError("No browser demonstration is recording for this operator.");
+    session.recording = undefined;
+    if (!recording.steps.length) return { recording: false, steps: 0, discarded: true };
+    if (!this.env.AGENT_AUDIT) throw new BrowserCommandError("Skill storage is unavailable.");
+    const origin = recording.origin;
+    const instructions = teachSkillMarkdown({ origin, steps: recording.steps });
+    const skillId = await createExtensionSkill({ AGENT_AUDIT: this.env.AGENT_AUDIT }, "self-hosted", actor, {
+      name: `Browser demonstration ${new Date(recording.startedAt).toISOString().slice(0, 10)}`,
+      description: "Draft browser workflow recorded from human takeover with secret masking.",
+      instructions,
+      enabled: false,
+    });
+    return { recording: false, steps: recording.steps.length, skillId, instructions };
   }
 
   private async open(command: Extract<BrowserCommand, { kind: "open" }>, existing?: Session) {
@@ -154,16 +291,25 @@ export class BrowserSession extends DurableObject<Env> {
       keep_alive: IDLE_MS + 30_000,
       guardrails: { allowedDomains: [target.hostname] },
     });
-    const session: Session = { remoteId, expiresAt };
+    const session: Session = { remoteId, expiresAt, origin: target.origin, ...(command.profile ? { profile: command.profile } : {}) };
     let browser: Browser | undefined;
     try {
       await this.ctx.storage.setAlarm(expiresAt);
       await this.save(session);
       browser = await this.connectBrowser(remoteId);
       const page = (await browser.pages())[0] ?? await browser.newPage();
-      await this.save({ ...session, targetId: await browserTargetId(page.target()) });
+      session.targetId = await browserTargetId(page.target());
+      await this.save(session);
+      await this.restoreProfileState(session, page, target.origin);
       await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 20_000 });
-      return json({ sessionId: command.runId, url: displayUrl(page, session), title: await page.title() });
+      const settled = await settleBrowserPage(page);
+      if (!session.cookieBannerRejected && await rejectCookieBanner(page)) {
+        session.cookieBannerRejected = true;
+        await settleBrowserPage(page, 1200);
+      }
+      const snapshot = await this.snapshot(session, page, settled);
+      await this.save(session);
+      return json({ sessionId: command.runId, url: snapshot.url, title: snapshot.title, snapshot });
     } catch (error) {
       await this.close(session, browser);
       throw error;
@@ -212,6 +358,7 @@ export class BrowserSession extends DurableObject<Env> {
           throw new BrowserCommandError("The signed-in browser no longer matches its login, origin or permissions and was closed.");
         }
       }
+      try { session.origin = pageUrl(page).origin; } catch {}
       switch (command.kind) {
         case "frame": {
           const viewport = page.viewport();
@@ -230,12 +377,41 @@ export class BrowserSession extends DurableObject<Env> {
             url: displayUrl(page, session),
           });
         }
-        case "click":
-          await page.click(command.selector);
-          return json({ clicked: true, selector: command.selector });
-        case "type":
-          await page.type(command.selector, command.text);
-          return json({ typed: true, selector: command.selector });
+        case "snapshot": {
+          const snapshot = await this.snapshot(session, page, false);
+          await this.save(session);
+          return json({ snapshot });
+        }
+        case "steps": {
+          const results = await this.actOnSteps(session, page, command.steps, command.approved);
+          const settled = await settleBrowserPage(page, 1500);
+          const snapshot = await this.snapshot(session, page, settled);
+          await this.persistProfileState(session, page);
+          await this.save(session);
+          return json({ results, snapshot });
+        }
+        case "click": {
+          const target = this.resolveRef(session, command.ref, command.selector);
+          this.assertRefAction(target, command.approved);
+          const selector = target.selector;
+          await page.click(selector);
+          const settled = await settleBrowserPage(page, 1500);
+          const snapshot = await this.snapshot(session, page, settled);
+          await this.persistProfileState(session, page);
+          await this.save(session);
+          return json({ clicked: true, selector, ...(command.ref ? { ref: command.ref } : {}), snapshot });
+        }
+        case "type": {
+          const target = this.resolveRef(session, command.ref, command.selector);
+          this.assertRefAction(target, command.approved);
+          const selector = target.selector;
+          await page.type(selector, command.text);
+          const settled = await settleBrowserPage(page, 1000);
+          const snapshot = await this.snapshot(session, page, settled);
+          await this.persistProfileState(session, page);
+          await this.save(session);
+          return json({ typed: true, selector, ...(command.ref ? { ref: command.ref } : {}), snapshot });
+        }
         case "screenshot": {
           if (session.signedIn) throw new BrowserCommandError("Agent screenshots are disabled after saved sign-in. Use the private Browser panel.");
           const bucket = this.env.FILES ?? this.env.ARTIFACTS;
@@ -248,6 +424,8 @@ export class BrowserSession extends DurableObject<Env> {
         case "control": {
           if (command.control.action !== "input") break;
           const input = command.control.input;
+          const preClick = input.kind === "click" ? await captureTeachTarget(page, input.x, input.y) : undefined;
+          const preActive = input.kind === "text" ? await activeFieldSensitivity(page) : undefined;
           if (input.kind === "click" || input.kind === "scroll") {
             const viewport = page.viewport();
             if (!viewport || input.x >= viewport.width || input.y >= viewport.height) throw new BrowserCommandError("Input is outside the browser viewport.");
@@ -258,6 +436,9 @@ export class BrowserSession extends DurableObject<Env> {
             }
           } else if (input.kind === "text") await page.keyboard.sendCharacter(input.text);
           else await page.keyboard.press(input.key);
+          await this.recordInput(session, page, input, preClick, preActive);
+          await this.persistProfileState(session, page);
+          await this.save(session);
           return json(this.state(session, command.actor));
         }
         case "prepare-sign-in": {
@@ -295,7 +476,11 @@ export class BrowserSession extends DurableObject<Env> {
           if (!credentials) throw new BrowserCommandError("Saved login changed after approval. Request a new approval.");
           const usedAt = Date.now();
           const { origin } = approval.login;
-          await this.save({ ...session, approval: undefined, signedIn: { ...approval, usedAt } });
+          session.approval = undefined;
+          session.signedIn = { ...approval, usedAt };
+          session.snapshotRevision = 0;
+          session.refs = undefined;
+          await this.save(session);
           let signedIn = false;
           let code: string | null = null;
           try {
@@ -305,6 +490,10 @@ export class BrowserSession extends DurableObject<Env> {
             // Never return browser/CDP errors from a request that carries plaintext.
           }
           if (!signedIn) await this.close(session, browser);
+          else {
+            await this.persistProfileState(session, page);
+            await this.save(session);
+          }
           return json({ signedIn, url: origin, loginLabel: redactBrowserLoginOutput(credentials.label, [credentials.password, credentials.totpSecret, code]) });
         }
       }
@@ -461,6 +650,20 @@ export class BrowserSession extends DurableObject<Env> {
           await this.receipt(command.actor, command.runId, controller ? "browser_takeover" : "browser_handback");
         }
         return json(this.state(session, command.actor));
+      }
+      if (command.control.action === "record-start") {
+        if (session.controller !== command.actor) throw new BrowserCommandError("Take over the browser before recording a demonstration.");
+        if (session.recording) return json({ ...this.state(session, command.actor), recording: true, startedAt: session.recording.startedAt });
+        session.recording = { startedAt: Date.now(), actor: command.actor, origin: session.origin ?? session.signedIn?.login.origin ?? "the demonstrated site", steps: [] };
+        await this.save(session);
+        await this.receipt(command.actor, command.runId, "browser_teach_start");
+        return json({ ...this.state(session, command.actor), recording: true });
+      }
+      if (command.control.action === "record-stop") {
+        const result = await this.finishRecording(session, command.actor);
+        await this.save(session);
+        await this.receipt(command.actor, command.runId, "browser_teach_stop");
+        return json({ ...this.state(session, command.actor), ...result });
       }
       if (session.controller !== command.actor) throw new BrowserCommandError("Take over the browser before sending input.");
     }

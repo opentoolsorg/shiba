@@ -26,6 +26,7 @@ import {
 import { registerAllMcpTools } from "./mcp-tool-registration.js";
 import { isEmployeeExternalMcpScope, listEmployeeExternalMcpChoices } from "./employee-external-mcp.js";
 import { getExternalMcpServer } from "./external-mcp.js";
+import { isBrowserProfileTool } from "./tools/browser-profiles.js";
 import {
   EMPLOYEE_TOOL_POLICY_VERSION,
   capabilityId,
@@ -124,6 +125,14 @@ export const EMPLOYEE_TOOL_ACTIONS = {
   send_email: { risk: "external_write", requiredScope: "email:send", resourceArgument: "mailbox", resourceRequired: true, requiresLiveVerification: false },
   knowledge_search: { risk: "read", requiredScope: "knowledge:read", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
   knowledge_read: { risk: "read", requiredScope: "knowledge:read", resourceArgument: "sourceId", resourceRequired: true, requiresLiveVerification: false },
+  browser_open: { risk: "read", requiredScope: "api:read", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
+  browser_read: { risk: "read", requiredScope: "api:read", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
+  browser_snapshot: { risk: "read", requiredScope: "api:read", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
+  browser_screenshot: { risk: "read", requiredScope: "api:read", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
+  browser_click: { risk: "external_write", requiredScope: "sandbox:exec", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
+  browser_type: { risk: "external_write", requiredScope: "sandbox:exec", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
+  browser_run_steps: { risk: "external_write", requiredScope: "sandbox:exec", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
+  browser_close: { risk: "external_write", requiredScope: "api:write", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
 } as const;
 
 function jsonError(error: string, status: number): Response {
@@ -476,6 +485,7 @@ export async function dispatchEmployeeToolForPrincipal(
   if (!Object.hasOwn(EMPLOYEE_TOOL_ACTIONS, toolNameRaw)) return jsonError("unsupported_employee_tool_action", 400);
   const toolName = toolNameRaw as keyof typeof EMPLOYEE_TOOL_ACTIONS;
   const action = EMPLOYEE_TOOL_ACTIONS[toolName];
+  if (isBrowserProfileTool(toolName)) args = { ...args, profileId: employeeId };
   if (readRequestId !== undefined && (action.risk !== "read" || !/^[A-Za-z0-9_-]{1,96}$/.test(readRequestId))) {
     return jsonError("invalid_read_request_id", 400);
   }
