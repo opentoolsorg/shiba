@@ -30,7 +30,7 @@ An employee can have one explicit inbound address, such as `scout@agents.your-co
 
 Cloudflare Email Routing is still operator-managed DNS/routing configuration. Shiba does not create the zone, DNS records, catch-all rule, or destination address. Set the domain's catch-all to the email Worker, set `EMPLOYEE_EMAIL_DOMAIN` to that exact domain, then send a real message to prove delivery.
 
-Per-employee task intake uses the employee's explicit `allowedSenders` list, never a bare existence check. The employee's `defaultRepoUrl` is the fallback repository when the message names none. The same DMARC, exact sender, automated-mail, duplicate-delivery, 4,000-character, and no-approval-by-email rules apply. Mail that fails these checks is ordinary inbox mail or is rejected before storage according to the mailbox rules; it is never a task and never receives backscatter.
+Team-workspace employees are not yet eligible for this lane until trusted team intake lands. Per-employee task intake uses the employee's explicit `allowedSenders` list, never a bare existence check. The employee's `defaultRepoUrl` is the fallback repository when the message names none. The same DMARC, exact sender, automated-mail, duplicate-delivery, 4,000-character, and no-approval-by-email rules apply. Mail that fails these checks is ordinary inbox mail or is rejected before storage according to the mailbox rules; it is never a task and never receives backscatter.
 
 ## Set up email intake
 

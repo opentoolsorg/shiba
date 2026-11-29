@@ -62,6 +62,8 @@ interface EmailTaskDeps {
   postSlack?: typeof postSlackMessage;
   /** Per-employee dynamic routing overrides; absent preserves the static env-map lane. */
   employeeId?: string;
+  /** Server-verified organization of that employee; never caller-supplied. */
+  orgId?: string;
   allowedSenders?: readonly string[];
   repoMap?: string;
 }
@@ -147,6 +149,7 @@ export async function handleEmailTaskRequest(
       task: parsed.task,
       userId: message.authorId,
       customAgentId: employee,
+      ...(deps.orgId ? { orgId: deps.orgId } : {}),
       publishPullRequest: true,
     },
     deps.resolveOrchestrator,

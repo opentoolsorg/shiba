@@ -486,6 +486,7 @@ export async function handleInboundEmail(
               employeeRecipient
                 ? {
                     employeeId: employeeRecipient.agent.id,
+                    orgId: employeeRecipient.agent.orgId,
                     allowedSenders: employeeRecipient.routing.allowedSenders ?? [],
                     ...(employeeRecipient.agent.config.defaultRepoUrl
                       ? { repoMap: JSON.stringify({ [to]: employeeRecipient.agent.config.defaultRepoUrl }) }

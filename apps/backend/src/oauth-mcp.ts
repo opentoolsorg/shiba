@@ -340,6 +340,7 @@ async function handleRegister(request: Request, env: OAuthEnv): Promise<Response
     name: typeof body.client_name === "string" ? body.client_name.slice(0, 128) : "mcp-client",
     redirectUris: cleaned,
     created: Date.now(),
+    ...(requestedScopes.length > 0 ? { scope: requestedScopes.join(" ") } : {}),
   };
   const clientId = `shc_${randomHex(16)}`;
   await kvPut(env, `${CLIENT_PREFIX}${clientId}`, record);

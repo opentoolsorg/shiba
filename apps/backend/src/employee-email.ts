@@ -3,7 +3,7 @@ import type { CustomAgentRecord } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { claimEmployeeEmail, lookupEmployeeEmail, normalizeEmployeeEmailAddress, releaseEmployeeEmail, type EmailDirectoryEntry } from "./email-directory-do.js";
 import { updateCustomAgent } from "./custom-agents-store.js";
-import { mailboxDirectoryStub } from "./mailbox-do.js";
+import { mailboxDirectoryStub, registeredMailbox } from "./mailbox-do.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOCAL_PART_RE = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
@@ -67,6 +67,7 @@ export async function enableEmployeeEmail(env: Env, agent: CustomAgentRecord, in
   const domain = employeeEmailDomain(env);
   if (!domain) throw new EmployeeEmailError("employee_email_domain_unavailable", 503);
   if (!env.EmailDirectory) throw new EmployeeEmailError("email_directory_unavailable", 503);
+  if (agent.orgId.startsWith("team:")) throw new EmployeeEmailError("team_employee_email_requires_trusted_intake", 409);
   const existing = agent.config.emailRouting;
   const localPart = typeof input.localPart === "string" && input.localPart.trim()
     ? input.localPart.trim().toLowerCase()
@@ -74,13 +75,26 @@ export async function enableEmployeeEmail(env: Env, agent: CustomAgentRecord, in
   if (!LOCAL_PART_RE.test(localPart)) throw new EmployeeEmailError("invalid_email_local_part");
   const address = `${localPart}@${domain}`;
   const allowedSenders = normalizeSenders(input.allowedSenders ?? existing?.allowedSenders ?? []);
-  await registerEmployeeMailbox(env, agent, address);
+  // Claim before mutating the legacy mailbox registry. An existing mailbox
+  // assigned to an MCP principal is a hard conflict; an unassigned row is only
+  // acceptable when this same employee already owns the routing claim (a retry
+  // of a partially failed enablement).
   const claim = await claimEmployeeEmail(env, { address, orgId: agent.orgId, agentId: agent.id });
+  const existingMailbox = await registeredMailbox(env, address).catch(() => null);
+  if (existingMailbox?.agent) {
+    await releaseEmployeeEmail(env, { address: claim.address, orgId: agent.orgId, agentId: agent.id }).catch(() => undefined);
+    throw new EmployeeEmailError("mailbox_already_assigned", 409);
+  }
   try {
-    return await updateCustomAgent(env, agent.orgId, agent.id, {
+    if (!existingMailbox) await registerEmployeeMailbox(env, agent, address);
+    const updated = await updateCustomAgent(env, agent.orgId, agent.id, {
       ...agent.config,
       emailRouting: { enabled: true, address: claim.address, allowedSenders },
     }, input.expectedVersion);
+    if (existing?.enabled && existing.address !== claim.address) {
+      await releaseEmployeeEmail(env, { address: existing.address, orgId: agent.orgId, agentId: agent.id });
+    }
+    return updated;
   } catch (error) {
     await releaseEmployeeEmail(env, { address: claim.address, orgId: agent.orgId, agentId: agent.id }).catch(() => undefined);
     throw error;
