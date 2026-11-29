@@ -20,7 +20,7 @@ Current Durable Object bindings in `apps/backend/wrangler.jsonc`:
 | `Memory` | Conversation/user memory coordination and gated recall. |
 | `Waitlist` | Waitlist signup and access state. |
 | `ModelConfig` | Per-user provider/model/runtime configuration. |
-| `LocalDispatch` | Durable mailbox for paired-machine work and completion. |
+| `LocalDispatch` | Durable mailbox for paired-machine and outbound agent-host work, including device enrollment state, owner-scoped host approval/revocation, command leases, acknowledgements, cancellation, and completion. |
 | `ChatGptAuth` | ChatGPT subscription authentication state. |
 | `UserProviderOAuth` | User provider OAuth state. |
 | `Spaces` | Shared workspace/space presence and coordination. |

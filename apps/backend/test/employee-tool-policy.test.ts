@@ -112,7 +112,9 @@ describe("employee tool policy and dispatch", () => {
     });
     expect(result.allowed).toBe(true);
     expect(invoke).toHaveBeenCalledOnce();
-    expect(invoke).toHaveBeenCalledWith("gmail_search", args, principal, {});
+    expect(invoke).toHaveBeenCalledWith("gmail_search", args, principal, {
+      employeeContext: { orgId: "workspace-1", employeeId: "employee-1" },
+    });
   });
 
   it("requires an exact frozen-payload approval for writes and never dispatches modified args", async () => {

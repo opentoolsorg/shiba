@@ -83,6 +83,7 @@ export type McpGatewayEnv = Env;
 /** Per-call context a tool handler receives alongside its args. */
 export interface ToolCallContext {
   env: McpGatewayEnv;
+  employeeContext?: { orgId: string; employeeId: string };
   /** The verified token record for this request. */
   principal: TokenRecord;
   /** Durable receipt identity for this logical dispatch; stable on receipt replays. */
@@ -124,7 +125,7 @@ export interface ToolRegistry {
     name: string,
     args: unknown,
     principal: TokenRecord | null,
-    options?: { idempotencyKey?: string; claimedInvocation?: CapabilityInvocationReceipt },
+    options?: { idempotencyKey?: string; claimedInvocation?: CapabilityInvocationReceipt; employeeContext?: { orgId: string; employeeId: string } },
   ): Promise<CallToolResult>;
   /** Every registered tool, registration order. */
   tools(): RegisteredTool[];
@@ -329,7 +330,8 @@ export function createToolRegistry(env: McpGatewayEnv): ToolRegistry {
         const result = await tool.handler(
           (args ?? {}) as Record<string, unknown>,
           { env, principal: principal as TokenRecord,
-            ...(invocationId ? { invocationId } : {}), ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}) },
+            ...(invocationId ? { invocationId } : {}), ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
+            ...(options.employeeContext ? { employeeContext: options.employeeContext } : {}) },
         );
         const status = result.structuredContent && typeof result.structuredContent === "object"
           ? (result.structuredContent as Record<string, unknown>).status

@@ -95,9 +95,23 @@ export async function submitBrowserLogin(page: Pick<Page, "url" | "createCDPSess
   }
 }
 
+function base64Utf8(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+
 export function redactBrowserLoginOutput(text: string, values: (string | null)[]): string {
   for (const value of values) {
-    if (value) text = text.replaceAll(value, "[redacted]").replaceAll(encodeURIComponent(value), "[redacted]");
+    if (!value) continue;
+    const base64 = base64Utf8(value);
+    text = text.replaceAll(value, "[redacted]")
+      .replaceAll(encodeURIComponent(value), "[redacted]")
+      .replaceAll(base64, "[redacted]")
+      .replaceAll(base64.replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, ""), "[redacted]");
   }
   return redactSecrets(text);
 }

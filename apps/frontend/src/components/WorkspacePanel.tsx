@@ -125,6 +125,11 @@ export function StoredApprovalCard({
         via {storedApprovalAgent(approval)}
       </p>
       {approval.routine ? <p className="mb-2 text-xs font-medium">Routine: {approval.routine.name}</p> : null}
+      {approval.routineRun?.dryRun ? (
+        <p className="mb-2 inline-block rounded border border-[var(--border-1)] px-2 py-0.5 text-xs">
+          Test run — every write is blocked
+        </p>
+      ) : null}
       <p className="text-sm text-[var(--fg)] font-medium break-words mb-2">{approval.task}</p>
       <p className="text-xs text-[var(--muted-foreground-2)] break-all mb-2">Repository: {approval.repoUrl}{approval.baseBranch ? ` · Branch: ${approval.baseBranch}` : ""}</p>
       {storedApprovalUsesCloudComputer(approval) ? (

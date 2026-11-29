@@ -1,43 +1,75 @@
 {
-  "chat-text": {
-    "instructions": 960,
+  "app-tools-granted": {
+    "instructions": 3600,
+    "tools": 9470
+  },
+  "app-tools-unbound": {
+    "instructions": 1630,
     "tools": 2
+  },
+  "chat-image": {
+    "instructions": 1400,
+    "tools": 7360
   },
   "chat-lookups": {
     "instructions": 1290,
     "tools": 1980
   },
+  "chat-page": {
+    "instructions": 1640,
+    "tools": 7460
+  },
+  "chat-report": {
+    "instructions": 1650,
+    "tools": 7750
+  },
   "chat-report-lookups": {
     "instructions": 1820,
     "tools": 2910
   },
-  "chat-image": {
-    "instructions": 1400,
-    "tools": 4800
+  "chat-text": {
+    "instructions": 960,
+    "tools": 2
   },
   "chat-video": {
     "instructions": 1480,
-    "tools": 5300
+    "tools": 7880
   },
-  "chat-report": {
-    "instructions": 1650,
-    "tools": 5200
+  "employee-granted": {
+    "instructions": 5010,
+    "tools": 39900
   },
-  "chat-page": {
-    "instructions": 1640,
-    "tools": 4900
+  "employee-legacy": {
+    "instructions": 2770,
+    "tools": 20300
   },
-  "work-default": {
-    "instructions": 2300,
+  "employee-missing": {
+    "instructions": 3030,
+    "tools": 18400
+  },
+  "employee-revoked": {
+    "instructions": 3490,
     "tools": 19400
   },
-  "work-cold": {
-    "instructions": 2300,
-    "tools": 37600
+  "harness-hosted-codex": {
+    "instructions": 1570,
+    "carrier": 1800
   },
-  "work-warm": {
-    "instructions": 2300,
-    "tools": 48900
+  "harness-paired-opencode": {
+    "instructions": 1570,
+    "carrier": 3320
+  },
+  "mcp-legacy-all": {
+    "tools": 42400
+  },
+  "mcp-legacy-read-runs": {
+    "tools": 1040
+  },
+  "mcp-modern-all": {
+    "tools": 42400
+  },
+  "mcp-modern-read-runs": {
+    "tools": 1040
   },
   "slack-work-cold": {
     "instructions": 93450,
@@ -47,41 +79,17 @@
     "instructions": 93450,
     "tools": 30800
   },
-  "employee-legacy": {
-    "instructions": 2770,
-    "tools": 20300
+  "work-cold": {
+    "instructions": 2300,
+    "tools": 37600
   },
-  "employee-revoked": {
-    "instructions": 3490,
+  "work-default": {
+    "instructions": 2300,
     "tools": 19400
   },
-  "employee-missing": {
-    "instructions": 3030,
-    "tools": 18400
-  },
-  "employee-granted": {
-    "instructions": 5010,
-    "tools": 39600
-  },
-  "app-tools-granted": {
-    "instructions": 3600,
-    "tools": 9470
-  },
-  "app-tools-unbound": {
-    "instructions": 1630,
-    "tools": 2
-  },
-  "mcp-legacy-all": {
-    "tools": 42300
-  },
-  "mcp-legacy-read-runs": {
-    "tools": 1040
-  },
-  "mcp-modern-all": {
-    "tools": 42300
-  },
-  "mcp-modern-read-runs": {
-    "tools": 1040
+  "work-warm": {
+    "instructions": 2300,
+    "tools": 48900
   },
   "workers-ai-chat-lookups": {
     "instructions": 1290,
@@ -96,13 +104,5 @@
     "instructions": 895,
     "tools": 2,
     "outputSchema": 835
-  },
-  "harness-hosted-codex": {
-    "instructions": 1570,
-    "carrier": 1800
-  },
-  "harness-paired-opencode": {
-    "instructions": 1570,
-    "carrier": 3320
   }
 }

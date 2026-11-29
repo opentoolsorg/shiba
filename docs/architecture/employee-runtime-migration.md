@@ -275,16 +275,34 @@ employee details panel exposes conversation-scoped routine inspection, creation,
 and cancellation controls; workspace managers remain the only workspace actors
 allowed to create schedules.
 
+Implemented first inference-only delegation slice: runtime turns expose
+`list_agents` with access-filtered roster metadata and server-derived live
+runtime status, plus `delegate_agent` for server-selected employee delegation by
+description. Delegation passes only the explicit task/context into a hash-keyed
+child conversation, pins the child employee version, persists lineage and child
+execution IDs in runtime SQLite, caps trees at six hops, rejects cycles, and
+intersects the child tool capability, exact resource, and Ask/Auto/Off
+level ceilings with the parent's currently resolved authority so permissions can
+only narrow. Concurrent child delegations from one parent execution are refused. Blocked or unavailable children return bounded
+Status/Result/Evidence/Unblock lines. An empty primary inference turn is retried
+once on the configured review model or Workers AI backup before the existing
+fallback is used; the backup turn is toolless so it cannot duplicate an
+effect the primary turn already attempted. This is not repository, sandbox, room-handoff, external
+publication, or personal-memory sharing authority. Parent abort signals are propagated to the child
+fetch, but durable cancellation/receipt fencing for an already admitted child tree
+remains a required follow-up before this can satisfy the full collaboration
+cancellation contract.
+
 Still required before the phase is complete:
 
 - Represent routines as employee-owned schedules in D1 for cross-runtime
   inspection and migration.
 - Use Queues/Workflows for retryable execution where exact-once side effects
   require stronger orchestration.
-- Add event-triggered routines, delegation-depth limits, spend budgets, and
-  notification policy.
-- Test duplicate event delivery, recursive delegation, interrupted execution,
-  and schedule recovery.
+- Add event-triggered routines, durable cross-runtime delegation receipts,
+  spend budgets, and notification policy.
+- Test duplicate event delivery, recursive delegation recovery, interrupted
+  execution, and schedule recovery.
 
 ### Phase 8. Finish the employee-centric frontend
 

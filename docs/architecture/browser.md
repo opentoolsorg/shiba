@@ -13,6 +13,12 @@ it sends named commands; the DO is the only owner of the `Page`.
   (`APPROVAL_MS`). Viewport is fixed at 1000×700.
 - `src/tools/browser.ts`, `browser-sessions.ts` — the tool surface: command
   schemas (`BrowserCommand`) and the registry from name → DO stub.
+- `src/tools/browser-page.ts` — server-owned page extraction and the bounded
+  declarative step schema. Snapshot extraction is a fixed function; callers
+  cannot supply page JavaScript.
+- `src/tools/browser-profiles.ts` — encrypted per-employee cookie profiles.
+  Profile ciphertext is vault-bound by purpose, organization, employee, and
+  exact origin; plaintext cookies never appear in tool output or audit args.
 - `src/tools/browser-routes.ts` — HTTP routes for dashboard panel operations.
 - `src/tools/browser-url.ts` — `assertPublicBrowserUrl`, the SSRF guard: only
   public http(s) origins; private/link-local IPs are refused before any
@@ -39,6 +45,39 @@ session it gets `origin` only. `redactBrowserLoginOutput` strips credential
 material from any tool result. Screenshots are delivered as bounded image
 bytes through the same serial queue.
 
+`browser_open` returns a redacted semantic snapshot after a bounded network
+settle. The snapshot contains text plus interactive elements keyed by
+ephemeral refs (`r<revision>.e<n>`). `browser_snapshot` refreshes those refs;
+`browser_click` and `browser_type` accept either a selector (with the existing
+approval gate) or one fresh ref. Ref use is approval-gated in chat; the DO also
+rejects sensitive credential fields and unapproved submit-like targets using
+server-owned snapshot metadata. Refs are generation-scoped: after an action
+returns a new snapshot, old refs fail closed. Cookie-consent rejection is a
+fixed server-owned helper that only clicks explicit reject/decline/necessary
+labels; ambiguous or accept-only banners are left alone. Bot-check markers are
+reported as takeover guidance and are never bypassed.
+
+`browser_run_steps` is the secure equivalent of a page script: a bounded,
+validated sequence of snapshot-ref clicks/types, allowlisted keys, and short
+waits. It is not JavaScript evaluation, cannot read cookies or storage, and is
+disabled after saved sign-in. Employee browser invocations made through the
+employee action dispatcher carry server-vouched employee identity outside tool
+arguments. Those sessions use the `browser_profile_states` table: same-origin
+cookies are captured after state-changing actions, encrypted at rest, restored
+before navigation for exactly the same organization/employee/origin, and are
+not shared with other employees or unprofiled browser sessions.
+
+## Teach by demonstration
+
+While a person controls the browser, the dashboard can explicitly start and
+stop demonstration recording. Only structured human input on the human control
+channel is recorded. Click and key steps keep semantic target metadata where
+available; text typed into a sensitive field, or any text after saved sign-in,
+is stored as masked rather than reconstructible characters. Stopping the
+recording creates a disabled personal extension-skill draft whose instructions
+are `SKILL.md`-style markdown. It is review material, not a tool grant, and is
+not enabled or executed automatically.
+
 ## Local desktop browser (operator-only)
 
 The Electron app also has an isolated Local Browser window for visible,
@@ -61,6 +100,38 @@ operated directly from the trusted local UI. Native-window capture/input is
 unavailable unless a verified OS-scoped provider is added; global input tools
 are not a fallback.
 
+## Chrome side-panel browser (human Chrome)
+
+`chrome_browser` is a separate authority boundary for a direct, signed-in
+human dashboard Chat request. It uses the person's own Chrome through the
+unpacked MV3 extension in `extensions/chrome-sidepanel-browser`; the extension
+never receives cookies, bearer tokens, or API credentials. The authenticated
+dashboard tab mediates `/api/chrome-browser/*` same-origin routes, validates
+`sender.url` before forwarding commands to the extension, and posts results
+back. The backend Durable Object relay binds commands to the private session
+actor and thread and deliberately refuses API-key, automation, Slack, team,
+and agent-to-agent surfaces.
+
+The extension opens only tabs it created and keeps them in the `Shiba agent`
+tab group. Stop is always visible in the side panel, cancels queued work, and
+closes the owned group. A service-worker restart does not by itself resume a
+stopped session; Stop is persisted in extension storage, the panel mints a
+one-time reconnect nonce only over its live panel port, closing the panel
+invalidates it, and both backend resume and extension resume must use that same
+nonce. Opening a host requires a one-time exact-host approval on an
+extension-owned approval page; approval clicks are ignored for the first 700ms
+and can be revoked in the panel. Password, OTP, and payment-card fields are
+refused both before transport and in the page. Read output is capped and
+explicitly labelled `UNTRUSTED PAGE TEXT` before it reaches the model. Native
+form submission and password-like typing still use Shiba approval. The
+extension does not use imported cookies itself; ordinary Chrome session state
+remains under the human browser profile and never enters the Worker.
+
+This lane supersedes the desktop click-a-button-only local browser as the
+preferred browser-control surface for signed-in human Chat requests. The
+desktop window remains available as a local operator surface, but it is not a
+credential or automation authority source for agents.
+
 ## Frontend
 
 `apps/frontend/src/components/BrowserPanel.tsx` renders the live frame and
@@ -75,3 +146,7 @@ the agent's tool path — the human channel and the agent channel are separate.
   a URL read.
 - Any output the model can read must pass through the display/redact
   helpers — the sign-in wall is meaningless if a URL leaks the token.
+- Never add caller-controlled page evaluation. Multi-step browser automation
+  must remain declarative and stop after saved sign-in or credential use.
+- Profile identity must come from trusted dispatch context, never tool args;
+  profile ciphertext stays scoped to organization, employee, and exact origin.

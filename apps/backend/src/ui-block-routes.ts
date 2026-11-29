@@ -2,7 +2,8 @@ import type { Env } from "./env.js";
 import { isAuthorizedRequest } from "./request-auth.js";
 import { resolveRunStoreTarget } from "./runs-routes.js";
 import { publishWorkspaceEvent } from "./platform/workspace-events-do.js";
-import { answerUiBlock, listUiBlocks, UiBlockError } from "./ui-block-store.js";
+import { answerUiBlock, getUiBlock, listUiBlocks, UiBlockError } from "./ui-block-store.js";
+import { resumeRunConnectionPause } from "./run-connection-resume.js";
 
 export async function handleUiBlocks(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
@@ -22,12 +23,28 @@ export async function handleUiBlocks(request: Request, env: Env): Promise<Respon
     if (!blockId) return json({ ok: true, questions: await listUiBlocks(env, resolved.userId, runId, true, true) });
     let body: unknown;
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON answer." }, 400); }
-    const result = await answerUiBlock(env, resolved.userId, runId, blockId, body, "web");
+    // Answering a connect card resumes the paused call. The Worker re-checks the
+    // connection, grants and approval gate; a write still needs fresh approval.
+    const connectPause = (await getUiBlock(env, resolved.userId, runId, blockId))?.block?.type === "connect_app";
+    let resume: Awaited<ReturnType<typeof resumeRunConnectionPause>> = null;
+    if (connectPause) {
+      resume = await resumeRunConnectionPause(env, { ownerId: resolved.userId, runId, blockId });
+      if (!resume) return json({ error: "The paused app call is unavailable." }, 404);
+      if (resume.status === "pending_connection") {
+        return json({ error: "app_connection_missing", resourceId: resume.resourceId }, 409);
+      }
+    }
+    const result = await answerUiBlock(env, resolved.userId, runId, blockId, body, "web").catch((error) => {
+      // A resumed call that already recorded its answer is a replay, not a failure.
+      if (connectPause && error instanceof UiBlockError && error.status === 409) return null;
+      throw error;
+    });
+    if (!result) return json({ ok: true, resume });
     const workspaceId = request.headers.get("X-Shiba-Workspace");
     if (workspaceId) {
       await publishWorkspaceEvent(env, workspaceId, { kind: "ui_block.answered", entityId: runId, audience: { userIds: [resolved.userId] }, payload: { blockId } });
     }
-    return json({ ok: true, ...result });
+    return json({ ok: true, ...result, ...(resume ? { resume } : {}) });
   } catch (error) {
     if (error instanceof UiBlockError) return json({ error: error.message, errors: error.errors }, error.status);
     return json({ error: "UI block questions are temporarily unavailable." }, 503);

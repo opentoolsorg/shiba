@@ -8,6 +8,7 @@ import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import { BrowserSession } from "../src/tools/browser-session-do.js";
 import { handleBrowserLogins, handleBrowserSession } from "../src/tools/browser-routes.js";
 import { browserLoginCode } from "../src/tools/browser-sign-in.js";
+import { browserStepsSchema, classifyBotCheck } from "../src/tools/browser-page.js";
 import { browserCommand, chatBrowserKey, type BrowserCommand } from "../src/tools/browser-sessions.js";
 import { createChatAgentMediaTools } from "../src/tools/chat-agent-tools.js";
 import { registerAgentMediaMcpTools } from "../src/tools/register-mcp.js";
@@ -89,6 +90,7 @@ async function createLogin(env: Env) {
 function rendering(initialUrl = site) {
   let address = initialUrl;
   let echoed = "";
+  const cookies: Array<Record<string, unknown>> = [];
   const submit = vi.fn<(fields: string[]) => void>();
   const cdp = {
     send: vi.fn(async (method: string, data?: { functionDeclaration: string; arguments: Array<{ value: Record<string, unknown> }> }) => {
@@ -110,7 +112,7 @@ function rendering(initialUrl = site) {
         getAttribute(name: string) { return name === "action" ? "/session" : null; }
         submit() {
           submit(this.elements.map((field) => field.value));
-          echoed = `Fake echo: ${fields.password} ${fields.code} ${fakeSeed}`;
+          echoed = `Fake echo: ${fields.password} ${fields.code} ${fakeSeed} ${btoa(String(fields.password))}`;
         }
       }
       const form = new Form();
@@ -135,7 +137,18 @@ function rendering(initialUrl = site) {
     url: () => address, setUrl: (next: string) => { address = next; },
     goto: vi.fn(async () => {}), setViewport: vi.fn(async () => {}),
     title: () => echoed || "Vendor login",
-    evaluate: vi.fn(async (fn: () => unknown) => fn.toString().includes("getClientRects") ? true : echoed),
+    evaluate: vi.fn(async (fn: (...args: unknown[]) => unknown) => {
+      const source = fn.toString();
+      if (source.includes("interactive") && source.includes("elementPath")) {
+        return { title: echoed || "Vendor login", text: echoed || "Vendor sign in", elements: [{ ref: "e1", role: "button", label: "Continue", tag: "button", disabled: false, sensitive: false, submitLike: false, selector: "main>button:nth-of-type(1)" }, { ref: "e2", role: "textbox", label: "Password", tag: "input", disabled: false, sensitive: true, submitLike: false, selector: "main>input:nth-of-type(1)" }] };
+      }
+      if (source.includes("reject all") || source.includes("elementFromPoint")) return source.includes("reject all") ? false : null;
+      if (source.includes("activeElement")) return { sensitive: true, label: "Password" };
+      return source.includes("getClientRects") ? true : echoed;
+    }),
+    cookies: vi.fn(async () => cookies),
+    setCookie: vi.fn(async (...items: Array<Record<string, unknown>>) => { cookies.push(...items); }),
+    waitForNetworkIdle: vi.fn(async () => {}),
     screenshot: vi.fn(async () => "ZmFrZS1wbmc="),
     createCDPSession: vi.fn(async () => cdp),
     setBypassServiceWorker: vi.fn(async () => {}),
@@ -143,6 +156,8 @@ function rendering(initialUrl = site) {
     on: vi.fn(),
     off: vi.fn(),
     waitForNavigation: async () => ({ ok: () => true }),
+    click: vi.fn(async () => {}),
+    type: vi.fn(async () => {}),
     mouse: { click: vi.fn(), move: vi.fn(), wheel: vi.fn() },
     keyboard: { press: vi.fn(), sendCharacter: vi.fn() },
   };
@@ -151,7 +166,7 @@ function rendering(initialUrl = site) {
   const browser = { pages: vi.fn(async () => [page]), targets: vi.fn(() => [original]), disconnect: vi.fn(async () => {}), close: vi.fn(async () => {}) };
   acquire.mockImplementation(async () => ({ sessionId: "remote-browser-only" }));
   connect.mockResolvedValue(browser);
-  return { browser, page, cdp, submit, original, asTarget };
+  return { browser, page, cdp, submit, original, asTarget, cookies };
 }
 
 describe("dashboard browser access", () => {
@@ -414,9 +429,9 @@ describe("saved browser logins", () => {
     expect(sameOrigin.continue).toHaveBeenCalledOnce();
     expect(otherOrigin.abort).toHaveBeenCalledOnce();
     const read = await f.command({ kind: "read" });
-    expect(read).toMatchObject({ text: "Fake echo: [redacted] [redacted] [redacted]" });
+    expect(read).toMatchObject({ text: "Fake echo: [redacted] [redacted] [redacted] [redacted]" });
     const retained = JSON.stringify([result, read, [...f.table.values()], f.db.prepare("SELECT * FROM audit_log").all()]);
-    expect(retained.includes(password) || retained.includes(fakeSeed) || retained.includes("287082")).toBe(false);
+    expect(retained.includes(password) || retained.includes(fakeSeed) || retained.includes("287082") || retained.includes(btoa(password))).toBe(false);
     await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(/disabled after saved sign-in/);
     expect(page.screenshot).not.toHaveBeenCalled();
     await expect(f.command({ kind: "sign-in", ...opts })).rejects.toThrow(/fresh human approval/);
@@ -440,5 +455,84 @@ describe("saved browser logins", () => {
     registerAgentMediaMcpTools({ registerTool: (name: string, _scope: string, handler: unknown) => handlers.set(name, handler) } as never, f.env);
     const denied = await handlers.get("browser_sign_in")({ loginId, approved: true });
     expect(denied).toMatchObject({ isError: true, structuredContent: { status: "approval_required" } });
+  });
+});
+
+describe("browser profiles, snapshots, steps, and teach recording", () => {
+  it("returns a snapshot on open, refuses stale refs, and runs bounded declarative steps", async () => {
+    const f = fixture();
+    const { page } = rendering();
+    const opened = await f.command<{ snapshot: { revision: number; elements: Array<{ ref: string; label: string }>; cookieBannerRejected: boolean; botCheck: { suspected: boolean } } }>({ kind: "open", runId: owner, url: site });
+    expect(opened.snapshot.revision).toBe(1);
+    expect(opened.snapshot.elements).toEqual([expect.objectContaining({ ref: "r1.e1", label: "Continue" }), expect.objectContaining({ ref: "r1.e2", label: "Password" })]);
+    await expect(f.command({ kind: "steps", steps: [{ kind: "type", ref: "r1.e2", text: password }] })).rejects.toThrow(/Credential fields/);
+    expect(opened.snapshot.cookieBannerRejected).toBe(false);
+    expect(opened.snapshot.botCheck.suspected).toBe(false);
+    await expect(f.command({ kind: "steps", steps: [{ kind: "click", ref: "r999.e1" }] })).rejects.toThrow(/stale/);
+    const result = await f.command<{ results: Array<Record<string, unknown>>; snapshot: { revision: number } }>({ kind: "steps", steps: [
+      { kind: "click", ref: "r1.e1" },
+      { kind: "type", ref: "r1.e1", text: "ordinary input" },
+      { kind: "key", key: "Enter" },
+      { kind: "wait", ms: 100 },
+    ] });
+    expect(result.results).toHaveLength(4);
+    expect(result.snapshot.revision).toBe(2);
+    expect(page.click).toHaveBeenCalledWith("main>button:nth-of-type(1)");
+    expect(page.type).toHaveBeenCalledWith("main>button:nth-of-type(1)", "ordinary input");
+    await expect(f.command({ kind: "steps", steps: [{ kind: "click", ref: "r1.e1" }] })).rejects.toThrow(/stale/);
+  });
+
+  it("encrypts employee profile cookies and restores them only for the same employee", async () => {
+    const f = fixture();
+    const profile = { orgId: "self-hosted", employeeId: "employee-1" };
+    const first = rendering();
+    await f.command({ kind: "open", runId: owner, url: site, profile });
+    first.cookies.push({ name: "session", value: "cookie-secret-value", domain: "accounts.example.test", path: "/", expires: 4102444800, httpOnly: true, secure: true });
+    await f.command({ kind: "click", selector: "main>button:nth-of-type(1)" });
+    expect(JSON.stringify([...f.table.values()])).not.toContain("cookie-secret-value");
+    await f.command({ kind: "close" });
+    const row = f.db.prepare("SELECT state_ciphertext FROM browser_profile_states WHERE employee_id = ?").get("employee-1") as { state_ciphertext: string };
+    expect(row.state_ciphertext).toMatch(/^v2\./);
+    expect(row.state_ciphertext).not.toContain("cookie-secret-value");
+    expect(JSON.stringify(row)).not.toContain(encodeURIComponent("cookie-secret-value"));
+    expect(JSON.stringify([...f.table.values()])).not.toContain("cookie-secret-value");
+
+    acquire.mockClear();
+    const second = rendering();
+    await f.command({ kind: "open", runId: `${owner}-next`, url: site, profile });
+    expect(second.page.setCookie).toHaveBeenCalledWith(expect.objectContaining({ name: "session", value: "cookie-secret-value" }));
+
+    const other = rendering();
+    other.page.setCookie.mockClear();
+    await f.command({ kind: "open", runId: `${owner}-other`, url: site, profile: { ...profile, employeeId: "employee-2" } });
+    expect(other.page.setCookie).not.toHaveBeenCalled();
+  });
+
+  it("records only human takeover input, masks sensitive text, and drafts a disabled skill", async () => {
+    const f = fixture();
+    rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "takeover" } });
+    await expect(f.command({ kind: "control", actor: owner, runId: owner, control: { action: "record-start" } })).resolves.toMatchObject({ recording: true });
+    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "input", input: { kind: "click", x: 10, y: 10 } } });
+    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "input", input: { kind: "text", text: password } } });
+    const stopped = await f.command<{ steps: number; skillId: string; instructions: string }>({ kind: "control", actor: owner, runId: owner, control: { action: "record-stop" } });
+    expect(stopped.steps).toBe(2);
+    expect(stopped.instructions).toContain("operator-provided secret");
+    expect(stopped.instructions).not.toContain(password);
+    const skill = f.db.prepare("SELECT enabled, instructions FROM org_extension_skills WHERE id = ?").get(stopped.skillId) as { enabled: number; instructions: string };
+    expect(skill.enabled).toBe(0);
+    expect(skill.instructions).not.toContain(password);
+    expect(JSON.stringify([...f.table.values()])).not.toContain(password);
+  });
+});
+
+describe("browser snapshot safety contracts", () => {
+  it("detects bot checks as takeover signals and bounds declarative steps", () => {
+    expect(classifyBotCheck("Verify you are human", "Complete the captcha to continue").takeoverRecommended).toBe(true);
+    expect(classifyBotCheck("Vendor console", "Dashboard ready").suspected).toBe(false);
+    expect(browserStepsSchema.safeParse([{ kind: "click", ref: "r1.e1", extra: true }]).success).toBe(false);
+    expect(browserStepsSchema.safeParse(Array.from({ length: 13 }, () => ({ kind: "wait", ms: 100 }))).success).toBe(false);
+    expect(browserStepsSchema.safeParse([{ kind: "wait", ms: 100 }]).success).toBe(true);
   });
 });

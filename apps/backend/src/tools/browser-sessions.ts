@@ -1,5 +1,8 @@
 import type { Env } from "../env.js";
+import type { ChromeBrowserInput, ChromeBrowserResult } from "@shiba/shared";
 import { z } from "zod";
+import type { BrowserProfileRef } from "./browser-profiles.js";
+import type { BrowserStep } from "./browser-page.js";
 
 const coord = z.number().min(0).max(2000);
 const delta = z.number().min(-2000).max(2000);
@@ -12,23 +15,35 @@ const input = z.discriminatedUnion("kind", [
   ]) }),
 ]);
 export const browserControlSchema = z.union([
-  z.strictObject({ action: z.enum(["takeover", "handback", "stop"]) }),
+  z.strictObject({ action: z.enum(["takeover", "handback", "stop", "record-start", "record-stop"]) }),
   z.strictObject({ action: z.literal("input"), input }),
 ]);
 
 export type BrowserControl = z.output<typeof browserControlSchema>;
+export type BrowserControlInput = Extract<BrowserControl, { action: "input" }>["input"];
 export type BrowserCommand =
-  | { kind: "open"; runId: string; url: string }
-  | { kind: "read" | "close" | "end" }
-  | { kind: "click"; selector: string }
-  | { kind: "type"; selector: string; text: string }
+  | { kind: "open"; runId: string; url: string; profile?: BrowserProfileRef }
+  | { kind: "read" | "close" | "end" | "snapshot" }
+  | { kind: "click"; selector?: string; ref?: string; approved?: boolean }
+  | { kind: "type"; selector?: string; ref?: string; text: string; approved?: boolean }
+  | { kind: "steps"; steps: BrowserStep[]; approved?: boolean }
   | { kind: "screenshot"; runId: string }
   | { kind: "frame"; actor: string }
   | { kind: "control"; actor: string; runId: string; control: BrowserControl }
-  | { kind: "prepare-sign-in" | "sign-in"; loginId: string; actor: string; toolCallId: string };
+  | { kind: "prepare-sign-in" | "sign-in"; loginId: string; actor: string; toolCallId: string }
+  | { kind: "chrome-enqueue"; actor: string; runId: string; input: ChromeBrowserInput }
+  | { kind: "chrome-status"; actor: string; runId: string; commandId: string }
+  | { kind: "chrome-poll"; actor: string; runId: string }
+  | { kind: "chrome-result"; actor: string; runId: string; commandId: string; result: ChromeBrowserResult }
+  | { kind: "chrome-stop"; actor: string; runId: string }
+  | { kind: "chrome-start"; actor: string; runId: string; reconnectNonce: string };
 
 export function chatBrowserKey(threadName: string) {
   return JSON.stringify(["chat", threadName]);
+}
+
+export function chromeBrowserKey(threadName: string) {
+  return JSON.stringify(["chrome", threadName]);
 }
 
 export class BrowserSessionError extends Error {}

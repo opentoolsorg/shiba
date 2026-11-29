@@ -5,6 +5,8 @@ import { getOrgSandboxProvider, type OrgSandboxSettings } from "../org-sandbox-s
 
 export interface SandboxSelectionContext {
   orgId?: string;
+  /** Routine test run: refuse and record every repository write. */
+  dryRun?: { runId: string; automationId: string; workspaceId?: string };
   initiatorUserId?: string;
   gatewayByokAlias?: string;
   /** Per-task override (composer / API body). */

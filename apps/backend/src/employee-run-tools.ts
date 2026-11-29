@@ -9,7 +9,7 @@ import type { TokenRecord } from "./agent-tokens.js";
 import type { Env } from "./env.js";
 import { getCustomAgentById } from "./custom-agents-store.js";
 import { registerAllMcpTools } from "./mcp-tool-registration.js";
-import { createToolRegistry } from "./mcp-gateway.js";
+import { createToolRegistry, hashToolArgs } from "./mcp-gateway.js";
 import { capabilityId, selectEmployeeCapabilities } from "./employee-tool-policy.js";
 import { effectiveEmployeeToolLevel, listEmployeeToolLevels, type EmployeeToolLevel } from "./employee-tool-levels.js";
 import {
@@ -32,6 +32,7 @@ import type { IntegrationAction } from "./integrations/contracts.js";
 import { ToolCatalog, TOOL_DESCRIBE_LIMIT, type ToolCatalogEntry, type ToolCatalogSource } from "./tool-catalog.js";
 
 const ACTION_NAMES = Object.keys(EMPLOYEE_TOOL_ACTIONS) as Array<keyof typeof EMPLOYEE_TOOL_ACTIONS>;
+const readRequestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,96}$/).optional();
 /** True only for Worker-side app actions with reviewed policy and dispatch support. */
 export function isSupportedEmployeeToolScope(scope: string): boolean {
   return ACTION_NAMES.some((name) => capabilityId(name) === scope);
@@ -52,7 +53,7 @@ export function isEmployeeAppToolName(name: string): boolean {
 const inputSchema = z.object({
   tool: z.string().max(64).refine((name) => ACTION_NAMES.some((action) => action === name) || isEmployeeExternalMcpScope(`mcp:shiba:${name}`)),
   args: z.record(z.string(), z.unknown()),
-  readRequestId: z.string().regex(/^[A-Za-z0-9_-]{1,96}$/).optional(),
+  readRequestId: readRequestIdSchema,
 });
 
 export async function employeeRunToolPolicyMode(
@@ -82,6 +83,15 @@ export interface EmployeeRunToolContext {
   externalActions?: Awaited<ReturnType<typeof employeeExternalMcpCatalog>>["actions"];
   /** In-memory proof supplied only by the owning EmployeeRuntime; never persisted into approval bindings. */
   runtimeExecutionPrevalidated?: boolean;
+}
+
+/** Admission check for a queued or handed-off run: same profile version and a live resource grant for every configured scope. */
+export function hasEmployeeRunToolGrants(
+  context: EmployeeRunToolContext | null,
+  employeeVersion: number,
+  toolScopes: readonly string[],
+): boolean {
+  return context?.employeeVersion === employeeVersion && toolScopes.every((id) => (context.resources[id]?.length ?? 0) > 0);
 }
 
 export function employeeCanRetainDraft(context: EmployeeRunToolContext): boolean {
@@ -215,6 +225,12 @@ export function createEmployeeRunTools(
     const trustedBinding = await binding(context, executionContextId);
     if (isEmployeeExternalMcpScope(capabilityId(toolName))) {
       if (readRequestId !== undefined) throw new Error("readRequestId is only supported by built-in reads.");
+      const capability = capabilityId(toolName);
+      const externalAction = context.externalActions?.find((action) => action.tool === toolName && action.capabilityId === capability);
+      const selectedResource = externalAction ? args[externalAction.resourceArgument] : undefined;
+      if (!externalAction || typeof selectedResource !== "string" || !(context.resources[capability] ?? []).includes(selectedResource)) {
+        throw new Error("Employee MCP resource is unavailable under the current delegation ceiling.");
+      }
       const result = await callEmployeeExternalMcp(env, trustedBinding, toolName, args, options.toolCallId, options.abortSignal, context.runtimeExecutionPrevalidated === true);
       if (draftStore && !result.isError && result._meta?.[EMPLOYEE_MCP_READ_META]) {
         const receipt = await recordEmployeeExternalRead(env, draftStore, trustedBinding, options.toolCallId, result, options.abortSignal);
@@ -232,9 +248,21 @@ export function createEmployeeRunTools(
       }
       options?.abortSignal?.throwIfAborted();
     };
-    const response = await dispatchEmployeeToolForPrincipal(env, context.employeeId, context.principal, toolName, args, executionContextId, beforeDispatch, options?.abortSignal, readRequestId);
+    const response = await dispatchEmployeeToolForPrincipal(env, context.employeeId, context.principal, toolName, args, executionContextId, beforeDispatch, options?.abortSignal, readRequestId, {
+      allowedCapabilityIds: context.allowed,
+      resourcesByCapability: context.resources,
+      levelsByCapability: context.levels,
+    });
     const body = await response.json().catch(() => ({})) as Record<string, unknown>;
-    if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : `Employee tool call failed (${response.status}).`);
+    if (!response.ok) {
+      // A missing app account pauses the run instead of failing the turn. The
+      // person connects the app and resumes; nothing was executed here.
+      if (body.status === "paused_needs_connection") {
+        return { status: "paused_needs_connection", pauseId: body.pauseId, providerKey: body.providerKey,
+          action: body.action, message: body.message };
+      }
+      throw new Error(typeof body.error === "string" ? body.error : `Employee tool call failed (${response.status}).`);
+    }
     if (draftStore && toolName === "gmail_read" && response.status !== 202) {
       const result = body.result as { isError?: boolean; _meta?: { "com.shiba/invocation"?: { replayed?: boolean } } } | undefined;
       if (!result || result.isError) throw new Error("Source read did not succeed.");
@@ -286,7 +314,7 @@ export function createEmployeeRunTools(
       },
     }),
     employee_tool_call: tool({
-      description: "Call one supported Shiba app tool listed by employee_tool_catalog. The Worker rechecks employee version, grants, resource and exact-payload approval for every call.",
+      description: "Call one supported Shiba app tool listed by employee_tool_catalog. The Worker rechecks employee version, grants, resource and exact-payload approval for every call. A paused_needs_connection result means the person must connect that app; tell them which one and stop.",
       inputSchema,
       execute: async ({ tool: toolName, args, readRequestId }, options) => callTool(toolName, args, options, readRequestId),
     }),
@@ -399,34 +427,61 @@ export function employeeToolCatalogSources(
 const lazyCallInput = z.object({
   name: z.string().min(1).max(300),
   args: z.record(z.string(), z.unknown()),
-  readRequestId: z.string().regex(/^[A-Za-z0-9_-]{1,96}$/).optional(),
+  readRequestId: readRequestIdSchema,
 }).strict();
+
+type DiscoveryReceipt =
+  | { toolkitSlug: string; status: "pending_approval"; approvalId: string; approvalSurface?: "employee_tool_policy" }
+  | { toolkitSlug: string; status: "replayed"; invocationId: string; invocationStatus: string };
 
 function createLazyCatalogTools(
   env: Env,
   currentContext: () => Promise<EmployeeRunToolContext | null>,
   callTool: EmployeeToolCaller,
 ) {
-  const catalogFor = async (options: CallOptions) => {
+  const catalogFor = async (options: CallOptions, discovery?: { operation: "search" | "describe"; requestId?: string }) => {
     options.abortSignal?.throwIfAborted();
     const context = await currentContext();
-    return context ? { context, catalog: new ToolCatalog(employeeToolCatalogSources(env, context, callTool, options)) } : null;
+    if (!context) return null;
+    const receipts: DiscoveryReceipt[] = [];
+    const waitingNames = new Set<string>();
+    const requestId = discovery && (discovery.requestId ?? await hashToolArgs({ operation: discovery.operation, toolCallId: options.toolCallId }));
+    const readId = discovery && await hashToolArgs({ operation: discovery.operation, requestId });
+    const searchCaller: EmployeeToolCaller = async (toolName, args, callOptions) => {
+      const body = await callTool(toolName, args, callOptions, readId) as { status?: string; approvalId?: string; approvalSurface?: string;
+        result?: { _meta?: { "com.shiba/invocation"?: { replayed?: boolean; invocationId?: string; status?: string } } } };
+      const toolkitSlug = String(args.toolkitSlug);
+      if ((body.status === "pending_approval" || body.status === "pending") && typeof body.approvalId === "string") {
+        receipts.push({ toolkitSlug, status: "pending_approval", approvalId: body.approvalId,
+          ...(body.approvalSurface === "employee_tool_policy" ? { approvalSurface: body.approvalSurface } : {}) });
+      } else {
+        const receipt = body.result?._meta?.["com.shiba/invocation"];
+        if (!receipt?.replayed || typeof receipt.invocationId !== "string" || typeof receipt.status !== "string") return body;
+        receipts.push({ toolkitSlug, status: "replayed", invocationId: receipt.invocationId, invocationStatus: receipt.status });
+      }
+      if (discovery?.operation === "describe" && typeof args.query === "string") waitingNames.add(args.query);
+      return body;
+    };
+    const catalog = new ToolCatalog(employeeToolCatalogSources(env, context, discovery ? searchCaller : callTool, options));
+    return { catalog, waitingNames, discoveryStatus: () => receipts.length ? { readRequestId: requestId, discoveryRequests: receipts } : {} };
   };
   return {
     tool_search: tool({
-      description: "Search the employee's connected tools (Shiba, connected apps, reviewed MCP servers) by keyword. Returns up to 10 short matches; the best ones include inputSchema. A match is not permission: tool_call rechecks policy and approval.",
-      inputSchema: z.object({ queries: z.array(z.string().min(1).max(100)).min(1).max(5) }).strict(),
-      execute: async ({ queries }, options) => {
-        const current = await catalogFor(options);
-        return current ? await current.catalog.search(queries) : { matches: [], total: 0, truncated: false };
+      description: "Search the employee's connected tools by keyword. Returns up to 10 matches. If connector discovery reports pending approval, retry the same search with its returned readRequestId after approval. A replay receipt is not a result; omit the ID to request fresh discovery.",
+      inputSchema: z.object({ queries: z.array(z.string().min(1).max(100)).min(1).max(5), readRequestId: readRequestIdSchema }).strict(),
+      execute: async ({ queries, readRequestId }, options) => {
+        const current = await catalogFor(options, { operation: "search", ...(readRequestId ? { requestId: readRequestId } : {}) });
+        return current ? { ...await current.catalog.search(queries), ...current.discoveryStatus() } : { matches: [], total: 0, truncated: false };
       },
     }),
     tool_describe: tool({
-      description: "Load full input schemas for up to 5 tool names returned by tool_search.",
-      inputSchema: z.object({ names: z.array(z.string().min(1).max(300)).min(1).max(TOOL_DESCRIBE_LIMIT) }).strict(),
-      execute: async ({ names }, options) => {
-        const current = await catalogFor(options);
-        return current ? await current.catalog.describe(names) : { tools: [], unavailable: names };
+      description: "Load full input schemas for up to 5 tool names. If connector discovery reports pending approval, retry the same describe with its returned readRequestId after approval. Omit the ID to request fresh discovery.",
+      inputSchema: z.object({ names: z.array(z.string().min(1).max(300)).min(1).max(TOOL_DESCRIBE_LIMIT), readRequestId: readRequestIdSchema }).strict(),
+      execute: async ({ names, readRequestId }, options) => {
+        const current = await catalogFor(options, { operation: "describe", ...(readRequestId ? { requestId: readRequestId } : {}) });
+        if (!current) return { tools: [], unavailable: names };
+        const result = await current.catalog.describe(names);
+        return { ...result, unavailable: result.unavailable.filter((name) => !current.waitingNames.has(name)), ...current.discoveryStatus() };
       },
     }),
     tool_call: tool({

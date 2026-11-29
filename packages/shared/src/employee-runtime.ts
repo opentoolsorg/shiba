@@ -160,6 +160,31 @@ export interface EmployeeRuntimeExecution {
   resumable?: boolean;
 }
 
+export interface EmployeeRuntimeDelegationLineage {
+  delegationId: string;
+  rootDelegationId: string;
+  parentDelegationId: string | null;
+  hop: number;
+  employeePath: string[];
+}
+
+export interface EmployeeRuntimeDelegation {
+  id: string;
+  conversationId: string;
+  parentExecutionId: string;
+  childEmployeeId: string;
+  childConversationId: string;
+  childExecutionId?: string;
+  status: "pending" | "completed" | "blocked" | "failed";
+  task: string;
+  lineage: EmployeeRuntimeDelegationLineage;
+  permissionCeiling: string[];
+  result?: string;
+  error?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface EmployeeRuntimeConversationSummary {
   conversationId: string;
   summary: string;
@@ -176,6 +201,7 @@ export interface EmployeeRuntimeState {
   executions: EmployeeRuntimeExecution[];
   conversationSummary?: EmployeeRuntimeConversationSummary;
   memoryFiles?: EmployeeRuntimeMemoryFile[];
+  delegations?: EmployeeRuntimeDelegation[];
   permissions?: { canRecover?: boolean };
 }
 

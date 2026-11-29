@@ -11,6 +11,7 @@ import { videoCapability, videoInputSchema } from "./video-gen.js";
 import { generateImage } from "./image-gen.js";
 import { imageInputSchema } from "./image-models.js";
 import { WEB_SEARCH_DESCRIPTION, runWebSearch, webSearchConfigured, webSearchInputSchema, webSearchInputShape, webSearchQueries } from "./web-search.js";
+import type { BrowserProfileRef } from "./browser-profiles.js";
 import { DEFAULT_WEB_SEARCH_BUDGET, incrementToolUsage } from "./tool-usage-store.js";
 
 function jsonResult(payload: Record<string, unknown>): CallToolResult {
@@ -22,8 +23,13 @@ function runIdFromArgs(args: Record<string, unknown>, ctxRunId?: string): string
   return ctxRunId?.trim() || "mcp-session";
 }
 
-function browserMcpKey(orgId: string | undefined, principal: string, runId: string) {
-  return JSON.stringify(["mcp", orgId ?? "self-hosted", principal, runId]);
+function browserMcpKey(orgId: string | undefined, principal: string, runId: string, profile?: BrowserProfileRef) {
+  return JSON.stringify(profile ? ["mcp-profile", profile.orgId, profile.employeeId, principal, runId] : ["mcp", orgId ?? "self-hosted", principal, runId]);
+}
+
+function browserProfileFor(ctx: { principal: { orgId?: string }; employeeContext?: { orgId: string; employeeId: string } }): BrowserProfileRef | undefined {
+  const orgId = ctx.principal.orgId ?? "self-hosted";
+  return ctx.employeeContext?.orgId === orgId ? ctx.employeeContext : undefined;
 }
 
 /** Single MCP registration entry for WS10 agent media tools. */
@@ -74,8 +80,8 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
-        const key = browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId);
-        const opened = await browserOpen(env, key, key, String(args.url ?? ""));
+        const key = browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx));
+        const opened = await browserOpen(env, key, key, String(args.url ?? ""), browserProfileFor(ctx));
         return jsonResult({ ok: true, ...opened });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -94,7 +100,7 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
-        const content = await browserRead(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId));
+        const content = await browserRead(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)));
         return jsonResult({ ok: true, ...content });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -114,7 +120,7 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
         const selector = String(args.selector ?? "");
-        const clicked = await browserClick(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId), selector);
+        const clicked = await browserClick(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)), selector);
         return jsonResult({ ok: true, ...clicked });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -135,7 +141,7 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
         const runId = runIdFromArgs(args, ctx.principal.principal);
         const selector = String(args.selector ?? "");
         const text = String(args.text ?? "");
-        const typed = await browserType(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId), selector, text);
+        const typed = await browserType(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)), selector, text);
         return jsonResult({ ok: true, ...typed });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -158,7 +164,7 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
-        const key = browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId);
+        const key = browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx));
         const shot = await browserScreenshot(env, key, key);
         return jsonResult({ ok: true, ...shot });
       } catch (error) {

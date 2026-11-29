@@ -61,6 +61,31 @@ provider/CLI-owned instructions are not budgeted. Add a named row or document a
 reviewed exclusion when introducing another assembly path; don't treat this
 matrix as an automatic inventory of model call sites.
 
+
+### Browser semantic snapshot and approved step batching (2026-11-29)
+
+Measured base `2a8398c02978c8735f3aee14baa359837317ab0f` against the browser
+profile implementation `188b5cd1d5381438227824b7a033a4670d22ae3f` with the
+fixture serializer unchanged. The change intentionally adds `browser_snapshot`
+and approval-gated `browser_run_steps` to direct dashboard Chat browser
+opt-ins. The first draft exposed the batch action through MCP as well. That
+schema was removed instead of budgeted because MCP clients cannot supply the
+required approval; MCP keeps the existing selector-based click/type contract,
+and its broad measurement remains 24328 bytes under the unchanged 24750-byte
+ceiling. The model-facing step schema was also compacted while strict
+server-side validation remains in force.
+
+| Fixture | Old measurement / ceiling | New measurement / ceiling | Reason |
+| --- | ---: | ---: | --- |
+| `chat-image` tools | 4500 / 4800 | 5676 / 6020 | redacted snapshot plus approved bounded steps |
+| `chat-video` tools | 4994 / 5300 | 6170 / 6540 | same opt-in browser schemas |
+| `chat-report` tools | 4871 / 5200 | 6047 / 6410 | same opt-in browser schemas |
+| `chat-page` tools | 4599 / 4900 | 5775 / 6125 | same opt-in browser schemas |
+
+Each new ceiling keeps roughly 6% headroom over the measured fixture. Future
+work should prefer narrower step payloads, lazy activation after a snapshot, or
+a reviewed protocol migration over raising these rows again.
+
 ## Intentional changes
 
 Reproduce the same fixture on the target base and on the proposed change.
@@ -87,14 +112,63 @@ existing MCP/chat callers. Measured bytes and ceilings:
 | --- | ---: | --- |
 | `work-cold` tools | 35417 / 37600 | canonical tools plus batch schema |
 | `work-warm` tools | 46076 / 48900 | same tools with warmed Code Mode |
-| `employee-granted` tools | 37290 / 39600 | running-computer employee surface |
-| `mcp-legacy-all` tools | 39816 / 42300 | canonical tools, batch schema, and aliases |
-| `mcp-modern-all` tools | 39816 / 42300 | same MCP discovery surface |
+| `employee-granted` tools | 37602 / 39900 | running-computer employee surface |
+| `mcp-legacy-all` tools | 39994 / 42400 | canonical tools, batch schema, browser schema, and aliases |
+| `mcp-modern-all` tools | 39994 / 42400 | same MCP discovery surface |
 
 Each new ceiling keeps roughly 6% headroom over the measured fixture. The
 increase is intentional protocol surface area, not a serializer or fixture
 change; future work should prefer shrinking duplicate descriptions or retiring
 aliases through an explicit protocol migration over raising these rows again.
+
+### Combined browser and computer integration (2026-11-29)
+
+Measured the cumulative integration after combining the direct-human Chrome
+schema, browser semantic snapshots, canonical computer tools, compatibility
+aliases, and serialized computer batches. The overlapping chat rows expose
+`chrome_browser`, `browser_snapshot`, and `browser_run_steps` together:
+
+| Fixture | New measurement / ceiling | Reason |
+| --- | ---: | --- |
+| `chat-image` tools | 6939 / 7360 | combined opt-in browser schemas |
+| `chat-video` tools | 7433 / 7880 | combined opt-in browser schemas |
+| `chat-report` tools | 7310 / 7750 | combined opt-in browser schemas |
+| `chat-page` tools | 7038 / 7460 | combined opt-in browser schemas |
+
+The ceilings keep roughly 6% headroom. Do not use this cumulative integration
+as evidence for raising unrelated rows; separate rows keep the measured values
+recorded in their own sections.
+
+### Human-controlled Chrome browser tool (2026-11-29)
+
+Measured base `2a8398c02978c8735f3aee14baa359837317ab0f` against the
+side-panel browser change `10db0f6ab58e2b01d8301f838ebaf9e4931b7ae8` with the
+fixture serializer unchanged. The change intentionally adds one
+`chrome_browser` schema when a direct dashboard Chat explicitly opts in to
+browser tools. It is not a duplicate of the cloud `browser_*` tools: those
+operate Shiba-managed browser sessions, while `chrome_browser` delegates
+bounded actions to the signed-in person's own Chrome through the extension.
+The first draft also registered an MCP-only denial placeholder. That eager
+schema was removed instead of budgeted because MCP clients cannot satisfy the
+direct-human boundary.
+
+Measured bytes and ceilings:
+
+| Fixture | Old measurement / ceiling | New measurement / ceiling | Reason |
+| --- | ---: | ---: | --- |
+| `chat-image` tools | 4500 / 4800 | 5763 / 6110 | direct-human Chrome action schema |
+| `chat-video` tools | 4994 / 5300 | 6257 / 6635 | same opt-in browser schema |
+| `chat-report` tools | 4871 / 5200 | 6134 / 6505 | same opt-in browser schema |
+| `chat-page` tools | 4599 / 4900 | 5862 / 6215 | same opt-in browser schema |
+
+Each new ceiling keeps roughly 6% headroom over the measured fixture. Future
+work should prefer lazy exposure, a shorter wire schema, or a reviewed
+protocol migration over raising these rows again.
+
+Initial ceilings leave roughly 4–12% headroom on normal nonempty rows, under
+1% on the intentionally large Slack instruction fixture, and no headroom
+when the expected tool set is empty. Independently review larger allowances
+rather than copying the max from another row.
 
 For negative proof, the test injects multibyte padding into an active tool
 description and into system instructions, then asserts the same byte checker

@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
 
+import { lsofNoMatchIsBenign } from "../../../scripts/local-state-recovery.mjs";
+
 const exec = promisify(execFile);
 const SCRIPT = fileURLToPath(new URL("../../../scripts/local-state-recovery.mjs", import.meta.url));
 const WRANGLER = fileURLToPath(new URL("../../../node_modules/wrangler/bin/wrangler.js", import.meta.url));
@@ -52,28 +54,29 @@ async function freePort() {
   return port;
 }
 
-it("refuses incomplete persistence inspection and active writers even when lsof exits one", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "shiba-local-offline-check-"));
-  const state = path.join(root, "state");
-  await fs.mkdir(state);
-  try {
-    const cases = [
-      { stdout: "", stderr: "lsof: WARNING: can't stat() tmpfs file system /private/persistence\n      Output information may be incomplete.\n", message: /Cannot establish offline state/ },
-      { stdout: "", stderr: "Output information may be incomplete.\n", message: /Cannot establish offline state/ },
-      { stdout: "p123\n", stderr: "lsof: WARNING: can't stat() mqueue file system /dev/mqueue\n      Output information may be incomplete.\n", message: /files are open/ },
-    ];
-    for (const [index, diagnostic] of cases.entries()) {
-      const preload = path.join(root, `lsof-${index}.mjs`);
-      await fs.writeFile(preload, `import childProcess from 'node:child_process'; import {syncBuiltinESMExports} from 'node:module';
-const original=childProcess.execFile;childProcess.execFile=(command,args,options,callback)=>{
-if(command.endsWith('lsof')){const error=Object.assign(new Error('fixture inspection failure'),{code:1,stdout:${JSON.stringify(diagnostic.stdout)},stderr:${JSON.stringify(diagnostic.stderr)}});queueMicrotask(()=>callback(error));return {};}
-return original(command,args,options,callback);};syncBuiltinESMExports();`);
-      const destination = path.join(root, `bundle-${index}`);
-      await expect(exec(process.execPath, ["--import", preload, SCRIPT, "backup", "--offline", state, destination], { timeout: 10_000 })).rejects.toThrow(diagnostic.message);
-      expect(existsSync(destination)).toBe(false);
-    }
-  } finally {
-    await fs.rm(root, { recursive: true, force: true });
+it("accepts only boundary-safe lsof no-match diagnostics", () => {
+  const state = path.join(os.tmpdir(), "shiba-local-state-root", "state");
+  const warning = (filesystem: string, type = "overlay") =>
+    `lsof: WARNING: can't stat() ${type} file system ${filesystem}\n      Output information may be incomplete.\n`;
+  const unrelatedWarnings = warning("/var/lib/docker/rootfs/overlayfs/fixture") + warning("/run/docker/netns/fixture", "nsfs");
+  expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: "" }, state)).toBe(true);
+  expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: unrelatedWarnings }, state)).toBe(true);
+  expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: warning("/dev/mqueue", "mqueue") }, state)).toBe(true);
+  expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: warning(`${state}-sibling`) }, state)).toBe(true);
+  expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: warning(`${state}  `) }, state)).toBe(true);
+  expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: warning("/var/lib/docker/rootfs/overlayfs/fixture file system suffix") }, state)).toBe(true);
+  for (const diagnostic of [
+    { code: 1, stdout: "", stderr: warning(state) },
+    { code: 1, stdout: "", stderr: warning(path.join(state, "..evil")) },
+    { code: 1, stdout: "", stderr: warning(path.dirname(state)) },
+    { code: 1, stdout: "", stderr: warning(path.parse(state).root) },
+    { code: 1, stdout: "", stderr: "Output information may be incomplete.\n" },
+    { code: 1, stdout: "", stderr: "lsof: WARNING: can't stat() overlay file system /var/lib/docker/rootfs/overlayfs/fixture\n" },
+    { code: 1, stdout: "", stderr: warning("relative/path") },
+    { code: 2, stdout: "", stderr: "" },
+    { code: 1, stdout: "p123\n", stderr: unrelatedWarnings },
+  ]) {
+    expect(lsofNoMatchIsBenign(diagnostic, state)).toBe(false);
   }
 });
 

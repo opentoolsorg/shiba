@@ -14,6 +14,8 @@ import { parseResolvedCodexCredential, resolveCodexSubscriptionAuthJson } from "
 import { sanitizeContainerHeaders, stripCredentialParams } from "./provider-gateway.js";
 import { getDecryptedOrgModelKey } from "./org-model-keys-store.js";
 import { kindForHost, readProviderSecretForOrg, type UserSecretKind } from "./user-provider-keys.js";
+import { DRY_RUN_REFUSAL, dryRunAllowsRepositoryRequest } from "@shiba/shared";
+import { recordBlockedWrite } from "./dry-run.js";
 import { hostedProviderStoppedResponse, isHostedProviderAccessStopped } from "./hosted-provider-kill-switch.js";
 import { log } from "./obs/log.js";
 
@@ -39,6 +41,9 @@ export type EgressEnv = Pick<
 > & {
   /** Present when a user has saved a provider key. */
   AGENT_TOKENS?: WorkerEnv["AGENT_TOKENS"];
+  /** Routine test-run ledger lives with the automation it belongs to. */
+  Automations?: WorkerEnv["Automations"];
+  SHIBA_SCOPED_DO?: WorkerEnv["SHIBA_SCOPED_DO"];
 };
 
 /**
@@ -72,6 +77,19 @@ function approvedPath(ctx?: OutboundHandlerCtx): string | undefined {
   if (typeof params !== "object" || params === null) return undefined;
   const value = (params as { allowedPath?: unknown }).allowedPath;
   return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+/** A routine test run refuses and records repository writes at this boundary. */
+function dryRunScope(ctx?: OutboundHandlerCtx): { runId: string; automationId: string; workspaceId?: string } | null {
+  const params = ctx?.params;
+  if (typeof params !== "object" || params === null) return null;
+  const scope = params as { dryRun?: unknown; runId?: unknown; automationId?: unknown; workspaceId?: unknown };
+  if (scope.dryRun !== "1" || typeof scope.runId !== "string" || !scope.runId) return null;
+  return {
+    runId: scope.runId,
+    automationId: typeof scope.automationId === "string" ? scope.automationId : "",
+    workspaceId: typeof scope.workspaceId === "string" ? scope.workspaceId : undefined,
+  };
 }
 
 function applyUserKey(headers: Headers, kind: UserSecretKind, secret: string): void {
@@ -858,6 +876,19 @@ export async function forwardGitHubScoped(
   }
   if (!isWithinRepoScope(target.pathname, allowedPath)) {
     return new Response("Repository outside the approved scope.", { status: 403 });
+  }
+  const dryRun = dryRunScope(ctx);
+  if (dryRun && !dryRunAllowsRepositoryRequest(request.method, target.pathname)) {
+    if (env.Automations) {
+      await recordBlockedWrite({ Automations: env.Automations, SHIBA_SCOPED_DO: env.SHIBA_SCOPED_DO }, {
+        runId: dryRun.runId,
+        automationId: dryRun.automationId,
+        kind: "repository_write",
+        target: `${request.method.toUpperCase()} ${target.pathname}`,
+        workspaceId: dryRun.workspaceId,
+      });
+    }
+    return new Response(DRY_RUN_REFUSAL, { status: 403 });
   }
   if (!isAllowedGitHubRequest(request.method, target.pathname)) {
     return new Response("Only read-only repository traffic is allowed for this run.", { status: 403 });

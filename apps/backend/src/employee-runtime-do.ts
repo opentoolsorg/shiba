@@ -7,7 +7,7 @@
  * dependency: those become optional execution providers in later slices.
  */
 import { Agent } from "agents";
-import { generateText, Output, stepCountIs, streamText, type ModelMessage, type ToolSet } from "ai";
+import { generateText, Output, stepCountIs, streamText, tool, type ModelMessage, type ToolSet } from "ai";
 import { z } from "zod";
 import { createWorkersAI } from "workers-ai-provider";
 import {
@@ -37,9 +37,24 @@ import { InputError, redactSecrets } from "./security.js";
 import { EmployeeRuntimeStore, type SqlRow } from "./employee-runtime-store.js";
 import { createEmployeeRunTools, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
 import { log } from "./obs/log.js";
-import { getCustomAgentById } from "./custom-agents-store.js";
+import { getCustomAgentById, listCustomAgents } from "./custom-agents-store.js";
 import { renderInspectableMemoryFiles } from "./employee-memory-files.js";
 import { evaluateTurnBudget, findIdenticalCallLoop, type GuardedToolCall } from "./runtime-guards.js";
+import {
+  EMPLOYEE_DELEGATION_LIST_LIMIT,
+  EMPLOYEE_DELEGATION_MAX_HOPS,
+  blockedDelegationReply,
+  clampEmployeeRunToolContext,
+  delegableEmployees,
+  delegatedTaskMessage,
+  delegationEnvelopeIsCurrent,
+  delegationId as mintDelegationId,
+  employeeDelegateInputSchema,
+  employeeDelegationEnvelopeSchema,
+  ensureBlockedReplyLines,
+  selectDelegationTarget,
+  type EmployeeDelegationEnvelope,
+} from "./employee-delegation.js";
 
 type RuntimeState = { startedAt: number };
 
@@ -47,6 +62,7 @@ type RuntimeState = { startedAt: number };
 const internalConversationIdSchema = z.string().trim().min(1).max(600).optional();
 const internalRuntimeChatRequestSchema = employeeRuntimeChatRequestSchema.safeExtend({
   toolActorId: z.string().trim().min(1).max(200).optional(),
+  delegation: employeeDelegationEnvelopeSchema.optional(),
 });
 const internalRuntimeStreamResumeSchema = employeeRuntimeStreamResumeSchema;
 const internalMemoryWriteSchema = employeeRuntimeMemoryWriteSchema.safeExtend({ conversationId: internalConversationIdSchema });
@@ -92,6 +108,7 @@ type ChatBody = {
   message: string;
   mode: "chat" | "work";
   toolActorId?: string;
+  delegation?: EmployeeDelegationEnvelope;
 };
 
 function boundedJson(value: unknown, maxLength = 4000): unknown {
@@ -137,6 +154,11 @@ Runtime guard: ${budget.instruction ?? ""}`,
   };
 }
 
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function json(body: unknown, init?: ResponseInit): Response {
   return Response.json(body, {
     ...init,
@@ -165,6 +187,7 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
   private readonly store: EmployeeRuntimeStore;
   private readonly active = new Map<string, AbortController>();
   private readonly memoryReviews = new Set<string>();
+  private readonly delegationsInFlight = new Set<string>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -186,6 +209,11 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       if (url.pathname === `${PREFIX}/chat/stream` && request.method === "POST") return await this.streamChat(request);
       if (url.pathname === `${PREFIX}/chat/stream/resume` && request.method === "POST") return await this.streamResume(request);
       if (url.pathname === `${PREFIX}/state` && request.method === "GET") return this.stateResponse(url);
+      if (url.pathname === `${PREFIX}/status` && request.method === "GET") {
+        const stored = this.store.executionStatusSummary();
+        const liveRunning = [...this.active.keys()].filter((executionId) => this.store.getExecution(executionId)?.status === "running").length;
+        return json({ status: { ...stored, running: liveRunning, staleRunning: Math.max(0, stored.running - liveRunning) } });
+      }
       if (url.pathname === `${PREFIX}/execution-context` && request.method === "GET") return this.executionContext(url);
       if (url.pathname === `${PREFIX}/clear` && request.method === "POST") return await this.clearConversation(request);
       if (url.pathname === `${PREFIX}/memory` && request.method === "POST") return await this.writeMemory(request);
@@ -356,13 +384,14 @@ ${input.prompt}`, mode: "chat" };
     const raw = await bodyObject(request);
     const profile = employeeRuntimeProfileSchema.parse(raw.profile);
     const input = internalRuntimeChatRequestSchema.parse(raw);
-    const body: ChatBody = { profile, conversationId: input.conversationId, message: input.message, mode: input.mode, ...(input.toolActorId ? { toolActorId: input.toolActorId } : {}) };
+    const body: ChatBody = { profile, conversationId: input.conversationId, message: input.message, mode: input.mode, ...(input.toolActorId ? { toolActorId: input.toolActorId } : {}), ...(input.delegation ? { delegation: input.delegation } : {}) };
+    if (body.delegation && !delegationEnvelopeIsCurrent(body.delegation, body.profile.employeeId)) throw new InputError("Invalid employee delegation lineage.");
     this.store.pinProfile(body.conversationId, body.profile);
     const user = this.store.appendMessage({ conversationId: body.conversationId, role: "user", content: body.message });
     const execution = this.store.createExecution({
       conversationId: body.conversationId,
       mode: body.mode,
-      inputJson: JSON.stringify({ conversationId: body.conversationId, mode: body.mode, employeeVersion: body.profile.employeeVersion, userMessageId: user.id, messageLength: body.message.length, messagePreview: body.message.slice(0, 4000), ...(body.toolActorId ? { toolActorId: body.toolActorId } : {}) }),
+      inputJson: JSON.stringify({ conversationId: body.conversationId, mode: body.mode, employeeVersion: body.profile.employeeVersion, userMessageId: user.id, messageLength: body.message.length, messagePreview: body.message.slice(0, 4000), ...(body.toolActorId ? { toolActorId: body.toolActorId } : {}), ...(body.delegation ? { delegation: body.delegation } : {}) }),
     });
     const controller = new AbortController();
     this.active.set(execution.id, controller);
@@ -397,13 +426,14 @@ ${input.prompt}`, mode: "chat" };
     const raw = await bodyObject(request);
     const profile = employeeRuntimeProfileSchema.parse(raw.profile);
     const input = internalRuntimeChatRequestSchema.parse(raw);
-    const body: ChatBody = { profile, conversationId: input.conversationId, message: input.message, mode: input.mode, ...(input.toolActorId ? { toolActorId: input.toolActorId } : {}) };
+    const body: ChatBody = { profile, conversationId: input.conversationId, message: input.message, mode: input.mode, ...(input.toolActorId ? { toolActorId: input.toolActorId } : {}), ...(input.delegation ? { delegation: input.delegation } : {}) };
+    if (body.delegation && !delegationEnvelopeIsCurrent(body.delegation, body.profile.employeeId)) throw new InputError("Invalid employee delegation lineage.");
     this.store.pinProfile(body.conversationId, body.profile);
     const user = this.store.appendMessage({ conversationId: body.conversationId, role: "user", content: body.message });
     const execution = this.store.createExecution({
       conversationId: body.conversationId,
       mode: body.mode,
-      inputJson: JSON.stringify({ conversationId: body.conversationId, mode: body.mode, employeeVersion: body.profile.employeeVersion, userMessageId: user.id, messageLength: body.message.length, messagePreview: body.message.slice(0, 4000), stream: true, ...(body.toolActorId ? { toolActorId: body.toolActorId } : {}) }),
+      inputJson: JSON.stringify({ conversationId: body.conversationId, mode: body.mode, employeeVersion: body.profile.employeeVersion, userMessageId: user.id, messageLength: body.message.length, messagePreview: body.message.slice(0, 4000), stream: true, ...(body.toolActorId ? { toolActorId: body.toolActorId } : {}), ...(body.delegation ? { delegation: body.delegation } : {}) }),
     });
     const abort = new AbortController();
     this.active.set(execution.id, abort);
@@ -429,12 +459,13 @@ ${input.prompt}`, mode: "chat" };
               if (!this.env.AI) throw new Error("Workers AI binding is unavailable.");
               const prompt = this.inferencePrompt(body);
               const workersAi = createWorkersAI({ binding: this.env.AI });
+              const tools = this.runtimeTools(body, execution.id);
               const executionStartedAt = Date.now();
               const result = streamText({
                 model: workersAi(prompt.modelName, { sessionAffinity: this.sessionAffinity }),
                 system: prompt.system,
                 messages: prompt.history,
-                tools: this.runtimeTools(body, execution.id),
+                tools,
                 stopWhen: [stepCountIs(6), ({ steps }) => identicalLoopInSteps(steps)],
                 prepareStep: () => guardedInstructions(prompt.system, executionStartedAt),
                 maxOutputTokens: 2048,
@@ -451,6 +482,26 @@ ${input.prompt}`, mode: "chat" };
                   send({ type: "tool", tool: { toolCallId: part.toolCallId, toolName: part.toolName, state: "result", output: boundedJson(part.output) } });
                 } else if (part.type === "tool-error") {
                   send({ type: "tool", tool: { toolCallId: part.toolCallId, toolName: part.toolName, state: "error", error: redactSecrets(part.error instanceof Error ? part.error.message : String(part.error)) } });
+                }
+              }
+              if (!answer.trim()) {
+                const backupModel = this.env.REVIEW_MODEL || "@cf/meta/llama-3.1-8b-instruct";
+                if (backupModel !== prompt.modelName) {
+                  const backup = await generateText({
+                    model: workersAi(backupModel, { sessionAffinity: this.sessionAffinity }),
+                    system: prompt.system,
+                    messages: prompt.history,
+                    tools: {},
+                    stopWhen: stepCountIs(6),
+                    maxOutputTokens: 2048,
+                    maxRetries: 0,
+                    abortSignal: abort.signal,
+                  });
+                  const backupText = backup.text.trim();
+                  if (backupText) {
+                    answer = backupText;
+                    send({ type: "delta", text: backupText });
+                  }
                 }
               }
             }
@@ -533,16 +584,270 @@ ${input.prompt}`, mode: "chat" };
   }
 
   private runtimeTools(body: ChatBody, executionId: string): ToolSet {
-    if (!body.toolActorId) return {};
-    return createEmployeeRunTools(
+    const delegationTools = this.createDelegationTools(body, executionId);
+    if (!body.toolActorId) return delegationTools;
+    const appTools = createEmployeeRunTools(
       this.env,
       () => body.profile.employeeId,
       () => executionId,
       () => body.profile.orgId,
       () => body.toolActorId ?? null,
       undefined,
-      async () => resolveEmployeeRunToolContext(this.env, body.profile.employeeId, body.profile.orgId, body.toolActorId, executionId, true),
+      async () => {
+        const context = await resolveEmployeeRunToolContext(this.env, body.profile.employeeId, body.profile.orgId, body.toolActorId, executionId, true);
+        return context ? clampEmployeeRunToolContext(context, body.delegation) : null;
+      },
     );
+    return { ...appTools, ...delegationTools };
+  }
+
+  private async delegationRoster(body: ChatBody): Promise<Awaited<ReturnType<typeof listCustomAgents>>> {
+    if (!this.env.AGENT_AUDIT) return [];
+    const agents = await listCustomAgents(this.env, body.profile.orgId).catch(() => []);
+    const active = agents.filter((agent) => agent.id !== body.profile.employeeId && !agent.archivedAt && !agent.deletedAt);
+    return delegableEmployees(this.env, body.profile.orgId, body.toolActorId, active);
+  }
+
+  private async liveEmployeeStatus(orgId: string, employeeId: string): Promise<{ state: "idle" | "running" | "attention" | "unavailable"; running: number; interrupted: number; failed: number; latestStatus?: string }> {
+    try {
+      const response = await employeeRuntimeStub(this.env, orgId, employeeId).fetch("https://internal/internal/employee-runtime/status");
+      if (!response.ok) throw new Error(String(response.status));
+      const status = await response.json() as { status?: { running?: number; staleRunning?: number; interrupted?: number; failed?: number; latestStatus?: string } };
+      const running = Number(status.status?.running ?? 0);
+      const interrupted = Number(status.status?.interrupted ?? 0);
+      const failed = Number(status.status?.failed ?? 0);
+      return {
+        state: running > 0 ? "running" : (interrupted > 0 || Number(status.status?.staleRunning ?? 0) > 0 || status.status?.latestStatus === "failed" ? "attention" : "idle"),
+        running, interrupted, failed,
+        ...(status.status?.latestStatus ? { latestStatus: status.status.latestStatus } : {}),
+      };
+    } catch {
+      return { state: "unavailable", running: 0, interrupted: 0, failed: 0 };
+    }
+  }
+
+  private createDelegationTools(body: ChatBody, executionId: string): ToolSet {
+    return {
+      list_agents: tool({
+        description: "List visible employees in this workspace with server-derived live runtime status. Use this before delegation when the best specialist is uncertain. Results contain no private memory, instructions, credentials, or transcripts.",
+        inputSchema: z.object({ query: z.string().trim().min(1).max(200).optional() }).strict(),
+        execute: async ({ query }) => {
+          const needle = query?.toLowerCase();
+          const roster = (await this.delegationRoster(body))
+            .filter((agent) => !needle || [agent.id, agent.slug, agent.config.name, agent.config.title ?? "", agent.config.department ?? ""].join("\n").toLowerCase().includes(needle))
+            .slice(0, EMPLOYEE_DELEGATION_LIST_LIMIT);
+          const agents = await Promise.all(roster.map(async (agent) => ({
+            id: agent.id,
+            slug: agent.slug,
+            name: agent.config.name,
+            ...(agent.config.title ? { title: agent.config.title } : {}),
+            ...(agent.config.department ? { department: agent.config.department } : {}),
+            profileVersion: agent.version,
+            delegationEligible: true,
+            liveStatus: await this.liveEmployeeStatus(body.profile.orgId, agent.id),
+          })));
+          return { agents, count: agents.length, limit: EMPLOYEE_DELEGATION_LIST_LIMIT };
+        },
+      }),
+      delegate_agent: tool({
+        description: "Delegate one bounded inference/task turn to the best visible employee selected by the server from your description. Supply only explicit task context. The server derives lineage, enforces the hop cap, isolates the child conversation per asker, and intersects permissions so a child can only narrow authority. No repository, sandbox, or external publication starts.",
+        inputSchema: employeeDelegateInputSchema,
+        execute: async (input, options) => this.delegateAgentTurn(body, executionId, input, options?.abortSignal),
+      }),
+    } satisfies ToolSet;
+  }
+
+  private async parentPermissionCeiling(body: ChatBody, executionId: string): Promise<{ capabilities: string[]; resources: Record<string, string[]>; levels: Record<string, "auto" | "ask" | "off"> }> {
+    const none = { capabilities: [], resources: {}, levels: {} };
+    if (!body.toolActorId) return none;
+    try {
+      const context = await resolveEmployeeRunToolContext(this.env, body.profile.employeeId, body.profile.orgId, body.toolActorId, executionId, true);
+      if (!context) return none;
+      const sourceCapabilities = body.delegation
+        ? body.delegation.permissionCeiling.filter((capability) => context.allowed.includes(capability))
+        : context.allowed;
+      const resources: Record<string, string[]> = {};
+      const levels: Record<string, "auto" | "ask" | "off"> = {};
+      for (const capability of sourceCapabilities) {
+        const currentResources = context.resources[capability] ?? [];
+        const inheritedResources = body.delegation?.resourceCeiling?.[capability] ?? currentResources;
+        const intersection = currentResources.filter((resource) => inheritedResources.includes(resource));
+        if (!intersection.length) continue;
+        resources[capability] = intersection;
+        const currentLevel = context.levels?.[capability] ?? "ask";
+        const inheritedLevel = body.delegation?.levelCeiling?.[capability] ?? currentLevel;
+        const rank = (level: string) => level === "off" ? 2 : level === "ask" ? 1 : 0;
+        levels[capability] = (rank(currentLevel) >= rank(inheritedLevel) ? currentLevel : inheritedLevel) as "auto" | "ask" | "off";
+      }
+      return { capabilities: Object.keys(resources), resources, levels };
+    } catch {
+      return none;
+    }
+  }
+
+  private delegationBlocked(input: {
+    delegationId?: string; parentExecutionId: string; result: string; evidence: string; unblock: string; lineage?: EmployeeDelegationEnvelope;
+  }) {
+    const reply = blockedDelegationReply(input);
+    return {
+      ok: false,
+      status: "blocked",
+      ...(input.delegationId ? { delegationId: input.delegationId } : {}),
+      reply,
+      ...(input.lineage ? { lineage: input.lineage } : {}),
+    };
+  }
+
+  private async delegateAgentTurn(body: ChatBody, executionId: string, input: unknown, signal?: AbortSignal) {
+    if (this.delegationsInFlight.has(executionId)) {
+      return this.delegationBlocked({
+        parentExecutionId: executionId,
+        result: "Concurrent child delegations from the same execution are not admitted.",
+        evidence: `parent execution ${executionId} already has a delegation in flight`,
+        unblock: "Wait for the active child reply, then delegate the next bounded task sequentially.",
+      });
+    }
+    this.delegationsInFlight.add(executionId);
+    try {
+      return await this.delegateAgentTurnInner(body, executionId, input, signal);
+    } finally {
+      this.delegationsInFlight.delete(executionId);
+    }
+  }
+
+  private async delegateAgentTurnInner(body: ChatBody, executionId: string, input: unknown, signal?: AbortSignal) {
+    const parsed = employeeDelegateInputSchema.parse(input);
+    const parentHop = body.delegation?.hop ?? 0;
+    const hop = parentHop + 1;
+    if (hop > EMPLOYEE_DELEGATION_MAX_HOPS) {
+      return this.delegationBlocked({
+        parentExecutionId: executionId,
+        result: "The delegation was not created because the hop cap was reached.",
+        evidence: `hop ${hop} exceeds cap ${EMPLOYEE_DELEGATION_MAX_HOPS}; root ${body.delegation?.rootDelegationId ?? "none"}`,
+        unblock: "Return the partial result to the parent or ask a human to split the work into a new approved task.",
+      });
+    }
+    const roster = await this.delegationRoster(body);
+    const selected = selectDelegationTarget(parsed.description, parsed.task, roster);
+    if (!selected) {
+      return this.delegationBlocked({
+        parentExecutionId: executionId,
+        result: "No eligible employee matched the delegation description closely enough.",
+        evidence: `${roster.length} visible active employees were compared server-side; ambiguous or zero matches are never guessed.`,
+        unblock: "Use list_agents, then retry with a more specific role, skill, or employee name.",
+      });
+    }
+    const target = selected.agent;
+    const parentPath = body.delegation?.employeePath ?? [body.profile.employeeId];
+    if (parentPath.includes(target.id)) {
+      return this.delegationBlocked({
+        parentExecutionId: executionId,
+        result: "The selected employee is already in this delegation lineage.",
+        evidence: `server lineage path: ${parentPath.join(" -> ")}; target: ${target.id}`,
+        unblock: "Choose a different specialist or return the blocker to the existing parent agent.",
+      });
+    }
+    const inherited = await this.parentPermissionCeiling(body, executionId);
+    const inheritedSet = new Set(inherited.capabilities);
+    if (parsed.permissions?.some((capability) => !inheritedSet.has(capability))) {
+      return this.delegationBlocked({
+        parentExecutionId: executionId,
+        result: "The requested child permissions exceed the parent delegation ceiling.",
+        evidence: `parent ceiling has ${inherited.capabilities.length} capabilities; requested ${parsed.permissions.length}`,
+        unblock: "Retry with a subset of the parent's current permissions or ask a human to grant the parent first.",
+      });
+    }
+    const ceiling = [...new Set(parsed.permissions ?? inherited.capabilities)].slice(0, 64);
+    const resourceCeiling = Object.fromEntries(ceiling.flatMap((capability) => inherited.resources[capability] ? [[capability, inherited.resources[capability]]] : []));
+    const levelCeiling = Object.fromEntries(ceiling.flatMap((capability) => inherited.levels[capability] ? [[capability, inherited.levels[capability]]] : []));
+    const id = mintDelegationId();
+    const rootDelegationId = body.delegation?.rootDelegationId ?? id;
+    const lineage: EmployeeDelegationEnvelope = {
+      delegationId: id,
+      rootDelegationId,
+      parentDelegationId: body.delegation?.delegationId ?? null,
+      hop,
+      employeePath: [...parentPath, target.id],
+      permissionCeiling: ceiling,
+      resourceCeiling,
+      levelCeiling,
+    };
+    const childConversationId = `delegation:${(await sha256Hex([body.profile.orgId, body.conversationId, body.toolActorId ?? "no-actor", rootDelegationId, id, target.id].join("\0"))).slice(0, 40)}`;
+    this.store.createDelegation({
+      id,
+      conversationId: body.conversationId,
+      parentExecutionId: executionId,
+      childEmployeeId: target.id,
+      childConversationId,
+      task: parsed.task,
+      lineage,
+      permissionCeiling: ceiling,
+    });
+    const childProfile: EmployeeRuntimeProfile = {
+      orgId: body.profile.orgId,
+      employeeId: target.id,
+      employeeVersion: target.version,
+      name: target.config.name,
+      ...(target.config.title ? { role: target.config.title } : {}),
+      instructions: target.config.instructions ?? "",
+      ...(target.config.model ? { model: target.config.model } : {}),
+    };
+    try {
+      const response = await employeeRuntimeStub(this.env, body.profile.orgId, target.id).fetch("https://internal/internal/employee-runtime/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        signal,
+        body: JSON.stringify({
+          profile: childProfile,
+          conversationId: childConversationId,
+          message: delegatedTaskMessage({ parentName: body.profile.name, task: parsed.task, ...(parsed.context ? { context: parsed.context } : {}) }),
+          mode: body.mode,
+          ...(body.toolActorId ? { toolActorId: body.toolActorId } : {}),
+          delegation: lineage,
+        }),
+      });
+      const payload = await response.json().catch(() => ({})) as {
+        answer?: unknown; execution?: { id?: unknown; status?: unknown }; error?: unknown;
+      };
+      const childExecutionId = typeof payload.execution?.id === "string" ? payload.execution.id : undefined;
+      if (!response.ok || typeof payload.answer !== "string") {
+        const evidence = `child ${target.id} returned HTTP ${response.status}; execution ${childExecutionId ?? "none"}`;
+        const reply = blockedDelegationReply({
+          result: "The delegated employee did not complete its turn.",
+          evidence,
+          unblock: "Inspect the child runtime status, then retry once the employee is available or choose another specialist.",
+        });
+        this.store.updateDelegation(id, { status: "blocked", ...(childExecutionId ? { childExecutionId } : {}), result: reply, error: typeof payload.error === "string" ? payload.error : `HTTP ${response.status}` });
+        return { ok: false, status: "blocked", delegationId: id, child: { id: target.id, name: target.config.name }, reply, lineage };
+      }
+      const evidence = `child ${target.id} v${target.version}; execution ${childExecutionId ?? "unknown"}; hop ${hop}/${EMPLOYEE_DELEGATION_MAX_HOPS}`;
+      const reply = ensureBlockedReplyLines(payload.answer.trim(), evidence, "Provide the missing input or authority to the parent; the child cannot self-approve or widen access.");
+      const blocked = /^\s*Status:\s*blocked\b/im.test(reply);
+      this.store.updateDelegation(id, {
+        status: blocked ? "blocked" : "completed",
+        ...(childExecutionId ? { childExecutionId } : {}),
+        result: reply,
+      });
+      return {
+        ok: !blocked,
+        status: blocked ? "blocked" : "completed",
+        delegationId: id,
+        child: { id: target.id, name: target.config.name, profileVersion: target.version },
+        ...(childExecutionId ? { childExecutionId } : {}),
+        reply,
+        lineage,
+        permissionCeiling: ceiling,
+      };
+    } catch (error) {
+      const message = redactSecrets(error instanceof Error ? error.message : String(error));
+      const reply = blockedDelegationReply({
+        result: "The delegated employee could not be invoked.",
+        evidence: `child ${target.id}; ${message}`,
+        unblock: "Check the EmployeeRuntime binding and employee status before retrying.",
+      });
+      this.store.updateDelegation(id, { status: "failed", result: reply, error: message });
+      return { ok: false, status: "blocked", delegationId: id, child: { id: target.id, name: target.config.name }, reply, lineage };
+    }
   }
 
   private queueConversationMemoryReview(body: ChatBody, signal: AbortSignal): void {
@@ -659,7 +964,8 @@ ${input.prompt}`, mode: "chat" };
       if (messages.length < SUMMARY_TRIGGER_MESSAGES) return;
       const throughIndex = messages.length - SUMMARY_RETAINED_MESSAGES - 1;
       if (throughIndex < 0) return;
-      const through = messages[throughIndex]!;
+      const through = messages[throughIndex];
+      if (!through) return;
       const existing = this.store.conversationSummary(body.conversationId);
       const existingIndex = existing ? messages.findIndex((message) => message.id === existing.throughMessageId) : -1;
       if (existingIndex >= throughIndex || (existingIndex >= 0 && throughIndex - existingIndex < SUMMARY_BATCH_MESSAGES)) return;
@@ -730,6 +1036,9 @@ ${transcript}` }],
         body.mode === "chat"
           ? "Chat mode: answer directly. Do not create a repository, sandbox, or coding harness. Use employee app tools only when they are needed for the answer."
           : "Work mode foundation: reason and plan only in this slice. Do not create a repository, sandbox, or coding harness. Use employee app tools only when they are needed.",
+        body.delegation
+          ? `Delegated turn ${body.delegation.hop}/${EMPLOYEE_DELEGATION_MAX_HOPS}: use only the explicitly supplied task/context plus your own employee memory. If blocked, answer exactly with four lines: Status: blocked, Result: ..., Evidence: ..., Unblock: .... Never self-approve or claim broader authority.`
+          : "",
         body.toolActorId
           ? "Employee app tools are available only through the catalog tools. The Worker rechecks policy, grants, resources, and approvals at every execution boundary. Never claim an approval-required or failed action succeeded."
           : "No employee tool actor is enrolled for this turn. Do not claim external actions or tool use.",
@@ -745,19 +1054,29 @@ ${transcript}` }],
     if (!this.env.AI) throw new Error("Workers AI binding is unavailable.");
     const prompt = this.inferencePrompt(body, replayMessages);
     const workersAi = createWorkersAI({ binding: this.env.AI });
+    const tools = this.runtimeTools(body, executionId);
     const executionStartedAt = Date.now();
-    const result = await generateText({
-      model: workersAi(prompt.modelName, { sessionAffinity: this.sessionAffinity }),
+    const runTurn = async (modelName: string, turnTools: ToolSet = tools) => generateText({
+      model: workersAi(modelName, { sessionAffinity: this.sessionAffinity }),
       system: prompt.system,
       messages: prompt.history,
-      tools: this.runtimeTools(body, executionId),
+      tools: turnTools,
       stopWhen: [stepCountIs(6), ({ steps }) => identicalLoopInSteps(steps)],
       prepareStep: () => guardedInstructions(prompt.system, executionStartedAt),
       maxOutputTokens: 2048,
       maxRetries: 0,
       abortSignal: signal,
     });
-    return result.text.trim() || "I do not have a useful answer yet.";
+    const primary = await runTurn(prompt.modelName);
+    let text = primary.text.trim();
+    if (!text) {
+      const backupModel = this.env.REVIEW_MODEL || "@cf/meta/llama-3.1-8b-instruct";
+      if (backupModel !== prompt.modelName) {
+        const backup = await runTurn(backupModel, {});
+        text = backup.text.trim();
+      }
+    }
+    return text || "I do not have a useful answer yet.";
   }
 
   private executionResumable(executionId: string): boolean {
@@ -791,6 +1110,7 @@ ${transcript}` }],
         ...(execution.checkpoint !== "recovery_inference" && this.executionResumable(execution.id) ? { resumable: true } : {}),
       })),
       conversationSummary: this.store.conversationSummary(conversationId) ?? undefined,
+      delegations: this.store.listDelegations(conversationId),
     };
     return json(state);
   }
@@ -889,17 +1209,21 @@ ${transcript}` }],
       const messages = this.store.listMessages(execution.conversationId, 500);
       let userIndex = -1;
       let toolActorId: string | undefined;
+      let delegation: EmployeeDelegationEnvelope | undefined;
       try {
-        const recoveryInput = JSON.parse(this.store.executionInputJson(execution.id) ?? "{}") as { toolActorId?: unknown };
+        const recoveryInput = JSON.parse(this.store.executionInputJson(execution.id) ?? "{}") as { toolActorId?: unknown; delegation?: unknown };
         if (typeof recoveryInput.toolActorId === "string") toolActorId = recoveryInput.toolActorId;
-      } catch { /* Missing legacy metadata means no runtime tool actor. */ }
+        const parsedDelegation = employeeDelegationEnvelopeSchema.safeParse(recoveryInput.delegation);
+        if (parsedDelegation.success && delegationEnvelopeIsCurrent(parsedDelegation.data, profile?.employeeId ?? "")) delegation = parsedDelegation.data;
+      } catch { /* Missing legacy metadata means no runtime tool actor or delegation. */ }
       try {
         const input = JSON.parse(this.store.executionInputJson(execution.id) ?? "{}") as { userMessageId?: unknown };
         if (typeof input.userMessageId === "string") userIndex = messages.findIndex((message) => message.id === input.userMessageId && message.role === "user");
       } catch { /* Legacy metadata falls back below. */ }
       if (userIndex < 0) {
         for (let index = messages.length - 1; index >= 0; index -= 1) {
-          if (messages[index]?.role === "user" && messages[index]!.createdAt <= execution.createdAt) { userIndex = index; break; }
+          const candidate = messages[index];
+          if (candidate?.role === "user" && candidate.createdAt <= execution.createdAt) { userIndex = index; break; }
         }
       }
       const user = messages[userIndex];
@@ -933,7 +1257,7 @@ ${transcript}` }],
       this.active.set(execution.id, controller);
       try {
         const answer = await this.answer(
-          { profile, conversationId: execution.conversationId, message: user.content, mode: execution.mode, ...(toolActorId ? { toolActorId } : {}) },
+          { profile, conversationId: execution.conversationId, message: user.content, mode: execution.mode, ...(toolActorId ? { toolActorId } : {}), ...(delegation ? { delegation } : {}) },
           controller.signal,
           execution.id,
           messages.slice(0, userIndex + 1),
