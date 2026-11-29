@@ -64,11 +64,12 @@ export function useRoomLinkRoute(actorId: string | null, directory: Directory) {
   const clear = useCallback(() => {
     clearIntent();
     const url = new URL(window.location.href);
+    const hadWorkspaceLink = url.searchParams.has("workspace");
     url.searchParams.delete("room");
     url.searchParams.delete("workspace");
-    // Explicit workspace navigation leaves the old project context too; a
-    // project id is workspace-scoped and must not be reinterpreted as personal.
-    url.searchParams.delete("project");
+    // Explicit navigation away from a team link leaves its project context too;
+    // a bare personal project link has no team context to leave behind.
+    if (hadWorkspaceLink) url.searchParams.delete("project");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, [clearIntent]);
   const onRoomChange = useCallback((roomId: string, options: { push?: boolean } = {}) => {

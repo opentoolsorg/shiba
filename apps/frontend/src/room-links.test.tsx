@@ -115,6 +115,16 @@ describe("canonical workspace room links", () => {
 
     expect(window.location.search).toBe("");
   });
+  it("keeps a bare personal project selector when clearing personal context", () => {
+    window.history.replaceState(null, "", "/projects/?project=personal-project");
+    const value = directory();
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+
+    act(() => result.current.clear());
+
+    expect(window.location.search).toBe("?project=personal-project");
+  });
+
   it("does not resurrect an old linked room after explicitly switching workspace and a popstate", () => {
     openLink(); const value = { ...directory(), selectedWorkspaceId: workspaceId };
     const { result, rerender } = renderHook(({ value }) => useRoomLinkRoute(actor, value), { initialProps: { value } });
