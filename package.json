@@ -25,7 +25,7 @@
     "docs:verify": "node scripts/check-docs.mjs",
     "flags:doc": "node scripts/list-flags.mjs",
     "selfhost:smoke": "node scripts/self-hosting-smoke.mjs",
-    "sdk:check-types": "pnpm openapi:check && pnpm --filter @shiba/sdk check-types",
+    "sdk:check-types": "pnpm openapi:check && pnpm -C packages/sdk check:types",
     "env:load": "varlock load",
     "env:scan": "varlock scan",
     "check": "biome check --formatter-enabled=false --assist-enabled=false .",
