@@ -63,8 +63,11 @@ it("accepts only boundary-safe lsof no-match diagnostics", () => {
   expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: unrelatedWarnings }, state)).toBe(true);
   expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: warning("/dev/mqueue", "mqueue") }, state)).toBe(true);
   expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: warning(`${state}-sibling`) }, state)).toBe(true);
+  expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: warning(`${state}  `) }, state)).toBe(true);
+  expect(lsofNoMatchIsBenign({ code: 1, stdout: "", stderr: warning("/var/lib/docker/rootfs/overlayfs/fixture file system suffix") }, state)).toBe(true);
   for (const diagnostic of [
     { code: 1, stdout: "", stderr: warning(state) },
+    { code: 1, stdout: "", stderr: warning(path.join(state, "..evil")) },
     { code: 1, stdout: "", stderr: warning(path.dirname(state)) },
     { code: 1, stdout: "", stderr: warning(path.parse(state).root) },
     { code: 1, stdout: "", stderr: "Output information may be incomplete.\n" },

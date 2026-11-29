@@ -45,7 +45,7 @@ function disjoint(a, b) {
 // for mounts outside that tree are noise; overlapping or malformed diagnostics stay fatal.
 function pathContains(parent, child) {
   const relative = path.relative(parent, child);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`));
 }
 
 function pathsOverlap(a, b) {
@@ -55,11 +55,11 @@ function pathsOverlap(a, b) {
 }
 
 function onlyNonOverlappingStatWarnings(stderr, root) {
-  const lines = String(stderr ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+  const lines = String(stderr ?? "").split("\n").map((line) => line.replace(/\r$/, "")).filter(Boolean);
   if (lines.length === 0) return true;
   for (let index = 0; index < lines.length; index += 2) {
-    const warning = /^lsof: WARNING: can't stat\(\) .+ file system (.+)$/.exec(lines[index]);
-    if (!warning || lines[index + 1] !== "Output information may be incomplete.") return false;
+    const warning = /^lsof: WARNING: can't stat\(\) \S+ file system (.+)$/.exec(lines[index]);
+    if (!warning || !/^\s*Output information may be incomplete\.$/.test(lines[index + 1] ?? "")) return false;
     const filesystem = warning[1];
     if (!path.isAbsolute(filesystem) || pathsOverlap(filesystem, root)) return false;
   }
