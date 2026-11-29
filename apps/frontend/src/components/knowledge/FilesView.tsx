@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
-import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderPlus, LayoutGrid, List, SquareMousePointer, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSpreadsheet, FileText, Folder, FolderInput, FolderPlus, LayoutGrid, List, SquareMousePointer, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
@@ -11,14 +11,6 @@ import { MarkdownPreview } from "../TaskDetailSections";
 import { queueNewNoteIntent } from "./new-note-intent";
 
 type FolderRow = { id: string; name: string; parent_id?: string | null };
-
-function textFileMime(name: string): string {
-  const extension = name.split(".").pop()?.toLowerCase() ?? "";
-  if (["md", "markdown"].includes(extension)) return "text/markdown";
-  if (["htm", "html"].includes(extension)) return "text/html";
-  if (extension === "json") return "application/json";
-  return "text/plain";
-}
 
 function folderPathLabel(folder: FolderRow, folders: FolderRow[], depth = 0): string {
   if (!folder.parent_id || depth > 12) return folder.name;
@@ -44,9 +36,17 @@ type FileViewerState =
   | { status: "ready"; text: string; url: string; version: number; textSafe: boolean }
   | { status: "error"; error: string };
 
+function knowledgeFileExtension(name: string): string {
+  const lower = name.toLowerCase();
+  // A single leading dot marks a hidden file, not an extension: .gitignore,
+  // .env, and even .pdf are extensionless text names in the creation contract.
+  if (!lower.includes(".") || (lower.startsWith(".") && lower.indexOf(".") === lower.lastIndexOf("."))) return "";
+  return lower.split(".").pop() ?? "";
+}
+
 function viewerKind(file: KnowledgeFile): FileViewerKind {
   const mime = (file.mime ?? "").toLowerCase();
-  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const extension = knowledgeFileExtension(file.name);
   if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return "markdown";
   if (mime === "text/csv" || extension === "csv") return "csv";
   if (mime.includes("html") || ["htm", "html"].includes(extension)) return "html";
@@ -183,6 +183,22 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   const [contentError, setContentError] = useState<string | null>(null);
   const workspaceHeaders = useMemo(() => teamWorkspaceHeaders(workspaceId ?? undefined), [workspaceId]);
   const selectedFile = files.find((file) => file.id === selectedFileId) ?? null;
+  const currentFolder = folderId ? folders.find((folder) => folder.id === folderId) ?? null : null;
+  const folderTrail = useMemo(() => {
+    const trail: FolderRow[] = [];
+    const seen = new Set<string>();
+    let current = currentFolder;
+    while (current && !seen.has(current.id) && trail.length < 20) {
+      seen.add(current.id);
+      trail.unshift(current);
+      const parentId = current.parent_id;
+      current = parentId ? folders.find((folder) => folder.id === parentId) ?? null : null;
+    }
+    return trail;
+  }, [currentFolder, folders]);
+  const childFolders = useMemo(() => folders
+    .filter((folder) => (folder.parent_id ?? null) === (folderId || null))
+    .sort((left, right) => left.name.localeCompare(right.name)), [folders, folderId]);
 
   function updateFileQuery(fileId: string | null) {
     if (typeof window === "undefined") return;
@@ -208,6 +224,16 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     setSourceOpenFor(null);
     setContentError(null);
     updateFileQuery(null);
+  }
+
+  function openFolder(id: string) {
+    setFolderId(id);
+    setCreateOpen(false);
+    setFolderFormOpen(false);
+    setFileFormOpen(false);
+    setUploadOpen(false);
+    exitSelectMode();
+    closeFile();
   }
 
   const load = useCallback(async () => {
@@ -352,13 +378,19 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     setBusy(true);
     setError(null);
     try {
-      const file = new File(["\n"], name, { type: textFileMime(name) });
-      const created = await uploadFile(file, { scope, folderId: folderId || null, headers: workspaceHeaders });
+      const response = await fetch(`/api/files?scope=${scope}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { ...workspaceHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ name, folderId: folderId || null }),
+      });
+      const body = await response.json().catch(() => ({})) as { file?: KnowledgeFile; error?: string };
+      if (!response.ok || !body.file) throw new Error(body.error ?? "File create failed.");
       setFileName("");
       setCreateOpen(false);
       setFileFormOpen(false);
       await load();
-      if (created) openFile(created);
+      openFile(body.file);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "File create failed.");
     } finally {
@@ -576,7 +608,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   const iconFor = (file: KnowledgeFile, size = 15) => {
     const mime = (file.mime ?? "").toLowerCase();
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const extension = knowledgeFileExtension(file.name);
     if (mime === "application/pdf" || extension === "pdf") return <img src="/assets/file-icons/pdf.svg" alt="" width={size} height={size} className="shrink-0 object-contain" aria-hidden="true" />;
     if (mime === "application/json" || extension === "json") return <Code size={size} className="shrink-0 text-amber-700 dark:text-amber-300" />;
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return <Code size={size} className="shrink-0 text-cyan-700 dark:text-cyan-300" />;
@@ -588,7 +620,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   const iconFrameFor = (file: KnowledgeFile) => {
     const mime = (file.mime ?? "").toLowerCase();
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const extension = knowledgeFileExtension(file.name);
     if (mime === "application/pdf" || extension === "pdf") return "bg-white ring-1 ring-black/5";
     if (mime === "application/json" || extension === "json") return "bg-amber-100 dark:bg-amber-950/45";
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return "bg-cyan-100 dark:bg-cyan-950/45";
@@ -835,7 +867,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-6 py-3">
         <div className="flex min-w-0 items-baseline gap-3">
           <h1 className="truncate text-sm font-normal tracking-[-0.01em]">All</h1>
-          <span className="text-xs leading-5 text-[var(--muted-light)]">{files.length} {files.length === 1 ? "item" : "items"}</span>
+          <span className="text-xs leading-5 text-[var(--muted-light)]">{files.length + childFolders.length} {files.length + childFolders.length === 1 ? "item" : "items"}</span>
           <span className="text-xs leading-5 text-[var(--muted-light)]">/</span>
           <label className="flex items-center text-xs leading-5 text-[var(--muted-light)]">
             <span className="sr-only">Scope</span>
@@ -990,6 +1022,18 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             void uploadFiles(e.dataTransfer.files);
           }}>
             <p className="sr-only">Drop files here to upload{folderId ? " into the selected folder" : ""}.</p>
+            <nav aria-label="Folder breadcrumb" className="mb-3 flex min-w-0 flex-wrap items-center gap-1 text-xs text-[var(--muted-foreground-2)]">
+              {folderTrail.length ? <>
+                <button type="button" onClick={() => openFolder("")} className="rounded px-1 py-0.5 transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">All files</button>
+                {folderTrail.map((folder, index) => {
+                  const current = index === folderTrail.length - 1;
+                  return <span key={folder.id} className="flex min-w-0 items-center gap-1">
+                    <span aria-hidden="true" className="text-[var(--muted-light)]">/</span>
+                    {current ? <span aria-current="page" className="truncate px-1 py-0.5 font-medium text-[var(--fg)]">{folder.name}</span> : <button type="button" onClick={() => openFolder(folder.id)} className="max-w-40 truncate rounded px-1 py-0.5 transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">{folder.name}</button>}
+                  </span>;
+                })}
+              </> : <span aria-current="page" className="px-1 py-0.5 font-medium text-[var(--fg)]">All files</span>}
+            </nav>
             {uploads.length ? <ul aria-live="polite" className="pb-3 text-xs text-[var(--muted-foreground-2)]">
               {uploads.map((upload) => <li key={upload.id}>
                 {upload.name}: {upload.state} · {upload.done} / {upload.total} parts
@@ -998,6 +1042,13 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             </ul> : null}
             {layout === "list" ? (
               <ul className="space-y-0.5 text-sm">
+                {childFolders.map((folder) => <li key={`folder-${folder.id}`} className="group flex items-center gap-3 rounded-[8px] border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]">
+                  <Folder size={15} className="shrink-0 text-amber-700 dark:text-amber-300" />
+                  <button type="button" aria-label={`Open folder ${folder.name}`} onClick={() => openFolder(folder.id)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed">
+                    <span className="block truncate">{folder.name}</span>
+                  </button>
+                  <span className="shrink-0 text-xs text-[var(--muted-light)]">Folder</span>
+                </li>)}
                 {files.map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
@@ -1019,6 +1070,17 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
               </ul>
             ) : (
               <ul className="columns-1 gap-4 gap-x-4 sm:columns-2 lg:columns-3 xl:columns-4">
+                {childFolders.map((folder) => <li key={`folder-${folder.id}`} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-xs transition-shadow hover:shadow-md">
+                  <button type="button" aria-label={`Open folder ${folder.name}`} onClick={() => openFolder(folder.id)} className="block w-full text-left">
+                    <span className="flex h-28 items-center justify-center bg-[var(--panel)]">
+                      <span className="inline-flex size-16 items-center justify-center rounded-lg bg-amber-100 shadow-xs dark:bg-amber-950/45"><Folder size={36} className="text-amber-700 dark:text-amber-300" /></span>
+                    </span>
+                    <span className="block px-3 py-2">
+                      <span className="line-clamp-2 text-xs font-medium">{folder.name}</span>
+                      <span className="mt-1 block text-[10px] text-[var(--muted-foreground-2)]">Folder</span>
+                    </span>
+                  </button>
+                </li>)}
                 {files.map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
@@ -1041,7 +1103,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                 })}
               </ul>
             )}
-            {!files.length ? <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>No files yet</span></div> : null}
+            {!files.length && !childFolders.length ? <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{folderId ? "This folder is empty" : "No files yet"}</span></div> : null}
           </section> : null}
         </div>
       </div>

@@ -8,7 +8,7 @@ import { enqueueIngestion } from "../knowledge/knowledge-ingestion.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
 import { GENERATED_DOCUMENT_PREFIX } from "../tools/document-gen.js";
 import {
-  archiveFile, createFolder, FilesStoreError, getFile, listFiles, listFolders, retryFileIngestion, updateFileDetails, updateTextFileContent,
+  archiveFile, createEmptyTextFile, createFolder, FilesStoreError, getFile, listFiles, listFolders, retryFileIngestion, updateFileDetails, updateTextFileContent,
 } from "./files-store.js";
 import {
   completeMultipartUpload, createMultipartUploadSession, uploadPart,
@@ -79,6 +79,38 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
       const folderId = url.searchParams.get("folderId");
       const files = await listFiles(env, workspaceId, scope, userId, folderId);
       return json({ files });
+    }
+    if (request.method === "POST") {
+      const blocked = requireSameOriginBrowserMutation(request);
+      if (blocked) return blocked;
+      if (env.UPLOAD_RATE_LIMIT) {
+        const outcome = await env.UPLOAD_RATE_LIMIT.limit({ key: userId });
+        if (!outcome.success) return json({ error: "Upload rate limit exceeded." }, 429);
+      }
+      const body = await request.json().catch(() => null) as { name?: string; folderId?: string | null } | null;
+      try {
+        const created = await createEmptyTextFile(env, {
+          workspaceId,
+          scope,
+          folderId: body?.folderId ?? null,
+          name: body?.name ?? "",
+          createdBy: userId,
+        });
+        const jobId = await enqueueIngestion(env, {
+          sourceKind: "file",
+          sourceId: created.file.id,
+          workspaceId: created.file.workspaceId,
+          scope: created.file.scope,
+          sha256: created.file.sha256,
+          version: created.file.version,
+          r2Key: created.r2Key,
+          mime: created.file.mime,
+        });
+        return json({ file: created.file, jobId }, 201);
+      } catch (error) {
+        if (error instanceof FilesStoreError) return json({ error: error.message }, error.status);
+        throw error;
+      }
     }
     return json({ error: "Method not allowed." }, 405);
   }
