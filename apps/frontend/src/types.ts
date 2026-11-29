@@ -160,6 +160,7 @@ export interface VMRun {
   baseBranch: string;
   publishPullRequest: boolean;
   computer?: boolean;
+  computerDisplay?: import("@shiba/shared").ComputerDisplay;
   status: RunStatus;
   createdAt: number;
   updatedAt: number;
@@ -187,6 +188,7 @@ export interface RunProgressRecord {
   task: string;
   publishPullRequest: boolean;
   computer?: boolean;
+  computerDisplay?: import("@shiba/shared").ComputerDisplay;
   customAgentVersion?: number;
   pullUrl?: string;
   error?: string;

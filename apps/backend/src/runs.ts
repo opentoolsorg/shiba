@@ -100,6 +100,7 @@ export function createRun(args: OnboardingRunFields & {
   envSealed?: string;
   runSetup?: boolean;
   computer?: boolean;
+  computerDisplay?: import("@shiba/shared").ComputerDisplay;
   attachments?: import("@shiba/shared").RunAttachment[];
   subagentBudgetRemaining?: number;
   /** T40: approval evidence stamped at queue time (the resolve path). */
@@ -154,6 +155,7 @@ export function createRun(args: OnboardingRunFields & {
       ...(args.envSealed !== undefined ? { envSealed: args.envSealed } : {}),
       ...(args.runSetup === true ? { runSetup: true } : {}),
       ...(args.computer === true ? { computer: true } : {}),
+      ...(args.computerDisplay !== undefined ? { computerDisplay: args.computerDisplay } : {}),
       ...(args.attachments?.length ? { attachments: args.attachments } : {}),
     },
     ...(args.approval !== undefined ? { approval: args.approval } : {}),

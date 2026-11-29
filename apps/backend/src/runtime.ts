@@ -15,6 +15,7 @@ import { approvedRuntimeIdentity, assertPreparedRuntimeExecution, runtimeIdentit
  */
 
 import type { RunAttachment, RunSignal, RunSignalKind, RunUsage } from "@shiba/shared";
+import { computerDisplayDimensions } from "@shiba/shared";
 import {
   buildLocalRunEnvelope,
   expectedDeliverablesSchema,
@@ -98,16 +99,19 @@ export const MAX_PROGRESS_EVENTS = 256;
 const RUN_COMPUTER = "/usr/local/bin/shiba-run-computer";
 const RUN_COMPUTER_SCREENSHOT = "/tmp/shiba-run-computer/latest.png";
 const RUN_COMPUTER_MAX_PNG_BYTES = 375_000;
-const RUN_COMPUTER_INSTRUCTIONS = [
-  "This approved run has an ephemeral 1280×800 desktop with a new, empty Chromium profile.",
+const RUN_COMPUTER_MAX_MP4_BYTES = 8_000_000;
+const runComputerInstructions = (display?: string | null) => [
+  `This approved run has an ephemeral ${computerDisplayDimensions(display).width}×${computerDisplayDimensions(display).height} desktop with a new, empty Chromium profile and an openbox window manager.`,
   "Use only these shell commands for desktop interaction (single-quote each JSON argument):",
   `  ${RUN_COMPUTER} tool click '{"x":640,"y":400,"button":"left"}'`,
   `  ${RUN_COMPUTER} tool type '{"text":"example"}'`,
   `  ${RUN_COMPUTER} tool key '{"keys":"Ctrl+l Return"}'`,
   `  ${RUN_COMPUTER} tool scroll '{"dx":0,"dy":120}'`,
+  `  ${RUN_COMPUTER} tool run_steps '{"steps":[{"type":"click","x":640,"y":400},{"type":"key","keys":"Return"}]}'`,
   `  ${RUN_COMPUTER} tool shot '{}'`,
   `Shot prints the path of the latest PNG (${RUN_COMPUTER_SCREENSHOT}); use your image-reading tool to inspect it if available. Only the latest capture can be saved to private run Outputs.`,
   "Exit 75 means a human is controlling the desktop. Stop issuing desktop actions and let the human release it; don't bypass or change the lease. Exit 69 means the desktop is unavailable.",
+  "run_steps validates and executes up to 12 primitive click/type/scroll/key/shot actions in order under one desktop lock. A click that submits a form, buys, or deletes must declare risk (submit, buy, or delete) plus confirm:true; otherwise it is refused.",
   "Do not use raw X commands, CDP, remote control ports, or the wrapper's internal commands. Never enter secrets, passwords, tokens, or account credentials. Existing egress and approval restrictions still apply.",
 ].join("\n");
 
@@ -193,6 +197,7 @@ export interface RuntimeAdapter {
        */
       exportDiff?: (diff: string) => Promise<string>;
       exportComputerScreenshot?: (screenshotBase64: string) => Promise<void>;
+      exportComputerRecording?: (recordingBase64: string) => Promise<void>;
       onTerminal?: (stream: "stdout" | "stderr", data: string) => void;
       onDiff?: (diff: string) => void;
       onDiffPreviewStatus?: (status: "limited" | "unavailable", reason?: string) => void;
@@ -286,6 +291,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       signals?: RunSignal[];
       exportDiff?: (diff: string) => Promise<string>;
       exportComputerScreenshot?: (screenshotBase64: string) => Promise<void>;
+      exportComputerRecording?: (recordingBase64: string) => Promise<void>;
       openAttachment?: (attachment: RunAttachment) => Promise<ReadableStream<Uint8Array>>;
       onTerminal?: (stream: "stdout" | "stderr", data: string) => void;
       onDiff?: (diff: string) => void;
@@ -306,12 +312,14 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       const issue = runComputerCredentialIssue(input.harness ?? this.harness.name, input);
       if (issue) return failureResult(issue, 0, "", opts?.signals ?? []);
     }
-    if (computer !== (approvedInput.computer === true) || (computer && (input.runtime !== "sandbox" ||
+    if (computer !== (approvedInput.computer === true) ||
+        (input.computerDisplay ?? null) !== (approvedInput.computerDisplay ?? null) ||
+        (computer && (input.runtime !== "sandbox" ||
         input.sandboxProvider !== "cloudflare" || input.orgId?.startsWith("team:") || input.envSealed || opts?.env))) {
       return failureResult("A desktop requires a private Cloudflare sandbox without run environment variables.", 0, "", opts?.signals ?? []);
     }
     input = routineTask(withDeliverableInstructions(input));
-    if (computer) input = { ...input, task: `${input.task}\n\n${RUN_COMPUTER_INSTRUCTIONS}` };
+    if (computer) input = { ...input, task: `${input.task}\n\n${runComputerInstructions(input.computerDisplay)}` };
     const routineCommands = routineCommandFiles(input);
     const ephemeral = isEphemeralWorkspace(input.executionTarget);
     const workdir = ephemeral ? "/workspace" : `/workspace/${input.sandboxId}`;
@@ -576,7 +584,8 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
         throwIfAborted(opts?.signal);
         await emit({ phase: "configure", message: "Starting the approved cloud desktop.", fraction: 0.2 });
         try {
-          const desktop = await scopedExec(ops, shellJoin([RUN_COMPUTER, "start"]), {
+          const display = computerDisplayDimensions(input.computerDisplay);
+          const desktop = await scopedExec(ops, shellJoin([RUN_COMPUTER, "start", String(display.width), String(display.height)]), {
             cwd: workdir, timeoutMs: 25_000, signal: opts?.signal, allowlist: [[RUN_COMPUTER, "start"]], signals,
             activeOnly: true,
           });
@@ -836,18 +845,34 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
           output.usage,
         );
       }
-      if (computer && opts?.exportComputerScreenshot) {
-        try {
-          const evidence = await scopedExec(ops, shellJoin([RUN_COMPUTER, "evidence"]), {
-            cwd: workdir, timeoutMs: 8_000, signal: opts.signal, allowlist: [[RUN_COMPUTER, "evidence"]], signals,
-            activeOnly: true, requiredJournalJobId: settlementJournalJobId,
-            maxOutputChars: RUN_COMPUTER_MAX_PNG_BYTES * 4 / 3,
-          });
-          if (!opts.signal?.aborted && evidence.exitCode === 0 && evidence.stdout.startsWith("iVBORw0KGgo")) {
-            await opts.exportComputerScreenshot(evidence.stdout);
+      if (computer && (opts?.exportComputerScreenshot || opts?.exportComputerRecording)) {
+        if (opts?.exportComputerRecording) {
+          try {
+            const recording = await scopedExec(ops, shellJoin([RUN_COMPUTER, "recording"]), {
+              cwd: workdir, timeoutMs: 24_000, signal: opts.signal, allowlist: [[RUN_COMPUTER, "recording"]], signals,
+              activeOnly: true, requiredJournalJobId: settlementJournalJobId,
+              maxOutputChars: Math.ceil(RUN_COMPUTER_MAX_MP4_BYTES / 3) * 4 + 128,
+            });
+            if (!opts.signal?.aborted && recording.exitCode === 0 && recording.stdout.startsWith("AAAA")) {
+              await opts.exportComputerRecording(recording.stdout.trim());
+            }
+          } catch {
+            // Recording is proof-of-work evidence, never a reason to fail an otherwise verified run.
           }
-        } catch {
-          // A run can succeed without taking a screenshot or storing it.
+        }
+        if (opts?.exportComputerScreenshot) {
+          try {
+            const evidence = await scopedExec(ops, shellJoin([RUN_COMPUTER, "evidence"]), {
+              cwd: workdir, timeoutMs: 8_000, signal: opts.signal, allowlist: [[RUN_COMPUTER, "evidence"]], signals,
+              activeOnly: true, requiredJournalJobId: settlementJournalJobId,
+              maxOutputChars: RUN_COMPUTER_MAX_PNG_BYTES * 4 / 3,
+            });
+            if (!opts.signal?.aborted && evidence.exitCode === 0 && evidence.stdout.startsWith("iVBORw0KGgo")) {
+              await opts.exportComputerScreenshot(evidence.stdout);
+            }
+          } catch {
+            // A run can succeed without taking a screenshot or storing it.
+          }
         }
       }
       return completed;

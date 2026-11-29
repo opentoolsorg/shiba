@@ -10,6 +10,7 @@ import {
   runScreenAction,
   ScreenActionError,
   screenActionArgv,
+  validateScreenAction,
 } from "../src/screen-control.js";
 import type { ExecResult, SandboxOps } from "../src/runtime.js";
 import { createRun } from "../src/runs.js";
@@ -144,6 +145,26 @@ describe("screenActionArgv", () => {
     expect(screenActionArgv({ type: "click", x: 1, y: 2, button: 2 })[1]![2]).toBe("2");
   });
 
+  it("honors the frozen display size and requires confirm for risky clicks", () => {
+    expect(() => screenActionArgv({ type: "click", x: 1439, y: 899 })).toThrow(ScreenActionError);
+    expect(screenActionArgv({ type: "click", x: 1439, y: 899 }, "1440x900")[0]).toEqual(["xdotool", "mousemove", "1439", "899"]);
+    expect(() => screenActionArgv({ type: "click", x: 10, y: 10, risk: "submit" })).toThrow(/confirm:true/);
+    expect(() => screenActionArgv({ type: "click", x: 10, y: 10, risk: "buy", confirm: false })).toThrow(ScreenActionError);
+    expect(screenActionArgv({ type: "click", x: 10, y: 10, risk: "delete", confirm: true })[1]).toEqual(["xdotool", "click", "1"]);
+  });
+
+  it("validates bounded batches before any step executes", () => {
+    expect(() => validateScreenAction({ type: "steps", steps: [
+      { type: "click", x: 1, y: 1 },
+      { type: "key", keys: "Return" },
+      { type: "shot" },
+    ] })).not.toThrow();
+    expect(() => validateScreenAction({ type: "steps", steps: [] })).toThrow(ScreenActionError);
+    expect(() => validateScreenAction({ type: "steps", steps: [{ type: "click", x: 1, y: 1, risk: "submit" }] })).toThrow(/confirm:true/);
+    expect(() => validateScreenAction({ type: "steps", steps: [{ type: "steps", steps: [] }] as never })).toThrow(ScreenActionError);
+    expect(() => validateScreenAction({ type: "steps", steps: Array.from({ length: 13 }, () => ({ type: "shot" as const })) })).toThrow(ScreenActionError);
+  });
+
   it("type keeps metacharacters literal as one argv element", () => {
     const argv = screenActionArgv({ type: "type", text: "a; rm -rf / && $(x)" });
     expect(argv).toHaveLength(1);
@@ -209,6 +230,22 @@ describe("runScreenAction", () => {
         : { stdout: "", stderr: "", exitCode: 0 });
     const result = await runScreenAction(fakeOps(shotExec), { type: "shot" }, "agent");
     expect(result).toEqual({ ok: true, screenshotBase64: PNG_FIXTURE });
+  });
+
+  it("executes a batch through the dedicated steps command and returns its final shot", async () => {
+    const batchExec = vi.fn(async (_cmd: string): Promise<ExecResult> => ({
+      stdout: JSON.stringify({ ok: true, steps: 2, screenshotBase64: PNG_FIXTURE }),
+      stderr: "",
+      exitCode: 0,
+    }));
+    const result = await runScreenAction(fakeOps(batchExec), {
+      type: "steps",
+      steps: [{ type: "click", x: 3, y: 4 }, { type: "shot" }],
+    }, "agent");
+    expect(result).toEqual({ ok: true, steps: 2, screenshotBase64: PNG_FIXTURE });
+    const argv = tokenizeCommand(batchExec.mock.calls[0]![0])!;
+    expect(argv.slice(0, 3)).toEqual(["shiba-run-computer", "steps", "agent"]);
+    expect(JSON.parse(argv[3]!)).toMatchObject({ type: "steps", steps: [{ type: "click" }, { type: "shot" }] });
   });
 
   it("stops at the first nonzero exit", async () => {
@@ -362,7 +399,7 @@ describe("chat screen tool policy", () => {
     expect((await turn()).activeTools).toEqual([]);
     expect((await turn("other")).activeTools).toEqual([]);
     const selected = await turn("run-1");
-    expect(selected.activeTools?.sort()).toEqual(["screen_click", "screen_key", "screen_scroll", "screen_shot", "screen_type"]);
+    expect(selected.activeTools?.sort()).toEqual(["screen_click", "screen_key", "screen_run_steps", "screen_scroll", "screen_shot", "screen_type"]);
     expect(selected.instructions).toContain("run-1");
     const execute = selected.tools.screen_scroll?.execute;
     if (!execute) throw new Error("The selected screen has no scroll tool.");
@@ -381,7 +418,7 @@ describe("chat screen tool policy", () => {
 
   it("requires confirmation to click, type or send keys, and treats screenshots as reads", () => {
     const tools = createChatScreenTools({} as never, { userId: "u", workspaceId: "w", act: vi.fn() });
-    for (const name of ["screen_click", "screen_type", "screen_key"]) {
+    for (const name of ["screen_click", "screen_type", "screen_key", "screen_run_steps"]) {
       expect(tools[name]?.needsApproval).toBe(true);
       expect(AGENT_MEDIA_TOOL_DEFAULTS[name]?.risk).toBe("approval_required");
     }
@@ -398,7 +435,7 @@ describe("screen_* MCP tools", () => {
     const registry = createToolRegistry(env);
     registerScreenTools(registry, env);
     const tools = registry.tools();
-    for (const name of ["screen_click", "screen_type", "screen_scroll", "screen_key", "screen_shot"]) {
+    for (const name of ["screen_click", "screen_type", "screen_scroll", "screen_key", "screen_shot", "screen_run_steps"]) {
       const tool = tools.find((t) => t.name === name);
       expect(tool, name).toBeDefined();
       expect(tool!.scope).toBe("sandbox:exec");

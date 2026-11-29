@@ -20,7 +20,7 @@ RUN set -eux; \
     apt_snapshot() { apt-get -o Dir::Etc::sourcelist=/tmp/shiba-run-computer.list -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o Acquire::https::Timeout=30 "$@"; }; \
     apt_snapshot update; \
     apt_snapshot install -y --no-install-recommends \
-      python3 python3-pil unzip xvfb x11-utils openbox xdotool scrot fonts-liberation \
+      python3 python3-pil unzip xvfb x11-utils openbox xdotool scrot ffmpeg fonts-liberation \
       libasound2 libatk-bridge2.0-0 libcups2 libdbus-1-3 libgbm1 libglib2.0-0 \
       libnss3-tools libpango-1.0-0 libxcomposite1 libxdamage1 libxkbcommon0 libxrandr2; \
     rm -rf /tmp/shiba-run-computer.list /var/lib/apt/lists/*; \
@@ -30,7 +30,7 @@ RUN set -eux; \
     unzip -q /tmp/shiba-chromium.zip -d /opt; \
     rm /tmp/shiba-chromium.zip; \
     useradd --system --no-create-home shiba-desktop; \
-    command -v Xvfb xdpyinfo openbox xdotool scrot; \
+    command -v Xvfb xdpyinfo openbox xdotool scrot ffmpeg; \
     /opt/chrome-linux64/chrome --version
 COPY --from=docker.io/cloudflare/sandbox:1.0.1 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 

@@ -16,7 +16,7 @@ import { useConversationRoomRealtime, type ConversationRoomMessage } from "./con
 import { useAgent, useAgentToolEvents } from "agents/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { startDashboardObservability } from "./observability";
-import { HARNESS_REASONING_EFFORTS, MAX_RUN_ATTACHMENTS, MAX_RUN_ATTACHMENT_BYTES, MAX_RUN_ATTACHMENTS_TOTAL_BYTES, onboardingTaskText, deriveOnboardingStatus, type OnboardingStepStatus, type ReasoningEffort, type RunAttachment, type TeamOnboardingTask, type AcpProvidersSnapshot } from "@shiba/shared";
+import { COMPUTER_DISPLAYS, DEFAULT_COMPUTER_DISPLAY, HARNESS_REASONING_EFFORTS, MAX_RUN_ATTACHMENTS, MAX_RUN_ATTACHMENT_BYTES, MAX_RUN_ATTACHMENTS_TOTAL_BYTES, onboardingTaskText, deriveOnboardingStatus, type OnboardingStepStatus, type ReasoningEffort, type RunAttachment, type TeamOnboardingTask, type AcpProvidersSnapshot, type ComputerDisplay } from "@shiba/shared";
 import { normalizeRunStatus, type VMRun } from "./types";
 import { ActivityView } from "./components/ActivityView";
 import { ActivityReportView } from "./components/ActivityReportView";
@@ -474,6 +474,7 @@ export function App(): React.JSX.Element {
   const [reviewAfterPublish, setReviewAfterPublish] = useState(true);
   const [runSetup, setRunSetup] = useState(false);
   const [computerDraftScope, setComputerDraftScope] = useState<string | null>(null);
+  const [computerDisplay, setComputerDisplay] = useState<ComputerDisplay>(DEFAULT_COMPUTER_DISPLAY);
   const [harness, setHarness] = useState("opencode");
   const taskRouteChosen = useRef(false);
   const [customAgentId, setCustomAgentId] = useState("");
@@ -2231,7 +2232,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
           ...(connectionId.trim() ? { connectionId: connectionId.trim() } : {}),
           ...(effort ? { reasoningEffort: effort } : {}),
           publishPullRequest,
-          ...(useCloudComputer ? { computer: true } : {}),
+          ...(useCloudComputer ? { computer: true, computerDisplay } : {}),
           ...(publishPullRequest && reviewAfterPublish ? { reviewAfterPublish: true } : {}),
           ...(selectedCustomAgentId ? { customAgentId: selectedCustomAgentId } : {}),
           ...(projectContextId ? { projectContextId } : {}),
@@ -2388,7 +2389,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         ...(effort ? [`Reasoning effort: ${effort}`] : []),
         ...(sealedEnv ? [`Environment variables: ${sealedEnv.names.join(", ")}`] : []),
         ...(runSetup ? ["Run repo setup: yes"] : []),
-        ...(useCloudComputer ? ["Cloud computer: yes"] : []),
+        ...(useCloudComputer ? [`Cloud computer: yes (${computerDisplay})`] : []),
         ...(attachments.length ? [`Attachments: ${attachments.map((a) => a.name).join(", ")}`] : []),
         ...(connectionId.trim() ? [`Model connection: ${connectionId.trim()}`] : []),
         `Open a pull request with the result: ${publishPullRequest ? "yes" : "no"}`,
@@ -2425,7 +2426,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
               ...(effort ? { reasoningEffort: effort } : {}),
               ...(sealedEnv ? { environment: { sealed: sealedEnv.sealed, digest: sealedEnv.digest } } : {}),
               ...(runSetup ? { runSetup: true } : {}),
-              ...(useCloudComputer ? { computer: true } : {}),
+              ...(useCloudComputer ? { computer: true, computerDisplay } : {}),
               ...(selectedCustomAgentId ? { customAgentId: selectedCustomAgentId } : {}),
               ...(projectContextId ? { projectContextId } : {}),
               ...(attachments.length ? { attachments } : {}),
@@ -2470,6 +2471,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       reviewAfterPublish,
       runSetup,
       useCloudComputer,
+      computerDisplay,
       attachments,
       harness,
       customAgentId,
@@ -2836,6 +2838,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         baseBranch: r.baseBranch,
         publishPullRequest: r.publishPullRequest,
         ...(r.computer === true ? { computer: true } : {}),
+        ...(r.computerDisplay !== undefined ? { computerDisplay: r.computerDisplay } : {}),
         ...(r.pullUrl !== undefined ? { pullUrl: r.pullUrl } : {}),
         ...(r.reviewAfterPublish !== undefined ? { reviewAfterPublish: r.reviewAfterPublish } : {}),
         ...(r.customAgentVersion !== undefined ? { customAgentVersion: r.customAgentVersion } : {}),
@@ -4668,6 +4671,9 @@ function employeeConversationRoomTitle(name: string): string {
                     }}
                     computer={useCloudComputer}
                     onComputerChange={teamWorkspaceId ? undefined : (enabled) => setComputerDraftScope(enabled ? composerScope : null)}
+                    computerDisplay={computerDisplay}
+                    computerDisplayOptions={COMPUTER_DISPLAYS}
+                    onComputerDisplayChange={setComputerDisplay}
                     localRunAvailable={localRunAvailable}
                     localComputers={localComputers}
                     targetMachineId={selectedLocalMachineId}

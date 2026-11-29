@@ -2,6 +2,7 @@ import { tool, type ToolSet } from "ai";
 import {
   screenClickInputSchema,
   screenKeyInputSchema,
+  screenRunStepsInputSchema,
   screenScrollInputSchema,
   screenShotInputSchema,
   screenTypeInputSchema,
@@ -39,6 +40,15 @@ export function createChatScreenTools(env: Env, ctx: {
       inputSchema: screenKeyInputSchema,
       needsApproval: true,
       execute: ({ runId, keys }) => act(runId, { type: "key", keys }),
+    }),
+    screen_run_steps: tool({
+      description: "Execute up to 12 validated cloud-computer actions in order under one desktop lock. Submit, buy, or delete clicks require risk plus confirm:true. Requires human confirmation.",
+      inputSchema: screenRunStepsInputSchema,
+      needsApproval: true,
+      execute: async ({ runId, steps }) => {
+        const { screenshotBase64: _screenshotBase64, ...result } = await act(runId, { type: "steps", steps });
+        return { ...result, screenshot: _screenshotBase64 !== undefined };
+      },
     }),
     screen_scroll: tool({
       description: "Scroll the approved cloud computer in this thread.",

@@ -112,6 +112,21 @@ with (root / 'lock').open() as lock:
     (root / 'lease').write_text(str(time.time_ns() // 1_000_000 + 5000))
 assert waiting.wait(timeout=3) == 75
 PY
+expect_status 64 "$C" tool click '{"x":10,"y":10,"risk":"delete"}'
+"$C" tool click '{"x":10,"y":10,"risk":"delete","confirm":true}'
+batch="$($C tool run_steps '{"steps":[{"type":"click","x":10,"y":10},{"type":"key","keys":"Return"},{"type":"shot"}]}')"
+BATCH="$batch" /usr/bin/python3 - <<'PY'
+import json, os
+batch = json.loads(os.environ['BATCH'])
+assert batch['ok'] is True and batch['steps'] == 3 and batch['screenshotBase64'].startswith('iVBORw0KGgo')
+PY
+"$C" recording | base64 -d >/tmp/recording.mp4
+/usr/bin/python3 - <<'PY'
+from pathlib import Path
+data = Path('/tmp/recording.mp4').read_bytes()
+assert 12 <= len(data) <= 8_000_000 and data[4:8] == b'ftyp'
+PY
+ffprobe -v error -show_entries chapter=chapter -of csv=p=0 /tmp/recording.mp4 | grep -q .
 rm "$latest"
 ln -s /tmp/agent.png "$latest"
 expect_status 69 "$C" evidence
