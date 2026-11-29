@@ -67,6 +67,7 @@ reasons, not narratives. If a doc becomes stale, fix it when you notice.
 | `docs/SOURCE-LAYOUT.md` | Backend source-file domain ownership |
 | `CONTRIBUTING.md` | Validation labels, contributor gate, and QA handoff |
 | `docs/DEPLOY.md` | Deployment, bindings, secrets, and preview operations |
+| `docs/RELEASES.md` | Release channels, tags, changelog discipline, and the release workflow |
 | `README.md` | Public quickstart, repository shape, and honest status |
 | `apps/web/src/content/docs/` | Public operator and product documentation |
 
