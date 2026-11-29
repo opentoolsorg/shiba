@@ -1,8 +1,9 @@
 import { GROUP_TITLE, PROTOCOL_VERSION, approvalKey, exactHost, parsePageUrl, senderUrlAllowed, validCommand } from "./policy.js";
 
-const state = { dashboardOrigin: null, hostApprovals: {}, groupId: null, tabIds: new Set(), stoppedAt: 0, reconnectNonce: null, processing: false };
+const state = { dashboardOrigin: null, hostApprovals: {}, groupId: null, tabIds: new Set(), stoppedAt: 0, reconnectNonce: null, activeReconnectNonce: null, processing: false };
 const DASHBOARD_ORIGIN = "dashboardOrigin";
 const HOST_APPROVALS = "hostApprovals";
+const STOPPED_AT = "stoppedAt";
 const panelPorts = new Set();
 
 chrome.runtime.onConnect.addListener((port) => {
@@ -15,7 +16,10 @@ chrome.runtime.onConnect.addListener((port) => {
   });
   port.onDisconnect.addListener(() => {
     panelPorts.delete(port);
-    if (!panelPorts.size) state.reconnectNonce = null;
+    if (!panelPorts.size) {
+      state.reconnectNonce = null;
+      state.activeReconnectNonce = null;
+    }
   });
 });
 
@@ -23,12 +27,17 @@ chrome.runtime.onInstalled.addListener(() => chrome.sidePanel?.setPanelBehavior(
 chrome.action?.onClicked.addListener((tab) => chrome.sidePanel?.open({ windowId: tab.windowId }).catch(() => undefined));
 
 async function load() {
-  const stored = await chrome.storage.local.get([DASHBOARD_ORIGIN, HOST_APPROVALS]);
+  const stored = await chrome.storage.local.get([DASHBOARD_ORIGIN, HOST_APPROVALS, STOPPED_AT]);
   state.dashboardOrigin = stored[DASHBOARD_ORIGIN] ?? null;
   state.hostApprovals = stored[HOST_APPROVALS] ?? {};
+  state.stoppedAt = stored[STOPPED_AT] ?? 0;
   if (!state.dashboardOrigin) await closeOwnedTabs();
 }
 async function saveDashboardOrigin() { await chrome.storage.local.set({ [DASHBOARD_ORIGIN]: state.dashboardOrigin }); }
+async function saveStoppedAt() {
+  if (state.stoppedAt) await chrome.storage.local.set({ [STOPPED_AT]: state.stoppedAt });
+  else await chrome.storage.local.remove(STOPPED_AT);
+}
 async function saveHostApprovals() { await chrome.storage.local.set({ [HOST_APPROVALS]: state.hostApprovals }); }
 await load();
 
@@ -39,6 +48,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (next !== state.dashboardOrigin) { state.dashboardOrigin = next; void closeOwnedTabs(); }
   }
   if (changes[HOST_APPROVALS]) state.hostApprovals = changes[HOST_APPROVALS].newValue ?? {};
+  if (changes[STOPPED_AT]) state.stoppedAt = changes[STOPPED_AT].newValue ?? 0;
 });
 
 function sendStatus(status) { chrome.runtime.sendMessage({ type: "shiba.status", ...status }).catch(() => undefined); }
@@ -133,6 +143,8 @@ async function execute(command) {
       await closeOwnedTabs();
       state.stoppedAt = Date.now();
       state.reconnectNonce = null;
+      state.activeReconnectNonce = null;
+      await saveStoppedAt();
       return { ok: true, action: "stop", stopped: true };
     }
     const url = input.action === "open" ? parsePageUrl(input.url) : null;
@@ -167,13 +179,22 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     }
     if (message.type === "shiba.connect") {
       const reconnectNonce = message.backendStopped === true ? state.reconnectNonce : null;
-      if (reconnectNonce) state.reconnectNonce = null;
+      if (reconnectNonce) {
+        state.reconnectNonce = null;
+        state.activeReconnectNonce = reconnectNonce;
+      }
       sendResponse({ ok: true, connected: true, reconnectNonce: reconnectNonce ?? undefined, stoppedAt: state.stoppedAt || undefined });
       return;
     }
     if (message.type === "shiba.resumed") {
+      if (!panelPorts.size || message.reconnectNonce !== state.activeReconnectNonce) {
+        sendResponse({ ok: false, error: "A live panel reconnect is required." });
+        return;
+      }
       state.stoppedAt = 0;
       state.reconnectNonce = null;
+      state.activeReconnectNonce = null;
+      await saveStoppedAt();
       sendResponse({ ok: true });
       return;
     }
@@ -215,6 +236,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "shiba.stop") {
       state.stoppedAt = Date.now();
       state.reconnectNonce = null;
+      state.activeReconnectNonce = null;
+      await saveStoppedAt();
       await closeOwnedTabs();
       sendResponse({ ok: true });
       return;

@@ -44,7 +44,7 @@ export function ChromeBrowserBridge() {
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ version: 1, reconnectNonce: connected.reconnectNonce }),
               }).catch(() => null);
-              if (resumed?.ok) await sendChromeMessage({ version: 1, type: "shiba.resumed" });
+              if (resumed?.ok) await sendChromeMessage({ version: 1, type: "shiba.resumed", reconnectNonce: connected.reconnectNonce });
             } else if (connected?.stoppedAt) await fetch("/api/chrome-browser/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
             for (const command of parsed.data.commands) {
               const completed = await sendChromeMessage({ version: 1, type: "shiba.command", command });
