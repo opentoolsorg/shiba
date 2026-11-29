@@ -290,3 +290,18 @@ it("deletes vectors in batches of at most 100 and permits an absent vector bindi
     expect((await f.chunks()).results).toHaveLength(1);
   } finally { f.sqlite.close(); }
 });
+
+it("repairs a migrated FTS rowid collision instead of wedging indexing", async () => {
+  const f = await fixture("file");
+  try {
+    await f.database.prepare(
+      `INSERT INTO knowledge_fts (rowid, chunk_id, workspace_id, scope, source_kind, source_id, text)
+       VALUES (1,'migration-race-row','ws','personal','file',?,'stale migration text')`,
+    ).bind(f.message.sourceId).run();
+    await f.ingest();
+    const rows = await f.database.prepare(`SELECT chunk_id, text FROM knowledge_fts`).all<{ chunk_id: string; text: string }>();
+    expect(rows.results).toHaveLength(1);
+    expect(rows.results[0]?.chunk_id).not.toBe("migration-race-row");
+    expect(rows.results[0]?.text).toContain(marker);
+  } finally { f.sqlite.close(); }
+});
