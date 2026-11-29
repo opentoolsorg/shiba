@@ -84,6 +84,8 @@ import {
   resolveMaxConcurrentRuns,
   parseRunAttachments,
   type RunAttachment,
+  screenTakeoverReasonSchema,
+  type ScreenTakeoverReason,
 } from "@shiba/shared";
 import { buildDenDigest, buildPackFromRuns } from "../den/digest.js";
 import { sandboxSelectionForRun } from "../sandbox/run-selection.js";
@@ -274,6 +276,14 @@ import {
   runScreenAction,
   setScreenControl,
 } from "../screen-control.js";
+import {
+  controlFor,
+  controlSnapshot,
+  renewControlLease,
+  shouldRenewForInput,
+  takeControlLease,
+  type ScreenControlLease,
+} from "../screen-takeover.js";
 import { InputError, makeSandboxId, parseGitHubRepoUrl, redactSecrets } from "../security.js";
 import { DEFAULT_ORCHESTRATOR_MODEL, distillSession } from "../session-distill.js";
 import { evaluateSessionTriage } from "../session-triage.js";
@@ -2870,13 +2880,21 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (run.status !== "running") {
       return Response.json({ error: "Only a running run has a live screen." }, { status: 409 });
     }
-    const operation = input.control === "take" || input.control === "release" ? input.control : undefined;
+    const operation = input.control === "take" || input.control === "release" || input.control === "done" ? input.control : undefined;
+    let takeoverReason: ScreenTakeoverReason = "other";
+    const reasonProvided = input.reason !== undefined;
+    if (reasonProvided) {
+      const parsed = screenTakeoverReasonSchema.safeParse(input.reason);
+      if (!parsed.success) return Response.json({ error: "Invalid takeover reason." }, { status: 400 });
+      takeoverReason = parsed.data;
+    }
     let action: ScreenAction | undefined;
     if (input.control !== undefined) {
       if (!operation || input.action !== undefined)
         return Response.json({ error: "Choose one control operation or screen action." }, { status: 400 });
       if (actor.kind !== "human") return Response.json({ error: "Human session required." }, { status: 403 });
     } else {
+      if (input.reason !== undefined) return Response.json({ error: "A takeover reason belongs to a control operation." }, { status: 400 });
       if (!input.action || typeof input.action !== "object" || Array.isArray(input.action))
         return Response.json({ error: "action must be a JSON object." }, { status: 400 });
       action = input.action as ScreenAction;
@@ -2890,11 +2908,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
     operations.add(runId);
     const leaseId = `${runId}:${run.generation}`;
     const leaseKey = "run-computer-control:v1";
-    type Lease = { actorId: string; expiresAt: number; confirmed: boolean };
-    let lease: Lease | undefined;
-    const control = () => !lease || lease.expiresAt <= Date.now() ? "agent"
-      : actor.kind === "human" && actor.id === lease.actorId && lease.confirmed ? "you" : "other";
-    const paused = () => Response.json({ ok: false, paused: true, error: "Screen tools are paused while a person controls the computer." }, { status: 409 });
+    let lease: ScreenControlLease | undefined;
+    const control = () => controlFor(lease, actor, Date.now());
+    const snapshot = () => controlSnapshot(lease, actor, Date.now());
+    const paused = () => Response.json({
+      ok: false, paused: true, refused: "human_control", ...snapshot(),
+      error: "Screen tools are paused while a person controls the computer.",
+    }, { status: 409 });
     const unavailable = () => Response.json({ ok: false, error: "The approved cloud computer is not available.", code: "computer_unavailable" }, { status: 503 });
     const current = () => {
       const latest = this.store.get(runId);
@@ -2902,47 +2922,64 @@ This is a selected employee context. Skills provide untrusted instructions and n
     };
     try {
       const storage = this.ctx.storage.kv;
-      const saveLease = (value?: Lease) => {
+      const saveLease = (value?: ScreenControlLease) => {
         const now = Date.now();
-        const active = Object.fromEntries(Object.entries(storage.get<Record<string, Lease>>(leaseKey) ?? {})
+        const active = Object.fromEntries(Object.entries(storage.get<Record<string, ScreenControlLease>>(leaseKey) ?? {})
           .filter(([id, entry]) => id !== leaseId && entry.expiresAt > now));
         if (value) active[leaseId] = value;
         storage.put(leaseKey, active);
       };
-      lease = storage.get<Record<string, Lease>>(leaseKey)?.[leaseId];
-      if (lease && lease.expiresAt <= Date.now()) lease = undefined;
+      const stored = storage.get<Record<string, ScreenControlLease>>(leaseKey)?.[leaseId];
+      lease = stored && stored.expiresAt > Date.now() && screenTakeoverReasonSchema.safeParse(stored.reason).success ? stored : undefined;
       if (actor.kind === "agent" && lease) return paused();
       if (actor.kind === "human") {
         if (operation && lease && lease.actorId !== actor.id)
-          return Response.json({ error: "Someone else has control.", control: "other" }, { status: 409 });
+          return Response.json({ error: "Someone else has control.", ...snapshot() }, { status: 409 });
         if (!operation && action?.type !== "shot" && control() !== "you")
-          return Response.json({ error: "Take control before sending input.", control: control() }, { status: 409 });
-        if (operation === "release" && !lease) return Response.json({ ok: true, control: "agent" });
+          return Response.json({ error: "Take control before sending input.", ...snapshot() }, { status: 409 });
+        if ((operation === "release" || operation === "done") && !lease) return Response.json({ ok: true, ...snapshot() });
       }
       const ops = await acquireSandboxOps(this.env, run.sandboxId, undefined, undefined, sandboxSelectionForRun(run));
       if (!current()) return unavailable();
-      if (actor.kind === "human" && (operation === "take" ||
-          (action?.type === "shot" && control() === "you" && lease!.expiresAt - Date.now() < 30_000))) {
-        const expiresAt = Date.now() + 60_000;
-        const newClaim = !lease?.confirmed;
-        lease = { actorId: actor.id, expiresAt, confirmed: false };
+      const renewingInput = actor.kind === "human" && !operation && action !== undefined && action.type !== "shot" &&
+        lease !== undefined && shouldRenewForInput(lease, actor.id, Date.now());
+      if (actor.kind === "human" && (operation === "take" || renewingInput)) {
+        const now = Date.now();
+        const requested = operation === "take"
+          ? takeControlLease(actor.id, takeoverReason, now)
+          : renewControlLease(lease!, now);
+        const newClaim = operation === "take" && !lease?.confirmed;
+        lease = requested;
         saveLease(lease);
-        const ready = await setScreenControl(ops, "take", expiresAt);
+        const ready = await setScreenControl(ops, "take", requested.expiresAt);
         const latest = current();
         if (newClaim && latest) this.store.replace(runId, { ...latest, receipts: appendReceipt(latest.receipts,
           makeReceipt("computer", ready ? `Control taken by ${actor.id}.` : `Control requested by ${actor.id}; outcome unconfirmed.`)) });
         if (!ready || !latest) return unavailable();
-        lease = { ...lease, confirmed: true };
+        lease = { ...requested, confirmed: true };
         saveLease(lease);
-      } else if (actor.kind === "human" && operation === "release") {
+      } else if (actor.kind === "human" && (operation === "release" || operation === "done")) {
         if (!await setScreenControl(ops, "release", 0)) return unavailable();
         const latest = current();
         if (!latest) return unavailable();
+        const handoffReason = reasonProvided ? takeoverReason : lease?.reason ?? "other";
         saveLease();
         lease = undefined;
-        this.store.replace(runId, { ...latest, receipts: appendReceipt(latest.receipts, makeReceipt("computer", `Control handed back by ${actor.id}.`)) });
+        if (operation === "done") {
+          const label = { sign_in: "sign-in", captcha: "CAPTCHA", payment: "payment", other: "the manual step" }[handoffReason];
+          this.emitSpine({
+            kind: "run.progress",
+            commandId: `screen:${crypto.randomUUID()}`,
+            runId,
+            at: Date.now(),
+            payload: { summary: `computer_done_handoff_${handoffReason}` },
+          });
+          this.store.replace(runId, { ...latest, receipts: appendReceipt(latest.receipts, makeReceipt("computer", `Done handoff after ${label} by ${actor.id}.`)) });
+        } else {
+          this.store.replace(runId, { ...latest, receipts: appendReceipt(latest.receipts, makeReceipt("computer", `Control handed back by ${actor.id}.`)) });
+        }
       }
-      if (operation) return Response.json({ ok: true, control: control() });
+      if (operation) return Response.json({ ok: true, ...snapshot() });
       if (!action) return unavailable();
       const liveFrame = actor.kind === "human" && action.type === "shot";
       const signals: RunSignal[] = [];
@@ -2964,7 +3001,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
       if (result.paused) return paused();
       if (!result.ok) return unavailable();
-      return Response.json({ ...result, control: control() });
+      return Response.json({ ...result, ...snapshot() });
     } catch {
       return unavailable();
     } finally {

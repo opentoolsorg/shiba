@@ -23,8 +23,17 @@ the display:
 - Frames come back through `SCREEN_INTAKE_PREFIX`-tagged output
   (`screen:<base64 png>`), emitted to the run event stream that the
   frontend's computer panel renders.
-- Human take-over / release works like the browser tool's: while a person
-  holds control, agent input is refused and frames stop reaching the model.
+- Human take-over is an explicit one-actor state machine in
+  `src/screen-takeover.ts`: either the agent owns the screen or one human
+  lease owns it. A takeover records whether the manual step is sign-in,
+  CAPTCHA, payment or another step. Agent actions are refused with a
+  structured 409 while the lease is active; they are not queued for later.
+  Accepted human input renews the roughly sixty-second idle deadline, while
+  view-only screenshot polling does not. Expiry automatically returns the
+  screen to the agent. `Done` is the explicit handoff after the manual step
+  and writes a receipt/progress event; `release` remains the compatibility
+  handoff. The dashboard live view is bounded screenshot polling, not a
+  WebRTC/noVNC stream.
 
 The sandbox image must actually contain `shiba-run-computer` — deployments
 pin an image tag in `wrangler.jsonc` / `wrangler.dogfood.jsonc`, and an image

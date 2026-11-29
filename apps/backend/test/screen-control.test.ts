@@ -117,10 +117,10 @@ const screenPost = (
     body: JSON.stringify({ action }),
   });
 
-const controlPost = (operation: "take" | "release", actorId = "user-alpha") =>
+const controlPost = (operation: "take" | "release" | "done", actorId = "user-alpha", reason?: string) =>
   new Request("https://internal/api/runs/run-1/screen", {
     method: "POST", headers: { [LOCAL_INTAKE_HEADER]: `screen:${actorId}` },
-    body: JSON.stringify({ control: operation }),
+    body: JSON.stringify({ control: operation, ...(reason ? { reason } : {}) }),
   });
 
 beforeEach(() => {
@@ -313,10 +313,13 @@ describe("POST /api/runs/<id>/screen", () => {
     const input = { type: "key", keys: "Return" };
     expect((await sendWorkerRequest(instance, screenPost("run-1", input))).status).toBe(409);
     expect(okExec).not.toHaveBeenCalled();
-    expect(await (await sendWorkerRequest(instance, controlPost("take"))).json()).toEqual({ ok: true, control: "you" });
+    expect(await (await sendWorkerRequest(instance, controlPost("take"))).json()).toMatchObject({ ok: true, control: "you" });
     expect((await sendWorkerRequest(instance, controlPost("take", "user-beta"))).status).toBe(409);
     expect(await (await sendWorkerRequest(instance, screenPost("run-1", { type: "shot" }, "agent-alpha"))).json())
-      .toMatchObject({ ok: false, paused: true });
+      .toMatchObject({ ok: false, paused: true, refused: "human_control" });
+    const refusedInput = await sendWorkerRequest(instance, screenPost("run-1", input, "agent-alpha"));
+    expect(refusedInput.status).toBe(409);
+    expect(await refusedInput.json()).toMatchObject({ ok: false, paused: true, refused: "human_control" });
     expect(okExec).toHaveBeenCalledTimes(1);
     expect((await sendWorkerRequest(instance, screenPost("run-1", input))).status).toBe(200);
     expect((await sendWorkerRequest(instance, controlPost("release"))).status).toBe(200);
@@ -324,6 +327,59 @@ describe("POST /api/runs/<id>/screen", () => {
     expect(instance.state.runs[0]?.receipts?.filter(({ kind }) => kind === "computer").map(({ message }) => message)).toEqual([
       "Control taken by user-alpha.", "Control handed back by user-alpha.",
     ]);
+  });
+
+  it("uses explicit Done handoff with its sign-in reason and structured agent refusal", async () => {
+    const instance = agent();
+    const run = seedRun(instance, "running");
+    instance.state.runs = [{ ...run, queuedBy: "agent-alpha" }];
+    const take = await sendWorkerRequest(instance, controlPost("take", "user-alpha", "sign_in"));
+    expect(take.status).toBe(200);
+    expect(await take.json()).toMatchObject({ ok: true, control: "you", takeoverReason: "sign_in" });
+    const invalid = await sendWorkerRequest(instance, controlPost("done", "user-alpha", "not-a-reason"));
+    expect(invalid.status).toBe(400);
+    const done = await sendWorkerRequest(instance, controlPost("done"));
+    expect(done.status).toBe(200);
+    expect(await done.json()).toMatchObject({ ok: true, control: "agent" });
+    expect(instance.state.runs[0]?.receipts?.filter(({ kind }) => kind === "computer").map(({ message }) => message)).toEqual([
+      "Control taken by user-alpha.", "Done handoff after sign-in by user-alpha.",
+    ]);
+    expect((instance.state.events ?? []).some((event) =>
+      event.kind === "run.progress" && (event.payload as { summary?: string }).summary === "computer_done_handoff_sign_in"
+    )).toBe(true);
+  });
+
+  it("renews idle control on input but not on view-only live frames", async () => {
+    vi.useFakeTimers();
+    try {
+      const start = 1_000_000;
+      vi.setSystemTime(start);
+      okExec.mockImplementation(async (cmd: string): Promise<ExecResult> =>
+        cmd.includes("base64")
+          ? { stdout: PNG_FIXTURE, stderr: "", exitCode: 0 }
+          : { stdout: "", stderr: "", exitCode: 0 });
+      const instance = agent();
+      const run = seedRun(instance, "running");
+      instance.state.runs = [{ ...run, queuedBy: "agent-alpha" }];
+      expect((await sendWorkerRequest(instance, controlPost("take"))).status).toBe(200);
+      vi.setSystemTime(start + 31_000);
+      expect((await sendWorkerRequest(instance, screenPost("run-1", { type: "shot" }))).status).toBe(200);
+      vi.setSystemTime(start + 62_000);
+      expect((await sendWorkerRequest(instance, screenPost("run-1", { type: "key", keys: "Return" }, "agent-alpha"))).status).toBe(200);
+
+      vi.setSystemTime(start + 100_000);
+      expect((await sendWorkerRequest(instance, controlPost("take"))).status).toBe(200);
+      vi.setSystemTime(start + 131_000);
+      expect((await sendWorkerRequest(instance, screenPost("run-1", { type: "key", keys: "Return" }))).status).toBe(200);
+      expect(okExec.mock.calls.filter(([cmd]) => tokenizeCommand(cmd)?.slice(0, 3).join(" ") === "shiba-run-computer control take")).toHaveLength(3);
+      vi.setSystemTime(start + 180_000);
+      const denied = await sendWorkerRequest(instance, screenPost("run-1", { type: "key", keys: "Return" }, "agent-alpha"));
+      expect(denied.status).toBe(409);
+      vi.setSystemTime(start + 192_000);
+      expect((await sendWorkerRequest(instance, screenPost("run-1", { type: "key", keys: "Return" }, "agent-alpha"))).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not return a frame after a run ends during capture", async () => {
