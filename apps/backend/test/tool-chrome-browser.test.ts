@@ -50,5 +50,7 @@ describe("chrome_browser tool policy", () => {
     expect(replay.status).toBe(409);
     expect(await replay.json()).toMatchObject({ error: expect.stringContaining("already used") });
     expect((await command({ kind: "chrome-start", ...base, reconnectNonce: crypto.randomUUID() })).status).toBe(200);
+    expect((await command({ kind: "chrome-stop", ...base })).status).toBe(200);
+    expect((await command({ kind: "chrome-start", ...base, reconnectNonce: nonce })).status).toBe(409);
   });
 });
