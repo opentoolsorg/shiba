@@ -1,4 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 
 export function parseEnvText(text) {
   const env = {};
@@ -7,6 +9,15 @@ export function parseEnvText(text) {
     if (match) env[match[1]] = match[2];
   }
   return env;
+}
+
+export function mintOperationalSecret(name, bytes = 32) {
+  if (name === "MODEL_CREDENTIAL_KEY") return randomBytes(32).toString("hex");
+  return randomBytes(bytes).toString("base64url");
+}
+
+export function parseDeploymentEnvText(text) {
+  return parseEnv(text);
 }
 
 export function patchEnvText(original, values) {

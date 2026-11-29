@@ -26,6 +26,9 @@ export function assertLockFirstEligible({ stage, operation, env }) {
     throw new Error("--lock-first refuses non-self-host production deploys; set SHIBA_SELF_HOST=1 explicitly");
   }
   if (!env.WORKER_HOSTNAME?.trim()) throw new Error("--lock-first requires WORKER_HOSTNAME for the final health check");
+  if (env.WORKER_HOSTNAME.trim() === "app.tryshiba.dev") {
+    throw new Error("--lock-first refuses the canonical upstream production hostname app.tryshiba.dev");
+  }
   const accessEmails = (env.ACCESS_EMAILS ?? "").split(",").map((email) => email.trim()).filter(Boolean);
   if (accessEmails.length === 0) throw new Error("--lock-first requires ACCESS_EMAILS so Access exists before the open Worker deploy");
 }

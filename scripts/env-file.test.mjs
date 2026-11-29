@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { parseEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
+import { mintOperationalSecret, parseDeploymentEnvText, parseEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
 
 test("env patching preserves comments, order, unknown lines and untouched values", () => {
   const original = "# operator notes\nGITHUB_TOKEN=keep-me\nEMPTY=\nexport NOT_SIMPLE=x\nCLOUDFLARE_ACCOUNT_ID=old\n";
@@ -19,6 +19,19 @@ test("env patching preserves comments, order, unknown lines and untouched values
     EMPTY: "",
     CLOUDFLARE_ACCOUNT_ID: "new",
     INTERNAL_SIGNING_KEY: "minted",
+  });
+});
+
+test("generated operational secrets match their consumer formats", () => {
+  assert.match(mintOperationalSecret("MODEL_CREDENTIAL_KEY"), /^[0-9a-f]{64}$/);
+  assert.ok(mintOperationalSecret("BETTER_AUTH_SECRET", 48).length >= 32);
+});
+
+test("deployment env parsing uses dotenv semantics for quotes, comments, and multiline values", () => {
+  assert.deepEqual(parseDeploymentEnvText('A="hello world" # comment\nB=plain # tail\nC="line1\\nline2"\n'), {
+    A: "hello world",
+    B: "plain",
+    C: "line1\nline2",
   });
 });
 

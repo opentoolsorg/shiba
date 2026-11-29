@@ -24,7 +24,9 @@ export default {
     }
     return json({ error: "Shiba deployment bootstrap is locked while access control is created." }, 403);
   },
-  async queue(): Promise<void> {},
+  async queue(): Promise<void> {
+    throw new Error("Shiba deployment bootstrap is locked; queued work is preserved for retry after the open deploy.");
+  },
   async scheduled(): Promise<void> {},
   async email(): Promise<void> {},
 };
