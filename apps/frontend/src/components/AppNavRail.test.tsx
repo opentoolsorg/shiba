@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
@@ -147,6 +149,10 @@ describe("five-area desktop shell", () => {
 });
 
 describe("mobile navigation", () => {
+  it("keeps a scrim strip visible beside the sheet on narrow phones", () => {
+    const css = readFileSync(resolve(import.meta.dirname, "../styles.css"), "utf8");
+    expect(css).toMatch(/\.shiba-navigation-sheet \{[^}]*width:\s*min\(340px,\s*calc\(100vw - 1rem\)\)/);
+  });
   it("makes every current view directly reachable and closes after selection", () => {
     const onNavigate = vi.fn(),
       onClose = vi.fn();

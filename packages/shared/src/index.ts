@@ -53,6 +53,7 @@ export * from "./sandbox-features.js";
 export * from "./den.js";
 export * from "./captain.js";
 export * from "./container-budget.js";
+export * from "./setup-status.js";
 
 export * from "./deliverables.js";
 export * from "./collaboration-contract.js";

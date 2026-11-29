@@ -9,6 +9,8 @@ A thread is the home for a task and its follow-ups. Start one from the dashboard
 
 Use **Work** mode when you want the employee to use task tools. **Chat** mode is for conversation without task tools. In Chat you can switch on **Web** or **Knowledge** lookups for one message, or pick one thing to **Create** (an image, a video, a report, or a web page); see [Images, videos, reports, pages, and Outputs](/docs/media-generation/).
 
+While a Chat response is still streaming you can keep typing: pressing **Enter** queues the follow-up instead of interrupting the answer. Queued messages appear above the composer in order, send one at a time when the response finishes, and can be edited back into the composer or removed before they send. Stopping a response pauses the queue until you send another message. A queued follow-up is an ordinary chat turn — any work inside it still needs your approval.
+
 The work target determines what the task can do:
 
 | Work target | Use it for |

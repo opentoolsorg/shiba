@@ -149,7 +149,7 @@ describe("slack events endpoint (T12)", () => {
     expect(onEvent).toHaveBeenCalledOnce();
   });
 
-  it("fails open and dispatches when the dedupe backend errors", async () => {
+  it("fails closed with a retryable 503 when the dedupe backend errors", async () => {
     const body = JSON.stringify({
       type: "event_callback",
       event_id: "EvFAILOPEN",
@@ -168,10 +168,10 @@ describe("slack events endpoint (T12)", () => {
         },
       },
     );
-    expect(response!.status).toBe(200);
-    expect(ctx.waitUntil).toHaveBeenCalledOnce();
+    expect(response!.status).toBe(503);
+    expect(ctx.waitUntil).not.toHaveBeenCalled();
     await Promise.all(waited);
-    expect(onEvent).toHaveBeenCalledOnce();
+    expect(onEvent).not.toHaveBeenCalled();
   });
 
   it("rejects a tampered body with 401 and schedules nothing", async () => {
