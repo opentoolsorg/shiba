@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -135,6 +136,22 @@ describe("ingestion consumer", () => {
     expect(await database.prepare(`SELECT COUNT(*) AS count FROM knowledge_chunks WHERE source_id=?`).bind(file.id).first()).toMatchObject({ count: 1 });
     expect(await database.prepare(`SELECT COUNT(*) AS count FROM knowledge_fts WHERE source_id=?`).bind(file.id).first()).toMatchObject({ count: 1 });
     expect(await database.prepare(`SELECT ingestion_state FROM files WHERE id=?`).bind(file.id).first()).toMatchObject({ ingestion_state: "done" });
+  });
+
+  it("rebuilds legacy keyword rows onto chunk rowids", () => {
+    const { sqlite } = customAgentD1({ bare: true });
+    sqlite.exec(readFileSync(new URL("../migrations/0050_files_notes.sql", import.meta.url), "utf8"));
+    sqlite.prepare(
+      `INSERT INTO knowledge_chunks(id,workspace_id,scope,source_kind,source_id,ordinal,text,sha256,version,created_at)
+       VALUES('legacy_chunk','ws','personal','file','file_legacy',0,'legacy text','sha',1,1)`,
+    ).run();
+    sqlite.prepare(
+      `INSERT INTO knowledge_fts(rowid,chunk_id,workspace_id,scope,source_kind,source_id,text)
+       VALUES(99,'legacy_chunk','ws','personal','file','file_legacy','legacy text')`,
+    ).run();
+    sqlite.exec(readFileSync(new URL("../migrations/0078_knowledge_fts_rowids.sql", import.meta.url), "utf8"));
+    const chunk = sqlite.prepare(`SELECT rowid FROM knowledge_chunks WHERE id='legacy_chunk'`).get() as { rowid: number };
+    expect(sqlite.prepare(`SELECT rowid FROM knowledge_fts WHERE chunk_id='legacy_chunk'`).get()).toMatchObject({ rowid: chunk.rowid });
   });
 
   it("deletes keyword rows through the FTS rowid index", async () => {
