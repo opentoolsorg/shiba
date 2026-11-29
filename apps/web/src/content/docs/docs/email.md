@@ -28,7 +28,7 @@ After approval, the selected employee runs the task. Progress and results are in
 
 This part is for your installation administrator. Email intake is off until you configure it.
 
-1. Set up inbound mail first: route each address to the Worker with Cloudflare Email Routing and register it as a mailbox, as described under **Agent mailbox** in [Launch](/docs/launch/). Replies go out through the `SEND_EMAIL` binding; without it, requests are still queued but senders get no reply.
+1. Set up inbound mail first: route each address to the Worker with Cloudflare Email Routing and register it as a mailbox, as described under **Agent mailbox** in [Launch](/docs/launch/). Replies go out through the `SEND_EMAIL` binding; without it, requests are still queued but senders get no reply. Registering the mailbox and setting intake variables are only local Shiba configuration: they do not create DNS, routing, or a Cloudflare Email Routing rule, and `/api/setup/status` cannot verify that external routing. A real test message is the proof that inbound delivery is live.
 2. Map each task mailbox to a saved employee in this installation with `EMAIL_TASK_EMPLOYEES`, for example `{"dev@your-company.example": "engineering"}`. Use the employee ID or slug. Other registered mailboxes still only receive ordinary mail.
 3. Set `EMAIL_TASK_SENDERS` to a comma-separated list of exact sender addresses, such as `alice@your-company.example,bob@your-company.example`. Leaving it empty turns task intake off.
 4. Optionally set `EMAIL_TASK_REPOS` to a JSON map from mailbox address to repository, for example `{"dev@your-company.example": "https://github.com/owner/repo"}`.

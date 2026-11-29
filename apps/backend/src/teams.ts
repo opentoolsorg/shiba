@@ -214,7 +214,9 @@ export async function handleTeamsMessages(
         return new Response("", { status: 200 });
       }
     } catch {
-      // Dedupe backend down: ack anyway — a duplicate beats a lost activity.
+      // Dedupe is part of the at-most-once boundary. Return a retryable
+      // failure instead of dispatching a delivery we cannot prove is new.
+      return Response.json({ error: "Teams activity dedupe is unavailable. The Connector will retry." }, { status: 503 });
     }
   }
   seenActivities.add(key);

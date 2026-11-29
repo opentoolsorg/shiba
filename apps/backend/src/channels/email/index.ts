@@ -26,7 +26,8 @@ import {
 
 const EMAIL_AUTHSERV_ID = "mx.cloudflare.net";
 
-const ADDRESS_RE = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
+export const EMAIL_ADDRESS_RE = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
+const ADDRESS_RE = EMAIL_ADDRESS_RE;
 const MESSAGE_ID_RE = /^<[!-;=?-~]{1,250}>$/;
 const CAPABILITIES: ReadonlySet<ChannelCapability> = new Set<ChannelCapability>(["post"]);
 

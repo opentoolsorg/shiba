@@ -326,6 +326,25 @@ describe("Discord journey (fixture, real Worker routes)", () => {
     expect(f.discord.some((call) => call.method === "PATCH" && JSON.stringify(call.body).includes("Rejected by"))).toBe(true);
   });
 
+  it("tells the user when a mention cannot queue because dedupe is unavailable", async () => {
+    const f = await fixture();
+    await f.install();
+    f.discord.length = 0;
+
+    const outcome = await handleDiscordMention(f.env as never, {
+      id: "935000000000000001", channel_id: CHANNEL, guild_id: GUILD,
+      content: `<@${BOT_USER}> add a README ${REPO}`, author: { id: REQUESTER },
+      mentions: [{ id: BOT_USER }],
+    }, BOT_USER, { seen: async () => { throw new Error("dedupe store down"); } });
+    expect(outcome).toMatchObject({ outcome: "failed", reason: "Discord message dedupe is unavailable" });
+    const posts = channelPosts(f.discord);
+    expect(posts).toHaveLength(1);
+    const body = posts[0]!.body as { content: string; components?: unknown };
+    expect(body.content).toContain("couldn't queue that task");
+    expect(body.content).toContain("retry the mention");
+    expect(body.components).toBeUndefined();
+  });
+
   it("queues the Run with Shiba message command from the target message's text", async () => {
     const f = await fixture();
     const host = f.orchestrator(`discord:${CHANNEL}`);

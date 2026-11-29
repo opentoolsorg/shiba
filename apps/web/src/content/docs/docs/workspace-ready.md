@@ -23,7 +23,9 @@ Shown in Settings and in the Slack installations panel when Slack is not install
 2. Add `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` as secrets. `SLACK_APPROVERS` and `SLACK_CHANNEL_REPOS` are covered in [Slack setup](/docs/slack-setup/).
 3. Install the app in your Slack workspace.
 
-Workspace-owner installs through the panel also need the operator-side Slack OAuth settings described in [Slack setup](/docs/slack-setup/).
+The token and signing secret must come from the real installed Slack app. Setup status reports local value presence only, not live Slack access. Workspace-owner installs through the panel also need the operator-side Slack OAuth settings described in [Slack setup](/docs/slack-setup/).
+
+`channels.slack` and `channels.email` in `/api/setup/status` use `localConfiguration` for deployment-local pieces and `missingPieces` for absent settings or registry requirements. `liveConnection` for Slack and `liveDelivery` for email are `unverified`: Slack access needs a real Slack app test, and email delivery additionally needs external Cloudflare Email Routing. Neither field is a live-delivery claim.
 
 ## Tools that need setup
 
