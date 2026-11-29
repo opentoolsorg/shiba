@@ -1,9 +1,23 @@
 import { GROUP_TITLE, PROTOCOL_VERSION, approvalKey, exactHost, parsePageUrl, senderUrlAllowed, validCommand } from "./policy.js";
 
-const bootId = crypto.randomUUID();
 const state = { dashboardOrigin: null, hostApprovals: {}, groupId: null, tabIds: new Set(), stoppedAt: 0, reconnectNonce: null, processing: false };
 const DASHBOARD_ORIGIN = "dashboardOrigin";
 const HOST_APPROVALS = "hostApprovals";
+const panelPorts = new Set();
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "shiba.panel" || port.sender.id !== chrome.runtime.id) return;
+  panelPorts.add(port);
+  port.onMessage.addListener((message) => {
+    if (message?.type === "shiba.panel.reconnect" && typeof message.nonce === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(message.nonce)) {
+      state.reconnectNonce = message.nonce;
+    }
+  });
+  port.onDisconnect.addListener(() => {
+    panelPorts.delete(port);
+    if (!panelPorts.size) state.reconnectNonce = null;
+  });
+});
 
 chrome.runtime.onInstalled.addListener(() => chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined));
 chrome.action?.onClicked.addListener((tab) => chrome.sidePanel?.open({ windowId: tab.windowId }).catch(() => undefined));
@@ -154,7 +168,13 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     if (message.type === "shiba.connect") {
       const reconnectNonce = message.backendStopped === true ? state.reconnectNonce : null;
       if (reconnectNonce) state.reconnectNonce = null;
-      sendResponse({ ok: true, connected: true, bootId, reconnectNonce: reconnectNonce ?? undefined, stoppedAt: state.stoppedAt || undefined });
+      sendResponse({ ok: true, connected: true, reconnectNonce: reconnectNonce ?? undefined, stoppedAt: state.stoppedAt || undefined });
+      return;
+    }
+    if (message.type === "shiba.resumed") {
+      state.stoppedAt = 0;
+      state.reconnectNonce = null;
+      sendResponse({ ok: true });
       return;
     }
     if (message.type === "shiba.command") {
@@ -205,17 +225,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ ok: true });
       return;
     }
-    if (message.type === "shiba.panel.reconnect") {
-      if (typeof message.nonce !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(message.nonce)) {
-        sendResponse({ ok: false, error: "Malformed reconnect nonce." });
-        return;
-      }
-      state.reconnectNonce = message.nonce;
-      sendResponse({ ok: true });
-      return;
-    }
     if (message.type === "shiba.panel.state") {
-      sendResponse({ ok: true, origin: state.dashboardOrigin, hostApprovals: Object.keys(state.hostApprovals), stoppedAt: state.stoppedAt, bootId });
+      sendResponse({ ok: true, origin: state.dashboardOrigin, hostApprovals: Object.keys(state.hostApprovals), stoppedAt: state.stoppedAt });
       return;
     }
     sendResponse({ ok: false, error: "Unknown panel message." });

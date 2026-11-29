@@ -10,7 +10,7 @@ function chromeRuntime(): ChromeRuntime | null {
   return (globalThis as typeof globalThis & { chrome?: { runtime?: ChromeRuntime } }).chrome?.runtime ?? null;
 }
 
-function sendChromeMessage(message: unknown): Promise<{ ok?: boolean; error?: string; commandId?: string; bootId?: string; reconnectNonce?: string; stoppedAt?: number; result?: unknown } | null> {
+function sendChromeMessage(message: unknown): Promise<{ ok?: boolean; error?: string; commandId?: string; reconnectNonce?: string; stoppedAt?: number; result?: unknown } | null> {
   const runtime = chromeRuntime();
   const sendMessage = runtime?.sendMessage;
   if (!runtime || !sendMessage) return Promise.resolve(null);
@@ -18,7 +18,7 @@ function sendChromeMessage(message: unknown): Promise<{ ok?: boolean; error?: st
     try {
       sendMessage(SHIBA_CHROME_EXTENSION_ID, message, (response) => {
         if (runtime.lastError) resolve(null);
-        else resolve(response && typeof response === "object" ? response as { ok?: boolean; error?: string; commandId?: string; bootId?: string; reconnectNonce?: string; stoppedAt?: number; result?: unknown } : null);
+        else resolve(response && typeof response === "object" ? response as { ok?: boolean; error?: string; commandId?: string; reconnectNonce?: string; stoppedAt?: number; result?: unknown } : null);
       });
     } catch { resolve(null); }
   });
@@ -39,11 +39,12 @@ export function ChromeBrowserBridge() {
             if (parsed.data.state === "stopped") await fetch("/api/chrome-browser/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
             const connected = await sendChromeMessage({ version: 1, type: "shiba.connect", backendStopped: parsed.data.state === "stopped" });
             if (connected?.reconnectNonce) {
-              await fetch("/api/chrome-browser/start", {
+              const resumed = await fetch("/api/chrome-browser/start", {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ version: 1, reconnectNonce: connected.reconnectNonce }),
-              }).catch(() => undefined);
+              }).catch(() => null);
+              if (resumed?.ok) await sendChromeMessage({ version: 1, type: "shiba.resumed" });
             } else if (connected?.stoppedAt) await fetch("/api/chrome-browser/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
             for (const command of parsed.data.commands) {
               const completed = await sendChromeMessage({ version: 1, type: "shiba.command", command });

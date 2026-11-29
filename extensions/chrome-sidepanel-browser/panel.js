@@ -3,13 +3,20 @@ const stateText = document.querySelector("#state");
 const approvals = document.querySelector("#approvals");
 const stop = document.querySelector("#stop");
 const connectActive = document.querySelector("#connect-active");
-let observedBootId = null;
+let panelPort = null;
+function connectPanel() {
+  let port;
+  try { port = chrome.runtime.connect({ name: "shiba.panel" }); } catch { return; }
+  panelPort = port;
+  port.onDisconnect.addListener(() => {
+    if (panelPort === port) panelPort = null;
+    setTimeout(connectPanel, 1000);
+  });
+  port.postMessage({ type: "shiba.panel.reconnect", nonce: crypto.randomUUID() });
+}
+connectPanel();
 async function render() {
   const response = await chrome.runtime.sendMessage({ type: "shiba.panel.state" }).catch(() => null);
-  if (response?.bootId && response.bootId !== observedBootId) {
-    observedBootId = response.bootId;
-    await chrome.runtime.sendMessage({ type: "shiba.panel.reconnect", nonce: crypto.randomUUID() }).catch(() => null);
-  }
   connection.textContent = response?.origin ? `Connected bridge: ${response.origin}` : "Not connected. Open Shiba in this Chrome profile and use browser lookup in Chat.";
   stateText.textContent = response?.stoppedAt ? `Stopped at ${new Date(response.stoppedAt).toLocaleTimeString()}.` : "Ready. The agent cannot act without your Shiba Chat request.";
   approvals.textContent = "";

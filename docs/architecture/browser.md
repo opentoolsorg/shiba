@@ -115,11 +115,11 @@ and agent-to-agent surfaces.
 The extension opens only tabs it created and keeps them in the `Shiba agent`
 tab group. Stop is always visible in the side panel, cancels queued work, and
 closes the owned group. A service-worker restart does not by itself resume a
-stopped session; the panel mints a one-time reconnect nonce only while the
-person has the panel open, and the dashboard must relay that nonce before the
-backend clears Stop. Opening a host requires a one-time exact-host approval
-on an extension-owned approval page; approval clicks are ignored for the first
-700ms and can be revoked in the panel. Password, OTP, and payment-card fields
+stopped session; the panel mints a one-time reconnect nonce only over its live
+panel port, closing the panel invalidates it, and the dashboard must relay that
+nonce before the backend clears Stop. Opening a host requires a one-time
+exact-host approval on an extension-owned approval page; approval clicks are
+ignored for the first 700ms and can be revoked in the panel. Password, OTP, and payment-card fields
 are refused both before transport and in the page. Read output is capped and
 explicitly labelled `UNTRUSTED PAGE TEXT` before it reaches the model. Native
 form submission and password-like typing still use Shiba approval. The
