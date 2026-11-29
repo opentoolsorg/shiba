@@ -255,4 +255,55 @@ describe("file archive restore routes", () => {
     }
   });
 
+  it("redispatches processing ingestion interrupted by an archive restore race", async () => {
+    const { database, sqlite } = customAgentD1();
+    try {
+      const sent: unknown[] = [];
+      const env = {
+        AGENT_AUDIT: database,
+        REQUIRE_ACCESS: true,
+        INGEST_QUEUE: { send: vi.fn(async (message: unknown) => { sent.push(message); }) },
+      } as unknown as Env;
+      const workspace = await createTeamWorkspace(env, OWNER, { name: "Knowledge" }, 1);
+      const record = await insertFileRecord(env, {
+        workspaceId: workspace.workspaceId,
+        scope: "personal",
+        name: "processing.md",
+        mime: "text/markdown",
+        size: 12,
+        r2Key: "processing",
+        sha256: "f".repeat(64),
+        createdBy: OWNER,
+      });
+      await database.prepare(`UPDATE files SET ingestion_state='processing' WHERE id=?`).bind(record.id).run();
+      await database
+        .prepare(
+          `INSERT INTO ingestion_jobs (id, source_kind, source_id, workspace_id, sha256, version, state, created_at, updated_at)
+           VALUES ('job_processing','file',?,?,?,?,'processing',0,0)`,
+        )
+        .bind(record.id, record.workspaceId, record.sha256, record.version)
+        .run();
+      const archive = await handleFiles(
+        request(`/api/files/${record.id}`, workspace.workspaceId, OWNER, "DELETE"),
+        env,
+      );
+      expect(archive?.status).toBe(200);
+      const restore = await handleFiles(
+        request(`/api/files/${record.id}/restore`, workspace.workspaceId, OWNER, "POST"),
+        env,
+      );
+      expect(restore?.status).toBe(200);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        kind: "INGEST_QUEUE",
+        body: { jobId: "job_processing", sourceId: record.id, version: record.version },
+      });
+      await expect(
+        database.prepare(`SELECT state FROM ingestion_jobs WHERE id='job_processing'`).first(),
+      ).resolves.toMatchObject({ state: "pending" });
+    } finally {
+      sqlite.close();
+    }
+  });
+
 });
