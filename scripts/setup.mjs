@@ -7,7 +7,7 @@
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { existsSync, readFileSync } from "node:fs";
-import { effectiveDeploymentEnv, mintOperationalSecret, parseDeploymentEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
+import { effectiveDeploymentEnv, isSensitiveEnvName, mintOperationalSecret, parseDeploymentEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
 import { pendingLockFirstWork, readLockFirstState } from "./lock-first-lib.mjs";
 
 const ENV_FILE = ".env";
@@ -39,7 +39,7 @@ for (const [name, bytes] of [
 }
 if (!env.MODEL_CREDENTIAL_KEY?.trim()) env.MODEL_CREDENTIAL_KEY = mintOperationalSecret("MODEL_CREDENTIAL_KEY");
 const ask = async (name, hint, fallback = env[name] ?? "") => {
-  const shown = fallback && /TOKEN|SECRET|KEY|DSN|HEADERS/.test(name) ? "<kept>" : fallback;
+  const shown = fallback && isSensitiveEnvName(name) ? "<kept>" : fallback;
   const answer = (await rl.question(`${name} — ${hint}${shown ? ` [${shown}]` : ""}: `)).trim();
   env[name] = answer || fallback;
 };
