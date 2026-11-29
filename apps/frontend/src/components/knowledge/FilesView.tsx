@@ -1176,7 +1176,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                 })}
               </ul>
             )}
-            {!files.length && !childFolders.length ? <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span></div> : null}
+            {(showArchived ? !files.length : !files.length && !childFolders.length) ? <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span></div> : null}
           </section> : null}
         </div>
       </div>
