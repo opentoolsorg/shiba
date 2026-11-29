@@ -173,6 +173,18 @@ describe("v1 P3a handlers", () => {
       expect((await call("/projects/not-a-repo/automations"))!.status).toBe(400);
     });
 
+    it("accepts weekday schedules in local time", async () => {
+      const { call } = withDo();
+      const response = await call(`/projects/${PROJECT}/automations`, "POST", {
+        name: "Weekday summary", prompt: "Summarize", triggerKind: "schedule",
+        schedule: { mode: "weekdays", hour: 9, minute: 30, timezone: "America/New_York" },
+      });
+      expect(response!.status).toBe(201);
+      expect(await response!.json()).toMatchObject({ automation: {
+        schedule: { mode: "cron", expression: "30 9 * * 1-5", timezone: "America/New_York" },
+      } });
+    });
+
     it("returns a webhook token once and maps event kinds", async () => {
       const { call } = withDo();
       const response = await call(`/projects/${PROJECT}/automations`, "POST", { name: "PRs", prompt: "Review", triggerKind: "webhook",
@@ -221,6 +233,10 @@ describe("v1 P3a handlers", () => {
       const patched = await (await call(item, "PATCH", { enabled: false, prompt: "New prompt", clientOperationId: "op" }))!.json() as { automation: Record<string, unknown> };
       expect(patched.automation).toMatchObject({ enabled: false, prompt: "New prompt", name: "Nightly", nextRunAt: null });
       expect(await (await call(item, "PATCH", { name: "Renamed" }))!.json()).toMatchObject({ automation: { name: "Renamed" } });
+      const rescheduled = await (await call(item, "PATCH", { triggerKind: "schedule", schedule: { mode: "cron", expression: "30 9 * * 1-5", timezone: "America/New_York" } }))!.json() as { automation: Record<string, unknown> };
+      expect(rescheduled.automation).toMatchObject({ schedule: { mode: "cron", expression: "30 9 * * 1-5", timezone: "America/New_York" } });
+      expect((await call(item, "PATCH", { triggerKind: "webhook", eventKind: "github.pull_request.opened" }))!.status).toBe(501);
+      expect((await call(item, "PATCH", { schedule: { mode: "cron", expression: "* * * * *", timezone: "UTC" } }))!.status).toBe(400);
       expect((await call(item, "PATCH", { name: "" }))!.status).toBe(400);
       expect((await call(item, "PATCH", { enabled: "no" }))!.status).toBe(400);
       expect((await call(`/projects/${encodeURIComponent("other/repo")}/automations/${automation.id}`, "DELETE"))!.status).toBe(404);
