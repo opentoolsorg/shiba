@@ -43,6 +43,14 @@ The dashboard decides what the desktop window renders, so deploy this web change
 
 The same rule covers the personal pairing code used for personal-subscription execution: a desktop window shows a browser instruction there too, and never mints, displays, or copies that code. Both surfaces read the same web bundle, so the rollout order above covers them together.
 
+## Outbound Agent Host control-plane slice
+
+The repository also contains the first outbound Agent Host lane for a user-controlled Mac or VPS. It uses the same `shiba-local-daemon.mjs` process with `SHIBA_AGENT_HOST=1`, but replaces the deployment-wide adapter bearer with a per-device Ed25519 key, a single-use pairing code, operator comparison of a three-word phrase, and fifteen-minute renewable credentials. All traffic is outbound HTTPS; the daemon opens no inbound listener.
+
+This slice is currently API/CLI-first rather than a finished dashboard pairing flow. An operator can mint a pairing code through `POST /api/agent-hosts/pairing-codes`, approve the exact host with `POST /api/agent-hosts/<hostId>/approve` after comparing the phrase and choosing absolute folder roots, and revoke it through the existing fleet revoke action or `POST /api/agent-hosts/<hostId>/revoke`. Unlike legacy pairing tokens, Agent Host pairing requires `PAIRING_SECRET` to be at least 32 characters; it does not fall back to `LOCAL_ADAPTER_TOKEN` because that would confuse machine and deployment authority.
+
+The daemon stores the Ed25519 private key locally at `agent-host-ed25519.json` under its run root with mode `0600`. Approved roots are stored on the Worker because they are the approval authority, so operators should treat those host-local paths as private operational data. The current implementation checks that the daemon's run root is inside an approved root, but it does not create an OS-level sandbox around repository or harness code. Do not describe folder grants as filesystem confinement until a separate OS user, container, or equivalent isolation exists.
+
 ## Files on the machine
 
 The daemon keeps its state in `~/.shiba-local/`. Set `SHIBA_LOCAL_RUN_ROOT` to use a different directory.

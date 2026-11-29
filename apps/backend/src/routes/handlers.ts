@@ -19,6 +19,7 @@ import { handleGovernance } from "../governance-routes.js";
 import { handleShare } from "../share-routes.js";
 import { handleAutomations } from "../automations-routes.js";
 import { handleComputers } from "../computers-routes.js";
+import { handleAgentHostAdmin, handleAgentHostDevice } from "../agent-host-routes.js";
 import { handleGitHubWebhook } from "../github-webhook-routes.js";
 import { handleIntegrationsRoutes } from "../integrations-routes.js";
 import { handleLinearWebhook } from "../linear/routes.js";
@@ -106,6 +107,12 @@ export const handlers = {
       if (permit) return permit;
     }
     return null;
+  },
+  async agentHostAdmin(context: RequestContext): Promise<Response | null> {
+    return handleAgentHostAdmin(context.request, context.env);
+  },
+  async agentHostDevice(context: RequestContext): Promise<Response | null> {
+    return handleAgentHostDevice(context.request, context.env);
   },
   async artifactDownload(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
