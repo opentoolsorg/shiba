@@ -6,7 +6,8 @@
  */
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { effectiveDeploymentEnv, parseDeploymentEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
 
 const ENV_FILE = ".env";
 const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -14,18 +15,10 @@ const ok = (s) => console.log(`  ✓ ${s}`);
 const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { stdio: "inherit", ...opts });
 const capture = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8" });
 
-const env = {};
-if (existsSync(ENV_FILE)) {
-  for (const line of readFileSync(ENV_FILE, "utf8").split("\n")) {
-    const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
-    if (m) env[m[1]] = m[2];
-  }
-}
+const env = existsSync(ENV_FILE) ? parseDeploymentEnvText(readFileSync(ENV_FILE, "utf8")) : {};
 const save = () => {
-  if (existsSync(ENV_FILE)) {
-    chmodSync(ENV_FILE, 0o600);
-  }
-  writeFileSync(ENV_FILE, Object.entries(env).filter(([, v]) => v !== "").map(([k, v]) => `${k}=${v}`).join("\n") + "\n", { mode: 0o600 });
+  const original = existsSync(ENV_FILE) ? readFileSync(ENV_FILE, "utf8") : "";
+  writeEnvFileAtomic(ENV_FILE, patchEnvText(original, env));
 };
 const ask = async (name, hint, fallback = env[name] ?? "") => {
   const shown = fallback && /TOKEN|SECRET|KEY|DSN|HEADERS/.test(name) ? "<kept>" : fallback;
@@ -98,9 +91,10 @@ save();
 ok(".env written (mode 600, gitignored) — alchemy.run.ts binds every secret present there");
 console.log("Secret values are never typed into this terminal. Edit .env directly for optional tokens/keys/DSNs, then re-run `pnpm run bootstrap`.");
 rl.close();
+const deploymentEnv = effectiveDeploymentEnv(parseDeploymentEnvText(readFileSync(ENV_FILE, "utf8")), process.env);
 
 // 4. Build + deploy. Alchemy replaces all secrets on each deploy, so .env is the source of truth.
-if (run("node", ["scripts/deploy.mjs", "--stage=prod"]).status !== 0) {
+if (run("node", ["scripts/deploy.mjs", "--stage=prod"], { env: deploymentEnv }).status !== 0) {
   console.log("Deploy failed — fix the error above and re-run `pnpm run bootstrap`.");
   process.exit(1);
 }
