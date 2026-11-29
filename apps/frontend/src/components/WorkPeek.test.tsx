@@ -15,6 +15,10 @@ vi.mock("./RunLivePanel", () => ({
   ),
 }));
 
+vi.mock("./BrowserPanel", () => ({
+  BrowserPanel: ({ sessionId }: { sessionId: string }) => <p>Browser panel, session {sessionId}</p>,
+}));
+
 afterEach(() => {
   cleanup();
   window.history.replaceState(null, "", "/work/");
@@ -278,6 +282,29 @@ describe("Work inspector", () => {
     expect(screen.queryByText(/tests passed/i)).toBeNull();
     expect(screen.queryByText(/merged/i)).toBeNull();
     expect(screen.getByText("Live run run-one, session session-exact")).toBeTruthy();
+    expect(screen.queryByText(/^Browser panel, session/)).toBeNull();
+  });
+
+  it("keeps the thread-scoped live browser beside custom active-thread steps", () => {
+    render(
+      <WorkPeek
+        task={{ id: "thread-ready", kind: "session", title: "Ready thread", repo: "", group: "running", stateLabel: "Running", updatedAt: 1 }}
+        tab="steps"
+        onTabChange={() => {}}
+        onClose={() => {}}
+        sessionId="thread-ready"
+        renderContent={() => <p>Active thread timeline</p>}
+      />,
+    );
+    expect(screen.getByText("Active thread timeline")).toBeTruthy();
+    expect(screen.getByText("Browser panel, session thread-ready")).toBeTruthy();
+  });
+
+  it("does not expose the live browser without an explicit session scope", () => {
+    render(<WorkView runs={[run]} />);
+    openRun();
+    expect(screen.queryByText(/Live run run-one, session/)).toBeNull();
+    expect(screen.queryByText(/^Browser panel, session/)).toBeNull();
   });
 
   it("renders a captured diff and marks expected uncaptured deliverables honestly", () => {

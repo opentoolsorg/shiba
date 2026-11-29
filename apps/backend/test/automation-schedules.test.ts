@@ -8,6 +8,12 @@ describe("automation structured schedules", () => {
     ).toBe("0 9 * * *");
   });
 
+  it("compiles weekday 09:30 to a Monday-Friday cron", () => {
+    expect(
+      structuredScheduleToCron({ mode: "weekdays", hour: 9, minute: 30, timezone: "America/New_York" }),
+    ).toBe("30 9 * * 1-5");
+  });
+
   it("shows the correct next run for daily 09:00 IST", () => {
     const trigger = {
       kind: "schedule" as const,

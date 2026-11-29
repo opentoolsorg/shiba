@@ -111,6 +111,15 @@ function toTrigger(raw: Record<string, unknown>): AutomationTrigger | Response {
       };
       return normalizeScheduleTrigger({ kind: "schedule", cron: "0 9 * * *", structured, timezone: tz });
     }
+    if (schedule.mode === "weekdays") {
+      const structured: StructuredSchedule = {
+        mode: "weekdays",
+        hour: Number(schedule.hour),
+        minute: Number(schedule.minute ?? 0),
+        timezone: tz,
+      };
+      return normalizeScheduleTrigger({ kind: "schedule", cron: "0 9 * * 1-5", structured, timezone: tz });
+    }
     if (schedule.mode === "weekly") {
       const structured: StructuredSchedule = {
         mode: "weekly",
@@ -252,15 +261,31 @@ export async function handleAutomations(ctx: V1Context): Promise<Response | null
       return Response.json({ ok: true, result: { id: automation.id } });
     }
     if (action === "item") {
-      const ignored = new Set(["clientOperationId", "webhookOperationId", "enabled", "prompt", "name"]);
+      const ignored = new Set(["clientOperationId", "webhookOperationId", "enabled", "prompt", "name", "triggerKind", "eventKind", "schedule"]);
       if (Object.keys(body).some((field) => !CREATE_KEYS.has(field) && field !== "webhookOperationId") ||
           (body.webhookOperationId !== undefined && (typeof body.webhookOperationId !== "string" || !body.webhookOperationId || body.webhookOperationId.length > 64)) ||
           (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim() || body.name.length > 120)) ||
           (body.enabled !== undefined && typeof body.enabled !== "boolean") ||
           (body.prompt !== undefined && (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 100_000))) return invalid();
       const unsupported = Object.keys(body).filter((field) => !ignored.has(field));
-      if (unsupported.length) return notImplemented(`Only enabled, prompt, and name can be updated; got ${unsupported.join(", ")}.`);
-      const response = await call("PATCH", path, { enabled: body.enabled, prompt: body.prompt, name: body.name });
+      if (unsupported.length) return notImplemented(`Only enabled, prompt, name, and schedule can be updated; got ${unsupported.join(", ")}.`);
+      let schedule: { cron: string; timezone?: string } | undefined;
+      if (body.triggerKind !== undefined || body.schedule !== undefined || body.eventKind !== undefined) {
+        if (body.triggerKind !== undefined && body.triggerKind !== "schedule") {
+          return notImplemented("Changing an automation trigger kind is not supported.");
+        }
+        if (body.eventKind !== undefined && body.eventKind !== null) {
+          return notImplemented("Changing an automation event kind is not supported.");
+        }
+        if (!automation.triggers.some((trigger) => trigger.kind === "schedule")) {
+          return notImplemented("Schedule updates require an existing schedule trigger.");
+        }
+        const converted = toTrigger({ triggerKind: "schedule", schedule: body.schedule });
+        if (converted instanceof Response) return converted;
+        if (converted.kind !== "schedule") return invalid();
+        schedule = { cron: converted.cron, timezone: converted.timezone };
+      }
+      const response = await call("PATCH", path, { enabled: body.enabled, prompt: body.prompt, name: body.name, ...(schedule ? { schedule } : {}) });
       const updated = await response.json() as { automation?: PublicAutomation; error?: string };
       if (response.status === 404) return notFound();
       if (response.status === 400) return invalid(updated.error);

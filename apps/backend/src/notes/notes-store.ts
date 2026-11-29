@@ -42,6 +42,14 @@ export async function listNotes(env: Env, workspaceId: string, scope: KnowledgeS
   return rows.results.map((row) => noteDto(row as Record<string, unknown>));
 }
 
+export async function listArchivedNotes(env: Env, workspaceId: string, scope: KnowledgeScope, viewer: string): Promise<KnowledgeNote[]> {
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT * FROM notes WHERE workspace_id=? AND scope=? AND archived_at IS NOT NULL
+     AND (scope='workspace' OR created_by=?) ORDER BY archived_at DESC LIMIT 200`,
+  ).bind(workspaceId, scope, viewer).all();
+  return rows.results.map((row) => noteDto(row as Record<string, unknown>));
+}
+
 export async function listProjectNotes(env: Env, workspaceId: string, viewer: string, projectId: string): Promise<KnowledgeNote[]> {
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT * FROM notes WHERE workspace_id=? AND project_id=? AND archived_at IS NULL
@@ -127,4 +135,23 @@ export async function archiveNote(env: Env, noteId: string): Promise<KnowledgeNo
     `UPDATE notes SET archived_at=?, updated_at=? WHERE id=? AND archived_at IS NULL`,
   ).bind(now, now, noteId).run();
   return { ...current, archivedAt: now, updatedAt: now };
+}
+
+export async function restoreNote(env: Env, noteId: string): Promise<KnowledgeNote> {
+  const current = await getNote(env, noteId);
+  if (!current?.archivedAt) throw new NotesStoreError("Archived note not found.", 404);
+  const now = Date.now();
+  const write = await env.AGENT_AUDIT.prepare(
+    `UPDATE notes SET archived_at=NULL, updated_at=?,
+       ingestion_state=CASE WHEN ingestion_state='done' THEN ingestion_state ELSE 'pending' END,
+       ingestion_error=CASE WHEN ingestion_state='done' THEN ingestion_error ELSE NULL END
+     WHERE id=? AND archived_at IS NOT NULL`,
+  ).bind(now, noteId).run();
+  if (write.meta.changes !== 1) throw new NotesStoreError("Archived note not found.", 404);
+  return {
+    ...current,
+    archivedAt: null,
+    updatedAt: now,
+    ingestion: current.ingestion.state === "done" ? current.ingestion : { state: "pending", error: null },
+  };
 }

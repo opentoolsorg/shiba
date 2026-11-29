@@ -99,13 +99,13 @@ describe("SearchSourcesCard", () => {
     expect(within(card).queryByText("Bad")).toBeNull();
   });
 
-  it("lists knowledge passages by source name and scope", () => {
+  it("lists knowledge passages by source name, scope, and reported retrieval channel", () => {
     render(<SearchSourcesCard tool="knowledge_search" output={{ ok: true, query: "launch", hits: [
-      { chunkId: "c1", sourceKind: "file", sourceName: "launch-plan.md", scope: "workspace", text: "Falcon ships in March." },
+      { chunkId: "c1", sourceKind: "file", sourceName: "launch-plan.md", scope: "workspace", text: "Falcon ships in March.", matchedBy: ["vector", "keyword"] },
     ] }} />);
     const card = screen.getByRole("region", { name: "Knowledge sources" });
     expect(within(card).getByText("launch-plan.md")).toBeTruthy();
-    expect(within(card).getByText("File · Workspace")).toBeTruthy();
+    expect(within(card).getByText("File · Workspace · Semantic + keyword")).toBeTruthy();
     expect(within(card).queryByRole("link")).toBeNull();
   });
 

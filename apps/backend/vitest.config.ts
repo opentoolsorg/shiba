@@ -36,6 +36,7 @@ export default defineConfig({
     include: ["test/**/*.test.ts"],
     setupFiles: ["./test/vitest-setup.ts"],
     environment: "node",
+    disableConsoleIntercept: true,
     server: {
       deps: {
         // agents/mcp transitively imports cloudflare:* specifiers, which

@@ -22,8 +22,35 @@ export interface AutomationRecord {
   runCount?: number;
   lastTriggeredAt?: number;
   lastSkip?: { at: number; reason: string };
-  triggers: { kind: string }[];
+  triggers: { kind: string; cron?: string; timezone?: string }[];
   customAgentId?: string;
+  nextRunAt?: number | null;
+  occurrences?: {
+    id: string;
+    scheduledAt: number;
+    status: string;
+    outcome: string;
+    updatedAt: number;
+  }[];
+}
+
+const OCCURRENCE_LABELS: Record<string, string> = {
+  "approval-pending": "Approval pending",
+  "queue-outcome-unknown": "Queue outcome unknown",
+  "not-queued": "Not queued",
+  approved: "Approved",
+  rejected: "Rejected",
+  running: "Running",
+  completed: "Completed",
+  error: "Error",
+  aborted: "Aborted",
+  cancelled: "Cancelled",
+  expired: "Expired",
+  unknown: "Unknown",
+};
+
+function formatAutomationTime(ms: number): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(ms));
 }
 
 export const RECIPES = [
@@ -271,6 +298,9 @@ export function AutomationsView({
   const { agents: customAgents } = useCustomAgentOptions();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
+  const [editCron, setEditCron] = useState("");
+  const [editTimezone, setEditTimezone] = useState("UTC");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<"automations" | "recipes" | "triggers">("automations");
   const [reviewId, setReviewId] = useState<string | null>(null);
@@ -420,6 +450,40 @@ export function AutomationsView({
       else refresh();
     } catch {
       setNotice("Could not update automation: the backend could not be reached.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const startScheduleEdit = (automation: AutomationRecord) => {
+    const schedule = automation.triggers.find((trigger) => trigger.kind === "schedule");
+    setEditingScheduleId(automation.id);
+    setEditCron(schedule?.cron ?? "");
+    setEditTimezone(schedule?.timezone ?? "UTC");
+    setNotice(null);
+  };
+
+  const saveSchedule = async (id: string) => {
+    setBusyId(`schedule-${id}`);
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/automations/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          schedule: { cron: editCron.trim(), timezone: editTimezone.trim() || "UTC" },
+        }),
+      });
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        setNotice(body.error ?? `Could not update schedule (${response.status}).`);
+        return;
+      }
+      setEditingScheduleId(null);
+      setNotice(`Schedule updated for "${id}". Future runs still require approval.`);
+      refresh();
+    } catch {
+      setNotice("Could not update schedule: the backend could not be reached.");
     } finally {
       setBusyId(null);
     }
@@ -645,7 +709,11 @@ export function AutomationsView({
 
                         <div id={`automation-group-${key}`} hidden={collapsed[key]}>
                           <div className="divide-y divide-[#e4e4e7] border-t border-[#e4e4e7] dark:divide-zinc-800 dark:border-zinc-800">
-                            {group.map((a) => (
+                            {group.map((a) => {
+                              const schedules = a.triggers.filter((trigger) => trigger.kind === "schedule");
+                              const schedule = schedules.length === 1 ? schedules[0] : undefined;
+                              const latestOccurrence = a.occurrences?.at(-1);
+                              return (
                               <div
                                 key={a.id}
                                 id={`automation-row-${a.id}`}
@@ -660,8 +728,16 @@ export function AutomationsView({
                                     <p className="text-xs text-[#71717a] dark:text-zinc-400">
                                       {a.repoUrl}
                                       {a.customAgentId ? ` · Bot: ${a.customAgentId}` : ""}
+                                      {schedule?.cron ? ` · ${schedule.cron} (${schedule.timezone ?? "UTC"})` : ""}
                                       {a.lastSkip ? ` · Last skip: ${a.lastSkip.reason}` : ""}
                                     </p>
+                                    {(schedule && typeof a.nextRunAt === "number") || latestOccurrence ? (
+                                      <p className="mt-0.5 text-xs text-[#71717a] dark:text-zinc-400">
+                                        {schedule && typeof a.nextRunAt === "number" ? `Next run: ${formatAutomationTime(a.nextRunAt)}` : ""}
+                                        {schedule && typeof a.nextRunAt === "number" && latestOccurrence ? " · " : ""}
+                                        {latestOccurrence ? `Latest: ${OCCURRENCE_LABELS[latestOccurrence.outcome] ?? latestOccurrence.outcome}` : ""}
+                                      </p>
+                                    ) : null}
                                   </div>
                                 </div>
                                 <span className="text-xs text-[#71717a] dark:text-zinc-400">
@@ -690,8 +766,71 @@ export function AutomationsView({
                                     {busyId === `run-${a.id}` ? "Queuing…" : "Run now"}
                                   </button>
                                 ) : null}
+                                {schedule ? (
+                                  <button
+                                    type="button"
+                                    aria-label={`Edit schedule for ${a.id}`}
+                                    aria-expanded={editingScheduleId === a.id}
+                                    aria-controls={`schedule-editor-${a.id}`}
+                                    disabled={busyId !== null}
+                                    onClick={() => editingScheduleId === a.id ? setEditingScheduleId(null) : startScheduleEdit(a)}
+                                    className="h-8 rounded-lg border border-[#e4e4e7] bg-white px-2.5 text-xs font-medium text-[#0a0a0a] hover:bg-[#f4f4f5] disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                                  >
+                                    Edit schedule
+                                  </button>
+                                ) : null}
+                                {editingScheduleId === a.id ? (
+                                  <form
+                                    id={`schedule-editor-${a.id}`}
+                                    aria-label={`Edit schedule for ${a.id}`}
+                                    className="flex w-full flex-wrap items-end gap-2 rounded-lg border border-[#e4e4e7] bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900"
+                                    onSubmit={(event) => { event.preventDefault(); void saveSchedule(a.id); }}
+                                  >
+                                    <label className="min-w-48 flex-1 text-xs font-medium text-[#0a0a0a] dark:text-zinc-100">
+                                      Schedule (cron)
+                                      <input
+                                        required
+                                        value={editCron}
+                                        onChange={(event) => setEditCron(event.target.value)}
+                                        placeholder="0 9 * * 1-5"
+                                        className="mt-1 h-8 min-h-11 w-full rounded-lg border border-[#e4e4e7] bg-white px-2.5 text-xs text-[#0a0a0a] dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                                      />
+                                    </label>
+                                    <label className="min-w-44 flex-1 text-xs font-medium text-[#0a0a0a] dark:text-zinc-100">
+                                      Time zone (IANA)
+                                      <input
+                                        required
+                                        value={editTimezone}
+                                        onChange={(event) => setEditTimezone(event.target.value)}
+                                        placeholder="America/New_York"
+                                        className="mt-1 h-8 min-h-11 w-full rounded-lg border border-[#e4e4e7] bg-white px-2.5 text-xs text-[#0a0a0a] dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                                      />
+                                    </label>
+                                    <p className="w-full text-xs text-[#71717a] dark:text-zinc-400">
+                                      Changes apply to future scheduled occurrences only. Every run still requires approval.
+                                    </p>
+                                    <div className="flex gap-2">
+                                      <button
+                                        type="submit"
+                                        disabled={busyId !== null}
+                                        className="h-8 rounded-lg bg-[#0a0a0a] px-3 text-xs font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 min-h-11"
+                                      >
+                                        {busyId === `schedule-${a.id}` ? "Saving…" : "Save schedule"}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={busyId !== null}
+                                        onClick={() => setEditingScheduleId(null)}
+                                        className="h-8 rounded-lg border border-[#e4e4e7] bg-white px-3 text-xs font-medium text-[#0a0a0a] disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 min-h-11"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  </form>
+                                ) : null}
                               </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         </div>
                       </div>

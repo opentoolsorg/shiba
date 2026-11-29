@@ -11,7 +11,7 @@ An automation supports up to 20 triggers. A matching trigger can request a run, 
 
 | Kind | Configuration |
 | --- | --- |
-| `schedule` | A five-field cron expression. Firings have a five-minute minimum gap; missed ticks coalesce. |
+| `schedule` | A five-field cron expression plus an optional IANA `timezone` (UTC when omitted). Firings have a five-minute minimum gap; missed ticks coalesce. |
 | `github` | Configured GitHub events delivered through the verified webhook. |
 | `slack` | Configured Slack message or burst conditions. |
 | `webhook` | An authenticated request to `POST /api/automations/{id}/trigger`. |
@@ -32,6 +32,16 @@ Create a record with `POST /api/automations`, using your installation's dashboar
 ```
 
 The per-automation webhook secret is returned only when the automation is created. Send it in the `x-automation-secret` header. Query-string secrets are not accepted.
+
+An automation with exactly one schedule trigger can change that trigger's future cadence with `PATCH /api/automations/{id}`:
+
+```json title="Schedule edit"
+{
+  "schedule": { "cron": "30 9 * * 1-5", "timezone": "America/New_York" }
+}
+```
+
+The update is validated before it is stored. It cannot add, remove, or change trigger kinds, does not execute the automation, and does not approve any queued or future run. The v1 project API accepts the equivalent `triggerKind: "schedule"` and `schedule` update for an existing schedule automation. Its structured schedule form accepts `daily`, `weekdays`, `weekly`, `monthly`, or an explicit `cron` mode, all evaluated in the supplied IANA timezone.
 
 ### Signed inbound webhooks
 

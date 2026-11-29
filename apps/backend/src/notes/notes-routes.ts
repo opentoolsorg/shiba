@@ -6,7 +6,7 @@ import { resolveOrgForApiRequest } from "../org-request-auth.js";
 import { assertKnowledgeRead, assertKnowledgeWrite, KnowledgeAccessError } from "../knowledge/knowledge-access.js";
 import { enqueueIngestion } from "../knowledge/knowledge-ingestion.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
-import { archiveNote, createNote, getNote, listNotes, NotesConflictError, NotesStoreError, updateNoteMarkdown } from "./notes-store.js";
+import { archiveNote, createNote, getNote, listArchivedNotes, listNotes, NotesConflictError, NotesStoreError, restoreNote, updateNoteMarkdown } from "./notes-store.js";
 import { handleNoteChat } from "./note-chat.js";
 import { canMutateProject } from "../knowledge/knowledge-projects-routes.js";
 import { getProject } from "../knowledge/knowledge-projects.js";
@@ -34,6 +34,11 @@ export async function handleNotes(request: Request, env: Env): Promise<Response 
   if (org instanceof Response) return org;
   const workspaceId = org.workspace?.workspaceId ?? org.orgId.replace(/^team:/, "");
   const scope: KnowledgeScope = url.searchParams.get("scope") === "workspace" ? "workspace" : "personal";
+
+  if (url.pathname === "/api/notes/archived") {
+    if (request.method === "GET") return json({ notes: await listArchivedNotes(env, workspaceId, scope, userId) });
+    return json({ error: "Method not allowed." }, 405);
+  }
 
   if (url.pathname === "/api/notes") {
     if (request.method === "GET") return json({ notes: await listNotes(env, workspaceId, scope, userId) });
@@ -65,6 +70,39 @@ export async function handleNotes(request: Request, env: Env): Promise<Response 
       }
     }
     return json({ error: "Method not allowed." }, 405);
+  }
+
+  const restoreMatch = /^\/api\/notes\/([^/]+)\/restore$/.exec(url.pathname);
+  if (restoreMatch) {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+    const blocked = requireSameOriginBrowserMutation(request);
+    if (blocked) return blocked;
+    const noteId = restoreMatch[1];
+    if (!noteId) return json({ error: "Archived note not found." }, 404);
+    const note = await getNote(env, noteId);
+    if (!note?.archivedAt || note.workspaceId !== workspaceId) return json({ error: "Archived note not found." }, 404);
+    try {
+      const resource = {
+        workspaceId: note.workspaceId,
+        scope: note.scope,
+        createdBy: note.createdBy,
+        resourceId: note.id,
+        resourceKind: "note" as const,
+      };
+      await assertKnowledgeRead(env, userId, resource);
+      await assertKnowledgeWrite(env, userId, resource);
+      const restored = await restoreNote(env, noteId);
+      const jobId = restored.ingestion.state === "done" ? undefined : await enqueueIngestion(env, {
+        sourceKind: "note", sourceId: restored.id, workspaceId, scope: restored.scope,
+        sha256: restored.sha256, version: restored.version, r2Key: note.r2Key, mime: "text/markdown",
+      }, { restartExisting: true });
+      await publishNote(env, "note.updated", restored);
+      return json({ note: restored, ...(jobId ? { jobId } : {}) });
+    } catch (error) {
+      if (error instanceof KnowledgeAccessError) return json({ error: error.message }, error.status);
+      if (error instanceof NotesStoreError) return json({ error: error.message }, error.status);
+      throw error;
+    }
   }
 
   const match = /^\/api\/notes\/([^/]+)(\/body|\/chat)?$/.exec(url.pathname);
