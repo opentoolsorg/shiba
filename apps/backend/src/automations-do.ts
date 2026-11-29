@@ -1075,14 +1075,17 @@ export class Automations {
             return Response.json({ error: "Automation schedule changed during update. Reload before editing it." }, { status: 409 });
           }
           const { structured: _structured, ...scheduleBase } = current;
+          const scheduleChanged = current.cron !== validSchedulePatch.cron || (current.timezone ?? "UTC") !== validSchedulePatch.timezone;
           triggers = latest.triggers.map((trigger, index) => index === scheduleIndex
             ? { ...scheduleBase, cron: validSchedulePatch.cron, timezone: validSchedulePatch.timezone }
             : trigger);
-          // Do not let the old schedule's fire marker suppress the first future
-          // occurrence of the edited schedule. The edit time is the watermark:
-          // an occurrence whose minute already passed before this save must not
-          // fire merely because it still falls inside the coalescing window.
-          scheduleFiredAt = { ...(latest.scheduleFiredAt ?? {}), [`t${scheduleIndex}`]: Date.now() };
+          if (scheduleChanged) {
+            // Do not let the old schedule's fire marker suppress the first future
+            // occurrence of the edited schedule. The edit time is the watermark:
+            // an occurrence whose minute already passed before this save must not
+            // fire merely because it still falls inside the coalescing window.
+            scheduleFiredAt = { ...(latest.scheduleFiredAt ?? {}), [`t${scheduleIndex}`]: Date.now() };
+          }
         }
         const updated: Automation = { ...latest, ...config, triggers, ...(scheduleFiredAt ? { scheduleFiredAt } : {}) };
         await transaction.put("state", { items: state.items.map((item) => item.id === id ? updated : item) } satisfies AutomationsState);

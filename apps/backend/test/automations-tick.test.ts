@@ -455,6 +455,28 @@ describe("routine approval gate", () => {
     }
   });
 
+  it("preserves a pending occurrence when an unchanged schedule is saved", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(NOW + 30_000);
+      const item = createAutomation({ id: "schedule-unchanged-save", prompt: "Summarize", repoUrl: REPO,
+        triggers: [{ kind: "schedule", cron: "0 10 * * 3", timezone: "UTC" }],
+      }).automation;
+      const { automation, storage, orchestrator, fetch } = makeDo([item]);
+      const response = await automation.fetch(new Request("https://internal/api/automations/schedule-unchanged-save", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schedule: { cron: "0 10 * * 3", timezone: "UTC" } }),
+      }));
+      expect(response.status).toBe(200);
+      expect((await storage.get<AutomationsState>("state"))?.items[0]?.scheduleFiredAt).toBeUndefined();
+
+      expect(await automation.tick(orchestrator, NOW + 60_000)).toEqual({ fired: 1 });
+      expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("fails closed for invalid or ambiguous schedule edits", async () => {
     const single = createAutomation({ id: "single-schedule", prompt: "Summarize", repoUrl: REPO,
       triggers: [{ kind: "schedule", cron: "0 10 * * 3", timezone: "UTC" }],
