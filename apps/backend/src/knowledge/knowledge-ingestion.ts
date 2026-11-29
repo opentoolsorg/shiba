@@ -90,6 +90,25 @@ async function embedMany(env: Env, texts: string[]): Promise<number[][]> {
   return result.data ?? [];
 }
 
+async function flushVectorCleanup(env: Env, sourceKind: IngestQueueMessage["sourceKind"], sourceId: string): Promise<void> {
+  if (!env.MEMORY_VECTORS) return;
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT chunk_id FROM knowledge_vector_cleanup WHERE source_kind=? AND source_id=? ORDER BY created_at, chunk_id`,
+  )
+    .bind(sourceKind, sourceId)
+    .all<{ chunk_id: string }>();
+  const ids = rows.results.map((row) => row.chunk_id);
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const batch = ids.slice(offset, offset + 100);
+    await env.MEMORY_VECTORS.deleteByIds(batch);
+    await env.AGENT_AUDIT.prepare(
+      `DELETE FROM knowledge_vector_cleanup WHERE chunk_id IN (SELECT value FROM json_each(?))`,
+    )
+      .bind(JSON.stringify(batch))
+      .run();
+  }
+}
+
 export async function runIngestionJob(env: Env, message: IngestQueueMessage): Promise<void> {
   const now = Date.now();
   const sourceTable = message.sourceKind === "file" ? "files" : "notes";
@@ -116,6 +135,7 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
     const restored = await currentSource();
     return restored?.version === message.version ? restored : null;
   };
+  await flushVectorCleanup(env, message.sourceKind, message.sourceId);
   let source = await currentSource();
   if (!source || source.version !== message.version) {
     source = await finishObsoleteJob();
@@ -156,7 +176,19 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
     const staleIds = stale.results.map((row) => row.id);
     // FTS rowids mirror knowledge_chunks rowids, so deletion uses the FTS
     // rowid index rather than scanning the unindexed chunk_id text column.
-    const writes = [
+    const writes = [];
+    if (staleIds.length) {
+      // Persist cleanup intent in the same atomic replacement. If the external
+      // vector delete later fails, a retry can still recover these ids after
+      // their chunk rows have been replaced.
+      writes.push(
+        env.AGENT_AUDIT.prepare(
+          `INSERT OR IGNORE INTO knowledge_vector_cleanup (chunk_id, source_kind, source_id, created_at)
+           SELECT value, ?, ?, ? FROM json_each(?)`,
+        ).bind(message.sourceKind, message.sourceId, now, JSON.stringify(staleIds)),
+      );
+    }
+    writes.push(
       env.AGENT_AUDIT.prepare(
         `DELETE FROM knowledge_fts WHERE rowid IN (
            SELECT rowid FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=?
@@ -165,7 +197,7 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
       env.AGENT_AUDIT.prepare(
         `DELETE FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=? AND ${currentSourceGuard}`,
       ).bind(message.sourceKind, message.sourceId, message.version, message.sourceId, message.version),
-    ];
+    );
     const vectors: Array<{
       id: string;
       values: number[];
@@ -247,21 +279,13 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
          WHERE id=? AND version=? AND archived_at IS NULL`,
       ).bind(now, message.sourceId, message.version),
     );
-    // Delete stale vectors before committing chunk replacement. If this
-    // best-effort external delete fails, the old rows are still present, so a
-    // retry can rediscover and remove the same vector IDs instead of leaving
-    // unrecoverable stale matches behind.
-    if (env.MEMORY_VECTORS) {
-      for (let offset = 0; offset < staleIds.length; offset += 100) {
-        await env.MEMORY_VECTORS.deleteByIds(staleIds.slice(offset, offset + 100));
-      }
-    }
     const committed = await env.AGENT_AUDIT.batch(writes);
     const commitGuard = committed.at(-1);
     if ((commitGuard?.meta.changes ?? 0) !== 1) {
       await finishObsoleteJob();
       return;
     }
+    await flushVectorCleanup(env, message.sourceKind, message.sourceId);
     if (env.MEMORY_VECTORS && vectors.length) await env.MEMORY_VECTORS.upsert(vectors);
     const terminal = await env.AGENT_AUDIT.batch([
       env.AGENT_AUDIT.prepare(

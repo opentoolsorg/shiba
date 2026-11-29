@@ -15,7 +15,7 @@ type Vector = { id: string; metadata: Record<string, string | number> };
 
 async function fixture(kind: "note" | "file") {
   const { database, sqlite } = customAgentD1({ bare: true });
-  for (const migration of ["0050_files_notes.sql", "0051_knowledge_indexes.sql"]) {
+  for (const migration of ["0050_files_notes.sql", "0051_knowledge_indexes.sql", "0078_knowledge_fts_rowids.sql", "0079_knowledge_vector_cleanup.sql"])  {
     sqlite.exec(readFileSync(new URL(`../migrations/${migration}`, import.meta.url), "utf8"));
   }
   const objects = new Map<string, Uint8Array>();
@@ -106,6 +106,24 @@ describe.each(["note", "file"] as const)("current %s knowledge", (kind) => {
     } finally { f.sqlite.close(); }
   });
 
+  it("retries durable vector cleanup after replacement commits", async () => {
+    const f = await fixture(kind);
+    try {
+      await f.database.prepare(
+        `INSERT INTO knowledge_chunks (id, workspace_id, scope, source_kind, source_id, ordinal, text, sha256, version, created_at)
+         VALUES ('stale-cleanup','ws','personal',?,?,0,'old','hash',0,0)`,
+      ).bind(kind, f.message.sourceId).run();
+      f.deleteByIds.mockRejectedValueOnce(new Error("vector delete failed"));
+      await expect(f.ingest()).rejects.toThrow("vector delete failed");
+      expect((await f.chunks()).results.some((chunk) => chunk.id === "stale-cleanup")).toBe(false);
+      expect(await f.database.prepare(`SELECT COUNT(*) AS count FROM knowledge_vector_cleanup`).first()).toMatchObject({ count: 1 });
+
+      await f.ingest();
+      expect(f.deleteByIds).toHaveBeenCalledWith(["stale-cleanup"]);
+      expect(await f.database.prepare(`SELECT COUNT(*) AS count FROM knowledge_vector_cleanup`).first()).toMatchObject({ count: 0 });
+    } finally { f.sqlite.close(); }
+  });
+
   it.each(["archive", "delete"])("excludes sources after %s in both search paths", async (action) => {
     const f = await fixture(kind);
     try {
@@ -133,6 +151,83 @@ describe.each(["note", "file"] as const)("current %s knowledge", (kind) => {
       expect((await f.chunks()).results).toEqual([]);
       expect(f.upsert).not.toHaveBeenCalled();
       expect(await f.database.prepare(`SELECT ingestion_state FROM ${f.table} WHERE id=?`).bind(f.message.sourceId).first()).toMatchObject({ ingestion_state: "pending" });
+    } finally { f.sqlite.close(); }
+  });
+
+  it("continues acknowledged indexing when a restore wins the archive checkpoint race", async () => {
+    const f = await fixture(kind);
+    try {
+      f.ai.mockImplementationOnce(async () => {
+        await f.database.prepare(`UPDATE ${f.table} SET archived_at=1 WHERE id=?`).bind(f.message.sourceId).run();
+        return { data: [[1, 2, 3]] };
+      });
+      const database = f.database as D1Database & { prepare: (sql: string) => D1PreparedStatement };
+      const originalPrepare = database.prepare.bind(database);
+      let restoreBeforeObsoleteWrite = true;
+      database.prepare = (sql: string) => {
+        const statement = originalPrepare(sql);
+        if (!restoreBeforeObsoleteWrite || !sql.includes("NOT EXISTS")) return statement;
+        restoreBeforeObsoleteWrite = false;
+        const wrap = (bound: D1PreparedStatement): D1PreparedStatement => ({
+          ...bound,
+          bind: (...values: unknown[]) => wrap(bound.bind(...values)),
+          run: async () => {
+            await originalPrepare(`UPDATE ${f.table} SET archived_at=NULL WHERE id=?`).bind(f.message.sourceId).run();
+            return bound.run();
+          },
+        }) as D1PreparedStatement;
+        return wrap(statement);
+      };
+      await f.ingest();
+      expect((await f.chunks()).results.map((chunk) => chunk.version)).toEqual([1]);
+      expect(await f.database.prepare(`SELECT ingestion_state FROM ${f.table} WHERE id=?`).bind(f.message.sourceId).first()).toMatchObject({ ingestion_state: "done" });
+    } finally { f.sqlite.close(); }
+  });
+
+  it("never lets an older commit erase newer chunks inserted after its freshness check", async () => {
+    const f = await fixture(kind);
+    try {
+      const database = f.database;
+      const originalBatch = database.batch.bind(database) as (statements: D1PreparedStatement[]) => Promise<unknown[]>;
+      let interceptCommit = true;
+      (database as { batch: unknown }).batch = async (statements: D1PreparedStatement[]) => {
+        if (!interceptCommit) return originalBatch(statements);
+        interceptCommit = false;
+        // The v1 job reaches its commit after passing the freshness check. A v2
+        // edit and ingestion complete before the old commit is allowed through.
+        const v2 = await f.edit();
+        await f.ingest(v2);
+        return originalBatch(statements);
+      };
+      await f.ingest();
+      expect((await f.chunks()).results.map((chunk) => chunk.version)).toEqual([2]);
+      expect(await f.search()).toMatchObject([{ text: `qa note edited\n${marker}` }]);
+    } finally { f.sqlite.close(); }
+  });
+  it("keeps stale rows recoverable when archive blocks the replacement commit", async () => {
+    const f = await fixture(kind);
+    try {
+      await f.database.prepare(
+        `INSERT INTO knowledge_chunks (id, workspace_id, scope, source_kind, source_id, ordinal, text, sha256, version, created_at)
+         VALUES ('stale-recoverable','ws','personal',?,?,0,'old','hash',0,0)`,
+      ).bind(kind, f.message.sourceId).run();
+      const database = f.database;
+      const originalBatch = database.batch.bind(database) as (statements: D1PreparedStatement[]) => Promise<unknown[]>;
+      let interceptCommit = true;
+      (database as { batch: unknown }).batch = async (statements: D1PreparedStatement[]) => {
+        if (!interceptCommit) return originalBatch(statements);
+        interceptCommit = false;
+        await database.prepare(`UPDATE ${f.table} SET archived_at=1 WHERE id=?`).bind(f.message.sourceId).run();
+        return originalBatch(statements);
+      };
+      await f.ingest();
+      expect((await f.chunks()).results.map((chunk) => chunk.id)).toEqual(["stale-recoverable"]);
+      expect(f.deleteByIds).not.toHaveBeenCalled();
+
+      await database.prepare(`UPDATE ${f.table} SET archived_at=NULL WHERE id=?`).bind(f.message.sourceId).run();
+      await f.ingest();
+      expect(f.deleteByIds).toHaveBeenCalledWith(["stale-recoverable"]);
+      expect((await f.chunks()).results.every((chunk) => chunk.id !== "stale-recoverable")).toBe(true);
     } finally { f.sqlite.close(); }
   });
 });
