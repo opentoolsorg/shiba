@@ -106,6 +106,37 @@
       "formatter": {
         "indentStyle": "tab"
       }
+    },
+    {
+      "includes": [
+        "apps/**/*.ts",
+        "apps/**/*.tsx",
+        "packages/**/*.ts",
+        "packages/**/*.tsx",
+        "infra/**/*.mjs",
+        "scripts/**/*.mjs"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["valibot", "valibot/*"],
+                    "message": "Use zod 4 for schemas. valibot is a transitive security pin, not a source dependency."
+                  },
+                  {
+                    "group": ["@effect/platform", "@effect/platform-*", "@effect/platform/*"],
+                    "message": "@effect/platform-* was removed as unused. Do not reintroduce without a real Platform consumer."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

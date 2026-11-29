@@ -130,3 +130,9 @@ them to zod.
 Never introduce valibot into source code. The pnpm override `valibot: ^1.4.2`
 is a security pin for a transitive `alchemy > @prisma/dev` dependency
 (GHSA-5qjj-4xww-7phc), not a source dependency; do not remove it.
+
+Alchemy is the deployment system (`alchemy.run.ts`, bootstrap/deploy scripts);
+schema cleanup does not replace it. valibot cannot be removed from the lockfile
+while alchemy pulls `@prisma/dev`: the pin fixes GHSA-5qjj-4xww-7phc. Alchemy
+2.0.0-beta.87 drops `@prisma/dev` and valibot, but also removes the
+`alchemy/Cloudflare` module and breaks typecheck — do not upgrade for this reason.
