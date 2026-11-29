@@ -2,7 +2,7 @@ import type { JSX } from "react";
 import { BookOpen, Globe2 } from "lucide-react";
 
 type WebRow = { title?: unknown; url?: unknown; snippet?: unknown; query?: unknown };
-type KnowledgeRow = { sourceName?: unknown; sourceKind?: unknown; scope?: unknown; text?: unknown; chunkId?: unknown };
+type KnowledgeRow = { sourceName?: unknown; sourceKind?: unknown; scope?: unknown; text?: unknown; chunkId?: unknown; matchedBy?: unknown };
 type Source = { key: string; title: string; detail: string; snippet: string; href: string | null };
 
 function str(value: unknown): string {
@@ -11,6 +11,16 @@ function str(value: unknown): string {
 
 function host(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+
+function retrievalDetail(row: KnowledgeRow): string {
+  if (!Array.isArray(row.matchedBy)) return "";
+  const vector = row.matchedBy.includes("vector");
+  const keyword = row.matchedBy.includes("keyword");
+  if (vector && keyword) return "Semantic + keyword";
+  if (vector) return "Semantic";
+  if (keyword) return "Keyword";
+  return "";
 }
 
 /** Reads a web_search or knowledge_search tool output into display rows; anything else renders nothing. */
@@ -36,7 +46,7 @@ export function searchSources(tool: string, output: unknown): { sources: Source[
     sources: rows.map((row, index) => ({
       key: str(row.chunkId) || String(index),
       title: str(row.sourceName) || (row.sourceKind === "note" ? "Untitled note" : "Untitled file"),
-      detail: [row.sourceKind === "note" ? "Note" : "File", row.scope === "workspace" ? "Workspace" : row.scope === "personal" ? "Personal" : ""].filter(Boolean).join(" · "),
+      detail: [row.sourceKind === "note" ? "Note" : "File", row.scope === "workspace" ? "Workspace" : row.scope === "personal" ? "Personal" : "", retrievalDetail(row)].filter(Boolean).join(" · "),
       snippet: str(row.text),
       href: null,
     })),

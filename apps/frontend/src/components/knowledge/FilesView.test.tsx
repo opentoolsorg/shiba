@@ -116,7 +116,7 @@ describe("FilesView", () => {
       if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
       if (url.pathname === "/api/files") return Response.json({ files: [] });
       if (url.pathname === "/api/knowledge/search") return Response.json({
-        hits: [{ chunkId: "chunk-1", sourceKind: "file", sourceId: "file-1", sourceName: "notes.md", scope: "personal", ordinal: 0, text: "needle passage", score: 1, rank: 1 }],
+        hits: [{ chunkId: "chunk-1", sourceKind: "file", sourceId: "file-1", sourceName: "notes.md", scope: "personal", ordinal: 0, text: "needle passage", score: 1, rank: 1, matchedBy: ["vector", "keyword"], vectorScore: 0.83 }],
       });
       return Response.json({}, { status: 404 });
     });
@@ -127,6 +127,8 @@ describe("FilesView", () => {
     fireEvent.submit(screen.getByRole("search", { name: "Search knowledge" }));
     await waitFor(() => expect(api.mock.calls.some(([url]) => String(url).includes("/api/knowledge/search"))).toBe(true));
     await screen.findByText("notes.md");
+    expect(screen.getByText("Semantic + keyword")).toBeTruthy();
+    expect(screen.getByTitle(/Raw vector similarity: 0\.830/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close search files" }));
     await waitFor(() => expect(screen.queryByText("notes.md")).toBeNull());
     expect(screen.queryByRole("search", { name: "Search knowledge" })).toBeNull();

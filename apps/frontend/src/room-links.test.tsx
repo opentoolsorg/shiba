@@ -30,6 +30,11 @@ describe("canonical workspace room links", () => {
     expect(readRoomLink(search)).toBe("invalid");
   });
   it("ignores unrelated view parameters", () => expect(readRoomLink("?view=work")).toBeNull());
+  it("leaves a project deep link's workspace selector to the project route", () => {
+    expect(readRoomLink(`?workspace=${workspaceId}&project=p1`)).toBeNull();
+    // A room selector still claims the link, even when a project param rides along.
+    expect(readRoomLink(`?workspace=${workspaceId}&room=${roomId}&project=p1`)).toEqual(link);
+  });
   it("blocks a loaded room when browser navigation selects malformed room selectors", () => {
     openLink();
     const value = { ...directory(), selectedWorkspaceId: workspaceId };
@@ -101,6 +106,66 @@ describe("canonical workspace room links", () => {
     expect(window.location.search).toBe("");
     expect(result.current.roomId).toBeUndefined();
   });
+  it("clears a project selector when explicit navigation clears its workspace", () => {
+    window.history.replaceState(null, "", `/projects/?workspace=${workspaceId}&project=team-project`);
+    const value = { ...directory(), selectedWorkspaceId: workspaceId };
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+
+    act(() => result.current.clear());
+
+    expect(window.location.search).toBe("");
+  });
+  it("clears an inaccessible room link when the personal selection is unchanged", () => {
+    openLink();
+    const value = { ...directory(), workspaces: [] };
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+    expect(result.current.ready).toBe(false);
+
+    act(() => result.current.clearForWorkspaceSelection(""));
+
+    expect(window.location.search).toBe("");
+    expect(result.current.ready).toBe(true);
+  });
+  it("keeps a valid room link when the active team selection is unchanged", () => {
+    openLink();
+    const value = { ...directory(), selectedWorkspaceId: workspaceId };
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+    expect(result.current.ready).toBe(true);
+    const search = window.location.search;
+
+    act(() => result.current.clearForWorkspaceSelection(workspaceId));
+
+    expect(window.location.search).toBe(search);
+    expect(result.current.roomId).toBe(roomId);
+  });
+  it("clears a bare personal project selector when navigation changes workspace", () => {
+    window.history.replaceState(null, "", "/projects/?project=personal-project");
+    const value = directory();
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+
+    act(() => result.current.clearForWorkspaceSelection(workspaceId));
+
+    expect(window.location.search).toBe("");
+  });
+  it("keeps a bare personal project selector when the personal selection is unchanged", () => {
+    window.history.replaceState(null, "", "/projects/?project=personal-project");
+    const value = directory();
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+
+    act(() => result.current.clearForWorkspaceSelection(""));
+
+    expect(window.location.search).toBe("?project=personal-project");
+  });
+  it("keeps a team project selector when that team selection is unchanged", () => {
+    window.history.replaceState(null, "", `/projects/?workspace=${workspaceId}&project=team-project`);
+    const value = { ...directory(), selectedWorkspaceId: workspaceId };
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+
+    act(() => result.current.clearForWorkspaceSelection(workspaceId));
+
+    expect(window.location.search).toBe(`?workspace=${workspaceId}&project=team-project`);
+  });
+
   it("does not resurrect an old linked room after explicitly switching workspace and a popstate", () => {
     openLink(); const value = { ...directory(), selectedWorkspaceId: workspaceId };
     const { result, rerender } = renderHook(({ value }) => useRoomLinkRoute(actor, value), { initialProps: { value } });

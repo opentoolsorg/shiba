@@ -18,8 +18,9 @@ import { hybridKnowledgeSearch } from "./knowledge-search.js";
 export const KNOWLEDGE_SEARCH_SCOPE = "knowledge:read" as const;
 
 export const KNOWLEDGE_SEARCH_DESCRIPTION =
-  "Search the user's uploaded files and notes (hybrid semantic + keyword). Returns ranked passages with the " +
-  "source name and id; cite the source name when you use a passage. Personal sources are visible only to their owner.";
+  "Search the user's uploaded files and notes with keyword retrieval plus semantic vector ranking when configured. " +
+  "Each hit reports the retrieval channels that produced it. Returns ranked passages with the source name and id; " +
+  "cite the source name when you use a passage. Personal sources are visible only to their owner.";
 
 const KNOWLEDGE_READ_MAX_BYTES = 256 * 1024;
 const KNOWLEDGE_READ_DESCRIPTION =

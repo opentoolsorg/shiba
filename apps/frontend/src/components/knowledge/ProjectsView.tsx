@@ -4,7 +4,7 @@ import type {
   KnowledgeProject,
   KnowledgeProjectDetail,
 } from "@shiba/shared";
-import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
@@ -20,6 +20,30 @@ async function readJson<T>(response: Response, fallback: string): Promise<T> {
   return body;
 }
 
+function readProjectQuery(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("project");
+}
+
+function writeProjectQuery(
+  projectId: string | null,
+  mode: "push" | "replace" = "push",
+  workspaceId?: string | null,
+) {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (projectId) url.searchParams.set("project", projectId);
+  else url.searchParams.delete("project");
+  // The workspace selector is half of the link: without it a copy opens in
+  // whichever workspace the reader last used, where the project does not exist.
+  if (projectId && workspaceId) url.searchParams.set("workspace", workspaceId);
+  else url.searchParams.delete("workspace");
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (next === current) return;
+  window.history[mode === "push" ? "pushState" : "replaceState"](null, "", next);
+}
+
 export function ProjectsView({
   onNavigate,
   workspaceId,
@@ -32,7 +56,7 @@ export function ProjectsView({
   actorId?: string;
 } = {}): JSX.Element {
   const [projects, setProjects] = useState<KnowledgeProject[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => readProjectQuery());
   const [detail, setDetail] = useState<KnowledgeProjectDetail | null>(null);
   const [availableFiles, setAvailableFiles] = useState<KnowledgeFile[]>([]);
   const [availableNotes, setAvailableNotes] = useState<KnowledgeNote[]>([]);
@@ -48,6 +72,10 @@ export function ProjectsView({
     [workspaceId],
   );
 
+  // Mirrored synchronously so deep-link validation never races the renderer.
+  const projectsRef = useRef<KnowledgeProject[]>([]);
+  const firstLoadRef = useRef<Promise<unknown> | null>(null);
+
   const load = useCallback(async () => {
     const response = await fetch("/api/projects", {
       credentials: "same-origin",
@@ -59,10 +87,20 @@ export function ProjectsView({
       "Projects unavailable.",
     );
     if (!Array.isArray(body.projects)) throw new Error("Projects unavailable.");
-    const firstProjectId = body.projects[0]?.id ?? null;
-    setProjects(body.projects);
+    const loadedProjects = body.projects;
+    const firstProjectId = loadedProjects[0]?.id ?? null;
+    const requestedProjectId = readProjectQuery();
+    projectsRef.current = loadedProjects;
+    setProjects(loadedProjects);
     setLoaded(true);
-    setSelectedId((current) => current ?? firstProjectId);
+    setSelectedId((current) => {
+      // A requested project keeps the benefit of the doubt here: the list is
+      // capped at one page, so the detail load — not list membership — decides
+      // whether the deep link can be opened.
+      if (requestedProjectId) return requestedProjectId;
+      if (current && loadedProjects.some((item) => item.id === current)) return current;
+      return firstProjectId;
+    });
   }, [workspaceHeaders]);
 
   const loadDetail = useCallback(
@@ -75,6 +113,13 @@ export function ProjectsView({
       const body = await readJson<KnowledgeProjectDetail>(response, "Project unavailable.");
       setDetail(body);
       setRename(body.project.name);
+      setError(null);
+      // A deep-linked project can sit beyond the first list page; once its detail
+      // loads it is known to exist here, so the sidebar reflects the selection.
+      if (!projectsRef.current.some((item) => item.id === body.project.id)) {
+        projectsRef.current = [body.project, ...projectsRef.current];
+        setProjects(projectsRef.current);
+      }
     },
     [workspaceHeaders],
   );
@@ -107,21 +152,63 @@ export function ProjectsView({
   }, [workspaceHeaders]);
 
   useEffect(() => {
-    void load().catch((err: unknown) =>
+    const request = load().catch((err: unknown) =>
       setError(err instanceof Error ? err.message : "Projects failed to load."),
     );
+    firstLoadRef.current ??= request;
   }, [load]);
   useEffect(() => {
-    if (selectedId)
-      void loadDetail(selectedId).catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : "Project failed to load."),
+    if (!selectedId) return;
+    let active = true;
+    void (async () => {
+      const failure = await loadDetail(selectedId).then(
+        () => null,
+        (err: unknown) => err,
       );
-  }, [selectedId, loadDetail]);
+      if (!failure) return;
+      // List membership decides whether this is a load error or a dead deep
+      // link, and the list is capped at one page — so the first list load must
+      // settle before the miss is believed.
+      if (firstLoadRef.current) await firstLoadRef.current.catch(() => undefined);
+      if (!active) return;
+      if (projectsRef.current.some((item) => item.id === selectedId)) {
+        setError(failure instanceof Error ? failure.message : "Project failed to load.");
+        return;
+      }
+      // A link that names another workspace is routed by the app: keep its
+      // selectors intact and show what is available here meanwhile.
+      const urlWorkspace = new URLSearchParams(window.location.search).get("workspace");
+      const foreign = Boolean(urlWorkspace && urlWorkspace !== (workspaceId ?? ""));
+      if (!foreign) writeProjectQuery(null, "replace");
+      setDetail(null);
+      setSelectedId((current) =>
+        current === selectedId ? (projectsRef.current[0]?.id ?? null) : current,
+      );
+    })();
+    return () => {
+      active = false;
+    };
+  }, [selectedId, loadDetail, workspaceId]);
   useEffect(() => {
     void loadLibrary().catch(() => {
       /* The picker remains unavailable; project contents still load. */
     });
   }, [loadLibrary]);
+  useEffect(() => {
+    function syncSelectionFromLocation() {
+      // As with the initial load, a requested project is validated by its detail
+      // load; it may simply sit beyond the first list page.
+      const requestedProjectId = readProjectQuery();
+      setSelectedId(requestedProjectId ?? (projects[0]?.id ?? null));
+    }
+    window.addEventListener("popstate", syncSelectionFromLocation);
+    return () => window.removeEventListener("popstate", syncSelectionFromLocation);
+  }, [projects]);
+
+  function selectProject(projectId: string) {
+    setSelectedId(projectId);
+    writeProjectQuery(projectId, "push", workspaceId);
+  }
 
   const unassignedFiles = useMemo(
     () => availableFiles.filter((file) => file.projectId !== selectedId),
@@ -163,7 +250,7 @@ export function ProjectsView({
     try {
       const body = await readJson<{ project?: KnowledgeProject }>(response, "Create failed.");
       setName("");
-      if (body.project) setSelectedId(body.project.id);
+      if (body.project) selectProject(body.project.id);
       await load();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Create failed.");
@@ -187,7 +274,8 @@ export function ProjectsView({
 
   const project = detail?.project ?? null;
   const normalizedActorId = actorId?.trim().toLowerCase();
-  const canMutateProject = !workspaceId ||
+  const canMutateProject =
+    !workspaceId ||
     workspaceRole === "owner" ||
     workspaceRole === "admin" ||
     Boolean(project?.createdBy && project.createdBy.trim().toLowerCase() === normalizedActorId);
@@ -195,11 +283,11 @@ export function ProjectsView({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex min-h-16 shrink-0 flex-col justify-center border-b border-[var(--border-1)] px-6 py-3">
-          <h1 className="text-sm leading-5 font-medium">Projects</h1>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
-            Group files and notes into focused workspaces. Deleting a project keeps every file and
-            note.
-          </p>
+        <h1 className="text-sm leading-5 font-medium">Projects</h1>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
+          Group files and notes into focused workspaces. Deleting a project keeps every file and
+          note.
+        </p>
       </header>
       <div className="mx-auto w-full max-w-5xl flex-1 overflow-y-auto px-6 py-6">
         <div className="mb-4 flex max-w-xl gap-2">
@@ -235,7 +323,8 @@ export function ProjectsView({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSelectedId(item.id)}
+                  onClick={() => selectProject(item.id)}
+                  aria-current={item.id === selectedId ? "page" : undefined}
                   className={`flex min-h-12 w-full items-center justify-between rounded-[8px] border px-4 text-left text-sm transition-colors ${item.id === selectedId ? "border-[var(--border-2)] bg-[var(--panel)] font-medium" : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--card-hover)]"}`}
                 >
                   <span className="truncate">{item.name}</span>
@@ -261,7 +350,12 @@ export function ProjectsView({
                     <button
                       type="button"
                       className={buttonClass}
-                      disabled={!canMutateProject || busy || !rename.trim() || rename.trim() === project.name}
+                      disabled={
+                        !canMutateProject ||
+                        busy ||
+                        !rename.trim() ||
+                        rename.trim() === project.name
+                      }
                       onClick={() =>
                         void mutate(
                           {
@@ -295,6 +389,7 @@ export function ProjectsView({
                                 },
                               );
                               await readJson(response, "Could not delete project.");
+                              writeProjectQuery(null, "replace");
                               setSelectedId(null);
                               setDetail(null);
                               await Promise.all([load(), loadLibrary()]);
@@ -317,7 +412,10 @@ export function ProjectsView({
                     </p>
                   ) : null}
                   <div className="grid gap-4 2xl:grid-cols-2">
-                    <section aria-label="Project files" className="rounded-[8px] border border-[var(--border-1)] p-4">
+                    <section
+                      aria-label="Project files"
+                      className="rounded-[8px] border border-[var(--border-1)] p-4"
+                    >
                       <h2 className="mb-2 font-medium">
                         Files{" "}
                         <span className="text-xs text-[var(--muted-foreground-2)]">
@@ -372,7 +470,10 @@ export function ProjectsView({
                         ) : null}
                       </ul>
                     </section>
-                    <section aria-label="Project notes" className="rounded-[8px] border border-[var(--border-1)] p-4">
+                    <section
+                      aria-label="Project notes"
+                      className="rounded-[8px] border border-[var(--border-1)] p-4"
+                    >
                       <h2 className="mb-2 font-medium">
                         Notes{" "}
                         <span className="text-xs text-[var(--muted-foreground-2)]">
@@ -430,7 +531,9 @@ export function ProjectsView({
                   </div>
                 </>
               ) : (
-                <p className="text-sm text-[var(--muted-foreground-2)]">Choose a project.</p>
+                <p className="text-sm text-[var(--muted-foreground-2)]">
+                  {selectedId ? "Loading project…" : "Choose a project."}
+                </p>
               )}
             </section>
           </div>

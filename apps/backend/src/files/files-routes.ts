@@ -212,6 +212,8 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
         headers: {
           "Content-Type": file.mime,
           "Content-Disposition": `inline; filename="${file.name.replace(/"/g, "")}"`,
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
           "Cache-Control": "private, no-store",
         },
       });
