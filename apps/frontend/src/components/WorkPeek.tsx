@@ -4,6 +4,7 @@ import type { RetainedRun, StoredApproval } from "../types";
 import { extractCompletedDiff, type PendingApproval, statusLabel } from "../ui-helpers";
 import type { WorkPeekTab } from "../work-search";
 import { ApprovalCard } from "./ApprovalCard";
+import { BrowserPanel } from "./BrowserPanel";
 import { DiffViewer } from "./DiffViewer";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunLivePanel } from "./RunLivePanel";
@@ -91,7 +92,10 @@ export function WorkPeek(props: WorkPeekProps) {
   const frozenRunId = storedApproval?.kind === "pr_publish" && typeof storedApproval.payload === "object" && storedApproval.payload !== null ? (storedApproval.payload as { runId?: unknown }).runId : undefined;
   const publicationRunId = typeof frozenRunId === "string" && frozenRunId ? frozenRunId : undefined;
   const frozen = storedApproval?.payload ?? pendingApproval?.input;
-  const content =
+  const threadBrowser = task.kind === "session" && props.sessionId !== undefined ? (
+    <BrowserPanel sessionId={props.sessionId} />
+  ) : null;
+  const baseContent =
     custom ??
     (tab === "approval" ? (
       storedApproval && props.decisionResults?.[task.id] === "queued" ? (
@@ -243,8 +247,10 @@ export function WorkPeek(props: WorkPeekProps) {
             showDiff={false}
           />
         ) : null}
+        {threadBrowser}
       </div>
     ));
+  const content = custom && threadBrowser ? <>{custom}{threadBrowser}</> : baseContent;
 
   return (
     <WorkDetailModal label={`Work inspector: ${task.title}`} onClose={onClose}>
