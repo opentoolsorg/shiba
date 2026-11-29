@@ -1,0 +1,289 @@
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const childAgent = {
+  id: "emp-child",
+  orgId: "self-hosted",
+  slug: "research-specialist",
+  version: 3,
+  createdAt: 1,
+  updatedAt: 2,
+  config: {
+    name: "Research specialist",
+    title: "Researcher",
+    department: "operations",
+    instructions: "Compare options and cite evidence.",
+    expectedDeliverables: ["source table"],
+    model: "child-primary-model",
+  },
+};
+
+vi.mock("../src/custom-agents-store.js", () => ({
+  listCustomAgents: vi.fn(async () => [childAgent]),
+  getCustomAgentById: vi.fn(async (_env: unknown, _orgId: string, employeeId: string) => employeeId === "emp-child" ? childAgent : null),
+}));
+
+const resolveContext = vi.hoisted(() => vi.fn(async () => ({
+  employeeId: "emp-parent",
+  employeeVersion: 1,
+  actorId: "owner@example.test",
+  role: "owner",
+  principal: { kind: "agent", principal: "owner@example.test", orgId: "self-hosted", scopes: [], created: 0, revoked: false },
+  allowed: ["mcp:shiba:one", "mcp:shiba:two"],
+  resources: { "mcp:shiba:one": ["resource"], "mcp:shiba:two": ["resource"] },
+})));
+
+vi.mock("../src/employee-run-tools.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/employee-run-tools.js")>(),
+  createEmployeeRunTools: vi.fn(() => ({})),
+  resolveEmployeeRunToolContext: resolveContext,
+}));
+
+vi.mock("workers-ai-provider", () => ({
+  createWorkersAI: () => (modelId: string) => ({ modelId }),
+}));
+
+vi.mock("ai", async (importOriginal) => ({
+  ...await importOriginal<typeof import("ai")>(),
+  generateText: vi.fn(async () => ({ text: "model answer" })),
+}));
+
+vi.mock("agents", () => ({
+  Agent: class {
+    initialState = { startedAt: 0 };
+    private currentState: { startedAt: number } | undefined;
+    constructor(protected ctx: DurableObjectState, protected env: unknown) {}
+    get state(): { startedAt: number } { return this.currentState ?? this.initialState; }
+    setState(state: { startedAt: number }): void { this.currentState = state; }
+    get sessionAffinity(): string { return "test-employee-runtime"; }
+    async listSchedules(): Promise<[]> { return []; }
+  },
+}));
+
+import { generateText } from "ai";
+import { EmployeeRuntime } from "../src/employee-runtime-do.js";
+import type { Env } from "../src/env.js";
+import { clampEmployeeRunToolContext } from "../src/employee-delegation.js";
+
+function ctxFor(db: DatabaseSync): DurableObjectState {
+  return {
+    storage: {
+      sql: {
+        exec(sql: string, ...params: SQLInputValue[]) {
+          const statement = db.prepare(sql);
+          let rows: unknown[] = [];
+          if (statement.columns().length) rows = statement.all(...params);
+          else statement.run(...params);
+          return { toArray: () => rows };
+        },
+      },
+    },
+    blockConcurrencyWhile(callback: () => Promise<void>) { void callback(); },
+  } as unknown as DurableObjectState;
+}
+
+function fixture() {
+  const instances = new Map<string, EmployeeRuntime>();
+  const databases = new Map<string, DatabaseSync>();
+  const namespace = {
+    idFromName: (name: string) => name,
+    get: (name: string) => ({
+      fetch: (input: Request | string, init?: RequestInit) => {
+        const request = typeof input === "string" ? new Request(input, init) : input;
+        const runtime = instances.get(name);
+        if (!runtime) return Promise.resolve(Response.json({ error: "missing test runtime" }, { status: 503 }));
+        return runtime.onRequest(request);
+      },
+    }),
+  };
+  const env = {
+    AI: {},
+    AGENT_AUDIT: {},
+    ORCHESTRATOR_MODEL: "parent-primary-model",
+    REVIEW_MODEL: "backup-model",
+    EmployeeRuntime: namespace,
+  } as unknown as Env;
+  const make = (employeeId: string) => {
+    const db = new DatabaseSync(":memory:");
+    const runtime = new EmployeeRuntime(ctxFor(db), env);
+    void runtime.onStart();
+    instances.set(`employee-runtime:self-hosted:${employeeId}`, runtime);
+    databases.set(employeeId, db);
+    return runtime;
+  };
+  const parent = make("emp-parent");
+  make("emp-child");
+  return { env, parent, instances, databases };
+}
+
+const parentProfile = {
+  orgId: "self-hosted",
+  employeeId: "emp-parent",
+  employeeVersion: 1,
+  name: "Workspace chief",
+  instructions: "Coordinate specialists.",
+  model: "parent-primary-model",
+};
+
+function chatBody(extra: Record<string, unknown> = {}) {
+  return {
+    profile: parentProfile,
+    conversationId: "default",
+    message: "coordinate this work",
+    mode: "chat",
+    toolActorId: "owner@example.test",
+    ...extra,
+  };
+}
+
+async function turnAndTools(runtime: EmployeeRuntime, extra: Record<string, unknown> = {}) {
+  const response = await runtime.onRequest(new Request("https://do/internal/employee-runtime/chat", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(chatBody(extra)),
+  }));
+  expect(response.status).toBe(200);
+  const call = vi.mocked(generateText).mock.calls.at(-1)?.[0] as { tools?: Record<string, { execute: (input: never, options: never) => Promise<unknown> }> } | undefined;
+  if (!call?.tools?.list_agents || !call.tools.delegate_agent) throw new Error("delegation tools were not exposed");
+  return call.tools;
+}
+
+function requiredTool(tools: Record<string, { execute: (input: never, options: never) => Promise<unknown> } | undefined>, name: string) {
+  const value = tools[name];
+  if (!value) throw new Error(`${name} tool missing`);
+  return value;
+}
+
+function requiredDb(databases: Map<string, DatabaseSync>, employeeId: string): DatabaseSync {
+  const db = databases.get(employeeId);
+  if (!db) throw new Error(`${employeeId} database missing`);
+  return db;
+}
+
+const options = { toolCallId: "test-call", messages: [], abortSignal: new AbortController().signal } as never;
+
+describe("EmployeeRuntime agent delegation", () => {
+  beforeEach(() => {
+    vi.mocked(generateText).mockReset();
+    vi.mocked(generateText).mockResolvedValue({ text: "model answer" } as never);
+    resolveContext.mockClear();
+  });
+
+  it("list_agents returns visible employees with live server-derived runtime status", async () => {
+    const { parent, databases } = fixture();
+    requiredDb(databases, "emp-child").prepare(`INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,created_at,updated_at)
+      VALUES('run_child_live','default','chat','running','inference','{}',1,2)`).run();
+    const tools = await turnAndTools(parent);
+    const listed = await requiredTool(tools, "list_agents").execute({} as never, options) as { agents: Array<Record<string, unknown>> };
+    expect(listed.agents).toHaveLength(1);
+    expect(listed.agents[0]).toMatchObject({
+      id: "emp-child",
+      name: "Research specialist",
+      profileVersion: 3,
+      delegationEligible: true,
+      liveStatus: { state: "attention", running: 0 },
+    });
+    expect(listed.agents[0]).not.toHaveProperty("instructions");
+  });
+
+  it("delegates by description with server-derived lineage, isolated child conversation, and narrowed permissions", async () => {
+    const { parent, databases } = fixture();
+    const tools = await turnAndTools(parent);
+    const result = await requiredTool(tools, "delegate_agent").execute({
+      description: "research specialist for vendor evidence",
+      task: "Compare two vendors against the stated constraints.",
+      context: "Use only the supplied constraints.",
+      permissions: ["mcp:shiba:one"],
+    } as never, options) as Record<string, never>;
+    expect(result).toMatchObject({
+      ok: true,
+      status: "completed",
+      child: { id: "emp-child", profileVersion: 3 },
+      permissionCeiling: ["mcp:shiba:one"],
+      lineage: {
+        rootDelegationId: result.delegationId,
+        parentDelegationId: null,
+        hop: 1,
+        employeePath: ["emp-parent", "emp-child"],
+        permissionCeiling: ["mcp:shiba:one"],
+      },
+    });
+    const parentRow = requiredDb(databases, "emp-parent").prepare("SELECT * FROM employee_runtime_delegations WHERE id=?").get(String(result.delegationId)) as Record<string, unknown>;
+    expect(parentRow).toMatchObject({ status: "completed", child_employee_id: "emp-child" });
+    expect(JSON.parse(String(parentRow.lineage_json))).toMatchObject({ hop: 1, employeePath: ["emp-parent", "emp-child"] });
+    const childMessages = requiredDb(databases, "emp-child").prepare("SELECT role,content,conversation_id FROM employee_runtime_messages ORDER BY rowid").all() as Array<{ role: string; content: string; conversation_id: string }>;
+    expect(childMessages.map((message) => message.role)).toEqual(["user", "assistant"]);
+    expect(childMessages[0]?.content).toContain("Compare two vendors");
+    expect(childMessages[0]?.content).toContain("Use only the supplied constraints");
+    expect(childMessages[0]?.content).not.toContain("coordinate this work");
+    expect(childMessages[0]?.conversation_id).toMatch(/^delegation:[a-f0-9]{40}$/);
+    expect(childMessages[0]?.conversation_id).not.toContain("owner@example.test");
+  });
+
+  it("refuses permission widening with the required blocked lines and does not invoke the child", async () => {
+    const { parent, databases } = fixture();
+    const tools = await turnAndTools(parent);
+    const result = await requiredTool(tools, "delegate_agent").execute({
+      description: "research specialist",
+      task: "Read this mailbox.",
+      permissions: ["mcp:shiba:missing"],
+    } as never, options) as { status: string; reply: string };
+    expect(result.status).toBe("blocked");
+    expect(result.reply.split("\n").map((line) => line.split(":", 1)[0])).toEqual(["Status", "Result", "Evidence", "Unblock"]);
+    expect(result.reply).toContain("exceed the parent delegation ceiling");
+    expect(requiredDb(databases, "emp-child").prepare("SELECT COUNT(*) AS n FROM employee_runtime_messages").get()).toMatchObject({ n: 0 });
+  });
+
+  it("enforces the server-derived hop cap", async () => {
+    const { parent, databases } = fixture();
+    const envelope = {
+      delegationId: `del_${"a".repeat(24)}`,
+      rootDelegationId: `del_${"a".repeat(24)}`,
+      parentDelegationId: null,
+      hop: 6,
+      employeePath: ["emp-0", "emp-1", "emp-2", "emp-3", "emp-4", "emp-5", "emp-parent"],
+      permissionCeiling: [],
+    };
+    const tools = await turnAndTools(parent, { delegation: envelope });
+    const result = await requiredTool(tools, "delegate_agent").execute({
+      description: "research specialist",
+      task: "Continue the tree.",
+    } as never, options) as { status: string; reply: string };
+    expect(result.status).toBe("blocked");
+    expect(result.reply).toContain("hop 7 exceeds cap 6");
+    expect(requiredDb(databases, "emp-child").prepare("SELECT COUNT(*) AS n FROM employee_runtime_messages").get()).toMatchObject({ n: 0 });
+  });
+
+  it("removes capabilities whose child resources are disjoint from the parent ceiling and never loosens levels", () => {
+    const clamped = clampEmployeeRunToolContext({
+      employeeId: "emp-child", employeeVersion: 3, actorId: "owner@example.test", role: "member",
+      principal: { kind: "agent", principal: "owner@example.test", orgId: "self-hosted", scopes: [], created: 0, revoked: false },
+      allowed: ["mcp:shiba:one"], resources: { "mcp:shiba:one": ["mailbox-b"] }, levels: { "mcp:shiba:one": "auto" },
+    }, {
+      permissionCeiling: ["mcp:shiba:one"], resourceCeiling: { "mcp:shiba:one": ["mailbox-a"] }, levelCeiling: { "mcp:shiba:one": "ask" },
+    });
+    expect(clamped.allowed).toEqual([]);
+    expect(clamped.resources).toEqual({});
+    const intersected = clampEmployeeRunToolContext({
+      employeeId: "emp-child", employeeVersion: 3, actorId: "owner@example.test", role: "member",
+      principal: { kind: "agent", principal: "owner@example.test", orgId: "self-hosted", scopes: [], created: 0, revoked: false },
+      allowed: ["mcp:shiba:one"], resources: { "mcp:shiba:one": ["mailbox-a", "mailbox-b"] }, levels: { "mcp:shiba:one": "auto" },
+    }, {
+      permissionCeiling: ["mcp:shiba:one"], resourceCeiling: { "mcp:shiba:one": ["mailbox-a"] }, levelCeiling: { "mcp:shiba:one": "ask" },
+    });
+    expect(intersected.resources["mcp:shiba:one"]).toEqual(["mailbox-a"]);
+    expect(intersected.levels?.["mcp:shiba:one"]).toBe("ask");
+  });
+
+  it("retries exactly once on the backup model when the primary returns empty text", async () => {
+    const { parent } = fixture();
+    vi.mocked(generateText)
+      .mockResolvedValueOnce({ text: "" } as never)
+      .mockResolvedValueOnce({ text: "backup answer" } as never);
+    const response = await parent.onRequest(new Request("https://do/internal/employee-runtime/chat", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(chatBody()),
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ answer: "backup answer" });
+    const models = vi.mocked(generateText).mock.calls.map((call) => String((call[0] as { model: { modelId: string } }).model.modelId));
+    expect(models).toEqual(["parent-primary-model", "backup-model"]);
+  });
+});

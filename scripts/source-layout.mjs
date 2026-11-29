@@ -12,6 +12,7 @@ const overrides = new Map([
   ["agents/orchestrator.ts", "run"],
   ["agents/orchestrator-projections.ts", "run"],
   ["routes/table.ts", "platform"],
+  ["screen-takeover.ts", "sandbox"],
 ]);
 
 function filesUnder(directory, prefix = "") {

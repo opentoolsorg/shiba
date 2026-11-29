@@ -40,6 +40,10 @@ Select **Revoke** beside it and confirm. On Shiba Desktop, **Disconnect this com
 
 Revoking access does not guarantee an active process stops immediately. Cancel and check active work before retiring the computer.
 
+## Outbound Agent Host status
+
+The newer Ed25519 outbound Agent Host control plane is present as an API/CLI-first vertical slice. The normal dashboard pairing flow documented above remains the supported operator path until phrase approval and folder selection are exposed in the dashboard. Approved Agent Host machines appear in the fleet and can be revoked there, but enrollment currently requires the operator API flow described in the setup reference.
+
 ## Setup and troubleshooting
 
 <span id="turn-it-on"></span>

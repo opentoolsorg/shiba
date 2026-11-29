@@ -1,4 +1,5 @@
 import type { Env } from "../env.js";
+import type { ChromeBrowserInput, ChromeBrowserResult } from "@shiba/shared";
 import { z } from "zod";
 import type { BrowserProfileRef } from "./browser-profiles.js";
 import type { BrowserStep } from "./browser-page.js";
@@ -29,10 +30,20 @@ export type BrowserCommand =
   | { kind: "screenshot"; runId: string }
   | { kind: "frame"; actor: string }
   | { kind: "control"; actor: string; runId: string; control: BrowserControl }
-  | { kind: "prepare-sign-in" | "sign-in"; loginId: string; actor: string; toolCallId: string };
+  | { kind: "prepare-sign-in" | "sign-in"; loginId: string; actor: string; toolCallId: string }
+  | { kind: "chrome-enqueue"; actor: string; runId: string; input: ChromeBrowserInput }
+  | { kind: "chrome-status"; actor: string; runId: string; commandId: string }
+  | { kind: "chrome-poll"; actor: string; runId: string }
+  | { kind: "chrome-result"; actor: string; runId: string; commandId: string; result: ChromeBrowserResult }
+  | { kind: "chrome-stop"; actor: string; runId: string }
+  | { kind: "chrome-start"; actor: string; runId: string; reconnectNonce: string };
 
 export function chatBrowserKey(threadName: string) {
   return JSON.stringify(["chat", threadName]);
+}
+
+export function chromeBrowserKey(threadName: string) {
+  return JSON.stringify(["chrome", threadName]);
 }
 
 export class BrowserSessionError extends Error {}

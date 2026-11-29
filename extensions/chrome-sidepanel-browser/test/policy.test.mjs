@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { approvalKey, normalizeDashboardOrigin, sensitiveSelector, senderUrlAllowed, validCommand } from "../policy.js";
+
+test("dashboard origin normalization requires loopback for http and exact origin form", () => {
+  assert.equal(normalizeDashboardOrigin("https://shiba.example.com/").origin, "https://shiba.example.com");
+  assert.equal(normalizeDashboardOrigin("http://localhost:8787/").origin, "http://localhost:8787");
+  assert.equal(normalizeDashboardOrigin("http://evil.example/").ok, false);
+  assert.equal(normalizeDashboardOrigin("https://shiba.example.com/path").ok, false);
+});
+
+test("external sender validation is exact-origin and rejects credentials", () => {
+  assert.equal(senderUrlAllowed("https://shiba.example.com/app/thread", "https://shiba.example.com"), true);
+  assert.equal(senderUrlAllowed("https://evil.example.com/app/thread", "https://shiba.example.com"), false);
+  assert.equal(senderUrlAllowed("https://user:pass@shiba.example.com/app", "https://shiba.example.com"), false);
+});
+
+test("sensitive selectors are refused", () => {
+  for (const selector of ["input[type=password]", "#otp", "input[autocomplete=cc-number]", "[name=card_number]", "#cvv"]) assert.equal(sensitiveSelector(selector), true);
+  assert.equal(sensitiveSelector("button[data-testid=save]"), false);
+});
+
+test("command validation rejects malformed, expired-shaped, and sensitive commands", () => {
+  const base = { version: 1, id: "a".repeat(32), createdAt: 1, expiresAt: 2, input: { action: "open", url: "https://example.com/" } };
+  assert.ok(validCommand(base));
+  assert.equal(validCommand({ ...base, id: "not-hex" }), null);
+  assert.equal(validCommand({ ...base, input: { action: "click", selector: "input[type=password]" } }), null);
+});
+
+test("approval keys include dashboard origin and exact host", () => {
+  assert.equal(approvalKey("https://a.example", "example.com:443"), "host:https://a.example:example.com:443");
+});

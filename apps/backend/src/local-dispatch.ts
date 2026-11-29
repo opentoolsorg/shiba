@@ -36,6 +36,13 @@ import {
   type PersonalPairingScope,
   type LocalRunEnvelope,
   redactSecrets,
+  agentHostAckRequestSchema,
+  type AgentHostCapabilities,
+  type AgentHostCredentialResponse,
+  type AgentHostFolderGrant,
+  type AgentHostRunToolCall,
+  type AgentHostSummary,
+  AGENT_HOST_PROOF_TTL_MS,
 } from "@shiba/shared";
 import { DurableObject } from "cloudflare:workers";
 import { sha256Hex } from "./agent-tokens.js";
@@ -45,6 +52,15 @@ import type { Env } from "./env.js";
 import { isPersonalOwnerCurrent, personalComputerMatches, personalGrantFence, isPublicPersonalRepository } from "./personal-execution-store.js";
 import { validatePersonalExecutionClaim } from "./personal-execution-claim.js";
 import { localDispatchFor } from "./platform/do-resolver.js";
+import {
+  canonicalAgentHostRequest,
+  canonicalEnrollmentProof,
+  folderGrantHash,
+  issueAgentHostCredential,
+  sha256Hex as sha256HexCrypto,
+  verifyEd25519,
+  type AgentHostCredentialClaims,
+} from "./agent-host-crypto.js";
 
 const RECORD_PREFIX = "run:";
 const MAX_LOCAL_EVENT_BATCH = 64;
@@ -58,6 +74,84 @@ const LOCAL_DAEMON_HARNESSES: Readonly<Record<string, string>> = {
 };
 /** `pair:<nonce>` → expiresAt; deleted on first use, so a pairing token mints once. */
 const PAIR_PREFIX = "pair:";
+const AGENT_HOST_PREFIX = "agent-host:";
+const AGENT_HOST_INDEX_PREFIX = "agent-host-index:";
+const AGENT_HOST_PAIR_PREFIX = "agent-host-pair:";
+const AGENT_HOST_NONCE_PREFIX = "agent-host-nonce:";
+const AGENT_HOST_ENROLL_NONCE_PREFIX = "agent-host-enroll-nonce:";
+const AGENT_HOST_COMMAND_PREFIX = "agent-host-command:";
+const AGENT_HOST_AUTH_WINDOW_MS = 5 * 60 * 1000;
+
+type AgentHostStatus = "pending" | "approved" | "revoked";
+type AgentHostCredentialState = { credentialId: string; issuedAt: number; expiresAt: number };
+type AgentHostRecord = {
+  hostId: string;
+  ownerId: string;
+  hostname: string;
+  platform: string;
+  hostVersion: string;
+  publicKey: string;
+  keyFingerprint: string;
+  capabilities: AgentHostCapabilities;
+  status: AgentHostStatus;
+  verificationPhrase: string;
+  proofChallenge: string;
+  proofChallengeExpiresAt: number;
+  pairedAt: number;
+  approvedAt?: number;
+  revokedAt?: number;
+  lastHeartbeatAt?: number;
+  folderGrant?: AgentHostFolderGrant;
+  activeCredential?: AgentHostCredentialState;
+  rotations?: Record<string, AgentHostCredentialState>;
+};
+
+type AgentHostCommandRecord = {
+  commandId: string;
+  type: "tool.call";
+  tool: "shiba.local.run";
+  hostId: string;
+  executionId: string;
+  status: "queued" | "leased" | "acknowledged" | "cancelled";
+  input: { envelope: LocalRunEnvelope };
+  enqueuedAt: number;
+  leaseId?: string;
+  leaseExpiresAt?: number;
+  cancelRequested?: boolean;
+  result?: unknown;
+  acknowledgedAt?: number;
+};
+
+type AgentHostAuthInput = {
+  credential: string;
+  claims: AgentHostCredentialClaims;
+  hostId: string;
+  timestamp: string;
+  nonce: string;
+  signature: string;
+  method: string;
+  path: string;
+  bodySha256: string;
+};
+
+function agentHostSummary(record: AgentHostRecord): AgentHostSummary {
+  return {
+    hostId: record.hostId,
+    hostname: record.hostname,
+    platform: record.platform,
+    hostVersion: record.hostVersion,
+    keyFingerprint: record.keyFingerprint,
+    status: record.status,
+    verificationPhrase: record.verificationPhrase,
+    capabilities: record.capabilities,
+    pairedAt: record.pairedAt,
+    ...(record.approvedAt !== undefined ? { approvedAt: record.approvedAt } : {}),
+    ...(record.lastHeartbeatAt !== undefined ? { lastHeartbeatAt: record.lastHeartbeatAt } : {}),
+    ...(record.folderGrant !== undefined ? { folderGrant: record.folderGrant } : {}),
+    ...(record.activeCredential !== undefined ? { activeCredentialId: record.activeCredential.credentialId } : {}),
+  };
+}
+
 /** Worker-vouched calling machine on /claim; local-routes strips any inbound copy. */
 export const LOCAL_MACHINE_HEADER = "X-Shiba-Machine-Id";
 export const LOCAL_ADAPTER_CALLER_HEADER = "X-Shiba-Adapter-Caller";
@@ -154,6 +248,19 @@ export class LocalDispatch extends DurableObject<Env> {
         await this.deleteRecord(record.envelope.sandboxId);
       }
     }
+    const hostCommands = await this.ctx.storage.list<AgentHostCommandRecord>({ prefix: AGENT_HOST_COMMAND_PREFIX });
+    for (const [key, command] of hostCommands) {
+      if (command.status === "leased" && command.leaseExpiresAt !== undefined && now > command.leaseExpiresAt) {
+        await this.ctx.storage.put(key, { ...command, status: "cancelled", cancelRequested: true });
+        const run = await this.ctx.storage.get<LocalDispatchRecord>(`${RECORD_PREFIX}${command.executionId}`);
+        if (run && !["settled", "cancelled"].includes(run.status)) {
+          await this.ctx.storage.put(`${RECORD_PREFIX}${command.executionId}`, { ...run, status: "cancelled", claimToken: undefined, settledAt: now });
+        }
+      }
+      if (["acknowledged", "cancelled"].includes(command.status) && now - (command.acknowledgedAt ?? command.enqueuedAt) > 7 * 24 * 60 * 60 * 1000) {
+        await this.ctx.storage.delete(key);
+      }
+    }
     const computers = await this.ctx.storage.list<ComputerRecord>({ prefix: COMPUTER_PREFIX });
     for (const [key, computer] of computers) {
       if (now - computer.lastHeartbeat > LOCAL_COMPUTER_PRUNE_MS)
@@ -163,6 +270,12 @@ export class LocalDispatch extends DurableObject<Env> {
     for (const [key, value] of nonces) {
       const expiresAt = typeof value === "number" ? value : value.expiresAt;
       if (now > expiresAt) await this.ctx.storage.delete(key);
+    }
+    for (const prefix of [AGENT_HOST_NONCE_PREFIX, AGENT_HOST_ENROLL_NONCE_PREFIX, AGENT_HOST_PAIR_PREFIX]) {
+      const hostNonces = await this.ctx.storage.list<number>({ prefix });
+      for (const [key, expiresAt] of hostNonces) {
+        if (now > expiresAt) await this.ctx.storage.delete(key);
+      }
     }
   }
 
@@ -202,6 +315,405 @@ export class LocalDispatch extends DurableObject<Env> {
     } catch { return false; }
   }
 
+  private async agentHostSecret(): Promise<string | null> {
+    const secret = this.env.PAIRING_SECRET ?? "";
+    return secret.length >= 32 ? secret : null;
+  }
+
+  private async getAgentHost(hostId: string): Promise<AgentHostRecord | null> {
+    return (await this.ctx.storage.get<AgentHostRecord>(`${AGENT_HOST_PREFIX}${hostId}`)) ?? null;
+  }
+
+  private async putAgentHost(record: AgentHostRecord): Promise<void> {
+    await this.ctx.storage.put(`${AGENT_HOST_PREFIX}${record.hostId}`, record);
+  }
+
+  private async validateAgentHostAuth(record: AgentHostRecord, auth: AgentHostAuthInput, consumeNonce: boolean, allowedCredential?: AgentHostCredentialState): Promise<Response | null> {
+    const now = Date.now();
+    if (record.status !== "approved" || !record.folderGrant || !record.activeCredential) {
+      return Response.json({ error: "Agent host is not approved." }, { status: 403 });
+    }
+    if (auth.hostId !== record.hostId || auth.claims.hostId !== record.hostId || auth.claims.ownerId !== record.ownerId ||
+      auth.claims.keyFingerprint !== record.keyFingerprint ||
+      (allowedCredential === undefined && (auth.claims.credentialId !== record.activeCredential.credentialId || auth.claims.expiresAt !== record.activeCredential.expiresAt)) ||
+      auth.claims.expiresAt <= now) {
+      return Response.json({ error: "Agent host credential is not current." }, { status: 401 });
+    }
+    if (await folderGrantHash(record.folderGrant) !== auth.claims.grantHash) {
+      return Response.json({ error: "Agent host folder grant changed." }, { status: 403 });
+    }
+    const timestamp = Number(auth.timestamp);
+    if (!Number.isFinite(timestamp) || Math.abs(now - timestamp) > AGENT_HOST_AUTH_WINDOW_MS || !/^[A-Za-z0-9_-]{16,96}$/.test(auth.nonce)) {
+      return Response.json({ error: "Agent host request proof is stale or malformed." }, { status: 401 });
+    }
+    const canonical = canonicalAgentHostRequest({
+      method: auth.method,
+      path: auth.path,
+      timestamp: auth.timestamp,
+      nonce: auth.nonce,
+      bodySha256: auth.bodySha256,
+      credentialId: auth.claims.credentialId,
+    });
+    if (!await verifyEd25519(record.publicKey, canonical, auth.signature)) {
+      return Response.json({ error: "Agent host request signature is invalid." }, { status: 401 });
+    }
+    if (consumeNonce) {
+      const nonceKey = `${AGENT_HOST_NONCE_PREFIX}${record.hostId}:${await sha256HexCrypto(auth.nonce)}`;
+      const expiresAt = now + AGENT_HOST_AUTH_WINDOW_MS;
+      const replayed = this.ctx.storage.transaction
+        ? await this.ctx.storage.transaction(async (tx) => {
+          if (await tx.get(nonceKey)) return true;
+          await tx.put(nonceKey, expiresAt);
+          return false;
+        })
+        : await (async () => {
+          if (await this.ctx.storage.get(nonceKey)) return true;
+          await this.ctx.storage.put(nonceKey, expiresAt);
+          return false;
+        })();
+      if (replayed) return Response.json({ error: "Agent host request proof was replayed." }, { status: 401 });
+    }
+    return null;
+  }
+
+  private async issueCredentialForHost(record: AgentHostRecord, previous?: AgentHostCredentialState): Promise<AgentHostCredentialResponse | null> {
+    const secret = await this.agentHostSecret();
+    if (!secret || !record.folderGrant) return null;
+    const issued = await issueAgentHostCredential(secret, {
+      hostId: record.hostId,
+      ownerId: record.ownerId,
+      keyFingerprint: record.keyFingerprint,
+      grant: record.folderGrant,
+      ...(previous !== undefined ? { credentialId: previous.credentialId, issuedAt: previous.issuedAt } : {}),
+    });
+    const state = { credentialId: issued.claims.credentialId, issuedAt: issued.claims.issuedAt, expiresAt: issued.claims.expiresAt };
+    return {
+      credential: issued.token,
+      credentialId: state.credentialId,
+      issuedAt: state.issuedAt,
+      expiresAt: state.expiresAt,
+      folderGrant: record.folderGrant,
+    };
+  }
+
+  private async agentHostWait(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  private async leaseAgentHostCommand(record: AgentHostRecord): Promise<AgentHostRunToolCall | null> {
+    if (!this.ctx.storage.transaction || !record.folderGrant) return null;
+    const rows = await this.ctx.storage.list<AgentHostCommandRecord>({ prefix: AGENT_HOST_COMMAND_PREFIX });
+    const queued = [...rows.values()].filter((command) => command.hostId === record.hostId && command.status === "queued")
+      .sort((a, b) => a.enqueuedAt - b.enqueuedAt)[0];
+    if (!queued) return null;
+    return await this.ctx.storage.transaction(async (tx) => {
+      const currentHost = await tx.get<AgentHostRecord>(`${AGENT_HOST_PREFIX}${record.hostId}`);
+      if (!currentHost || currentHost.status !== "approved" || currentHost.activeCredential?.credentialId !== record.activeCredential?.credentialId) return null;
+      const current = await tx.get<AgentHostCommandRecord>(`${AGENT_HOST_COMMAND_PREFIX}${queued.commandId}`);
+      if (!current || current.status !== "queued" || current.hostId !== record.hostId) return null;
+      const run = await tx.get<LocalDispatchRecord>(`${RECORD_PREFIX}${current.executionId}`);
+      if (!run || run.status !== "pending" || run.targetMachineId !== record.hostId) {
+        await tx.put(`${AGENT_HOST_COMMAND_PREFIX}${current.commandId}`, { ...current, status: "cancelled" });
+        return null;
+      }
+      if (run.envelope.deadlineAt <= Date.now()) {
+        await tx.put(`${AGENT_HOST_COMMAND_PREFIX}${current.commandId}`, { ...current, status: "cancelled" });
+        await tx.put(`${RECORD_PREFIX}${run.envelope.sandboxId}`, { ...run, status: "cancelled", settledAt: Date.now() });
+        return null;
+      }
+      const leaseId = crypto.randomUUID();
+      const leaseExpiresAt = Math.min(run.envelope.deadlineAt + 30_000, Date.now() + 45 * 60 * 1000);
+      const leased: AgentHostCommandRecord = { ...current, status: "leased", leaseId, leaseExpiresAt };
+      await tx.put(`${AGENT_HOST_COMMAND_PREFIX}${current.commandId}`, leased);
+      await tx.put(`${RECORD_PREFIX}${run.envelope.sandboxId}`, {
+        ...run,
+        status: "claimed",
+        claimToken: leaseId,
+        claimedAt: Date.now(),
+        claimedBy: `agent-host:${record.hostId}`,
+      });
+      return {
+        commandId: current.commandId,
+        type: "tool.call",
+        tool: "shiba.local.run",
+        hostId: record.hostId,
+        executionId: current.executionId,
+        leaseId,
+        leaseExpiresAt,
+        folderGrant: record.folderGrant as AgentHostFolderGrant,
+        input: current.input,
+      };
+    });
+  }
+
+  private async handleAgentHostInternal(request: Request, url: URL): Promise<Response | null> {
+    const now = Date.now();
+    const path = url.pathname;
+    if (request.method === "POST" && path === "/agent-host/index") {
+      const body = await this.json(request);
+      if (body instanceof Response) return body;
+      const hostId = typeof body.hostId === "string" ? body.hostId : "";
+      const ownerId = typeof body.ownerId === "string" ? body.ownerId : "";
+      if (!/^ah_[a-f0-9]{32}$/.test(hostId) || ownerId === "") return Response.json({ error: "Invalid host index." }, { status: 400 });
+      await this.ctx.storage.put(`${AGENT_HOST_INDEX_PREFIX}${hostId}`, ownerId);
+      return Response.json({ ok: true });
+    }
+    if (request.method === "POST" && path === "/agent-host/lookup-host") {
+      const body = await this.json(request);
+      if (body instanceof Response) return body;
+      const hostId = typeof body.hostId === "string" ? body.hostId : "";
+      const ownerId = await this.ctx.storage.get<string>(`${AGENT_HOST_INDEX_PREFIX}${hostId}`);
+      return ownerId ? Response.json({ ownerId }) : Response.json({ error: "Agent host not found." }, { status: 404 });
+    }
+    if (request.method === "POST" && path === "/agent-host/enroll") {
+      const body = await this.json(request);
+      if (body instanceof Response) return body;
+      if (!this.ctx.storage.transaction) return Response.json({ error: "Agent host storage unavailable." }, { status: 503 });
+      const ownerId = typeof body.ownerId === "string" ? body.ownerId.slice(0, 200) : "";
+      const nonceHash = typeof body.nonceHash === "string" ? body.nonceHash : "";
+      const enrollment = body.enrollment as Record<string, unknown> | undefined;
+      const keyFingerprint = typeof body.keyFingerprint === "string" ? body.keyFingerprint : "";
+      const verificationPhrase = typeof body.verificationPhrase === "string" ? body.verificationPhrase : "";
+      if (!ownerId || !/^[a-f0-9]{64}$/.test(nonceHash) || !enrollment || typeof enrollment.publicKey !== "string" || !/^[a-f0-9]{32}$/.test(keyFingerprint)) {
+        return Response.json({ error: "Invalid agent host enrollment." }, { status: 400 });
+      }
+      const hostId = `ah_${crypto.randomUUID().replaceAll("-", "").slice(0, 32)}`;
+      const proofChallenge = crypto.randomUUID();
+      const record: AgentHostRecord = {
+        hostId,
+        ownerId,
+        hostname: String(enrollment.hostname ?? "").slice(0, 160),
+        platform: String(enrollment.platform ?? "").slice(0, 160),
+        hostVersion: String(enrollment.hostVersion ?? "").slice(0, 160),
+        publicKey: enrollment.publicKey,
+        keyFingerprint,
+        capabilities: enrollment.capabilities as AgentHostCapabilities,
+        status: "pending",
+        verificationPhrase,
+        proofChallenge,
+        proofChallengeExpiresAt: now + AGENT_HOST_PROOF_TTL_MS,
+        pairedAt: now,
+      };
+      const inserted = await this.ctx.storage.transaction(async (tx) => {
+        const pairKey = `${AGENT_HOST_PAIR_PREFIX}${nonceHash}`;
+        if (await tx.get(pairKey)) return false;
+        await tx.put(pairKey, now + 24 * 60 * 60 * 1000);
+        await tx.put(`${AGENT_HOST_PREFIX}${hostId}`, record);
+        return true;
+      });
+      if (!inserted) return Response.json({ error: "Pairing code was already used." }, { status: 409 });
+      return Response.json({
+        hostId,
+        status: "pending",
+        keyFingerprint,
+        verificationPhrase,
+        proofChallenge,
+        proofChallengeExpiresAt: record.proofChallengeExpiresAt,
+      });
+    }
+    if (request.method === "POST" && path === "/agent-host/list") {
+      const body = await this.json(request);
+      if (body instanceof Response) return body;
+      const ownerId = typeof body.ownerId === "string" ? body.ownerId : "";
+      const rows = await this.ctx.storage.list<AgentHostRecord>({ prefix: AGENT_HOST_PREFIX });
+      return Response.json({ hosts: [...rows.values()].filter((host) => host.ownerId === ownerId).map(agentHostSummary) });
+    }
+    if (request.method === "POST" && path === "/agent-host/approve") {
+      const body = await this.json(request);
+      if (body instanceof Response) return body;
+      const record = await this.getAgentHost(String(body.hostId ?? ""));
+      const grant = body.folderGrant as AgentHostFolderGrant | undefined;
+      if (!record || record.status === "revoked" || record.ownerId !== body.ownerId) return Response.json({ error: "Agent host not found." }, { status: 404 });
+      if (record.status !== "pending" || record.verificationPhrase !== body.verificationPhrase || !grant) {
+        return Response.json({ error: "Agent host verification did not match." }, { status: 409 });
+      }
+      const approved = { ...record, status: "approved" as const, approvedAt: now, folderGrant: grant };
+      await this.putAgentHost(approved);
+      return Response.json({ host: agentHostSummary(approved) });
+    }
+    if (request.method === "POST" && path === "/agent-host/revoke") {
+      const body = await this.json(request);
+      if (body instanceof Response) return body;
+      const hostId = String(body.hostId ?? "");
+      const record = await this.getAgentHost(hostId);
+      if (!record || record.ownerId !== body.ownerId) return Response.json({ error: "Agent host not found." }, { status: 404 });
+      const commands = await this.ctx.storage.list<AgentHostCommandRecord>({ prefix: AGENT_HOST_COMMAND_PREFIX });
+      const hostCommands = [...commands.values()].filter((command) => command.hostId === hostId);
+      const revoked = await this.ctx.storage.transaction(async (tx) => {
+        const current = await tx.get<AgentHostRecord>(`${AGENT_HOST_PREFIX}${hostId}`);
+        if (!current || current.ownerId !== body.ownerId) return null;
+        const next = { ...current, status: "revoked" as const, revokedAt: now, activeCredential: undefined };
+        await tx.put(`${AGENT_HOST_PREFIX}${hostId}`, next);
+        for (const command of hostCommands) {
+          const currentCommand = await tx.get<AgentHostCommandRecord>(`${AGENT_HOST_COMMAND_PREFIX}${command.commandId}`);
+          if (!currentCommand || !["queued", "leased"].includes(currentCommand.status)) continue;
+          await tx.put(`${AGENT_HOST_COMMAND_PREFIX}${command.commandId}`, {
+            ...currentCommand,
+            ...(currentCommand.status === "queued" ? { status: "cancelled" as const } : { cancelRequested: true }),
+          });
+          const run = await tx.get<LocalDispatchRecord>(`${RECORD_PREFIX}${currentCommand.executionId}`);
+          if (run && !["settled", "cancelled"].includes(run.status)) {
+            await tx.put(`${RECORD_PREFIX}${currentCommand.executionId}`, { ...run, status: "cancelled", claimToken: undefined, settledAt: now });
+          }
+        }
+        return next;
+      });
+      if (!revoked) return Response.json({ error: "Agent host not found." }, { status: 404 });
+      return Response.json({ host: agentHostSummary(revoked) });
+    }
+    if (request.method === "POST" && path === "/agent-host/credential/enroll") {
+      const body = await this.json(request);
+      if (body instanceof Response) return body;
+      const record = await this.getAgentHost(String(body.hostId ?? ""));
+      const timestamp = Number(body.timestamp);
+      const nonce = typeof body.nonce === "string" ? body.nonce : "";
+      if (!record || record.status !== "approved") return Response.json({ error: "Agent host is not approved." }, { status: 403 });
+      if (!Number.isFinite(timestamp) || Math.abs(now - timestamp) > AGENT_HOST_AUTH_WINDOW_MS || !/^[A-Za-z0-9_-]{16,96}$/.test(nonce)) {
+        return Response.json({ error: "Agent host enrollment proof is stale or malformed." }, { status: 401 });
+      }
+      if (record.proofChallenge !== body.proofChallenge || record.proofChallengeExpiresAt <= now || typeof body.signature !== "string" ||
+        !await verifyEd25519(record.publicKey, canonicalEnrollmentProof(record.hostId, record.proofChallenge, String(body.timestamp), nonce), body.signature)) {
+        return Response.json({ error: "Agent host enrollment proof is invalid." }, { status: 401 });
+      }
+      const minted = await this.issueCredentialForHost(record);
+      if (!minted) return Response.json({ error: "Agent host signing is unavailable." }, { status: 503 });
+      const mintedState = { credentialId: minted.credentialId, issuedAt: minted.issuedAt, expiresAt: minted.expiresAt };
+      const nonceKey = `${AGENT_HOST_ENROLL_NONCE_PREFIX}${record.hostId}:${await sha256HexCrypto(nonce)}`;
+      const selected = await this.ctx.storage.transaction(async (tx) => {
+        const current = await tx.get<AgentHostRecord>(`${AGENT_HOST_PREFIX}${record.hostId}`);
+        if (!current || current.status !== "approved" || current.proofChallenge !== body.proofChallenge || current.proofChallengeExpiresAt <= now) return null;
+        if (await tx.get(nonceKey)) return false;
+        await tx.put(nonceKey, now + AGENT_HOST_AUTH_WINDOW_MS);
+        if (current.activeCredential && current.activeCredential.expiresAt > now) return current.activeCredential;
+        await tx.put(`${AGENT_HOST_PREFIX}${record.hostId}`, { ...current, activeCredential: mintedState });
+        return mintedState;
+      });
+      if (selected === null) return Response.json({ error: "Agent host is not approved." }, { status: 403 });
+      if (selected === false) return Response.json({ error: "Agent host enrollment proof was replayed." }, { status: 401 });
+      const credential = await this.issueCredentialForHost(record, selected);
+      if (!credential) return Response.json({ error: "Agent host signing is unavailable." }, { status: 503 });
+      return Response.json(credential);
+    }
+    if (request.method === "POST" && path.startsWith("/agent-host/device/")) {
+      const body = await this.json(request);
+      if (body instanceof Response) return body;
+      const auth = body.auth as AgentHostAuthInput | undefined;
+      const payload = (body.payload ?? {}) as Record<string, unknown>;
+      if (!auth || typeof auth.hostId !== "string") return Response.json({ error: "Agent host authentication is required." }, { status: 401 });
+      const record = await this.getAgentHost(auth.hostId);
+      if (!record) return Response.json({ error: "Agent host not found." }, { status: 404 });
+      const deviceVerb = path.slice("/agent-host/device/".length);
+      const verb = deviceVerb.startsWith("ack/") ? "ack" : deviceVerb;
+      if (verb === "credential/refresh") {
+        // A retry after an ambiguous rotation response may present the rotated
+        // credential. Return the same deterministic replacement instead of
+        // widening authority or minting a second generation.
+        const replacement = record.rotations?.[auth.claims.credentialId];
+        if (replacement && auth.claims.keyFingerprint === record.keyFingerprint && auth.claims.ownerId === record.ownerId) {
+          const invalidRotated = await this.validateAgentHostAuth(record, auth, true, replacement);
+          if (invalidRotated) return invalidRotated;
+          const credential = await this.issueCredentialForHost(record, replacement);
+          if (credential) return Response.json(credential);
+        }
+        const invalid = await this.validateAgentHostAuth(record, auth, true);
+        if (invalid) return invalid;
+        const old = record.activeCredential as AgentHostCredentialState;
+        const minted = await this.issueCredentialForHost(record);
+        if (!minted) return Response.json({ error: "Agent host signing is unavailable." }, { status: 503 });
+        const mintedState = { credentialId: minted.credentialId, issuedAt: minted.issuedAt, expiresAt: minted.expiresAt };
+        const selected = await this.ctx.storage.transaction(async (tx) => {
+          const current = await tx.get<AgentHostRecord>(`${AGENT_HOST_PREFIX}${record.hostId}`);
+          if (!current || current.status !== "approved" || current.activeCredential?.credentialId !== old.credentialId) return null;
+          const existing = current.rotations?.[old.credentialId];
+          if (existing) return existing;
+          const rotations = Object.fromEntries(Object.entries(current.rotations ?? {}).filter(([, state]) => state.expiresAt > now));
+          await tx.put(`${AGENT_HOST_PREFIX}${record.hostId}`, {
+            ...current,
+            activeCredential: mintedState,
+            rotations: { ...rotations, [old.credentialId]: mintedState },
+          });
+          return mintedState;
+        });
+        if (!selected) return Response.json({ error: "Agent host credential is not current." }, { status: 401 });
+        const credential = await this.issueCredentialForHost(record, selected);
+        if (!credential) return Response.json({ error: "Agent host signing is unavailable." }, { status: 503 });
+        return Response.json(credential);
+      }
+      const invalid = await this.validateAgentHostAuth(record, auth, true);
+      if (invalid) return invalid;
+      if (verb === "heartbeat") {
+        const stillCurrent = await this.ctx.storage.transaction(async (tx) => {
+          const current = await tx.get<AgentHostRecord>(`${AGENT_HOST_PREFIX}${record.hostId}`);
+          if (!current || current.status !== "approved" || current.activeCredential?.credentialId !== record.activeCredential?.credentialId) return false;
+          await tx.put(`${AGENT_HOST_PREFIX}${record.hostId}`, { ...current, lastHeartbeatAt: now });
+          return true;
+        });
+        if (!stillCurrent) return Response.json({ error: "Agent host credential is not current." }, { status: 401 });
+        const rows = await this.ctx.storage.list<AgentHostCommandRecord>({ prefix: AGENT_HOST_COMMAND_PREFIX });
+        return Response.json({ ok: true, cancelExecutionIds: [...rows.values()].filter((command) => command.hostId === record.hostId && command.status === "leased" && command.cancelRequested).map((command) => command.executionId) });
+      }
+      if (verb === "poll") {
+        const waitMs = Math.min(Math.max(Number(payload.waitMs) || 0, 0), 25_000);
+        const deadline = now + waitMs;
+        for (;;) {
+          const command = await this.leaseAgentHostCommand(record);
+          if (command) return Response.json({ command, credentialExpiresAt: record.activeCredential?.expiresAt });
+          if (Date.now() >= deadline) return Response.json({ command: null, credentialExpiresAt: record.activeCredential?.expiresAt });
+          await this.agentHostWait();
+        }
+      }
+      if (verb === "ack") {
+        const commandId = path.split("/").pop() ?? "";
+        const parsedAck = agentHostAckRequestSchema.safeParse(payload);
+        if (!parsedAck.success) return Response.json({ error: "Invalid agent host acknowledgement." }, { status: 400 });
+        const command = await this.ctx.storage.get<AgentHostCommandRecord>(`${AGENT_HOST_COMMAND_PREFIX}${commandId}`);
+        if (!command || command.hostId !== record.hostId) return Response.json({ error: "Tool call not found." }, { status: 404 });
+        if (command.status === "acknowledged") {
+          return JSON.stringify(command.result) === JSON.stringify(parsedAck.data.result) ? Response.json({ ok: true }) : Response.json({ error: "Tool call is already settled." }, { status: 409 });
+        }
+        if (command.status !== "leased" || command.leaseId !== parsedAck.data.leaseId) {
+          return Response.json({ error: "Tool call is not held by this lease." }, { status: 409 });
+        }
+        if (!this.ctx.storage.transaction) return Response.json({ error: "Agent host storage unavailable." }, { status: 503 });
+        const settled = await this.ctx.storage.transaction(async (tx) => {
+          const current = await tx.get<AgentHostCommandRecord>(`${AGENT_HOST_COMMAND_PREFIX}${commandId}`);
+          if (!current || current.status !== "leased" || current.leaseId !== parsedAck.data.leaseId) return false;
+          await tx.put(`${AGENT_HOST_COMMAND_PREFIX}${commandId}`, { ...current, status: "acknowledged", result: parsedAck.data.result, acknowledgedAt: Date.now() });
+          const run = await tx.get<LocalDispatchRecord>(`${RECORD_PREFIX}${current.executionId}`);
+          if (run && run.status === "claimed" && run.claimToken === parsedAck.data.leaseId) {
+            if (parsedAck.data.result.runResult) {
+              await tx.put(`${RECORD_PREFIX}${current.executionId}`, { ...run, status: "settled", result: parsedAck.data.result.runResult, settledAt: Date.now() });
+            } else {
+              await tx.put(`${RECORD_PREFIX}${current.executionId}`, { ...run, status: "cancelled", claimToken: undefined, settledAt: Date.now() });
+            }
+          }
+          return true;
+        });
+        return settled ? Response.json({ ok: true }) : Response.json({ error: "Tool call is not held by this lease." }, { status: 409 });
+      }
+      if (["events", "approval", "control"].includes(verb)) {
+        // These verbs reuse the existing run mailbox semantics after the
+        // device credential above has authorized this exact host. The lease id
+        // is the same single-write credential as the legacy claim token, and
+        // the run must belong to this host before the legacy verb is exposed.
+        const sandboxId = typeof payload.sandboxId === "string" ? payload.sandboxId : "";
+        const leaseId = typeof payload.claimToken === "string" ? payload.claimToken : "";
+        const run = await this.getRecord(sandboxId);
+        if (!run || run.targetMachineId !== record.hostId || run.status !== "claimed" || run.claimToken !== leaseId) {
+          return Response.json({ error: "Run not found." }, { status: 404 });
+        }
+        const inner = new Request(`https://local-dispatch/${verb}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        return this.fetch(inner);
+      }
+      return Response.json({ error: "Unknown agent host verb." }, { status: 404 });
+    }
+    return null;
+  }
+
   private async json(request: Request): Promise<Record<string, unknown> | Response> {
     let body: unknown;
     try {
@@ -219,6 +731,10 @@ export class LocalDispatch extends DurableObject<Env> {
     const url = new URL(request.url);
     const now = Date.now();
     await this.reapStaleClaims(now);
+    if (url.pathname.startsWith("/agent-host/")) {
+      const handled = await this.handleAgentHostInternal(request, url);
+      if (handled) return handled;
+    }
     const machineId = request.headers.get(LOCAL_MACHINE_HEADER) ?? undefined;
     const machine = machineId ? await this.ctx.storage.get<ComputerRecord>(`${COMPUTER_PREFIX}${machineId}`) : undefined;
     if (request.headers.get(LOCAL_ADAPTER_CALLER_HEADER) === "1" && ["/status", "/result", "/events", "/approval", "/control"].includes(url.pathname)) {
@@ -384,7 +900,28 @@ export class LocalDispatch extends DurableObject<Env> {
       const target = typeof body.targetMachineId === "string" ? body.targetMachineId.trim() : "";
       if (target.length > 128)
         return Response.json({ error: "Invalid targetMachineId." }, { status: 400 });
-      if (target !== "") {
+      const dashboardOwnerId =
+        typeof body.dashboardOwnerId === "string" && body.dashboardOwnerId.trim() !== ""
+          ? body.dashboardOwnerId.trim().slice(0, 200)
+          : undefined;
+      let agentHost: AgentHostRecord | null = null;
+      if (target !== "" && target.startsWith("ah_")) {
+        agentHost = await this.getAgentHost(target);
+        if (!agentHost || agentHost.status !== "approved" || !agentHost.folderGrant) {
+          return Response.json({ error: "Target agent host is not approved or was revoked." }, { status: 404 });
+        }
+        if (parsed.data.personalExecution) return Response.json({ error: "Personal execution cannot use an agent host pin." }, { status: 403 });
+        if (!dashboardOwnerId || agentHost.ownerId !== dashboardOwnerId) {
+          return Response.json({ error: "Target agent host belongs to another owner." }, { status: 403 });
+        }
+        if (!agentHost.lastHeartbeatAt || Math.abs(now - agentHost.lastHeartbeatAt) > LOCAL_HEARTBEAT_STALE_MS) {
+          return Response.json({ error: "Target agent host is offline. Reconnect it before dispatching." }, { status: 409 });
+        }
+        const daemonHarness = LOCAL_DAEMON_HARNESSES[parsed.data.harness];
+        if (!daemonHarness || !agentHost.capabilities.harnesses.includes(daemonHarness)) {
+          return Response.json({ error: "Target agent host does not support this harness." }, { status: 409 });
+        }
+      } else if (target !== "") {
         const computer = await this.ctx.storage.get<ComputerRecord>(`${COMPUTER_PREFIX}${target}`);
         // Shared-token heartbeats can publish a fleet row without pairing.
         // Such a row has no machine credential with which to claim a pin.
@@ -405,16 +942,34 @@ export class LocalDispatch extends DurableObject<Env> {
         // run settles. Only availability and compatibility gate dispatch.
       }
       if (parsed.data.personalExecution && !target) return Response.json({ error: "Personal execution requires its exact computer." }, { status: 403 });
-      const dashboardOwnerId =
-        typeof body.dashboardOwnerId === "string" && body.dashboardOwnerId.trim() !== ""
-          ? body.dashboardOwnerId.trim().slice(0, 200)
-          : undefined;
       const record: LocalDispatchRecord = {
         envelope: parsed.data,
         status: "pending",
         ...(target !== "" ? { targetMachineId: target } : {}),
         ...(dashboardOwnerId !== undefined ? { dashboardOwnerId } : {}),
       };
+      if (agentHost) {
+        if (!this.ctx.storage.transaction) return Response.json({ error: "Agent host dispatch storage unavailable." }, { status: 503 });
+        const commandId = `ahc_${crypto.randomUUID().replaceAll("-", "").slice(0, 32)}`;
+        const inserted = await this.ctx.storage.transaction(async (tx) => {
+          if (await tx.get(`${RECORD_PREFIX}${parsed.data.sandboxId}`)) return false;
+          const currentHost = await tx.get<AgentHostRecord>(`${AGENT_HOST_PREFIX}${agentHost!.hostId}`);
+          if (!currentHost || currentHost.status !== "approved" || !currentHost.folderGrant || currentHost.ownerId !== dashboardOwnerId) return false;
+          await tx.put(`${RECORD_PREFIX}${parsed.data.sandboxId}`, record);
+          await tx.put(`${AGENT_HOST_COMMAND_PREFIX}${commandId}`, {
+            commandId,
+            type: "tool.call",
+            tool: "shiba.local.run",
+            hostId: agentHost!.hostId,
+            executionId: parsed.data.sandboxId,
+            status: "queued",
+            input: { envelope: parsed.data },
+            enqueuedAt: now,
+          } satisfies AgentHostCommandRecord);
+          return true;
+        });
+        return inserted ? Response.json({ ok: true }) : Response.json({ error: "Agent host dispatch changed or already exists." }, { status: 409 });
+      }
       if (parsed.data.personalExecution) {
         if (!this.ctx.storage.transaction) return Response.json({ error: "Personal dispatch storage unavailable." }, { status: 503 });
         const inserted = await this.ctx.storage.transaction(async (tx) => {
@@ -523,6 +1078,15 @@ export class LocalDispatch extends DurableObject<Env> {
         claimToken: undefined,
         settledAt: now,
       });
+      const commands = await this.ctx.storage.list<AgentHostCommandRecord>({ prefix: AGENT_HOST_COMMAND_PREFIX });
+      for (const command of commands.values()) {
+        if (command.executionId === sandboxId && ["queued", "leased"].includes(command.status)) {
+          await this.ctx.storage.put(`${AGENT_HOST_COMMAND_PREFIX}${command.commandId}`, {
+            ...command,
+            ...(command.status === "queued" ? { status: "cancelled" as const } : { cancelRequested: true }),
+          });
+        }
+      }
       return Response.json({ ok: true, status: "cancelled" as LocalDispatchStatus });
     }
 
@@ -681,8 +1245,26 @@ export class LocalDispatch extends DurableObject<Env> {
       const computers = await this.ctx.storage.list<ComputerRecord>({ prefix: COMPUTER_PREFIX });
       const list = [...computers.values()]
         .filter((computer) => !computer.personalExecution)
-        .map((computer) => toConnectedComputer(computer, now))
-        .sort((a, b) => b.lastHeartbeat - a.lastHeartbeat);
+        .map((computer) => toConnectedComputer(computer, now));
+      const agentHostOwner = url.searchParams.get("agentHostOwner") ?? "";
+      if (agentHostOwner !== "") {
+        const hosts = await this.ctx.storage.list<AgentHostRecord>({ prefix: AGENT_HOST_PREFIX });
+        for (const host of hosts.values()) {
+          if (host.ownerId !== agentHostOwner || host.status !== "approved") continue;
+          const lastHeartbeat = host.lastHeartbeatAt ?? 0;
+          list.push({
+            machineId: host.hostId,
+            hostname: host.hostname,
+            platform: host.platform,
+            daemonVersion: host.hostVersion,
+            harnesses: host.capabilities.harnesses,
+            lastHeartbeat,
+            status: now - lastHeartbeat > LOCAL_HEARTBEAT_STALE_MS ? "offline" : "idle",
+            pairedAt: host.pairedAt,
+          });
+        }
+      }
+      list.sort((a, b) => b.lastHeartbeat - a.lastHeartbeat);
       return Response.json({ computers: list });
     }
 

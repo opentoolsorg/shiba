@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const authState = vi.hoisted(() => ({ dashboard: false }));
+const authState = vi.hoisted(() => ({ dashboard: false, account: '["better-auth","owner-a"]' }));
 const tokenState = vi.hoisted(() => ({ principal: "agent-a", orgId: "self-hosted", scopes: ["runs:read", "sandbox:exec"] as string[] }));
 const integrations = vi.hoisted(() => ({
   listConnections: vi.fn(async ({ userId }: { userId: string }) => [{ id: `connection:${userId}`, provider: "openconnector", providerKey: "github", executionReady: true }]),
@@ -15,7 +15,7 @@ vi.mock("../src/request-auth.js", async (importOriginal) => ({
   isAuthorizedRequest: vi.fn(async () => authState.dashboard),
   resolveUserId: vi.fn(async () => "owner@example.test"),
 }));
-vi.mock("../src/gmail-routes.js", () => ({ gmailOwner: vi.fn(async () => authState.dashboard ? '["better-auth","owner-a"]' : null) }));
+vi.mock("../src/gmail-routes.js", () => ({ gmailOwner: vi.fn(async () => authState.dashboard ? authState.account : null) }));
 vi.mock("../src/v1-auth.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/v1-auth.js")>();
   return { ...actual, authorizeV1Request: vi.fn(async () => null) };
@@ -64,6 +64,7 @@ import { registerAllMcpTools } from "../src/mcp-tool-registration.js";
 import { isOrgApiPath } from "../src/public-routes.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { buildSessionAgentName } from "../src/web-sessions.js";
+import { decideChatEmployeeToolApproval } from "../src/chat-employee.js";
 
 function env(): Env {
   return { AGENT_AUDIT: customAgentD1().database, CodingOrchestrator: {}, DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
@@ -93,6 +94,7 @@ function callRequest(employeeId: string, tool: string, args: Record<string, unkn
 describe("employee tool local workflow", () => {
   beforeEach(() => {
     authState.dashboard = false;
+    authState.account = '["better-auth","owner-a"]';
     tokenState.principal = "agent-a";
     tokenState.orgId = "self-hosted";
     tokenState.scopes = ["runs:read", "sandbox:exec"];
@@ -799,6 +801,115 @@ describe("employee tool local workflow", () => {
       const write = await handleEmployeeTools(callRequest(employeeId, "queue_run", { repoUrl: "https://github.com/acme/demo", task: "x" }, "check-2"), env_);
       expect(await write?.json()).toMatchObject({ error: "invalid_read_request_id" });
       expect(orchestrator.requests).toHaveLength(1);
+    });
+
+    it("keeps a consumed Ask read fenced after switching to Auto and only replays its own read identity", async () => {
+      const employeeId = await scout();
+      expect((await setLevel(employeeId, "mcp:shiba:run_status", "ask"))?.status).toBe(200);
+      authState.dashboard = false;
+      const read = (id: string) => handleEmployeeTools(callRequest(employeeId, "run_status", { runId: "run-1" }, id), env_);
+      const { approvalId } = await (await read("check-1"))!.json() as { approvalId: string };
+      authState.dashboard = true;
+      expect((await decide(employeeId, approvalId))?.status).toBe(200);
+      authState.dashboard = false;
+      expect((await read("check-1"))?.status).toBe(200);
+      expect(orchestrator.requests).toHaveLength(1);
+      authState.dashboard = true;
+      expect((await setLevel(employeeId, "mcp:shiba:run_status", "auto"))?.status).toBe(200);
+      authState.dashboard = false;
+      expect(await (await read("check-1"))?.json()).toMatchObject({ result: { _meta: { "com.shiba/invocation": { replayed: true } } } });
+      expect(orchestrator.requests).toHaveLength(1);
+      await env_.AGENT_AUDIT.prepare("DELETE FROM capability_invocations WHERE idempotency_key = ?")
+        .bind(`${EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX}${approvalId}`).run();
+      expect(await (await read("check-1"))?.json()).toMatchObject({ error: "employee_invocation_receipt_pruned_no_replay" });
+      expect(orchestrator.requests).toHaveLength(1);
+      expect((await read("check-2"))?.status).toBe(200);
+      expect(orchestrator.requests).toHaveLength(2);
+    });
+
+    it("gates fresh catalog searches and describes, and only lets the connected owner decide a private read", async () => {
+      const employeeId = await scout();
+      expect((await handleEmployeeTools(policyRequest(employeeId, {
+        "mcp:shiba:integrations.search_actions": ["github"], "mcp:shiba:integrations.execute": ["github"],
+      }, 2), env_))?.status).toBe(200);
+      expect((await setLevel(employeeId, "mcp:shiba:integrations.search_actions", "ask"))?.status).toBe(200);
+      const session = appSession("agent-a", employeeId);
+      const tools = createEmployeeRunTools(env_, () => employeeId, () => session, () => "self-hosted", () => "agent-a");
+      type Discovery = { readRequestId: string; discoveryRequests: Array<{ status: string; approvalId: string; approvalSurface?: string }> };
+      type DiscoveryCall = (input: object, options: { toolCallId: string }) => Promise<Discovery>;
+      const search = tools.tool_search as unknown as { execute: DiscoveryCall };
+      const describeTools = tools.tool_describe as unknown as { execute: DiscoveryCall };
+      const queries = ["github create issue"];
+      integrations.searchActions.mockClear();
+      authState.dashboard = false;
+      const first = await search.execute({ queries }, { toolCallId: "search-a" });
+      const approvalId = first.discoveryRequests[0]!.approvalId;
+      expect(first).toMatchObject({ matches: [], discoveryRequests: [{ toolkitSlug: "github", status: "pending_approval", approvalId, approvalSurface: "employee_tool_policy" }] });
+      expect(await search.execute({ queries }, { toolCallId: "search-a" })).toEqual(first);
+      for (const approved of [true, false]) {
+        expect(await decideChatEmployeeToolApproval(env_, { orgId: "self-hosted", threadKey: session, approvalId, approved, decidedBy: "slack:U1" }))
+          .toMatchObject({ ok: false });
+      }
+      authState.dashboard = true;
+      authState.account = '["better-auth","different-owner"]';
+      expect((await decide(employeeId, approvalId))?.status).toBe(404);
+      authState.dashboard = false;
+      expect(await search.execute({ queries, readRequestId: first.readRequestId }, { toolCallId: "search-b" })).toEqual(first);
+      expect(integrations.searchActions).not.toHaveBeenCalled();
+      authState.dashboard = true;
+      authState.account = '["better-auth","owner-a"]';
+      expect((await decide(employeeId, approvalId))?.status).toBe(200);
+      authState.dashboard = false;
+      expect(await search.execute({ queries, readRequestId: first.readRequestId }, { toolCallId: "search-b" }))
+        .toMatchObject({ matches: [{ name: "github.create_issue" }] });
+      expect(await search.execute({ queries, readRequestId: first.readRequestId }, { toolCallId: "search-c" }))
+        .toMatchObject({ matches: [], discoveryRequests: [{ status: "replayed", invocationStatus: "succeeded" }] });
+      const fresh = await search.execute({ queries }, { toolCallId: "search-d" });
+      expect(fresh.discoveryRequests[0]).toMatchObject({ status: "pending_approval" });
+      expect(fresh.discoveryRequests[0]!.approvalId).not.toBe(approvalId);
+      expect(await describeTools.execute({ names: ["github.create_issue", "ungranted.another"], readRequestId: first.readRequestId }, { toolCallId: "describe-a" }))
+        .toMatchObject({ tools: [], unavailable: ["ungranted.another"], discoveryRequests: [{ status: "pending_approval" }] });
+      expect(integrations.searchActions).toHaveBeenCalledOnce();
+    });
+
+    it("issues fresh read identities for new public MCP discovery and preserves receipt replay across retries", async () => {
+      const employeeId = await scout();
+      expect((await handleEmployeeTools(policyRequest(employeeId, {
+        "mcp:shiba:integrations.search_actions": ["github"], "mcp:shiba:integrations.execute": ["github"],
+      }, 2), env_))?.status).toBe(200);
+      expect((await setLevel(employeeId, "mcp:shiba:integrations.search_actions", "ask"))?.status).toBe(200);
+      const registry = createToolRegistry(env_);
+      registerAllMcpTools(registry, env_);
+      const principal = { kind: "agent" as const, principal: "agent-a", orgId: "self-hosted",
+        scopes: ["integrations:read" as const, "integrations:execute" as const], created: 1, revoked: false };
+      const args = { employeeId, toolkitSlug: "github", query: "create issue" };
+      const search = (readRequestId?: string) => registry.invoke("integrations.search_actions", { ...args, ...(readRequestId ? { readRequestId } : {}) }, principal);
+      authState.dashboard = false;
+      integrations.searchActions.mockClear();
+      integrations.executeTool.mockClear();
+      const first = await search();
+      expect(first.structuredContent).toMatchObject({ status: "pending_approval", approvalSurface: "employee_tool_policy", readRequestId: expect.stringMatching(/^inv-/) });
+      const { readRequestId, approvalId } = first.structuredContent as { readRequestId: string; approvalId: string };
+      expect((await search(readRequestId)).structuredContent).toMatchObject({ status: "pending_approval", approvalId, readRequestId });
+      expect((await registry.invoke("integrations.search_actions", { ...args, toolkitSlug: "slack", readRequestId }, principal)).isError).toBe(true);
+      expect((await registry.invoke("integrations.execute", { employeeId, toolkitSlug: "github", toolSlug: "github.create_issue", arguments: {}, readRequestId }, principal)).isError).toBe(true);
+      expect(integrations.searchActions).not.toHaveBeenCalled();
+      expect(integrations.executeTool).not.toHaveBeenCalled();
+      authState.dashboard = true;
+      expect((await decide(employeeId, approvalId))?.status).toBe(200);
+      authState.dashboard = false;
+      const changed = await registry.invoke("integrations.search_actions", { ...args, query: "different search", readRequestId }, principal);
+      expect(changed.structuredContent).toMatchObject({ status: "pending_approval" });
+      expect(changed.structuredContent?.approvalId).not.toBe(approvalId);
+      expect(integrations.searchActions).not.toHaveBeenCalled();
+      expect((await search(readRequestId)).structuredContent).toMatchObject({ result: { structuredContent: { actions: [{ id: "github.create_issue" }] } } });
+      expect((await search(readRequestId)).structuredContent).toMatchObject({ status: "replayed", readRequestId,
+        result: { _meta: { "com.shiba/invocation": { replayed: true } } } });
+      const fresh = await search();
+      expect(fresh.structuredContent).toMatchObject({ status: "pending_approval" });
+      expect(fresh.structuredContent?.approvalId).not.toBe(approvalId);
+      expect(fresh.structuredContent?.readRequestId).not.toBe(readRequestId);
+      expect(integrations.searchActions).toHaveBeenCalledExactlyOnceWith({ userId: '["better-auth","owner-a"]', toolkitSlug: "github", query: "create issue", limit: 20 });
     });
 
     it("refuses Always approve for a tool that cannot run on Auto", async () => {

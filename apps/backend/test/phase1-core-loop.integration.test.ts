@@ -22,6 +22,10 @@ import { runInputHash } from "@shiba/shared";
 import { deliverableStorageKey, persistRunDeliverables, verifyExpectedDeliverables } from "../src/run-deliverables.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
+import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { createCustomAgent } from "../src/custom-agents-store.js";
+import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
+import { setEmployeeToolLevel } from "../src/employee-tool-levels.js";
 import worker from "../src/index.js";
 
 vi.mock("agents/routing", () => ({ getAgentByName: vi.fn(), routeAgentRequest: vi.fn().mockResolvedValue(null) }));
@@ -490,6 +494,39 @@ async function approvePublication(instance: CodingOrchestrator, codingRunId: str
 }
 
 describe("Phase 1 core loop (integration)", () => {
+  it.each([true, false])("keeps coding approval independent of an Off tool level without accepting missing grants (granted=%s)", async (granted) => {
+    const github = createMockGitHubFetch();
+    vi.stubGlobal("fetch", github.fetchImpl);
+    wireFakeHarness();
+    const { database } = customAgentD1();
+    const instance = agent({ AGENT_AUDIT: database, AI_GATEWAY_TOKEN: undefined, SHIBA_VERIFY_STANDIN: "1" });
+    const orgId = "self-hosted";
+    const capabilityId = "mcp:shiba:run_status";
+    const bot = await createCustomAgent(instance.env, orgId, "restricted", {
+      name: "Restricted", instructions: "Inspect the project", harness: "opencode", toolScopes: [capabilityId],
+    });
+    await replaceEmployeeToolGrants({ AGENT_AUDIT: database }, {
+      orgId, employeeId: bot.id, employeeVersion: bot.version, actorId: "owner@example.test", role: "operator",
+      capabilityIds: granted ? [capabilityId] : [], resourcesByCapability: { [capabilityId]: ["run-1"] },
+    });
+    await setEmployeeToolLevel({ AGENT_AUDIT: database }, { orgId, employeeId: bot.id, capabilityId, level: "off", setBy: "owner@example.test" });
+    const queued = await instance.onRequest(new Request("https://internal/api/runs", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ repoUrl: REPO, task: "Inspect", customAgentId: bot.id, publishPullRequest: false }),
+    }));
+    expect(queued.status).toBe(granted ? 200 : 409);
+    expect(mocks.execute).not.toHaveBeenCalled();
+    if (!granted) return;
+    const { approvalId } = await queued.json() as { approvalId: string };
+    const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester" }),
+    }));
+    expect(approved.status).toBe(200);
+    await vi.waitFor(() => expect(instance.state.runs.find((run) => run.runId === `agent-tool:${approvalId}`)?.status).toBe("completed"));
+    expect(mocks.execute).toHaveBeenCalledOnce();
+  });
+
   it("rejects a disabled computer deployment instead of freezing sandbox approval", async () => {
     const instance = agent({ RUNTIME: "computer", SHIBA_VERIFY_STANDIN: "1" });
     const queued = await instance.onRequest(new Request("https://internal/api/runs", {

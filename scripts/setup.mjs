@@ -7,7 +7,7 @@
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { existsSync, readFileSync } from "node:fs";
-import { effectiveDeploymentEnv, mintOperationalSecret, parseDeploymentEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
+import { effectiveDeploymentEnv, isSensitiveEnvName, mintOperationalSecret, parseDeploymentEnvText, patchEnvText, selectWorkerHost, writeEnvFileAtomic } from "./env-file-lib.mjs";
 import { pendingLockFirstWork, readLockFirstState } from "./lock-first-lib.mjs";
 
 const ENV_FILE = ".env";
@@ -39,7 +39,7 @@ for (const [name, bytes] of [
 }
 if (!env.MODEL_CREDENTIAL_KEY?.trim()) env.MODEL_CREDENTIAL_KEY = mintOperationalSecret("MODEL_CREDENTIAL_KEY");
 const ask = async (name, hint, fallback = env[name] ?? "") => {
-  const shown = fallback && /TOKEN|SECRET|KEY|DSN|HEADERS/.test(name) ? "<kept>" : fallback;
+  const shown = fallback && isSensitiveEnvName(name) ? "<kept>" : fallback;
   const answer = (await rl.question(`${name} — ${hint}${shown ? ` [${shown}]` : ""}: `)).trim();
   env[name] = answer || fallback;
 };
@@ -121,7 +121,7 @@ const deploymentEnv = effectiveDeploymentEnv(parseDeploymentEnvText(readFileSync
 // 4. Build + deploy. Alchemy replaces all secrets on each deploy, so .env is the source of truth.
 // A matching incomplete install always resumes lock-first. Without state, ask before
 // locking the hostname: bootstrap is also the upgrade path for pre-lock-first installs.
-const host = deploymentEnv.WORKER_HOSTNAME ?? (deploymentEnv.WORKERS_SUBDOMAIN ? `shiba-ai-coworker.${deploymentEnv.WORKERS_SUBDOMAIN}.workers.dev` : "<worker-host>");
+const host = selectWorkerHost(deploymentEnv);
 const deployArgs = ["scripts/deploy.mjs", "--stage=prod"];
 if (host !== "<worker-host>") {
   const state = readLockFirstState(process.cwd());

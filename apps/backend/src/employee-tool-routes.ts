@@ -17,6 +17,7 @@ import { isGmailConnectionActive, readGmailForEmployee, resolveGmailResourceCand
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 import { getCustomAgentById, updateCustomAgent } from "./custom-agents-store.js";
 import { createToolRegistry, hashToolArgs, type ToolRegistry } from "./mcp-gateway.js";
+
 import {
   EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX,
   claimEmployeeActionInvocation,
@@ -57,6 +58,7 @@ import {
   isEmployeeToolLevel,
   listEmployeeToolLevels,
   setEmployeeToolLevel,
+  type EmployeeToolLevel,
 } from "./employee-tool-levels.js";
 
 const MAX_TOOLS = 50;
@@ -64,6 +66,17 @@ const APPROVAL_TTL_MS = 15 * 60_000;
 const EMPLOYEE_CLAIM_META = "com.shiba/employee-action-claim";
 const ROLES: readonly EmployeeRole[] = ["owner", "admin", "operator", "member", "viewer"];
 type EmployeeToolResult = Awaited<ReturnType<ToolRegistry["invoke"]>>;
+
+interface EmployeeToolDispatchConstraint {
+  allowedCapabilityIds?: readonly string[];
+  resourcesByCapability?: Readonly<Record<string, readonly string[]>>;
+  levelsByCapability?: Readonly<Record<string, EmployeeToolLevel | undefined>>;
+}
+
+function strictestEmployeeToolLevel(standalone: EmployeeToolLevel, ceiling: EmployeeToolLevel | undefined): EmployeeToolLevel {
+  const rank = (level: EmployeeToolLevel | undefined) => level === "off" ? 2 : level === "ask" ? 1 : 0;
+  return rank(ceiling) > rank(standalone) ? ceiling as EmployeeToolLevel : standalone;
+}
 
 function humanDecisionIdentity(value: string | null | undefined): value is string {
   return Boolean(value && value === value.trim() && !/^(default|system|automation|agent|mcp|child|subagent)$/i.test(value) &&
@@ -411,6 +424,43 @@ async function readPolicy(request: Request, env: Env, employeeId: string): Promi
     })) }, { headers: { "cache-control": "no-store" } });
 }
 
+/**
+ * Turn a refused app call into a paused run so the person can connect the app
+ * and resume the same call. The connect block freezes only the request; the
+ * resume re-enters this dispatch, so grants and approval are checked again.
+ */
+async function pauseRunForMissingApp(env: Env, context: {
+  orgId: string; employeeId: string; actorId: string; executionContextId?: string;
+  toolName: string; args: Record<string, unknown>; resourceId: string; employeeLabel: string;
+}): Promise<Response | null> {
+  if (!context.executionContextId || !context.toolName.startsWith("integrations.")) return null;
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(context.resourceId)) return null;
+  if (!/^web:/.test(context.executionContextId)) return null;
+  const frozen = JSON.stringify(context.args);
+  if (new TextEncoder().encode(frozen).length > 4000) return null;
+  const requestHash = await hashToolArgs({ employeeId: context.employeeId, action: context.toolName, resourceId: context.resourceId, args: context.args });
+  const blockId = `connect_${requestHash.slice(0, 20)}`;
+  const block = {
+    version: 1 as const, id: blockId, type: "connect_app" as const,
+    title: `Connect ${context.resourceId} to continue`,
+    prompt: `${context.employeeLabel} paused this run because it needs an app account for ${context.resourceId}. `
+      + `Connect the account and make sure the employee is allowed to use it, then resume. Resuming re-checks access `
+      + `and asks for approval of the exact action; it never executes one on its own.`,
+    providerKey: context.resourceId, actionLabel: context.toolName,
+    connectLabel: `Connect ${context.resourceId}`, resumeLabel: "Resume run",
+    orgId: context.orgId, employeeId: context.employeeId, action: context.toolName,
+    frozenArguments: frozen, requestHash,
+  };
+  const { createUiBlock } = await import("./ui-block-store.js");
+  const saved = await createUiBlock(env, context.actorId, context.executionContextId, block).catch(() => null);
+  if (!saved) return null;
+  return Response.json({
+    ok: false, status: "paused_needs_connection", error: "run_needs_app_connection",
+    pauseId: blockId, blockId, providerKey: context.resourceId, action: context.toolName,
+    message: `This run is paused: connect ${context.resourceId} for ${context.employeeLabel}, then resume the exact action.`,
+  }, { status: 409, headers: { "cache-control": "no-store" } });
+}
+
 async function callEmployeeTool(request: Request, env: Env, employeeId: string): Promise<Response> {
   if (!env.AGENT_AUDIT) return jsonError("employee_policy_storage_unavailable", 503);
   const rawToken = bearer(request);
@@ -436,6 +486,7 @@ export async function dispatchEmployeeToolForPrincipal(
   beforeDispatch?: () => Promise<void>,
   signal?: AbortSignal,
   readRequestId?: string,
+  constraint?: EmployeeToolDispatchConstraint,
 ): Promise<Response> {
   signal?.throwIfAborted();
   if (principal.kind !== "agent" || principal.revoked || !principal.orgId || !principal.principal) {
@@ -461,9 +512,11 @@ export async function dispatchEmployeeToolForPrincipal(
   const actorId = principal.principal;
   const employee = await getCustomAgentById(env, orgId, employeeId);
   if (!employee) return jsonError("not_found", 404);
-  const levelKey = { orgId, employeeId, capabilityId: capabilityId(toolName) };
+  const id = capabilityId(toolName);
+  const levelKey = { orgId, employeeId, capabilityId: id };
   const storedLevel = await getStoredEmployeeToolLevel(env, levelKey);
-  const level = effectiveEmployeeToolLevel(toolName, action.risk, storedLevel);
+  const standaloneLevel = effectiveEmployeeToolLevel(toolName, action.risk, storedLevel);
+  const level = strictestEmployeeToolLevel(standaloneLevel, constraint?.levelsByCapability?.[id]);
   if (level === "off") return jsonError("employee_tool_off", 403);
   const policyState = await resolveEmployeeToolPolicy(env, {
     orgId, employeeId, employeeVersion: employee.version, actorId,
@@ -487,8 +540,7 @@ export async function dispatchEmployeeToolForPrincipal(
     registeredTools,
   };
   const selection = selectEmployeeCapabilities(authority);
-  const id = capabilityId(toolName);
-  if (!selection.allowedCapabilityIds.includes(id)) return jsonError("capability_not_allowed", 403);
+  if (!selection.allowedCapabilityIds.includes(id) || constraint?.allowedCapabilityIds?.includes(id) === false) return jsonError("capability_not_allowed", 403);
   const resourceKey = action.resourceArgument;
   const gmailIds = toolName === "gmail_read" && resourceKey ? args[resourceKey] : undefined;
   let resourceId: string;
@@ -534,14 +586,27 @@ export async function dispatchEmployeeToolForPrincipal(
       capabilityId: id, resourceId,
     });
   }
-  if (!connection) return jsonError("employee_connection_or_resource_grant_missing", 403);
+  if (constraint?.resourcesByCapability) {
+    const constrainedResources = constraint.resourcesByCapability[id] ?? [];
+    const requested = toolName === "gmail_read" && Array.isArray(gmailIds) ? gmailIds as string[] : [resourceId];
+    if (!requested.every((resource) => constrainedResources.includes(resource))) return jsonError("employee_connection_or_resource_grant_missing", 403);
+  }
+  const pauseContext = {
+    orgId, employeeId, actorId, executionContextId, toolName, args, resourceId,
+    employeeLabel: employee.config.name?.trim() || employee.slug,
+  };
+  if (!connection) return (await pauseRunForMissingApp(env, { ...pauseContext, resourceId })) ?? jsonError("employee_connection_or_resource_grant_missing", 403);
   if (toolName.startsWith("integrations.")) {
     const provider = getIntegrationProvider(env);
-    if (!connection.accountId || connection.policyVersion !== `integrations:${provider.id}`) return jsonError("integration_connection_changed", 403);
+    if (!connection.accountId || connection.policyVersion !== `integrations:${provider.id}`) {
+      return (await pauseRunForMissingApp(env, { ...pauseContext, resourceId })) ?? jsonError("integration_connection_changed", 403);
+    }
     let connections: IntegrationProviderConnection[];
     try { connections = await provider.listConnections({ userId: connection.accountId }); }
     catch { return jsonError("integration_connections_unavailable", 503); }
-    if (!connections.some((item) => item.providerKey === resourceId && item.id === connection.connectionId && item.executionReady === true)) return jsonError("integration_connection_disconnected", 403);
+    if (!connections.some((item) => item.providerKey === resourceId && item.id === connection.connectionId && item.executionReady === true)) {
+      return (await pauseRunForMissingApp(env, { ...pauseContext, resourceId })) ?? jsonError("integration_connection_disconnected", 403);
+    }
     if (toolName === "integrations.execute" && resourceId === "googleads") {
       try {
         const actions = await provider.searchActions({ userId: connection.accountId, toolkitSlug: resourceId, actionId: String(args.toolSlug), limit: 1 });
@@ -585,29 +650,27 @@ export async function dispatchEmployeeToolForPrincipal(
     }
     if (level === "ask" && saved && saved.status !== "approved") return Response.json({ ok: true, status: saved.status, approvalId: saved.approvalId,
       ...(saved.accountId ? { approvalSurface: "employee_tool_policy" } : {}) }, { status: 202, headers: { "cache-control": "no-store" } });
-    if (saved?.status === "approved" && (level === "ask" || (saved.consumedAt === undefined && saved.consumedInvocationId === undefined && Date.now() < saved.expiresAt))) {
+    const consumed = saved?.consumedAt !== undefined || saved?.consumedInvocationId !== undefined;
+    // A consumed Ask read keeps its receipt fence after the level changes to Auto,
+    // but only for the same read identity; a new readRequestId is a new read.
+    if (saved?.status === "approved" && (level === "ask" || (consumed ? Boolean(readRequestId) : Date.now() < saved.expiresAt))) {
       if (!await nativeApprovalDecisionCurrent(env, saved)) return jsonError("employee_approval_authority_changed", 403);
       const idempotencyKey = `${EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX}${saved.approvalId}`;
-      if (Date.now() >= saved.expiresAt) {
+      if (Date.now() >= saved.expiresAt || (consumed && level === "auto")) {
+        await beforeDispatch?.();
         const receipt = await getCapabilityInvocationByIdempotencyKey(env, {
           orgId, principal: actorId, idempotencyKey,
         });
-        if (!receipt) return jsonError(saved.consumedAt !== undefined || saved.consumedInvocationId
+        if (!receipt) return jsonError(consumed
           ? "employee_invocation_receipt_pruned_no_replay"
           : "employee_approval_expired_retry_for_consent", 409);
         if (receipt.tool !== toolName || receipt.argsHash !== await hashToolArgs(args)) {
           return jsonError("employee_invocation_payload_conflict", 409);
         }
-        // Expired approvals with receipts can only return the frozen receipt.
+        // Expired or consumed approvals with receipts can only return the frozen receipt.
         // Never re-enter dispatch: a receipt may describe a write whose outcome
         // is unknown, or a Shiba approval that is still being processed.
-        return Response.json({ ok: true, result: {
-          content: [{ type: "text", text: `Request replay suppressed; inspect invocation ${receipt.invocationId} for its recorded status.` }],
-          _meta: { "com.shiba/invocation": {
-            invocationId: receipt.invocationId, status: receipt.status,
-            ...(receipt.approvalId ? { approvalId: receipt.approvalId } : {}), replayed: true,
-          } },
-        } }, { headers: { "cache-control": "no-store" } });
+        return Response.json({ ok: true, result: employeeReceiptReplay(receipt) }, { headers: { "cache-control": "no-store" } });
       }
       nativeApprovalRecord = saved;
       approval = asEmployeeActionApproval(saved);
@@ -615,7 +678,8 @@ export async function dispatchEmployeeToolForPrincipal(
   }
   const policy = { ...connectionPolicy(toolName, level === "ask" || Boolean(approval)), version: connection.policyVersion };
   const assertCurrentLevel = async () => {
-    if (effectiveEmployeeToolLevel(toolName, action.risk, await getStoredEmployeeToolLevel(env, levelKey)) !== level) throw new Error("Employee approval level changed.");
+    const current = effectiveEmployeeToolLevel(toolName, action.risk, await getStoredEmployeeToolLevel(env, levelKey));
+    if (strictestEmployeeToolLevel(current, constraint?.levelsByCapability?.[id]) !== level) throw new Error("Employee approval level changed.");
   };
   const integrationRegistry = toolName.startsWith("integrations.") ? createToolRegistry(env) : null;
   if (integrationRegistry && connection.accountId) {
@@ -673,7 +737,7 @@ export async function dispatchEmployeeToolForPrincipal(
       if (!nativeApprovalRecord || !await nativeApprovalDecisionCurrent(env, nativeApprovalRecord)) return employeeClaimFailure("approval authority changed");
       const claim = await claimEmployeeActionInvocation(env, {
         approvalId: approvedAction.approvalId, orgId, principal: actorId, tool: name,
-        argsHash: await hashToolArgs(toolArgs), idempotencyKey, employeeLevel: level,
+        argsHash: await hashToolArgs(toolArgs), idempotencyKey, employeeLevel: standaloneLevel as "ask" | "auto", missingEmployeeLevel: defaultEmployeeToolLevel(action.risk),
       });
       if (claim.kind === "claimed") {
         return guardedDispatchRegistry.invoke(name, toolArgs, callPrincipal, {

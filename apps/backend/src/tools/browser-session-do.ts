@@ -41,6 +41,27 @@ type Session = {
   origin?: string;
 };
 
+type ChromeCommandState = {
+  id: string;
+  input: Extract<BrowserCommand, { kind: "chrome-enqueue" }>["input"];
+  createdAt: number;
+  expiresAt: number;
+  status: "pending" | "claimed" | "done" | "cancelled" | "expired";
+  claimedAt?: number;
+  result?: Extract<BrowserCommand, { kind: "chrome-result" }>["result"];
+};
+
+type ChromeRelayState = {
+  actor: string;
+  runId: string;
+  stoppedAt?: number;
+  usedReconnectNonces?: string[];
+  commands: ChromeCommandState[];
+};
+
+const CHROME_COMMAND_TTL_MS = 45_000;
+const CHROME_RESULT_TTL_MS = 2 * 60_000;
+
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -483,6 +504,119 @@ export class BrowserSession extends DurableObject<Env> {
     }
   }
 
+  private async readChromeRelay(runId: string): Promise<ChromeRelayState> {
+    const now = Date.now();
+    const empty = { actor: "", runId, commands: [] } satisfies ChromeRelayState;
+    const stored = await this.ctx.storage.get<ChromeRelayState>("chrome-relay");
+    const relay = stored && stored.runId === runId ? stored : empty;
+    const commands = relay.commands.filter((command) => {
+      if ((command.status === "done" || command.status === "cancelled") && command.createdAt + CHROME_RESULT_TTL_MS < now) return false;
+      if ((command.status === "pending" || command.status === "claimed") && command.expiresAt <= now) return true;
+      return command.status !== "expired" || command.createdAt + CHROME_RESULT_TTL_MS >= now;
+    }).map((command) =>
+      (command.status === "pending" || command.status === "claimed") && command.expiresAt <= now
+        ? { ...command, status: "expired" as const, result: { ok: false, action: command.input.action, error: "The Chrome browser bridge did not answer in time." } }
+        : command,
+    );
+    return { ...relay, commands };
+  }
+
+  private async writeChromeRelay(relay: ChromeRelayState): Promise<void> {
+    await this.ctx.storage.put("chrome-relay", relay);
+  }
+
+  private async executeChrome(command: Extract<BrowserCommand, { kind: `chrome-${string}` }>): Promise<Response> {
+    const runId = "runId" in command ? command.runId : "";
+    const relay = await this.readChromeRelay(runId);
+    if ((command.kind === "chrome-poll" || command.kind === "chrome-result") && relay.actor && (relay.actor !== command.actor || relay.runId !== command.runId)) {
+      throw new BrowserCommandError("Chrome browser session not found.");
+    }
+    switch (command.kind) {
+      case "chrome-enqueue": {
+        if (command.input.action === "stop") {
+          const now = Date.now();
+          await this.writeChromeRelay({
+            ...relay,
+            actor: command.actor,
+            runId: command.runId,
+            stoppedAt: now,
+            commands: relay.commands.map((item) => item.status === "pending" || item.status === "claimed"
+              ? { ...item, status: "cancelled", result: { ok: false, action: item.input.action, error: "Stopped by the person." } }
+              : item),
+          });
+          return json({ ok: true, action: "stop", stopped: true });
+        }
+        if (relay.stoppedAt) return json({ ok: false, action: command.input.action, error: "The person stopped this Chrome browser session." }, 409);
+        if (relay.commands.filter((item) => item.status === "pending" || item.status === "claimed").length >= 8) {
+          throw new BrowserCommandError("Too many Chrome browser actions are waiting.");
+        }
+        const now = Date.now();
+        const id = crypto.randomUUID().replaceAll("-", "");
+        const item: ChromeCommandState = { id, input: command.input, createdAt: now, expiresAt: now + CHROME_COMMAND_TTL_MS, status: "pending" };
+        await this.writeChromeRelay({ ...relay, actor: command.actor, runId: command.runId, commands: [...relay.commands, item] });
+        return json({ commandId: id, state: "queued" });
+      }
+      case "chrome-status": {
+        const item = relay.commands.find((entry) => entry.id === command.commandId);
+        if (!item) throw new BrowserCommandError("Chrome browser command not found.");
+        return json({
+          status: item.status,
+          ...(item.result ? { result: item.result } : {}),
+          ...(relay.stoppedAt ? { stopped: true } : {}),
+        });
+      }
+      case "chrome-start": {
+        if (relay.usedReconnectNonces?.includes(command.reconnectNonce)) throw new BrowserCommandError("Chrome browser reconnect nonce was already used.");
+        await this.writeChromeRelay({
+          ...relay,
+          actor: command.actor,
+          runId: command.runId,
+          stoppedAt: undefined,
+          usedReconnectNonces: [...(relay.usedReconnectNonces ?? []), command.reconnectNonce].slice(-32),
+        });
+        return json({ ok: true, state: "active" });
+      }
+      case "chrome-poll": {
+        const now = Date.now();
+        const available = relay.commands.filter((item) => item.status === "pending").slice(0, 8);
+        if (available.length) {
+          const ids = new Set(available.map((item) => item.id));
+          await this.writeChromeRelay({
+            ...relay,
+            commands: relay.commands.map((item) => ids.has(item.id) ? { ...item, status: "claimed", claimedAt: now } : item),
+          });
+        }
+        return json({
+          state: relay.stoppedAt ? "stopped" : available.length || relay.commands.some((item) => item.status === "claimed") ? "active" : "idle",
+          ...(relay.stoppedAt ? { stoppedAt: relay.stoppedAt } : {}),
+          commands: available.map((item) => ({ version: 1, id: item.id, createdAt: item.createdAt, expiresAt: item.expiresAt, input: item.input })),
+        });
+      }
+      case "chrome-result": {
+        const item = relay.commands.find((entry) => entry.id === command.commandId);
+        if (!item || (item.status !== "pending" && item.status !== "claimed")) throw new BrowserCommandError("Chrome browser command is no longer pending.");
+        await this.writeChromeRelay({
+          ...relay,
+          commands: relay.commands.map((entry) => entry.id === item.id ? { ...entry, status: "done", result: command.result } : entry),
+        });
+        return json({ accepted: true });
+      }
+      case "chrome-stop": {
+        const now = Date.now();
+        await this.writeChromeRelay({
+          ...relay,
+          actor: command.actor,
+          runId: command.runId,
+          stoppedAt: now,
+          commands: relay.commands.map((item) => item.status === "pending" || item.status === "claimed"
+            ? { ...item, status: "cancelled", result: { ok: false, action: item.input.action, error: "Stopped by the person." } }
+            : item),
+        });
+        return json({ state: "stopped", stoppedAt: now });
+      }
+    }
+  }
+
   private async canUseLogin({ actor, scope }: Pick<SignInApproval, "actor" | "scope">) {
     if (scope.kind === "personal") return scope.id === actor;
     const membership = this.env.AGENT_AUDIT && await getTeamWorkspaceMembership({ AGENT_AUDIT: this.env.AGENT_AUDIT }, scope.id, actor);
@@ -499,6 +633,7 @@ export class BrowserSession extends DurableObject<Env> {
   }
 
   private async execute(command: BrowserCommand): Promise<Response> {
+    if (command.kind.startsWith("chrome-")) return this.executeChrome(command as Extract<BrowserCommand, { kind: `chrome-${string}` }>);
     let session = await this.ctx.storage.get<Session>("session");
     if (session && session.expiresAt <= Date.now()) {
       await this.close(session);

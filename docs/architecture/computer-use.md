@@ -39,8 +39,19 @@ the display:
 - Frames come back through `SCREEN_INTAKE_PREFIX`-tagged output
   (`screen:<base64 png>`), emitted to the run event stream that the
   frontend's computer panel renders.
-- Human take-over / release works like the browser tool's: while a person
-  holds control, agent input is refused and frames stop reaching the model.
+- Human take-over is an explicit one-actor state machine in
+  `src/screen-takeover.ts`: either the agent owns the screen or one human
+  lease owns it. A takeover records whether the manual step is sign-in,
+  CAPTCHA, payment or another step. Agent actions are refused with a
+  structured 409 while the lease is active; they are not queued for later.
+  Accepted human input renews the roughly sixty-second idle deadline, while
+  view-only screenshot polling does not. Expiry automatically returns the
+  screen to the agent. `Done` is the explicit handoff after the manual step
+  and writes a receipt/progress event; `release` remains the compatibility
+  handoff. The dashboard live view is bounded screenshot polling, not a
+  WebRTC/noVNC stream. Because the approved coding agent can execute code in
+  the same sandbox and share the display, this lease is a cooperative control
+  protocol, not an isolation boundary against sandbox code.
 - ffmpeg records the X display for the run with `-draw_mouse 1`; successful
   agent clicks also stamp a high-contrast cursor marker into PNG evidence.
   At settlement the worker finalizes a best-effort MP4 (≤ 8 MB) with chapter
