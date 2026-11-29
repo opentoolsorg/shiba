@@ -726,13 +726,20 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                   disabled={contentSaving}
                   onChange={(event) => {
                     const text = event.target.value;
-                    setContentDrafts((current) => ({
-                      ...current,
-                      [file.id]: {
-                        text,
-                        baseVersion: current[file.id]?.baseVersion ?? ready?.version ?? file.version,
-                      },
-                    }));
+                    setContentDrafts((current) => {
+                      if (text === ready?.text) {
+                        const next = { ...current };
+                        delete next[file.id];
+                        return next;
+                      }
+                      return {
+                        ...current,
+                        [file.id]: {
+                          text,
+                          baseVersion: current[file.id]?.baseVersion ?? ready?.version ?? file.version,
+                        },
+                      };
+                    });
                     setContentError(null);
                   }}
                   placeholder="Start typing…"

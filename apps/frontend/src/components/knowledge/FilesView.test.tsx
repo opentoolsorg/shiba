@@ -407,6 +407,45 @@ describe("FilesView", () => {
     expect(server.content).toBe("# Release checklist\n\nShipped by someone else.");
   });
 
+  it("drops an undone draft so a newer revision becomes the clean editing base", async () => {
+    const polls: Array<() => void> = [];
+    vi.spyOn(globalThis, "setInterval").mockImplementation((callback) => {
+      polls.push(callback as () => void);
+      return 1 as unknown as ReturnType<typeof setInterval>;
+    });
+    vi.spyOn(globalThis, "clearInterval").mockImplementation(() => {});
+    const server = { version: 1, ingestion: "pending", content: "before" };
+    const record = () => ({
+      id: "file-undo", name: "notes.md", mime: "text/markdown", size: server.content.length,
+      version: server.version, updatedAt: 1, folderId: null, ingestion: { state: server.ingestion },
+    });
+    const api = vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [record()] });
+      if (url.pathname === "/api/files/file-undo/download") return new Response(server.content, { status: 200 });
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open notes.md" }));
+    await screen.findByText("before");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const editor = screen.getByLabelText("File contents") as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "local edit" } });
+    fireEvent.change(editor, { target: { value: "before" } });
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+    server.version = 2;
+    server.ingestion = "done";
+    server.content = "changed elsewhere";
+    await act(async () => { for (const cb of polls) cb(); });
+    await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
+    await waitFor(() => expect((screen.getByLabelText("File contents") as HTMLTextAreaElement).value).toBe("changed elsewhere"));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+  });
+
   it("links to memory sources only when navigation is wired, without saving anything", async () => {
     const api = mockApi();
     const onNavigate = vi.fn();
