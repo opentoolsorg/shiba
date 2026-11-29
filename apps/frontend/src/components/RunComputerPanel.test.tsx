@@ -20,7 +20,7 @@ describe("RunComputerPanel", () => {
     const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
       if (body.action?.type === "shot") return screenResponse();
-      return Response.json({ ok: true, control: body.control === "release" ? "agent" : "you" });
+      return Response.json({ ok: true, control: body.control === "done" ? "agent" : "you" });
     });
     vi.stubGlobal("fetch", fetcher);
     render(<RunComputerPanel runId={runId} sessionId={sessionId} status="running" />);
@@ -33,7 +33,7 @@ describe("RunComputerPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Take control" }));
     await flush();
     expect(screen.getByText("You have control")).toBeTruthy();
-    expect(fetcher).toHaveBeenCalledWith(url, actionRequest({ control: "take" }));
+    expect(fetcher).toHaveBeenCalledWith(url, actionRequest({ control: "take", reason: "other" }));
     expect(viewport.disabled).toBe(false);
     Object.defineProperties(image, { naturalWidth: { value: 1280 }, naturalHeight: { value: 800 } });
     vi.spyOn(image, "getBoundingClientRect").mockReturnValue(new DOMRect(80, 20, 640, 400));
@@ -53,11 +53,29 @@ describe("RunComputerPanel", () => {
       { action: { type: "scroll", dx: -120, dy: 240 } },
       { action: { type: "type", text: "Hello, world" } },
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "Release control" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done — return to agent" }));
     await flush();
     expect(screen.getByText("Agent has control")).toBeTruthy();
-    expect(fetcher).toHaveBeenLastCalledWith(url, actionRequest({ control: "release" }));
+    expect(fetcher).toHaveBeenLastCalledWith(url, actionRequest({ control: "done", reason: "other" }));
     expect(viewport.disabled).toBe(true);
+  });
+
+  it("sends the selected sign-in reason with takeover and Done", async () => {
+    const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      if (body.action?.type === "shot") return screenResponse();
+      return Response.json({ ok: true, control: body.control === "done" ? "agent" : "you", takeoverReason: "sign_in" });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<RunComputerPanel runId={runId} sessionId={sessionId} status="running" />);
+    await flush();
+    fireEvent.change(screen.getByRole("combobox", { name: "Manual step reason" }), { target: { value: "sign_in" } });
+    fireEvent.click(screen.getByRole("button", { name: "Take control" }));
+    await flush();
+    expect(fetcher).toHaveBeenCalledWith(url, actionRequest({ control: "take", reason: "sign_in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done — return to agent" }));
+    await flush();
+    expect(fetcher).toHaveBeenLastCalledWith(url, actionRequest({ control: "done", reason: "sign_in" }));
   });
 
   it("zooms the screen viewer and resets without disturbing remote input", async () => {
@@ -82,6 +100,22 @@ describe("RunComputerPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset the computer screen zoom" }));
     await flush();
     expect(fetcher).not.toHaveBeenCalledWith(url, actionRequest({ action: { type: "scroll", dx: 0, dy: -100 } }));
+  });
+
+  it("disables input and offers takeover again when polled control expires", async () => {
+    let control: "you" | "agent" = "you";
+    const fetcher = vi.fn(async () => Response.json({ ok: true, control, screenshotBase64: frame }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<RunComputerPanel runId={runId} sessionId={sessionId} status="running" />);
+    await flush();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cloud computer screen" }).disabled).toBe(false);
+    expect(screen.getByRole("textbox", { name: "Text to send to the cloud computer" })).toBeTruthy();
+    control = "agent";
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByText("Agent has control")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cloud computer screen" }).disabled).toBe(true);
+    expect(screen.queryByRole("textbox", { name: "Text to send to the cloud computer" })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Take control" }).disabled).toBe(false);
   });
 
   it("respects another controller, including a conflict while taking control", async () => {

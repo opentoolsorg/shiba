@@ -1,7 +1,7 @@
 import { Monitor } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, type RefObject, type WheelEvent as ReactWheelEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive";
-import { computerDisplayDimensions, type RunStatus } from "@shiba/shared";
+import { computerDisplayDimensions, type RunStatus, type ScreenTakeoverReason } from "@shiba/shared";
 import { CanvasWorld, computerCanvas } from "./computer-canvas";
 
 type Control = "agent" | "you" | "other";
@@ -10,7 +10,7 @@ type Input =
   | { type: "key"; keys: string }
   | { type: "scroll"; dx: number; dy: number }
   | { type: "type"; text: string };
-type Command = { action: Input | { type: "shot" } } | { control: "take" | "release" };
+type Command = { action: Input | { type: "shot" } } | { control: "take" | "release" | "done"; reason?: ScreenTakeoverReason };
 
 const POLL_MS = 2_000;
 const BUTTON = "min-h-11 border border-[var(--border-1)] bg-[var(--secondary)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--secondary-hover)] disabled:opacity-50";
@@ -73,6 +73,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
   const [changingControl, setChangingControl] = useState(false);
   const [text, setText] = useState("");
   const [sendingText, setSendingText] = useState(false);
+  const [reason, setReason] = useState<ScreenTakeoverReason>("other");
   const screen = useRef<HTMLImageElement>(null);
   const viewport = useRef<HTMLButtonElement>(null);
   const textField = useRef<HTMLInputElement>(null);
@@ -205,16 +206,19 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
     return () => target.removeEventListener("wheel", scroll);
   }, [canInput, post]);
 
-  const changeControl = async (change: "take" | "release") => {
+  const changeControl = async (change: "take" | "done") => {
     const scope = connection.current;
     if (!scope || scope.changingControl) return;
     scope.changingControl = true;
     setChangingControl(true);
-    await post({ control: change });
+    await post({ control: change, reason });
     scope.changingControl = false;
     if (scope.abort.signal.aborted) return;
     setChangingControl(false);
-    if (change === "release" && scope.control !== "you") setText("");
+    if (change === "done" && scope.control !== "you") {
+      setText("");
+      setReason("other");
+    }
   };
 
   const clickScreen = (event: MouseEvent<HTMLButtonElement>, button: "left" | "middle" | "right") => {
@@ -237,13 +241,30 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
           {message || (control ? CONTROL_LABEL[control] : "Waiting for the live screen…")}
         </p>
         {frame && control ? (
+          <label className="flex items-center gap-1 text-xs text-[var(--muted-foreground-2)]">
+            Manual step
+            <select
+              aria-label="Manual step reason"
+              className="min-h-11 border border-[var(--input-line)] bg-[var(--paper)] px-2 text-xs text-[var(--fg)]"
+              value={reason}
+              disabled={control === "other" || changingControl}
+              onChange={(event) => setReason(event.target.value as ScreenTakeoverReason)}
+            >
+              <option value="other">Other</option>
+              <option value="sign_in">Sign-in</option>
+              <option value="captcha">CAPTCHA</option>
+              <option value="payment">Payment</option>
+            </select>
+          </label>
+        ) : null}
+        {frame && control ? (
           <button
             className={BUTTON}
             type="button"
             disabled={control === "other" || changingControl}
-            onClick={() => { void changeControl(control === "you" ? "release" : "take"); }}
+            onClick={() => { void changeControl(control === "you" ? "done" : "take"); }}
           >
-            {control === "you" ? "Release control" : "Take control"}
+            {control === "you" ? "Done — return to agent" : "Take control"}
           </button>
         ) : null}
       </div>
@@ -267,7 +288,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
       ) : null}
       {frame ? (
         <p className="text-xs text-[var(--muted-foreground-2)]">
-          {canInput ? "Focus the screen to send clicks, keys, or scroll. Release control when finished. Don’t enter credentials." : "This desktop belongs to this run and closes when it ends."}
+          {canInput ? "Focus the screen to send clicks, keys, or scroll. Press Done when finished; control also returns after about 60 seconds without input. Authorized run viewers can see the screen; don’t enter passwords, card codes or other secrets." : "This desktop belongs to this run and closes when it ends."}
         </p>
       ) : null}
       {canInput ? (
