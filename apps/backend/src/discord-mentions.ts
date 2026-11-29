@@ -72,6 +72,10 @@ export async function handleDiscordMention(
   try {
     if (await seen(`discord-message:${message.id}`)) return { outcome: "ignored", reason: "duplicate delivery" };
   } catch {
+    // The gateway has already accepted this Discord sequence, so a silent
+    // failure would drop the user's mention. Say visibly that nothing was
+    // queued; the user can retry once durable dedupe recovers.
+    await reply("Sorry, I couldn't queue that task because delivery dedupe is unavailable. Please retry the mention in a moment.").catch(() => undefined);
     return { outcome: "failed", reason: "Discord message dedupe is unavailable" };
   }
 
