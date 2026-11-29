@@ -74,32 +74,27 @@ the author to approve it. Apply the same scrutiny to changing the
 serializer/projection, shrinking a fixture, or removing a row; each can make
 the gate easier to pass. The gate doesn't regenerate or waive budgets.
 
-### Placement-aware computer tools (2026-11-29)
+### Placement-aware computer tools and serialized run steps (2026-11-29)
 
-Measured base `2a8398c02978c8735f3aee14baa359837317ab0f` against
-computer-contract change `23491e9fd1a31d1ee9349b0565c37412e98af4b5` with the
-fixture serializer unchanged. The change intentionally adds the canonical
-`computer_*` tool family while keeping released `screen_*` compatibility
-aliases, so duplicate wrappers could not be removed without breaking existing
-MCP/chat callers. Measured bytes and ceilings:
+Measured integration base `c7ab571b` against the combined computer-use
+integration with the fixture serializer unchanged. The union intentionally
+exposes the canonical `computer_*` tools and one `screen_run_steps` schema in
+chat while MCP keeps those plus the released `screen_*` compatibility aliases.
+The duplicate aliases cannot be removed in this integration without breaking
+existing MCP/chat callers. Measured bytes and ceilings:
 
-| Fixture | Old measurement / ceiling | New measurement / ceiling | Reason |
-| --- | ---: | ---: | --- |
-| `work-cold` tools | 22345 / 23300 | 32531 / 34500 | canonical tools plus aliases |
-| `work-warm` tools | 32736 / 34100 | 42922 / 45500 | same tools with warmed Code Mode |
-| `employee-granted` tools | 24218 / 25200 | 34404 / 36500 | running-computer employee surface |
-| `mcp-legacy-all` tools | 24328 / 24750 | 36859 / 39000 | MCP keeps aliases and canonical tools |
-| `mcp-modern-all` tools | 24328 / 24750 | 36859 / 39000 | same MCP discovery surface |
+| Fixture | New measurement / ceiling | Reason |
+| --- | ---: | --- |
+| `work-cold` tools | 35417 / 37600 | canonical tools plus batch schema |
+| `work-warm` tools | 46076 / 48900 | same tools with warmed Code Mode |
+| `employee-granted` tools | 37290 / 39600 | running-computer employee surface |
+| `mcp-legacy-all` tools | 39816 / 42300 | canonical tools, batch schema, and aliases |
+| `mcp-modern-all` tools | 39816 / 42300 | same MCP discovery surface |
 
 Each new ceiling keeps roughly 6% headroom over the measured fixture. The
-growth is intentional protocol surface area, not a serializer or fixture
+increase is intentional protocol surface area, not a serializer or fixture
 change; future work should prefer shrinking duplicate descriptions or retiring
 aliases through an explicit protocol migration over raising these rows again.
-
-Initial ceilings leave roughly 4–12% headroom on normal nonempty rows, under
-1% on the intentionally large Slack instruction fixture, and no headroom
-when the expected tool set is empty. Independently review larger allowances
-rather than copying the max from another row.
 
 For negative proof, the test injects multibyte padding into an active tool
 description and into system instructions, then asserts the same byte checker
