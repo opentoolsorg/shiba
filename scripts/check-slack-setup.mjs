@@ -89,6 +89,14 @@ function extractYamlUrl(block) {
   return uncommented;
 }
 
+function yamlScalar(raw) {
+  const uncommented = String(raw ?? "").replace(/\s+#.*$/, "").trim();
+  if ((uncommented.startsWith('"') && uncommented.endsWith('"')) || (uncommented.startsWith("'") && uncommented.endsWith("'"))) {
+    return uncommented.slice(1, -1);
+  }
+  return uncommented;
+}
+
 function endpointPath(urlText) {
   try {
     return new URL(urlText.replace("YOUR-WORKER.workers.dev", "example.workers.dev")).pathname;
@@ -111,8 +119,9 @@ export function parseManifestScopes(text) {
   if (start < 0) return [];
   const scopes = [];
   for (const line of lines.slice(start + 1)) {
+    if (line.trim().startsWith("#")) continue;
     if (/^ {6}-\s+/.test(line)) {
-      scopes.push(line.replace(/^ {6}-\s+/, "").trim());
+      scopes.push(yamlScalar(line.replace(/^ {6}-\s+/, "")));
       continue;
     }
     if (line.trim() && !/^ {7,}\S/.test(line)) break;
@@ -162,17 +171,18 @@ export function validateManifest(text, { expectedBaseUrl = null, templateAllowed
     }
   }
 
-  if (!/^\s*-\s*command:\s*\/(?:shiba)\s*$/m.test(blocks.command)) {
+  const commandName = yamlScalar(/^\s*-\s*command:\s*(.+?)\s*$/m.exec(blocks.command)?.[1]);
+  if (commandName !== "/shiba") {
     findings.push(finding("error", "manifest.command.name", "Slash command registration must be exactly /shiba."));
   } else {
     findings.push(finding("ok", "manifest.command.name", "Slash command registration is /shiba."));
   }
-  if (!/^\s*-\s*app_mention\s*$/m.test(blocks.events)) {
+  if (!blocks.events.split("\n").some((line) => /^\s*-\s*/.test(line) && yamlScalar(line.replace(/^\s*-\s*/, "")) === "app_mention")) {
     findings.push(finding("error", "manifest.events.app_mention", "Event subscriptions must include app_mention."));
   } else {
     findings.push(finding("ok", "manifest.events.app_mention", "Event subscriptions include app_mention."));
   }
-  if (!/^\s*is_enabled:\s*true\s*$/m.test(blocks.interact)) {
+  if (yamlScalar(/^\s*is_enabled:\s*(.+?)\s*$/m.exec(blocks.interact)?.[1]) !== "true") {
     findings.push(finding("error", "manifest.interactivity.enabled", "Interactivity must be enabled for approval buttons."));
   } else {
     findings.push(finding("ok", "manifest.interactivity.enabled", "Interactivity is enabled."));
