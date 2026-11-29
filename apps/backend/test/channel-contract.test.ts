@@ -395,7 +395,10 @@ describe("channel registry", () => {
   it("posts the Slack publication card to the owning thread with reviewer persona and buttons", async () => {
     const calls: { url: string; body: string }[] = [];
     vi.stubGlobal("fetch", (async (input: RequestInfo | URL, init?: RequestInit) => {
-      calls.push({ url: String(input), body: typeof init?.body === "string" ? init.body : "" });
+      const url = String(input);
+      // The reply gate classifies the channel first; this thread is internal.
+      if (url.includes("/api/conversations.info")) return json({ ok: true, channel: { id: "C1", is_ext_shared: false } });
+      calls.push({ url, body: typeof init?.body === "string" ? init.body : "" });
       return json({ ok: true, channel: "C1", ts: "1700000000.000200" });
     }) as typeof fetch);
     try {
