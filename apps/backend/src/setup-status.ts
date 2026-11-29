@@ -17,7 +17,7 @@ import { LOCAL_RUNTIME_FLAG, type ChannelSetupStatuses } from "@shiba/shared";
 import { readModelRoute, readToolSetup, type ModelRouteStatus, type ToolSetupRow } from "./model-route-status.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { mailboxDirectoryStub } from "./mailbox-do.js";
-import { EMAIL_ADDRESS_RE } from "./channels/email/index.js";
+import { EMAIL_ADDRESS_RE } from "./email-task-validation.js";
 import { parseChannelRepoMap } from "./slack-context.js";
 
 export interface SetupStatus {
