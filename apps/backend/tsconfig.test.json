@@ -7,6 +7,7 @@
     "baseUrl": ".",
     "paths": {
       "@tanstack/react-router": ["../frontend/node_modules/@tanstack/react-router"],
+      "@shiba/sdk": ["../../packages/sdk/src/index.ts"],
       "lucide-react": ["../frontend/src/icons.tsx"]
     },
     "jsx": "react-jsx",
