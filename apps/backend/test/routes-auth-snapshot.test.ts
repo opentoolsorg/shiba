@@ -446,6 +446,10 @@ const ROUTES: RouteCase[] = [
   get("/api/local/pending", 404, "SHIBA_LOCAL_RUNTIME unset → 404"),
   post("/api/local/pair", 404, "SHIBA_LOCAL_RUNTIME unset → 404"),
   post("/api/local/events", 404, "SHIBA_LOCAL_RUNTIME unset → 404"),
+  post("/api/agent-host/poll", 404, "agent-host device surface self-authenticates; feature dark → 404", {
+    headers: { "content-type": "application/json" }, body: "{}",
+  }),
+  post("/api/agent-hosts/pairing-codes", 401, "agent-host operator surface remains dashboard-gated"),
 ];
 
 describe("route auth snapshot — unauthenticated requests (Access-configured env)", () => {

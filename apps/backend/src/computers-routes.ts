@@ -188,7 +188,7 @@ export async function handleComputers(request: Request, env: Env): Promise<Respo
 
   if (url.pathname === "/api/computers") {
     if (request.method !== "GET") return methodNotAllowed();
-    return stub.fetch(new Request("https://local-dispatch/computers"));
+    return stub.fetch(new Request(`https://local-dispatch/computers?agentHostOwner=${encodeURIComponent(dashboardOwner)}`));
   }
 
   if (url.pathname === "/api/computers/revoke") {
@@ -196,6 +196,15 @@ export async function handleComputers(request: Request, env: Env): Promise<Respo
     const body = (await request.json().catch(() => null)) as { machineId?: unknown } | null;
     if (typeof body?.machineId !== "string" || body.machineId === "") {
       return Response.json({ error: "machineId is required." }, { status: 400 });
+    }
+    if (body.machineId.startsWith("ah_")) {
+      return stub.fetch(
+        new Request("https://local-dispatch/agent-host/revoke", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ hostId: body.machineId, ownerId: dashboardOwner }),
+        }),
+      );
     }
     return stub.fetch(
       new Request("https://local-dispatch/revoke-computer", {

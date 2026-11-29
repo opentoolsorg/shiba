@@ -36,7 +36,7 @@
  * nothing but Node and git installed.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID, webcrypto } from "node:crypto";
 import { unlinkSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -141,9 +141,10 @@ function parseArgs(argv) {
       fail(`Unknown argument ${argv[i]}`, EXIT_USAGE);
     }
   }
-  if (args.connect && !args.pair)
+  const agentPairing = process.env.SHIBA_AGENT_HOST === "1";
+  if (!agentPairing && args.connect && !args.pair)
     fail("--pair needs a token in SHIBA_PAIRING_TOKEN; it is never an argument.", EXIT_USAGE);
-  if (Boolean(args.connect) !== Boolean(args.pair))
+  if (!agentPairing && Boolean(args.connect) !== Boolean(args.pair))
     fail("--connect and --pair must be given together.", EXIT_USAGE);
   if (args.inspectPersonal && (! ["claude-code", "codex"].includes(args.inspectPersonal) || args.connect || args.personalHarness || args.personalBilling || args.personalAccount)) fail("Inspect one supported personal harness separately.", EXIT_USAGE);
   if (args.personalHarness || args.personalBilling || args.personalAccount) {
@@ -173,6 +174,176 @@ let heldClaim;
 let stopActiveExecution;
 let terminationFailure;
 let onTerminationFailure;
+let agentHostMode = false;
+let agentHost = null;
+let deviceSigningKey = null;
+let activeAgentCommand = null;
+
+const AGENT_HOST_POLL_WAIT_MS = 25_000;
+const AGENT_HOST_WORDS = [
+  "amber", "anchor", "apple", "arch", "atlas", "basil", "beacon", "birch",
+  "breeze", "brook", "cable", "canyon", "cedar", "cinder", "clover", "comet",
+  "coral", "cricket", "crystal", "dawn", "delta", "drift", "ember", "falcon",
+  "fern", "flint", "forest", "frost", "garden", "glacier", "harbor", "hazel",
+  "heron", "island", "jasper", "juniper", "kestrel", "lagoon", "lantern", "linden",
+  "lotus", "lumen", "maple", "meadow", "meridian", "mesa", "mist", "onyx",
+  "orchid", "otter", "pebble", "pepper", "pilot", "pine", "plover", "quartz",
+  "raven", "reed", "ridge", "river", "rocket", "saffron", "sage", "shadow",
+  "sierra", "silver", "solace", "sparrow", "spruce", "stone", "summit", "thicket",
+  "timber", "topaz", "trails", "tulip", "umber", "valley", "velvet", "violet",
+  "walnut", "willow", "zephyr", "zinnia",
+];
+
+function base64Url(bytes) {
+  return Buffer.from(bytes).toString("base64url");
+}
+function sha256Hex(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+function agentHostPhrase(pairingCode, publicKey) {
+  const digest = createHash("sha256").update(`shiba-agent-host-verification-v1\n${sha256Hex(pairingCode)}\n${publicKey}`).digest();
+  return [0, 1, 2].map((index) => AGENT_HOST_WORDS[digest[index] % AGENT_HOST_WORDS.length]).join("-");
+}
+function credentialClaims(credential) {
+  const [, payload] = credential.split(".");
+  return JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+}
+async function signAgentHost(message) {
+  const signature = await webcrypto.subtle.sign({ name: "Ed25519" }, deviceSigningKey, new TextEncoder().encode(message));
+  return base64Url(signature);
+}
+async function loadDeviceKey() {
+  const keyPath = path.join(runRoot, "agent-host-ed25519.json");
+  await fs.mkdir(runRoot, { recursive: true, mode: 0o700 });
+  try {
+    const saved = JSON.parse(await fs.readFile(keyPath, "utf8"));
+    deviceSigningKey = await webcrypto.subtle.importKey("pkcs8", Buffer.from(saved.privateKey, "base64url"), { name: "Ed25519" }, false, ["sign"]);
+    return saved.publicKey;
+  } catch {}
+  const pair = await webcrypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+  const privateKey = base64Url(await webcrypto.subtle.exportKey("pkcs8", pair.privateKey));
+  const publicKey = base64Url(await webcrypto.subtle.exportKey("spki", pair.publicKey));
+  const temporary = `${keyPath}.${process.pid}.tmp`;
+  await fs.writeFile(temporary, `${JSON.stringify({ version: 1, publicKey, privateKey })}\n`, { mode: 0o600 });
+  await fs.chmod(temporary, 0o600);
+  await fs.rename(temporary, keyPath);
+  deviceSigningKey = await webcrypto.subtle.importKey("pkcs8", Buffer.from(privateKey, "base64url"), { name: "Ed25519" }, false, ["sign"]);
+  return publicKey;
+}
+async function agentCredentialProof(hostId, proofChallenge) {
+  return signAgentHost(`shiba-agent-host-enrollment-v1\n${hostId}\n${proofChallenge}`);
+}
+async function signedAgentPost(sub, body, timeoutMs = 10_000) {
+  if (!agentHost?.credential) throw Object.assign(new Error("agent host credential unavailable"), { status: 401 });
+  if (sub !== "credentials/refresh" && agentHost.expiresAt - Date.now() < 30_000) await refreshAgentCredential();
+  const encoded = JSON.stringify(body ?? {});
+  const pathName = `/api/agent-host/${sub}`;
+  const claims = credentialClaims(agentHost.credential);
+  const timestamp = String(Date.now());
+  const nonce = randomUUID();
+  const canonical = ["shiba-agent-host-request-v1", "POST", pathName, timestamp, nonce, sha256Hex(encoded), claims.credentialId].join("\n");
+  const res = await fetch(`${workerUrl}${pathName}`, {
+    method: "POST",
+    redirect: "manual",
+    headers: {
+      "content-type": "application/json",
+      "X-Shiba-Agent-Host-Credential": agentHost.credential,
+      "X-Shiba-Agent-Host-Id": agentHost.hostId,
+      "X-Shiba-Agent-Host-Timestamp": timestamp,
+      "X-Shiba-Agent-Host-Nonce": nonce,
+      "X-Shiba-Agent-Host-Signature": await signAgentHost(canonical),
+    },
+    body: encoded,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const text = await res.text();
+  if (res.status >= 300 && res.status < 400) throw Object.assign(new Error(`${sub}: redirected instead of JSON`), { status: res.status, accessHtml: true });
+  if (!res.ok) throw Object.assign(new Error(`${sub}: HTTP ${res.status}`), { status: res.status });
+  return text ? JSON.parse(text) : {};
+}
+let agentCredentialRefreshPromise = null;
+async function refreshAgentCredential() {
+  if (agentCredentialRefreshPromise) return agentCredentialRefreshPromise;
+  agentCredentialRefreshPromise = (async () => {
+    try {
+      const response = await signedAgentPost("credentials/refresh", {}, 10_000);
+      agentHost = { ...agentHost, credential: response.credential, credentialId: response.credentialId, expiresAt: response.expiresAt, folderGrant: response.folderGrant };
+    } catch (error) {
+      if (![401, 403].includes(error.status)) throw error;
+      // A host that was offline past rotation can re-prove possession of its
+      // device key with the enrollment challenge; revocation still fails here.
+      await requestAgentCredential();
+      return;
+    }
+    await writeConfig(await readConfig().then((config) => ({ ...config, agentHost })));
+  })();
+  try {
+    await agentCredentialRefreshPromise;
+  } finally {
+    agentCredentialRefreshPromise = null;
+  }
+}
+async function requestAgentCredential() {
+  const proof = await agentCredentialProof(agentHost.hostId, agentHost.proofChallenge);
+  const res = await fetch(`${workerUrl}/api/agent-host/credentials`, {
+    method: "POST",
+    redirect: "manual",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ version: 1, hostId: agentHost.hostId, proofChallenge: agentHost.proofChallenge, ...proof }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw Object.assign(new Error(`credentials: HTTP ${res.status}`), { status: res.status });
+  const response = await res.json();
+  agentHost = { ...agentHost, credential: response.credential, credentialId: response.credentialId, expiresAt: response.expiresAt, folderGrant: response.folderGrant };
+  const config = await readConfig();
+  await writeConfig({ ...config, agentHost });
+}
+async function pairAgentHost(url, pairingCode) {
+  workerUrl = deploymentOrigin(url);
+  const publicKey = await loadDeviceKey();
+  const response = await fetch(`${workerUrl}/api/agent-host/enroll`, {
+    method: "POST",
+    redirect: "manual",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      version: 1,
+      pairingCode,
+      hostname,
+      platform,
+      hostVersion: DAEMON_VERSION,
+      publicKey,
+      capabilities: { harnesses, maxConcurrentRuns: 1 },
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    if (response.status === 401) fail("agent host pairing code expired, reused, or invalid — mint a new one in Remote Access.", EXIT_PAIR_TOKEN);
+    fail(`agent host pairing failed: HTTP ${response.status}`);
+  }
+  const enrolled = await response.json();
+  const localPhrase = agentHostPhrase(pairingCode, publicKey);
+  if (enrolled.verificationPhrase !== localPhrase) fail("agent host verification phrase mismatch; do not approve this host.", EXIT_PAIR_TOKEN);
+  await writeConfig({ workerUrl, agentHost: { hostId: enrolled.hostId, publicKey, keyFingerprint: enrolled.keyFingerprint, proofChallenge: enrolled.proofChallenge } });
+  console.log(`shiba-local: agent host enrollment pending as ${enrolled.hostId}`);
+  console.log(`shiba-local: verification phrase: ${enrolled.verificationPhrase}`);
+  console.log("shiba-local: approve this exact phrase and select folder grants in Remote Access; the host will wait for its first credential.");
+}
+function realpathInside(root, candidate) {
+  const relative = path.relative(root, candidate);
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+async function assertAgentRunRootGranted() {
+  const grant = agentHost?.folderGrant;
+  if (!grant?.roots?.length) fail("agent host has no approved folder grant.", EXIT_USAGE);
+  await fs.mkdir(runRoot, { recursive: true, mode: 0o700 });
+  const actual = await fs.realpath(runRoot);
+  for (const root of grant.roots) {
+    try {
+      if (realpathInside(await fs.realpath(root), actual)) return;
+    } catch {}
+  }
+  fail(`agent host run root ${runRoot} is outside every approved folder grant.`, EXIT_USAGE);
+}
 const groupedChildren = new WeakSet();
 const closedChildren = new WeakSet();
 const ownedChildren = new Set();
@@ -243,6 +414,26 @@ function ownChild(child, detached, execution) {
 }
 
 async function post(sub, body) {
+  if (agentHostMode) {
+    if (sub === "claim") {
+      const polled = await signedAgentPost("poll", { waitMs: AGENT_HOST_POLL_WAIT_MS }, AGENT_HOST_POLL_WAIT_MS + 10_000);
+      const command = polled.command;
+      if (!command) return { envelope: null };
+      if (command.type !== "tool.call" || command.tool !== "shiba.local.run") throw new Error("agent host received an unsupported tool call.");
+      activeAgentCommand = command;
+      return { envelope: command.input.envelope, claimToken: command.leaseId };
+    }
+    if (sub === "result") {
+      if (!activeAgentCommand) throw new Error("agent host result without an active tool call.");
+      return signedAgentPost(`ack/${activeAgentCommand.commandId}`, {
+        leaseId: body.claimToken,
+        result: { status: body.result.status === "completed" ? "completed" : "failed", runResult: body.result },
+      }, 20_000);
+    }
+    if (["events", "approval", "control"].includes(sub)) return signedAgentPost(sub, body, 10_000);
+    if (sub === "heartbeat") return signedAgentPost("heartbeat", {}, 10_000);
+    throw new Error(`agent host does not implement legacy verb ${sub}`);
+  }
   const encoded = JSON.stringify(body);
   if (personalBinding && Buffer.byteLength(encoded, "utf8") > (sub === "result" ? 8 * 1024 * 1024 : sub === "events" ? 1024 * 1024 : 16 * 1024)) {
     stopActiveExecution?.("Personal request exceeds its transfer limit.");
@@ -1132,6 +1323,18 @@ async function revoked() {
 }
 
 async function heartbeat() {
+  if (agentHostMode) {
+    try {
+      const response = await signedAgentPost("heartbeat", {}, 10_000);
+      if (activeRunId && response.cancelExecutionIds?.includes(activeRunId)) stopActiveExecution?.("Agent host run was cancelled.");
+      report({ state: "heartbeat", ok: true, agentHost: agentHost?.hostId });
+    } catch (error) {
+      report({ state: "heartbeat", ok: false, agentHost: agentHost?.hostId });
+      if (error.status === 401 || error.status === 403) await revoked();
+      console.error(`shiba-local: agent host heartbeat failed: ${error.message}`);
+    }
+    return;
+  }
   if (!personalBinding) await refreshReasonNetworkCapability();
   try {
     if (personalBinding && activeRunId) await refreshPersonalReceipt();
@@ -1220,9 +1423,41 @@ async function main() {
   if (personalBoot && process.env.SHIBA_REASON_NETWORK_COMPANION === "1") fail("Personal execution cannot use the companion lane.", EXIT_USAGE);
   harnesses = personalBoot ? [args.personalSelection?.harness ?? initialConfig.personalSelection?.harness].filter(Boolean) : probeHarnesses();
   if (!personalBoot) await refreshReasonNetworkCapability({ strict: process.env.SHIBA_REASON_NETWORK_COMPANION === "1" });
-  if (args.connect) await pair(args.connect, args.pair);
+  agentHostMode = process.env.SHIBA_AGENT_HOST === "1" || Boolean(initialConfig.agentHost);
+  if (agentHostMode && (personalBoot || reasonNetworkEnabled)) fail("Agent host mode cannot use personal or companion execution lanes.", EXIT_USAGE);
+  if (agentHostMode && args.connect) {
+    const pairingCode = process.env.SHIBA_AGENT_HOST_CODE ?? "";
+    delete process.env.SHIBA_AGENT_HOST_CODE;
+    if (!pairingCode) fail("Agent host pairing needs SHIBA_AGENT_HOST_CODE in the environment.", EXIT_USAGE);
+    await pairAgentHost(args.connect, pairingCode);
+  } else if (!agentHostMode && args.connect) await pair(args.connect, args.pair);
   // Env vars win so the pre-pairing deployment-bearer setup keeps working unchanged.
   const config = await readConfig();
+  if (agentHostMode) {
+    if (!config.agentHost || !config.workerUrl) fail("Agent host is not paired; run with SHIBA_AGENT_HOST=1, SHIBA_AGENT_HOST_CODE, and --connect.", EXIT_USAGE);
+    workerUrl = deploymentOrigin(config.workerUrl);
+    if (process.env.SHIBA_WORKER_URL && deploymentOrigin(process.env.SHIBA_WORKER_URL) !== workerUrl) fail("Saved agent host pairing belongs to another Worker URL.", EXIT_USAGE);
+    agentHost = config.agentHost;
+    const publicKey = await loadDeviceKey();
+    if (publicKey !== agentHost.publicKey) fail("Agent host device key changed; re-pair this host.", EXIT_USAGE);
+    machineId = agentHost.hostId;
+    for (;;) {
+      try {
+        await requestAgentCredential();
+        break;
+      } catch (error) {
+        if (![403, 404].includes(error.status)) throw error;
+        console.log("shiba-local: agent host approval is pending; waiting…");
+        if (args.once) process.exit(1);
+        await new Promise((resolve) => setTimeout(resolve, 5_000));
+      }
+    }
+    await assertAgentRunRootGranted();
+    await heartbeat();
+    setInterval(heartbeat, HEARTBEAT_MS).unref();
+    console.log(`shiba-local: agent host ${agentHost.hostId} polling ${workerUrl}/api/agent-host (root ${runRoot})`);
+    report({ state: "polling", machineId, harnesses, agentHost: true });
+  }
   if (config.personalExecution) {
     personalBinding = validatePersonalBinding(config.personalExecution, deploymentOrigin(config.workerUrl));
     if (process.env.LOCAL_ADAPTER_TOKEN || (process.env.SHIBA_WORKER_URL && deploymentOrigin(process.env.SHIBA_WORKER_URL) !== personalBinding.scope.origin) || reasonNetworkEnabled) fail("Personal pairing cannot use operator credentials, another deployment, or companion execution.", EXIT_USAGE);
@@ -1232,15 +1467,15 @@ async function main() {
     if (args.personalSelection) await writeConfig({ ...config, personalSelection });
     harnesses = [personalSelection.harness];
   } else if (args.personalSelection) fail("Personal selection requires an owner-bound personal pairing.", EXIT_USAGE);
-  const configuredUrl = process.env.SHIBA_WORKER_URL ?? config.workerUrl ?? "";
-  workerUrl = configuredUrl ? deploymentOrigin(configuredUrl) : "";
-  const adapterToken = process.env.LOCAL_ADAPTER_TOKEN ?? config.adapterToken ?? "";
+  const configuredUrl = agentHostMode ? "" : (process.env.SHIBA_WORKER_URL ?? config.workerUrl ?? "");
+  if (!agentHostMode) workerUrl = configuredUrl ? deploymentOrigin(configuredUrl) : "";
+  const adapterToken = agentHostMode ? "agent-host" : (process.env.LOCAL_ADAPTER_TOKEN ?? config.adapterToken ?? "");
   // A saved machine credential belongs only to the deployment that issued it.
   if (!process.env.LOCAL_ADAPTER_TOKEN && config.adapterToken &&
       (!config.workerUrl || deploymentOrigin(config.workerUrl) !== workerUrl)) {
     fail("Saved pairing belongs to another Worker URL; re-pair or provide LOCAL_ADAPTER_TOKEN explicitly.");
   }
-  if (reasonNetworkEnabled && !config.machineId)
+  if (!agentHostMode && reasonNetworkEnabled && !config.machineId)
     fail("Reason Network companion requires the paired per-machine daemon credential saved by Remote Access.");
   if (workerUrl === "")
     fail(
@@ -1252,14 +1487,18 @@ async function main() {
       "LOCAL_ADAPTER_TOKEN is required — the deployment's daemon bearer — or pair with --connect/--pair.",
       EXIT_USAGE,
     );
-  AUTH = { Authorization: `Bearer ${adapterToken}` };
-  machineId =
-    (process.env.LOCAL_ADAPTER_TOKEN ? undefined : config.machineId) ?? (await localMachineId());
-  await reapDeadWorkspaces();
-  await heartbeat();
-  setInterval(heartbeat, HEARTBEAT_MS).unref();
-  console.log(`shiba-local: polling ${workerUrl}/api/local as ${operator} (root ${runRoot})`);
-  report({ state: "polling", machineId, harnesses });
+  AUTH = agentHostMode ? {} : { Authorization: `Bearer ${adapterToken}` };
+  if (!agentHostMode) {
+    machineId =
+      (process.env.LOCAL_ADAPTER_TOKEN ? undefined : config.machineId) ?? (await localMachineId());
+    await reapDeadWorkspaces();
+    await heartbeat();
+    setInterval(heartbeat, HEARTBEAT_MS).unref();
+    console.log(`shiba-local: polling ${workerUrl}/api/local as ${operator} (root ${runRoot})`);
+    report({ state: "polling", machineId, harnesses });
+  } else {
+    await reapDeadWorkspaces();
+  }
   let idlePolls = 0;
   for (;;) {
     // gracefulStop owns settlement once stopping; never claim a run it will abandon.

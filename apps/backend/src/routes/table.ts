@@ -106,6 +106,8 @@ export const ROUTES: readonly RouteEntry[] = [
   route("subscriptionAuthResponse", "authenticated", "*", "^/api/(?:auth/(?:claude|codex|cursor|antigravity)-subscription|antigravity/callback)", "session", handlers.subscriptionAuthResponse),
   route("mcpResponse", "authenticated", "*", "^/mcp(?:/|$)", "bearer", handlers.mcpResponse),
   route("local", "authenticated", "*", "^/api/local(?:/|$)", "bearer", handlers.local),
+  route("agentHostDevice", "authenticated", "*", "^/api/agent-host(?:/|$)", "bearer", handlers.agentHostDevice, "Self-authenticating Ed25519 device credential surface."),
+  route("agentHostAdmin", "authenticated", "*", "^/api/agent-hosts(?:/|$)", "session", handlers.agentHostAdmin, "Deployment-operator pairing, approval, folder grants, and revocation."),
   route("internal", "authenticated", "*", "^/internal/", "internal", handlers.internal),
   route("approvalsResponse", "authenticated", "*", "^/api/approvals$", "session", handlers.approvalsResponse),
   route("collaborationResponse", "authenticated", "*", "^/api/collaboration(?:/|$)", "session", handlers.collaborationResponse),

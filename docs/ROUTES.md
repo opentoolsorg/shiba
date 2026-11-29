@@ -88,6 +88,8 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | subscriptionAuthResponse | authenticated | `*` | `^/api/(?:auth/(?:claude\|codex\|cursor\|antigravity)-subscription\|antigravity/callback)` | session |  |
 | mcpResponse | authenticated | `*` | `^/mcp(?:/\|$)` | bearer |  |
 | local | authenticated | `*` | `^/api/local(?:/\|$)` | bearer |  |
+| agentHostDevice | authenticated | `*` | `^/api/agent-host(?:/\|$)` | bearer | Self-authenticating Ed25519 device credential surface. |
+| agentHostAdmin | authenticated | `*` | `^/api/agent-hosts(?:/\|$)` | session | Deployment-operator pairing, approval, folder grants, and revocation. |
 | internal | authenticated | `*` | `^/internal/` | internal |  |
 | approvalsResponse | authenticated | `*` | `^/api/approvals$` | session |  |
 | collaborationResponse | authenticated | `*` | `^/api/collaboration(?:/\|$)` | session |  |
