@@ -228,13 +228,20 @@ export async function handleSlackCommand(
   }
   // Slack retries slash commands inside the signature window; dedupe on the
   // per-invocation trigger_id so a replayed signed payload cannot queue a
-  // second run. Dedupe failures fail open — the signature still gates callers.
+  // second run. Slack always sends trigger_id. If the durable check cannot
+  // prove this invocation is new, fail closed and let the human retry.
   const triggerId = params.get("trigger_id") ?? "";
-  if (triggerId !== "") {
-    const already = await seenDelivery(env, `slack-command:${triggerId}`).catch(() => false);
-    if (already) {
-      return Response.json({ response_type: "ephemeral", text: "Already processed." });
-    }
+  if (!/^[A-Za-z0-9._-]{8,200}$/.test(triggerId)) {
+    return Response.json({ response_type: "ephemeral", text: "Malformed Slack command invocation." });
+  }
+  let already = false;
+  try {
+    already = await seenDelivery(env, `slack-command:${triggerId}`);
+  } catch {
+    return Response.json({ response_type: "ephemeral", text: "Shiba could not confirm whether this command was already processed. Try again." });
+  }
+  if (already) {
+    return Response.json({ response_type: "ephemeral", text: "Already processed." });
   }
   let parsed: ParsedSlackCommand;
   try {
