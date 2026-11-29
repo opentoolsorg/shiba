@@ -13,12 +13,14 @@ import { isAccessConfigured } from "./request-auth.js";
 import { isHostedProviderAccessStopped } from "./hosted-provider-kill-switch.js";
 import { runSetupDoctor, type SetupDoctorReport } from "./setup-doctor.js";
 import { listMissingSetupSecrets, type SetupSecretRow } from "./setup-missing-secrets.js";
-import { LOCAL_RUNTIME_FLAG, type ChannelSetupStatuses } from "@shiba/shared";
+import { isTeamWorkspaceId, LOCAL_RUNTIME_FLAG, type ChannelSetupStatuses } from "@shiba/shared";
 import { readModelRoute, readToolSetup, type ModelRouteStatus, type ToolSetupRow } from "./model-route-status.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { mailboxDirectoryStub } from "./mailbox-do.js";
 import { EMAIL_ADDRESS_RE } from "./email-task-validation.js";
 import { parseChannelRepoMap } from "./slack-context.js";
+
+const TEAMS_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export interface SetupStatus {
   channels: ChannelSetupStatuses;
@@ -31,6 +33,14 @@ export interface SetupStatus {
   github: { token: boolean; app: boolean; publish: boolean; webhookSecret: boolean };
   linear: { webhookSecret: boolean; apiToken: boolean; defaultRepo: boolean };
   slackVerification: { signingSecret: boolean };
+  teams: {
+    appId: boolean;
+    appPassword: boolean;
+    tenantId: boolean;
+    workspaceId: boolean;
+    approvers: number;
+    channelRepos: boolean;
+  };
   gateway: { id: string; token: boolean; reachable: "yes" | "unauthorized" | "error" | "unknown"; hostedAccessStopped: boolean };
   access: { required: boolean };
   betterAuth: { configured: boolean };
@@ -172,6 +182,10 @@ export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: 
     .split(",")
     .map((id) => id.trim())
     .filter(Boolean);
+  const teamsApprovers = (env.TEAMS_APPROVERS ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
   const registeredMailboxes = await readRegisteredMailboxSummary(env);
   const channels = readChannelSetupStatuses(env, approvers.length, registeredMailboxes);
   const sso = getSsoReadiness(env);
@@ -197,6 +211,14 @@ export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: 
     },
     slackVerification: {
       signingSecret: Boolean(env.SLACK_SIGNING_SECRET?.trim()),
+    },
+    teams: {
+      appId: Boolean(env.TEAMS_APP_ID?.trim() && TEAMS_UUID.test(env.TEAMS_APP_ID.trim())),
+      appPassword: Boolean(env.TEAMS_APP_PASSWORD?.trim()),
+      tenantId: Boolean(env.TEAMS_APP_TENANT_ID?.trim() && TEAMS_UUID.test(env.TEAMS_APP_TENANT_ID.trim())),
+      workspaceId: isTeamWorkspaceId(env.TEAMS_WORKSPACE_ID?.trim()),
+      approvers: teamsApprovers.length,
+      channelRepos: Boolean(env.TEAMS_CHANNEL_REPOS?.trim()),
     },
     gateway: {
       id: env.GATEWAY_ID || "default",
