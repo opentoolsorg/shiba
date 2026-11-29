@@ -14,6 +14,10 @@ in two test-only files:
   omitting parts of the row unless the platform genuinely lacks the surface
   (the row's `lane` fixture is the only optional part, and omitting it means
   the matrix proves nothing about that lane's replay handling).
+- `apps/backend/test/telegram-production-dedupe.test.ts` — production Worker
+  ingress proof that the Telegram route wires the durable Automations dedupe
+  boundary and returns a retryable, redacted 503 when that boundary fails.
+  Handler-level injection alone cannot catch a missing production wire.
 
 ## Invariants and where they are locked
 

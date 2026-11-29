@@ -4,11 +4,13 @@ import type { RetainedRun, StoredApproval } from "../types";
 import { extractCompletedDiff, type PendingApproval, statusLabel } from "../ui-helpers";
 import type { WorkPeekTab } from "../work-search";
 import { ApprovalCard } from "./ApprovalCard";
+import { BrowserPanel } from "./BrowserPanel";
 import { DiffViewer } from "./DiffViewer";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunLivePanel } from "./RunLivePanel";
 import { type RunStage, RunStageRail, runStages } from "./RunStageRail";
 import { WorkDetailModal } from "./WorkDetailModal";
+import { budgetHoldPeriodLabel, isBudgetHeldRun, runVisibilityLabel } from "./run-visibility";
 import { DecidedApprovalRow, StoredApprovalCard } from "./WorkspacePanel";
 import type { WorkTask } from "./WorkView";
 
@@ -90,7 +92,10 @@ export function WorkPeek(props: WorkPeekProps) {
   const frozenRunId = storedApproval?.kind === "pr_publish" && typeof storedApproval.payload === "object" && storedApproval.payload !== null ? (storedApproval.payload as { runId?: unknown }).runId : undefined;
   const publicationRunId = typeof frozenRunId === "string" && frozenRunId ? frozenRunId : undefined;
   const frozen = storedApproval?.payload ?? pendingApproval?.input;
-  const content =
+  const threadBrowser = task.kind === "session" && props.sessionId !== undefined ? (
+    <BrowserPanel sessionId={props.sessionId} />
+  ) : null;
+  const baseContent =
     custom ??
     (tab === "approval" ? (
       storedApproval && props.decisionResults?.[task.id] === "queued" ? (
@@ -242,8 +247,10 @@ export function WorkPeek(props: WorkPeekProps) {
             showDiff={false}
           />
         ) : null}
+        {threadBrowser}
       </div>
     ));
+  const content = custom && threadBrowser ? <>{custom}{threadBrowser}</> : baseContent;
 
   return (
     <WorkDetailModal label={`Work inspector: ${task.title}`} onClose={onClose}>
@@ -254,7 +261,7 @@ export function WorkPeek(props: WorkPeekProps) {
           </p>
           <h2 className="mt-1 break-words font-serif text-2xl">{task.title}</h2>
           <p className="mt-2 text-xs">
-            {run ? statusLabel(run.status) : task.stateLabel}
+            {run ? runVisibilityLabel(run) : task.stateLabel}
             {run?.pullUrl ? " · PR linked" : ""}
           </p>
           {run?.status === "completed" && props.onRepeat ? <button type="button" className={`${control} mt-3`} onClick={props.onRepeat}>Repeat this…</button> : null}
@@ -316,6 +323,12 @@ export function WorkPeek(props: WorkPeekProps) {
           </button>
         ))}
       </div>
+      {run && isBudgetHeldRun(run) ? (
+        <div role="status" className="shrink-0 border-b border-[var(--border-1)] px-4 py-3 text-xs">
+          Execution is paused because continuing would exceed the {budgetHoldPeriodLabel(run)}. Budget override
+          approval <code className="font-mono">{run.budgetHold?.approvalId}</code> must resolve before this run can continue.
+        </div>
+      ) : null}
       {props.notice ? (
         <div role="status" className="shrink-0 border-b border-[var(--border-1)] px-4 py-3 text-xs">
           {props.notice}

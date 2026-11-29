@@ -14,6 +14,7 @@
  * can decide an approval; approvals stay in the dashboard and Slack.
  */
 import type { Env } from "../../env.js";
+import { EMAIL_ADDRESS_RE } from "../../email-task-validation.js";
 import {
   ChannelUnsupportedError,
   type ChannelAdapter,
@@ -26,7 +27,6 @@ import {
 
 const EMAIL_AUTHSERV_ID = "mx.cloudflare.net";
 
-const ADDRESS_RE = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 const MESSAGE_ID_RE = /^<[!-;=?-~]{1,250}>$/;
 const CAPABILITIES: ReadonlySet<ChannelCapability> = new Set<ChannelCapability>(["post"]);
 
@@ -77,7 +77,7 @@ export function buildEmailEnvelope(input: {
 }): EmailEnvelope | null {
   const messageId = bracketed(input.messageId);
   const from = input.from?.trim().toLowerCase();
-  if (!messageId || !from || !ADDRESS_RE.test(from)) return null;
+  if (!messageId || !from || !EMAIL_ADDRESS_RE.test(from)) return null;
   const inReplyTo = bracketed(input.inReplyTo);
   const references = (input.references ?? [])
     .map(bracketed)
@@ -112,8 +112,8 @@ function parseEnvelope(rawBody: string): EmailEnvelope | null {
     typeof envelope.to !== "string" ||
     typeof envelope.subject !== "string" ||
     typeof envelope.text !== "string" ||
-    !ADDRESS_RE.test(envelope.from) ||
-    !ADDRESS_RE.test(envelope.to)
+    !EMAIL_ADDRESS_RE.test(envelope.from) ||
+    !EMAIL_ADDRESS_RE.test(envelope.to)
   )
     return null;
   return envelope as EmailEnvelope;
@@ -156,7 +156,7 @@ export function cleanSubject(subject: string): string {
 }
 
 function conversationKeyFor(sender: string): string {
-  return ADDRESS_RE.test(sender) ? `email:${sender}` : "";
+  return EMAIL_ADDRESS_RE.test(sender) ? `email:${sender}` : "";
 }
 
 export const emailTransport: ChannelTransport = {
@@ -232,7 +232,7 @@ export function createEmailAdapter(sendEmail: SendEmail): ChannelAdapter {
     async post(post) {
       const from = typeof post.native?.from === "string" ? post.native.from.trim() : "";
       const subject = typeof post.native?.subject === "string" ? post.native.subject : "";
-      if (!ADDRESS_RE.test(post.placeId) || !ADDRESS_RE.test(from))
+      if (!EMAIL_ADDRESS_RE.test(post.placeId) || !EMAIL_ADDRESS_RE.test(from))
         throw new Error("Email post needs a valid sender and recipient.");
       if (/[\r\n]/.test(subject)) throw new Error("Email subject must be a single line.");
       const inReplyTo = bracketed(post.replyToMessageId);

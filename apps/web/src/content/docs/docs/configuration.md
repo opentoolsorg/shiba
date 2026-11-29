@@ -142,7 +142,7 @@ Intake is provably dashboard-only: `runtime: "local"` is refused at intake on ev
 | `GITHUB_WEBHOOK_SECRET` | HMAC verification for GitHub webhook automations |
 | `GITHUB_PROJECT_TOKEN`, `GITHUB_PROJECT_NUMBER` | Optional Projects v2 board sync — a PAT with `project` scope and the board number; published PRs are added to the board and moved to "In review" |
 | `AI_GATEWAY_TOKEN` | Optional gateway authorization credential |
-| `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_APPROVERS` | Optional Slack integration and approver allowlist |
+| `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_APPROVERS` | Optional Slack integration and approver allowlist. The token and signing secret must come from the real installed Slack app; setup status reports only that local values are present, not live Slack access |
 | `SLACK_CHANNEL_REPOS` | Optional channel-to-repository mapping |
 | `TRIGGER_TOKEN` | Bearer token for `POST /api/trigger` (e.g. iPhone Apple Shortcuts); unset disables the route |
 | `TYPESAFE_API_KEY` | Optional TypeSafe integration |
