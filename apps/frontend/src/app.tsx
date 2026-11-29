@@ -9,6 +9,7 @@ import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-
  * Approval-gated coding tasks delegated to isolated Cloudflare Sandbox containers running OpenCode.
  */
 import { readRoomLink, useRoomLinkRoute } from "./room-links";
+import { useProjectWorkspaceRoute } from "./project-links";
 import { DEFAULT_THREAD_ID, readThreadLink, resolveLinkedThread, withThreadLink } from "./thread-links";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 import { useAgentChat } from "@cloudflare/ai-chat/react";
@@ -831,6 +832,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const teamIdentityAvailable = signedIn && /^[^\s@:]+@[^\s@:]+\.[^\s@:]+$/.test(orchestratorName ?? "");
   const teamDirectory = useTeamWorkspaceDirectory({ actorId: teamIdentityAvailable ? orchestratorName?.trim().toLowerCase() ?? null : null, enabled: teamIdentityAvailable });
   const roomRoute = useRoomLinkRoute(teamIdentityAvailable ? orchestratorName?.trim().toLowerCase() ?? null : null, teamDirectory);
+  useProjectWorkspaceRoute(teamDirectory);
   useEffect(() => {
     clearRoomIntentRef.current = roomRoute.clearIntent;
   }, [roomRoute.clearIntent]);
@@ -937,12 +939,17 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
 
   useEffect(() => {
     const onPop = () => {
-      historyTraversal.current = true;
-      setWorkLocationTick((tick) => tick + 1);
       const view = viewFromUrl();
+      const nextView = view ?? DEFAULT_VIEW;
+      // The URL-sync effect consumes this flag, but it only runs when the view
+      // changes. A same-view traversal (project to project, task to task) would
+      // leave the flag armed, and the next navigation — opening Analytics, say —
+      // would mistake itself for a traversal and keep the stale Projects address.
+      if (nextView !== syncedView.current) historyTraversal.current = true;
+      setWorkLocationTick((tick) => tick + 1);
       setWorkViewMode(workViewFromUrl());
       setAnalyticsRunId(view === "analytics" ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM) : null);
-      setMainView(view ?? DEFAULT_VIEW);
+      setMainView(nextView);
       if (view === "analytics") return;
       if (view === "settings") setSettingsSection(settingsSectionFromSearch(window.location.search));
       if (readRoomLink(window.location.search) !== null) return;

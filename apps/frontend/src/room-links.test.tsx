@@ -30,6 +30,11 @@ describe("canonical workspace room links", () => {
     expect(readRoomLink(search)).toBe("invalid");
   });
   it("ignores unrelated view parameters", () => expect(readRoomLink("?view=work")).toBeNull());
+  it("leaves a project deep link's workspace selector to the project route", () => {
+    expect(readRoomLink(`?workspace=${workspaceId}&project=p1`)).toBeNull();
+    // A room selector still claims the link, even when a project param rides along.
+    expect(readRoomLink(`?workspace=${workspaceId}&room=${roomId}&project=p1`)).toEqual(link);
+  });
   it("blocks a loaded room when browser navigation selects malformed room selectors", () => {
     openLink();
     const value = { ...directory(), selectedWorkspaceId: workspaceId };

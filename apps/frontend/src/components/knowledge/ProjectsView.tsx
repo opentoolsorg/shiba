@@ -4,7 +4,7 @@ import type {
   KnowledgeProject,
   KnowledgeProjectDetail,
 } from "@shiba/shared";
-import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
@@ -25,11 +25,19 @@ function readProjectQuery(): string | null {
   return new URLSearchParams(window.location.search).get("project");
 }
 
-function writeProjectQuery(projectId: string | null, mode: "push" | "replace" = "push") {
+function writeProjectQuery(
+  projectId: string | null,
+  mode: "push" | "replace" = "push",
+  workspaceId?: string | null,
+) {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
   if (projectId) url.searchParams.set("project", projectId);
   else url.searchParams.delete("project");
+  // The workspace selector is half of the link: without it a copy opens in
+  // whichever workspace the reader last used, where the project does not exist.
+  if (projectId && workspaceId) url.searchParams.set("workspace", workspaceId);
+  else url.searchParams.delete("workspace");
   const next = `${url.pathname}${url.search}${url.hash}`;
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   if (next === current) return;
@@ -64,6 +72,10 @@ export function ProjectsView({
     [workspaceId],
   );
 
+  // Mirrored synchronously so deep-link validation never races the renderer.
+  const projectsRef = useRef<KnowledgeProject[]>([]);
+  const firstLoadRef = useRef<Promise<unknown> | null>(null);
+
   const load = useCallback(async () => {
     const response = await fetch("/api/projects", {
       credentials: "same-origin",
@@ -78,14 +90,14 @@ export function ProjectsView({
     const loadedProjects = body.projects;
     const firstProjectId = loadedProjects[0]?.id ?? null;
     const requestedProjectId = readProjectQuery();
-    const requestedProjectExists = Boolean(
-      requestedProjectId && loadedProjects.some((item) => item.id === requestedProjectId),
-    );
-    if (requestedProjectId && !requestedProjectExists) writeProjectQuery(null, "replace");
+    projectsRef.current = loadedProjects;
     setProjects(loadedProjects);
     setLoaded(true);
     setSelectedId((current) => {
-      if (requestedProjectExists) return requestedProjectId;
+      // A requested project keeps the benefit of the doubt here: the list is
+      // capped at one page, so the detail load — not list membership — decides
+      // whether the deep link can be opened.
+      if (requestedProjectId) return requestedProjectId;
       if (current && loadedProjects.some((item) => item.id === current)) return current;
       return firstProjectId;
     });
@@ -102,6 +114,12 @@ export function ProjectsView({
       setDetail(body);
       setRename(body.project.name);
       setError(null);
+      // A deep-linked project can sit beyond the first list page; once its detail
+      // loads it is known to exist here, so the sidebar reflects the selection.
+      if (!projectsRef.current.some((item) => item.id === body.project.id)) {
+        projectsRef.current = [body.project, ...projectsRef.current];
+        setProjects(projectsRef.current);
+      }
     },
     [workspaceHeaders],
   );
@@ -134,16 +152,43 @@ export function ProjectsView({
   }, [workspaceHeaders]);
 
   useEffect(() => {
-    void load().catch((err: unknown) =>
+    const request = load().catch((err: unknown) =>
       setError(err instanceof Error ? err.message : "Projects failed to load."),
     );
+    firstLoadRef.current ??= request;
   }, [load]);
   useEffect(() => {
-    if (selectedId)
-      void loadDetail(selectedId).catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : "Project failed to load."),
+    if (!selectedId) return;
+    let active = true;
+    void (async () => {
+      const failure = await loadDetail(selectedId).then(
+        () => null,
+        (err: unknown) => err,
       );
-  }, [selectedId, loadDetail]);
+      if (!failure) return;
+      // List membership decides whether this is a load error or a dead deep
+      // link, and the list is capped at one page — so the first list load must
+      // settle before the miss is believed.
+      if (firstLoadRef.current) await firstLoadRef.current.catch(() => undefined);
+      if (!active) return;
+      if (projectsRef.current.some((item) => item.id === selectedId)) {
+        setError(failure instanceof Error ? failure.message : "Project failed to load.");
+        return;
+      }
+      // A link that names another workspace is routed by the app: keep its
+      // selectors intact and show what is available here meanwhile.
+      const urlWorkspace = new URLSearchParams(window.location.search).get("workspace");
+      const foreign = Boolean(urlWorkspace && urlWorkspace !== (workspaceId ?? ""));
+      if (!foreign) writeProjectQuery(null, "replace");
+      setDetail(null);
+      setSelectedId((current) =>
+        current === selectedId ? (projectsRef.current[0]?.id ?? null) : current,
+      );
+    })();
+    return () => {
+      active = false;
+    };
+  }, [selectedId, loadDetail, workspaceId]);
   useEffect(() => {
     void loadLibrary().catch(() => {
       /* The picker remains unavailable; project contents still load. */
@@ -151,12 +196,10 @@ export function ProjectsView({
   }, [loadLibrary]);
   useEffect(() => {
     function syncSelectionFromLocation() {
+      // As with the initial load, a requested project is validated by its detail
+      // load; it may simply sit beyond the first list page.
       const requestedProjectId = readProjectQuery();
-      const requestedProjectExists = Boolean(
-        requestedProjectId && projects.some((item) => item.id === requestedProjectId),
-      );
-      if (requestedProjectId && !requestedProjectExists) writeProjectQuery(null, "replace");
-      setSelectedId(requestedProjectExists ? requestedProjectId : (projects[0]?.id ?? null));
+      setSelectedId(requestedProjectId ?? (projects[0]?.id ?? null));
     }
     window.addEventListener("popstate", syncSelectionFromLocation);
     return () => window.removeEventListener("popstate", syncSelectionFromLocation);
@@ -164,7 +207,7 @@ export function ProjectsView({
 
   function selectProject(projectId: string) {
     setSelectedId(projectId);
-    writeProjectQuery(projectId);
+    writeProjectQuery(projectId, "push", workspaceId);
   }
 
   const unassignedFiles = useMemo(

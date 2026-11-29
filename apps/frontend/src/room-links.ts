@@ -9,6 +9,9 @@ const isRoomId = (value: string): boolean => /^room_[a-f0-9]{24}$/.test(value);
 export function readRoomLink(search: string): RoomLinkIntent {
   const params = new URLSearchParams(search);
   if (!params.has("room") && !params.has("workspace")) return null;
+  // A workspace paired with a project selector is a project deep link, not a
+  // malformed room link; the project route owns that workspace context.
+  if (!params.has("room") && params.has("project")) return null;
   const workspaceId = params.get("workspace");
   const roomId = params.get("room") ?? "";
   if (params.getAll("workspace").length !== 1 || params.getAll("room").length !== 1 ||
