@@ -206,19 +206,54 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
 export async function enqueueIngestion(
   env: Env,
   input: Omit<IngestQueueMessage, "jobId"> & { mime: string },
+  options?: { restartExisting?: boolean },
 ): Promise<string> {
-  const jobId = `ingest_${randomHex(12)}`;
   const now = Date.now();
-  await env.AGENT_AUDIT.prepare(
+  const mintedJobId = `ingest_${randomHex(12)}`;
+  const inserted = await env.AGENT_AUDIT.prepare(
     `INSERT OR IGNORE INTO ingestion_jobs
      (id, source_kind, source_id, workspace_id, sha256, version, state, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?,?)`,
-  ).bind(jobId, input.sourceKind, input.sourceId, input.workspaceId, input.sha256, input.version, "pending", now, now).run();
-  const message: IngestQueueMessage = { jobId, ...input };
-  if (env.INGEST_QUEUE) {
-    await enqueue("INGEST_QUEUE", message as unknown as Record<string, unknown>, env);
-  } else {
-    await runIngestionJob(env, message);
+  ).bind(
+    mintedJobId,
+    input.sourceKind,
+    input.sourceId,
+    input.workspaceId,
+    input.sha256,
+    input.version,
+    "pending",
+    now,
+    now,
+  ).run();
+  let jobId = mintedJobId;
+  let shouldDispatch = (inserted.meta.changes ?? 0) === 1;
+  if (!shouldDispatch) {
+    const existing = await env.AGENT_AUDIT.prepare(
+      `SELECT id, state FROM ingestion_jobs WHERE source_kind=? AND source_id=? AND sha256=? AND version=?`,
+    )
+      .bind(input.sourceKind, input.sourceId, input.sha256, input.version)
+      .first<{ id: string; state: string }>();
+    if (!existing) throw new Error("Ingestion job missing after insert conflict.");
+    jobId = existing.id;
+    if (options?.restartExisting) {
+      const restarted = await env.AGENT_AUDIT.prepare(
+        `UPDATE ingestion_jobs SET state='pending', error=NULL, updated_at=?
+         WHERE id=? AND state IN ('processing','done','failed')`,
+      )
+        .bind(now, jobId)
+        .run();
+      // The state transition is the admission ticket: exactly one restart can
+      // claim it, while an already-pending job is still queued exactly once.
+      shouldDispatch = (restarted.meta.changes ?? 0) === 1;
+    }
+  }
+  if (shouldDispatch) {
+    const message: IngestQueueMessage = { jobId, ...input };
+    if (env.INGEST_QUEUE) {
+      await enqueue("INGEST_QUEUE", message as unknown as Record<string, unknown>, env);
+    } else {
+      await runIngestionJob(env, message);
+    }
   }
   return jobId;
 }

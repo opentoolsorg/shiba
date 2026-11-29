@@ -26,9 +26,10 @@ vi.mock("../src/org-request-auth.js", () => ({
 function makeEnv() {
   const { database, sqlite } = customAgentD1();
   const objects = new Map<string, Uint8Array>();
+  const send = vi.fn(async () => undefined);
   const env = {
     AGENT_AUDIT: database,
-    INGEST_QUEUE: { send: async () => undefined },
+    INGEST_QUEUE: { send },
     FILES: {
       put: async (key: string, bytes: Uint8Array) => { objects.set(key, bytes); return {}; },
       get: async (key: string) => {
@@ -37,7 +38,7 @@ function makeEnv() {
       },
     },
   } as unknown as Env;
-  return { env, sqlite };
+  return { env, sqlite, send };
 }
 
 function restoreRequest(noteId: string, sameOrigin = true) {
@@ -130,6 +131,27 @@ describe("archived notes", () => {
     await archiveNote(env, ownerNote.id);
     state.userId = OWNER;
     expect((await handleNotes(restoreRequest(ownerNote.id), env))?.status).toBe(200);
+  });
+
+  it("reuses an unfinished ingestion job when restoring", async () => {
+    const { env, send } = makeEnv();
+    state.workspaceId = "ws_notes";
+    const note = await createNote(env, {
+      workspaceId: "ws_notes", scope: "personal", title: "Interrupted", markdown: "archived", createdBy: CREATOR,
+    });
+    await archiveNote(env, note.id);
+    await env.AGENT_AUDIT.prepare(
+      `INSERT INTO ingestion_jobs (id, source_kind, source_id, workspace_id, sha256, version, state, created_at, updated_at)
+       VALUES ('ingest_existing','note',?,?,?,?,'failed',0,0)`,
+    ).bind(note.id, note.workspaceId, note.sha256, note.version).run();
+
+    const restored = await handleNotes(restoreRequest(note.id), env);
+    expect(restored?.status).toBe(200);
+    const body = await restored?.json() as { jobId?: string };
+    expect(body.jobId).toBe("ingest_existing");
+    expect(send).toHaveBeenCalledTimes(1);
+    const job = await env.AGENT_AUDIT.prepare(`SELECT state FROM ingestion_jobs WHERE id='ingest_existing'`).first();
+    expect(job).toMatchObject({ state: "pending" });
   });
 
   it("does not restore an active note", async () => {

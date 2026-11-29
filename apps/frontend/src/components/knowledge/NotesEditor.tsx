@@ -589,7 +589,7 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
           </>}
         </section>
       </div>
-      {activeId && !showArchived ? <div hidden={!chatOpen} className={chatOpen ? "border-t border-[var(--border-1)] p-3 lg:border-l lg:border-t-0" : "hidden"}>
+      {activeId ? <div hidden={!chatOpen || showArchived} className={chatOpen && !showArchived ? "border-t border-[var(--border-1)] p-3 lg:border-l lg:border-t-0" : "hidden"}>
         <NoteChatPanel key={`${workspaceId}:${scope}:${activeId}`} noteId={activeId} notes={notes} scope={scope} workspaceId={workspaceId} disabled={bodyLoading || !editor || Boolean(activeId && notes.find((note) => note.id === activeId && !canWriteNote(note)))} getDraftBody={() => (editor ? editorMarkdown(editor).slice(0, 24000) : "")} onAdd={(text) => {
           if (!editor || !bodyReady.current) return;
           // Parsed, not inserted as plain text: the serializer escapes literal Markdown characters.

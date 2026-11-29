@@ -179,6 +179,18 @@ describe("NotesEditor", () => {
     expect(screen.getByPlaceholderText("Ask about this note")).toHaveProperty("value", "draft question");
   });
 
+  it("keeps an unsent chat draft while browsing archived notes", async () => {
+    await openNote();
+    fireEvent.click(screen.getByRole("button", { name: "Toggle note chat" }));
+    const composer = await screen.findByPlaceholderText("Ask about this note");
+    await waitFor(() => expect(composer).toHaveProperty("disabled", false));
+    fireEvent.change(composer, { target: { value: "draft while archived" } });
+    fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+    await screen.findByText(/Archived notes are read-only/);
+    fireEvent.click(screen.getByRole("button", { name: "Active" }));
+    expect(screen.getByPlaceholderText("Ask about this note")).toHaveProperty("value", "draft while archived");
+  });
+
   it("deletes a note from the sidebar and opens the next note", async () => {
     await openNote();
     fireEvent.click(screen.getByRole("button", { name: "Delete Plan" }));

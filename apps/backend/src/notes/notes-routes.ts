@@ -95,7 +95,7 @@ export async function handleNotes(request: Request, env: Env): Promise<Response 
       const jobId = restored.ingestion.state === "done" ? undefined : await enqueueIngestion(env, {
         sourceKind: "note", sourceId: restored.id, workspaceId, scope: restored.scope,
         sha256: restored.sha256, version: restored.version, r2Key: note.r2Key, mime: "text/markdown",
-      });
+      }, { restartExisting: true });
       await publishNote(env, "note.updated", restored);
       return json({ note: restored, ...(jobId ? { jobId } : {}) });
     } catch (error) {

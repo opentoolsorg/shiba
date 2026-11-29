@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
-import { runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
+import { enqueueIngestion, runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
 import { insertFileRecord } from "../src/files/files-store.js";
 
 describe("ingestion consumer", () => {
@@ -55,5 +55,33 @@ describe("ingestion consumer", () => {
     expect(upsert).toHaveBeenCalled();
     const row = await database.prepare(`SELECT ingestion_state FROM files WHERE id=?`).bind(file.id).first<{ ingestion_state: string }>();
     expect(row?.ingestion_state).toBe("done");
+  });
+
+  it("reuses the stored job and dispatches a restart exactly once", async () => {
+    const { database } = customAgentD1();
+    const send = vi.fn(async () => undefined);
+    const env = {
+      AGENT_AUDIT: database,
+      INGEST_QUEUE: { send },
+    } as unknown as Env;
+    const input = {
+      sourceKind: "note" as const,
+      sourceId: "note_1",
+      workspaceId: "ws",
+      scope: "personal" as const,
+      sha256: "a".repeat(64),
+      version: 1,
+      r2Key: "notes/note_1/v1.md",
+      mime: "text/markdown",
+    };
+    const first = await enqueueIngestion(env, input);
+    expect(await enqueueIngestion(env, input)).toBe(first);
+    expect(send).toHaveBeenCalledTimes(1);
+    await database.prepare(`UPDATE ingestion_jobs SET state='failed' WHERE id=?`).bind(first).run();
+    expect(await enqueueIngestion(env, input, { restartExisting: true })).toBe(first);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(await database.prepare(`SELECT state FROM ingestion_jobs WHERE id=?`).bind(first).first()).toMatchObject({ state: "pending" });
+    expect(await enqueueIngestion(env, input, { restartExisting: true })).toBe(first);
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });
