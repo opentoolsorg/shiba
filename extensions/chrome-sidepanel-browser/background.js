@@ -30,22 +30,6 @@ function sendStatus(status) { chrome.runtime.sendMessage({ type: "shiba.status",
 function commandError(command, error) {
   return { version: PROTOCOL_VERSION, commandId: command.id, result: { ok: false, action: command.input.action, error } };
 }
-async function postDashboard(path, body) {
-  if (!state.dashboardOrigin) throw new Error("Connect the extension from Shiba first.");
-  const response = await fetch(new URL(path, state.dashboardOrigin), {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    let error = `Bridge failed (${response.status}).`;
-    try { error = (await response.json()).error ?? error; } catch {}
-    throw new Error(error);
-  }
-}
-async function report(command, result) {
-  try { await postDashboard("/api/chrome-browser/result", { version: PROTOCOL_VERSION, commandId: command.id, result }); }
-  catch (error) { sendStatus({ state: "error", detail: error.message }); }
-}
-
 async function tab(id) {
   try { return await chrome.tabs.get(id); } catch { return null; }
 }
@@ -167,7 +151,7 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     }
     if (message.type === "shiba.connect") {
       state.stoppedAt = 0;
-      sendResponse({ ok: true, connected: true });
+      sendResponse({ ok: true, connected: true, stoppedAt: state.stoppedAt || undefined });
       return;
     }
     if (message.type === "shiba.command") {
@@ -180,9 +164,8 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
         sendResponse({ ok: false, error: "Malformed or forbidden command." });
         return;
       }
-      sendResponse({ ok: true, accepted: true });
       const result = await execute(command);
-      await report(command, result);
+      sendResponse({ ok: true, accepted: true, commandId: command.id, result });
       return;
     }
     sendResponse({ ok: false, error: "Unknown extension message." });
@@ -209,7 +192,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "shiba.stop") {
       state.stoppedAt = Date.now();
       await closeOwnedTabs();
-      if (state.dashboardOrigin) await postDashboard("/api/chrome-browser/stop", { stoppedAt: state.stoppedAt }).catch(() => undefined);
       sendResponse({ ok: true });
       return;
     }

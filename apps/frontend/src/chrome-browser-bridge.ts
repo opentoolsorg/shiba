@@ -10,7 +10,7 @@ function chromeRuntime(): ChromeRuntime | null {
   return (globalThis as typeof globalThis & { chrome?: { runtime?: ChromeRuntime } }).chrome?.runtime ?? null;
 }
 
-function sendChromeMessage(message: unknown): Promise<{ ok?: boolean; error?: string } | null> {
+function sendChromeMessage(message: unknown): Promise<{ ok?: boolean; error?: string; commandId?: string; stoppedAt?: number; result?: unknown } | null> {
   const runtime = chromeRuntime();
   const sendMessage = runtime?.sendMessage;
   if (!runtime || !sendMessage) return Promise.resolve(null);
@@ -18,7 +18,7 @@ function sendChromeMessage(message: unknown): Promise<{ ok?: boolean; error?: st
     try {
       sendMessage(SHIBA_CHROME_EXTENSION_ID, message, (response) => {
         if (runtime.lastError) resolve(null);
-        else resolve(response && typeof response === "object" ? response as { ok?: boolean; error?: string } : null);
+        else resolve(response && typeof response === "object" ? response as { ok?: boolean; error?: string; commandId?: string; stoppedAt?: number; result?: unknown } : null);
       });
     } catch { resolve(null); }
   });
@@ -37,10 +37,18 @@ export function ChromeBrowserBridge() {
           const parsed = chromeBrowserPendingResponseSchema.safeParse(await pending.json().catch(() => null));
           if (parsed.success) {
             if (parsed.data.state === "stopped") await fetch("/api/chrome-browser/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
-            await sendChromeMessage({ version: 1, type: "shiba.connect" });
+            const connected = await sendChromeMessage({ version: 1, type: "shiba.connect" });
+            if (connected?.stoppedAt) await fetch("/api/chrome-browser/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
             for (const command of parsed.data.commands) {
-              const accepted = await sendChromeMessage({ version: 1, type: "shiba.command", command });
-              if (accepted?.ok) delay = 300;
+              const completed = await sendChromeMessage({ version: 1, type: "shiba.command", command });
+              if (completed?.ok) delay = 300;
+              if (completed?.commandId && completed.result) {
+                await fetch("/api/chrome-browser/result", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ version: 1, commandId: completed.commandId, result: completed.result }),
+                }).catch(() => undefined);
+              }
             }
           }
         }
