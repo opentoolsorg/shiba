@@ -105,6 +105,21 @@ test("internal health verification retries until the exact ok payload is live", 
   assert.deepEqual(result, { url: "https://shiba.example.com/internal/health", attempts: 3 });
 });
 
+test("internal health verification does not accept the locked bootstrap Worker", async () => {
+  await assert.rejects(
+    verifyInternalHealth({
+      host: "shiba.example.com",
+      attempts: 1,
+      fetchImpl: async () => ({
+        status: 200,
+        headers: { get: (name) => name.toLowerCase() === "x-shiba-bootstrap-lock" ? "1" : null },
+        json: async () => ({ ok: true }),
+      }),
+    }),
+    /bootstrap lock is still active/,
+  );
+});
+
 test("internal health verification reports the last failure", async () => {
   await assert.rejects(
     verifyInternalHealth({

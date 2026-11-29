@@ -114,8 +114,10 @@ export async function verifyInternalHealth({
       const response = await fetchImpl(url, { headers: { Accept: "application/json" } });
       if (response.status === 200) {
         const body = await response.json().catch(() => null);
-        if (body?.ok === true) return { url, attempts: attempt };
-        detail = "HTTP 200 with an unexpected JSON body";
+        if (response.headers?.get("x-shiba-bootstrap-lock") === "1") {
+          detail = "bootstrap lock is still active";
+        } else if (body?.ok === true) return { url, attempts: attempt };
+        else detail = "HTTP 200 with an unexpected JSON body";
       } else {
         detail = `HTTP ${response.status}`;
       }
