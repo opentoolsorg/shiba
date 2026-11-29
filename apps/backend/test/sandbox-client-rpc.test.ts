@@ -68,8 +68,6 @@ async function checkContainerProbe(context: TestContext, image: string, path: st
       docker(["pull", ref], 60_000);
     }
   }
-  const workerdContainers = () => docker(["ps", "-aq", "--filter", "name=workerd--Sandbox"], 5_000).split("\n").filter(Boolean);
-  const preexistingContainers = new Set(workerdContainers());
   const require = createRequire(await realpath(fileURLToPath(new URL("../node_modules/wrangler/package.json", import.meta.url))));
   const { build } = require("esbuild");
   const { Miniflare, convertV4MiniflareOptions } = require("miniflare");
@@ -107,14 +105,7 @@ async function checkContainerProbe(context: TestContext, image: string, path: st
     expect(response.status, body).toBe(200);
     check(body);
   } finally {
-    try {
-      await worker.dispose();
-    } finally {
-      // Workerd leaves the sandbox egress proxy container behind after Miniflare disposal.
-      for (const id of workerdContainers().filter((id) => !preexistingContainers.has(id))) {
-        docker(["rm", "-f", id], 5_000);
-      }
-    }
+    await worker.dispose();
   }
 }
 
