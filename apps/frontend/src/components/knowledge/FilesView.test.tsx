@@ -405,6 +405,23 @@ describe("FilesView", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
+  it("treats a single-dot hidden name like .pdf as extensionless editable text", async () => {
+    const record = { id: "file-hidden-pdf", name: ".pdf", mime: "text/plain", size: 10, version: 1, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
+    const api = vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [record] });
+      if (url.pathname === "/api/files/file-hidden-pdf/download") return new Response("hidden text", { status: 200 });
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    render(<FilesView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open .pdf" }));
+    await screen.findByRole("region", { name: ".pdf viewer" });
+    expect((await screen.findByLabelText("File contents") as HTMLTextAreaElement).value).toBe("hidden text");
+    expect(screen.queryByTitle(".pdf preview")).toBeNull();
+  });
+
   it("keeps a dirty draft on its base version after the file changes elsewhere and surfaces the conflict", async () => {
     const polls: Array<() => void> = [];
     vi.spyOn(globalThis, "setInterval").mockImplementation((callback) => {

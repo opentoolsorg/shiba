@@ -36,9 +36,17 @@ type FileViewerState =
   | { status: "ready"; text: string; url: string; version: number; textSafe: boolean }
   | { status: "error"; error: string };
 
+function knowledgeFileExtension(name: string): string {
+  const lower = name.toLowerCase();
+  // A single leading dot marks a hidden file, not an extension: .gitignore,
+  // .env, and even .pdf are extensionless text names in the creation contract.
+  if (!lower.includes(".") || (lower.startsWith(".") && lower.indexOf(".") === lower.lastIndexOf("."))) return "";
+  return lower.split(".").pop() ?? "";
+}
+
 function viewerKind(file: KnowledgeFile): FileViewerKind {
   const mime = (file.mime ?? "").toLowerCase();
-  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const extension = knowledgeFileExtension(file.name);
   if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return "markdown";
   if (mime === "text/csv" || extension === "csv") return "csv";
   if (mime.includes("html") || ["htm", "html"].includes(extension)) return "html";
@@ -600,7 +608,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   const iconFor = (file: KnowledgeFile, size = 15) => {
     const mime = (file.mime ?? "").toLowerCase();
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const extension = knowledgeFileExtension(file.name);
     if (mime === "application/pdf" || extension === "pdf") return <img src="/assets/file-icons/pdf.svg" alt="" width={size} height={size} className="shrink-0 object-contain" aria-hidden="true" />;
     if (mime === "application/json" || extension === "json") return <Code size={size} className="shrink-0 text-amber-700 dark:text-amber-300" />;
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return <Code size={size} className="shrink-0 text-cyan-700 dark:text-cyan-300" />;
@@ -612,7 +620,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   const iconFrameFor = (file: KnowledgeFile) => {
     const mime = (file.mime ?? "").toLowerCase();
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const extension = knowledgeFileExtension(file.name);
     if (mime === "application/pdf" || extension === "pdf") return "bg-white ring-1 ring-black/5";
     if (mime === "application/json" || extension === "json") return "bg-amber-100 dark:bg-amber-950/45";
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return "bg-cyan-100 dark:bg-cyan-950/45";
