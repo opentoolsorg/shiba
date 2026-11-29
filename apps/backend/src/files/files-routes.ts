@@ -158,7 +158,7 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
       const jobId = await enqueueIngestion(env, {
         sourceKind: "file", sourceId: updated.id, workspaceId: updated.workspaceId, scope: updated.scope,
         sha256: updated.sha256, version: updated.version, r2Key: storage.r2_key, mime: storage.mime,
-      });
+      }, { restartExisting: true });
       return json({ file: updated, jobId });
     } catch (error) {
       if (error instanceof FilesStoreError || error instanceof KnowledgeAccessError) {
