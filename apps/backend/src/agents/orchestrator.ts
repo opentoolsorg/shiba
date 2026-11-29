@@ -1469,7 +1469,9 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
           userId: initiatorUserIdFromOrchestratorName(this.name),
           ...(isDashboardAgentName(this.name) ? {
             canUseBrowserLogins: () => this.canUseBrowserLogins(),
-            canUseChromeBrowser: () => this.canUseBrowserLogins(),
+          } : {}),
+          ...(isDashboardAgentName(this.name) && !isAppToolsOnlyTurn(this.messages) ? {
+            canUseChromeBrowser: () => this.canUseChromeBrowser(),
           } : {}),
         }),
       };
@@ -1610,6 +1612,15 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
     if (!session) return false;
     const { teamWorkspaceId, orgId } = session.metadata ?? {};
     return !teamWorkspaceId && !String(orgId ?? "").startsWith("team:");
+  }
+
+  private async canUseChromeBrowser(): Promise<boolean> {
+    if (isAppToolsOnlyTurn(this.messages) || !await this.canUseBrowserLogins()) return false;
+    if (!parseSessionAgentName(this.name)) return true;
+    const session = await resolveOwnedAppSession(this.env, this.name);
+    if (!session) return false;
+    const { customAgentId, teamWorkspaceId, orgId } = session.metadata ?? {};
+    return !customAgentId && !teamWorkspaceId && !String(orgId ?? "").startsWith("team:");
   }
 
   private employeeDraftStore(): EmployeeDraftStore {
