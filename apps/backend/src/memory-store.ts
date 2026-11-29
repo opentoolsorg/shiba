@@ -223,7 +223,7 @@ export class MemoryStore {
         throw new InputError("ttl must not be negative.");
       }
     }
-    const id = input.id ?? newId("fact");
+    const id = input.id === undefined ? newId("fact") : requireNonEmpty(input.id, "id");
     const created = input.nowMs ?? Date.now();
     this.exec(
       `INSERT INTO facts (id, fact, source, embedding_id, created_at, ttl)
@@ -320,6 +320,7 @@ export class MemoryStore {
   updateFact(
     id: string,
     input: { fact: string; source: string; ttl: number | null; embedding_id?: string | null },
+    expected?: { fact: string; source: string; ttl: number | null },
   ): FactRecord | null {
     const fact = requireNonEmpty(input.fact, "fact");
     const source = requireNonEmpty(input.source, "source");
@@ -332,21 +333,50 @@ export class MemoryStore {
       }
     }
     this.purgeExpiredFacts();
-    this.exec(
-      `UPDATE facts SET fact = ?, source = ?, ttl = ?, embedding_id = ? WHERE id = ?`,
-      fact,
-      source,
-      input.ttl,
-      input.embedding_id ?? id,
-      id,
-    );
-    const row = this.exec(`SELECT * FROM facts WHERE id = ?`, id)[0];
+    const rows = expected
+      ? this.exec(
+          `UPDATE facts SET fact = ?, source = ?, ttl = ?, embedding_id = ?
+           WHERE id = ? AND fact = ? AND source = ? AND ttl IS ?
+           RETURNING *`,
+          fact,
+          source,
+          input.ttl,
+          input.embedding_id ?? id,
+          id,
+          expected.fact,
+          expected.source,
+          expected.ttl,
+        )
+      : this.exec(
+          `UPDATE facts SET fact = ?, source = ?, ttl = ?, embedding_id = ? WHERE id = ? RETURNING *`,
+          fact,
+          source,
+          input.ttl,
+          input.embedding_id ?? id,
+          id,
+        );
+    const row = rows[0];
     return row ? rowToFact(row) : null;
   }
 
   /** Hard delete — returns whether a row was removed. */
   forgetFact(id: string): boolean {
     const rows = this.exec(`DELETE FROM facts WHERE id = ? RETURNING id`, id);
+    return rows.length > 0;
+  }
+
+  /** Delete only when a concurrent edit has not changed the swept snapshot. */
+  forgetFactIfUnchanged(
+    id: string,
+    expected: { fact: string; source: string; ttl: number | null },
+  ): boolean {
+    const rows = this.exec(
+      `DELETE FROM facts WHERE id = ? AND fact = ? AND source = ? AND ttl IS ? RETURNING id`,
+      id,
+      expected.fact,
+      expected.source,
+      expected.ttl,
+    );
     return rows.length > 0;
   }
 

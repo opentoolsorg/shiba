@@ -381,6 +381,77 @@ describe("Memory DO routes", () => {
     expect(fetched.fact).toMatchObject({ fact: "deploys happen on Thursdays", agent: "intern" });
   });
 
+  it("returns the live full fact instead of truncated recall metadata", async () => {
+    const h = makeHarness();
+    const big = "é".repeat(7_000);
+    const { body } = await bank(h.stub("intern"), big);
+    const id = body.fact?.id ?? "";
+    expect((h.vectors.get(id)?.metadata?.fact as string).length).toBeLessThan(big.length);
+    const recalled = (await (await get(h.registry, "/facts/search?q=memory")).json()) as {
+      facts: Array<{ id: string; fact: string }>;
+    };
+    expect(recalled.facts.find((fact) => fact.id === id)?.fact).toBe(big);
+  });
+
+  it("rejects an edit when another write changes the fact during embedding", async () => {
+    const h = makeHarness();
+    const expires = Date.now() + 60_000;
+    const { body } = await bank(h.stub("intern"), "expires while editing", "run", {
+      ttl: expires,
+    });
+    const id = body.fact?.id ?? "";
+    const obj = h.objects.get("intern");
+    if (!obj) throw new Error("intern object missing");
+    const env = (obj as unknown as { env: Env }).env;
+    const ai = env.AI as unknown as {
+      run: (model: string, input: { text: string | string[] }) => Promise<Record<string, unknown>>;
+    };
+    const originalRun = ai.run;
+    let mutateDuringEmbedding = true;
+    ai.run = async (model: string, input: { text: string | string[] }) => {
+      const result = await originalRun(model, input);
+      if (mutateDuringEmbedding) {
+        mutateDuringEmbedding = false;
+        h.dbs.get("intern")?.prepare(`UPDATE facts SET ttl = NULL WHERE id = ?`).run(id);
+      }
+      return result;
+    };
+    const res = await send(h.stub("intern"), "PATCH", `/facts/${id}`, {
+      fact: "corrected while embedding",
+    });
+    expect(res.status).toBe(409);
+    const row = h.dbs
+      .get("intern")
+      ?.prepare(`SELECT fact, ttl FROM facts WHERE id = ?`)
+      .get(id) as { fact: string; ttl: number | null };
+    expect(row).toEqual({ fact: "expires while editing", ttl: null });
+  });
+
+  it("does not roll a failed edit back over a newer concurrent edit", async () => {
+    const h = makeHarness();
+    const { body } = await bank(h.stub("intern"), "before first edit");
+    const id = body.fact?.id ?? "";
+    const obj = h.objects.get("intern");
+    if (!obj) throw new Error("intern object missing");
+    const env = (obj as unknown as { env: Env }).env;
+    env.MEMORY_VECTORS.upsert = async () => {
+      h.dbs
+        .get("intern")
+        ?.prepare(`UPDATE facts SET fact = 'newer concurrent edit', ttl = NULL WHERE id = ?`)
+        .run(id);
+      throw new Error("vector unavailable");
+    };
+    const status = await send(h.stub("intern"), "PATCH", `/facts/${id}`, {
+      fact: "failed correction",
+    }).then((res) => res.status, () => 500);
+    expect(status).toBe(500);
+    const row = h.dbs
+      .get("intern")
+      ?.prepare(`SELECT fact, ttl FROM facts WHERE id = ?`)
+      .get(id) as { fact: string; ttl: number | null };
+    expect(row).toEqual({ fact: "newer concurrent edit", ttl: null });
+  });
+
   it("merges cross-agent fact listing on the registry stub", async () => {
     const h = makeHarness();
     await bank(h.stub("intern"), "alpha");
@@ -684,6 +755,28 @@ describe("Memory DO routes", () => {
       fact: { fact: string; agent: string };
     };
     expect(fetched.fact).toMatchObject({ fact: "intern's fact", agent: "intern" });
+    const scoutFacts = (await (await get(h.stub("scout"), "/facts")).json()) as {
+      facts: unknown[];
+    };
+    expect(scoutFacts.facts).toEqual([]);
+  });
+
+  it("normalizes caller ids before registry ownership checks", async () => {
+    const h = makeHarness();
+    const first = await send(h.stub("intern"), "POST", "/facts", {
+      id: "fact_shared",
+      fact: "intern's fact",
+      source: "run",
+    });
+    expect(first.status).toBe(201);
+    const dup = await send(h.stub("scout"), "POST", "/facts", {
+      id: "  fact_shared  ",
+      fact: "scout's takeover",
+      source: "run",
+    });
+    expect(dup.status).toBe(409);
+    expect(h.vectors.get("fact_shared")?.metadata?.agent).toBe("intern");
+    expect(h.vectors.has("  fact_shared  ")).toBe(false);
     const scoutFacts = (await (await get(h.stub("scout"), "/facts")).json()) as {
       facts: unknown[];
     };
@@ -1005,6 +1098,39 @@ describe("Memory DO routes", () => {
     expect(h.vectors.has(id)).toBe(false);
     const agents = (await (await get(h.registry, "/registry")).json()) as { agents: string[] };
     expect(agents.agents).toEqual([]);
+  });
+
+  it("sweep does not delete a fact corrected while dedupe embedding runs", async () => {
+    const h = makeHarness();
+    h.stub("intern");
+    const db = h.dbs.get("intern");
+    if (!db) throw new Error("intern stub missing");
+    for (const [id, created] of [["fact_old", 1], ["fact_new", 2]] as const) {
+      db.prepare(
+        `INSERT INTO facts (id, fact, source, embedding_id, created_at, ttl)
+         VALUES (?, 'duplicate text', 'run', ?, ?, NULL)`,
+      ).run(id, id, created);
+      await send(h.registry, "POST", "/registry", { fact_id: id, agent: "intern" });
+    }
+    const obj = h.objects.get("intern");
+    if (!obj) throw new Error("intern object missing");
+    const env = (obj as unknown as { env: Env }).env;
+    const ai = env.AI as unknown as {
+      run: (model: string, input: { text: string | string[] }) => Promise<Record<string, unknown>>;
+    };
+    const originalRun = ai.run;
+    let mutateDuringSweep = true;
+    ai.run = async (model: string, input: { text: string | string[] }) => {
+      const result = await originalRun(model, input);
+      if (mutateDuringSweep && Array.isArray(input.text)) {
+        mutateDuringSweep = false;
+        db.prepare(`UPDATE facts SET fact = 'corrected distinct fact' WHERE id = 'fact_new'`).run();
+      }
+      return result;
+    };
+    await obj.alarm();
+    const rows = db.prepare(`SELECT id FROM facts ORDER BY id`).all() as Array<{ id: string }>;
+    expect(rows.map((row) => row.id)).toEqual(["fact_new", "fact_old"]);
   });
 
   it("sweep merges near-duplicate facts, keeping the earliest", async () => {

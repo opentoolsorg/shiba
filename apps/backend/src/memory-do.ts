@@ -261,6 +261,11 @@ function requiredString(value: unknown, field: string): string {
   return value;
 }
 
+/** Registry and vector keys normalize at the boundary before ownership checks. */
+function requiredId(value: unknown, field: string): string {
+  return requiredString(value, field).trim();
+}
+
 /**
  * Optional finite-number body field. Absent/`null` is "unset"; a present
  * non-number is malformed input — a 400 like the string fields, not a
@@ -636,13 +641,27 @@ export class Memory {
       const survivor = outlivesTtl(fact.ttl, dupe.fact.ttl) ? { fact, vector } : dupe;
       const merged = survivor.fact.id === fact.id ? dupe.fact : fact;
       kept[dupeIndex] = survivor;
-      if (this.store.forgetFact(merged.id)) {
+      if (
+        this.store.forgetFactIfUnchanged(merged.id, {
+          fact: merged.fact,
+          source: merged.source,
+          ttl: merged.ttl,
+        })
+      ) {
         await this.deleteVector(merged.id);
         await this.dropRegistryEntry(merged.id);
       }
-      if (survivor.fact.id === fact.id) {
+      const liveSurvivor = this.store.getFact(survivor.fact.id);
+      if (
+        survivor.fact.id === fact.id &&
+        liveSurvivor !== null &&
+        liveSurvivor.fact === survivor.fact.fact &&
+        liveSurvivor.source === survivor.fact.source &&
+        liveSurvivor.ttl === survivor.fact.ttl
+      ) {
         // The survivor's stored metadata predates the merge — rewrite it so
-        // stored-metadata recall keeps answering the hit.
+        // stored-metadata recall keeps answering the hit. A concurrent edit
+        // owns its own vector refresh, so a changed row is not overwritten.
         await this.upsertVector(
           survivor.fact.id,
           this.agent,
@@ -687,7 +706,7 @@ export class Memory {
     // `/facts/search`, and a "/" splits into extra route segments.
     let factId: string;
     if (body.id !== undefined) {
-      const id = requiredString(body.id, "id");
+      const id = requiredId(body.id, "id");
       if (id === "search") {
         throw new InputError(`id "${id}" collides with the /facts/:id route.`);
       }
@@ -890,14 +909,9 @@ export class Memory {
           await this.deleteVector(factId);
           continue;
         }
-        hits.push({
-          id: factId,
-          fact: meta.fact,
-          source: meta.source,
-          agent,
-          created_at: meta.created_at,
-          score: match.score,
-        });
+        // Metadata can carry a byte-truncated preview for large facts; the
+        // live row already fetched above is authoritative for edit payloads.
+        hits.push({ ...factJson(live, agent), score: match.score });
         continue;
       }
       // Pre-metadata vector — one sequential stub fetch per hit, bounded
@@ -973,23 +987,34 @@ export class Memory {
     }
 
     const vector = await this.embed(factText);
-    const updated = this.store.updateFact(id, {
-      fact: factText,
-      source,
-      ttl,
-      embedding_id: existing.embedding_id ?? id,
-    });
-    if (updated === null) return notFound("Fact not found.");
+    const updated = this.store.updateFact(
+      id,
+      {
+        fact: factText,
+        source,
+        ttl,
+        embedding_id: existing.embedding_id ?? id,
+      },
+      { fact: existing.fact, source: existing.source, ttl: existing.ttl },
+    );
+    if (updated === null) {
+      if (this.store.getFact(id) === null) return notFound("Fact not found.");
+      throw new ConflictError(`Fact "${id}" changed while the edit was embedding; retry the edit.`);
+    }
     try {
       await this.upsertVector(id, this.agent, vector, factMetadata(this.agent, updated));
     } catch (error) {
       try {
-        this.store.updateFact(id, {
-          fact: existing.fact,
-          source: existing.source,
-          ttl: existing.ttl,
-          embedding_id: existing.embedding_id,
-        });
+        this.store.updateFact(
+          id,
+          {
+            fact: existing.fact,
+            source: existing.source,
+            ttl: existing.ttl,
+            embedding_id: existing.embedding_id,
+          },
+          { fact: updated.fact, source: updated.source, ttl: updated.ttl },
+        );
       } catch (rollbackError) {
         log.error("memory_fact_update_rollback_failed", {
           id,
@@ -1256,7 +1281,7 @@ export class Memory {
         if (agent === MEMORY_REGISTRY_NAME) {
           throw new InputError(`agent must not be "${MEMORY_REGISTRY_NAME}".`);
         }
-        const factId = requiredString(body.fact_id, "fact_id");
+        const factId = requiredId(body.fact_id, "fact_id");
         // The id re-enters URLs on /facts/:id and /registry/:id fetches.
         assertRouteSafeId(factId);
         // Re-registering your own id is the at-least-once bank replay;
