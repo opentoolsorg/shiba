@@ -523,6 +523,7 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/threads/");
     render(<App />);
     const draft = await screen.findByRole("textbox", { name: "Task draft" });
+    await act(async () => {});
     fireEvent.change(draft, { target: { value: "@Fixture inspect the release plan" } });
     fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
     await screen.findByTestId("task-composer");
