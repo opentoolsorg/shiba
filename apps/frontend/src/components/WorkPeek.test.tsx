@@ -264,7 +264,20 @@ describe("Work inspector", () => {
     expect(screen.queryByText(/tests passed/i)).toBeNull();
     expect(screen.queryByText(/merged/i)).toBeNull();
     expect(screen.getByText("Live run run-one, session session-exact")).toBeTruthy();
-    expect(screen.getByText("Browser panel, session session-exact")).toBeTruthy();
+    expect(screen.queryByText(/^Browser panel, session/)).toBeNull();
+  });
+
+  it("shows the thread-scoped live browser only when a thread is selected", () => {
+    render(
+      <WorkPeek
+        task={{ id: "thread-ready", kind: "session", title: "Ready thread", repo: "", group: "running", stateLabel: "Running", updatedAt: 1 }}
+        tab="steps"
+        onTabChange={() => {}}
+        onClose={() => {}}
+        sessionId="thread-ready"
+      />,
+    );
+    expect(screen.getByText("Browser panel, session thread-ready")).toBeTruthy();
   });
 
   it("does not expose the live browser without an explicit session scope", () => {

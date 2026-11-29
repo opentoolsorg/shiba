@@ -236,15 +236,15 @@ export function WorkPeek(props: WorkPeekProps) {
           </p>
         )}
         {run && props.sessionId !== undefined ? (
-          <>
-            <RunLivePanel
-              key={`${props.sessionId}:${run.runId}`}
-              runId={run.runId}
-              sessionId={props.sessionId}
-              showDiff={false}
-            />
-            <BrowserPanel sessionId={props.sessionId} />
-          </>
+          <RunLivePanel
+            key={`${props.sessionId}:${run.runId}`}
+            runId={run.runId}
+            sessionId={props.sessionId}
+            showDiff={false}
+          />
+        ) : null}
+        {task.kind === "session" && props.sessionId !== undefined ? (
+          <BrowserPanel sessionId={props.sessionId} />
         ) : null}
       </div>
     ));
