@@ -315,6 +315,12 @@ describe("POST /api/runs/<id>/screen", () => {
     expect(okExec).not.toHaveBeenCalled();
     expect(await (await sendWorkerRequest(instance, controlPost("take"))).json()).toMatchObject({ ok: true, control: "you" });
     expect((await sendWorkerRequest(instance, controlPost("take", "user-beta"))).status).toBe(409);
+    expect((await sendWorkerRequest(instance, controlPost("release", "user-beta"))).status).toBe(409);
+    expect((await sendWorkerRequest(instance, controlPost("done", "user-beta"))).status).toBe(409);
+    const betaInput = new Request("https://internal/api/runs/run-1/screen", {
+      method: "POST", headers: { [LOCAL_INTAKE_HEADER]: "screen:user-beta" }, body: JSON.stringify({ action: input }),
+    });
+    expect((await sendWorkerRequest(instance, betaInput)).status).toBe(409);
     expect(await (await sendWorkerRequest(instance, screenPost("run-1", { type: "shot" }, "agent-alpha"))).json())
       .toMatchObject({ ok: false, paused: true, refused: "human_control" });
     const refusedInput = await sendWorkerRequest(instance, screenPost("run-1", input, "agent-alpha"));
@@ -327,6 +333,14 @@ describe("POST /api/runs/<id>/screen", () => {
     expect(instance.state.runs[0]?.receipts?.filter(({ kind }) => kind === "computer").map(({ message }) => message)).toEqual([
       "Control taken by user-alpha.", "Control handed back by user-alpha.",
     ]);
+  });
+
+  it.each(["sign_in", "captcha", "payment", "other"] as const)("accepts takeover reason %s", async (reason) => {
+    const instance = agent();
+    seedRun(instance, "running");
+    const response = await sendWorkerRequest(instance, controlPost("take", "user-alpha", reason));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, control: "you", takeoverReason: reason });
   });
 
   it("uses explicit Done handoff with its sign-in reason and structured agent refusal", async () => {

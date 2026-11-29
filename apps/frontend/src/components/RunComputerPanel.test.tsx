@@ -102,6 +102,22 @@ describe("RunComputerPanel", () => {
     expect(fetcher).not.toHaveBeenCalledWith(url, actionRequest({ action: { type: "scroll", dx: 0, dy: -100 } }));
   });
 
+  it("disables input and offers takeover again when polled control expires", async () => {
+    let control: "you" | "agent" = "you";
+    const fetcher = vi.fn(async () => Response.json({ ok: true, control, screenshotBase64: frame }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<RunComputerPanel runId={runId} sessionId={sessionId} status="running" />);
+    await flush();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cloud computer screen" }).disabled).toBe(false);
+    expect(screen.getByRole("textbox", { name: "Text to send to the cloud computer" })).toBeTruthy();
+    control = "agent";
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByText("Agent has control")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cloud computer screen" }).disabled).toBe(true);
+    expect(screen.queryByRole("textbox", { name: "Text to send to the cloud computer" })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Take control" }).disabled).toBe(false);
+  });
+
   it("respects another controller, including a conflict while taking control", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(screenResponse())

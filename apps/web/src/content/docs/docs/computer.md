@@ -10,7 +10,7 @@ A cloud computer is a temporary Linux desktop in one approved Cloudflare sandbox
 1. In a private task thread, choose **Cloud** and enable **Cloud computer** before sending your task.
 2. Review the task and its **Uses a cloud computer** label on the approval card. Approve the run to start it. The desktop setting is part of the approval, so it cannot be added silently later.
 3. Open **Computer** on the running task. The view samples the screen about every two seconds when open. It isn't a video stream or a recording.
-4. Select **Take over** to send input, and **Release control** to hand it back. The agent's screen tools pause during takeover. With no screen refresh from the controller, control expires in about a minute. Takeover pauses screen tools only, not the agent's other work.
+4. Select **Take control**, choose the manual step when relevant, and press **Done — return to agent** when finished. The agent's screen tools are refused during takeover rather than queued. Sending input extends the roughly one-minute idle deadline; merely watching the screen does not. Takeover pauses screen tools only, not the agent's other work.
 
 Only a person authorized to see the run can open its screen or take control. Takeover and hand-back appear in the run's receipts. Live frames aren't saved automatically. Explicit agent screenshots can appear as private files in **Outputs**. To ask Chat about the running desktop, select **Use this run’s cloud computer for this message** before sending. This applies to one message and one run. Chat asks for confirmation before clicks, typing or key presses. Inside the sandbox, the approved run's desktop helper coordinates control; takeover isn't an isolation boundary against code running in that sandbox.
 

@@ -33,7 +33,9 @@ the display:
   screen to the agent. `Done` is the explicit handoff after the manual step
   and writes a receipt/progress event; `release` remains the compatibility
   handoff. The dashboard live view is bounded screenshot polling, not a
-  WebRTC/noVNC stream.
+  WebRTC/noVNC stream. Because the approved coding agent can execute code in
+  the same sandbox and share the display, this lease is a cooperative control
+  protocol, not an isolation boundary against sandbox code.
 
 The sandbox image must actually contain `shiba-run-computer` — deployments
 pin an image tag in `wrangler.jsonc` / `wrangler.dogfood.jsonc`, and an image

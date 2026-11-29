@@ -110,7 +110,6 @@ function LiveComputer({ url }: { url: string }) {
           ok?: boolean;
           control?: Control;
           screenshotBase64?: string;
-          takeoverReason?: ScreenTakeoverReason;
           code?: string;
         } | null;
         if (!current()) return false;
@@ -141,7 +140,6 @@ function LiveComputer({ url }: { url: string }) {
         }
         scope.control = nextControl;
         setControl(nextControl);
-        if (body.takeoverReason === "other" || body.takeoverReason === "sign_in" || body.takeoverReason === "captcha" || body.takeoverReason === "payment") setReason(body.takeoverReason);
         setMessage("");
         return true;
       } catch {
@@ -217,7 +215,10 @@ function LiveComputer({ url }: { url: string }) {
     scope.changingControl = false;
     if (scope.abort.signal.aborted) return;
     setChangingControl(false);
-    if (change === "done" && scope.control !== "you") setText("");
+    if (change === "done" && scope.control !== "you") {
+      setText("");
+      setReason("other");
+    }
   };
 
   const clickScreen = (event: MouseEvent<HTMLButtonElement>, button: "left" | "middle" | "right") => {
@@ -246,7 +247,7 @@ function LiveComputer({ url }: { url: string }) {
               aria-label="Manual step reason"
               className="min-h-11 border border-[var(--input-line)] bg-[var(--paper)] px-2 text-xs text-[var(--fg)]"
               value={reason}
-              disabled={control !== "agent" || changingControl}
+              disabled={control === "other" || changingControl}
               onChange={(event) => setReason(event.target.value as ScreenTakeoverReason)}
             >
               <option value="other">Other</option>
@@ -286,7 +287,7 @@ function LiveComputer({ url }: { url: string }) {
       ) : null}
       {frame ? (
         <p className="text-xs text-[var(--muted-foreground-2)]">
-          {canInput ? "Focus the screen to send clicks, keys, or scroll. Press Done when finished; control also returns after about 60 seconds without input. Don’t enter credentials." : "This desktop belongs to this run and closes when it ends."}
+          {canInput ? "Focus the screen to send clicks, keys, or scroll. Press Done when finished; control also returns after about 60 seconds without input. Authorized run viewers can see the screen; don’t enter passwords, card codes or other secrets." : "This desktop belongs to this run and closes when it ends."}
         </p>
       ) : null}
       {canInput ? (
