@@ -242,7 +242,11 @@ export function createEmployeeRunTools(
       }
       options?.abortSignal?.throwIfAborted();
     };
-    const response = await dispatchEmployeeToolForPrincipal(env, context.employeeId, context.principal, toolName, args, executionContextId, beforeDispatch, options?.abortSignal, readRequestId);
+    const response = await dispatchEmployeeToolForPrincipal(env, context.employeeId, context.principal, toolName, args, executionContextId, beforeDispatch, options?.abortSignal, readRequestId, {
+      allowedCapabilityIds: context.allowed,
+      resourcesByCapability: context.resources,
+      levelsByCapability: context.levels,
+    });
     const body = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok) {
       // A missing app account pauses the run instead of failing the turn. The

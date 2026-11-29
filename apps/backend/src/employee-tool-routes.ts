@@ -58,6 +58,7 @@ import {
   isEmployeeToolLevel,
   listEmployeeToolLevels,
   setEmployeeToolLevel,
+  type EmployeeToolLevel,
 } from "./employee-tool-levels.js";
 
 const MAX_TOOLS = 50;
@@ -65,6 +66,17 @@ const APPROVAL_TTL_MS = 15 * 60_000;
 const EMPLOYEE_CLAIM_META = "com.shiba/employee-action-claim";
 const ROLES: readonly EmployeeRole[] = ["owner", "admin", "operator", "member", "viewer"];
 type EmployeeToolResult = Awaited<ReturnType<ToolRegistry["invoke"]>>;
+
+interface EmployeeToolDispatchConstraint {
+  allowedCapabilityIds?: readonly string[];
+  resourcesByCapability?: Readonly<Record<string, readonly string[]>>;
+  levelsByCapability?: Readonly<Record<string, EmployeeToolLevel | undefined>>;
+}
+
+function strictestEmployeeToolLevel(standalone: EmployeeToolLevel, ceiling: EmployeeToolLevel | undefined): EmployeeToolLevel {
+  const rank = (level: EmployeeToolLevel | undefined) => level === "off" ? 2 : level === "ask" ? 1 : 0;
+  return rank(ceiling) > rank(standalone) ? ceiling as EmployeeToolLevel : standalone;
+}
 
 function humanDecisionIdentity(value: string | null | undefined): value is string {
   return Boolean(value && value === value.trim() && !/^(default|system|automation|agent|mcp|child|subagent)$/i.test(value) &&
@@ -474,6 +486,7 @@ export async function dispatchEmployeeToolForPrincipal(
   beforeDispatch?: () => Promise<void>,
   signal?: AbortSignal,
   readRequestId?: string,
+  constraint?: EmployeeToolDispatchConstraint,
 ): Promise<Response> {
   signal?.throwIfAborted();
   if (principal.kind !== "agent" || principal.revoked || !principal.orgId || !principal.principal) {
@@ -499,9 +512,10 @@ export async function dispatchEmployeeToolForPrincipal(
   const actorId = principal.principal;
   const employee = await getCustomAgentById(env, orgId, employeeId);
   if (!employee) return jsonError("not_found", 404);
-  const levelKey = { orgId, employeeId, capabilityId: capabilityId(toolName) };
+  const id = capabilityId(toolName);
+  const levelKey = { orgId, employeeId, capabilityId: id };
   const storedLevel = await getStoredEmployeeToolLevel(env, levelKey);
-  const level = effectiveEmployeeToolLevel(toolName, action.risk, storedLevel);
+  const level = strictestEmployeeToolLevel(effectiveEmployeeToolLevel(toolName, action.risk, storedLevel), constraint?.levelsByCapability?.[id]);
   if (level === "off") return jsonError("employee_tool_off", 403);
   const policyState = await resolveEmployeeToolPolicy(env, {
     orgId, employeeId, employeeVersion: employee.version, actorId,
@@ -525,8 +539,7 @@ export async function dispatchEmployeeToolForPrincipal(
     registeredTools,
   };
   const selection = selectEmployeeCapabilities(authority);
-  const id = capabilityId(toolName);
-  if (!selection.allowedCapabilityIds.includes(id)) return jsonError("capability_not_allowed", 403);
+  if (!selection.allowedCapabilityIds.includes(id) || constraint?.allowedCapabilityIds?.includes(id) === false) return jsonError("capability_not_allowed", 403);
   const resourceKey = action.resourceArgument;
   const gmailIds = toolName === "gmail_read" && resourceKey ? args[resourceKey] : undefined;
   let resourceId: string;
@@ -571,6 +584,11 @@ export async function dispatchEmployeeToolForPrincipal(
       orgId, employeeId, employeeVersion: employee.version, actorId,
       capabilityId: id, resourceId,
     });
+  }
+  if (constraint?.resourcesByCapability) {
+    const constrainedResources = constraint.resourcesByCapability[id] ?? [];
+    const requested = toolName === "gmail_read" && Array.isArray(gmailIds) ? gmailIds as string[] : [resourceId];
+    if (!requested.every((resource) => constrainedResources.includes(resource))) return jsonError("employee_resource_outside_delegation_ceiling", 403);
   }
   const pauseContext = {
     orgId, employeeId, actorId, executionContextId, toolName, args, resourceId,
@@ -659,7 +677,8 @@ export async function dispatchEmployeeToolForPrincipal(
   }
   const policy = { ...connectionPolicy(toolName, level === "ask" || Boolean(approval)), version: connection.policyVersion };
   const assertCurrentLevel = async () => {
-    if (effectiveEmployeeToolLevel(toolName, action.risk, await getStoredEmployeeToolLevel(env, levelKey)) !== level) throw new Error("Employee approval level changed.");
+    const current = effectiveEmployeeToolLevel(toolName, action.risk, await getStoredEmployeeToolLevel(env, levelKey));
+    if (strictestEmployeeToolLevel(current, constraint?.levelsByCapability?.[id]) !== level) throw new Error("Employee approval level changed.");
   };
   const integrationRegistry = toolName.startsWith("integrations.") ? createToolRegistry(env) : null;
   if (integrationRegistry && connection.accountId) {

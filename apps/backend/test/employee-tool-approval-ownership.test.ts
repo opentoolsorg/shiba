@@ -109,7 +109,7 @@ async function fixture(action: Action = "integrations.execute", appSession = fal
   const decide = (userId = OWNER, approved = true, bearer = false) => handleEmployeeTools(request(userId, "POST", { employeeId: employee.id, approved }, bearer), env);
   const dispatch = () => dispatchEmployeeToolForPrincipal(env, employee.id, principal, action, args, session?.agentName ?? runtimeExecutionId);
   const stored = () => getEmployeeActionApproval(env, { orgId: ORG, employeeId: employee.id, approvalId: pending.approvalId });
-  return { env, sqlite, employee, pending, session, runtimeExecutionId, list, history, decide, dispatch, stored };
+  return { env, sqlite, employee, pending, session, runtimeExecutionId, list, history, decide, dispatch, stored, principal, args, resourceId };
 }
 
 async function approvals(response: Response | null): Promise<Array<{ approvalId: string; payload: unknown }>> {
@@ -119,6 +119,20 @@ async function approvals(response: Response | null): Promise<Array<{ approvalId:
 function noEffects() { expect(state.execute).not.toHaveBeenCalled(); expect(state.queueRequests).toHaveLength(0); }
 
 describe("native employee approval owner and operator authorization", () => {
+
+  it("enforces delegated capability, resource, and level ceilings inside dispatch", async () => {
+    const f = await fixture();
+    const capability = "mcp:shiba:integrations.execute";
+    const constrained = (resources: string[], level: "ask" | "auto" | "off" = "ask") => dispatchEmployeeToolForPrincipal(
+      f.env, f.employee.id, f.principal, "integrations.execute", f.args, undefined, undefined, undefined, undefined, {
+        allowedCapabilityIds: [capability], resourcesByCapability: { [capability]: resources }, levelsByCapability: { [capability]: level },
+      },
+    );
+    expect(await (await constrained(["slack"])).json()).toMatchObject({ error: "employee_resource_outside_delegation_ceiling" });
+    expect((await constrained(["slack"])).status).toBe(403);
+    expect(await (await constrained([f.resourceId], "off")).json()).toMatchObject({ error: "employee_tool_off" });
+    noEffects();
+  });
   it("keeps another connection owner's payload and decision private, including from an unrelated allowlisted operator", async () => {
     const f = await fixture();
     f.env.DASHBOARD_APPROVERS = `${THIRD},${OPERATOR}`;
