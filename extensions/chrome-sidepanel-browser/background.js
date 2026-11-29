@@ -150,7 +150,6 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
       return;
     }
     if (message.type === "shiba.connect") {
-      state.stoppedAt = 0;
       sendResponse({ ok: true, connected: true, stoppedAt: state.stoppedAt || undefined });
       return;
     }
