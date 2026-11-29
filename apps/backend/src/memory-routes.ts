@@ -4,10 +4,15 @@
  * owner-to-agent name match is exposed; ambiguous global data is never merged.
  */
 import type { Env } from "./env.js";
-import { MEMORY_REGISTRY_NAME, memoryRegistryStub, memoryStub, ownerMemoryStub } from "./memory-do.js";
+import {
+  MEMORY_REGISTRY_NAME,
+  memoryRegistryStub,
+  memoryStub,
+  ownerMemoryStub,
+} from "./memory-do.js";
+import { readMemoryUpload } from "./owner-memory-ingestion.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
 import { hasSameOriginIntent, methodNotAllowed } from "./route-utils.js";
-import { readMemoryUpload } from "./owner-memory-ingestion.js";
 import { InputError } from "./security.js";
 
 const MEMORY_DO_BASE = "https://internal/internal/memory";
@@ -22,7 +27,15 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
   const ownerDownload = /^\/api\/memory\/sources\/[^/]+\/download$/.test(pathname);
   const ownerProjects = /^\/api\/memory\/projects(?:\/[^/]+)?$/.test(pathname);
   const ownerRecall = pathname === "/api/memory/recall";
-  if (pathname !== "/api/memory/facts" && pathname !== "/api/memory/sessions" && factId === undefined && !ownerSources && !ownerProjects && !ownerRecall && !ownerDownload) {
+  if (
+    pathname !== "/api/memory/facts" &&
+    pathname !== "/api/memory/sessions" &&
+    factId === undefined &&
+    !ownerSources &&
+    !ownerProjects &&
+    !ownerRecall &&
+    !ownerDownload
+  ) {
     return null;
   }
   if (!(await isAuthorizedRequest(request, env))) {
@@ -32,10 +45,7 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
     return Response.json({ error: "Same-origin request required." }, { status: 403 });
   }
   if (env.Memory === undefined) {
-    return Response.json(
-      { error: "Memory is not provisioned yet." },
-      { status: 503 },
-    );
+    return Response.json({ error: "Memory is not provisioned yet." }, { status: 503 });
   }
   if (ownerSources || ownerProjects || ownerRecall || ownerDownload) {
     const userId = await resolveUserId(request, env);
@@ -47,7 +57,9 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
     // Scope is derived exclusively from the verified dashboard identity;
     // never relay caller-supplied owner/workspace query params to the DO.
     const downloadQuery = new URLSearchParams();
-    if (ownerDownload) for (const value of url.searchParams.getAll("version")) downloadQuery.append("version", value);
+    if (ownerDownload)
+      for (const value of url.searchParams.getAll("version"))
+        downloadQuery.append("version", value);
     const target = `https://internal${pathname.replace("/api/memory", "/internal/memory")}${ownerRecall ? url.search : ownerDownload ? `?${downloadQuery}` : ""}`;
     const init: RequestInit = { method: request.method };
     const contentType = request.headers.get("content-type");
@@ -58,7 +70,8 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
         init.body = upload.bytes as Uint8Array<ArrayBuffer>;
         init.headers = { "Content-Type": upload.mediaType, "X-Source-Filename": upload.filename };
       } catch (error) {
-        if (error instanceof InputError) return Response.json({ error: error.message }, { status: 400 });
+        if (error instanceof InputError)
+          return Response.json({ error: error.message }, { status: 400 });
         throw error;
       }
     } else if (request.method === "POST" || request.method === "PATCH") {
@@ -68,12 +81,22 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
       // the DO's own 40,000-byte check, which counts characters, not bytes.
       if (pathname === "/api/memory/sources/import") {
         const declared = request.headers.get("content-length");
-        if (declared !== null && /^\d+$/.test(declared) && Number(declared) > MAX_CONTEXT_IMPORT_BYTES) {
-          return Response.json({ error: "This request is too large. Imported context must be at most 40000 bytes." }, { status: 413 });
+        if (
+          declared !== null &&
+          /^\d+$/.test(declared) &&
+          Number(declared) > MAX_CONTEXT_IMPORT_BYTES
+        ) {
+          return Response.json(
+            { error: "This request is too large. Imported context must be at most 40000 bytes." },
+            { status: 413 },
+          );
         }
         init.body = await request.text();
         if (init.body.length > MAX_CONTEXT_IMPORT_BYTES) {
-          return Response.json({ error: "This request is too large. Imported context must be at most 40000 bytes." }, { status: 413 });
+          return Response.json(
+            { error: "This request is too large. Imported context must be at most 40000 bytes." },
+            { status: 413 },
+          );
         }
       } else {
         init.body = await request.text();
@@ -93,15 +116,27 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
   const userId = await resolveUserId(request, env);
   const legacyAgent = userId ?? "default";
   if (legacyAgent === MEMORY_REGISTRY_NAME) {
-    return Response.json({ error: "No owner-scoped legacy memory partition exists." }, { status: 404 });
+    return Response.json(
+      { error: "No owner-scoped legacy memory partition exists." },
+      { status: 404 },
+    );
   }
   if (factId !== undefined) {
-    if (request.method !== "DELETE") return methodNotAllowed();
+    if (request.method !== "PATCH" && request.method !== "DELETE") return methodNotAllowed();
     // `pathname` is still percent-encoded — forward the segment verbatim:
     // the DO decodes once, so re-encoding here double-encodes caller ids
     // that legitimately contain escapable characters (`bank` allows them).
     return memoryStub(env, legacyAgent).fetch(`${MEMORY_DO_BASE}/facts/${factId}`, {
-      method: "DELETE",
+      method: request.method,
+      headers: { "Content-Type": "application/json" },
+      body: request.method === "PATCH" ? await request.text() : undefined,
+    });
+  }
+  if (pathname === "/api/memory/facts" && request.method === "POST") {
+    return memoryStub(env, legacyAgent).fetch(`${MEMORY_DO_BASE}/facts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: await request.text(),
     });
   }
   if (request.method !== "GET") return methodNotAllowed();

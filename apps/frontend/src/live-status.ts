@@ -5,17 +5,27 @@
  * and never renders optimistic state.
  */
 
-import type { AuthSnapshot, OutboxEntry, SpineEvent, WorkspaceBilling } from "@shiba/shared";
+import type { AuthSnapshot, ChannelSetupStatuses, OutboxEntry, SpineEvent, WorkspaceBilling } from "@shiba/shared";
 import { MAX_SPINE_EVENTS } from "@shiba/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentPrincipal, InboxMailbox } from "./types";
 
-/** Wire shape of `GET /api/setup/status` (backend `setup-status.ts`). Booleans only. */
+/** Wire shape of `GET /api/setup/status` (backend `setup-status.ts`): presence facts and counts, never secret values. */
 export interface SetupStatus {
+  /** Present on current backends; optional so older local fixtures or deployments remain parseable. */
+  channels?: ChannelSetupStatuses;
   slack: { signingSecret: boolean; botToken: boolean; approvers: number; channelRepos: boolean };
   github: { token: boolean; app: boolean; publish: boolean; webhookSecret: boolean };
   linear: { webhookSecret: boolean; apiToken: boolean; defaultRepo: boolean };
   slackVerification: { signingSecret: boolean };
+  teams?: {
+    appId: boolean;
+    appPassword: boolean;
+    tenantId: boolean;
+    workspaceId: boolean;
+    approvers: number;
+    channelRepos: boolean;
+  };
   gateway: { id: string; token: boolean; reachable: "yes" | "unauthorized" | "error" | "unknown"; hostedAccessStopped?: boolean };
   access: { required: boolean };
   betterAuth: { configured: boolean };

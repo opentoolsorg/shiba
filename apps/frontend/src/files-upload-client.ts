@@ -1,9 +1,10 @@
-import type { KnowledgeScope } from "@shiba/shared";
+import type { KnowledgeFile, KnowledgeScope } from "@shiba/shared";
 
 type UploadResponse = {
   error?: unknown;
   session?: { sessionId?: unknown; partSize?: unknown };
   part?: { partNumber?: unknown; etag?: unknown };
+  file?: KnowledgeFile;
 };
 
 async function postUpload(url: string, body: BodyInit, contentType: string, extraHeaders?: Record<string, string>): Promise<UploadResponse> {
@@ -27,7 +28,7 @@ export async function uploadFile(file: File, options: {
   folderId: string | null;
   onProgress?: (partsDone: number, totalParts: number) => void;
   headers?: Record<string, string>;
-}): Promise<void> {
+}): Promise<KnowledgeFile | null> {
   const url = `/api/files/uploads?${new URLSearchParams({ scope: options.scope })}`;
   const begin = await postUpload(url, JSON.stringify({
     action: "begin", name: file.name, mime: file.type || "application/octet-stream",
@@ -53,5 +54,6 @@ export async function uploadFile(file: File, options: {
     parts.push({ partNumber, etag: result.part.etag });
     options.onProgress?.(partNumber, totalParts);
   }
-  await postUpload(url, JSON.stringify({ action: "complete", sessionId, parts }), "application/json", options.headers);
+  const complete = await postUpload(url, JSON.stringify({ action: "complete", sessionId, parts }), "application/json", options.headers);
+  return complete.file?.id ? complete.file : null;
 }

@@ -9,6 +9,7 @@ import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-
  * Approval-gated coding tasks delegated to isolated Cloudflare Sandbox containers running OpenCode.
  */
 import { readRoomLink, useRoomLinkRoute } from "./room-links";
+import { useProjectWorkspaceRoute } from "./project-links";
 import { DEFAULT_THREAD_ID, readThreadLink, resolveLinkedThread, withThreadLink } from "./thread-links";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 import { useAgentChat } from "@cloudflare/ai-chat/react";
@@ -513,6 +514,12 @@ export function App(): React.JSX.Element {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Queued chat follow-ups, scoped to the conversation they were typed in.
+  // They are plain chat turns: each one drains in order only after the current
+  // response finishes, and any work inside them still needs human approval.
+  const [chatQueueItems, setChatQueueItems] = useState<{ id: string; text: string; scope: string }[]>([]);
+  const [chatQueuePaused, setChatQueuePaused] = useState(false);
+  const chatQueueStopVersion = useRef(0);
   const [cancellingRunId, setCancellingRunId] = useState<string | null>(null);
   const cancellingRunRef = useRef<string | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -825,6 +832,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const teamIdentityAvailable = signedIn && /^[^\s@:]+@[^\s@:]+\.[^\s@:]+$/.test(orchestratorName ?? "");
   const teamDirectory = useTeamWorkspaceDirectory({ actorId: teamIdentityAvailable ? orchestratorName?.trim().toLowerCase() ?? null : null, enabled: teamIdentityAvailable });
   const roomRoute = useRoomLinkRoute(teamIdentityAvailable ? orchestratorName?.trim().toLowerCase() ?? null : null, teamDirectory);
+  useProjectWorkspaceRoute(teamDirectory);
   useEffect(() => {
     clearRoomIntentRef.current = roomRoute.clearIntent;
   }, [roomRoute.clearIntent]);
@@ -931,12 +939,17 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
 
   useEffect(() => {
     const onPop = () => {
-      historyTraversal.current = true;
-      setWorkLocationTick((tick) => tick + 1);
       const view = viewFromUrl();
+      const nextView = view ?? DEFAULT_VIEW;
+      // The URL-sync effect consumes this flag, but it only runs when the view
+      // changes. A same-view traversal (project to project, task to task) would
+      // leave the flag armed, and the next navigation — opening Analytics, say —
+      // would mistake itself for a traversal and keep the stale Projects address.
+      if (nextView !== syncedView.current) historyTraversal.current = true;
+      setWorkLocationTick((tick) => tick + 1);
       setWorkViewMode(workViewFromUrl());
       setAnalyticsRunId(view === "analytics" ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM) : null);
-      setMainView(view ?? DEFAULT_VIEW);
+      setMainView(nextView);
       if (view === "analytics") return;
       if (view === "settings") setSettingsSection(settingsSectionFromSearch(window.location.search));
       if (readRoomLink(window.location.search) !== null) return;
@@ -990,12 +1003,11 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const scope: Scope = teamWorkspaceId ? "workspace" : "personal";
   const handleScopeChange = (next: Scope) => {
     if (teamDirectory.loading) return;
-    roomRoute.clear();
-    if (next === "personal") { flushDraft(); teamDirectory.selectWorkspace(""); return; }
+    if (next === "personal") { flushDraft(); roomRoute.clearForWorkspaceSelection(""); teamDirectory.selectWorkspace(""); return; }
     const rememberedId = orchestratorName ? lastTeamWorkspace(orchestratorName.trim().toLowerCase()) : "";
     const remembered = rememberedId ? teamDirectory.workspaces.find((item) => item.workspaceId === rememberedId) : undefined;
     const target = remembered ?? (teamDirectory.workspaces.length === 1 ? teamDirectory.workspaces[0] : undefined);
-    if (target) { flushDraft(); teamDirectory.selectWorkspace(target.workspaceId); } else openView("team");
+    if (target) { flushDraft(); roomRoute.clearForWorkspaceSelection(target.workspaceId); teamDirectory.selectWorkspace(target.workspaceId); } else { roomRoute.clear(); openView("team"); }
   };
   setSavedLibraryActor(privateDataEnabled ? orchestratorName : null);
   const savedRepos = useSavedRepos(privateDataEnabled ? orchestratorName : null);
@@ -2022,6 +2034,81 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     [refreshRuns],
   );
 
+  // Sends one chat turn. Shared by the composer submit path and the queued
+  // follow-up drain so both carry the same mode, lookup and viewer metadata.
+  const sendChatText = useCallback(
+    async (draft: string, options?: { create?: ChatCreateChoice; computerRunId?: string; preserveComposer?: boolean }) => {
+      if (!composerScope) return;
+      if (!draft.trim()) {
+        setNotice("Enter a message first.");
+        return;
+      }
+      if (!orchestratorName || agent.connectionError || !agent.identified) {
+        setNotice(
+          `Message not sent: ${agent.connectionError
+            ? `connection error: ${agent.connectionError.message ?? "unknown"}`
+            : !orchestratorName
+              ? "still resolving your agent identity"
+              : "still connecting to the orchestrator"}.`,
+        );
+        return;
+      }
+      const draftSession = composerScope;
+      const stopVersionAtStart = chatQueueStopVersion.current;
+      setNotice(null);
+      // Manual sends clear the box only when it still holds this exact draft.
+      // Queued sends never touch it: the composer may already hold the person's
+      // next unsent message, even when its text happens to match the queued one.
+      if (!options?.preserveComposer) setTask((current) => (current === draft ? "" : current));
+      submitInFlight.current = true;
+      submitFailed.current = false;
+      setIsSubmitting(true);
+      try {
+        const streamId = startRealtimeStream(draft.trim());
+        try {
+          await chat.sendMessage({
+            text: draft.trim(),
+            metadata: {
+              shibaMode: "chat",
+              ...(options?.computerRunId ? { shibaComputerRunId: options.computerRunId } : {}),
+              shibaRoomViewerId: realtimeViewerId,
+              ...(options?.create ? { shibaChatCreate: options.create } : {}),
+              ...(selectedChatLookups(chatLookupsRef.current).length ? { shibaChatTools: selectedChatLookups(chatLookupsRef.current) } : {}),
+            },
+          });
+          finishRealtimeStream(streamId, "complete");
+        } catch (error) {
+          finishRealtimeStream(streamId, "failed");
+          throw error;
+        }
+        // The failed user turn remains in the transcript; retrying it must
+        // regenerate that turn rather than append a duplicate user message.
+        // A successfully sent message resumes a paused follow-up queue, except
+        // when the person stopped this response while the send was resolving.
+        if (chatQueueStopVersion.current === stopVersionAtStart) setChatQueuePaused(false);
+        return true;
+      } catch (error) {
+        if (!options?.preserveComposer) restoreDraft(draftSession, draft, activeOnboardingRef);
+        setNotice(`Message could not be sent: ${error instanceof Error ? error.message : String(error)}`);
+        return false;
+      } finally {
+        submitInFlight.current = false;
+        setIsSubmitting(false);
+      }
+    },
+    [
+      orchestratorName,
+      agent,
+      composerScope,
+      chat,
+      realtimeViewerId,
+      startRealtimeStream,
+      finishRealtimeStream,
+      restoreDraft,
+      activeOnboardingRef,
+    ],
+  );
+
   const submitTask = useCallback(
     async (event?: React.FormEvent, options?: { forceWork?: boolean; customAgentId?: string; create?: ChatCreateChoice; computerRunId?: string }) => {
       if (threadLinkPending) return;
@@ -2037,56 +2124,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         return;
       }
       if (!options?.forceWork && conversationMode === "chat") {
-        if (!task.trim()) {
-          setNotice("Enter a message first.");
-          return;
-        }
-        if (!orchestratorName || agent.connectionError || !agent.identified) {
-          setNotice(
-            `Message not sent: ${agent.connectionError
-              ? `connection error: ${agent.connectionError.message ?? "unknown"}`
-              : !orchestratorName
-                ? "still resolving your agent identity"
-                : "still connecting to the orchestrator"}.`,
-          );
-          return;
-        }
-        const draft = task;
-        const draftSession = composerScope;
-        setNotice(null);
-        setTask("");
-        submitInFlight.current = true;
-        submitFailed.current = false;
-        setIsSubmitting(true);
-        try {
-          const streamId = startRealtimeStream(draft.trim());
-          try {
-            await chat.sendMessage({
-              text: draft.trim(),
-              metadata: {
-                shibaMode: "chat",
-                ...(options?.computerRunId ? { shibaComputerRunId: options.computerRunId } : {}),
-                shibaRoomViewerId: realtimeViewerId,
-                ...(options?.create ? { shibaChatCreate: options.create } : {}),
-                ...(selectedChatLookups(chatLookupsRef.current).length ? { shibaChatTools: selectedChatLookups(chatLookupsRef.current) } : {}),
-              },
-            });
-            finishRealtimeStream(streamId, "complete");
-          } catch (error) {
-            finishRealtimeStream(streamId, "failed");
-            throw error;
-          }
-          // The failed user turn remains in the transcript; retrying it must
-          // regenerate that turn rather than append a duplicate user message.
-          return true;
-        } catch (error) {
-          restoreDraft(draftSession, draft, activeOnboardingRef);
-          setNotice(`Message could not be sent: ${error instanceof Error ? error.message : String(error)}`);
-        } finally {
-          submitInFlight.current = false;
-          setIsSubmitting(false);
-        }
-        return;
+        return sendChatText(task, options);
       }
       if (selectedOnboardingDraftRef && !activeOnboardingRef) {
         setNotice("The linked first task draft is unavailable or changed. Review its saved version before sending.");
@@ -2472,8 +2510,54 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       localComputersLoading,
       localComputersError,
       restoreDraft,
+      sendChatText,
     ],
   );
+
+  const enqueueChatMessage = useCallback(
+    (text: string) => {
+      if (!composerScope) return;
+      const scope = composerScope;
+      setChatQueueItems((items) => [...items, { id: crypto.randomUUID(), text, scope }]);
+    },
+    [composerScope],
+  );
+
+  const editQueuedChatMessage = useCallback(
+    (id: string) => {
+      const item = chatQueueItems.find((entry) => entry.id === id);
+      if (!item) return;
+      setChatQueueItems((items) => items.filter((entry) => entry.id !== id));
+      setTask(item.text);
+    },
+    [chatQueueItems],
+  );
+
+  const removeQueuedChatMessage = useCallback((id: string) => {
+    setChatQueueItems((items) => items.filter((entry) => entry.id !== id));
+  }, []);
+
+  // Queued follow-ups drain one at a time, in order, only when this thread is
+  // idle — never into a running stream and never across a thread switch. After
+  // the person stops a response the queue stays paused until they send again.
+  const chatResponseActive = chat.isStreaming || chat.isRecovering || chat.status === "streaming" || chat.status === "submitted";
+  useEffect(() => {
+    if (conversationMode !== "chat" || !composerVisible) return;
+    if (chatResponseActive || chatQueuePaused) return;
+    if (!orchestratorName || agent.connectionError || !agent.identified) return;
+    if (submitInFlight.current) return;
+    const next = chatQueueItems.find((item) => item.scope === composerScope);
+    if (!next) return;
+    setChatQueueItems((items) => items.filter((item) => item.id !== next.id));
+    void sendChatText(next.text, { preserveComposer: true }).then((sent) => {
+      if (sent === true) return;
+      // A queued turn is not acknowledged until the ordinary send path accepts
+      // it. Put it back at the front when the socket was not ready; pause after
+      // an attempted send failed so a persistent failure cannot retry forever.
+      setChatQueueItems((items) => items.some((item) => item.id === next.id) ? items : [next, ...items]);
+      if (sent === false) setChatQueuePaused(true);
+    });
+  }, [conversationMode, composerVisible, chatResponseActive, chatQueuePaused, chatQueueItems, composerScope, sendChatText, isSubmitting, orchestratorName, agent]);
 
   const confirmClearAll = useCallback(async () => {
     setShowClearModal(false);
@@ -3549,10 +3633,10 @@ function employeeConversationRoomTitle(name: string): string {
     <AppShell activeView={mainView} onNavigate={openView} pendingApprovalCount={teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length}>
       {/* LEFT: app navigation rail (lg+; phones use the sheet below) */}
       <AppNavRail
-        workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clear(); teamDirectory.selectWorkspace(id); }} onManage={() => openView("team")} />}
+        workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }} onManage={() => openView("team")} />}
         workspaces={teamDirectory.workspaces}
         selectedWorkspaceId={teamWorkspaceId}
-        onSelectWorkspace={(id) => { flushDraft(); roomRoute.clear(); teamDirectory.selectWorkspace(id); }}
+        onSelectWorkspace={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }}
         collapsed={mainView === "work" ? workPanelCollapsed : sessionsCollapsed}
         sidebarPanelId={mainView === "work" ? "work-panel" : "app-context-panel"}
         activeView={mainView}
@@ -3598,7 +3682,7 @@ function employeeConversationRoomTitle(name: string): string {
           />
           <div className="absolute inset-y-0 left-0 shadow-[var(--sh-overlay)] animate-enter-x">
             <AppNavRail
-              workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clear(); teamDirectory.selectWorkspace(id); }} onManage={() => { openView("team"); setMobileNavOpen(false); }} />}
+              workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }} onManage={() => { openView("team"); setMobileNavOpen(false); }} />}
               variant="sheet"
               activeView={mainView}
               onNavigate={(view) => {
@@ -3660,7 +3744,7 @@ function employeeConversationRoomTitle(name: string): string {
       {mainView !== "work" && !sessionsCollapsed ? <div id="app-context-panel" className="hidden min-h-0 lg:flex">{destinationPanel ?? <AppAreaSidebar />}</div> : null}
 
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* TOP BAR — mobile chrome; desktop surfaces own their screen header like Overlay. */}
+        {/* TOP BAR — mobile chrome; desktop surfaces own their screen header. */}
         <header className="shiba-app-topbar pt-[env(safe-area-inset-top)] shrink-0 text-[var(--fg)] flex items-center gap-2.5 pl-2 pr-3 lg:hidden z-20">
           <button
             type="button"
@@ -3785,7 +3869,7 @@ function employeeConversationRoomTitle(name: string): string {
                 workspaces: teamDirectory.workspaces.map((item) => ({ id: item.workspaceId, name: item.name, role: item.membership?.role })),
                 selectedId: teamWorkspaceId || null,
                 canCreate: workspaceAuthorityReady && !restrictedTeamMember && !teamDirectory.error,
-                onSelect: (id) => { flushDraft(); roomRoute.clear(); teamDirectory.selectWorkspace(id ?? ""); },
+                onSelect: (id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id ?? ""); teamDirectory.selectWorkspace(id ?? ""); },
                 onCreate: createJourneyWorkspace,
               }}
               provider={{
@@ -3839,7 +3923,7 @@ function employeeConversationRoomTitle(name: string): string {
             <TeamWorkspaceView actorId={orchestratorName?.trim().toLowerCase() ?? null} invitationToken={invitationToken}
               onOpenAgents={() => openView("custom-agents")} onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
               onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
-              onSelectWorkspace={(id) => { roomRoute.clear(); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }} />
+              onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }} />
           ) : personalOnlyNotice ? (
             <section className="m-4 min-w-0 border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--fg)]" aria-label="Personal workspace feature"><h1 className="text-xl font-medium">Open this feature in your personal workspace</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">This view uses personal or deployment settings. Team messages, context and results stay in the selected team’s shared chat and Work views.</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Switch to personal workspace</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => openView("threads")}>Open team chat</button></section>
           ) : mainView === "inbox" ? null : mainView === "work" ? (
@@ -4514,11 +4598,18 @@ function employeeConversationRoomTitle(name: string): string {
                         onPrepareWork={() => setConversationMode("work")}
                         onSubmit={submitTask}
                         onVideoHandoff={composerVisible && videoHandoffScope === composerScope ? consumeVideoHandoff : undefined}
-                        onStop={() => { void chat.stop(); }}
+                        onStop={() => { chatQueueStopVersion.current += 1; setChatQueuePaused(true); void chat.stop(); }}
                         onRetry={() => { void chat.regenerate(); }}
                         busy={!composerVisible || isSubmitting || clearing || threadLinkPending}
                         streaming={chat.isStreaming || chat.isRecovering || chat.status === "streaming" || chat.status === "submitted"}
                         failed={Boolean(chat.error)}
+                        queue={{
+                          items: chatQueueItems.filter((item) => item.scope === composerScope),
+                          paused: chatQueuePaused,
+                          onEnqueue: enqueueChatMessage,
+                          onEditItem: editQueuedChatMessage,
+                          onRemoveItem: removeQueuedChatMessage,
+                        }}
                         lookups={chatLookups}
                         computerRunId={privateDataEnabled && !teamWorkspaceId && chatAgentName && chatAgentName !== "default" && composerVisible && reviewRun?.computer && reviewRun.status === "running" ? reviewRun.runId : undefined}
                         onToggleLookup={(id) => setChatLookupIds((current) => current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id])}
@@ -4824,7 +4915,7 @@ function employeeConversationRoomTitle(name: string): string {
             <TeamWorkspaceView actorId={signedIn ? orchestratorName?.trim().toLowerCase() ?? null : null} workspaceId={teamWorkspaceId || undefined} invitationToken={invitationToken}
               onOpenAgents={() => openView("custom-agents")} onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
               onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
-              onSelectWorkspace={(id) => { roomRoute.clear(); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }}
+              onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }}
               onOpenChat={() => openView("threads")} onOpenWork={() => openView("work")} onOpenApps={() => openView("integrations")} />
           ) : mainView === "providers" ? (
             restrictedTeamMember ? <section className="m-4 border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--fg)]" aria-label="Personal provider setup unavailable"><h1 className="text-xl font-medium">Personal provider setup needs an explicit account grant</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">Your invitation gives you team collaboration access. Connecting Claude or Codex and launching employee execution are unavailable for invited accounts until an owned provider and its billing permissions are verified. A deployment operator can request approved work and share its results in your team room.</p><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">Your account will not fall back to a deployment credential. You can continue using shared chat, selected context, workspace membership and permitted employee recipes.</p></section> : <ProvidersView onProviderStateChanged={refreshProviderReadiness} onOpenSettings={(section) => { setSettingsSection(section); openView("settings"); }} />
@@ -4919,7 +5010,7 @@ function employeeConversationRoomTitle(name: string): string {
               slackActorId={orchestratorName ?? undefined}
               invitationToken={invitationToken}
               onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
-              onSelectWorkspace={(id) => { roomRoute.clear(); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
+              onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
               onChanged={() => { void teamDirectory.refresh(); }}
               onOpenChat={() => openView("threads")}
               onOpenWork={() => openView("work")} onOpenApps={() => openView("integrations")}

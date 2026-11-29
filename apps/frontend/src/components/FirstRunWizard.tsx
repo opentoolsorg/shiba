@@ -453,7 +453,7 @@ export function FirstRunWizard({
               ) : mailboxList === undefined ? (
                 <ToneChip tone="neutral" label="Checking…" />
               ) : mailboxList.length > 0 ? (
-                <ToneChip tone="ok" label="Mailbox available" />
+                <ToneChip tone="pending" label="Registered locally" />
               ) : (
                 <ToneChip tone="neutral" label="Not set up" />
               )
@@ -465,7 +465,7 @@ export function FirstRunWizard({
               : ""}
           </ChannelRow>
           <p className="mt-3 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-            Configuration does not confirm live delivery. Channel setup is managed by your
+            Configuration does not confirm live delivery; email also requires Cloudflare Email Routing to the Worker. Channel setup is managed by your
             deployment administrator; review details on the Integrations page.
           </p>
           {onNavigate ? (

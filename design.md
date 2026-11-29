@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Shiba workspace
-description: Overlay-inspired neutral workspace visual system for Shiba dashboard, docs, and marketing surfaces.
+description: Neutral workspace visual system for Shiba dashboard, docs, and marketing surfaces.
 colors:
   light:
     background: "#fafafa"
@@ -218,6 +218,6 @@ Do not:
 - Invent page-specific colors or a second accent system.
 - Use heavy borders where a fill change is enough.
 - Add glass, gradients, glows, paper texture, dot grids, or retro window chrome.
-- Copy Overlay code or assets wholesale; adopt the design principles and token
-  discipline, not their brand or product identity.
+- Copy external product code or assets wholesale; adopt the design principles
+  and token discipline, not another product's brand or identity.
 - Treat the older `apps/web` paper-OS implementation as the target for new work.

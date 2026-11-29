@@ -20,6 +20,9 @@ describe("tool catalog registration", () => {
     const tools = new Map(registry.tools().map((tool) => [tool.name, tool]));
     expect(ASK_USER_PUBLISHED).toBe(true);
     expect(tools.get("knowledge_search")).toMatchObject({ scope: "knowledge:read", meta: { annotations: { readOnlyHint: true } } });
+    expect(tools.get("knowledge_search")?.meta.description).toContain("semantic vector ranking when configured");
+    expect(tools.get("knowledge_search")?.meta.description).toContain("retrieval channels");
+    expect(tools.get("knowledge_search")?.meta.description).not.toContain("hybrid semantic + keyword");
     expect(Object.keys(tools.get("knowledge_search")?.meta.inputSchema ?? {})).toEqual(["query", "limit"]);
     expect(tools.get("knowledge_read")).toMatchObject({ scope: "knowledge:read", meta: { annotations: { readOnlyHint: true } } });
     expect(Object.keys(tools.get("knowledge_read")?.meta.inputSchema ?? {})).toEqual(["sourceKind", "sourceId", "maxChars"]);

@@ -11,14 +11,20 @@ const blocks = [
   ["Heading 3", "Small section heading", "Basic blocks", "###"],
   ["Bulleted list", "Simple bulleted list", "Basic blocks", "-"],
   ["Numbered list", "List with numbering", "Basic blocks", "1."],
+  ["Task list", "Track tasks with checkboxes", "Basic blocks", "[]"],
   ["Quote", "Capture a quotation", "Basic blocks", ">"],
   ["Code", "Code block", "Basic blocks", "```"],
   ["Divider", "Separate sections", "Basic blocks", "---"],
   ["Equation", "Inline math", "Media", ""],
   ["Bold", "Make text bold", "Formatting", ""],
   ["Italic", "Make text italic", "Formatting", ""],
+  ["Underline", "Underline text", "Formatting", ""],
   ["Strikethrough", "Strike through text", "Formatting", ""],
   ["Inline code", "Inline code formatting", "Formatting", ""],
+  ["Highlight", "Highlight text", "Formatting", ""],
+  ["Align left", "Align text to the left", "Formatting", ""],
+  ["Align center", "Center text", "Formatting", ""],
+  ["Align right", "Align text to the right", "Formatting", ""],
 ] as const;
 
 type Trigger = { kind: "/" | "@"; query: string; from: number; to: number; top: number; left: number };
@@ -32,14 +38,20 @@ function applyNoteBlock(editor: Editor, title: string, range: { from: number; to
     case "Heading 3": chain.toggleHeading({ level: 3 }).run(); break;
     case "Bulleted list": chain.toggleBulletList().run(); break;
     case "Numbered list": chain.toggleOrderedList().run(); break;
+    case "Task list": chain.toggleTaskList().run(); break;
     case "Quote": chain.toggleBlockquote().run(); break;
     case "Code": chain.toggleCodeBlock().run(); break;
     case "Divider": chain.setHorizontalRule().run(); break;
     case "Equation": chain.insertContent({ type: "text", text: "$E=mc^2$" }).run(); break;
     case "Bold": chain.toggleBold().run(); break;
     case "Italic": chain.toggleItalic().run(); break;
+    case "Underline": chain.toggleUnderline().run(); break;
     case "Strikethrough": chain.toggleStrike().run(); break;
     case "Inline code": chain.toggleCode().run(); break;
+    case "Highlight": chain.toggleHighlight().run(); break;
+    case "Align left": chain.setTextAlign("left").run(); break;
+    case "Align center": chain.setTextAlign("center").run(); break;
+    case "Align right": chain.setTextAlign("right").run(); break;
   }
 }
 

@@ -38,6 +38,12 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
   const [notes, setNotes] = useState<KnowledgeNote[]>([]);
   const notesRef = useRef(notes);
   notesRef.current = notes;
+  const [showArchived, setShowArchived] = useState(false);
+  const showArchivedRef = useRef(showArchived);
+  showArchivedRef.current = showArchived;
+  const [archivedNotes, setArchivedNotes] = useState<KnowledgeNote[]>([]);
+  const [archivedLoading, setArchivedLoading] = useState(false);
+  const [restoringIds, setRestoringIds] = useState<Set<string>>(new Set());
   const [activeId, setActiveId] = useState<string | null>(null);
   const [title, setTitleState] = useState("Untitled");
   const titleRef = useRef(title);
@@ -118,6 +124,21 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
 
   useEffect(() => { setLoading(true); void loadNotes().catch((err: unknown) => setError(err instanceof Error ? err.message : "Notes failed to load.")).finally(() => setLoading(false)); }, [loadNotes]);
 
+  const loadArchivedNotes = useCallback(async () => {
+    const response = await fetch(`/api/notes/archived?scope=${scope}`, { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId ?? undefined) });
+    const body = await response.json() as { notes?: KnowledgeNote[]; error?: string };
+    if (!response.ok || !Array.isArray(body.notes)) throw new Error(body.error ?? "Archived notes unavailable.");
+    setArchivedNotes(body.notes.sort((a, b) => (b.archivedAt ?? b.updatedAt) - (a.archivedAt ?? a.updatedAt)));
+  }, [scope, workspaceId]);
+
+  useEffect(() => {
+    if (!showArchived) return;
+    setArchivedLoading(true);
+    void loadArchivedNotes()
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Archived notes failed to load."))
+      .finally(() => setArchivedLoading(false));
+  }, [showArchived, loadArchivedNotes]);
+
   const live = useWorkspaceEvents({
     workspaceId, enabled: Boolean(workspaceId),
     onEvent: (event) => {
@@ -126,6 +147,17 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
       if (pendingIdsRef.current.has(event.entityId)) return;
       const remainingAfterDelete = event.kind === "note.deleted" ? notesRef.current.filter((note) => note.id !== event.entityId) : [];
       setNotes((current) => patchNotes(current, event, workspaceId, scope));
+      const parsedEventNote = knowledgeNoteSchema.safeParse(event.payload?.note);
+      if (showArchivedRef.current && parsedEventNote.success) {
+        const eventNote = parsedEventNote.data;
+        if (eventNote.workspaceId === workspaceId && eventNote.scope === scope && event.kind === "note.deleted" && eventNote.archivedAt) {
+          setArchivedNotes((current) => [eventNote, ...current.filter((note) => note.id !== eventNote.id)]
+            .sort((a, b) => (b.archivedAt ?? b.updatedAt) - (a.archivedAt ?? a.updatedAt)));
+        }
+        if (eventNote.id === event.entityId && event.kind === "note.updated" && !eventNote.archivedAt) {
+          setArchivedNotes((current) => current.filter((note) => note.id !== eventNote.id));
+        }
+      }
       if (event.kind === "note.deleted" && event.entityId === activeIdRef.current) {
         const recovery = dirty.current && editor ? { title: titleRef.current.trim() || "Untitled", markdown: editorMarkdown(editor) } : null;
         dirty.current = false;
@@ -200,7 +232,7 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
     editor.setEditable(note ? canWriteNote(note) : false, false);
   }, [editor, notes, activeId, canWriteNote]);
 
-  useEffect(() => { setNotes([]); setActiveId(null); setError(null); }, [scope, workspaceId]);
+  useEffect(() => { setNotes([]); setArchivedNotes([]); setActiveId(null); setError(null); }, [scope, workspaceId]);
 
   function pending(id: string, value: boolean) {
     if (value) pendingIdsRef.current.add(id); else pendingIdsRef.current.delete(id);
@@ -384,6 +416,41 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
     }
   }
 
+  function restoring(id: string, value: boolean) {
+    setRestoringIds((current) => {
+      const next = new Set(current);
+      if (value) next.add(id); else next.delete(id);
+      return next;
+    });
+  }
+
+  async function openArchivedView() {
+    if (showArchived) return;
+    if (dirty.current && !await saveDraft()) return;
+    setShowArchived(true);
+  }
+
+  async function restoreArchivedNote(note: KnowledgeNote) {
+    if (!canWriteNote(note) || restoringIds.has(note.id)) return;
+    restoring(note.id, true);
+    try {
+      const response = await fetch(`/api/notes/${encodeURIComponent(note.id)}/restore`, {
+        method: "POST", credentials: "same-origin", headers: teamWorkspaceHeaders(workspaceId ?? undefined),
+      });
+      const body = await response.json().catch(() => null) as { note?: KnowledgeNote; error?: string } | null;
+      const restoredNote = body?.note;
+      if (!response.ok || !restoredNote) throw new Error(body?.error ?? "Restore note failed.");
+      setArchivedNotes((current) => current.filter((item) => item.id !== note.id));
+      setNotes((current) => [restoredNote, ...current.filter((item) => item.id !== restoredNote.id)]
+        .sort((a, b) => b.updatedAt - a.updatedAt));
+      toast.info("Note restored.");
+    } catch {
+      toast.error("Note could not be restored.");
+    } finally {
+      restoring(note.id, false);
+    }
+  }
+
   const newNoteRef = useRef(newNote);
   newNoteRef.current = newNote;
   const queuedNoteScope = useRef<"personal" | "workspace" | null>(null);
@@ -439,12 +506,40 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
     }
   }
 
+  const activeNotesList = loading && !notes.length
+    ? <div role="status" aria-label="Loading notes" className="space-y-2 p-2">{[0, 1, 2].map((i) => <div key={i} className="h-6 rounded-md bg-[var(--surface-subtle)] motion-safe:animate-pulse" />)}</div>
+    : notes.length
+      ? <ul className="space-y-0.5">{notes.map((note) => <li key={note.id} className={`group flex items-center justify-between rounded-[6px] transition-colors ${pendingIds.has(note.id) ? "opacity-60" : ""} ${activeId === note.id ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--knowledge-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`} aria-busy={pendingIds.has(note.id)}>
+        <button type="button" disabled={note.id.startsWith("pending:")} aria-current={activeId === note.id ? "page" : undefined} onClick={() => void openNote(note)} className="min-w-0 flex-1 truncate rounded-l-[6px] px-2.5 py-1.5 text-left text-xs">{note.title || "Untitled"}</button>
+        {canWriteNote(note) ? <button type="button" aria-label={`Delete ${note.title || "Untitled"}`} title="Delete note" disabled={note.id.startsWith("pending:")} onClick={(event) => { event.stopPropagation(); void deleteNote(note); }} className="mr-1 rounded-sm p-1 opacity-0 transition-opacity hover:bg-[var(--border-1)] focus:opacity-100 group-hover:opacity-100 disabled:opacity-0"><Trash2 size={11} /></button> : null}
+      </li>)}</ul>
+      : <p className="p-2 text-xs text-[var(--knowledge-muted)]">No notes yet</p>;
+
+  const archivedNotesList = archivedLoading && !archivedNotes.length
+    ? <div role="status" aria-label="Loading archived notes" className="space-y-2 p-2">{[0, 1, 2].map((i) => <div key={i} className="h-6 rounded-md bg-[var(--surface-subtle)] motion-safe:animate-pulse" />)}</div>
+    : archivedNotes.length
+      ? <ul className="space-y-0.5">{archivedNotes.map((note) => {
+        const noteTitle = note.title || "Untitled";
+        return <li key={note.id} className="flex items-center justify-between rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--knowledge-muted)]" aria-busy={restoringIds.has(note.id)}>
+          <div className="min-w-0 flex-1">
+            <p className="truncate">{noteTitle}</p>
+            <p className="text-[10px]">Archived</p>
+          </div>
+          {canWriteNote(note) ? <button type="button" aria-label={`Restore ${noteTitle}`} disabled={restoringIds.has(note.id)} onClick={() => void restoreArchivedNote(note)} className="ml-2 min-h-11 shrink-0 rounded-xl border border-[var(--border-1)] px-2 text-xs text-[var(--fg)] disabled:opacity-50">Restore</button> : null}
+        </li>;
+      })}</ul>
+      : <p className="p-2 text-xs text-[var(--knowledge-muted)]">No archived notes</p>;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <div data-testid="notes-workspace" className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--card)] text-[var(--fg)] md:flex-row">
         <aside data-testid="secondary-panel" aria-label="Notes" className="flex w-full shrink-0 flex-col border-b border-[var(--border-1)] bg-[var(--sidebar-surface)] md:w-52 md:border-b-0 md:border-r">
           <div className="flex min-h-16 items-center gap-2 border-b border-[var(--border-1)] px-3">
-            <button type="button" disabled={creating} className="flex flex-1 items-center gap-2 rounded-xl border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-left text-xs disabled:opacity-50" onClick={() => void newNote()}><Plus size={13} /> New note</button>
+            {showArchived ? <span className="flex-1 px-1 text-xs font-medium text-[var(--knowledge-muted)]">Archived notes</span> : <button type="button" disabled={creating} className="flex flex-1 items-center gap-2 rounded-xl border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-left text-xs disabled:opacity-50" onClick={() => void newNote()}><Plus size={13} /> New note</button>}
+          </div>
+          <div className="flex gap-1 border-b border-[var(--border-1)] px-3 py-2">
+            <button type="button" aria-pressed={!showArchived} onClick={() => setShowArchived(false)} className={`min-h-11 flex-1 rounded-xl px-2 text-xs ${showArchived ? "text-[var(--knowledge-muted)]" : "bg-[var(--surface-subtle)] text-[var(--fg)]"}`}>Active</button>
+            <button type="button" aria-pressed={showArchived} onClick={() => void openArchivedView()} className={`min-h-11 flex-1 rounded-xl px-2 text-xs ${showArchived ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--knowledge-muted)]"}`}>Archived</button>
           </div>
           <label className="px-3 py-2 text-xs text-[var(--knowledge-muted)]">Scope
             <select aria-label="Scope" className="ml-2 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-1" value={scope} onChange={(event) => {
@@ -454,13 +549,20 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
             }}><option value="personal">Personal</option><option value="workspace">Workspace</option></select>
           </label>
           <div className="max-h-48 overflow-y-auto p-2 md:max-h-none md:flex-1">
-            {loading && !notes.length ? <div role="status" aria-label="Loading notes" className="space-y-2 p-2">{[0, 1, 2].map((i) => <div key={i} className="h-6 rounded-md bg-[var(--surface-subtle)] motion-safe:animate-pulse" />)}</div> : notes.length ? <ul className="space-y-0.5">{notes.map((note) => <li key={note.id} className={`group flex items-center justify-between rounded-[6px] transition-colors ${pendingIds.has(note.id) ? "opacity-60" : ""} ${activeId === note.id ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--knowledge-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`} aria-busy={pendingIds.has(note.id)}>
-              <button type="button" disabled={note.id.startsWith("pending:")} aria-current={activeId === note.id ? "page" : undefined} onClick={() => void openNote(note)} className="min-w-0 flex-1 truncate rounded-l-[6px] px-2.5 py-1.5 text-left text-xs">{note.title || "Untitled"}</button>
-              {canWriteNote(note) ? <button type="button" aria-label={`Delete ${note.title || "Untitled"}`} title="Delete note" disabled={note.id.startsWith("pending:")} onClick={(event) => { event.stopPropagation(); void deleteNote(note); }} className="mr-1 rounded-sm p-1 opacity-0 transition-opacity hover:bg-[var(--border-1)] focus:opacity-100 group-hover:opacity-100 disabled:opacity-0"><Trash2 size={11} /></button> : null}
-            </li>)}</ul> : <p className="p-2 text-xs text-[var(--knowledge-muted)]">No notes yet</p>}
+            {showArchived ? archivedNotesList : activeNotesList}
           </div>
         </aside>
         <section data-testid="note-editor" aria-label="Note editor" className="relative flex min-h-[28rem] min-w-0 flex-1 flex-col">
+          {showArchived ? <div className="flex min-h-0 flex-1 flex-col">
+            {error && <LoadErrorState message={error} onRetry={() => {
+              setError(null);
+              void loadArchivedNotes().catch((err: unknown) => setError(err instanceof Error ? err.message : "Archived notes failed to load."));
+            }} />}
+            <div className="flex flex-1 items-center justify-center px-6 py-16 text-center"><div>
+              <h1 className="mb-2 text-3xl font-normal" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>archived notes</h1>
+              <p className="max-w-sm text-sm text-[var(--knowledge-muted)]">Archived notes are read-only here. Restore a note to edit it again.</p>
+            </div></div>
+          </div> : <>
           {saveStatus === "Version conflict" && <div className="border-b border-[var(--border-1)] px-5 py-2 text-sm">
             <p role="alert">This note changed elsewhere. Your draft is still here.</p>
             <div className="flex flex-wrap gap-2">
@@ -484,9 +586,10 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
             Notes are not memory until you add them as a source.{" "}
             <button type="button" disabled={openingMemory} className="min-h-11 font-medium text-[var(--fg)] underline underline-offset-2 disabled:opacity-50" onClick={() => void openMemory()}>Save reviewed text as a memory source</button>
           </p>}
+          </>}
         </section>
       </div>
-      {activeId ? <div hidden={!chatOpen} className={chatOpen ? "border-t border-[var(--border-1)] p-3 lg:border-l lg:border-t-0" : "hidden"}>
+      {activeId ? <div hidden={!chatOpen || showArchived} className={chatOpen && !showArchived ? "border-t border-[var(--border-1)] p-3 lg:border-l lg:border-t-0" : "hidden"}>
         <NoteChatPanel key={`${workspaceId}:${scope}:${activeId}`} noteId={activeId} notes={notes} scope={scope} workspaceId={workspaceId} disabled={bodyLoading || !editor || Boolean(activeId && notes.find((note) => note.id === activeId && !canWriteNote(note)))} getDraftBody={() => (editor ? editorMarkdown(editor).slice(0, 24000) : "")} onAdd={(text) => {
           if (!editor || !bodyReady.current) return;
           // Parsed, not inserted as plain text: the serializer escapes literal Markdown characters.

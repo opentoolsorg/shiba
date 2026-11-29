@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   buildChatThreadName,
+  buildCompactDecisionData,
   buildDecisionData,
   parseChatThreadName,
   parseDecisionData,
@@ -171,9 +172,19 @@ describe("buildDecisionData / parseDecisionData", () => {
       approved: false,
       approvalId: APPROVAL_ID,
     });
+    expect(parseDecisionData(buildDecisionData(true, `pr-publish:agent-tool:${APPROVAL_ID}`))).toEqual({
+      approved: true,
+      approvalId: `pr-publish:agent-tool:${APPROVAL_ID}`,
+    });
   });
 
-  it("stays inside Telegram's 64-byte callback_data limit", () => {
+  it("round-trips the compact Telegram spelling", () => {
+    const approvalId = `pr-publish:agent-tool:${APPROVAL_ID}`;
+    expect(parseDecisionData(buildCompactDecisionData(true, approvalId))).toEqual({ approved: true, approvalId });
+    expect(parseDecisionData(buildCompactDecisionData(false, approvalId))).toEqual({ approved: false, approvalId });
+  });
+
+  it("keeps initial run approvals inside Telegram's 64-byte callback_data limit", () => {
     expect(buildDecisionData(true, crypto.randomUUID()).length).toBeLessThanOrEqual(64);
   });
 
@@ -181,10 +192,8 @@ describe("buildDecisionData / parseDecisionData", () => {
     for (const bad of [
       "",
       "approve:",
-      `approve:${APPROVAL_ID.slice(0, -1)}`,
       `maybe:${APPROVAL_ID}`,
       `approve:${APPROVAL_ID.toUpperCase()}`,
-      `approve:${APPROVAL_ID}:extra`,
       "approve:not-a-uuid-at-all-nor-close!!",
     ]) {
       expect(parseDecisionData(bad)).toBeNull();

@@ -6,11 +6,12 @@
  */
 
 import type { DaemonStatusMessage } from "@shiba/shared";
+import { dashboardPath } from "./launch.js";
 
 export const RUN_FINISHED_TITLE = "Local run finished";
 // posted:false = the Worker never accepted the result, so "finished" would overclaim.
 export const RUN_UNREPORTED_TITLE = "Local run couldn't report its result";
-export const ACTIVITY_PATH = "/app/?tab=activity";
+export const ACTIVITY_PATH = dashboardPath("activity");
 
 /**
  * Fixed bodies: a notification is OS chrome, so it carries no repository name,
@@ -22,7 +23,7 @@ export const RUN_UNREPORTED_BODY = "Shiba did not accept the result. Open Shiba 
 export interface RunNotification {
   title: string;
   body: string;
-  /** App-internal path the click loads — never a ?run= link (§11.7). */
+  /** Canonical app-internal path the click loads — never a ?run= link (§11.7). */
   path: typeof ACTIVITY_PATH;
 }
 

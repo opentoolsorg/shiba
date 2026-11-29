@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
-import { runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
+import { enqueueIngestion, runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
 import { insertFileRecord } from "../src/files/files-store.js";
 
 describe("ingestion consumer", () => {
@@ -55,5 +56,63 @@ describe("ingestion consumer", () => {
     expect(upsert).toHaveBeenCalled();
     const row = await database.prepare(`SELECT ingestion_state FROM files WHERE id=?`).bind(file.id).first<{ ingestion_state: string }>();
     expect(row?.ingestion_state).toBe("done");
+  });
+
+  it("rebuilds legacy keyword rows onto chunk rowids", () => {
+    const { sqlite } = customAgentD1({ bare: true });
+    sqlite.exec(readFileSync(new URL("../migrations/0050_files_notes.sql", import.meta.url), "utf8"));
+    sqlite.prepare(
+      `INSERT INTO knowledge_chunks(id,workspace_id,scope,source_kind,source_id,ordinal,text,sha256,version,created_at)
+       VALUES('legacy_chunk','ws','personal','file','file_legacy',0,'legacy text','sha',1,1)`,
+    ).run();
+    sqlite.prepare(
+      `INSERT INTO knowledge_fts(rowid,chunk_id,workspace_id,scope,source_kind,source_id,text)
+       VALUES(99,'legacy_chunk','ws','personal','file','file_legacy','legacy text')`,
+    ).run();
+    sqlite.exec(readFileSync(new URL("../migrations/0078_knowledge_fts_rowids.sql", import.meta.url), "utf8"));
+    const chunk = sqlite.prepare(`SELECT rowid FROM knowledge_chunks WHERE id='legacy_chunk'`).get() as { rowid: number };
+    expect(sqlite.prepare(`SELECT rowid FROM knowledge_fts WHERE chunk_id='legacy_chunk'`).get()).toMatchObject({ rowid: chunk.rowid });
+  });
+
+  it("admits one message per content version and restarts a terminal job with the same id", async () => {
+    const { database } = customAgentD1();
+    const sent: unknown[] = [];
+    const env = {
+      AGENT_AUDIT: database,
+      INGEST_QUEUE: { send: vi.fn(async (message: unknown) => { sent.push(message); }) },
+    } as unknown as Env;
+    const file = await insertFileRecord(env, {
+      workspaceId: "ws_fixture",
+      scope: "workspace",
+      name: "brief.md",
+      mime: "text/markdown",
+      size: 10,
+      r2Key: "files/ws_fixture/workspace/brief.md",
+      sha256: "c".repeat(64),
+      createdBy: "alice@example.test",
+    });
+    const input = {
+      sourceKind: "file" as const,
+      sourceId: file.id,
+      workspaceId: file.workspaceId,
+      scope: file.scope,
+      sha256: file.sha256,
+      version: file.version,
+      r2Key: "files/ws_fixture/workspace/brief.md",
+      mime: file.mime,
+    };
+    const first = await enqueueIngestion(env, input);
+    expect(await enqueueIngestion(env, input)).toBe(first);
+    expect(sent).toHaveLength(1);
+
+    await database.prepare(`UPDATE ingestion_jobs SET state='done' WHERE id=?`).bind(first).run();
+    const [restartA, restartB] = await Promise.all([
+      enqueueIngestion(env, input, { restartExisting: true }),
+      enqueueIngestion(env, input, { restartExisting: true }),
+    ]);
+    expect(restartA).toBe(first);
+    expect(restartB).toBe(first);
+    expect(sent).toHaveLength(2);
+    expect(sent.every((message) => (message as { body?: { jobId?: string } }).body?.jobId === first)).toBe(true);
   });
 });

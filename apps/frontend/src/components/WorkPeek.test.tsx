@@ -15,6 +15,10 @@ vi.mock("./RunLivePanel", () => ({
   ),
 }));
 
+vi.mock("./BrowserPanel", () => ({
+  BrowserPanel: ({ sessionId }: { sessionId: string }) => <p>Browser panel, session {sessionId}</p>,
+}));
+
 afterEach(() => {
   cleanup();
   window.history.replaceState(null, "", "/work/");
@@ -100,6 +104,24 @@ describe("Work inspector", () => {
     expect(screen.getByTestId("board-column-todo").textContent).toContain("Ready thread");
     expect(screen.queryByRole("combobox")).toBeNull();
   });
+  it("shows a budget-held run as paused instead of merely pending", () => {
+    const held: RetainedRun = {
+      ...run,
+      status: "pending",
+      pullUrl: undefined,
+      budgetHold: { approvalId: "budget-override:run-one:1", blockedPeriods: ["daily", "run"], at: 1794560500000 },
+    };
+    render(<WorkView runs={[held]} />);
+    expect(screen.getByText("Paused for budget approval")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Inspect persisted evidence/ }));
+    const modal = screen.getByRole("dialog", { name: /Work inspector/ });
+    expect(within(modal).getAllByText("Paused for budget approval").length).toBeGreaterThan(0);
+    expect(modal.textContent).toContain("Execution is paused because continuing would exceed the daily and per-run spending limit");
+    expect(modal.textContent).toContain("budget-override:run-one:1");
+    expect(modal.textContent).toContain("must resolve before this run can continue");
+  });
+
   it("opens over the board, remembers layout and restores focus after Escape", () => {
     window.history.replaceState(
       { key: "router-entry" },
@@ -260,6 +282,29 @@ describe("Work inspector", () => {
     expect(screen.queryByText(/tests passed/i)).toBeNull();
     expect(screen.queryByText(/merged/i)).toBeNull();
     expect(screen.getByText("Live run run-one, session session-exact")).toBeTruthy();
+    expect(screen.queryByText(/^Browser panel, session/)).toBeNull();
+  });
+
+  it("keeps the thread-scoped live browser beside custom active-thread steps", () => {
+    render(
+      <WorkPeek
+        task={{ id: "thread-ready", kind: "session", title: "Ready thread", repo: "", group: "running", stateLabel: "Running", updatedAt: 1 }}
+        tab="steps"
+        onTabChange={() => {}}
+        onClose={() => {}}
+        sessionId="thread-ready"
+        renderContent={() => <p>Active thread timeline</p>}
+      />,
+    );
+    expect(screen.getByText("Active thread timeline")).toBeTruthy();
+    expect(screen.getByText("Browser panel, session thread-ready")).toBeTruthy();
+  });
+
+  it("does not expose the live browser without an explicit session scope", () => {
+    render(<WorkView runs={[run]} />);
+    openRun();
+    expect(screen.queryByText(/Live run run-one, session/)).toBeNull();
+    expect(screen.queryByText(/^Browser panel, session/)).toBeNull();
   });
 
   it("renders a captured diff and marks expected uncaptured deliverables honestly", () => {

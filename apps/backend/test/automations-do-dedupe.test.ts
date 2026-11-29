@@ -55,6 +55,10 @@ class FakeDurableStorage {
     ) as Map<string, T>;
   }
 
+  async transaction<T>(fn: (transaction: FakeDurableStorage) => Promise<T>): Promise<T> {
+    return fn(this);
+  }
+
   async delete(keys: string[]): Promise<void> {
     this.deleteCalls.push(keys);
     if (this.failNextDelete) {
@@ -98,6 +102,17 @@ describe("Automations DO dedupe storage", () => {
     expect(await (await automation.fetch(dedupeRequest("stale-delivery"))).json()).toEqual({
       seen: true,
     });
+  });
+
+  it("does not collide distinct long keys and rejects malformed keys", async () => {
+    const { do: automation } = makeDo();
+    const prefix = "x".repeat(240);
+    const first = await automation.fetch(dedupeRequest(`${prefix}-first`));
+    const second = await automation.fetch(dedupeRequest(`${prefix}-second`));
+    expect(await first.json()).toEqual({ seen: false });
+    expect(await second.json()).toEqual({ seen: false });
+    expect((await automation.fetch(dedupeRequest("x".repeat(257)))).status).toBe(400);
+    expect((await automation.fetch(dedupeRequest("bad\nkey"))).status).toBe(400);
   });
 
   it("keeps GitHub payload replay keys outside sweeps and migrates legacy keys", async () => {

@@ -82,3 +82,18 @@ describe("markup downloads", () => {
     expect(disposition).toBe("attachment; filename=\"Launch _v2_.html\"; filename*=UTF-8''Launch%20%E2%80%9Cv2%E2%80%9D.html");
   });
 });
+
+describe("inline downloads", () => {
+  it.each([
+    [{ name: "notes.txt", mime: "text/plain", r2_key: "files/self-hosted/notes.txt" }],
+    [{ name: "photo.png", mime: "image/png", r2_key: "files/self-hosted/photo.png" }],
+    [{ name: "report.pdf", mime: "application/pdf", r2_key: "files/self-hosted/report.pdf" }],
+  ])("pins %j to its declared type so stored bytes are never sniffed into active markup", async (row) => {
+    const { env, request } = fixture(row);
+    const response = await handleFiles(request("download"), env);
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("content-disposition")).toContain("inline");
+    expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response?.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+});

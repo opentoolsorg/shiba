@@ -30,6 +30,7 @@ import { SlackInstallationsPanel } from "./SlackInstallationsPanel";
 import { DiscordConnectionPanel, DiscordStatusChip, discordBindingInput, useDiscordConnection } from "./DiscordConnectionPanel";
 import { SlackCoworkerPanel } from "./SlackCoworkerPanel";
 import { TeamsConnectionPanel } from "./TeamsConnectionPanel";
+import { ChannelMatrix, type ChannelConnectionState, type ChannelSurfaceId } from "./ChannelMatrix";
 import { FounderStripeReads } from "./FounderStripeReads";
 import { FounderMetaReads } from "./FounderMetaReads";
 import { FounderHubSpotReads } from "./FounderHubSpotReads";
@@ -121,6 +122,16 @@ function slackChip(slack: SetupStatus["slack"] | undefined, loading: boolean): J
   return <ToneChip tone="neutral" label="Not set up" />;
 }
 
+function teamsChip(teams: SetupStatus["teams"] | undefined, loading: boolean): JSX.Element {
+  if (loading) return <ToneChip tone="neutral" label="Checking…" />;
+  if (!teams) return <ToneChip tone="neutral" label="Not set up" />;
+  const configured = teams.appId && teams.appPassword && teams.tenantId && teams.workspaceId && teams.approvers > 0;
+  const partial = teams.appId || teams.appPassword || teams.tenantId || teams.workspaceId || teams.approvers > 0 || teams.channelRepos;
+  if (configured) return <ToneChip tone="pending" label="Configured" />;
+  if (partial) return <ToneChip tone="pending" label="Partially configured" />;
+  return <ToneChip tone="neutral" label="Not set up" />;
+}
+
 function githubChip(github: SetupStatus["github"] | undefined, loading: boolean): JSX.Element {
   if (loading) return <ToneChip tone="neutral" label="Checking…" />;
   if (!github) return <ToneChip tone="neutral" label="Not set up" />;
@@ -161,6 +172,15 @@ interface IntegrationsViewProps {
 const UNREAD_PRIVATE_BINDINGS: IntegrationBindingInputs = { setupLoading: true, mailboxCount: undefined, mailboxLoading: true,
   gmailConnected: null, gmailLoading: true, externalMcpServerCount: undefined, externalMcpCatalogConnections: undefined, externalMcpLoading: true };
 
+function localChannelConnectionState(
+  local: "configured" | "partial" | "missing" | "unknown",
+): ChannelConnectionState {
+  if (local === "configured") return "configured";
+  if (local === "partial") return "partiallyConfigured";
+  if (local === "missing") return "notConfigured";
+  return "unknown";
+}
+
 export function IntegrationsView(props: IntegrationsViewProps): JSX.Element {
   if (!props.workspaceId && props.allowPersonalScope === false) return <section aria-label="Workspace app setup unavailable" className="p-4 text-[var(--ink)]"><h2 className="text-xl">Select a workspace for app setup</h2><p className="mt-2 text-sm">Personal integration setup is unavailable for this session. Choose an active team workspace to view explicitly shared accounts.</p>{props.onChooseWorkspace && <button type="button" className="mt-4 min-h-11 border border-[var(--line)] px-3 text-xs" onClick={props.onChooseWorkspace}>Choose a workspace</button>}</section>;
   if (props.workspaceId) return <WorkspaceIntegrationSettings key={`${props.actorId}:${props.workspaceId}:${props.workspaceRole}`} {...props} workspaceId={props.workspaceId} />;
@@ -195,7 +215,11 @@ function WorkspaceIntegrationSettings(props: IntegrationsViewProps & { workspace
       </button>
       {showBrowserLogins ? <BrowserLoginVault workspaceId={props.workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole} /> : null}
     </section>
-    <IntegrationsSetupCard workspaceId={props.workspaceId} /><WorkspaceConnectorsPanel bindingInputs={UNREAD_PRIVATE_BINDINGS}
+    <IntegrationsSetupCard workspaceId={props.workspaceId} />
+    <section className="px-4">
+      <ChannelMatrix />
+    </section>
+    <WorkspaceConnectorsPanel bindingInputs={UNREAD_PRIVATE_BINDINGS}
     actorId={props.actorId} workspaceId={props.workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole}
     allowPersonalScope={props.allowPersonalScope} onPersonalScope={props.onPersonalScope} />
     {props.workspaceRole === "owner" && props.actorId && <section ref={slackSetup} id="slack-installations" className="p-4">
@@ -621,6 +645,29 @@ function PersonalIntegrationsView({
     return items;
   }, [status, mailboxes.state, providers, savedSkills, toolDirectory, libraryCatalog, spacesCatalog]);
 
+  // Slack and email expose deployment-local setup facts only. Discord has a
+  // real installation read; everything else stays "Not verified here" rather
+  // than claiming live delivery.
+  const channelConnections = useMemo<Partial<Record<ChannelSurfaceId, ChannelConnectionState>>>(() => ({
+    slack: loading
+      ? "checking"
+      : status?.channels?.slack
+        ? localChannelConnectionState(status.channels.slack.localConfiguration)
+        : "unknown",
+    discord: discord.loading
+      ? "checking"
+      : !discord.status
+        ? "unknown"
+        : discord.status.installations.some((installation) => installation.state === "active")
+          ? "connected"
+          : "disconnected",
+    email: loading
+      ? "checking"
+      : status?.channels?.email
+        ? localChannelConnectionState(status.channels.email.localConfiguration)
+        : "unknown",
+  }), [loading, status?.channels, discord.loading, discord.status]);
+
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
   const sectionCrumb = activeTab === "skills" ? "Skills" : activeTab === "mcp" ? "MCP Servers" : activeTab === "logins" ? "Saved logins" : "Connectors";
   const crumbs = [scopeCrumb, "Extensions", sectionCrumb];
@@ -829,6 +876,9 @@ function PersonalIntegrationsView({
               }
             >
               <p>Approve runs and talk to your agents from Slack.</p>
+              <p className="mt-0.5 text-[11px]">
+                Requires credentials from a real Slack app. Present credential values do not prove live Slack access or delivery.
+              </p>
               {status && !(status.slack.signingSecret && status.slack.botToken) ? (
                 <p className="mt-0.5 text-[11px]">
                   {status.slack.signingSecret || status.slack.botToken
@@ -862,6 +912,19 @@ function PersonalIntegrationsView({
               <DiscordConnectionPanel connection={discord} />
             </IntegrationRow>
             ) : null}
+            {rowVisible("Microsoft Teams") || rowVisible("Teams") ? (
+            <IntegrationRow
+              name="Microsoft Teams"
+              status={teamsChip(status?.teams, loading)}
+              action={{ label: "Teams setup guide ↗", href: "/docs/teams-setup/" }}
+              data-testid="integration-teams"
+            >
+              <p>Queue repository tasks, approve them with Adaptive Cards, and receive the run result in the originating Teams conversation.</p>
+              <p className="mt-0.5 text-[11px]">
+                Requires deployment Teams settings, a native workspace owner enabling the connection, and app installation in Teams. Teams execution uses the deployment runtime and does not open pull requests from Teams approvals.
+              </p>
+            </IntegrationRow>
+            ) : null}
           </IntegrationGroup>
 
           <IntegrationGroup title="Email" hint="Inbound triage, approval-gated outbound mail, and read-only Gmail.">
@@ -876,7 +939,7 @@ function PersonalIntegrationsView({
                     label={mailboxes.state.kind === "error" ? "Status error" : mailboxes.state.kind === "loading" ? "Checking…" : "Not set up"}
                   />
                 ) : mailboxList.length > 0 ? (
-                  <ToneChip tone="ok" label={`${mailboxList.length} connected`} />
+                  <ToneChip tone="pending" label={`${mailboxList.length} registered locally`} />
                 ) : (
                   <ToneChip tone="neutral" label="Not set up" />
                 )
@@ -888,6 +951,9 @@ function PersonalIntegrationsView({
               }
             >
               <p>Inbound mail triage and drafts; outbound sends wait for your approval.</p>
+              <p className="mt-0.5 text-[11px]">
+                A registered mailbox is local configuration only. Cloudflare Email Routing must deliver it to this Worker, and live delivery is not verified here.
+              </p>
               {mailboxList && mailboxList.length > 0 ? (
                 <p className="mt-0.5 font-mono text-[11px]">
                   {mailboxList
@@ -904,14 +970,10 @@ function PersonalIntegrationsView({
       </div>
       ) : (
         <>
-          <IntegrationsSetupCard />
-          {failed ? (
-            <div className="border-b border-[var(--border-1)] px-4 py-2 lg:px-8">
-              <LoadErrorState message={failed.message} onRetry={reloadAll} />
-            </div>
-          ) : null}
-          <div className="flex-1 overflow-y-auto p-4 lg:p-8">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-8">
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+              <IntegrationsSetupCard />
+              {failed ? <LoadErrorState message={failed.message} onRetry={reloadAll} /> : null}
               <section aria-labelledby="connection-management-heading" className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)] sm:p-5">
                 <h2 id="connection-management-heading" className="text-base font-semibold text-[var(--fg)]">Connection management</h2>
                 <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-[var(--muted-foreground-2)]">
@@ -922,6 +984,7 @@ function PersonalIntegrationsView({
                   <button type="button" onClick={() => onNavigate?.("employee-tools")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)]">Review employee permissions</button>
                 </div>
               </section>
+              <ChannelMatrix connections={channelConnections} />
               <WorkspaceConnectorsPanel bindingInputs={bindingInputs} actorId={actorId} onManagePermissions={() => onNavigate?.("employee-tools")} onChooseWorkspace={onChooseWorkspace} onChanged={() => setCatalogRefresh((value) => value + 1)} />
             </div>
           </div>

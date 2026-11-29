@@ -14,9 +14,9 @@
  * custom_id is a pointer: only DISCORD_APPROVERS may press it, and the
  * orchestrator honors it only while the approval is still pending.
  */
-import { buildChatThreadName, buildDecisionData, parseDecisionData, parseEmployeeDecisionData } from "@shiba/shared";
+import { buildChatThreadName, parseDecisionData, parseEmployeeDecisionData } from "@shiba/shared";
 import { seenDelivery } from "./automations-stub.js";
-import { DISCORD_INTERACTION, discordTransport } from "./channels/discord/index.js";
+import { decisionButtons, DISCORD_INTERACTION, discordTransport } from "./channels/discord/index.js";
 import {
   CARD_TASK_LIMIT,
   chatApprovalText,
@@ -42,7 +42,7 @@ import { redactSecrets } from "./security.js";
 import { isApprover, parseApproverAllowlist, type ExecutionContextLike } from "./slack-approval.js";
 import { log } from "./obs/log.js";
 
-export { DISCORD_REPLAY_WINDOW_SECONDS, verifyDiscordRequest } from "./channels/discord/index.js";
+export { DISCORD_REPLAY_WINDOW_SECONDS, postDiscordPublicationApproval, verifyDiscordRequest } from "./channels/discord/index.js";
 
 export const DISCORD_INTERACTIONS_PATH = "/api/discord/interactions";
 export const DISCORD_COMMAND = DISCORD_COMMAND_NAME;
@@ -133,6 +133,7 @@ export async function prepareDiscordTask(
       task: parsed.task,
       userId: input.userId,
       harness: env.DISCORD_AGENT_HARNESS ?? env.AGENT_HARNESS,
+      publishPullRequest: true,
     },
   };
 }
@@ -146,6 +147,7 @@ export function discordApprovalCard(queueBody: QueueBody, queued: { approvalId: 
       approvalId: queued.approvalId,
       route: queued.route,
       employeeLabel: queueBody.employeeLabel,
+      publishPullRequest: queueBody.publishPullRequest,
     }),
     components: decisionButtons(queued.approvalId),
     allowed_mentions: NO_MENTIONS,
@@ -165,16 +167,6 @@ export interface DiscordDeps {
 
 function ephemeral(content: string): Response {
   return Response.json({ type: 4, data: { content, flags: EPHEMERAL, allowed_mentions: NO_MENTIONS } });
-}
-
-function decisionButtons(approvalId: string): unknown[] {
-  return [{
-    type: 1,
-    components: [
-      { type: 2, style: 3, label: "Approve", custom_id: buildDecisionData(true, approvalId) },
-      { type: 2, style: 4, label: "Reject", custom_id: buildDecisionData(false, approvalId) },
-    ],
-  }];
 }
 
 /**
@@ -213,14 +205,20 @@ export async function handleDiscordInteractions(
   const inbound = discordTransport.parse(rawBody);
   // Discord retries interactions inside the signature window; dedupe on the
   // server-assigned interaction id so a replayed signed payload cannot queue
-  // a second run. Dedupe failures fail open (a duplicate is recoverable, a
-  // dropped command is not) — the signature still gates unauthenticated calls.
+  // a second run. Discord always sends a snowflake id. If the durable check
+  // cannot prove this interaction is new, fail closed and let the human retry.
   const interactionId = interaction.id ?? "";
-  if (interactionId !== "") {
-    const already = await seenDelivery(env, `discord-interaction:${interactionId}`).catch(() => false);
-    if (already) {
-      return ephemeral("Already processed.");
-    }
+  if (!/^\d{6,24}$/.test(interactionId)) {
+    return ephemeral("Malformed interaction.");
+  }
+  let already = false;
+  try {
+    already = await seenDelivery(env, `discord-interaction:${interactionId}`);
+  } catch {
+    return ephemeral("Shiba could not confirm whether this interaction was already processed. Try again.");
+  }
+  if (already) {
+    return ephemeral("Already processed.");
   }
   const applicationId = interaction.application_id ?? "";
   const token = interaction.token ?? "";

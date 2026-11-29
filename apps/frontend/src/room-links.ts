@@ -9,6 +9,9 @@ const isRoomId = (value: string): boolean => /^room_[a-f0-9]{24}$/.test(value);
 export function readRoomLink(search: string): RoomLinkIntent {
   const params = new URLSearchParams(search);
   if (!params.has("room") && !params.has("workspace")) return null;
+  // A workspace paired with a project selector is a project deep link, not a
+  // malformed room link; the project route owns that workspace context.
+  if (!params.has("room") && params.has("project")) return null;
   const workspaceId = params.get("workspace");
   const roomId = params.get("room") ?? "";
   if (params.getAll("workspace").length !== 1 || params.getAll("room").length !== 1 ||
@@ -63,8 +66,14 @@ export function useRoomLinkRoute(actorId: string | null, directory: Directory) {
     const url = new URL(window.location.href);
     url.searchParams.delete("room");
     url.searchParams.delete("workspace");
+    url.searchParams.delete("project");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, [clearIntent]);
+  const clearForWorkspaceSelection = useCallback((targetWorkspaceId: string) => {
+    const preserveActiveRoom = Boolean(intent && intent !== "invalid" && membership &&
+      targetWorkspaceId === intent.workspaceId && directory.selectedWorkspaceId === intent.workspaceId);
+    if (!preserveActiveRoom && (targetWorkspaceId !== directory.selectedWorkspaceId || intent)) clear();
+  }, [clear, directory.selectedWorkspaceId, intent, membership]);
   const onRoomChange = useCallback((roomId: string, options: { push?: boolean } = {}) => {
     if (!actorId || !directory.verified || directory.error || !isRoomId(roomId) ||
       !directory.workspaces.some((workspace) => workspace.workspaceId === directory.selectedWorkspaceId && workspace.membership.workspaceId === directory.selectedWorkspaceId && workspace.membership.userId === actorId)) return;
@@ -85,5 +94,5 @@ export function useRoomLinkRoute(actorId: string | null, directory: Directory) {
     pendingRoom.current = null;
     if (pending.actorId === actorId && pending.workspaceId === directory.selectedWorkspaceId) onRoomChange(pending.roomId);
   }, [actorId, directory.loading, directory.selectedWorkspaceId, onRoomChange]);
-  return { ready, pending: Boolean(intent && !ready && directory.loading), roomId: ready ? target?.roomId : undefined, clear, clearIntent, onRoomChange };
+  return { ready, pending: Boolean(intent && !ready && directory.loading), roomId: ready ? target?.roomId : undefined, clear, clearForWorkspaceSelection, clearIntent, onRoomChange };
 }

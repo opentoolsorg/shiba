@@ -67,7 +67,7 @@ for (const [name, hint] of [
   ["SLACK_SIGNING_SECRET", "Slack app signing secret"],
   ["SLACK_BOT_TOKEN", "Slack bot token xoxb-…"],
   ["SLACK_APPROVERS", "Slack user ids allowed to approve, comma-separated"],
-  ["SLACK_CHANNEL_REPOS", "channel→repo map, e.g. C0123=https://github.com/o/r"],
+  ["SLACK_CHANNEL_REPOS", "JSON channel→repo map, e.g. {\"C0123\":\"https://github.com/o/r\"}"],
   ["SLACK_APPROVALS_CHANNEL", "channel id that hosts approval cards"],
   ["GITHUB_WEBHOOK_SECRET", "GitHub webhook secret (automations)"],
   ["TYPESAFE_API_KEY", "TypeSafe key (optional)"],

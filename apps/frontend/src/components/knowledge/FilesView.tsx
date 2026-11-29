@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
-import { BookOpen, Code, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderPlus, LayoutGrid, List, SquareMousePointer, Plus, Search, Trash2, Upload, X } from "lucide-react";
-import type { KnowledgeFile, KnowledgeScope, KnowledgeSearchHit } from "@shiba/shared";
+import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSpreadsheet, FileText, Folder, FolderInput, FolderPlus, LayoutGrid, List, RotateCcw, SquareMousePointer, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeFilePage, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
 import { FileAppPreview } from "./FileAppPreview";
+import { MarkdownPreview } from "../TaskDetailSections";
 import { queueNewNoteIntent } from "./new-note-intent";
 
 type FolderRow = { id: string; name: string; parent_id?: string | null };
@@ -19,19 +20,153 @@ function folderPathLabel(folder: FolderRow, folders: FolderRow[], depth = 0): st
 
 const REVEAL_ON_HOVER = "transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100";
 
+type FileViewerKind =
+  | "markdown"
+  | "text"
+  | "csv"
+  | "html"
+  | "pdf"
+  | "image"
+  | "audio"
+  | "video"
+  | "other";
+type FileViewerState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "ready"; text: string; url: string; version: number; textSafe: boolean }
+  | { status: "error"; error: string };
+
+function knowledgeFileExtension(name: string): string {
+  const lower = name.toLowerCase();
+  // A single leading dot marks a hidden file, not an extension: .gitignore,
+  // .env, and even .pdf are extensionless text names in the creation contract.
+  if (!lower.includes(".") || (lower.startsWith(".") && lower.indexOf(".") === lower.lastIndexOf("."))) return "";
+  return lower.split(".").pop() ?? "";
+}
+
+function viewerKind(file: KnowledgeFile): FileViewerKind {
+  const mime = (file.mime ?? "").toLowerCase();
+  const extension = knowledgeFileExtension(file.name);
+  if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return "markdown";
+  if (mime === "text/csv" || extension === "csv") return "csv";
+  if (mime.includes("html") || ["htm", "html"].includes(extension)) return "html";
+  if (mime === "application/pdf" || extension === "pdf") return "pdf";
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime.startsWith("video/")) return "video";
+  if (
+    mime.startsWith("text/") ||
+    mime === "application/json" ||
+    [
+      "txt",
+      "log",
+      "json",
+      "js",
+      "jsx",
+      "ts",
+      "tsx",
+      "css",
+      "xml",
+      "yaml",
+      "yml",
+      "toml",
+      "py",
+      "sh",
+    ].includes(extension)
+  )
+    return "text";
+  return "other";
+}
+
+function retrievalLabel(hit: KnowledgeSearchHit): string | null {
+  const vector = hit.matchedBy?.includes("vector") ?? false;
+  const keyword = hit.matchedBy?.includes("keyword") ?? false;
+  if (vector && keyword) return "Semantic + keyword";
+  if (vector) return "Semantic";
+  if (keyword) return "Keyword";
+  return null;
+}
+
+function parseCsvPreview(source: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index];
+    if (quoted) {
+      if (char === '"' && source[index + 1] === '"') {
+        cell += '"';
+        index++;
+      } else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"') quoted = true;
+    else if (char === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && source[index + 1] === "\n") index++;
+      row.push(cell);
+      if (row.some((value) => value !== "")) rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += char;
+  }
+  row.push(cell);
+  if (row.some((value) => value !== "")) rows.push(row);
+  return rows.slice(0, 80);
+}
+
+function CsvPreview({ source }: { source: string }) {
+  const rows = parseCsvPreview(source);
+  const width = Math.max(1, ...rows.map((row) => row.length));
+  return (
+    <div className="overflow-auto rounded-lg border border-[var(--border-1)] bg-[var(--card)]">
+      <table className="w-full border-collapse text-left text-xs">
+        <tbody>
+          {rows.map((row, rowIndex) => (
+            <tr
+              key={rowIndex}
+              className={
+                rowIndex === 0
+                  ? "bg-[var(--panel)] font-medium"
+                  : "border-t border-[var(--border-1)]"
+              }
+            >
+              {Array.from({ length: width }, (_, cellIndex) => (
+                <td
+                  key={cellIndex}
+                  className="max-w-72 truncate border-r border-[var(--border-1)] px-3 py-2 last:border-r-0"
+                >
+                  {row[cellIndex] ?? ""}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavigate?: (view: AppNavView) => void; appPreviewOwner?: string; workspaceId?: string | null } = {}): JSX.Element {
   const [scope, setScope] = useState<KnowledgeScope>("personal");
   const [files, setFiles] = useState<KnowledgeFile[]>([]);
+  const filesRef = useRef<KnowledgeFile[]>([]);
+  const [filePage, setFilePage] = useState<{ hasMore: boolean; nextCursor: string | null }>({ hasMore: false, nextCursor: null });
+  const [loadingMoreFiles, setLoadingMoreFiles] = useState(false);
   const [query, setQuery] = useState("");
   const [searchHits, setSearchHits] = useState<KnowledgeSearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [folderName, setFolderName] = useState("");
+  const [fileName, setFileName] = useState("");
   const [folders, setFolders] = useState<FolderRow[]>([]);
   const [folderId, setFolderId] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const folderUploadRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadingRef = useRef(false);
   const fileRequest = useRef(0);
   const folderRequest = useRef(0);
@@ -41,21 +176,137 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   const [searchOpen, setSearchOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [folderFormOpen, setFolderFormOpen] = useState(false);
+  const [fileFormOpen, setFileFormOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [moveMenuFor, setMoveMenuFor] = useState<string | null>(null);
+  const [selectedFileId, setSelectedFileId] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("file"),
+  );
+  const [viewer, setViewer] = useState<FileViewerState>({ status: "idle" });
+  const [sourceOpenFor, setSourceOpenFor] = useState<string | null>(null);
+  // Drafts carry the file version they were authored against. Saving always
+  // sends that base version, never the live list version, so a draft written
+  // before a concurrent edit can never silently overwrite the newer content.
+  const [contentDrafts, setContentDrafts] = useState<Record<string, { text: string; baseVersion: number }>>({});
+  const [contentSaving, setContentSaving] = useState(false);
+  const [contentError, setContentError] = useState<string | null>(null);
   const workspaceHeaders = useMemo(() => teamWorkspaceHeaders(workspaceId ?? undefined), [workspaceId]);
+  const selectedFile = files.find((file) => file.id === selectedFileId) ?? null;
+  const currentFolder = folderId ? folders.find((folder) => folder.id === folderId) ?? null : null;
+  const folderTrail = useMemo(() => {
+    const trail: FolderRow[] = [];
+    const seen = new Set<string>();
+    let current = currentFolder;
+    while (current && !seen.has(current.id) && trail.length < 20) {
+      seen.add(current.id);
+      trail.unshift(current);
+      const parentId = current.parent_id;
+      current = parentId ? folders.find((folder) => folder.id === parentId) ?? null : null;
+    }
+    return trail;
+  }, [currentFolder, folders]);
+  const childFolders = useMemo(() => folders
+    .filter((folder) => (folder.parent_id ?? null) === (folderId || null))
+    .sort((left, right) => left.name.localeCompare(right.name)), [folders, folderId]);
+
+  function updateFileQuery(fileId: string | null) {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (fileId) url.searchParams.set("file", fileId);
+    else url.searchParams.delete("file");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+
+  function openFile(file: KnowledgeFile) {
+    if (showArchived) return;
+    if (selectMode) {
+      toggleFileSelected(file.id);
+      return;
+    }
+    setSelectedFileId(file.id);
+    updateFileQuery(file.id);
+  }
+
+  function closeFile() {
+    setSelectedFileId(null);
+    viewerLoadedRef.current = null;
+    setViewer({ status: "idle" });
+    setSourceOpenFor(null);
+    setContentError(null);
+    updateFileQuery(null);
+  }
+
+  function openFolder(id: string) {
+    setFolderId(id);
+    setCreateOpen(false);
+    setFolderFormOpen(false);
+    setFileFormOpen(false);
+    setUploadOpen(false);
+    exitSelectMode();
+    closeFile();
+  }
+
+  useEffect(() => {
+    filesRef.current = files;
+  }, [files]);
 
   const load = useCallback(async () => {
     const request = ++fileRequest.current;
+    const previousCount = filesRef.current.length;
     setError(null);
-    const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
-    const body = await response.json() as { files?: KnowledgeFile[]; error?: string };
-    if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
-    if (request === fileRequest.current) setFiles(body.files);
-  }, [scope, folderId, workspaceHeaders]);
+    const fetchPage = async (cursor: string | null) => {
+      const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
+      const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
+      if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
+      return body;
+    };
+    const first = await fetchPage(null);
+    const filesAcrossLoadedPages = [...first.files!];
+    let hasMore = first.hasMore === true;
+    let nextCursor = first.nextCursor ?? null;
+    const seen = new Set(filesAcrossLoadedPages.map((file) => file.id));
+    while (hasMore && nextCursor && filesAcrossLoadedPages.length < previousCount) {
+      const page = await fetchPage(nextCursor);
+      for (const file of page.files!) {
+        if (!seen.has(file.id)) {
+          seen.add(file.id);
+          filesAcrossLoadedPages.push(file);
+        }
+      }
+      hasMore = page.hasMore === true;
+      nextCursor = page.nextCursor ?? null;
+    }
+    if (request === fileRequest.current) {
+      setFiles(filesAcrossLoadedPages);
+      setFilePage({ hasMore, nextCursor });
+    }
+  }, [scope, folderId, showArchived, workspaceHeaders]);
+
+  const loadMoreFiles = useCallback(async () => {
+    if (!filePage.hasMore || !filePage.nextCursor || loadingMoreFiles) return;
+    const request = fileRequest.current;
+    setLoadingMoreFiles(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}&cursor=${encodeURIComponent(filePage.nextCursor)}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
+      const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
+      if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
+      if (request !== fileRequest.current) return;
+      setFiles((current) => {
+        const seen = new Set(current.map((file) => file.id));
+        return [...current, ...body.files!.filter((file) => !seen.has(file.id))];
+      });
+      setFilePage({ hasMore: body.hasMore === true, nextCursor: body.nextCursor ?? null });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Files failed to load.");
+    } finally {
+      setLoadingMoreFiles(false);
+    }
+  }, [filePage, folderId, loadingMoreFiles, scope, showArchived, workspaceHeaders]);
 
   useEffect(() => {
     void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load."));
@@ -81,8 +332,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   }, [searchOpen]);
 
   useEffect(() => {
-    if (createOpen) folderInputRef.current?.focus();
-  }, [createOpen]);
+    if (!createOpen) return;
+    if (fileFormOpen) fileInputRef.current?.focus();
+    else if (folderFormOpen) folderInputRef.current?.focus();
+  }, [createOpen, fileFormOpen, folderFormOpen]);
 
   useEffect(() => {
     if (!files.some((file) => file.ingestion.state === "pending" || file.ingestion.state === "processing")) return;
@@ -90,6 +343,72 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     return () => clearInterval(timer);
   }, [files, load]);
 
+
+  const viewerLoadedRef = useRef<{ id: string; version: number } | null>(null);
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setViewer({ status: "idle" });
+      return;
+    }
+    const kind = viewerKind(selectedFile);
+    const downloadUrl = `/api/files/${encodeURIComponent(selectedFile.id)}/download`;
+    const versionAtLoad = selectedFile.version;
+    // Skip the refetch when the viewer already shows exactly this version,
+    // e.g. right after our own save bumped it, so the editor does not flicker.
+    const loaded = viewerLoadedRef.current;
+    if (loaded && loaded.id === selectedFile.id && loaded.version === versionAtLoad) return;
+    if (!["markdown", "text", "csv", "html"].includes(kind)) {
+      setViewer({ status: "ready", text: "", url: downloadUrl, version: versionAtLoad, textSafe: false });
+      return;
+    }
+    let cancelled = false;
+    setViewer({ status: "loading" });
+    void fetch(downloadUrl, {
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: workspaceHeaders,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          const body = await response.text();
+          throw new Error(
+            (JSON.parse(body || "{}") as { error?: string }).error ??
+              `File preview unavailable (${response.status}).`,
+          );
+        }
+        // Decode bytes explicitly: response.text() lossy-replaces non-UTF-8
+        // input (Latin-1, UTF-16, renamed binaries), and saving such a decode
+        // corrupts the file. Mark the bytes so editing is gated on real UTF-8.
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const textSafe = isUtf8TextBytes(bytes);
+        const body = new TextDecoder("utf-8").decode(bytes);
+        let url = downloadUrl;
+        if (kind === "html") {
+          const previewUrl = `/api/files/${encodeURIComponent(selectedFile.id)}/preview`;
+          const previewResponse = await fetch(previewUrl, {
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: workspaceHeaders,
+          });
+          if (previewResponse.ok) url = previewUrl;
+        }
+        if (!cancelled) {
+          viewerLoadedRef.current = { id: selectedFile.id, version: versionAtLoad };
+          setViewer({ status: "ready", text: body, url, version: versionAtLoad, textSafe });
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled)
+          setViewer({
+            status: "error",
+            error: err instanceof Error ? err.message : "File preview unavailable.",
+          });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFile?.id, selectedFile?.mime, selectedFile?.name, selectedFile?.version, workspaceHeaders]);
   async function createFolder() {
     if (!folderName.trim()) return;
     setBusy(true);
@@ -107,6 +426,36 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       await loadFolders();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Folder create failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createTextFile() {
+    const name = fileName.trim();
+    if (!name || busy) return;
+    if (/[\\/]/.test(name) || name.length > 200) {
+      setError("File name must be 1–200 characters without slashes.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/files?scope=${scope}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { ...workspaceHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ name, folderId: folderId || null }),
+      });
+      const body = await response.json().catch(() => ({})) as { file?: KnowledgeFile; error?: string };
+      if (!response.ok || !body.file) throw new Error(body.error ?? "File create failed.");
+      setFileName("");
+      setCreateOpen(false);
+      setFileFormOpen(false);
+      await load();
+      openFile(body.file);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "File create failed.");
     } finally {
       setBusy(false);
     }
@@ -197,6 +546,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(result.error ?? (method === "DELETE" ? "File could not be deleted." : "File could not be moved."));
       setMoveMenuFor(null);
+      if (method === "DELETE" && selectedFileId === file.id) closeFile();
       await load();
       return true;
     } catch (err: unknown) {
@@ -205,6 +555,88 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     } finally {
       setBusy(false);
     }
+  }
+
+  async function saveFileContent(file: KnowledgeFile) {
+    if (viewer.status !== "ready" || contentSaving) return;
+    const draft = contentDrafts[file.id];
+    const content = draft?.text ?? viewer.text;
+    if (content === viewer.text) return;
+    // Optimistic concurrency: the base version is the one this content was
+    // authored against, even if the file list has since refreshed to a newer
+    // version. A concurrent edit therefore conflicts (409) instead of being
+    // silently overwritten.
+    const baseVersion = draft?.baseVersion ?? viewer.version;
+    setContentSaving(true);
+    setContentError(null);
+    try {
+      const response = await fetch(`/api/files/${encodeURIComponent(file.id)}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { ...workspaceHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ content, expectedVersion: baseVersion }),
+      });
+      const result = await response.json().catch(() => ({})) as { file?: KnowledgeFile; error?: string };
+      if (!response.ok || !result.file) throw new Error(result.error ?? "File content could not be saved.");
+      setFiles((current) => current.map((item) => item.id === file.id ? result.file! : item));
+      viewerLoadedRef.current = { id: file.id, version: result.file!.version };
+      setViewer((current) => current.status === "ready" ? { ...current, text: content, version: result.file!.version } : current);
+      setContentDrafts((current) => {
+        const next = { ...current };
+        delete next[file.id];
+        return next;
+      });
+      setSourceOpenFor(null);
+      void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load."));
+    } catch (err: unknown) {
+      setContentError(err instanceof Error ? err.message : "File content could not be saved.");
+    } finally {
+      setContentSaving(false);
+    }
+  }
+
+  function discardFileContentDraft(file: KnowledgeFile) {
+    if (viewer.status !== "ready") return;
+    setContentDrafts((current) => {
+      const next = { ...current };
+      delete next[file.id];
+      return next;
+    });
+    setContentError(null);
+    setSourceOpenFor(null);
+  }
+
+  async function restoreFileEntry(file: Pick<KnowledgeFile, "id">): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/files/${encodeURIComponent(file.id)}/restore`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: workspaceHeaders,
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "File could not be restored.");
+      await load();
+      return true;
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "File could not be restored.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function fileActions(file: KnowledgeFile) {
+    if (showArchived) {
+      return <button type="button" aria-label={`Restore ${file.name}`} title="Restore file" disabled={busy} onClick={(event) => {
+        event.stopPropagation();
+        void restoreFileEntry(file);
+      }} className="inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-1)] px-2 text-[11px] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+        Restore
+      </button>;
+    }
+    return <>{moveControls(file)}{deleteControl(file)}</>;
   }
 
   function toggleFileSelected(id: string) {
@@ -240,6 +672,23 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     setError(`${failed.size} selected ${failed.size === 1 ? "file" : "files"} could not be deleted.`);
   }
 
+  async function restoreSelectedFiles() {
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    const failed = new Set<string>();
+    const restored = new Set<string>();
+    for (const id of ids) {
+      if (await restoreFileEntry({ id })) restored.add(id);
+      else failed.add(id);
+    }
+    if (!failed.size) {
+      exitSelectMode();
+      return;
+    }
+    setSelectedIds((current) => new Set([...current].filter((id) => !restored.has(id))));
+    setError(`${failed.size} selected ${failed.size === 1 ? "file" : "files"} could not be restored.`);
+  }
+
   function moveControls(file: KnowledgeFile) {
     return <div className="relative shrink-0">
       <button type="button" aria-label={`Move ${file.name}`} title="Move file" disabled={busy} onClick={(event) => {
@@ -272,7 +721,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   const iconFor = (file: KnowledgeFile, size = 15) => {
     const mime = (file.mime ?? "").toLowerCase();
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const extension = knowledgeFileExtension(file.name);
     if (mime === "application/pdf" || extension === "pdf") return <img src="/assets/file-icons/pdf.svg" alt="" width={size} height={size} className="shrink-0 object-contain" aria-hidden="true" />;
     if (mime === "application/json" || extension === "json") return <Code size={size} className="shrink-0 text-amber-700 dark:text-amber-300" />;
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return <Code size={size} className="shrink-0 text-cyan-700 dark:text-cyan-300" />;
@@ -284,7 +733,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   const iconFrameFor = (file: KnowledgeFile) => {
     const mime = (file.mime ?? "").toLowerCase();
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const extension = knowledgeFileExtension(file.name);
     if (mime === "application/pdf" || extension === "pdf") return "bg-white ring-1 ring-black/5";
     if (mime === "application/json" || extension === "json") return "bg-amber-100 dark:bg-amber-950/45";
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return "bg-cyan-100 dark:bg-cyan-950/45";
@@ -294,16 +743,248 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     return "bg-neutral-100 dark:bg-neutral-900/60";
   };
 
+
+  function renderFileDetail(file: KnowledgeFile) {
+    const kind = viewerKind(file);
+    const downloadUrl = `/api/files/${encodeURIComponent(file.id)}/download`;
+    const previewUrl = `/api/files/${encodeURIComponent(file.id)}/preview`;
+    const ready = viewer.status === "ready" ? viewer : null;
+    const renderedHtml = kind === "html" && ready?.url === previewUrl;
+    const editable = isEditableKnowledgeTextFile(file) && ["markdown", "text", "html"].includes(kind) && (ready ? ready.textSafe : true);
+    const rendersFirst = kind === "markdown" || kind === "html";
+    const editing = Boolean(editable && ready && (!rendersFirst || sourceOpenFor === file.id));
+    const draft = contentDrafts[file.id];
+    const content = draft?.text ?? ready?.text ?? "";
+    const dirty = draft !== undefined && draft.text !== ready?.text;
+    return (
+      <section
+        aria-label={`${file.name} viewer`}
+        className="mx-auto flex min-h-full w-full max-w-5xl flex-col"
+      >
+        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={closeFile}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"
+          >
+            <ArrowLeft size={14} /> All files
+          </button>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {iconFor(file)}
+            <input
+              key={file.id}
+              aria-label="File name"
+              defaultValue={file.name}
+              disabled={busy}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+                if (event.key === "Escape") {
+                  event.currentTarget.value = file.name;
+                  event.currentTarget.blur();
+                }
+              }}
+              onBlur={(event) => {
+                const name = event.currentTarget.value.trim();
+                if (name && name !== file.name) void mutateFile(file, "PATCH", { name });
+                else event.currentTarget.value = file.name;
+              }}
+              className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 text-sm font-medium outline-none transition-colors hover:border-[var(--border-1)] focus:border-[var(--border-3)] focus:bg-[var(--card)]"
+            />
+          </div>
+          {editable && rendersFirst ? (
+            <button
+              type="button"
+              disabled={!ready || contentSaving}
+              onClick={() => setSourceOpenFor(editing ? null : file.id)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50"
+            >
+              {editing ? <Eye size={13} /> : <Pencil size={13} />}
+              {editing ? "Preview" : "Edit"}
+            </button>
+          ) : null}
+          {dirty ? (
+            <>
+              <button
+                type="button"
+                disabled={contentSaving}
+                onClick={() => void saveFileContent(file)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50"
+              >
+                <Check size={13} /> {contentSaving ? "Saving…" : "Save"}
+              </button>
+              <button
+                type="button"
+                disabled={contentSaving}
+                onClick={() => discardFileContentDraft(file)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50"
+              >
+                <X size={13} /> Discard
+              </button>
+            </>
+          ) : null}
+          <a
+            href={downloadUrl}
+            download={file.name}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"
+          >
+            <Download size={13} /> Download
+          </a>
+          {deleteControl(file)}
+        </div>
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--muted-light)]">
+          <span>{file.mime ?? "file"}</span>
+          <span>{file.size.toLocaleString()} bytes</span>
+          <span>Updated {new Date(file.updatedAt).toLocaleString()}</span>
+          <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5">
+            {file.ingestion.state}
+          </span>
+          {ready && !ready.textSafe && isEditableKnowledgeTextFile(file) ? (
+            <span className="text-amber-700 dark:text-amber-300">Not UTF-8 text — editing disabled to protect the file.</span>
+          ) : null}
+          {contentError && !editing ? <span role="alert" className="text-red-600">{contentError}</span> : null}
+        </div>
+        {viewer.status === "loading" ? (
+          <div className="flex min-h-64 items-center justify-center text-xs text-[var(--muted-light)]">
+            Loading preview…
+          </div>
+        ) : null}
+        {viewer.status === "error" ? (
+          <div className="rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-6 text-center">
+            <p className="text-sm font-medium">Preview unavailable</p>
+            <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">{viewer.error}</p>
+            <a
+              href={downloadUrl}
+              download={file.name}
+              className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] px-3 text-xs"
+            >
+              Download file
+            </a>
+          </div>
+        ) : null}
+        {ready ? (
+          <div className="min-h-0 flex-1">
+            {editing ? (
+              <div className="flex min-h-[calc(100vh-15rem)] flex-col rounded-lg border border-[var(--border-1)] bg-[var(--card)]">
+                <textarea
+                  aria-label="File contents"
+                  value={content}
+                  disabled={contentSaving}
+                  onChange={(event) => {
+                    const text = event.target.value;
+                    setContentDrafts((current) => {
+                      if (text === ready?.text) {
+                        const next = { ...current };
+                        delete next[file.id];
+                        return next;
+                      }
+                      return {
+                        ...current,
+                        [file.id]: {
+                          text,
+                          baseVersion: current[file.id]?.baseVersion ?? ready?.version ?? file.version,
+                        },
+                      };
+                    });
+                    setContentError(null);
+                  }}
+                  placeholder="Start typing…"
+                  className="min-h-[calc(100vh-17rem)] w-full flex-1 resize-none rounded-t-lg bg-transparent px-4 py-4 font-mono text-sm leading-6 text-[var(--fg)] outline-none placeholder:text-[var(--muted-light)] disabled:opacity-70"
+                />
+                <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-1)] px-3 py-2 text-[11px] text-[var(--muted-light)]">
+                  <span>{dirty ? "Unsaved changes" : "Text editing"}</span>
+                  {contentError ? <span role="alert" className="text-red-600">{contentError}</span> : null}
+                </div>
+              </div>
+            ) : null}
+            {!editing && kind === "markdown" ? (
+              <article className="rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-6 py-5 text-sm leading-6">
+                <MarkdownPreview source={ready.text} allowMailto={false} />
+              </article>
+            ) : null}
+            {kind === "csv" ? <CsvPreview source={ready.text} /> : null}
+            {!editing && kind === "text" ? (
+              <pre className="max-h-[calc(100vh-15rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4 font-mono text-xs leading-5">
+                {ready.text}
+              </pre>
+            ) : null}
+            {!editing && kind === "html" ? (
+              renderedHtml ? (
+                <iframe
+                  title={`${file.name} preview`}
+                  src={previewUrl}
+                  sandbox=""
+                  className="h-[calc(100vh-15rem)] min-h-96 w-full rounded-lg border border-[var(--border-1)] bg-white"
+                />
+              ) : (
+                <pre className="max-h-[calc(100vh-15rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4 font-mono text-xs leading-5">
+                  {ready.text}
+                </pre>
+              )
+            ) : null}
+            {kind === "pdf" ? (
+              <iframe
+                title={`${file.name} preview`}
+                src={ready.url}
+                className="h-[calc(100vh-15rem)] min-h-96 w-full rounded-lg border border-[var(--border-1)] bg-white"
+              />
+            ) : null}
+            {kind === "image" ? (
+              <div className="flex min-h-96 items-center justify-center rounded-lg border border-[var(--border-1)] bg-[var(--panel)] p-4">
+                <img
+                  src={ready.url}
+                  alt={file.name}
+                  className="max-h-[calc(100vh-17rem)] max-w-full object-contain"
+                />
+              </div>
+            ) : null}
+            {kind === "audio" ? (
+              <div className="rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-6">
+                <audio controls src={ready.url} className="w-full">
+                  <track kind="captions" />
+                  Audio preview unavailable.
+                </audio>
+              </div>
+            ) : null}
+            {kind === "video" ? (
+              <div className="rounded-lg border border-[var(--border-1)] bg-black p-2">
+                <video controls src={ready.url} className="max-h-[calc(100vh-17rem)] w-full">
+                  <track kind="captions" />
+                  Video preview unavailable.
+                </video>
+              </div>
+            ) : null}
+            {kind === "other" ? (
+              <div className="flex min-h-64 flex-col items-center justify-center rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-6 text-center">
+                {iconFor(file, 36)}
+                <p className="mt-3 text-sm font-medium">No inline preview for this file type</p>
+                <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
+                  Download it to open it with an application.
+                </p>
+                <a
+                  href={downloadUrl}
+                  download={file.name}
+                  className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] px-3 text-xs"
+                >
+                  <Download size={13} /> Download
+                </a>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg)] text-[var(--fg)]">
       <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-6 py-3">
         <div className="flex min-w-0 items-baseline gap-3">
           <h1 className="truncate text-sm font-normal tracking-[-0.01em]">All</h1>
-          <span className="text-xs leading-5 text-[var(--muted-light)]">{files.length} {files.length === 1 ? "item" : "items"}</span>
+          <span className="text-xs leading-5 text-[var(--muted-light)]">{files.length + childFolders.length} {files.length + childFolders.length === 1 ? "item" : "items"}</span>
           <span className="text-xs leading-5 text-[var(--muted-light)]">/</span>
           <label className="flex items-center text-xs leading-5 text-[var(--muted-light)]">
             <span className="sr-only">Scope</span>
-            <select aria-label="Scope" className="max-w-24 bg-transparent text-xs text-[var(--muted-foreground-2)] outline-none transition-colors hover:text-[var(--fg)]" value={scope} disabled={busy} onChange={(e) => { setScope(e.target.value as KnowledgeScope); setFolderId(""); setFolders([]); exitSelectMode(); }}>
+            <select aria-label="Scope" className="max-w-24 bg-transparent text-xs text-[var(--muted-foreground-2)] outline-none transition-colors hover:text-[var(--fg)]" value={scope} disabled={busy} onChange={(e) => { setScope(e.target.value as KnowledgeScope); setFolderId(""); setFolders([]); exitSelectMode(); closeFile(); }}>
               <option value="personal">Personal</option>
               <option value="workspace">Workspace</option>
             </select>
@@ -311,7 +992,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
           <span className="text-xs leading-5 text-[var(--muted-light)]">/</span>
           <label className="flex items-center text-xs leading-5 text-[var(--muted-light)]">
             <span className="sr-only">Folder</span>
-            <select aria-label="Folder" className="max-w-24 bg-transparent text-xs text-[var(--muted-foreground-2)] outline-none transition-colors hover:text-[var(--fg)]" value={folderId} disabled={busy} onChange={(e) => { setFolderId(e.target.value); exitSelectMode(); }}>
+            <select aria-label="Folder" className="max-w-24 bg-transparent text-xs text-[var(--muted-foreground-2)] outline-none transition-colors hover:text-[var(--fg)]" value={folderId} disabled={busy} onChange={(e) => { setFolderId(e.target.value); exitSelectMode(); closeFile(); }}>
               <option value="">All files</option>
               {folders.map((folder) => <option key={folder.id} value={folder.id}>{folderPathLabel(folder, folders)}</option>)}
             </select>
@@ -329,41 +1010,61 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground-2)]" />
             <input ref={searchInputRef} type="search" aria-label="Search files and notes" className="h-8 w-full rounded-md border border-[var(--border-1)] bg-[var(--card)] pl-8 pr-3 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") closeSearch(); }} placeholder="Search files…" />
           </form> : null}
+          <button type="button" aria-pressed={showArchived} onClick={() => {
+            setShowArchived((current) => !current);
+            exitSelectMode();
+            closeFile();
+          }} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors ${showArchived ? "border-[var(--border-3)] bg-[var(--panel-2)] text-[var(--fg)]" : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"}`}>
+            <FileArchive size={13} />Archived
+          </button>
           <button type="button" title={searchOpen ? "Close search files" : "Search files"} aria-label={searchOpen ? "Close search files" : "Search files"} aria-pressed={searchOpen} onClick={() => { searchOpen ? closeSearch() : setSearchOpen(true); }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">
             <Search size={15} />
           </button>
-          {!selectMode ? <button type="button" title="Select items" aria-label="Select items" onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">
+          {!selectMode ? <button type="button" title="Select items" aria-label="Select items" onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
             <SquareMousePointer size={15} />
           </button> : <>
             <button type="button" onClick={exitSelectMode} className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"><X size={13} />Cancel</button>
-            <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={13} />Delete ({selectedIds.size})</button>
+            {showArchived ? <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void restoreSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs leading-none text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw size={13} />Restore ({selectedIds.size})</button> : <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={13} />Delete ({selectedIds.size})</button>}
           </>}
           <div className="flex h-8 items-center rounded-md border border-[var(--border-1)] bg-[var(--panel)] p-0.5">
             <button type="button" title="List" aria-label="List layout" aria-pressed={layout === "list"} onClick={() => setLayout("list")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "list" ? "bg-[var(--card)] text-[var(--fg)] shadow-xs" : "text-[var(--muted-light)] hover:text-[var(--fg)]"}`}><List size={14} /></button>
             <button type="button" title="Cards" aria-label="Cards layout" aria-pressed={layout === "cards"} onClick={() => setLayout("cards")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "cards" ? "bg-[var(--card)] text-[var(--fg)] shadow-xs" : "text-[var(--muted-light)] hover:text-[var(--fg)]"}`}><LayoutGrid size={14} /></button>
           </div>
           <div className="relative">
-            <button type="button" title="Create" aria-label="Create folder" aria-expanded={createOpen} aria-haspopup="menu" onClick={() => {
+            <button type="button" title="Create" aria-label="Create folder" aria-expanded={createOpen} aria-haspopup="menu" disabled={showArchived} onClick={() => {
                 setCreateOpen((open) => !open);
                 setFolderFormOpen(false);
+                setFileFormOpen(false);
                 setUploadOpen(false);
-              }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">
+              }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
               <Plus size={15} />
             </button>
             {createOpen ? <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-40 rounded-lg border border-[var(--border-1)] bg-[var(--card)] py-1 shadow-lg">
-              {!folderFormOpen ? <>
+              {!folderFormOpen && !fileFormOpen ? <>
                 <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => {
                   setCreateOpen(false);
                   setFolderFormOpen(false);
+                  setFileFormOpen(false);
                   if (onNavigate) queueNewNoteIntent(scope);
                   onNavigate?.("notes");
                 }}>
                   <BookOpen size={13} /> New Note
                 </button>
+                <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => setFileFormOpen(true)}>
+                  <FileText size={13} /> New File
+                </button>
                 <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => setFolderFormOpen(true)}>
                   <FolderPlus size={13} /> New Folder
                 </button>
-              </> : <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
+              </> : fileFormOpen ? <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
+                e.preventDefault();
+                void createTextFile();
+              }}>
+                <input ref={fileInputRef} aria-label="New file name" className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={fileName} onChange={(e) => setFileName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setCreateOpen(false); }} placeholder="filename.md" />
+                <button type="submit" aria-label="Create named file" title="Create file" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" disabled={busy}>
+                  <FileText size={13} />
+                </button>
+              </form> : <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
                 e.preventDefault();
                 void createFolder();
               }}>
@@ -383,10 +1084,11 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             e.currentTarget.value = "";
           }} />
           <div className="relative">
-            <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" aria-label="Upload" title="Upload" aria-expanded={uploadOpen} aria-haspopup="menu" disabled={busy} onClick={() => {
+            <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" aria-label="Upload" title="Upload" aria-expanded={uploadOpen} aria-haspopup="menu" disabled={busy || showArchived} onClick={() => {
               setUploadOpen((open) => !open);
               setCreateOpen(false);
               setFolderFormOpen(false);
+              setFileFormOpen(false);
             }}>
               <Upload size={15} />
             </button>
@@ -423,6 +1125,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate text-xs font-medium">{hit.sourceName || (hit.sourceKind === "note" ? "Untitled note" : "Untitled file")}</span>
                         <span className={`shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground-2)] ${REVEAL_ON_HOVER}`}>{hit.sourceKind === "note" ? "Note" : "File"}{hit.scope ? ` · ${hit.scope === "workspace" ? "Workspace" : "Personal"}` : ""}</span>
+                        {retrievalLabel(hit) ? <span
+                          className="shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground-2)]"
+                          title={hit.vectorScore === undefined ? "Retrieval channel reported by the search backend." : `Retrieval channel reported by the search backend. Raw vector similarity: ${hit.vectorScore.toFixed(3)}.`}
+                        >{retrievalLabel(hit)}</span> : null}
                       </div>
                       <p className="mt-1 line-clamp-3 text-xs leading-5 text-[var(--muted-foreground-1)]"><MarkedSnippet text={hit.text.slice(0, 600)} query={query} /></p>
                     </li>
@@ -434,11 +1140,24 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
           {error ? <LoadErrorState message={error} onRetry={() => void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load."))} /> : null}
 
-          <section aria-label="File list" onDragOver={(e) => e.preventDefault()} onDrop={(e) => {
+          {selectedFile ? renderFileDetail(selectedFile) : null}
+          {!selectedFile ? <section aria-label="File list" onDragOver={(e) => e.preventDefault()} onDrop={(e) => {
             e.preventDefault();
-            void uploadFiles(e.dataTransfer.files);
+            if (!showArchived) void uploadFiles(e.dataTransfer.files);
           }}>
             <p className="sr-only">Drop files here to upload{folderId ? " into the selected folder" : ""}.</p>
+            <nav aria-label="Folder breadcrumb" className="mb-3 flex min-w-0 flex-wrap items-center gap-1 text-xs text-[var(--muted-foreground-2)]">
+              {folderTrail.length ? <>
+                <button type="button" onClick={() => openFolder("")} className="rounded px-1 py-0.5 transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">All files</button>
+                {folderTrail.map((folder, index) => {
+                  const current = index === folderTrail.length - 1;
+                  return <span key={folder.id} className="flex min-w-0 items-center gap-1">
+                    <span aria-hidden="true" className="text-[var(--muted-light)]">/</span>
+                    {current ? <span aria-current="page" className="truncate px-1 py-0.5 font-medium text-[var(--fg)]">{folder.name}</span> : <button type="button" onClick={() => openFolder(folder.id)} className="max-w-40 truncate rounded px-1 py-0.5 transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">{folder.name}</button>}
+                  </span>;
+                })}
+              </> : <span aria-current="page" className="px-1 py-0.5 font-medium text-[var(--fg)]">All files</span>}
+            </nav>
             {uploads.length ? <ul aria-live="polite" className="pb-3 text-xs text-[var(--muted-foreground-2)]">
               {uploads.map((upload) => <li key={upload.id}>
                 {upload.name}: {upload.state} · {upload.done} / {upload.total} parts
@@ -447,6 +1166,13 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             </ul> : null}
             {layout === "list" ? (
               <ul className="space-y-0.5 text-sm">
+                {childFolders.map((folder) => <li key={`folder-${folder.id}`} className="group flex items-center gap-3 rounded-[8px] border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]">
+                  <Folder size={15} className="shrink-0 text-amber-700 dark:text-amber-300" />
+                  <button type="button" aria-label={`Open folder ${folder.name}`} onClick={() => openFolder(folder.id)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed">
+                    <span className="block truncate">{folder.name}</span>
+                  </button>
+                  <span className="shrink-0 text-xs text-[var(--muted-light)]">Folder</span>
+                </li>)}
                 {files.map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
@@ -454,8 +1180,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     /^file_[a-f0-9]{24}$/.test(file.id) && file.name.endsWith(".app-preview.json");
                   return <li key={file.id} className={canPreview ? "group rounded-[8px] border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]" : "group flex items-center gap-3 rounded-[8px] border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]"}>
                     {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="size-4 shrink-0 accent-[var(--accent)]" /> : iconFor(file)}
-                    <span className="min-w-0 flex-1 truncate font-normal leading-relaxed">{file.name}</span>
-                    {!selectMode ? <div className={`flex shrink-0 items-center gap-0.5 ${REVEAL_ON_HOVER}`}>{moveControls(file)}{deleteControl(file)}</div> : null}
+                    <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed disabled:cursor-not-allowed disabled:opacity-60">
+                      <span className="block truncate">{file.name}</span>
+                    </button>
+                    {!selectMode ? <div className={`flex shrink-0 items-center gap-0.5 ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div> : null}
                     <span className={`hidden shrink-0 text-xs text-[var(--muted-light)] ${REVEAL_ON_HOVER} lg:inline`}>{file.mime ?? "file"}</span>
                     <span className={`hidden shrink-0 text-xs text-[var(--muted-light)] ${REVEAL_ON_HOVER} sm:inline`}>{new Date(file.updatedAt).toLocaleDateString()}</span>
                     <span className={`shrink-0 text-xs tabular-nums text-[var(--muted-light)] ${REVEAL_ON_HOVER}`}>{file.size.toLocaleString()} bytes</span>
@@ -466,6 +1194,17 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
               </ul>
             ) : (
               <ul className="columns-1 gap-4 gap-x-4 sm:columns-2 lg:columns-3 xl:columns-4">
+                {childFolders.map((folder) => <li key={`folder-${folder.id}`} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-xs transition-shadow hover:shadow-md">
+                  <button type="button" aria-label={`Open folder ${folder.name}`} onClick={() => openFolder(folder.id)} className="block w-full text-left">
+                    <span className="flex h-28 items-center justify-center bg-[var(--panel)]">
+                      <span className="inline-flex size-16 items-center justify-center rounded-lg bg-amber-100 shadow-xs dark:bg-amber-950/45"><Folder size={36} className="text-amber-700 dark:text-amber-300" /></span>
+                    </span>
+                    <span className="block px-3 py-2">
+                      <span className="line-clamp-2 text-xs font-medium">{folder.name}</span>
+                      <span className="mt-1 block text-[10px] text-[var(--muted-foreground-2)]">Folder</span>
+                    </span>
+                  </button>
+                </li>)}
                 {files.map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
@@ -473,11 +1212,13 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     /^file_[a-f0-9]{24}$/.test(file.id) && file.name.endsWith(".app-preview.json");
                   return <li key={file.id} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-xs transition-shadow hover:shadow-md">
                     <div className="relative flex h-28 items-center justify-center bg-[var(--panel)]">
-                      {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="absolute left-2.5 top-2.5 z-10 size-4 accent-[var(--accent)]" /> : <div className={`absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md bg-[var(--card)]/90 p-0.5 shadow-xs ${REVEAL_ON_HOVER}`}>{moveControls(file)}{deleteControl(file)}</div>}
+                      {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="absolute left-2.5 top-2.5 z-10 size-4 accent-[var(--accent)]" /> : <div className={`absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md bg-[var(--card)]/90 p-0.5 shadow-xs ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div>}
                       <span className={`inline-flex size-16 items-center justify-center rounded-lg shadow-xs ${iconFrameFor(file)}`}>{iconFor(file, 36)}</span>
                     </div>
                     <div className="px-3 py-2">
-                      <p className="line-clamp-2 text-xs font-medium">{file.name}</p>
+                      <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="block w-full text-left disabled:cursor-not-allowed disabled:opacity-60">
+                        <span className="line-clamp-2 text-xs font-medium">{file.name}</span>
+                      </button>
                       <p className="mt-1 line-clamp-2 text-[10px] text-[var(--muted-foreground-2)]">{file.folderId ? folders.find((folder) => folder.id === file.folderId)?.name ?? "Folder" : "All files"}</p>
                       <p className="mt-1 text-[10px] text-[var(--muted-light)]">{new Date(file.updatedAt).toLocaleDateString("en-US")}</p>
                       {canPreview && <FileAppPreview key={appPreviewOwner} fileId={file.id} fileName={file.name} />}
@@ -486,8 +1227,9 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                 })}
               </ul>
             )}
-            {!files.length ? <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>No files yet</span></div> : null}
-          </section>
+            {(showArchived ? !files.length : !files.length && !childFolders.length) ? <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span></div> : null}
+            {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-lg border border-[var(--border-1)] px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
+          </section> : null}
         </div>
       </div>
     </div>

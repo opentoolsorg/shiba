@@ -8,7 +8,7 @@ export function providerPhaseLabel(connection: Pick<AcpProviderConnection, "phas
     case "connected":
       if (connection.testOk === true) return { tone: "ok", label: "Configuration checked" };
       if (connection.testOk === false) return { tone: "danger", label: "Test failed" };
-      return { tone: "ok", label: "Connected" };
+      return { tone: "navy", label: "Configured · unchecked" };
     case "waiting":
       return { tone: "pending", label: "Sign-in pending" };
     case "failed":

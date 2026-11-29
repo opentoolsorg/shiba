@@ -34,7 +34,9 @@ async function fixture(options: { semantic?: boolean } = {}) {
     AI: { run: vi.fn(async (_model: string, input: { text: string[] }) => ({ data: input.text.map(() => [0.1, 0.2, 0.3]) })) },
     MEMORY_VECTORS: {
       upsert: vi.fn(async (items: Array<{ id: string }>) => { for (const item of items) vectors.set(item.id, item); }),
-      query: vi.fn(async () => ({ matches: options.semantic ? [...vectors.values()] : [] })),
+      query: vi.fn(async () => ({
+        matches: options.semantic ? [...vectors.values()].map((vector, index) => ({ id: vector.id, score: 0.84 - index * 0.01 })) : [],
+      })),
       deleteByIds: vi.fn(async () => {}),
     },
   } as unknown as Env;
@@ -65,9 +67,11 @@ describe("knowledge search hardening", () => {
     const f = await fixture();
     await f.add("launch-plan.md", "workspace", "The Falcon launch ships on 12 March with a staged rollout.");
     const hits = await hybridKnowledgeSearch(f.env, BEN, f.workspaceId, 'falcon "launch"?', 5);
-    expect(hits).toMatchObject([{ sourceName: "launch-plan.md", scope: "workspace", rank: 1 }]);
+    expect(hits).toMatchObject([{ sourceName: "launch-plan.md", scope: "workspace", rank: 1, matchedBy: ["keyword"] }]);
+    expect(hits[0]?.vectorScore).toBeUndefined();
     const keywordOnly = await hybridKnowledgeSearch({ ...f.env, AI: undefined, MEMORY_VECTORS: undefined } as unknown as Env, BEN, f.workspaceId, "falcon", 5);
     expect(keywordOnly).toHaveLength(1);
+    expect(keywordOnly[0]).toMatchObject({ matchedBy: ["keyword"] });
   });
 
   it("indexes searchable text inside note raw-text fallback markup", async () => {
@@ -119,6 +123,10 @@ describe("knowledge search hardening", () => {
     await f.add("handbook.md", "workspace", "Expense policy for travel.");
     const ada = await hybridKnowledgeSearch(f.env, ADA, f.workspaceId, "compensation", 10);
     expect(ada.map((hit) => hit.sourceName).sort()).toEqual(["ada-private.md", "handbook.md"]);
+    expect(ada[0]).toMatchObject({ matchedBy: ["vector"] });
+    expect(typeof ada[0]?.vectorScore).toBe("number");
+    const overlap = await hybridKnowledgeSearch(f.env, ADA, f.workspaceId, "salary", 10);
+    expect(overlap.find((hit) => hit.sourceName === "ada-private.md")).toMatchObject({ matchedBy: ["vector", "keyword"] });
     const ben = await hybridKnowledgeSearch(f.env, BEN, f.workspaceId, "compensation", 10);
     expect(ben.map((hit) => hit.sourceName)).toEqual(["handbook.md"]);
   });
