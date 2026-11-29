@@ -12,8 +12,8 @@ describe("providerPhaseLabel", () => {
       label: "Sign-in pending",
     });
     expect(providerPhaseLabel({ phase: "connected", testOk: null })).toEqual({
-      tone: "ok",
-      label: "Connected",
+      tone: "navy",
+      label: "Configured · unchecked",
     });
     expect(providerPhaseLabel({ phase: "connected", testOk: true })).toEqual({
       tone: "ok",

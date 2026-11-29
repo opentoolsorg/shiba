@@ -1,10 +1,31 @@
 import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefObject, useRef } from "react";
-import { ArrowUp, AtSign, BookOpen, Globe2, LoaderCircle, Mic, Monitor, Plus, Square } from "lucide-react";
+import { ArrowUp, AtSign, BookOpen, Globe2, ListEnd, LoaderCircle, Mic, Monitor, Pencil, Plus, Square, X } from "lucide-react";
 import type { ChatLookupId, ChatLookupOption } from "../chat-lookups";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 
 const CREATE_CHOICES = ["image", "video", "report", "page"] as const;
 export type ChatCreateChoice = typeof CREATE_CHOICES[number];
+
+/** A follow-up the person typed while a response was still streaming. */
+export interface ChatQueueItem {
+  id: string;
+  text: string;
+}
+
+/**
+ * Controlled queued-follow-up contract. Queueing never bypasses the approval
+ * gate: a queued message is only ever a chat turn, sent one at a time when
+ * the current response finishes — never "steered" into a running stream and
+ * never executed without the ordinary approval flow.
+ */
+export interface ChatComposerQueue {
+  items: readonly ChatQueueItem[];
+  /** Paused after the person stops a response; resumes when they send a message. */
+  paused: boolean;
+  onEnqueue: (text: string) => void;
+  onEditItem: (id: string) => void;
+  onRemoveItem: (id: string) => void;
+}
 
 export function ChatMessageComposer({
   value,
@@ -27,6 +48,7 @@ export function ChatMessageComposer({
   createChoice,
   onCreateChange,
   computerRunId,
+  queue,
   children,
 }: {
   value: string;
@@ -51,6 +73,7 @@ export function ChatMessageComposer({
   createChoice?: ChatCreateChoice;
   onCreateChange?: (choice?: ChatCreateChoice) => void;
   computerRunId?: string;
+  queue?: ChatComposerQueue;
   children?: ReactNode;
 }): JSX.Element {
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -59,10 +82,25 @@ export function ChatMessageComposer({
     onTranscript: (text) => onChange(value.trim() ? `${value.trim()} ${text}` : text),
   });
 
+  // Queueing is the streaming-time path for a finished draft: the text leaves
+  // the composer intact and waits its turn instead of interrupting the answer.
+  const enqueueDraft = () => {
+    if (!queue) return false;
+    const text = value.trim();
+    if (text === "") return false;
+    queue.onEnqueue(text);
+    onChange("");
+    return true;
+  };
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      if (!busy && !streaming && value.trim() !== "") {
+      if (streaming) {
+        enqueueDraft();
+        return;
+      }
+      if (!busy && value.trim() !== "") {
         formRef.current?.requestSubmit();
       }
     }
@@ -76,6 +114,11 @@ export function ChatMessageComposer({
         data-testid="chat-composer"
         aria-label="Chat composer"
         onSubmit={(event) => {
+          if (streaming) {
+            event.preventDefault();
+            enqueueDraft();
+            return;
+          }
           const checkbox = event.currentTarget.elements.namedItem("useComputer");
           if (computerRunId && checkbox instanceof HTMLInputElement && checkbox.checked) {
             checkbox.checked = false;
@@ -84,6 +127,45 @@ export function ChatMessageComposer({
         }}
         className="w-full [container-type:inline-size] rounded-2xl border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-composer)] flex flex-col p-3 sm:p-4 gap-2.5 relative group focus-within:border-[var(--ring)] transition-colors"
       >
+        {queue && queue.items.length > 0 ? (
+          <div role="group" aria-label="Queued messages" data-testid="chat-queue" className="flex flex-col gap-0.5 border-b border-[var(--line)] pb-2">
+            <div className="flex items-center gap-1.5 px-1 text-[11px] text-[var(--muted-foreground-2)]">
+              <ListEnd className="size-3.5" aria-hidden="true" />
+              <span>{queue.items.length} queued</span>
+              <span className="ml-auto truncate max-sm:hidden">
+                {queue.paused ? "Paused until you send a message" : streaming ? "Sends when the response finishes" : "Sending"}
+              </span>
+            </div>
+            <ol className="m-0 list-none p-0">
+              {queue.items.map((item, index) => (
+                <li key={item.id} className="group/queued flex min-h-9 items-center gap-1.5 rounded-lg py-0.5 pl-1.5 pr-0.5 hover:bg-[var(--secondary)]">
+                  <span className="w-4 shrink-0 text-[11px] text-[var(--muted-foreground-3)]">{index + 1}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--fg)]">{item.text}</span>
+                  <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/queued:opacity-100 group-focus-within/queued:opacity-100 [@media(hover:none)]:opacity-100">
+                    <button
+                      type="button"
+                      aria-label="Edit queued message"
+                      title={value.trim() === "" ? "Move this message back into the composer" : "Clear the composer to edit"}
+                      disabled={value.trim() !== ""}
+                      onClick={() => queue.onEditItem(item.id)}
+                      className="inline-flex size-8 items-center justify-center rounded-full text-[var(--muted-foreground-1)] hover:text-[var(--fg)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                    >
+                      <Pencil className="size-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove queued message ${index + 1}`}
+                      onClick={() => queue.onRemoveItem(item.id)}
+                      className="inline-flex size-8 items-center justify-center rounded-full text-[var(--muted-foreground-1)] hover:text-[var(--destructive)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null}
         <label htmlFor="chat-message" className="sr-only">Message {agentName}</label>
         <textarea
           ref={textareaRef}
@@ -96,7 +178,6 @@ export function ChatMessageComposer({
           rows={3}
           maxLength={8000}
           className="w-full resize-none bg-transparent px-2 py-1 text-sm text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:opacity-60 min-h-[72px]"
-          disabled={streaming}
         />
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pt-1 [@container(min-width:42rem)]:flex">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -208,9 +289,10 @@ export function ChatMessageComposer({
             ) : null}
             <button
               type="submit"
-              disabled={busy || streaming || value.trim() === ""}
+              disabled={value.trim() === "" || (streaming ? !queue : busy)}
+              title={streaming && queue ? "Queue this message to send when the response finishes" : undefined}
               className="inline-flex items-center justify-center size-11 rounded-full bg-[var(--primary)] text-[var(--primary-text)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 transition-all shadow-[var(--sh-plate)] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-              aria-label="Send message"
+              aria-label={streaming && queue ? "Queue message" : "Send message"}
             >
               <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />
             </button>
