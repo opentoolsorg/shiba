@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { INTEGRATION_CATALOG, setupRequiredCatalog } from "@shiba/shared";
 import { IntegrationsView } from "./IntegrationsView";
 import { META_ACTOR, META_WORKSPACE, metaScope } from "../founder-meta-fixtures";
@@ -13,6 +13,26 @@ afterEach(() => {
 
 function defaultSetup() {
   return {
+    channels: {
+      slack: {
+        localConfiguration: "configured",
+        liveConnection: "unverified",
+        credentialValuesPresent: true,
+        approversConfigured: true,
+        missingPieces: [],
+        requirements: ["slack-app-credentials"],
+      },
+      email: {
+        localConfiguration: "partial",
+        liveDelivery: "unverified",
+        registeredMailboxes: 1,
+        registeredTaskMailbox: false,
+        intakeConfigured: false,
+        outboundConfigured: true,
+        missingPieces: ["EMAIL_TASK_SENDERS", "EMAIL_TASK_EMPLOYEES"],
+        requirements: ["registered-mailbox", "cloudflare-email-routing"],
+      },
+    },
     slack: { signingSecret: true, botToken: true, approvers: 2, channelRepos: true },
     github: { token: true, app: false, publish: true, webhookSecret: true },
     linear: { webhookSecret: false, apiToken: false, defaultRepo: false },
@@ -103,6 +123,20 @@ describe("IntegrationsView native catalog", () => {
     expect(onNavigate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Hide setup details" }));
     expect(await screen.findByRole("heading", { name: "Configured connections" })).toBeTruthy();
+  });
+
+  it("shows Slack and email as local setup state rather than live delivery", async () => {
+    stubIntegrationsFetch();
+    render(<IntegrationsView />);
+
+    const slack = await screen.findByTestId("channel-matrix-row-slack");
+    expect(await within(slack).findByText("Configured locally")).toBeTruthy();
+    expect(within(slack).queryByText("Live")).toBeNull();
+    expect(within(slack).getByText(/live delivery is not verified/i)).toBeTruthy();
+
+    const email = screen.getByTestId("channel-matrix-row-email");
+    expect(within(email).getByText("Partially configured")).toBeTruthy();
+    expect(within(email).queryByText("Live")).toBeNull();
   });
 
   it.each([

@@ -1,5 +1,5 @@
 import { putUserProviderSecret } from "../src/user-provider-keys.js";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env.js";
 import { runSetupDoctor } from "../src/setup-doctor.js";
 import { readSetupStatus } from "../src/setup-status.js";
@@ -43,6 +43,37 @@ describe("runSetupDoctor", () => {
     expect(report.findings).toContainEqual(expect.objectContaining({ id: "internal.signing", severity: "error", message: "INTERNAL_SIGNING_KEY not set" }));
     expect(JSON.stringify(report)).not.toContain("gateway-token");
   });
+  it("reports malformed email task settings without exposing configured values", async () => {
+    const report = await runSetupDoctor(env({
+      EMAIL_TASK_SENDERS: "alice@example.com,not-an-address",
+      EMAIL_TASK_EMPLOYEES: JSON.stringify({ "Dev@Example.com": "private-employee-id" }),
+      EMAIL_TASK_REPOS: JSON.stringify({ "dev@example.com": "https://evil.example/private/repo" }),
+    }), { gateway: { token: true, reachable: "yes" } });
+
+    expect(report.findings).toContainEqual(expect.objectContaining({
+      id: "email.task-intake",
+      severity: "warn",
+      message: expect.stringContaining("not ready locally"),
+    }));
+    const serialized = JSON.stringify(report);
+    for (const value of ["alice@example.com", "dev@example.com", "private-employee-id", "private/repo"]) {
+      expect(serialized).not.toContain(value);
+    }
+  });
+
+  it("reports valid email task settings as locally valid, not externally verified", async () => {
+    const report = await runSetupDoctor(env({
+      EMAIL_TASK_SENDERS: "alice@example.com",
+      EMAIL_TASK_EMPLOYEES: JSON.stringify({ "dev@example.com": "engineering" }),
+    }), { gateway: { token: true, reachable: "yes" } });
+
+    expect(report.findings).toContainEqual(expect.objectContaining({
+      id: "email.task-intake",
+      severity: "ok",
+      message: expect.stringContaining("requires a real-message test"),
+    }));
+  });
+
   it("marks gateway-backed roles ok when AI_GATEWAY_TOKEN is set", async () => {
     const status = await readSetupStatus(env(), false);
     const report = await runSetupDoctor(env(), { gateway: status.gateway });

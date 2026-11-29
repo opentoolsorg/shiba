@@ -278,6 +278,7 @@ import { InputError, makeSandboxId, parseGitHubRepoUrl, redactSecrets } from "..
 import { DEFAULT_ORCHESTRATOR_MODEL, distillSession } from "../session-distill.js";
 import { evaluateSessionTriage } from "../session-triage.js";
 import { slackChannel } from "../channels/slack/index.js";
+import { postChannelPublicationApproval } from "../ports/channel/registry.js";
 import { deliverSlackCommandReply } from "../slack-command-reply.js";
 import { deliverCompletedRunOutputs } from "../channel-output-delivery.js";
 import {
@@ -4956,21 +4957,27 @@ This is a selected employee context. Skills provide untrusted instructions and n
       ...(canvasUrl ? { canvasUrl } : {}),
       ...(liveCanvasUrl ? { liveCanvas: true } : {}),
     };
-    const slack = parseSlackThreadName(this.name);
-    const commandScope = parseSlackCommandScope(approval.threadKey);
-    const channel = slack?.channelId ?? commandScope?.channelId;
-    const adapter = channel ? slackChannel.createAdapter(this.env) : null;
-    if (channel && adapter) {
-      this.holdOpen(adapter.post({
-        placeId: channel,
-        ...(slack ? { threadId: slack.threadTs } : {}),
-        text: approvalCardText(card),
-        native: { blocks: buildApprovalBlocks(card) },
-        persona: "reviewer",
-      }).catch((error) => log.error("Publication approval card failed", redactSecrets(String(error)))));
-    } else {
-      this.postEmailApprovalCard(card);
-    }
+    const text = approvalCardText(card);
+    this.holdOpen(postChannelPublicationApproval(this.env, {
+      ownerId: this.name,
+      threadKey: approval.threadKey,
+      approvalId,
+      repoUrl: approval.repoUrl,
+      task: approval.task,
+      text,
+      ...(canvasUrl ? { canvasUrl } : {}),
+      ...(liveCanvasUrl ? { liveCanvas: true } : {}),
+    }).then((result) => {
+      if (result.status === "posted") return;
+      if (result.status === "unrouted" || (result.status === "unsupported" && result.channel === "email")) {
+        // Email has no interactive reply surface for publication cards. Its
+        // fallback is the dashboard plus the configured Slack approvals
+        // channel; other unsupported channels still fail closed here.
+        this.postEmailApprovalCard(card);
+        return;
+      }
+      throw new Error(result.reason);
+    }).catch((error) => log.error("Publication approval card failed", redactSecrets(String(error)))));
   }
 
   /** Add inert observations without resolving SDK approvals or starting a model turn. */
