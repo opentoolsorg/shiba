@@ -1,5 +1,6 @@
 import { GROUP_TITLE, PROTOCOL_VERSION, approvalKey, exactHost, parsePageUrl, senderUrlAllowed, validCommand } from "./policy.js";
 
+const bootId = crypto.randomUUID();
 const state = { dashboardOrigin: null, hostApprovals: {}, groupId: null, tabIds: new Set(), stoppedAt: 0, processing: false };
 const DASHBOARD_ORIGIN = "dashboardOrigin";
 const HOST_APPROVALS = "hostApprovals";
@@ -150,8 +151,7 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
       return;
     }
     if (message.type === "shiba.connect") {
-      state.stoppedAt = 0;
-      sendResponse({ ok: true, connected: true, stoppedAt: state.stoppedAt || undefined });
+      sendResponse({ ok: true, connected: true, bootId, stoppedAt: state.stoppedAt || undefined });
       return;
     }
     if (message.type === "shiba.command") {
