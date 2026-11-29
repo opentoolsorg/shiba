@@ -44,7 +44,7 @@ import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "../repository-
 import { formatBytes } from "../ui-helpers";
 import { AgentConversationEmpty } from "./AgentExperience";
 import type { SavedSkill } from "../saved";
-import { HARNESS_REASONING_EFFORTS, type ConnectedComputer, type CustomAgentRoleTemplateId, type ReasoningEffort } from "@shiba/shared";
+import { HARNESS_REASONING_EFFORTS, type ComputerDisplay, type ConnectedComputer, type CustomAgentRoleTemplateId, type ReasoningEffort } from "@shiba/shared";
 import { hasComposerInput, OUTPUT_QUICK_PICKS, parseArtifactDeliverables } from "../execution-target-input";
 import { describeTaskRoute } from "../supported-task-routes";
 import { useVoiceInput } from "../hooks/useVoiceInput";
@@ -121,6 +121,9 @@ export interface TaskComposerProps {
   onRunSetupChange?: (value: boolean) => void;
   computer?: boolean;
   onComputerChange?: (value: boolean) => void;
+  computerDisplay?: ComputerDisplay;
+  computerDisplayOptions?: readonly ComputerDisplay[];
+  onComputerDisplayChange?: (value: ComputerDisplay) => void;
   attachments?: { name: string; size: number }[];
   attachmentsUploading?: boolean;
   onAttachFiles?: (files: File[]) => void;
@@ -333,6 +336,9 @@ export function TaskComposer({
   runSetup = false,
   computer = false,
   onComputerChange,
+  computerDisplay,
+  computerDisplayOptions = [],
+  onComputerDisplayChange,
   attachments = [],
   attachmentsUploading = false,
   onAttachFiles,
@@ -1073,22 +1079,37 @@ export function TaskComposer({
       </div>
 
       {runTarget === "sandbox" && onComputerChange ? (
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 self-start text-xs text-[var(--fg)]">
-          <input
-            type="checkbox"
-            checked={computer}
-            onChange={(event) => onComputerChange(event.target.checked)}
-            aria-labelledby={idFor("cloud-computer-label")}
-            aria-describedby={idFor("cloud-computer-hint")}
-            className="size-4 shrink-0 accent-[var(--primary)]"
-          />
-          <span>
-            <span id={idFor("cloud-computer-label")} className="block font-medium">Cloud computer</span>
-            <span id={idFor("cloud-computer-hint")} className="block text-[var(--muted-foreground-2)]">
-              Watch or take control of a temporary desktop after approval.
+        <div className="flex min-h-11 flex-wrap items-center gap-2 self-start text-xs text-[var(--fg)]">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={computer}
+              onChange={(event) => onComputerChange(event.target.checked)}
+              aria-labelledby={idFor("cloud-computer-label")}
+              aria-describedby={idFor("cloud-computer-hint")}
+              className="size-4 shrink-0 accent-[var(--primary)]"
+            />
+            <span>
+              <span id={idFor("cloud-computer-label")} className="block font-medium">Cloud computer</span>
+              <span id={idFor("cloud-computer-hint")} className="block text-[var(--muted-foreground-2)]">
+                Watch or take control of a temporary desktop after approval.
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+          {computer && onComputerDisplayChange ? (
+            <label className="flex min-h-11 items-center gap-2 text-[var(--muted-foreground-1)]">
+              Display
+              <select
+                aria-label="Cloud computer display size"
+                value={computerDisplay ?? computerDisplayOptions[1] ?? computerDisplayOptions[0]}
+                onChange={(event) => onComputerDisplayChange(event.target.value as ComputerDisplay)}
+                className={inputClass}
+              >
+                {computerDisplayOptions.map((display) => <option key={display} value={display}>{display.replace("x", "×")}</option>)}
+              </select>
+            </label>
+          ) : null}
+        </div>
       ) : null}
 
       {executionTargetKind === "artifact-workspace" ? (

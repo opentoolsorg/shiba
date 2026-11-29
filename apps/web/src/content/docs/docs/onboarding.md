@@ -30,7 +30,7 @@ Passing these commands verifies local code/build behavior only. Unit tests use f
 
 ## Account-owned deployment setup
 
-The bootstrap command is `pnpm run bootstrap` (implemented by `scripts/setup.mjs`). It requires Docker running and connects Alchemy to Cloudflare by browser OAuth, or accepts Cloudflare API credentials in `.env`. It collects Access owner emails and the Workers subdomain, prompts for optional secrets, writes `.env` with mode 0600, then builds and runs `alchemy deploy`. Re-running uses the saved answers. Inspect the script and `alchemy.run.ts` before use: deploy changes your Cloudflare account. Do not assume bootstrap skipped or incomplete credentials result in a usable service.
+The bootstrap command is `pnpm run bootstrap` (implemented by `scripts/setup.mjs`). It requires Docker running and connects Alchemy to Cloudflare by browser OAuth, or accepts Cloudflare API credentials in `.env`. It collects Access owner emails and the Workers subdomain, never prompts for secret values (edit `.env` directly), writes `.env` with mode 0600, then builds and runs `alchemy deploy`. Re-running uses the saved answers. Inspect the script and `alchemy.run.ts` before use: deploy changes your Cloudflare account. Do not assume bootstrap skipped or incomplete credentials result in a usable service.
 
 The deploy config creates hostname-scoped Access applications when `ACCESS_EMAILS` and `WORKERS_SUBDOMAIN` are supplied. Live stages set `REQUIRE_ACCESS`; missing Access configuration therefore fails closed unless an externally managed Access app protects the hostname. Machine callbacks have narrowly scoped bypasses and authenticate in the Worker. Verify the actual hostname and paths after deployment; do not expose an unprotected Worker origin.
 

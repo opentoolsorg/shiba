@@ -72,7 +72,7 @@ export const ROUTES: readonly RouteEntry[] = [
   route("waitlist-signup", "authenticated", "*", "^/api/waitlist$", "public", handlers.waitlistResponse, "Anonymous signup; public ingress permits POST only."),
   route("waitlist-admin", "authenticated", "*", "^/api/admin/waitlist$", "session", handlers.waitlistResponse),
   route("callbackMethod", "authenticated", "*", "^/api/(?:slack/(?:events|command|interact)|telegram/webhook|discord/interactions|github/webhook|linear/webhook|sentry/webhook|trigger)$", "signature", handlers.callbackMethod),
-  route("health", "authenticated", "*", "^/api/health$", "public", handlers.metaResponse, "Read-only health; ingress permits GET/HEAD only."),
+  route("health", "authenticated", "*", "^/(?:api|internal)/health$", "public", handlers.metaResponse, "Read-only health; ingress permits GET/HEAD only."),
   route("metadata", "authenticated", "*", "^/api/(?:whoami$|email/openapi\\.json$|setup/|agents$|model-config)", "session", handlers.metaResponse),
   route("workspaceEventsResponse", "authenticated", "*", "^/api/workspaces/[^/]+/events$", "session", handlers.workspaceEventsResponse, "Existing precedence: workspace handler consumes this path first."),
   route("teamOnboardingTask", "authenticated", "*", "^/api/onboarding/progress/team-task$", "session", handlers.teamOnboardingTask),

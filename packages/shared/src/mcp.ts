@@ -4,6 +4,7 @@
  * them in sync with the registry registrations in the backend.
  */
 import { z } from "zod";
+import { computerDisplaySchema, riskyComputerClickSchema } from "./computer.js";
 
 /**
  * Names an external caller may request. Subscription harnesses are included
@@ -39,6 +40,7 @@ export const queueRunInputSchema = z.object({
   repoUrl: z.string().describe("HTTPS GitHub repository URL, e.g. https://github.com/owner/repo."),
   task: z.string().describe("The coding task to perform in the repository."),
   computer: z.boolean().optional().describe("Request a temporary desktop in the approved Cloudflare sandbox."),
+  computerDisplay: computerDisplaySchema.optional().describe("Desktop size for the approved cloud computer. Defaults to 1280x800."),
   baseBranch: z.string().optional().describe("Base branch to clone. Defaults to main."),
   publishPullRequest: z
     .boolean()
@@ -78,11 +80,16 @@ export const runStatusInputSchema = z.object({
 const screenRunId = z.string().min(1).describe("Run id whose sandbox screen to drive — the run must be running.");
 
 /** PLAN-V2-NEXT computer-use tools: one screen action per call, on a live run's sandbox. */
-export const screenClickInputSchema = z.object({
-  runId: screenRunId,
+const clickCoordinateFields = {
   x: z.number().int().min(0).describe("Horizontal pixel coordinate."),
   y: z.number().int().min(0).describe("Vertical pixel coordinate."),
   button: z.enum(["left", "middle", "right"]).optional().describe("Mouse button. Defaults to left."),
+  risk: riskyComputerClickSchema.optional().describe("Declare when this click submits a form, buys, or deletes. Such clicks require confirm:true."),
+  confirm: z.literal(true).optional().describe("Required with risk to confirm a submit/buy/delete click."),
+};
+export const screenClickInputSchema = z.object({
+  runId: screenRunId,
+  ...clickCoordinateFields,
 });
 export const screenTypeInputSchema = z.object({
   runId: screenRunId,
@@ -100,6 +107,20 @@ export const screenKeyInputSchema = z.object({
 export const screenShotInputSchema = z.object({
   runId: screenRunId,
 });
+const screenClickStepSchema = z.object({ type: z.literal("click"), ...clickCoordinateFields });
+const screenStepInputSchema = z.discriminatedUnion("type", [
+  screenClickStepSchema,
+  z.object({ type: z.literal("type"), text: z.string().min(1).max(4000) }),
+  z.object({ type: z.literal("scroll"), dx: z.number().int(), dy: z.number().int() }),
+  z.object({ type: z.literal("key"), keys: z.string().min(1) }),
+  z.object({ type: z.literal("shot") }),
+]);
+/** PLAN-V2-NEXT run_steps: up to 12 validated primitive actions serialized as one desktop operation. */
+export const screenRunStepsInputSchema = z.object({
+  runId: screenRunId,
+  steps: z.array(screenStepInputSchema).min(1).max(12).describe("Primitive screen actions executed in order under one desktop lock."),
+});
+export type ScreenRunStepsInput = z.infer<typeof screenRunStepsInputSchema>;
 export type ScreenClickInput = z.infer<typeof screenClickInputSchema>;
 export type ScreenTypeInput = z.infer<typeof screenTypeInputSchema>;
 export type ScreenScrollInput = z.infer<typeof screenScrollInputSchema>;

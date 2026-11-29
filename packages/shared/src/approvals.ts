@@ -9,6 +9,7 @@ import type { ExecutionTarget } from "./execution-target.js";
 import type { ApprovedRoute } from "./model.js";
 import type { AgentRole } from "./roles.js";
 import type { RunAttachment } from "./run-attachments.js";
+import type { ComputerDisplay } from "./computer.js";
 import type { ForkLineage } from "./runs.js";
 import { MAX_PENDING_APPROVALS } from "./steering.js";
 
@@ -154,6 +155,8 @@ export interface PendingApproval extends OnboardingRunFields {
   /** T72: the human opted in to the repo's `.shiba/setup.json` initialize. */
   runSetup?: boolean;
   computer?: boolean;
+  /** Bounded desktop size approved with the cloud-computer opt-in. */
+  computerDisplay?: ComputerDisplay;
   /** Resolved profile version frozen with the approved effective instructions and route. */
   customAgentVersion?: number;
   /** Profile version that supplied the selected employee app-tool policy, if enabled. */
@@ -242,6 +245,8 @@ export interface CreateApprovalInput extends OnboardingRunFields {
   envSealed?: string;
   runSetup?: boolean;
   computer?: boolean;
+  /** Bounded desktop size approved with the cloud-computer opt-in. */
+  computerDisplay?: ComputerDisplay;
   /** Resolved profile version frozen with the approved effective instructions and route. */
   customAgentVersion?: number;
   /** Profile version that supplied the selected employee app-tool policy, if enabled. */
@@ -305,6 +310,7 @@ export function createPendingApproval(
       ...(input.envSealed !== undefined ? { envSealed: input.envSealed } : {}),
       ...(input.runSetup === true ? { runSetup: true } : {}),
       ...(input.computer === true ? { computer: true } : {}),
+      ...(input.computerDisplay !== undefined ? { computerDisplay: input.computerDisplay } : {}),
       ...(input.customAgentVersion !== undefined ? { customAgentVersion: input.customAgentVersion } : {}),
       ...(input.employeeToolPolicyVersion !== undefined ? { employeeToolPolicyVersion: input.employeeToolPolicyVersion } : {}),
       ...(input.collaborationHandoffId !== undefined ? { collaborationHandoffId: input.collaborationHandoffId } : {}),
@@ -475,6 +481,8 @@ export interface RunInputFields extends OnboardingRunFields {
   /** T72: running the repo's own setup script is part of what the human approves. */
   runSetup?: boolean;
   computer?: boolean;
+  /** Bounded desktop size approved with the cloud-computer opt-in. */
+  computerDisplay?: ComputerDisplay;
   /** Resolved profile version frozen with the approved effective instructions and route. */
   customAgentVersion?: number;
   /** Profile version that supplied the selected employee app-tool policy, if enabled. */
@@ -605,6 +613,7 @@ export function runInputHash(input: RunInputFields): string {
     ...(input.envDigest !== undefined ? { envDigest: input.envDigest } : {}),
     ...(input.runSetup === true ? { runSetup: true } : {}),
     ...(input.computer === true ? { computer: true } : {}),
+    ...(input.computerDisplay !== undefined ? { computerDisplay: input.computerDisplay } : {}),
     ...(input.customAgentVersion !== undefined ? { customAgentVersion: input.customAgentVersion } : {}),
     ...(input.employeeToolPolicyVersion !== undefined ? { employeeToolPolicyVersion: input.employeeToolPolicyVersion } : {}),
     ...(input.collaborationHandoffId !== undefined ? { collaborationHandoffId: input.collaborationHandoffId } : {}),

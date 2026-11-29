@@ -99,12 +99,54 @@ the author to approve it. Apply the same scrutiny to changing the
 serializer/projection, shrinking a fixture, or removing a row; each can make
 the gate easier to pass. The gate doesn't regenerate or waive budgets.
 
-Initial ceilings leave roughly 4–12% headroom on normal nonempty rows, under
-1% on the intentionally large Slack instruction fixture, and no headroom
-when the expected tool set is empty. Independently review larger allowances
-rather than copying the max from another row.
+### Placement-aware computer tools and serialized run steps (2026-11-29)
+
+Measured integration base `c7ab571b` against the combined computer-use
+integration with the fixture serializer unchanged. The union intentionally
+exposes the canonical `computer_*` tools and one `screen_run_steps` schema in
+chat while MCP keeps those plus the released `screen_*` compatibility aliases.
+The duplicate aliases cannot be removed in this integration without breaking
+existing MCP/chat callers. Measured bytes and ceilings:
+
+| Fixture | New measurement / ceiling | Reason |
+| --- | ---: | --- |
+| `work-cold` tools | 35417 / 37600 | canonical tools plus batch schema |
+| `work-warm` tools | 46076 / 48900 | same tools with warmed Code Mode |
+| `employee-granted` tools | 37290 / 39600 | running-computer employee surface |
+| `mcp-legacy-all` tools | 39816 / 42300 | canonical tools, batch schema, and aliases |
+| `mcp-modern-all` tools | 39816 / 42300 | same MCP discovery surface |
+
+Each new ceiling keeps roughly 6% headroom over the measured fixture. The
+increase is intentional protocol surface area, not a serializer or fixture
+change; future work should prefer shrinking duplicate descriptions or retiring
+aliases through an explicit protocol migration over raising these rows again.
 
 For negative proof, the test injects multibyte padding into an active tool
 description and into system instructions, then asserts the same byte checker
 rejects both. It also checks that padding an inactive tool or user message
 doesn't change the measured projection.
+
+### Serialized computer run steps (2026-11-29)
+
+Measured base `c8a40020718c2273003e280624827fa9e1db6eec` against run-desktop
+change `b7db17267b125725269165b75826a4cc0e8c7b4e` with the fixture serializer
+unchanged. The change intentionally adds one `screen_run_steps` schema to the
+released computer-control surface so agents can serialize bounded batches of
+primitives. There is no duplicate wrapper to remove: the existing single-step
+tools remain the compatibility and human-approval surface, while the batch
+schema has distinct validation and execution semantics. Measured bytes and
+ceilings:
+
+| Fixture | Old measurement / ceiling | New measurement / ceiling | Reason |
+| --- | ---: | ---: | --- |
+| `work-cold` tools | 22345 / 23300 | 24950 / 26450 | batch computer-control schema |
+| `work-warm` tools | 32736 / 34100 | 35609 / 37800 | same schema with warmed Code Mode |
+| `employee-granted` tools | 24218 / 25200 | 26823 / 28450 | running-computer employee surface |
+| `mcp-legacy-all` tools | 24328 / 24750 | 26906 / 28550 | MCP exposes the batch schema |
+| `mcp-modern-all` tools | 24328 / 24750 | 26906 / 28550 | same MCP discovery surface |
+
+Each new ceiling keeps roughly 6% headroom over the measured fixture. The
+increase is intentional protocol surface area, not a serializer or fixture
+change; future work should prefer shrinking the schema description or making
+batch exposure explicitly opt-in through a reviewed protocol migration over
+raising these rows again.

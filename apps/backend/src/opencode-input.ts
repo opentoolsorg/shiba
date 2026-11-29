@@ -4,7 +4,7 @@
  * parseAgentToolInput. The child never scrapes arbitrary prose.
  */
 import { z } from "zod";
-import { personalExecutionSnapshotSchema, personalExecutionClaimSchema, runOutputArchivePolicySchema } from "@shiba/shared";
+import { computerDisplaySchema, personalExecutionSnapshotSchema, personalExecutionClaimSchema, runOutputArchivePolicySchema } from "@shiba/shared";
 import { AGENT_ROLES, HARNESS_IDS, MAX_RUN_ATTACHMENTS, RUN_ATTACHMENT_NAME, RUN_SIGNAL_KINDS, runtimeSelectionSchema, testCommandSchema, expectedDeliverablesSchema, executionTargetSchema, isSafeDeliverablePath } from "@shiba/shared";
 import { isApprovedRoute, type ApprovedRoute } from "./model-connections.js";
 import { parseGitHubRepoUrl } from "./security.js";
@@ -116,6 +116,8 @@ const codingTaskInputSchema = z.object({
   /** T72: the human opted in to running the repo's `.shiba/setup.json` initialize. */
   runSetup: z.boolean().optional(),
   computer: z.boolean().optional(),
+  /** Bounded desktop dimensions frozen with the cloud-computer opt-in. */
+  computerDisplay: computerDisplaySchema.optional(),
   /** T69: approved files, read from R2 under `attachmentOwner` (the orchestrator name). */
   attachments: z
     .array(z.object({ name: z.string().regex(RUN_ATTACHMENT_NAME), sha256: z.string().regex(/^[a-f0-9]{64}$/), size: z.number().int().nonnegative() }))
@@ -149,8 +151,9 @@ const codingTaskInputWithRouteSchema = codingTaskInputSchema.superRefine((input,
   if (input.route !== undefined && !isApprovedRoute(input.route)) {
     ctx.addIssue({ code: "custom", message: "route must be an ApprovedRoute (connection/model/harness ids only)." });
   }
-  if (input.computer && (input.runtime !== "sandbox" || input.sandboxProvider !== "cloudflare" ||
-      input.envSealed || input.personalExecution || input.orgId?.startsWith("team:"))) {
+  if ((input.computerDisplay !== undefined && !input.computer) ||
+      (input.computer && (input.runtime !== "sandbox" || input.sandboxProvider !== "cloudflare" ||
+      input.envSealed || input.personalExecution || input.orgId?.startsWith("team:")))) {
     ctx.addIssue({ code: "custom", message: "A cloud computer requires a private Cloudflare sandbox without run environment variables." });
   }
   if (input.personalExecution) {

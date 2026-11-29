@@ -56,6 +56,7 @@ export function registerRunTools(registry: ToolRegistry, env: Env): void {
           baseBranch: args.baseBranch,
           publishPullRequest: args.publishPullRequest,
           computer: args.computer,
+          computerDisplay: args.computerDisplay,
           harness: args.harness,
           codingModel: args.codingModel,
           connectionId: args.connectionId,

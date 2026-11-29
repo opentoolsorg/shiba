@@ -34,6 +34,14 @@ export const knowledgeFileSchema = z.object({
 });
 export type KnowledgeFile = z.infer<typeof knowledgeFileSchema>;
 
+/** Page contract for file lists. Permission filtering happens before pagination. */
+export const knowledgeFilePageSchema = z.object({
+  files: z.array(knowledgeFileSchema),
+  nextCursor: z.string().nullable(),
+  hasMore: z.boolean(),
+});
+export type KnowledgeFilePage = z.infer<typeof knowledgeFilePageSchema>;
+
 /** Largest text file the dashboard may edit as one complete in-memory document. */
 export const KNOWLEDGE_TEXT_EDIT_MAX_BYTES = 256 * 1024;
 
@@ -129,6 +137,10 @@ export const knowledgeSearchHitSchema = z.object({
   text: z.string(),
   score: z.number(),
   rank: z.number().int().positive(),
+  /** Retrieval channels that actually produced this hit; never inferred from its fused score. */
+  matchedBy: z.array(z.enum(["vector", "keyword"])).min(1).optional(),
+  /** Raw vector similarity when the vector channel produced this hit. */
+  vectorScore: z.number().optional(),
 });
 export type KnowledgeSearchHit = z.infer<typeof knowledgeSearchHitSchema>;
 
