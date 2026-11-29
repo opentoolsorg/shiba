@@ -12,6 +12,7 @@ const MAX_TYPE_CHARS = 4_000;
 const MAX_SCROLL_TICKS = 100;
 const MAX_KEYS = 16;
 const MAX_STEPS = 12;
+const SCREEN_REQUEST_MAX_BYTES = 200_000;
 const SCREENSHOT_PATH = "/tmp/shiba-screen.png";
 const ZOOM_ARGV = [
   ["scrot", "-u", "-o", SCREENSHOT_PATH],
@@ -391,7 +392,7 @@ export async function setScreenControl(ops: SandboxOps, operation: "take" | "rel
 export async function readScreenRequest(request: Request): Promise<Record<string, unknown> | null> {
   if (!request.body) return null;
   const reader = request.body.getReader();
-  const bytes = new Uint8Array(25_000);
+  const bytes = new Uint8Array(SCREEN_REQUEST_MAX_BYTES);
   let used = 0;
   try {
     for (;;) {

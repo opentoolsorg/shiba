@@ -11,6 +11,7 @@ import {
   ScreenActionError,
   screenActionArgv,
   validateScreenAction,
+  readScreenRequest,
 } from "../src/screen-control.js";
 import type { ExecResult, SandboxOps } from "../src/runtime.js";
 import { createRun } from "../src/runs.js";
@@ -163,6 +164,16 @@ describe("screenActionArgv", () => {
     expect(() => validateScreenAction({ type: "steps", steps: [{ type: "click", x: 1, y: 1, risk: "submit" }] })).toThrow(/confirm:true/);
     expect(() => validateScreenAction({ type: "steps", steps: [{ type: "steps", steps: [] }] as never })).toThrow(ScreenActionError);
     expect(() => validateScreenAction({ type: "steps", steps: Array.from({ length: 13 }, () => ({ type: "shot" as const })) })).toThrow(ScreenActionError);
+  });
+
+  it("accepts a largest valid ASCII batch at the screen intake boundary", async () => {
+    const body = { type: "steps", steps: Array.from({ length: 12 }, () => ({ type: "type", text: "x".repeat(4000) })) };
+    const parsed = await readScreenRequest(new Request("https://internal/api/runs/run-1/screen", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }));
+    expect(parsed).toMatchObject({ type: "steps" });
+    expect((parsed?.steps as unknown[]).length).toBe(12);
   });
 
   it("type keeps metacharacters literal as one argv element", () => {
