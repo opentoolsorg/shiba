@@ -209,6 +209,8 @@ wrangler applies only the entries after it.
 
 ## Related docs
 
+- Release channels and the one-button release workflow: `docs/RELEASES.md`
+- Copy-paste agent install prompts: `SETUP_PROMPT.md`
 - Operator guide: `apps/web/src/content/docs/docs/self-hosting.md`
 - Alchemy review notes: `docs/audits/ALCHEMY-REVIEW.md`
 - Architecture: `ARCHITECTURE.md`
