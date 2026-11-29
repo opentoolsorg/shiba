@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { effectiveDeploymentEnv, isSensitiveEnvName, mintOperationalSecret, parseDeploymentEnvText, parseEnvText, patchEnvText, serializeEnvAssignment, writeEnvFileAtomic } from "./env-file-lib.mjs";
+import { effectiveDeploymentEnv, isSensitiveEnvName, mintOperationalSecret, parseDeploymentEnvText, parseEnvText, patchEnvText, selectWorkerHost, serializeEnvAssignment, writeEnvFileAtomic } from "./env-file-lib.mjs";
 
 test("env patching preserves comments, order, unknown lines and untouched values", () => {
   const original = "# operator notes\nGITHUB_TOKEN=keep-me\nEMPTY=\nexport NOT_SIMPLE=x\nCLOUDFLARE_ACCOUNT_ID=old\n";
@@ -90,6 +90,10 @@ test("effective deployment env gives process environment precedence over .env", 
   assert.equal(effectiveDeploymentEnv({ WORKER_HOSTNAME: "  spaced.example  " }, {}).WORKER_HOSTNAME, "spaced.example");
   assert.equal(effectiveDeploymentEnv({ WORKER_HOSTNAME: "file.example" }, { WORKER_HOSTNAME: "  exported.example  " }).WORKER_HOSTNAME, "exported.example");
   assert.equal("WORKER_HOSTNAME" in effectiveDeploymentEnv({ WORKER_HOSTNAME: "   " }, {}), false);
+  const blankExported = effectiveDeploymentEnv({ WORKER_HOSTNAME: "custom.example" }, { WORKER_HOSTNAME: "" });
+  assert.equal(blankExported.WORKER_HOSTNAME, "custom.example");
+  assert.equal(selectWorkerHost(blankExported), "custom.example");
+  assert.equal(selectWorkerHost(effectiveDeploymentEnv({ WORKER_HOSTNAME: "custom.example" }, { WORKER_HOSTNAME: "   " })), "custom.example");
 });
 
 test("env patching appends missing keys once and handles an absent file", () => {

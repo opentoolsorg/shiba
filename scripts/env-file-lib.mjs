@@ -25,13 +25,21 @@ export function parseDeploymentEnvText(text) {
 }
 
 export function effectiveDeploymentEnv(fileEnv, processEnv) {
-  const effective = { ...fileEnv, ...processEnv };
+  const processOverrides = { ...processEnv };
+  if (typeof processOverrides.WORKER_HOSTNAME === "string" && processOverrides.WORKER_HOSTNAME.trim() === "") {
+    delete processOverrides.WORKER_HOSTNAME;
+  }
+  const effective = { ...fileEnv, ...processOverrides };
   if (typeof effective.WORKER_HOSTNAME === "string") {
     const host = effective.WORKER_HOSTNAME.trim();
     if (host) effective.WORKER_HOSTNAME = host;
     else delete effective.WORKER_HOSTNAME;
   }
   return effective;
+}
+
+export function selectWorkerHost(env) {
+  return env.WORKER_HOSTNAME ?? (env.WORKERS_SUBDOMAIN ? `shiba-ai-coworker.${env.WORKERS_SUBDOMAIN}.workers.dev` : "<worker-host>");
 }
 
 export function serializeEnvAssignment(key, value) {
