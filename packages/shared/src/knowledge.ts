@@ -34,6 +34,14 @@ export const knowledgeFileSchema = z.object({
 });
 export type KnowledgeFile = z.infer<typeof knowledgeFileSchema>;
 
+/** Page contract for file lists. Permission filtering happens before pagination. */
+export const knowledgeFilePageSchema = z.object({
+  files: z.array(knowledgeFileSchema),
+  nextCursor: z.string().nullable(),
+  hasMore: z.boolean(),
+});
+export type KnowledgeFilePage = z.infer<typeof knowledgeFilePageSchema>;
+
 /** Largest text file the dashboard may edit as one complete in-memory document. */
 export const KNOWLEDGE_TEXT_EDIT_MAX_BYTES = 256 * 1024;
 
