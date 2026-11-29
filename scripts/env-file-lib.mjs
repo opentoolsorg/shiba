@@ -5,7 +5,7 @@ import { parseEnv } from "node:util";
 export function parseEnvText(text) {
   const env = {};
   for (const line of text.split("\n")) {
-    const match = /^([A-Z0-9_]+)=(.*)$/.exec(line.replace(/\r$/, ""));
+    const match = /^([A-Z0-9_]+)=([\s\S]*)$/.exec(line.replace(/\r$/, ""));
     if (match) env[match[1]] = match[2];
   }
   return env;
@@ -38,11 +38,39 @@ export function serializeEnvAssignment(key, value) {
   throw new Error(`${key} cannot be represented losslessly in .env; edit it manually in a supported quoted form`);
 }
 
+function splitEnvLogicalLines(text) {
+  const physical = text.length > 0 ? text.replace(/\n$/, "").split("\n") : [];
+  const logical = [];
+  for (let index = 0; index < physical.length; index++) {
+    let line = physical[index];
+    const match = /^([A-Z0-9_]+)=([\s\S]*)$/.exec(line);
+    if (match) {
+      const valueStart = match[2].replace(/^[ \t]+/, "");
+      const quote = valueStart[0];
+      if ((quote === '"' || quote === "'") && !valueStart.slice(1).includes(quote)) {
+        const parts = [line];
+        let closed = false;
+        while (index + 1 < physical.length) {
+          index++;
+          parts.push(physical[index]);
+          if (physical[index].includes(quote)) {
+            closed = true;
+            break;
+          }
+        }
+        if (closed) line = parts.join("\n");
+      }
+    }
+    logical.push(line);
+  }
+  return logical;
+}
+
 export function patchEnvText(original, values) {
-  const lines = original.length > 0 ? original.replace(/\n$/, "").split("\n") : [];
+  const lines = splitEnvLogicalLines(original);
   const seen = new Set();
   const patched = lines.map((line) => {
-    const match = /^([A-Z0-9_]+)=(.*)$/.exec(line);
+    const match = /^([A-Z0-9_]+)=([\s\S]*)$/.exec(line);
     if (!match || !(match[1] in values)) return line;
     seen.add(match[1]);
     try {

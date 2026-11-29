@@ -48,6 +48,15 @@ test("env serialization round-trips hashes, whitespace, quotes, and multiline va
   assert.equal(serializeEnvAssignment("A", "plain"), "plain");
 });
 
+test("multiline env assignments survive repeated patching without duplicated continuation lines", () => {
+  const values = { CODEX_SUBSCRIPTION_AUTH_JSON: "{\n  \"token\": \"abc\"\n}" };
+  const once = patchEnvText("", values);
+  assert.equal(patchEnvText(once, values), once);
+  const changed = patchEnvText(once, { CODEX_SUBSCRIPTION_AUTH_JSON: "{\n  \"token\": \"def\"\n}" });
+  assert.deepEqual(parseDeploymentEnvText(changed), { CODEX_SUBSCRIPTION_AUTH_JSON: "{\n  \"token\": \"def\"\n}" });
+  assert.equal((changed.match(/token/g) ?? []).length, 1);
+});
+
 test("env serialization fails loudly when no node:util.parseEnv representation round-trips", () => {
   assert.throws(() => serializeEnvAssignment("A", "both\\\"quotes'\nnewline"), /cannot be represented losslessly/);
 });
