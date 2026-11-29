@@ -22,6 +22,7 @@
   "keep_vars": true,
   "vars": {
     "MCP_TRUSTED_HOSTS": "",
+    "EMPLOYEE_EMAIL_DOMAIN": "",
     "AGENT_HARNESS": "opencode",
     "CONNECTOR_PROVIDER": "openconnector",
     "SHIBA_PERSONAL_LOCAL_EXECUTION": "0",
@@ -105,6 +106,10 @@
       {
         "name": "Mailbox",
         "class_name": "Mailbox"
+      },
+      {
+        "name": "EmailDirectory",
+        "class_name": "EmailDirectory"
       },
       {
         "name": "Memory",
@@ -330,6 +335,7 @@
     "DiscordGateway": { "type": "durable-object", "storage": "sqlite" },
     "LocalDispatch": { "type": "durable-object", "storage": "sqlite" },
     "Mailbox": { "type": "durable-object", "storage": "sqlite" },
+    "EmailDirectory": { "type": "durable-object", "storage": "sqlite" },
     "Memory": { "type": "durable-object", "storage": "sqlite" },
     "ModelConfig": { "type": "durable-object", "storage": "sqlite" },
     "OpenCodeAgent": { "type": "durable-object", "storage": "sqlite" },

@@ -45,6 +45,7 @@ interface ClientRecord {
   name: string;
   redirectUris: string[];
   created: number;
+  scope?: string;
 }
 
 interface CodeRecord {
@@ -109,6 +110,59 @@ const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const ACCESS_TOKEN_RE = /^sho_[0-9a-f]{16}_[0-9a-f]{48}$/;
 const REFRESH_TOKEN_RE = /^shr_[0-9a-f]{16}_[0-9a-f]{48}$/;
 const S256_RE = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * Product-level OAuth scope tiers. They are aliases expanded server-side
+ * into the existing granular scopes, so enforcement never depends on a
+ * display label. `read-write` writes only Shiba-owned state (drafts and
+ * memory); connectors, external MCP tools, email sends/deletes, and sandbox
+ * execution remain in `everything`. Administration and public API-key scopes
+ * are never part of a tier.
+ */
+export const OAUTH_SCOPE_TIERS = ["read", "read-write", "everything"] as const;
+export type OAuthScopeTier = (typeof OAUTH_SCOPE_TIERS)[number];
+const READ_TIER_SCOPES: readonly Scope[] = [
+  "gmail:read",
+  "email:read",
+  "memory:read",
+  "knowledge:read",
+  "runs:read",
+  "integrations:read",
+];
+const WRITE_TIER_ADDITIONS: readonly Scope[] = ["email:draft", "memory:write"];
+const EVERYTHING_TIER_SCOPES: readonly Scope[] = [
+  ...READ_TIER_SCOPES,
+  ...WRITE_TIER_ADDITIONS,
+  "email:send",
+  "email:delete",
+  "sandbox:exec",
+  "mcp:external",
+  "integrations:execute",
+];
+const TIER_SCOPES: Record<OAuthScopeTier, readonly Scope[]> = {
+  read: READ_TIER_SCOPES,
+  "read-write": [...READ_TIER_SCOPES, ...WRITE_TIER_ADDITIONS],
+  everything: EVERYTHING_TIER_SCOPES,
+};
+
+function expandScopes(input: readonly string[]): Scope[] | null {
+  const tiers = input.filter((scope): scope is OAuthScopeTier =>
+    (OAUTH_SCOPE_TIERS as readonly string[]).includes(scope));
+  if (tiers.length > 1 || (tiers.length === 1 && input.length > 1)) return null;
+  const expanded = tiers.length === 1 ? [...TIER_SCOPES[tiers[0]!]] : [...input];
+  const unique = [...new Set(expanded)];
+  if (!unique.every((scope) => (SCOPES as readonly string[]).includes(scope))) return null;
+  return unique as Scope[];
+}
+
+function grantAccessForScopes(scopes: readonly Scope[]): "read" | "write" | "full" {
+  if (scopes.some((scope) => ![
+    "gmail:read", "email:read", "memory:read", "knowledge:read", "runs:read", "integrations:read",
+    "email:draft", "memory:write",
+  ].includes(scope))) return "full";
+  if (scopes.some((scope) => scope === "email:draft" || scope === "memory:write")) return "write";
+  return "read";
+}
 
 export interface OAuthEnv extends AgentTokensEnv, AuditEnv {
   OAUTH_RATE_LIMIT?: RateLimit;
@@ -220,14 +274,14 @@ function handleDiscovery(request: Request, pathname: string): Response | null {
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
-      scopes_supported: [...SCOPES],
+      scopes_supported: [...OAUTH_SCOPE_TIERS, ...SCOPES],
     });
   }
   if (pathname === "/.well-known/oauth-protected-resource") {
     return Response.json({
       resource: `${origin}/mcp`,
       authorization_servers: [origin],
-      scopes_supported: [...SCOPES],
+      scopes_supported: [...OAUTH_SCOPE_TIERS, ...SCOPES],
       bearer_methods_supported: ["header"],
     });
   }
@@ -279,10 +333,8 @@ async function handleRegister(request: Request, env: OAuthEnv): Promise<Response
     cleaned.push(valid);
   }
   const requestedScopes = typeof body.scope === "string" ? body.scope.split(/\s+/).filter(Boolean) : [];
-  for (const scope of requestedScopes) {
-    if (!(SCOPES as readonly string[]).includes(scope)) {
-      return jsonError(400, "invalid_client_metadata", `unknown scope "${scope}".`);
-    }
+  if (expandScopes(requestedScopes) === null) {
+    return jsonError(400, "invalid_client_metadata", "scope must name one access tier or valid granular scopes.");
   }
   const record: ClientRecord = {
     name: typeof body.client_name === "string" ? body.client_name.slice(0, 128) : "mcp-client",
@@ -311,12 +363,9 @@ async function handleRegister(request: Request, env: OAuthEnv): Promise<Response
 // Authorization — owner consent mints a single-use code.
 
 function parseScopes(raw: string | null): Scope[] | null {
-  const scopes = (raw ?? "").split(/\s+/).filter(Boolean);
-  if (scopes.length === 0) return null;
-  for (const scope of scopes) {
-    if (!(SCOPES as readonly string[]).includes(scope)) return null;
-  }
-  return scopes as Scope[];
+  const requested = (raw ?? "").split(/\s+/).filter(Boolean);
+  if (requested.length === 0) return null;
+  return expandScopes(requested);
 }
 
 function consentPage(clientName: string, scopes: Scope[], action: string, consent: string): string {
@@ -355,6 +404,12 @@ async function handleAuthorize(request: Request, env: OAuthEnv, ownerId: string 
   }
   const scopes = parseScopes(params.get("scope"));
   if (scopes === null) return jsonError(400, "invalid_scope", "scope must be a non-empty subset of the registered scopes.");
+  const registered = typeof client.scope === "string" && client.scope.trim()
+    ? expandScopes(client.scope.split(/\s+/).filter(Boolean))
+    : null;
+  if (registered && scopes.some((scope) => !registered.includes(scope))) {
+    return jsonError(400, "invalid_scope", "scope must be a non-empty subset of the registered scopes.");
+  }
   if (params.get("response_type") !== "code") return jsonError(400, "unsupported_response_type", "only code is supported.");
   const challenge = params.get("code_challenge") ?? "";
   if (params.get("code_challenge_method") !== "S256" || !S256_RE.test(challenge)) {
@@ -461,7 +516,7 @@ async function issueTokenPair(
   const clientName = client?.name ?? "mcp-client";
   const grant = grantSeed
     ? { id: grantSeed.grantId, refreshVersion: grantSeed.refreshVersion }
-    : await upsertOAuthMcpGrant(env, { userId: owner, clientId, clientName, access: "full" });
+    : await upsertOAuthMcpGrant(env, { userId: owner, clientId, clientName, access: grantAccessForScopes(scopes) });
   const access = `sho_${randomHex(8)}_${randomHex(24)}`;
   const refresh = `shr_${randomHex(8)}_${randomHex(24)}`;
   const now = Date.now();

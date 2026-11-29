@@ -40,6 +40,7 @@ import {
   type EmailAttachmentInput,
 } from "./mailbox-store.js";
 import { redactSecrets } from "./security.js";
+import { resolveEmployeeEmailRecipient } from "./employee-email.js";
 import { log } from "./obs/log.js";
 
 const ROUTE_BASE = "https://internal/internal/mailbox";
@@ -342,6 +343,27 @@ export async function handleInboundEmail(
   stats.received += 1;
   const to = envelopeAddress(message.to ?? "");
 
+  let employeeRecipient: Awaited<ReturnType<typeof resolveEmployeeEmailRecipient>>["recipient"] | null = null;
+  try {
+    const employeeResolution = await resolveEmployeeEmailRecipient(env, to);
+    if (employeeResolution.inEmployeeDomain && employeeResolution.recipient === null) {
+      stats.unregisteredDrops += 1;
+      logWarn("inbound_email_dropped_unregistered", { to, reason: "employee_address_unavailable" });
+      // Unknown, disabled, archived, mismatched, and never-provisioned employee
+      // addresses deliberately share the registered-mailbox negative response.
+      message.setReject("Unknown address");
+      return;
+    }
+    employeeRecipient = employeeResolution.inEmployeeDomain ? employeeResolution.recipient : null;
+  } catch (error) {
+    logWarn("inbound_email_directory_lookup_failed", {
+      to,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    stats.directoryErrors += 1;
+    throw error;
+  }
+
   let registered: boolean | "error";
   try {
     registered = await isRegistered(env, to);
@@ -435,7 +457,9 @@ export async function handleInboundEmail(
     );
     if (outcome === "stored") {
       stats.stored += 1;
-      const fromHeaders = env.EMAIL_TASK_SENDERS?.trim() && env.EMAIL_TASK_EMPLOYEES?.trim()
+      const staticIntakeConfigured = Boolean(env.EMAIL_TASK_SENDERS?.trim() && env.EMAIL_TASK_EMPLOYEES?.trim());
+      const employeeIntakeConfigured = Boolean(employeeRecipient);
+      const fromHeaders = staticIntakeConfigured || employeeIntakeConfigured
         ? parsed.headers.filter((header) => header.key === "from")
         : [];
       const authors = fromHeaders.length === 1 ? addressParser(fromHeaders[0]?.value ?? "") : [];
@@ -456,7 +480,19 @@ export async function handleInboundEmail(
       if (envelope !== null) {
         const intake = import("./email-tasks.js")
           .then(({ handleEmailTaskRequest }) =>
-            handleEmailTaskRequest(env, { rawBody: JSON.stringify(envelope), headers: message.headers ?? new Headers() }))
+            handleEmailTaskRequest(
+              env,
+              { rawBody: JSON.stringify(envelope), headers: message.headers ?? new Headers() },
+              employeeRecipient
+                ? {
+                    employeeId: employeeRecipient.agent.id,
+                    allowedSenders: employeeRecipient.routing.allowedSenders ?? [],
+                    ...(employeeRecipient.agent.config.defaultRepoUrl
+                      ? { repoMap: JSON.stringify({ [to]: employeeRecipient.agent.config.defaultRepoUrl }) }
+                      : {}),
+                  }
+                : {},
+            ))
           .then((result) => {
             if (result.status !== "queued") logWarn("inbound_email_task_not_queued", { to, status: result.status, reason: result.reason });
           })

@@ -24,6 +24,12 @@ Creating an employee from a pack does not connect an account, install app tools,
 
 Treat imported instructions as something to inspect, especially their requested tools, data, and external actions. Import only into the personal or team workspace where you intend the profile to live.
 
+## Static agent-package manifests
+
+Shiba can translate static OpenClaw, Hermes, Grok Bot, ChatGPT-style `plugin.json`, and agent-plugin manifests into the same reviewed employee-bundle preview pipeline. The translator reads only supplied declarative JSON and static skill markdown. It never executes package code, hooks, commands, scripts, stdio MCP servers, installers, or network fetches, and it does not ingest secret values.
+
+Remote Streamable HTTP MCP entries become descriptive requirements only. After import they still require the normal external-MCP sequence: trusted host, owner connection, discovery, review, enablement, credential configuration, and per-employee grants. Manifest names, descriptions, instructions, and publisher metadata remain untrusted content to inspect. The imported profile is archived pending review, skills stay drafts, requirements stay unconfigured, and routines remain descriptions only.
+
 ## Employee templates and skill templates
 
 An employee template defines a role. A [skill template](/docs/skills/) supplies a reusable method or checklist. Installing a run-attached skill template creates a draft that needs separate review and activation.

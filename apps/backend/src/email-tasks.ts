@@ -26,6 +26,7 @@ import {
   cleanSubject,
   emailTransport,
   stripQuotedReply,
+  verifyEmailEnvelope,
   type EmailEnvelope,
 } from "./channels/email/index.js";
 import type { Env } from "./env.js";
@@ -59,6 +60,10 @@ interface EmailTaskDeps {
   /** Outbound reply adapter; defaults to the email channel's SEND_EMAIL adapter. */
   adapter?: ChannelAdapter | null;
   postSlack?: typeof postSlackMessage;
+  /** Per-employee dynamic routing overrides; absent preserves the static env-map lane. */
+  employeeId?: string;
+  allowedSenders?: readonly string[];
+  repoMap?: string;
 }
 
 export async function handleEmailTaskRequest(
@@ -66,22 +71,21 @@ export async function handleEmailTaskRequest(
   input: { rawBody: string; headers: Headers },
   deps: EmailTaskDeps = {},
 ): Promise<EmailTaskOutcome> {
-  const verified = await emailTransport.verify(input.rawBody, input.headers, env);
+  const verified = deps.employeeId
+    ? await verifyEmailEnvelope(input.rawBody, input.headers)
+    : await emailTransport.verify(input.rawBody, input.headers, env);
   if (!verified.ok) return { status: "ignored", reason: verified.error };
   const message = emailTransport.parse(input.rawBody);
   if (message?.kind !== "message") return { status: "ignored", reason: "Not an email message." };
   if (message.isBot)
     return { status: "ignored", reason: "Automated mail is never a task request." };
-  if (
-    !env.EMAIL_TASK_SENDERS?.split(",").some(
-      (entry) => entry.trim().toLowerCase() === message.authorId,
-    )
-  ) {
-    return { status: "ignored", reason: "Sender is not on EMAIL_TASK_SENDERS." };
+  const allowedSenders = deps.allowedSenders ?? env.EMAIL_TASK_SENDERS?.split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+  if (!allowedSenders?.some((entry) => entry === message.authorId)) {
+    return { status: "ignored", reason: "Sender is not on the mailbox sender allowlist." };
   }
   const mailbox = message.workspaceId ?? "";
   const employees = parseChannelRepoMap(env.EMAIL_TASK_EMPLOYEES);
-  const employee = Object.hasOwn(employees, mailbox) ? employees[mailbox]?.trim() : undefined;
+  const employee = deps.employeeId ?? (Object.hasOwn(employees, mailbox) ? employees[mailbox]?.trim() : undefined);
   if (!employee) return { status: "ignored", reason: "Mailbox is not configured for task intake." };
   const envelopeSubject = (message.raw as EmailEnvelope).subject;
   const subject = /^re:/i.test(envelopeSubject)
@@ -124,8 +128,8 @@ export async function handleEmailTaskRequest(
   const parsed = parseChatTaskRequest({
     text: message.text,
     conversationId: mailbox,
-    repoMap: env.EMAIL_TASK_REPOS,
-    mapName: "EMAIL_TASK_REPOS",
+    repoMap: deps.repoMap ?? env.EMAIL_TASK_REPOS,
+    mapName: deps.repoMap ? "employee defaultRepoUrl" : "EMAIL_TASK_REPOS",
     usage: EMAIL_TASK_USAGE,
   });
   if ("error" in parsed) {

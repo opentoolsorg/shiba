@@ -477,3 +477,83 @@ describe("worker wiring", () => {
     expect(response.status).toBe(200);
   });
 });
+
+
+async function grantWithScope(env: Env, scope: string) {
+  const { body } = await register(env);
+  const clientId = body.client_id as string;
+  const verifier = "v".repeat(64);
+  const params = new URLSearchParams({
+    response_type: "code", client_id: clientId, redirect_uri: REDIRECT,
+    code_challenge: await shaB64(verifier), code_challenge_method: "S256",
+    scope, state: "tier-state",
+  });
+  const { consent } = await consentToken(env, params);
+  const auth = await handleOAuth(
+    new Request(`${ORIGIN}/oauth/authorize?${params}`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ confirm: "yes", ...(consent !== undefined ? { consent } : {}) }).toString(),
+    }),
+    env, OWNER,
+  );
+  if (auth!.status !== 302) return { clientId, auth, token: null as Record<string, unknown> | null };
+  const code = new URL(auth!.headers.get("location")!).searchParams.get("code")!;
+  const tokenResponse = await exchange(env, clientId, code, verifier);
+  return { clientId, auth, token: (await tokenResponse!.json()) as Record<string, unknown> };
+}
+
+describe("product scope tiers", () => {
+  it("advertises tier aliases alongside granular scopes", async () => {
+    const { env } = makeEnv();
+    const response = await handleOAuth(new Request(`${ORIGIN}/.well-known/oauth-authorization-server`), env, null);
+    const metadata = (await response!.json()) as { scopes_supported: string[] };
+    expect(metadata.scopes_supported).toEqual(expect.arrayContaining(["read", "read-write", "everything", "runs:read"]));
+  });
+
+  it("expands read to read-only granular scopes and labels the grant read", async () => {
+    const { env, sqlite } = makeEnv();
+    const { token } = await grantWithScope(env, "read");
+    expect(typeof token?.access_token).toBe("string");
+    expect(String(token?.scope).split(" ").sort()).toEqual([
+      "email:read", "gmail:read", "integrations:read", "knowledge:read", "memory:read", "runs:read",
+    ].sort());
+    expect(String(token?.scope)).not.toContain("email:draft");
+    expect(sqlite.prepare("SELECT access FROM mcp_grants").get()).toEqual({ access: "read" });
+  });
+
+  it("expands read-write only to Shiba-owned writes", async () => {
+    const { env, sqlite } = makeEnv();
+    const { token } = await grantWithScope(env, "read-write");
+    const scopes = String(token?.scope).split(" ");
+    expect(scopes).toEqual(expect.arrayContaining(["email:draft", "memory:write", "email:read"]));
+    expect(scopes).not.toContain("email:send");
+    expect(scopes).not.toContain("sandbox:exec");
+    expect(scopes).not.toContain("mcp:external");
+    expect(sqlite.prepare("SELECT access FROM mcp_grants").get()).toEqual({ access: "write" });
+  });
+
+  it("expands everything without administration or public API-key scopes", async () => {
+    const { env, sqlite } = makeEnv();
+    const { token } = await grantWithScope(env, "everything");
+    const scopes = String(token?.scope).split(" ");
+    expect(scopes).toEqual(expect.arrayContaining(["email:send", "email:delete", "sandbox:exec", "mcp:external", "integrations:execute"]));
+    expect(scopes).not.toContain("admin:tokens");
+    expect(scopes).not.toContain("api:read");
+    expect(scopes).not.toContain("api:write");
+    expect(sqlite.prepare("SELECT access FROM mcp_grants").get()).toEqual({ access: "full" });
+  });
+
+  it("refuses mixed or multiple tier aliases instead of guessing intent", async () => {
+    const { env } = makeEnv();
+    const { body } = await register(env);
+    for (const scope of ["read email:read", "read everything"]) {
+      const response = await handleOAuth(new Request(`${ORIGIN}/oauth/authorize?${new URLSearchParams({
+        response_type: "code", client_id: body.client_id as string, redirect_uri: REDIRECT,
+        code_challenge: await shaB64("x".repeat(64)), code_challenge_method: "S256", scope,
+      })}`), env, OWNER);
+      expect(response!.status).toBe(400);
+      expect(((await response!.json()) as { error: string }).error).toBe("invalid_scope");
+    }
+  });
+});
