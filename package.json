@@ -80,7 +80,8 @@
     "typescript-eslint": "^8.73.0",
     "varlock": "1.20.0",
     "vite": "catalog:",
-    "wrangler": "catalog:"
+    "wrangler": "catalog:",
+    "yaml": "^2.9.1"
   },
   "bin": {
     "shiba": "./scripts/shiba.mjs"

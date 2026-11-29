@@ -6,6 +6,7 @@
  * and never posts a Slack message.
  */
 import { createHmac, randomBytes } from "node:crypto";
+import { parse as parseYaml } from "yaml";
 import { existsSync, readFileSync } from "node:fs";
 
 export const CORE_BOT_SCOPES = [
@@ -113,33 +114,36 @@ function endpointOrigin(urlText) {
   }
 }
 
-export function parseManifestScopes(text) {
-  const lines = text.split("\n");
-  const start = lines.findIndex((line) => /^ {4}bot:\s*$/.test(line));
-  if (start < 0) return [];
-  const scopes = [];
-  for (const line of lines.slice(start + 1)) {
-    if (line.trim().startsWith("#")) continue;
-    if (/^ {6}-\s+/.test(line)) {
-      scopes.push(yamlScalar(line.replace(/^ {6}-\s+/, "")));
-      continue;
-    }
-    if (line.trim() && !/^ {7,}\S/.test(line)) break;
+function manifestDocument(text) {
+  try {
+    const parsed = parseYaml(text);
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
   }
-  return scopes.filter(Boolean);
+}
+
+export function parseManifestScopes(text) {
+  const botScopes = manifestDocument(text)?.oauth_config?.scopes?.bot;
+  return Array.isArray(botScopes) ? botScopes.filter((scope) => typeof scope === "string") : [];
 }
 
 export function validateManifest(text, { expectedBaseUrl = null, templateAllowed = true } = {}) {
   const findings = [];
-  const blocks = {
-    command: extractBlock(text, /^ {2}slash_commands:/m, /^oauth_config:/m),
-    events: extractBlock(text, /^ {2}event_subscriptions:/m, /^ {2}interactivity:/m),
-    interact: extractBlock(text, /^ {2}interactivity:/m, /^ {2}org_deploy_enabled:/m),
-  };
+  const manifest = manifestDocument(text);
+  if (!manifest) {
+    findings.push(finding("error", "manifest.parse", "Manifest is not valid YAML with an object root."));
+    return { findings, urls: {}, scopes: [] };
+  }
+
+  const commands = Array.isArray(manifest.features?.slash_commands) ? manifest.features.slash_commands : [];
+  const shibaCommand = commands.find((command) => command?.command === "/shiba");
+  const events = manifest.settings?.event_subscriptions ?? {};
+  const interact = manifest.settings?.interactivity ?? {};
   const urls = {
-    command: extractYamlUrl(blocks.command),
-    events: extractYamlUrl(blocks.events),
-    interact: extractYamlUrl(blocks.interact),
+    command: typeof shibaCommand?.url === "string" ? shibaCommand.url : null,
+    events: typeof events.request_url === "string" ? events.request_url : null,
+    interact: typeof interact.request_url === "string" ? interact.request_url : null,
   };
 
   for (const [name, expectedPath] of Object.entries(ENDPOINTS)) {
@@ -171,18 +175,18 @@ export function validateManifest(text, { expectedBaseUrl = null, templateAllowed
     }
   }
 
-  const commandName = yamlScalar(/^\s*-\s*command:\s*(.+?)\s*$/m.exec(blocks.command)?.[1]);
-  if (commandName !== "/shiba") {
-    findings.push(finding("error", "manifest.command.name", "Slash command registration must be exactly /shiba."));
+  if (!shibaCommand) {
+    findings.push(finding("error", "manifest.command.name", "Slash command registration must include exactly /shiba."));
   } else {
     findings.push(finding("ok", "manifest.command.name", "Slash command registration is /shiba."));
   }
-  if (!blocks.events.split("\n").some((line) => /^\s*-\s*/.test(line) && yamlScalar(line.replace(/^\s*-\s*/, "")) === "app_mention")) {
+  const botEvents = Array.isArray(events.bot_events) ? events.bot_events : [];
+  if (!botEvents.includes("app_mention")) {
     findings.push(finding("error", "manifest.events.app_mention", "Event subscriptions must include app_mention."));
   } else {
     findings.push(finding("ok", "manifest.events.app_mention", "Event subscriptions include app_mention."));
   }
-  if (yamlScalar(/^\s*is_enabled:\s*(.+?)\s*$/m.exec(blocks.interact)?.[1]) !== "true") {
+  if (interact.is_enabled !== true) {
     findings.push(finding("error", "manifest.interactivity.enabled", "Interactivity must be enabled for approval buttons."));
   } else {
     findings.push(finding("ok", "manifest.interactivity.enabled", "Interactivity is enabled."));
