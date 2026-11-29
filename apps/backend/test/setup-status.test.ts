@@ -30,6 +30,49 @@ describe("readSetupStatus mailbox signals", () => {
     expect(status.mailbox).toEqual({ addressOverride: false, sendEnabled: false });
   });
 
+  it("reports Teams configuration presence without exposing app, tenant, workspace, approver, or secret values", async () => {
+    const status = await readSetupStatus(setupStatusEnv({
+      TEAMS_APP_ID: "11111111-2222-4333-8444-555555555555",
+      TEAMS_APP_PASSWORD: "private-client-secret",
+      TEAMS_APP_TENANT_ID: "66666666-7777-4888-8999-000000000000",
+      TEAMS_WORKSPACE_ID: "ws_aaaaaaaaaaaaaaaaaaaaaaaa",
+      TEAMS_APPROVERS: "user-one,user-two",
+      TEAMS_CHANNEL_REPOS: '{"19:private@thread.tacv2":"https://github.com/acme/private"}',
+    }), false);
+
+    expect(status.teams).toEqual({
+      appId: true,
+      appPassword: true,
+      tenantId: true,
+      workspaceId: true,
+      approvers: 2,
+      channelRepos: true,
+    });
+    const serialized = JSON.stringify(status);
+    for (const secret of ["11111111-2222-4333-8444-555555555555", "private-client-secret", "66666666-7777-4888-8999-000000000000", "ws_aaaaaaaaaaaaaaaaaaaaaaaa", "user-one", "19:private@thread.tacv2"]) {
+      expect(serialized).not.toContain(secret);
+    }
+  });
+
+  it("does not report malformed Teams identifiers as configured", async () => {
+    const status = await readSetupStatus(setupStatusEnv({
+      TEAMS_APP_ID: "private-app-id",
+      TEAMS_APP_PASSWORD: "private-client-secret",
+      TEAMS_APP_TENANT_ID: "private-tenant-id",
+      TEAMS_WORKSPACE_ID: "workspace-name",
+      TEAMS_APPROVERS: "user-one",
+    }), false);
+
+    expect(status.teams).toEqual({
+      appId: false,
+      appPassword: true,
+      tenantId: false,
+      workspaceId: false,
+      approvers: 1,
+      channelRepos: false,
+    });
+  });
+
   it("reports transactional email booleans for auth mail", async () => {
     const status = await readSetupStatus(
       setupStatusEnv({
