@@ -154,10 +154,12 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
       .bind(message.sourceKind, message.sourceId, message.version)
       .all<{ id: string }>();
     const staleIds = stale.results.map((row) => row.id);
+    // FTS rowids mirror knowledge_chunks rowids, so deletion uses the FTS
+    // rowid index rather than scanning the unindexed chunk_id text column.
     const writes = [
       env.AGENT_AUDIT.prepare(
-        `DELETE FROM knowledge_fts WHERE chunk_id IN (
-           SELECT id FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=?
+        `DELETE FROM knowledge_fts WHERE rowid IN (
+           SELECT rowid FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=?
          ) AND ${currentSourceGuard}`,
       ).bind(message.sourceKind, message.sourceId, message.version, message.sourceId, message.version),
       env.AGENT_AUDIT.prepare(
@@ -197,9 +199,10 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
       );
       writes.push(
         env.AGENT_AUDIT.prepare(
-          `INSERT INTO knowledge_fts (chunk_id, workspace_id, scope, source_kind, source_id, text)
-           SELECT ? || je.key, ?,?,?,?, je.value
+          `INSERT INTO knowledge_fts (rowid, chunk_id, workspace_id, scope, source_kind, source_id, text)
+           SELECT chunks.rowid, ? || je.key, ?,?,?,?, je.value
            FROM json_each(?) AS je
+           JOIN knowledge_chunks AS chunks ON chunks.id = ? || je.key
            WHERE ${currentSourceGuard}`,
         ).bind(
           chunkIdPrefix,
@@ -208,6 +211,7 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
           message.sourceKind,
           message.sourceId,
           chunkValues,
+          chunkIdPrefix,
           message.sourceId,
           message.version,
         ),
@@ -243,18 +247,22 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
          WHERE id=? AND version=? AND archived_at IS NULL`,
       ).bind(now, message.sourceId, message.version),
     );
+    // Delete stale vectors before committing chunk replacement. If this
+    // best-effort external delete fails, the old rows are still present, so a
+    // retry can rediscover and remove the same vector IDs instead of leaving
+    // unrecoverable stale matches behind.
+    if (env.MEMORY_VECTORS) {
+      for (let offset = 0; offset < staleIds.length; offset += 100) {
+        await env.MEMORY_VECTORS.deleteByIds(staleIds.slice(offset, offset + 100));
+      }
+    }
     const committed = await env.AGENT_AUDIT.batch(writes);
     const commitGuard = committed.at(-1);
     if ((commitGuard?.meta.changes ?? 0) !== 1) {
       await finishObsoleteJob();
       return;
     }
-    if (env.MEMORY_VECTORS) {
-      for (let offset = 0; offset < staleIds.length; offset += 100) {
-        await env.MEMORY_VECTORS.deleteByIds(staleIds.slice(offset, offset + 100));
-      }
-      if (vectors.length) await env.MEMORY_VECTORS.upsert(vectors);
-    }
+    if (env.MEMORY_VECTORS && vectors.length) await env.MEMORY_VECTORS.upsert(vectors);
     const terminal = await env.AGENT_AUDIT.batch([
       env.AGENT_AUDIT.prepare(
         `UPDATE ingestion_jobs SET state='done', error=NULL, updated_at=?
