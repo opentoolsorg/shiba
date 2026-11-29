@@ -3,7 +3,7 @@ import { redactSecrets } from "../security.js";
 import { browserCommand } from "./browser-sessions.js";
 import { selectorRequiresSubmitApproval } from "./browser-url.js";
 import type { BrowserProfileRef } from "./browser-profiles.js";
-import type { BrowserSnapshot, BrowserStep } from "./browser-page.js";
+import { browserStepsSchema, type BrowserSnapshot } from "./browser-page.js";
 
 type BrowserEnv = Pick<Env, "BrowserSession">;
 
@@ -33,8 +33,10 @@ export async function browserType(env: BrowserEnv, key: string, selector: string
   return browserCommand<{ typed: boolean; selector: string; ref?: string; snapshot: BrowserSnapshot }>(env, key, { kind: "type", ...(selector ? { selector } : {}), ...(options?.ref ? { ref: options.ref } : {}), ...(options?.approved ? { approved: true } : {}), text });
 }
 
-export function browserRunSteps(env: BrowserEnv, key: string, steps: BrowserStep[]) {
-  return browserCommand<{ results: Array<Record<string, unknown>>; snapshot: BrowserSnapshot }>(env, key, { kind: "steps", steps, approved: true });
+export function browserRunSteps(env: BrowserEnv, key: string, steps: unknown) {
+  const parsed = browserStepsSchema.safeParse(steps);
+  if (!parsed.success) throw new Error("Provide 1-12 bounded snapshot-reference browser steps.");
+  return browserCommand<{ results: Array<Record<string, unknown>>; snapshot: BrowserSnapshot }>(env, key, { kind: "steps", steps: parsed.data, approved: true });
 }
 
 export function browserScreenshot(env: BrowserEnv, key: string, runId: string) {

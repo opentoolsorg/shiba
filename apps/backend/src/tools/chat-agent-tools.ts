@@ -13,8 +13,16 @@ import { knowledgeSearchToolArgsSchema } from "@shiba/shared";
 import { knowledgeSearchConfigured } from "../knowledge/knowledge-tool.js";
 import { hybridKnowledgeSearch } from "../knowledge/knowledge-search.js";
 import { browserCommand, chatBrowserKey } from "./browser-sessions.js";
-import { browserStepsSchema } from "./browser-page.js";
 import { loginIdSchema } from "./browser-logins.js";
+
+const browserStepInputSchema = z.strictObject({
+  kind: z.enum(["click", "type", "key", "wait"]),
+  ref: z.string().max(20).optional(),
+  text: z.string().max(2000).optional(),
+  key: z.enum(["Enter", "Tab", "Escape", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"]).optional(),
+  ms: z.number().int().min(100).max(5000).optional(),
+});
+const browserStepsInputSchema = z.strictObject({ steps: z.array(browserStepInputSchema).min(1).max(12) });
 
 export interface ChatAgentToolsContext {
   runId: string;
@@ -102,7 +110,7 @@ export function createChatAgentMediaTools(env: Env, ctx: ChatAgentToolsContext):
       }),
       browser_run_steps: tool({
         description: "Run a bounded batch of snapshot-reference browser actions. Disabled after saved sign-in; never use it for credentials.",
-        inputSchema: z.strictObject({ steps: browserStepsSchema }),
+        inputSchema: browserStepsInputSchema,
         needsApproval: async () => true,
         execute: async ({ steps }) => browserRunSteps(env, browserKey, steps),
       }),

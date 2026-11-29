@@ -5,13 +5,12 @@ import type { ToolRegistry } from "../mcp-gateway.js";
 import { registerAskUserTool } from "./ws08-ask-user.js";
 import { registerAskUiTool } from "./ask-ui.js";
 import { registerKnowledgeSearchTool } from "../knowledge/knowledge-tool.js";
-import { browserClick, browserOpen, browserRead, browserRunSteps, browserScreenshot, browserSnapshot, browserToolError, browserType } from "./browser.js";
+import { browserClick, browserOpen, browserRead, browserScreenshot, browserSnapshot, browserToolError, browserType } from "./browser.js";
 import { loginIdSchema } from "./browser-logins.js";
 import { videoCapability, videoInputSchema } from "./video-gen.js";
 import { generateImage } from "./image-gen.js";
 import { imageInputSchema } from "./image-models.js";
 import { WEB_SEARCH_DESCRIPTION, runWebSearch, webSearchConfigured, webSearchInputSchema, webSearchInputShape, webSearchQueries } from "./web-search.js";
-import { browserStepsSchema } from "./browser-page.js";
 import type { BrowserProfileRef } from "./browser-profiles.js";
 import { DEFAULT_WEB_SEARCH_BUDGET, incrementToolUsage } from "./tool-usage-store.js";
 
@@ -178,48 +177,6 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
       description: "Capture a redacted semantic page snapshot with fresh element references.",
       inputSchema: browserRunSchema,
       annotations: { readOnlyHint: true },
-    },
-  );
-
-  registry.registerTool(
-    "browser_run_steps",
-    "sandbox:exec",
-    async (args, ctx) => {
-      try {
-        const parsed = browserStepsSchema.safeParse(args.steps);
-        if (!parsed.success) return jsonResult({ ok: false, error: "Provide 1-12 bounded snapshot-reference browser steps." });
-        const runId = runIdFromArgs(args, ctx.principal.principal);
-        const result = await browserRunSteps(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)), parsed.data);
-        return jsonResult({ ok: true, ...result });
-      } catch (error) {
-        return jsonResult({ ok: false, ...browserToolError(error) });
-      }
-    },
-    {
-      description: "Run a bounded batch of snapshot-reference browser actions. Disabled after saved sign-in.",
-      inputSchema: { ...browserRunSchema, steps: browserStepsSchema },
-      annotations: { readOnlyHint: false },
-    },
-  );
-
-  registry.registerTool(
-    "browser_close",
-    "api:write",
-    async (args, ctx) => {
-      try {
-        const runId = runIdFromArgs(args, ctx.principal.principal);
-        const key = browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx));
-        const { browserCommand } = await import("./browser-sessions.js");
-        const closed = await browserCommand<{ closed: boolean }>(env, key, { kind: "close" });
-        return jsonResult({ ok: true, ...closed });
-      } catch (error) {
-        return jsonResult({ ok: false, ...browserToolError(error) });
-      }
-    },
-    {
-      description: "Close the active browser session. Employee profile state remains encrypted for later approved use.",
-      inputSchema: browserRunSchema,
-      annotations: { readOnlyHint: false },
     },
   );
 
