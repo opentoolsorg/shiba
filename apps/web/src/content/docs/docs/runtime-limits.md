@@ -52,7 +52,7 @@ Sources: `apps/backend/src/runtime.ts`, `apps/backend/src/transcript.ts`, and `a
 | Cloud artifact ZIP inputs | 64 files under `out/`; 1,048,576 bytes per file; 8,388,608 bytes total, plus bounded archive overhead. |
 | Artifact ZIP link | Expires after seven days. Anyone with the complete link can download it before expiry. |
 | Memory file upload | Nonempty UTF-8 TXT/Markdown, at most 40,000 bytes. |
-| Knowledge file text editing | Complete text, Markdown, HTML, or source files up to 256 KiB. CSV and binary files are not editable in the dashboard viewer. |
+| Knowledge file text editing | Complete text, Markdown, HTML, or source files up to 256 KiB whose stored bytes are valid UTF-8 text. CSV, binary files (including binaries renamed to text extensions), and non-UTF-8 encodings are not editable in the dashboard viewer. Saves require the version the draft was authored against; a concurrent edit conflicts instead of being overwritten. |
 | Pasted memory source | Up to 40,000 characters; title up to 200 characters. |
 | Memory project | Up to eight active sources; approval snapshot currently includes up to 360 characters per source. |
 

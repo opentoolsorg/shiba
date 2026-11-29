@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderPlus, LayoutGrid, List, SquareMousePointer, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
-import { isEditableKnowledgeTextFile, type KnowledgeFile, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
+import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
@@ -41,7 +41,7 @@ type FileViewerKind =
 type FileViewerState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "ready"; text: string; url: string }
+  | { status: "ready"; text: string; url: string; version: number; textSafe: boolean }
   | { status: "error"; error: string };
 
 function viewerKind(file: KnowledgeFile): FileViewerKind {
@@ -175,7 +175,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   );
   const [viewer, setViewer] = useState<FileViewerState>({ status: "idle" });
   const [sourceOpenFor, setSourceOpenFor] = useState<string | null>(null);
-  const [contentDrafts, setContentDrafts] = useState<Record<string, string>>({});
+  // Drafts carry the file version they were authored against. Saving always
+  // sends that base version, never the live list version, so a draft written
+  // before a concurrent edit can never silently overwrite the newer content.
+  const [contentDrafts, setContentDrafts] = useState<Record<string, { text: string; baseVersion: number }>>({});
   const [contentSaving, setContentSaving] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
   const workspaceHeaders = useMemo(() => teamWorkspaceHeaders(workspaceId ?? undefined), [workspaceId]);
@@ -200,6 +203,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   function closeFile() {
     setSelectedFileId(null);
+    viewerLoadedRef.current = null;
     setViewer({ status: "idle" });
     setSourceOpenFor(null);
     setContentError(null);
@@ -251,6 +255,8 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   }, [files, load]);
 
 
+  const viewerLoadedRef = useRef<{ id: string; version: number } | null>(null);
+
   useEffect(() => {
     if (!selectedFile) {
       setViewer({ status: "idle" });
@@ -258,8 +264,13 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     }
     const kind = viewerKind(selectedFile);
     const downloadUrl = `/api/files/${encodeURIComponent(selectedFile.id)}/download`;
+    const versionAtLoad = selectedFile.version;
+    // Skip the refetch when the viewer already shows exactly this version,
+    // e.g. right after our own save bumped it, so the editor does not flicker.
+    const loaded = viewerLoadedRef.current;
+    if (loaded && loaded.id === selectedFile.id && loaded.version === versionAtLoad) return;
     if (!["markdown", "text", "csv", "html"].includes(kind)) {
-      setViewer({ status: "ready", text: "", url: downloadUrl });
+      setViewer({ status: "ready", text: "", url: downloadUrl, version: versionAtLoad, textSafe: false });
       return;
     }
     let cancelled = false;
@@ -270,12 +281,19 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       headers: workspaceHeaders,
     })
       .then(async (response) => {
-        const body = await response.text();
-        if (!response.ok)
+        if (!response.ok) {
+          const body = await response.text();
           throw new Error(
             (JSON.parse(body || "{}") as { error?: string }).error ??
               `File preview unavailable (${response.status}).`,
           );
+        }
+        // Decode bytes explicitly: response.text() lossy-replaces non-UTF-8
+        // input (Latin-1, UTF-16, renamed binaries), and saving such a decode
+        // corrupts the file. Mark the bytes so editing is gated on real UTF-8.
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const textSafe = isUtf8TextBytes(bytes);
+        const body = new TextDecoder("utf-8").decode(bytes);
         let url = downloadUrl;
         if (kind === "html") {
           const previewUrl = `/api/files/${encodeURIComponent(selectedFile.id)}/preview`;
@@ -286,7 +304,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
           });
           if (previewResponse.ok) url = previewUrl;
         }
-        if (!cancelled) setViewer({ status: "ready", text: body, url });
+        if (!cancelled) {
+          viewerLoadedRef.current = { id: selectedFile.id, version: versionAtLoad };
+          setViewer({ status: "ready", text: body, url, version: versionAtLoad, textSafe });
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled)
@@ -298,7 +319,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     return () => {
       cancelled = true;
     };
-  }, [selectedFile?.id, selectedFile?.mime, selectedFile?.name, workspaceHeaders]);
+  }, [selectedFile?.id, selectedFile?.mime, selectedFile?.name, selectedFile?.version, workspaceHeaders]);
   async function createFolder() {
     if (!folderName.trim()) return;
     setBusy(true);
@@ -443,8 +464,14 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   async function saveFileContent(file: KnowledgeFile) {
     if (viewer.status !== "ready" || contentSaving) return;
-    const content = contentDrafts[file.id] ?? viewer.text;
+    const draft = contentDrafts[file.id];
+    const content = draft?.text ?? viewer.text;
     if (content === viewer.text) return;
+    // Optimistic concurrency: the base version is the one this content was
+    // authored against, even if the file list has since refreshed to a newer
+    // version. A concurrent edit therefore conflicts (409) instead of being
+    // silently overwritten.
+    const baseVersion = draft?.baseVersion ?? viewer.version;
     setContentSaving(true);
     setContentError(null);
     try {
@@ -452,12 +479,13 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
         method: "PATCH",
         credentials: "same-origin",
         headers: { ...workspaceHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ content, expectedVersion: file.version }),
+        body: JSON.stringify({ content, expectedVersion: baseVersion }),
       });
       const result = await response.json().catch(() => ({})) as { file?: KnowledgeFile; error?: string };
       if (!response.ok || !result.file) throw new Error(result.error ?? "File content could not be saved.");
       setFiles((current) => current.map((item) => item.id === file.id ? result.file! : item));
-      setViewer((current) => current.status === "ready" ? { ...current, text: content } : current);
+      viewerLoadedRef.current = { id: file.id, version: result.file!.version };
+      setViewer((current) => current.status === "ready" ? { ...current, text: content, version: result.file!.version } : current);
       setContentDrafts((current) => {
         const next = { ...current };
         delete next[file.id];
@@ -577,12 +605,12 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     const previewUrl = `/api/files/${encodeURIComponent(file.id)}/preview`;
     const ready = viewer.status === "ready" ? viewer : null;
     const renderedHtml = kind === "html" && ready?.url === previewUrl;
-    const editable = isEditableKnowledgeTextFile(file) && ["markdown", "text", "html"].includes(kind);
+    const editable = isEditableKnowledgeTextFile(file) && ["markdown", "text", "html"].includes(kind) && (ready ? ready.textSafe : true);
     const rendersFirst = kind === "markdown" || kind === "html";
     const editing = Boolean(editable && ready && (!rendersFirst || sourceOpenFor === file.id));
     const draft = contentDrafts[file.id];
-    const content = draft ?? ready?.text ?? "";
-    const dirty = draft !== undefined && draft !== ready?.text;
+    const content = draft?.text ?? ready?.text ?? "";
+    const dirty = draft !== undefined && draft.text !== ready?.text;
     return (
       <section
         aria-label={`${file.name} viewer`}
@@ -665,6 +693,9 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
           <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5">
             {file.ingestion.state}
           </span>
+          {ready && !ready.textSafe && isEditableKnowledgeTextFile(file) ? (
+            <span className="text-amber-700 dark:text-amber-300">Not UTF-8 text — editing disabled to protect the file.</span>
+          ) : null}
           {contentError && !editing ? <span role="alert" className="text-red-600">{contentError}</span> : null}
         </div>
         {viewer.status === "loading" ? (
@@ -694,7 +725,14 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                   value={content}
                   disabled={contentSaving}
                   onChange={(event) => {
-                    setContentDrafts((current) => ({ ...current, [file.id]: event.target.value }));
+                    const text = event.target.value;
+                    setContentDrafts((current) => ({
+                      ...current,
+                      [file.id]: {
+                        text,
+                        baseVersion: current[file.id]?.baseVersion ?? ready?.version ?? file.version,
+                      },
+                    }));
                     setContentError(null);
                   }}
                   placeholder="Start typing…"

@@ -1,5 +1,6 @@
 import {
   isEditableKnowledgeTextFile,
+  isUtf8TextBytes,
   KNOWLEDGE_TEXT_EDIT_MAX_BYTES,
   type IngestionState,
   type KnowledgeFile,
@@ -145,12 +146,22 @@ export async function updateTextFileContent(
   const stored = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM files WHERE id=?`)
     .bind(fileId).first<{ r2_key: string }>();
   if (!stored) throw new KnowledgeAccessError("File not found.", 404);
+  if (!env.FILES && !env.ARTIFACTS) throw new FilesStoreError("File storage unavailable.", 503);
+  const bucket = filesBucket(env);
+  // Metadata can lie: a binary renamed to a text extension passes the name/MIME
+  // check, and Latin-1/UTF-16 bytes decode lossy in the dashboard editor. Saving
+  // over either corrupts the file irreversibly, so verify the stored bytes are
+  // real UTF-8 text before accepting an overwrite.
+  const currentObject = await bucket.get(stored.r2_key);
+  if (!currentObject) throw new FilesStoreError("File bytes missing.", 404);
+  const currentBytes = new Uint8Array(await currentObject.arrayBuffer());
+  if (!isUtf8TextBytes(currentBytes)) {
+    throw new FilesStoreError("File contents are not valid UTF-8 text, so they cannot be edited safely. Download the file instead.", 422);
+  }
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const nextVersion = file.version + 1;
   const nextKey = `file-revisions/${file.workspaceId}/${file.id}/${nextVersion}-${randomHex(6)}`;
-  if (!env.FILES && !env.ARTIFACTS) throw new FilesStoreError("File storage unavailable.", 503);
-  const bucket = filesBucket(env);
   await bucket.put(nextKey, bytes, { httpMetadata: { contentType: file.mime } });
   const updated = await env.AGENT_AUDIT.prepare(
     `UPDATE files

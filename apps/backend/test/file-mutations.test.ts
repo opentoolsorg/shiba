@@ -22,6 +22,11 @@ function editableFixture() {
       objects.set(key, value);
       return { key };
     },
+    get: async (key: string) => {
+      const bytes = objects.get(key);
+      if (!bytes) return null;
+      return { arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+    },
     delete: async (key: string) => {
       objects.delete(key);
     },

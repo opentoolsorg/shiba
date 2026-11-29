@@ -22,6 +22,11 @@ function fixture() {
         objects.set(key, value);
         return { key };
       }),
+      get: vi.fn(async (key: string) => {
+        const bytes = objects.get(key);
+        if (!bytes) return null;
+        return { arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+      }),
       delete: vi.fn(async (key: string) => {
         objects.delete(key);
       }),
@@ -96,6 +101,52 @@ describe("file content editing", () => {
       expect(response?.status).toBe(409);
       expect(sent).toHaveLength(0);
       expect([...objects.keys()]).toEqual(["files/brief"]);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("refuses to edit a binary file renamed to a text extension", async () => {
+    const { env, sqlite, objects, sent } = fixture();
+    try {
+      const record = await seed(env);
+      // A PNG renamed to brief.md: NUL bytes and invalid UTF-8 sequences.
+      objects.set("files/brief", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]));
+      const response = await handleFiles(patch(record.id, { content: "# overwritten", expectedVersion: 1 }), env);
+      expect(response?.status).toBe(422);
+      const body = await response?.json() as { error?: string };
+      expect(body.error).toMatch(/not valid UTF-8 text/);
+      expect(sent).toHaveLength(0);
+      expect(objects.get("files/brief")?.[0]).toBe(0x89);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("refuses to edit Latin-1 text that the browser would decode lossy", async () => {
+    const { env, sqlite, objects, sent } = fixture();
+    try {
+      const record = await seed(env);
+      // "caf\xe9" in Latin-1: 0xe9 is not valid UTF-8, so an edit round-trip
+      // through the dashboard would replace it with U+FFFD and corrupt the file.
+      objects.set("files/brief", new Uint8Array([0x63, 0x61, 0x66, 0xe9, 0x0a]));
+      const response = await handleFiles(patch(record.id, { content: "caf\u00e9\n", expectedVersion: 1 }), env);
+      expect(response?.status).toBe(422);
+      expect(sent).toHaveLength(0);
+      expect(objects.get("files/brief")?.[3]).toBe(0xe9);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("edits files containing multi-byte UTF-8 characters", async () => {
+    const { env, sqlite, objects, sent } = fixture();
+    try {
+      const record = await seed(env);
+      objects.set("files/brief", new TextEncoder().encode("# caf\u00e9 \u2014 antes"));
+      const response = await handleFiles(patch(record.id, { content: "# caf\u00e9 \u2014 despu\u00e9s", expectedVersion: 1 }), env);
+      expect(response?.status).toBe(200);
+      expect(sent).toHaveLength(1);
     } finally {
       sqlite.close();
     }

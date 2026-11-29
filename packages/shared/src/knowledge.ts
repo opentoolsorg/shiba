@@ -66,6 +66,26 @@ export function isEditableKnowledgeTextFile(
   ].includes(extension);
 }
 
+/**
+ * Whether raw bytes are safe to edit as UTF-8 text: valid UTF-8 with no NUL
+ * bytes or binary control characters. Metadata (name, MIME) can lie when a
+ * binary file is renamed to a text extension, and lossy decoding of Latin-1
+ * or UTF-16 bytes corrupts content on save, so both the dashboard and the
+ * Worker must check the actual bytes before editing.
+ */
+export function isUtf8TextBytes(bytes: Uint8Array): boolean {
+  for (const byte of bytes) {
+    if (byte === 0) return false;
+    if (byte < 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d) return false;
+  }
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Queue payload bound as `INGEST_QUEUE`. */
 export const ingestQueueMessageSchema = z.object({
   jobId: z.string(),
