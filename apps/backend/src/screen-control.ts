@@ -13,17 +13,44 @@ const MAX_TYPE_CHARS = 4_000;
 const MAX_SCROLL_TICKS = 100;
 const MAX_KEYS = 16;
 const SCREENSHOT_PATH = "/tmp/shiba-screen.png";
+const ZOOM_ARGV = [
+  ["scrot", "-u", "-o", SCREENSHOT_PATH],
+  ["base64", "-w0", SCREENSHOT_PATH],
+];
+/** Pseudo-argv the in-sandbox driver expands into window/app operations. */
+const LAUNCH_APPS = new Set(["browser"]);
+const MAX_WINDOW_SPEC_CHARS = 200;
 
 /** xdotool mouse buttons. */
 const BUTTON_IDS = { left: 1, middle: 2, right: 3 } as const;
 type ButtonName = keyof typeof BUTTON_IDS;
 
 export type ScreenAction =
-  | { type: "click"; x: number; y: number; button?: ButtonName | 1 | 2 | 3 }
+  | {
+      type: "click";
+      x?: number;
+      y?: number;
+      elementToken?: string;
+      button?: ButtonName | 1 | 2 | 3;
+      clicks?: number;
+    }
+  | { type: "drag"; x1: number; y1: number; x2: number; y2: number; button?: ButtonName | 1 | 2 | 3 }
   | { type: "type"; text: string }
   | { type: "scroll"; dx: number; dy: number }
   | { type: "key"; keys: string }
-  | { type: "shot" };
+  | { type: "hotkey"; keys: string }
+  | { type: "shot" }
+  | { type: "zoom" }
+  | { type: "list_windows" }
+  | { type: "accessibility_tree" }
+  | { type: "launch_app"; app: string }
+  | { type: "focus_window"; window: string };
+
+/** Actions that answer with a captured frame instead of `{ ok }`. */
+const FRAME_ACTIONS = new Set(["shot", "zoom"]);
+/** Actions whose stdout is a JSON document the caller parses. */
+const JSON_ACTIONS = new Set(["list_windows", "accessibility_tree", "launch_app", "focus_window"]);
+const WINDOW_ELEMENT_TOKEN = /^window:(?:0|[1-9]\d{0,18})$/;
 
 const SCREEN_EXEC_ALLOWLIST = [["shiba-run-computer", "action"], ["shiba-run-computer", "control"]] as const;
 
@@ -82,19 +109,78 @@ const buttonId = (button: ButtonName | 1 | 2 | 3 | undefined): number => {
   throw new ScreenActionError("button must be left, middle, or right.");
 };
 
+const clickCount = (value: number | undefined): number => {
+  if (value === undefined) return 1;
+  if (!Number.isInteger(value) || value < 1 || value > 3) {
+    throw new ScreenActionError("clicks must be an integer in [1, 3].");
+  }
+  return value;
+};
+
+const clickArgv = (button: number, clicks: number): string[] =>
+  clicks === 1
+    ? ["xdotool", "click", String(button)]
+    : ["xdotool", "click", "--repeat", String(clicks), String(button)];
+
+const windowSpec = (value: unknown): string => {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > MAX_WINDOW_SPEC_CHARS ||
+    [...value].some((character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127;
+    })
+  ) {
+    throw new ScreenActionError(`window must be a string of at most ${MAX_WINDOW_SPEC_CHARS} characters without control bytes.`);
+  }
+  return value;
+};
+
+const windowElementToken = (value: unknown): string => {
+  if (typeof value !== "string" || !WINDOW_ELEMENT_TOKEN.test(value)) {
+    throw new ScreenActionError("elementToken must be a window element token returned by computer_accessibility_tree.");
+  }
+  return value;
+};
+
 /**
  * `zod`-free structural validation — the caller is the DO, which already
  * holds the parsed body. Returns the argv arrays to exec, in order.
+ * Pseudo-argv (`computer …`) is expanded by the in-sandbox driver, never
+ * executed as a binary.
  */
 export function screenActionArgv(action: ScreenAction): string[][] {
   switch (action.type) {
     case "click": {
+      const b = buttonId(action.button);
+      const clicks = clickCount(action.clicks);
+      if (action.elementToken !== undefined) {
+        if (action.x !== undefined || action.y !== undefined) {
+          throw new ScreenActionError("Supply either elementToken or both x and y.");
+        }
+        return [["computer", "click", windowElementToken(action.elementToken), String(clicks), String(b)]];
+      }
       const x = coord(action.x, "x", SCREEN_WIDTH - 1);
       const y = coord(action.y, "y", SCREEN_HEIGHT - 1);
-      const b = buttonId(action.button);
       return [
         ["xdotool", "mousemove", String(x), String(y)],
-        ["xdotool", "click", String(b)],
+        clickArgv(b, clicks),
+      ];
+    }
+    case "drag": {
+      const x1 = coord(action.x1, "x1", SCREEN_WIDTH - 1);
+      const y1 = coord(action.y1, "y1", SCREEN_HEIGHT - 1);
+      const x2 = coord(action.x2, "x2", SCREEN_WIDTH - 1);
+      const y2 = coord(action.y2, "y2", SCREEN_HEIGHT - 1);
+      const b = buttonId(action.button);
+      return [
+        [
+          "xdotool", "mousemove", String(x1), String(y1),
+          "mousedown", String(b),
+          "mousemove", String(x2), String(y2),
+          "mouseup", String(b),
+        ],
       ];
     }
     case "type": {
@@ -114,8 +200,8 @@ export function screenActionArgv(action: ScreenAction): string[][] {
       if (typeof action.dx !== "number" || typeof action.dy !== "number") {
         throw new ScreenActionError("Scroll deltas must be integers.");
       }
-      const dx = coord(Math.abs(action.dx), "|dx|", MAX_SCROLL_DELTA);
-      const dy = coord(Math.abs(action.dy), "|dy|", MAX_SCROLL_DELTA);
+      coord(Math.abs(action.dx), "|dx|", MAX_SCROLL_DELTA);
+      coord(Math.abs(action.dy), "|dy|", MAX_SCROLL_DELTA);
       if (action.dx === 0 && action.dy === 0) {
         throw new ScreenActionError("a scroll needs a nonzero dx or dy.");
       }
@@ -143,11 +229,32 @@ export function screenActionArgv(action: ScreenAction): string[][] {
       }
       return [["xdotool", "key", ...keys]];
     }
+    case "hotkey": {
+      if (typeof action.keys !== "string" || /\s/.test(action.keys)) {
+        throw new ScreenActionError("A hotkey is a single chord, e.g. ctrl+shift+t.");
+      }
+      assertKeyChord(action.keys);
+      return [["xdotool", "key", action.keys]];
+    }
     case "shot":
       return [
         ["scrot", "-o", SCREENSHOT_PATH],
         ["base64", "-w0", SCREENSHOT_PATH],
       ];
+    case "zoom":
+      return ZOOM_ARGV.map((argv) => [...argv]);
+    case "list_windows":
+      return [["computer", "windows"]];
+    case "accessibility_tree":
+      return [["computer", "tree"]];
+    case "launch_app": {
+      if (typeof action.app !== "string" || !LAUNCH_APPS.has(action.app)) {
+        throw new ScreenActionError(`app must be one of: ${[...LAUNCH_APPS].join(", ")}.`);
+      }
+      return [["computer", "launch", action.app]];
+    }
+    case "focus_window":
+      return [["computer", "focus", windowSpec(action.window)]];
     default:
       throw new ScreenActionError("Unknown screen action.");
   }
@@ -156,6 +263,8 @@ export function screenActionArgv(action: ScreenAction): string[][] {
 export interface ScreenActionResult {
   ok: boolean;
   screenshotBase64?: string;
+  /** Parsed JSON payload for window/app query actions. */
+  data?: unknown;
   paused?: true;
 }
 
@@ -183,9 +292,21 @@ export async function runScreenAction(
       receiptLabel: `screen_${action.type}`, maxOutputChars: SCREEN_FRAME_BASE64_LIMIT },
   );
   if (result.exitCode !== 0) return { ok: false, ...(result.exitCode === 75 ? { paused: true } : {}) };
-  if (action.type === "shot") {
+  if (FRAME_ACTIONS.has(action.type)) {
     const screenshotBase64 = result.stdout.trim();
     return decodeScreenPng(screenshotBase64) ? { ok: true, screenshotBase64 } : { ok: false };
+  }
+  const jsonOutput = JSON_ACTIONS.has(action.type) || (action.type === "click" && action.elementToken !== undefined);
+  if (jsonOutput) {
+    try {
+      const data = JSON.parse(result.stdout) as unknown;
+      const ok = data !== null && typeof data === "object" && "ok" in data
+        ? (data as { ok?: unknown }).ok === true
+        : true;
+      return { ok, data };
+    } catch {
+      return { ok: false };
+    }
   }
   return { ok: true };
 }

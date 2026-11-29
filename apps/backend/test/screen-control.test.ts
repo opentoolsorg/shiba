@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CodingOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
-import { LOCAL_INTAKE_HEADER, runInputHash, type RunSignal } from "@shiba/shared";
+import { COMPUTER_TOOL_NAMES, LOCAL_INTAKE_HEADER, runInputHash, type RunSignal } from "@shiba/shared";
 import {
   runScreenAction,
   ScreenActionError,
@@ -362,7 +362,7 @@ describe("chat screen tool policy", () => {
     expect((await turn()).activeTools).toEqual([]);
     expect((await turn("other")).activeTools).toEqual([]);
     const selected = await turn("run-1");
-    expect(selected.activeTools?.sort()).toEqual(["screen_click", "screen_key", "screen_scroll", "screen_shot", "screen_type"]);
+    expect(selected.activeTools?.sort()).toEqual([...COMPUTER_TOOL_NAMES].sort());
     expect(selected.instructions).toContain("run-1");
     const execute = selected.tools.screen_scroll?.execute;
     if (!execute) throw new Error("The selected screen has no scroll tool.");

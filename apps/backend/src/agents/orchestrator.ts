@@ -43,6 +43,7 @@ import {
   executionTargetSchema,
   workspaceTargetSchema,
   workspaceTargetToExecutionTarget,
+  COMPUTER_TOOL_NAMES,
   LOCAL_INTAKE_DASHBOARD,
   LOCAL_INTAKE_HEADER,
   LOCAL_RUNTIME_FLAG,
@@ -265,13 +266,13 @@ import {
   leakedContainers,
 } from "../sandbox/lifecycle.js";
 import { resolveSandboxSelection, type SandboxSelectionContext } from "../sandbox/selection.js";
+import { SandboxComputer } from "../computer.js";
 import {
   type ScreenAction,
   ScreenActionError,
   SCREEN_INTAKE_PREFIX,
   readScreenRequest,
   screenActionArgv,
-  runScreenAction,
   setScreenControl,
 } from "../screen-control.js";
 import { InputError, makeSandboxId, parseGitHubRepoUrl, redactSecrets } from "../security.js";
@@ -1645,7 +1646,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
       const names = enabled.flatMap((name) => name === "browser"
         ? ["browser_open", "browser_read", "browser_click", "browser_type", "browser_screenshot", "browser_sign_in", "browser_close"]
         : [name]);
-      if (this.selectedChatComputer()) names.push("screen_click", "screen_type", "screen_key", "screen_scroll", "screen_shot");
+      if (this.selectedChatComputer()) names.push(...COMPUTER_TOOL_NAMES);
       return { activeTools: [...names, ...(create ? [create] : [])].filter((name) => name in ctx.tools), instructions: system };
     }
     if (isAppToolsOnlyTurn(this.messages)) {
@@ -2944,9 +2945,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
       if (operation) return Response.json({ ok: true, control: control() });
       if (!action) return unavailable();
-      const liveFrame = actor.kind === "human" && action.type === "shot";
+      const liveFrame = actor.kind === "human" && (action.type === "shot" || action.type === "zoom");
       const signals: RunSignal[] = [];
-      const result = await runScreenAction(ops, action, liveFrame ? "view" : actor.kind, liveFrame ? undefined : signals);
+      const computer = new SandboxComputer(ops);
+      const result = await computer.act(action, liveFrame ? "view" : actor.kind, liveFrame ? undefined : signals);
       const latest = current();
       if (!latest) return unavailable();
       if (!liveFrame) {
