@@ -47,6 +47,7 @@ export const EMPLOYEE_RUNTIME_SCHEMA = [
     scope TEXT NOT NULL CHECK(scope IN ('employee','thread')),
     kind TEXT NOT NULL CHECK(kind IN ('fact','preference','summary','skill')),
     content TEXT NOT NULL,
+    topic TEXT,
     essential INTEGER NOT NULL DEFAULT 0,
     origin TEXT NOT NULL DEFAULT 'manual',
     created_at INTEGER NOT NULL,
@@ -82,6 +83,26 @@ export const EMPLOYEE_RUNTIME_SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS employee_runtime_stream_events_conversation
     ON employee_runtime_stream_events(conversation_id,seq)`,
+  `CREATE TABLE IF NOT EXISTS employee_runtime_memory_journal(
+    id TEXT PRIMARY KEY,
+    memory_id TEXT,
+    action TEXT NOT NULL CHECK(action IN ('create','update','delete','undo')),
+    scope TEXT NOT NULL CHECK(scope IN ('employee','thread')),
+    conversation_id TEXT,
+    before_json TEXT,
+    after_json TEXT,
+    actor TEXT NOT NULL CHECK(actor IN ('manual','automatic','undo')),
+    created_at INTEGER NOT NULL,
+    undone_at INTEGER,
+    undo_of TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS employee_runtime_memory_journal_visibility
+    ON employee_runtime_memory_journal(scope,conversation_id,created_at)`,
+  `CREATE TABLE IF NOT EXISTS employee_runtime_memory_review_state(
+    conversation_id TEXT PRIMARY KEY,
+    last_reviewed_turn_count INTEGER NOT NULL,
+    last_review_at INTEGER NOT NULL
+  )`,
 ] as const;
 
 function id(prefix: string): string {
@@ -125,6 +146,47 @@ function rowToSummary(row: SqlRow): EmployeeRuntimeSummary {
   };
 }
 
+export interface EmployeeRuntimeMemoryJournalEntry {
+  id: string;
+  memoryId?: string;
+  action: "create" | "update" | "delete" | "undo";
+  scope: "employee" | "thread";
+  conversationId?: string;
+  before?: EmployeeRuntimeMemory;
+  after?: EmployeeRuntimeMemory;
+  actor: "manual" | "automatic" | "undo";
+  createdAt: number;
+  undoneAt?: number;
+  undoOf?: string;
+}
+
+function parseMemoryJson(value: unknown): EmployeeRuntimeMemory | undefined {
+  if (value == null) return undefined;
+  try { return JSON.parse(String(value)) as EmployeeRuntimeMemory; } catch { return undefined; }
+}
+
+function rowToMemoryJournal(row: SqlRow): EmployeeRuntimeMemoryJournalEntry {
+  return {
+    id: String(row.id),
+    ...(row.memory_id != null ? { memoryId: String(row.memory_id) } : {}),
+    action: row.action as EmployeeRuntimeMemoryJournalEntry["action"],
+    scope: row.scope as EmployeeRuntimeMemoryJournalEntry["scope"],
+    ...(row.conversation_id != null ? { conversationId: String(row.conversation_id) } : {}),
+    ...(parseMemoryJson(row.before_json) ? { before: parseMemoryJson(row.before_json) } : {}),
+    ...(parseMemoryJson(row.after_json) ? { after: parseMemoryJson(row.after_json) } : {}),
+    actor: row.actor as EmployeeRuntimeMemoryJournalEntry["actor"],
+    createdAt: Number(row.created_at),
+    ...(row.undone_at != null ? { undoneAt: Number(row.undone_at) } : {}),
+    ...(row.undo_of != null ? { undoOf: String(row.undo_of) } : {}),
+  };
+}
+
+function sameMemoryState(left: EmployeeRuntimeMemory, right: EmployeeRuntimeMemory): boolean {
+  return left.id === right.id && left.scope === right.scope && left.kind === right.kind &&
+    left.content === right.content && (left.topic ?? "") === (right.topic ?? "") &&
+    left.essential === right.essential && (left.conversationId ?? "") === (right.conversationId ?? "");
+}
+
 export class EmployeeRuntimeStore {
   constructor(private readonly exec: SqlExec) {}
 
@@ -135,6 +197,7 @@ export class EmployeeRuntimeStore {
     if (!columns.includes("origin")) this.exec(`ALTER TABLE employee_runtime_messages ADD COLUMN origin TEXT NOT NULL DEFAULT 'interactive'`);
     const memoryColumns = this.exec(`PRAGMA table_info(employee_runtime_memories)`).map((row) => String(row.name));
     if (!memoryColumns.includes("origin")) this.exec(`ALTER TABLE employee_runtime_memories ADD COLUMN origin TEXT NOT NULL DEFAULT 'manual'`);
+    if (!memoryColumns.includes("topic")) this.exec(`ALTER TABLE employee_runtime_memories ADD COLUMN topic TEXT`);
   }
 
   pinProfile(conversationId: string, profile: EmployeeRuntimeProfile, now = Date.now()): void {
@@ -226,38 +289,47 @@ export class EmployeeRuntimeStore {
     const memory: EmployeeRuntimeMemory = {
       id: id("mem"),
       ...(input.conversationId ? { conversationId: cleanId(input.conversationId, "conversationId") } : {}),
-      scope: input.scope, kind: input.kind, content: input.content.trim(), essential: input.essential,
+      scope: input.scope, kind: input.kind, content: input.content.trim(),
+      ...(input.topic ? { topic: input.topic.trim() } : {}), essential: input.essential,
       origin: input.origin ?? "manual", createdAt: now, updatedAt: now,
     };
     this.exec(
-      `INSERT INTO employee_runtime_memories(id,conversation_id,scope,kind,content,essential,origin,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)`,
-      memory.id, memory.conversationId ?? null, memory.scope, memory.kind, memory.content,
+      `INSERT INTO employee_runtime_memories(id,conversation_id,scope,kind,content,topic,essential,origin,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+      memory.id, memory.conversationId ?? null, memory.scope, memory.kind, memory.content, memory.topic ?? null,
       memory.essential ? 1 : 0, memory.origin ?? "manual", memory.createdAt, memory.updatedAt,
     );
     this.exec(`INSERT INTO employee_runtime_memory_fts(memory_id,content) VALUES(?,?)`, memory.id, memory.content);
+    this.appendMemoryJournal({ action: "create", memory: null, after: memory, actor: memory.origin ?? "manual", now });
     this.pruneMemories();
     return memory;
   }
 
-  updateMemory(memoryId: string, input: { content?: string; essential?: boolean; now?: number }): EmployeeRuntimeMemory | null {
+  updateMemory(memoryId: string, input: { content?: string; topic?: string; essential?: boolean; now?: number; origin?: "manual" | "automatic" }): EmployeeRuntimeMemory | null {
     const current = this.getMemory(memoryId);
     if (!current) return null;
     const content = input.content?.trim() || current.content;
     if (!content || content.length > 8000) throw new InputError("Memory content must be 1-8000 characters.");
+    const topic = input.topic?.trim() || current.topic;
+    if (topic && topic.length > 80) throw new InputError("Memory topic must be 80 characters or fewer.");
     const essential = input.essential ?? current.essential;
+    const origin = input.origin ?? "manual";
     const now = input.now ?? Date.now();
-    this.exec(`UPDATE employee_runtime_memories SET content=?,essential=?,origin='manual',updated_at=? WHERE id=?`, content, essential ? 1 : 0, now, memoryId);
+    this.exec(`UPDATE employee_runtime_memories SET content=?,topic=?,essential=?,origin=?,updated_at=? WHERE id=?`, content, topic ?? null, essential ? 1 : 0, origin, now, memoryId);
     this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memoryId);
     this.exec(`INSERT INTO employee_runtime_memory_fts(memory_id,content) VALUES(?,?)`, memoryId, content);
-    return { ...current, content, essential, origin: "manual", updatedAt: now };
+    const memory = { ...current, content, ...(topic ? { topic } : {}), essential, origin, updatedAt: now };
+    this.appendMemoryJournal({ action: "update", memory: current, after: memory, actor: origin, now });
+    return memory;
   }
 
-  deleteMemory(memoryId: string): boolean {
+  deleteMemory(memoryId: string, input: { actor?: "manual" | "automatic"; now?: number; journal?: boolean } = {}): boolean {
     const clean = cleanId(memoryId, "memoryId");
-    const existed = this.getMemory(clean) !== null;
-    this.exec(`DELETE FROM employee_runtime_memories WHERE id=?`, clean);
-    this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, clean);
-    return existed;
+    const current = this.getMemory(clean);
+    this.deleteMemoryRaw(clean);
+    if (current && input.journal !== false) {
+      this.appendMemoryJournal({ action: "delete", memory: current, after: null, actor: input.actor ?? "manual", now: input.now });
+    }
+    return current !== null;
   }
 
   getMemory(memoryId: string): EmployeeRuntimeMemory | null {
@@ -306,6 +378,133 @@ export class EmployeeRuntimeStore {
       this.exec(`DELETE FROM employee_runtime_memories WHERE id=?`, memoryId);
       this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memoryId);
     }
+  }
+
+  private deleteMemoryRaw(memoryId: string): void {
+    this.exec(`DELETE FROM employee_runtime_memories WHERE id=?`, memoryId);
+    this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memoryId);
+  }
+
+  private insertMemoryRaw(memory: EmployeeRuntimeMemory): void {
+    this.exec(
+      `INSERT INTO employee_runtime_memories(id,conversation_id,scope,kind,content,topic,essential,origin,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+      memory.id, memory.conversationId ?? null, memory.scope, memory.kind, memory.content, memory.topic ?? null,
+      memory.essential ? 1 : 0, memory.origin ?? "manual", memory.createdAt, memory.updatedAt,
+    );
+    this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memory.id);
+    this.exec(`INSERT INTO employee_runtime_memory_fts(memory_id,content) VALUES(?,?)`, memory.id, memory.content);
+  }
+
+  private appendMemoryJournal(input: {
+    action: "create" | "update" | "delete" | "undo";
+    memory: EmployeeRuntimeMemory | null;
+    after: EmployeeRuntimeMemory | null;
+    actor: "manual" | "automatic" | "undo";
+    now?: number;
+    undoOf?: string;
+  }): EmployeeRuntimeMemoryJournalEntry {
+    const subject = input.after ?? input.memory;
+    if (!subject) throw new Error("Memory journal entries require a memory snapshot.");
+    const entry: EmployeeRuntimeMemoryJournalEntry = {
+      id: id("memjournal"),
+      memoryId: subject.id,
+      action: input.action,
+      scope: subject.scope,
+      ...(subject.conversationId ? { conversationId: subject.conversationId } : {}),
+      ...(input.memory ? { before: input.memory } : {}),
+      ...(input.after ? { after: input.after } : {}),
+      actor: input.actor,
+      createdAt: input.now ?? Date.now(),
+      ...(input.undoOf ? { undoOf: input.undoOf } : {}),
+    };
+    this.exec(
+      `INSERT INTO employee_runtime_memory_journal(id,memory_id,action,scope,conversation_id,before_json,after_json,actor,created_at,undo_of) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+      entry.id, entry.memoryId ?? null, entry.action, entry.scope, entry.conversationId ?? null,
+      input.memory ? JSON.stringify(input.memory) : null, input.after ? JSON.stringify(input.after) : null,
+      entry.actor, entry.createdAt, entry.undoOf ?? null,
+    );
+    this.exec(
+      `DELETE FROM employee_runtime_memory_journal WHERE id NOT IN (
+        SELECT id FROM employee_runtime_memory_journal ORDER BY created_at DESC,rowid DESC LIMIT 300
+      )`,
+    );
+    return entry;
+  }
+
+  listMemoryJournal(input: { conversationId?: string; limit?: number } = {}): EmployeeRuntimeMemoryJournalEntry[] {
+    const limit = Math.max(1, Math.min(200, Math.floor(input.limit ?? 100)));
+    const rows = input.conversationId
+      ? this.exec(
+        `SELECT * FROM employee_runtime_memory_journal WHERE scope='employee' OR conversation_id=? ORDER BY created_at DESC,rowid DESC LIMIT ?`,
+        cleanId(input.conversationId, "conversationId"), limit,
+      )
+      : this.exec(`SELECT * FROM employee_runtime_memory_journal WHERE scope='employee' ORDER BY created_at DESC,rowid DESC LIMIT ?`, limit);
+    return rows.map(rowToMemoryJournal);
+  }
+
+  memoryReviewState(conversationId: string): { lastReviewedTurnCount: number; lastReviewAt: number } {
+    const row = this.exec(`SELECT * FROM employee_runtime_memory_review_state WHERE conversation_id=?`, cleanId(conversationId, "conversationId"))[0];
+    return row
+      ? { lastReviewedTurnCount: Number(row.last_reviewed_turn_count), lastReviewAt: Number(row.last_review_at) }
+      : { lastReviewedTurnCount: 0, lastReviewAt: 0 };
+  }
+
+  markMemoryReviewed(conversationId: string, turnCount: number, now = Date.now()): void {
+    this.exec(
+      `INSERT INTO employee_runtime_memory_review_state(conversation_id,last_reviewed_turn_count,last_review_at) VALUES(?,?,?)
+       ON CONFLICT(conversation_id) DO UPDATE SET last_reviewed_turn_count=excluded.last_reviewed_turn_count,last_review_at=excluded.last_review_at`,
+      cleanId(conversationId, "conversationId"), Math.max(0, Math.floor(turnCount)), now,
+    );
+  }
+
+  countCompletedExecutions(conversationId: string): number {
+    return Number(this.exec(
+      `SELECT COUNT(*) AS n FROM employee_runtime_executions WHERE conversation_id=? AND status='completed'`,
+      cleanId(conversationId, "conversationId"),
+    )[0]?.n ?? 0);
+  }
+
+  undoLatestMemoryChange(input: { conversationId: string; now?: number }): {
+    status: "undone" | "none" | "conflict";
+    journal?: EmployeeRuntimeMemoryJournalEntry;
+    error?: string;
+  } {
+    const now = input.now ?? Date.now();
+    const candidate = this.exec(
+      `SELECT * FROM employee_runtime_memory_journal
+       WHERE actor IN ('manual','automatic') AND undone_at IS NULL AND (scope='employee' OR conversation_id=?)
+       ORDER BY created_at DESC,rowid DESC LIMIT 1`,
+      cleanId(input.conversationId, "conversationId"),
+    ).map(rowToMemoryJournal)[0];
+    if (!candidate) return { status: "none" };
+    const before = candidate.before;
+    const after = candidate.after;
+    const subjectId = candidate.memoryId;
+    if (!subjectId) return { status: "conflict", journal: candidate, error: "Journal entry has no memory subject." };
+    const current = this.getMemory(subjectId);
+    if (candidate.action === "create") {
+      if (!current || !after || !sameMemoryState(current, after)) {
+        return { status: "conflict", journal: candidate, error: "The memory changed after it was created." };
+      }
+      this.deleteMemoryRaw(subjectId);
+    } else if (candidate.action === "update") {
+      if (!current || !before || !after || !sameMemoryState(current, after)) {
+        return { status: "conflict", journal: candidate, error: "The memory changed after this edit." };
+      }
+      this.deleteMemoryRaw(subjectId);
+      this.insertMemoryRaw(before);
+    } else if (candidate.action === "delete") {
+      if (current || !before) {
+        return { status: "conflict", journal: candidate, error: "The deleted memory was already recreated." };
+      }
+      this.insertMemoryRaw(before);
+    } else {
+      return { status: "conflict", journal: candidate, error: "Undo entries cannot themselves be undone." };
+    }
+    this.exec(`UPDATE employee_runtime_memory_journal SET undone_at=? WHERE id=?`, now, candidate.id);
+    const reverted = candidate.action === "create" ? null : before ?? null;
+    this.appendMemoryJournal({ action: "undo", memory: current, after: reverted, actor: "undo", now, undoOf: candidate.id });
+    return { status: "undone", journal: { ...candidate, undoneAt: now } };
   }
 
   createExecution(input: { conversationId: string; mode: EmployeeRuntimeMode; inputJson: string; now?: number }): EmployeeRuntimeExecution {
@@ -440,7 +639,7 @@ function rowToMemory(row: SqlRow): EmployeeRuntimeMemory {
     id: String(row.id),
     ...(row.conversation_id != null ? { conversationId: String(row.conversation_id) } : {}),
     scope: row.scope as EmployeeRuntimeMemory["scope"], kind: row.kind as EmployeeRuntimeMemory["kind"],
-    content: String(row.content), essential: Number(row.essential) === 1,
+    content: String(row.content), ...(row.topic != null ? { topic: String(row.topic) } : {}), essential: Number(row.essential) === 1,
     ...(row.origin === "automatic" ? { origin: "automatic" as const } : { origin: "manual" as const }),
     createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
   };

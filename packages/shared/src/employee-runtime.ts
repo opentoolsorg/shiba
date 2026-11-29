@@ -48,6 +48,7 @@ export const employeeRuntimeMemoryWriteSchema = z.object({
   scope: z.enum(["employee", "thread"]).default("employee"),
   kind: z.enum(["fact", "preference", "summary", "skill"]).default("fact"),
   content: z.string().trim().min(1).max(8000),
+  topic: z.string().trim().min(1).max(80).optional(),
   essential: z.boolean().default(false),
 });
 export type EmployeeRuntimeMemoryWrite = z.infer<typeof employeeRuntimeMemoryWriteSchema>;
@@ -56,8 +57,9 @@ export const employeeRuntimeMemoryUpdateSchema = z.object({
   memoryId: z.string().trim().min(1).max(128),
   conversationId: z.string().trim().min(1).max(128).optional(),
   content: z.string().trim().min(1).max(8000).optional(),
+  topic: z.string().trim().min(1).max(80).optional(),
   essential: z.boolean().optional(),
-}).refine((value) => value.content !== undefined || value.essential !== undefined, { message: "content or essential is required" });
+}).refine((value) => value.content !== undefined || value.topic !== undefined || value.essential !== undefined, { message: "content, topic, or essential is required" });
 export type EmployeeRuntimeMemoryUpdateRequest = z.infer<typeof employeeRuntimeMemoryUpdateSchema>;
 
 export const employeeRuntimeMemoryDeleteSchema = z.object({
@@ -65,6 +67,11 @@ export const employeeRuntimeMemoryDeleteSchema = z.object({
   conversationId: z.string().trim().min(1).max(128).optional(),
 });
 export type EmployeeRuntimeMemoryDeleteRequest = z.infer<typeof employeeRuntimeMemoryDeleteSchema>;
+
+export const employeeRuntimeMemoryUndoSchema = z.object({
+  conversationId: z.string().trim().min(1).max(128).default("default"),
+}).strict();
+export type EmployeeRuntimeMemoryUndoRequest = z.infer<typeof employeeRuntimeMemoryUndoSchema>;
 
 
 export const EMPLOYEE_RUNTIME_ROUTINE_MIN_INTERVAL_SECONDS = 300;
@@ -117,10 +124,26 @@ export interface EmployeeRuntimeMemory {
   scope: "employee" | "thread";
   kind: "fact" | "preference" | "summary" | "skill";
   content: string;
+  topic?: string;
   essential: boolean;
   origin?: "manual" | "automatic";
   createdAt: number;
   updatedAt: number;
+}
+
+export interface EmployeeRuntimeMemoryFile {
+  path: string;
+  content: string;
+  bytes: number;
+  updatedAt: number;
+}
+
+export interface EmployeeRuntimeMemoryUndoResult {
+  undone: boolean;
+  journalId?: string;
+  memoryId?: string;
+  action?: "create" | "update" | "delete";
+  error?: string;
 }
 
 export interface EmployeeRuntimeExecution {
@@ -152,6 +175,7 @@ export interface EmployeeRuntimeState {
   memories: EmployeeRuntimeMemory[];
   executions: EmployeeRuntimeExecution[];
   conversationSummary?: EmployeeRuntimeConversationSummary;
+  memoryFiles?: EmployeeRuntimeMemoryFile[];
   permissions?: { canRecover?: boolean };
 }
 

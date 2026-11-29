@@ -4,6 +4,7 @@ import {
   employeeRuntimeChatRequestSchema,
   employeeRuntimeConversationRequestSchema,
   employeeRuntimeMemoryDeleteSchema,
+  employeeRuntimeMemoryUndoSchema,
   employeeRuntimeMemoryUpdateSchema,
   employeeRuntimeMemoryWriteSchema,
   employeeRuntimeRecoveryRequestSchema,
@@ -161,7 +162,7 @@ export async function handleEmployeeRuntimeRequest(
   if (!agent) return json({ ok: false, error: "not_found" }, { status: 404 });
   if (agent.archivedAt && !["state", "memory-search", "clear"].includes(action)) return json({ ok: false, error: "employee_archived" }, { status: 409 });
   const stub = employeeRuntimeStub(env, orgId, agent.id);
-  const internal = `https://internal/internal/employee-runtime${action === "state" ? "/state" : action === "memory" ? "/memory" : action === "memory-update" ? "/memory/update" : action === "memory-delete" ? "/memory/delete" : action === "memory-search" ? "/memory/search" : action === "cancel" ? "/cancel" : action === "clear" ? "/clear" : action === "recover" ? "/recover" : action === "routines" ? "/routines" : action === "routine-delete" ? "/routines/delete" : action === "chat-stream" ? "/chat/stream" : action === "chat-stream-resume" ? "/chat/stream/resume" : "/chat"}`;
+  const internal = `https://internal/internal/employee-runtime${action === "state" ? "/state" : action === "memory" ? "/memory" : action === "memory-update" ? "/memory/update" : action === "memory-delete" ? "/memory/delete" : action === "memory-undo" ? "/memory/undo" : action === "memory-search" ? "/memory/search" : action === "cancel" ? "/cancel" : action === "clear" ? "/clear" : action === "recover" ? "/recover" : action === "routines" ? "/routines" : action === "routine-delete" ? "/routines/delete" : action === "chat-stream" ? "/chat/stream" : action === "chat-stream-resume" ? "/chat/stream/resume" : "/chat"}`;
   const manager = await canManageEmployee(env, auth, agent.id);
   const toolActorId = await runtimeToolActorId(request, env, auth);
   const runtimeModel = agent.config.model;
@@ -281,8 +282,8 @@ export async function handleEmployeeRuntimeRequest(
     return storageId ? forwardConversation(response) : forward(response);
   }
 
-  if (action === "memory-update" || action === "memory-delete") {
-    const schema = action === "memory-update" ? employeeRuntimeMemoryUpdateSchema : employeeRuntimeMemoryDeleteSchema;
+  if (action === "memory-update" || action === "memory-delete" || action === "memory-undo") {
+    const schema = action === "memory-update" ? employeeRuntimeMemoryUpdateSchema : action === "memory-delete" ? employeeRuntimeMemoryDeleteSchema : employeeRuntimeMemoryUndoSchema;
     const parsed = schema.safeParse(body);
     if (!parsed.success) return json({ ok: false, error: "invalid_body" }, { status: 400 });
     const forwarded = parsed.data.conversationId
