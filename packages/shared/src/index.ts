@@ -34,6 +34,7 @@ export * from "./run-attachments.js";
 export * from "./review.js";
 export * from "./pr-owner.js";
 export * from "./browser-e2e.js";
+export * from "./chrome-browser.js";
 export * from "./steering.js";
 export * from "./auth.js";
 export * from "./acp-providers.js";

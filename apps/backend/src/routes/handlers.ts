@@ -192,6 +192,9 @@ export const handlers = {
     const { handleBrowserLogins, handleBrowserSession } = await import("../tools/browser-routes.js");
     return url.pathname === "/api/sessions/browser" ? handleBrowserSession(request, env) : handleBrowserLogins(request, env);
   },
+  async chromeBrowserResponse({ env, request }: RequestContext): Promise<Response | null> {
+    return (await import("../tools/chrome-browser-routes.js")).handleChromeBrowserBridge(request, env);
+  },
   async personalExecutionResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handlePersonalExecution(request, env);

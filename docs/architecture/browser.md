@@ -61,6 +61,34 @@ operated directly from the trusted local UI. Native-window capture/input is
 unavailable unless a verified OS-scoped provider is added; global input tools
 are not a fallback.
 
+## Chrome side-panel browser (human Chrome)
+
+`chrome_browser` is a separate authority boundary for a direct, signed-in
+human dashboard Chat request. It uses the person's own Chrome through the
+unpacked MV3 extension in `extensions/chrome-sidepanel-browser`; the extension
+never receives cookies, bearer tokens, or API credentials. The authenticated
+dashboard tab mediates `/api/chrome-browser/*` same-origin routes, validates
+`sender.url` before forwarding commands to the extension, and posts results
+back. The backend Durable Object relay binds commands to the private session
+actor and thread and deliberately refuses API-key, automation, Slack, team,
+and agent-to-agent surfaces.
+
+The extension opens only tabs it created and keeps them in the `Shiba agent`
+tab group. Stop is always visible in the side panel, cancels queued work, and
+closes the owned group. Opening a host requires a one-time exact-host approval
+on an extension-owned approval page; approval clicks are ignored for the first
+700ms and can be revoked in the panel. Password, OTP, and payment-card fields
+are refused both before transport and in the page. Read output is capped and
+explicitly labelled `UNTRUSTED PAGE TEXT` before it reaches the model. Native
+form submission and password-like typing still use Shiba approval. The
+extension does not use imported cookies itself; ordinary Chrome session state
+remains under the human browser profile and never enters the Worker.
+
+This lane supersedes the desktop click-a-button-only local browser as the
+preferred browser-control surface for signed-in human Chat requests. The
+desktop window remains available as a local operator surface, but it is not a
+credential or automation authority source for agents.
+
 ## Frontend
 
 `apps/frontend/src/components/BrowserPanel.tsx` renders the live frame and

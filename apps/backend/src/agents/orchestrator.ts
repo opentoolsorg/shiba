@@ -1482,7 +1482,12 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
           orgId: this.employeeToolOrgId(),
           budgetKey: this.chatBudgetKey(),
           userId: initiatorUserIdFromOrchestratorName(this.name),
-          ...(isDashboardAgentName(this.name) ? { canUseBrowserLogins: () => this.canUseBrowserLogins() } : {}),
+          ...(isDashboardAgentName(this.name) ? {
+            canUseBrowserLogins: () => this.canUseBrowserLogins(),
+          } : {}),
+          ...(isDashboardAgentName(this.name) && !isAppToolsOnlyTurn(this.messages) ? {
+            canUseChromeBrowser: () => this.canUseChromeBrowser(),
+          } : {}),
         }),
       };
     }
@@ -1624,6 +1629,15 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
     return !teamWorkspaceId && !String(orgId ?? "").startsWith("team:");
   }
 
+  private async canUseChromeBrowser(): Promise<boolean> {
+    if (isAppToolsOnlyTurn(this.messages) || !await this.canUseBrowserLogins()) return false;
+    if (!parseSessionAgentName(this.name)) return true;
+    const session = await resolveOwnedAppSession(this.env, this.name);
+    if (!session) return false;
+    const { customAgentId, teamWorkspaceId, orgId } = session.metadata ?? {};
+    return !customAgentId && !teamWorkspaceId && !String(orgId ?? "").startsWith("team:");
+  }
+
   private employeeDraftStore(): EmployeeDraftStore {
     // ponytail: source receipts expire after 100 later reads; drafts keep copied provenance.
     return {
@@ -1658,7 +1672,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
       const create = chatCreateTool(this.messages);
       const enabled = chatOptInTools(this.messages);
       const names = enabled.flatMap((name) => name === "browser"
-        ? ["browser_open", "browser_read", "browser_click", "browser_type", "browser_screenshot", "browser_sign_in", "browser_close"]
+        ? ["browser_open", "browser_read", "browser_click", "browser_type", "browser_screenshot", "browser_sign_in", "browser_close", "chrome_browser"]
         : [name]);
       if (this.selectedChatComputer()) names.push(...COMPUTER_TOOL_NAMES, "screen_run_steps");
       return { activeTools: [...names, ...(create ? [create] : [])].filter((name) => name in ctx.tools), instructions: system };
