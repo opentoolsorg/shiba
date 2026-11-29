@@ -35,6 +35,16 @@ The available tool set is limited by the workspace, signed-in person, access rol
 
 If an action fails after approval, inspect its receipt or error before retrying. An approval records permission, not proof that the vendor accepted the operation. A connection test also does not verify every action the service offers.
 
+## Resume a run that needs an app
+
+When an AI employee's task needs an app account that is not connected, the run pauses and the conversation shows a connect card for that app. It does not fail and it does not start the action.
+
+1. Open **Connect** on the card and finish the app sign-in.
+2. Give the employee current permissions for that account if the card asks for them.
+3. Choose **Resume run**.
+
+Resuming asks for approval of the exact action again, so a changed account or argument never inherits the earlier request. Nothing runs on its own after connecting, and a result that was already recorded is never repeated.
+
 ## Add tools through MCP
 
 **MCP** is a standard for connecting AI tools. Shiba supports configured remote MCP servers and curated presets in a separate setup area.

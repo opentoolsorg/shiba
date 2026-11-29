@@ -97,6 +97,20 @@ The local lane is intentionally narrower today:
 The security boundary is the pairing token plus the approved mailbox job. A
 daemon claim is not authority to invent new work.
 
+The outbound Agent Host lane extends the same mailbox instead of opening a
+listener on the user's Mac or VPS. Enrollment uses a single-use pairing code,
+registers only the host's Ed25519 public key and fingerprint, and requires the
+operator to compare a three-word phrase bound to that code and key before
+approval. Approval also pins selected host-local folder roots. After approval
+the host receives a fifteen-minute HMAC credential bound to the host, owner,
+key fingerprint, and exact folder-grant hash; every host request also carries
+an Ed25519 proof over method, path, timestamp, nonce, body digest, and
+credential id. `LocalDispatch` queues a pinned local run as a leased
+`tool.call`, delivers it at most once through the host's outbound long poll,
+and accepts the result only for that lease. A lost or expired lease is
+cancelled rather than redelivered. The host validates that its configured run
+root is inside an approved folder root before it polls or executes.
+
 ## 5. Employee app-tool flow
 
 Not every employee action uses the sandbox lane. A turn pinned to a custom

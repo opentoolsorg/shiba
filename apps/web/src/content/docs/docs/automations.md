@@ -26,6 +26,10 @@ When a recipe requests work, review its approval card as you would for a task yo
 
 For a recipe with a manual trigger, choose **Run now** in **Deployed Automations**. If the request is skipped, read the reason shown there before trying again.
 
+## Test a routine before it goes live
+
+Choose **Start test run** on a routine to rehearse it once. The test run still needs your approval, then it executes the routine with every write refused: repository pushes, pull request publication, and connector writes are blocked and listed against the run instead of happening. Read those entries under the routine's **Test runs** to see exactly what it tried. A test run does not count as a routine result, does not change the schedule, and never opens a pull request.
+
 ## Pause or change an automation
 
 Choose **Disable** on the automation in **Deployed Automations** to stop future requests. Choose **Enable** when you want them to resume. Disabling does not cancel a request already queued for approval or a run already in progress; a trigger already being evaluated may also queue an approval afterward. Inspect existing requests and runs, then check again for late-arriving approvals and reject or cancel them as needed.

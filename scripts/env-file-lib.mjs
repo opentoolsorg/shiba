@@ -2,13 +2,8 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
-export function parseEnvText(text) {
-  const env = {};
-  for (const line of text.split("\n")) {
-    const match = /^([A-Z0-9_]+)=([\s\S]*)$/.exec(line.replace(/\r$/, ""));
-    if (match) env[match[1]] = match[2];
-  }
-  return env;
+export function isSensitiveEnvName(name) {
+  return /TOKEN|SECRET|KEY|DSN|HEADERS|PASSWORD|CREDENTIAL|AUTH_JSON/.test(name);
 }
 
 export function mintOperationalSecret(name, bytes = 32) {
@@ -21,14 +16,28 @@ export function parseDeploymentEnvText(text) {
 }
 
 export function effectiveDeploymentEnv(fileEnv, processEnv) {
-  return { ...fileEnv, ...processEnv };
+  const processOverrides = { ...processEnv };
+  if (typeof processOverrides.WORKER_HOSTNAME === "string" && processOverrides.WORKER_HOSTNAME.trim() === "") {
+    delete processOverrides.WORKER_HOSTNAME;
+  }
+  const effective = { ...fileEnv, ...processOverrides };
+  if (typeof effective.WORKER_HOSTNAME === "string") {
+    const host = effective.WORKER_HOSTNAME.trim();
+    if (host) effective.WORKER_HOSTNAME = host;
+    else delete effective.WORKER_HOSTNAME;
+  }
+  return effective;
+}
+
+export function selectWorkerHost(env) {
+  return env.WORKER_HOSTNAME ?? (env.WORKERS_SUBDOMAIN ? `shiba-ai-coworker.${env.WORKERS_SUBDOMAIN}.workers.dev` : "<worker-host>");
 }
 
 export function serializeEnvAssignment(key, value) {
   const candidates = [value];
   if (!value.includes("'")) candidates.push(`'${value}'`);
   if (!value.includes('"')) candidates.push(`"${value}"`);
-  if (!value.includes('`')) candidates.push('`' + value + '`');
+  if (!value.includes("`")) candidates.push(`\`${value}\``);
   for (const candidate of candidates) {
     try {
       if (parseEnv(`${key}=${candidate}\n`)[key] === value) return candidate;
@@ -39,27 +48,37 @@ export function serializeEnvAssignment(key, value) {
   throw new Error(`${key} cannot be represented losslessly in .env; edit it manually in a supported quoted form`);
 }
 
+function envAssignment(line) {
+  const match = /^\s*(?:export\s+)?([A-Z0-9_]+)=([\s\S]*)$/.exec(line);
+  if (!match) return null;
+  return { key: match[1], valueText: match[2] };
+}
+
 function splitEnvLogicalLines(text) {
   const physical = text.length > 0 ? text.replace(/\n$/, "").split("\n") : [];
   const logical = [];
   for (let index = 0; index < physical.length; index++) {
     let line = physical[index];
-    const match = /^([A-Z0-9_]+)=([\s\S]*)$/.exec(line);
-    if (match) {
-      const valueStart = match[2].replace(/^[ \t]+/, "");
+    const assignment = envAssignment(line);
+    if (assignment) {
+      const valueStart = assignment.valueText.replace(/^[ \t]+/, "");
       const quote = valueStart[0];
-      if ((quote === '"' || quote === "'" || quote === '`') && !valueStart.slice(1).includes(quote)) {
+      if ((quote === '"' || quote === "'" || quote === "`") && !valueStart.slice(1).includes(quote)) {
         const parts = [line];
+        let end = index;
         let closed = false;
-        while (index + 1 < physical.length) {
-          index++;
-          parts.push(physical[index]);
-          if (physical[index].includes(quote)) {
+        for (let next = index + 1; next < physical.length; next++) {
+          parts.push(physical[next]);
+          if (physical[next].includes(quote)) {
+            end = next;
             closed = true;
             break;
           }
         }
-        if (closed) line = parts.join("\n");
+        if (closed) {
+          line = parts.join("\n");
+          index = end;
+        }
       }
     }
     logical.push(line);
@@ -71,15 +90,15 @@ export function patchEnvText(original, values) {
   const lines = splitEnvLogicalLines(original);
   const seen = new Set();
   const patched = lines.map((line) => {
-    const match = /^([A-Z0-9_]+)=([\s\S]*)$/.exec(line);
-    if (!match || !(match[1] in values)) return line;
-    seen.add(match[1]);
+    const assignment = envAssignment(line);
+    if (!assignment || !(assignment.key in values)) return line;
+    seen.add(assignment.key);
     try {
-      if (parseEnv(`${line}\n`)[match[1]] === values[match[1]]) return line;
+      if (parseEnv(`${line}\n`)[assignment.key] === values[assignment.key]) return line;
     } catch {
       // Replace an unparseable assignment with a verified representation below.
     }
-    return `${match[1]}=${serializeEnvAssignment(match[1], values[match[1]])}`;
+    return `${assignment.key}=${serializeEnvAssignment(assignment.key, values[assignment.key])}`;
   });
   for (const [key, value] of Object.entries(values)) {
     if (!seen.has(key) && value !== "") patched.push(`${key}=${serializeEnvAssignment(key, value)}`);

@@ -87,7 +87,7 @@ export function isJsonObject(value: unknown): value is Record<string, JsonValue>
 }
 
 export interface PendingApproval extends OnboardingRunFields {
-  routineRun?: { automationId: string; test: boolean };
+  routineRun?: { automationId: string; test: boolean; dryRun?: boolean };
   /** Explicit bounded sanitized-output retention reviewed with this exact run. */
   outputArchive?: import("./run-output-archive.js").RunOutputArchivePolicy;
   threadKey: string;
@@ -211,7 +211,7 @@ export interface ApprovalExecution {
 }
 
 export interface CreateApprovalInput extends OnboardingRunFields {
-  routineRun?: { automationId: string; test: boolean };
+  routineRun?: { automationId: string; test: boolean; dryRun?: boolean };
   outputArchive?: import("./run-output-archive.js").RunOutputArchivePolicy;
   threadKey: string;
   approvalId: string;
@@ -440,7 +440,7 @@ export interface ApprovalEvidence {
 
 /** The fields the human approves — the input-hash surface. */
 export interface RunInputFields extends OnboardingRunFields {
-  routineRun?: { automationId: string; test: boolean };
+  routineRun?: { automationId: string; test: boolean; dryRun?: boolean };
   outputArchive?: import("./run-output-archive.js").RunOutputArchivePolicy;
   repoUrl: string;
   /** Included in the approval hash; absent on legacy repository runs. */

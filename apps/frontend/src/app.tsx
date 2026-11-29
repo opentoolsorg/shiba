@@ -49,6 +49,7 @@ import { buildExecutionTargetFields, hasComposerInput, parseArtifactDeliverables
 import { appToolsWorkIssue, sendAppToolsWork } from "./app-tools-work";
 import type { EmployeeTemplate } from "./employee-templates";
 import { RemoteAccessView } from "./components/RemoteAccessView";
+import { ChromeBrowserBridge } from "./chrome-browser-bridge";
 import { setSavedLibraryActor, useSavedRepos, useSavedSkills, saveRepo, composerDraftScope, readDraft, readDraftReference, writeDraft } from "./saved";
 import { useSocketLiveness } from "./socket-liveness";
 import {
@@ -3634,6 +3635,7 @@ function employeeConversationRoomTitle(name: string): string {
   };
   return (
     <AppShell activeView={mainView} onNavigate={openView} pendingApprovalCount={teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length}>
+      <ChromeBrowserBridge />
       {/* LEFT: app navigation rail (lg+; phones use the sheet below) */}
       <AppNavRail
         workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }} onManage={() => openView("team")} />}

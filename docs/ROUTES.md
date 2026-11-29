@@ -33,6 +33,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | sharedComputerResponse | authenticated | `*` | `^/api/shared-computers(?:/\|$)` | session |  |
 | workspaceIntegrationResponse | authenticated | `*` | `^/api/workspace-integrations(?:/\|$)` | session |  |
 | browserResponse | authenticated | `*` | `^/api/(?:sessions/browser\|browser-logins(?:/[^/]+)?)$` | session |  |
+| chromeBrowserResponse | authenticated | `*` | `^/api/chrome-browser/(?:pending\|result\|stop\|start)$` | session | Dashboard-mediated Chrome extension bridge; the extension receives no backend credential. |
 | personalExecutionResponse | authenticated | `*` | `^/api/personal-execution(?:/\|$)` | session |  |
 | teamModelResponse | authenticated | `*` | `^/api/team-model-sessions(?:/\|$)` | session |  |
 | learningResponse | authenticated | `*` | `^/api/learning(?:/\|$)` | session |  |
@@ -88,6 +89,8 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | subscriptionAuthResponse | authenticated | `*` | `^/api/(?:auth/(?:claude\|codex\|cursor\|antigravity)-subscription\|antigravity/callback)` | session |  |
 | mcpResponse | authenticated | `*` | `^/mcp(?:/\|$)` | bearer |  |
 | local | authenticated | `*` | `^/api/local(?:/\|$)` | bearer |  |
+| agentHostDevice | authenticated | `*` | `^/api/agent-host(?:/\|$)` | bearer | Self-authenticating Ed25519 device credential surface. |
+| agentHostAdmin | authenticated | `*` | `^/api/agent-hosts(?:/\|$)` | session | Deployment-operator pairing, approval, folder grants, and revocation. |
 | internal | authenticated | `*` | `^/internal/` | internal |  |
 | approvalsResponse | authenticated | `*` | `^/api/approvals$` | session |  |
 | collaborationResponse | authenticated | `*` | `^/api/collaboration(?:/\|$)` | session |  |

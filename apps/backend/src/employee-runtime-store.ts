@@ -5,6 +5,7 @@ import type {
   EmployeeRuntimeMessage,
   EmployeeRuntimeMode,
   EmployeeRuntimeProfile,
+  EmployeeRuntimeDelegation,
 } from "@shiba/shared";
 import { InputError } from "./security.js";
 
@@ -15,6 +16,7 @@ const MAX_MESSAGES = 500;
 const MAX_ROUTINE_MESSAGES = 100;
 const MAX_MEMORIES = 1000;
 const MAX_EXECUTIONS = 500;
+const MAX_DELEGATIONS = 200;
 
 export const EMPLOYEE_RUNTIME_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS employee_runtime_messages(
@@ -82,6 +84,24 @@ export const EMPLOYEE_RUNTIME_SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS employee_runtime_stream_events_conversation
     ON employee_runtime_stream_events(conversation_id,seq)`,
+  `CREATE TABLE IF NOT EXISTS employee_runtime_delegations(
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    parent_execution_id TEXT NOT NULL,
+    child_employee_id TEXT NOT NULL,
+    child_conversation_id TEXT NOT NULL,
+    child_execution_id TEXT,
+    status TEXT NOT NULL CHECK(status IN ('pending','completed','blocked','failed')),
+    task TEXT NOT NULL,
+    lineage_json TEXT NOT NULL,
+    permission_ceiling_json TEXT NOT NULL,
+    result TEXT,
+    error TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS employee_runtime_delegations_conversation
+    ON employee_runtime_delegations(conversation_id,created_at,id)`,
 ] as const;
 
 function id(prefix: string): string {
@@ -92,10 +112,6 @@ function cleanId(value: string, label: string): string {
   const clean = value.trim();
   if (!clean || clean.length > 600) throw new InputError(`${label} must be 1-600 characters.`);
   return clean;
-}
-
-function bounded<T>(rows: T[], limit: number): T[] {
-  return rows.slice(Math.max(0, rows.length - limit));
 }
 
 function escapeFtsQuery(query: string): string {
@@ -211,6 +227,7 @@ export class EmployeeRuntimeStore {
     this.exec(`DELETE FROM employee_runtime_executions WHERE conversation_id=?`, clean);
     this.exec(`DELETE FROM employee_runtime_stream_events WHERE conversation_id=?`, clean);
     this.exec(`DELETE FROM employee_runtime_profiles WHERE conversation_id=?`, clean);
+    this.exec(`DELETE FROM employee_runtime_delegations WHERE conversation_id=?`, clean);
     const automatic = this.exec(`SELECT id FROM employee_runtime_memories WHERE conversation_id=? AND origin='automatic'`, clean);
     for (const row of automatic) {
       this.exec(`DELETE FROM employee_runtime_memories WHERE id=?`, String(row.id));
@@ -306,6 +323,67 @@ export class EmployeeRuntimeStore {
       this.exec(`DELETE FROM employee_runtime_memories WHERE id=?`, memoryId);
       this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memoryId);
     }
+  }
+
+  createDelegation(input: {
+    id: string; conversationId: string; parentExecutionId: string; childEmployeeId: string; childConversationId: string;
+    task: string; lineage: EmployeeRuntimeDelegation["lineage"]; permissionCeiling: string[]; now?: number;
+  }): EmployeeRuntimeDelegation {
+    const now = input.now ?? Date.now();
+    const delegation: EmployeeRuntimeDelegation = {
+      id: cleanId(input.id, "delegationId"), conversationId: cleanId(input.conversationId, "conversationId"),
+      parentExecutionId: cleanId(input.parentExecutionId, "parentExecutionId"), childEmployeeId: cleanId(input.childEmployeeId, "childEmployeeId"),
+      childConversationId: cleanId(input.childConversationId, "childConversationId"), status: "pending", task: input.task.slice(0, 4000),
+      lineage: input.lineage, permissionCeiling: input.permissionCeiling.slice(0, 64), createdAt: now, updatedAt: now,
+    };
+    this.exec(
+      `INSERT INTO employee_runtime_delegations(id,conversation_id,parent_execution_id,child_employee_id,child_conversation_id,status,task,lineage_json,permission_ceiling_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+      delegation.id, delegation.conversationId, delegation.parentExecutionId, delegation.childEmployeeId, delegation.childConversationId,
+      delegation.status, delegation.task, JSON.stringify(delegation.lineage), JSON.stringify(delegation.permissionCeiling), now, now,
+    );
+    this.exec(
+      `DELETE FROM employee_runtime_delegations WHERE id NOT IN (
+        SELECT id FROM employee_runtime_delegations ORDER BY created_at DESC,rowid DESC,id DESC LIMIT ?
+      )`, MAX_DELEGATIONS,
+    );
+    return delegation;
+  }
+
+  updateDelegation(delegationId: string, patch: {
+    status?: EmployeeRuntimeDelegation["status"]; childExecutionId?: string; result?: string; error?: string; now?: number;
+  }): EmployeeRuntimeDelegation | null {
+    const current = this.getDelegation(delegationId);
+    if (!current) return null;
+    const now = patch.now ?? Date.now();
+    this.exec(
+      `UPDATE employee_runtime_delegations SET status=?,child_execution_id=COALESCE(?,child_execution_id),result=COALESCE(?,result),error=COALESCE(?,error),updated_at=? WHERE id=?`,
+      patch.status ?? current.status, patch.childExecutionId ?? null, patch.result?.slice(0, 8000) ?? null, patch.error?.slice(0, 2000) ?? null, now, cleanId(delegationId, "delegationId"),
+    );
+    return this.getDelegation(delegationId);
+  }
+
+  getDelegation(delegationId: string): EmployeeRuntimeDelegation | null {
+    const row = this.exec(`SELECT * FROM employee_runtime_delegations WHERE id=?`, cleanId(delegationId, "delegationId"))[0];
+    return row ? rowToDelegation(row) : null;
+  }
+
+  listDelegations(conversationId?: string, limit = 100): EmployeeRuntimeDelegation[] {
+    const boundedLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+    const rows = conversationId
+      ? this.exec(`SELECT * FROM employee_runtime_delegations WHERE conversation_id=? ORDER BY created_at DESC,rowid DESC,id DESC LIMIT ?`, cleanId(conversationId, "conversationId"), boundedLimit)
+      : this.exec(`SELECT * FROM employee_runtime_delegations ORDER BY created_at DESC,rowid DESC,id DESC LIMIT ?`, boundedLimit);
+    return rows.map(rowToDelegation);
+  }
+
+  executionStatusSummary(): { total: number; running: number; interrupted: number; failed: number; completed: number; cancelled: number; latestStatus?: string; latestUpdatedAt?: number } {
+    const counts = Object.fromEntries(this.exec(`SELECT status,count(*) AS n FROM employee_runtime_executions GROUP BY status`).map((row) => [String(row.status), Number(row.n)]));
+    const latest = this.exec(`SELECT status,updated_at FROM employee_runtime_executions ORDER BY updated_at DESC,rowid DESC LIMIT 1`)[0];
+    return {
+      total: Object.values(counts).reduce((sum: number, count) => sum + Number(count), 0),
+      running: Number(counts.running ?? 0), interrupted: Number(counts.interrupted ?? 0), failed: Number(counts.failed ?? 0),
+      completed: Number(counts.completed ?? 0), cancelled: Number(counts.cancelled ?? 0),
+      ...(latest ? { latestStatus: String(latest.status), latestUpdatedAt: Number(latest.updated_at) } : {}),
+    };
   }
 
   createExecution(input: { conversationId: string; mode: EmployeeRuntimeMode; inputJson: string; now?: number }): EmployeeRuntimeExecution {
@@ -442,6 +520,21 @@ function rowToMemory(row: SqlRow): EmployeeRuntimeMemory {
     scope: row.scope as EmployeeRuntimeMemory["scope"], kind: row.kind as EmployeeRuntimeMemory["kind"],
     content: String(row.content), essential: Number(row.essential) === 1,
     ...(row.origin === "automatic" ? { origin: "automatic" as const } : { origin: "manual" as const }),
+    createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
+  };
+}
+
+function rowToDelegation(row: SqlRow): EmployeeRuntimeDelegation {
+  let lineage: EmployeeRuntimeDelegation["lineage"] = { delegationId: String(row.id), rootDelegationId: String(row.id), parentDelegationId: null, hop: 1, employeePath: [] };
+  let permissionCeiling: string[] = [];
+  try { lineage = JSON.parse(String(row.lineage_json)) as EmployeeRuntimeDelegation["lineage"]; } catch { /* malformed retained rows stay bounded by the fallback */ }
+  try { permissionCeiling = JSON.parse(String(row.permission_ceiling_json)) as string[]; } catch { /* malformed retained rows mean no authority */ }
+  return {
+    id: String(row.id), conversationId: String(row.conversation_id), parentExecutionId: String(row.parent_execution_id),
+    childEmployeeId: String(row.child_employee_id), childConversationId: String(row.child_conversation_id),
+    ...(row.child_execution_id != null ? { childExecutionId: String(row.child_execution_id) } : {}),
+    status: row.status as EmployeeRuntimeDelegation["status"], task: String(row.task), lineage, permissionCeiling,
+    ...(row.result != null ? { result: String(row.result) } : {}), ...(row.error != null ? { error: String(row.error) } : {}),
     createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
   };
 }

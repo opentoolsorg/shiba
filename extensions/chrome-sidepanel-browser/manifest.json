@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Shiba Chrome browser",
+  "version": "0.1.0",
+  "description": "Let a direct Shiba Chat request use approved agent-owned Chrome tabs from the side panel.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1g9P2DdYqYSpFNRe+awMJJ0T9iwVOCS45F6ic9yc3h+pGaMHvMx6jSX7AZbXAkXxmFGgw+WhntfGB4zD12tcrmjwTESlzatjE/T5ivPINQnQlkZcygMHXIDplp3lDw3v9bGYaBMNOwBxIYzgU4Z7ultjYRHyTtlZyVFb+j1ybSj//NDZawxxn1ma8WObMMtTcELtc5emY4QxONV3XWUSv4RD2Co41LmzIHXhxuIhHkUT+VqrDPnYfyKuU6uxjo5csBfRpj28WWaz0QJTR8Wz+Y4+QDnDNuj4BbkrfW1a5pj3yo9DHkqMqQd0+PVEIOD/NrXCKNQh84v9IwWmi2QKrwIDAQAB",
+  "action": { "default_title": "Shiba Chrome browser" },
+  "side_panel": { "default_path": "panel.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["tabs", "tabGroups", "scripting", "storage", "sidePanel"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "externally_connectable": { "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"] },
+  "minimum_chrome_version": "116"
+}

@@ -9,7 +9,7 @@ import type { CustomAgentRecord } from "@shiba/shared";
 import { overridesFromCustomAgent, resolveCustomAgentForRun } from "./custom-agents-resolve.js";
 import type { Env } from "./env.js";
 import { DASHBOARD_ORG_ID } from "./org-request-auth.js";
-import { resolveEmployeeRunToolContext } from "./employee-run-tools.js";
+import { hasEmployeeRunToolGrants, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
 import { decideEmployeeActionApproval, type EmployeeApprovalRecord } from "./employee-tool-store.js";
 import { deliverSlackThreadReply } from "./slack-reply-review.js";
 import {
@@ -92,7 +92,7 @@ export async function chatEmployeeQueueExtras(
   let employeeToolPolicyVersion: number | undefined;
   if (agent.config.toolScopes?.length) {
     const policy = await resolveEmployeeRunToolContext(env as Env, agent.id, orgId);
-    if (!policy || policy.allowed.length !== agent.config.toolScopes.length) {
+    if (!hasEmployeeRunToolGrants(policy, agent.version, agent.config.toolScopes)) {
       return {
         ok: false,
         error: "Bot tool policy is unavailable or contains unsupported actions. Review employee tool grants in the dashboard.",

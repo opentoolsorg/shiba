@@ -56,8 +56,14 @@ export function isQuietRoutine(run: Pick<DelegatedRun, "routineRun" | "routineOu
 }
 
 export function routineIdentity(intake: string | null): DelegatedRun["routineRun"] {
-  const match = /^routine:([^:]+):(test|scheduled)$/.exec(intake ?? "");
+  const match = /^routine:([^:]+):(test|scheduled)(:dry)?$/.exec(intake ?? "");
   if (!match) return undefined;
-  try { return { automationId: decodeURIComponent(match[1]!), test: match[2] === "test" }; }
-  catch { return undefined; }
+  try {
+    return {
+      automationId: decodeURIComponent(match[1]!),
+      test: match[2] === "test",
+      // A dry run is only meaningful as a test run; anything else is ignored.
+      ...(match[3] && match[2] === "test" ? { dryRun: true } : {}),
+    };
+  } catch { return undefined; }
 }

@@ -63,8 +63,17 @@ Workspace → Member → Employee profile/version → Goal → Plan → Task
 | **Publication** | A separately approved external effect, idempotently anchored to a receipt. Execution success never implies permission to publish. |
 
 Employee-to-employee delegation is a regulated child-authority path, not a
-hidden agent network. It remains review-only until its activation gates in
-`docs/team-employee-coordination.md` are satisfied.
+hidden agent network. The EmployeeRuntime inference-only slice exposes
+`list_agents` and `delegate_agent`: the roster is access-filtered, child
+selection is server-side, lineage is server-derived, recursion is capped at six
+hops, child conversations are isolated per root/asker lineage, child tool
+capability, exact resource, and approval-level authority is intersected with the
+parent's current ceiling and can only narrow,
+and blocked children return Status/Result/Evidence/Unblock lines. This slice
+does not start repositories, sandboxes, collaboration execution handoffs, or
+external effects; those remain under the existing approval and orchestration
+paths. The review-only `employee-coordination.ts` ledger is still not execution
+authority.
 
 ## Layer breakdown
 

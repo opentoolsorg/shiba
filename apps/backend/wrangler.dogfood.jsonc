@@ -317,7 +317,7 @@
       // is what the dogfood Worker already runs.
       "images": {
         "sandbox": {
-          "image": "registry.cloudflare.com/73cf43cd7ec224111282832dc96b90e2/shiba-ai-coworker-sandbox-dogfood@sha256:71c773097b71380c3dcc7b02222ba2111fa3d9c8e6634ddb5a04b51009665cdd"
+          "image": "registry.cloudflare.com/73cf43cd7ec224111282832dc96b90e2/shiba-ai-coworker-sandbox-dogfood@sha256:de53ea560f8e1b004b47a0bc2241364f98f6dea7bac3e4762d18cd72f185458a"
         }
       }
     }

@@ -46,7 +46,7 @@ export function buildAutomationTask(automation: Automation, event: AutomationMat
 }
 
 export interface QueueAutomationRunInput {
-  routineRun?: { automationId: string; test: boolean };
+  routineRun?: { automationId: string; test: boolean; dryRun?: boolean };
   repoUrl: string;
   executionTarget?: Automation["executionTarget"];
   task: string;

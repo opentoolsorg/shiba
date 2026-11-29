@@ -147,12 +147,23 @@ export class Sandbox extends DurableObject<Env> {
     this.persistOutbound(config);
   }
 
-  async approveRepoScope(allowedPath: string): Promise<void> {
+  async approveRepoScope(
+    allowedPath: string,
+    dryRun?: { runId: string; automationId: string; workspaceId?: string },
+  ): Promise<void> {
     const config = this.getOutboundConfig();
     config.outboundByHost["github.com"] = {
       kind: "named",
       handler: "githubScoped",
-      params: { allowedPath },
+      params: dryRun
+        ? {
+            allowedPath,
+            dryRun: "1",
+            runId: dryRun.runId,
+            automationId: dryRun.automationId,
+            ...(dryRun.workspaceId ? { workspaceId: dryRun.workspaceId } : {}),
+          }
+        : { allowedPath },
     };
     this.persistOutbound(config);
   }

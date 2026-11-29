@@ -655,6 +655,36 @@ describe("durable artifact review state", () => {
 });
 
 describe("orchestrator run routes", () => {
+  it("refuses an unsigned dry-run intake rather than queueing a live run", async () => {
+    const instance = agent();
+    // Dev fallback: no key configured, so the Worker cannot vouch for a header.
+    delete (instance.env as { INTERNAL_SIGNING_KEY?: string }).INTERNAL_SIGNING_KEY;
+    const response = await instance.onRequest(new Request("https://internal/api/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", [LOCAL_INTAKE_HEADER]: "routine:nightly:test:dry" },
+      body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "inspect" }),
+    }));
+    expect(response.status).toBe(403);
+    expect(instance.state.runs).toEqual([]);
+    expect(instance.state.pendingApprovals ?? []).toEqual([]);
+  });
+
+  it("keeps the dry-run scope of a signed test-run intake", async () => {
+    const instance = agent();
+    instance.env.INTERNAL_SIGNING_KEY = "s".repeat(32);
+    const request = new Request("https://internal/api/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", [LOCAL_INTAKE_HEADER]: "routine:nightly:test:dry" },
+      body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "inspect" }),
+    });
+    await signInternalRequest(request, instance.env);
+    const response = await instance.onRequest(request);
+    expect(response.status).toBe(200);
+    const { approvalId } = await response.json() as { approvalId: string };
+    expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId)?.routineRun)
+      .toEqual({ automationId: "nightly", test: true, dryRun: true });
+  });
+
   it("still reclaims stale containers when draining the outbox fails", async () => {
     const instance = agent();
     instance.setState({ runs: [retained()] });
@@ -2424,6 +2454,17 @@ describe("bounded child approval queue", () => {
     expect((await requestChild(instance)).status).toBe(403);
     expect(instance.state.pendingApprovals ?? []).toHaveLength(0);
     expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+  it("queues a rehearsal's child as a rehearsal, so its writes stay blocked", async () => {
+    const { instance } = childHost();
+    instance.setState({ runs: [{ ...retained(), createdAt: Date.now(), updatedAt: Date.now(), queuedBy: "parent-principal",
+      subagentBudgetRemaining: 9, routineRun: { automationId: "nightly", test: true, dryRun: true } }] });
+    const response = await requestChild(instance);
+    expect(response.status).toBe(200);
+    const { approvalId } = await response.json() as { approvalId: string };
+    expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId)?.routineRun)
+      .toEqual({ automationId: "nightly", test: true, dryRun: true });
   });
 });
 

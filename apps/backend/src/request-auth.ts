@@ -105,6 +105,9 @@ export function isAuthenticated(request: Request, env: Env): boolean {
   // `/api/local` self-authenticates with a bearer token — same shape as
   // /mcp, exempt from the Access gate.
   if (isLocalRuntimePath(pathname)) return true;
+  // `/api/agent-host` self-authenticates with a signed device credential.
+  // `/api/agent-hosts` (plural) remains the dashboard-operator surface below.
+  if (pathname.startsWith("/api/agent-host/")) return true;
   // Anonymous previews may expose only the static shell and its assets.
   // This flag never grants API identity, private data, or execution authority.
   if (env.OPEN_DASHBOARD === "1" && (request.method === "GET" || request.method === "HEAD") &&

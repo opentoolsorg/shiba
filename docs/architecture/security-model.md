@@ -38,7 +38,7 @@ tests.
     non-completion, it records outcome unknown. Retries require a receipt anchor
     or reconciliation path.
 11. **Every surface authenticates.** Dashboard, channel ingress, MCP, webhooks,
-    local daemon, browser/computer control, and internal service calls use their
+    local daemon, outbound agent host, browser/computer control, and internal service calls use their
     own authentication and authorization boundary.
 12. **Egress is policy-controlled.** Sandbox egress starts deny-by-default and
     opens only for approved destinations. Other lanes use explicit provider or
@@ -76,6 +76,8 @@ AI employees broaden the security model beyond the coding sandbox:
 - artifact workspaces need private storage and provenance;
 - browser profiles and shared computers need explicit grants and release;
 - local machine execution must remain tied to the paired user/machine lane;
+- outbound agent-host enrollment must bind the operator-approved owner, device key fingerprint, verification phrase, and selected folder roots; revocation must be authoritative for later polls and credential renewal;
+- host folder grants are control-plane approval scope and daemon run-root placement checks, not an OS filesystem sandbox around the harness process;
 - employee-to-employee execution remains disabled until the coordination gates
   in `docs/team-employee-coordination.md` pass.
 
