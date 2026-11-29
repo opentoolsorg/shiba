@@ -159,6 +159,19 @@ describe("T31 invariant — steering never bypasses the approval gate & cancels 
     expect(host.runs[0]!.envSealed).toBeUndefined();
   });
 
+  it("carries the approved cloud computer display onto the reapproval", async () => {
+    const run = makeRun({ computer: true, computerDisplay: "1440x900" });
+    const host = makeHost([run]);
+    const res = await handleSteeringRequest(host, run.runId, { message: "continue on the same desktop" });
+    expect(res.status).toBe(202);
+    expect(host.approvals[0]).toMatchObject({
+      computer: true,
+      runtime: "sandbox",
+      sandboxProvider: "cloudflare",
+      computerDisplay: "1440x900",
+    });
+  });
+
   it("rejects combined task text over the cap before cancelling", async () => {
     const run = makeRun({ task: "x".repeat(4000) });
     const host = makeHost([run]);
