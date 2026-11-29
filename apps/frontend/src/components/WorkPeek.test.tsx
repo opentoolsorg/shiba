@@ -267,7 +267,7 @@ describe("Work inspector", () => {
     expect(screen.queryByText(/^Browser panel, session/)).toBeNull();
   });
 
-  it("shows the thread-scoped live browser only when a thread is selected", () => {
+  it("keeps the thread-scoped live browser beside custom active-thread steps", () => {
     render(
       <WorkPeek
         task={{ id: "thread-ready", kind: "session", title: "Ready thread", repo: "", group: "running", stateLabel: "Running", updatedAt: 1 }}
@@ -275,8 +275,10 @@ describe("Work inspector", () => {
         onTabChange={() => {}}
         onClose={() => {}}
         sessionId="thread-ready"
+        renderContent={() => <p>Active thread timeline</p>}
       />,
     );
+    expect(screen.getByText("Active thread timeline")).toBeTruthy();
     expect(screen.getByText("Browser panel, session thread-ready")).toBeTruthy();
   });
 

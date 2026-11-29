@@ -91,7 +91,10 @@ export function WorkPeek(props: WorkPeekProps) {
   const frozenRunId = storedApproval?.kind === "pr_publish" && typeof storedApproval.payload === "object" && storedApproval.payload !== null ? (storedApproval.payload as { runId?: unknown }).runId : undefined;
   const publicationRunId = typeof frozenRunId === "string" && frozenRunId ? frozenRunId : undefined;
   const frozen = storedApproval?.payload ?? pendingApproval?.input;
-  const content =
+  const threadBrowser = task.kind === "session" && props.sessionId !== undefined ? (
+    <BrowserPanel sessionId={props.sessionId} />
+  ) : null;
+  const baseContent =
     custom ??
     (tab === "approval" ? (
       storedApproval && props.decisionResults?.[task.id] === "queued" ? (
@@ -243,11 +246,10 @@ export function WorkPeek(props: WorkPeekProps) {
             showDiff={false}
           />
         ) : null}
-        {task.kind === "session" && props.sessionId !== undefined ? (
-          <BrowserPanel sessionId={props.sessionId} />
-        ) : null}
+        {threadBrowser}
       </div>
     ));
+  const content = custom && threadBrowser ? <>{custom}{threadBrowser}</> : baseContent;
 
   return (
     <WorkDetailModal label={`Work inspector: ${task.title}`} onClose={onClose}>
