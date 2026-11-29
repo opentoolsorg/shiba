@@ -174,18 +174,22 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
       .bind(message.sourceKind, message.sourceId, message.version)
       .all<{ id: string }>();
     const staleIds = stale.results.map((row) => row.id);
+    const chunkIdPrefix = `kchunk_${message.sourceKind}_${message.sourceId}_${message.version}_`;
+    const replacementIds = new Set(chunks.map((_, ordinal) => `${chunkIdPrefix}${ordinal}`));
+    const cleanupIds = staleIds.filter((id) => !replacementIds.has(id));
     // FTS rowids mirror knowledge_chunks rowids, so deletion uses the FTS
     // rowid index rather than scanning the unindexed chunk_id text column.
     const writes = [];
-    if (staleIds.length) {
+    if (cleanupIds.length) {
       // Persist cleanup intent in the same atomic replacement. If the external
       // vector delete later fails, a retry can still recover these ids after
-      // their chunk rows have been replaced.
+      // their chunk rows have been replaced. Ids this run reinserts are not
+      // cleanup candidates: deleting them could erase live embeddings.
       writes.push(
         env.AGENT_AUDIT.prepare(
           `INSERT OR IGNORE INTO knowledge_vector_cleanup (chunk_id, source_kind, source_id, created_at)
            SELECT value, ?, ?, ? FROM json_each(?)`,
-        ).bind(message.sourceKind, message.sourceId, now, JSON.stringify(staleIds)),
+        ).bind(message.sourceKind, message.sourceId, now, JSON.stringify(cleanupIds)),
       );
     }
     writes.push(
@@ -203,7 +207,6 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
       values: number[];
       metadata: Record<string, string | number>;
     }> = [];
-    const chunkIdPrefix = `kchunk_${message.sourceKind}_${message.sourceId}_${message.version}_`;
     const chunkValues = JSON.stringify(chunks);
     if (chunks.length) {
       // Bulk JSON1 inserts keep the atomic replacement small enough for large

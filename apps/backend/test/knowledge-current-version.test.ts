@@ -99,8 +99,9 @@ describe.each(["note", "file"] as const)("current %s knowledge", (kind) => {
       expect(await f.search()).toMatchObject([{ text: `qa note edited\n${marker}` }]);
       await f.database.prepare(`DELETE FROM knowledge_fts`).run();
       expect(await f.search()).toMatchObject([{ text: `qa note edited\n${marker}` }]);
+      const deleteCalls = f.deleteByIds.mock.calls.length;
       await f.ingest(v2);
-      expect(f.deleteByIds).toHaveBeenLastCalledWith(current.map((chunk) => chunk.id));
+      expect(f.deleteByIds).toHaveBeenCalledTimes(deleteCalls);
       expect(await f.search()).toHaveLength(1);
       expect((await f.database.prepare(`SELECT chunk_id FROM knowledge_fts`).all()).results).toHaveLength(1);
     } finally { f.sqlite.close(); }
@@ -120,6 +121,28 @@ describe.each(["note", "file"] as const)("current %s knowledge", (kind) => {
 
       await f.ingest();
       expect(f.deleteByIds).toHaveBeenCalledWith(["stale-cleanup"]);
+      expect(await f.database.prepare(`SELECT COUNT(*) AS count FROM knowledge_vector_cleanup`).first()).toMatchObject({ count: 0 });
+    } finally { f.sqlite.close(); }
+  });
+
+  it("does not delete deterministic embeddings a same-version retry re-upserts", async () => {
+    const f = await fixture(kind);
+    try {
+      const database = f.database;
+      const originalBatch = database.batch.bind(database) as (statements: D1PreparedStatement[]) => Promise<unknown[]>;
+      let batches = 0;
+      (database as { batch: unknown }).batch = async (statements: D1PreparedStatement[]) => {
+        batches += 1;
+        if (batches === 2) throw new Error("terminal write failed");
+        return originalBatch(statements);
+      };
+      await expect(f.ingest()).rejects.toThrow("terminal write failed");
+      (database as { batch: unknown }).batch = originalBatch;
+      expect((await f.chunks()).results).toHaveLength(1);
+
+      await f.ingest();
+      expect(f.deleteByIds).not.toHaveBeenCalled();
+      expect((await f.chunks()).results).toHaveLength(1);
       expect(await f.database.prepare(`SELECT COUNT(*) AS count FROM knowledge_vector_cleanup`).first()).toMatchObject({ count: 0 });
     } finally { f.sqlite.close(); }
   });
