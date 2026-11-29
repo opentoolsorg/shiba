@@ -93,6 +93,9 @@ importers:
       eslint:
         specifier: ^9.39.5
         version: 9.39.5(jiti@2.7.0)
+      jiti:
+        specifier: 2.7.0
+        version: 2.7.0
       knip:
         specifier: 6.37.0
         version: 6.37.0
