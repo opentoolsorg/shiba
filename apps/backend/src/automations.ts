@@ -21,6 +21,7 @@
  * Worker, in Vitest, and anywhere else without modification.
  */
 import { InputError, parseGitHubRepoUrl } from "./security.js";
+import { parseRoutineWatch, type RoutineWatch, type RoutineWatchState } from "./routine-watch.js";
 import { executionTargetSchema, type DryRunBlockedAction, type ExecutionTarget } from "@shiba/shared";
 import { postSystemOne, readNoulAnswer, type TypeSafeFetch } from "./typesafe.js";
 
@@ -47,6 +48,8 @@ export interface ScheduleTrigger extends TriggerBase {
   timezone?: string;
   /** Optional friendly schedule (daily/weekly/monthly/interval). */
   structured?: import("./automation-schedules.js").StructuredSchedule;
+  /** Optional read-only watch checked before a scheduled model wake. */
+  watch?: RoutineWatch;
 }
 
 export interface GitHubTrigger extends TriggerBase {
@@ -149,6 +152,8 @@ export interface Automation {
   occurrences?: ScheduleOccurrence[];
   /** Refused writes from recent test runs, newest last. Never executed. */
   testRunBlocked?: DryRunBlockedAction[];
+  /** Per schedule-trigger watch state (`t{triggerIndex}`), including baselines and failures. */
+  watchStates?: Record<string, RoutineWatchState>;
   /** Emit outbound WS09 `automation.finished` when the run reaches a terminal state. */
   terminalWebhook?: boolean;
 }
@@ -221,7 +226,7 @@ export type AutomationMatchEvent =
   | ({ kind: "slack" } & SlackAutomationEvent)
   | ({ kind: "linear" } & LinearAutomationEvent)
   | { kind: "webhook"; secret: string; batchedBodies?: string[] }
-  | { kind: "schedule"; nowMs: number }
+  | { kind: "schedule"; nowMs: number; watches?: Record<string, { kind: "url"; url: string; output: string; outputHash: string; bytes: number; attempts: number }> }
   | { kind: "manual" };
 
 export interface MatchedTrigger {
@@ -763,6 +768,7 @@ export function createAutomation(input: CreateAutomationInput): CreatedAutomatio
   const triggers = input.triggers.map((trigger) => ({
     ...trigger,
     ...(trigger.kind === "schedule" && trigger.timezone ? { timezone: trigger.timezone.trim() } : {}),
+    ...(trigger.kind === "schedule" && trigger.watch ? { watch: parseRoutineWatch(trigger.watch) } : {}),
     ...(trigger.kind === "github" ? {
       events: [...trigger.events],
       ...(trigger.repos ? { repos: [...trigger.repos] } : {}),
@@ -783,6 +789,15 @@ export function createAutomation(input: CreateAutomationInput): CreatedAutomatio
     if (trigger.kind === "github" && trigger.events.length === 0) {
       throw new InputError("GitHub triggers need at least one event.");
     }
+    if (trigger.kind === "schedule" && trigger.watch !== undefined) {
+      parseRoutineWatch(trigger.watch);
+    }
+  }
+  if (triggers.filter((trigger) => trigger.kind === "schedule" && trigger.watch).length > 1) {
+    throw new InputError("An automation supports at most one watched schedule trigger.");
+  }
+  if (triggers.some((trigger) => trigger.kind === "schedule" && trigger.watch) && triggers.filter((trigger) => trigger.kind === "schedule").length > 1) {
+    throw new InputError("A watched schedule cannot share an automation with another schedule trigger; create a separate routine.");
   }
   const needsSecret = triggers.some((trigger) => trigger.kind === "webhook");
   const webhookSecret = needsSecret ? randomHex(32) : null;

@@ -183,6 +183,7 @@ function makeEnvWithTwoMailboxes() {
     { match: "/internal/mailbox/threads/thr-1", body: { thread: { id: "thr-1", subject: "Deploy request", last_message_at: 1000, emails: [emailA] } } },
     { method: "POST", match: "/internal/mailbox/drafts", body: { draft: draftA }, status: 201 },
     { match: /^\/internal\/mailbox\/drafts$/, body: { drafts: [draftA] } },
+    { method: "PATCH", match: "/internal/mailbox/drafts/drf-1", body: { draft: { ...draftA, subject: "Edited subject", body_text: "edited body", updated_at: 1600 } } },
     { match: "/internal/mailbox/drafts/drf-1", body: { draft: draftA } },
     { method: "POST", match: "/internal/mailbox/drafts/drf-1/queue", body: { draft: { ...draftA, status: "queued" } } },
     { method: "POST", match: "/internal/mailbox/emails/eml-a1/read", body: { email: { ...emailA, status: "read" }, changed: true } },
@@ -210,6 +211,8 @@ describe("dashboard inbox routes", () => {
       .toBe("downloadAttachment");
     expect(spec.paths["/api/drafts/{draftId}/send"]?.post?.operationId)
       .toBe("queueDraftSend");
+    expect(spec.paths["/api/drafts/{draftId}"]?.patch?.operationId)
+      .toBe("updateDraft");
     const blocked = await worker.fetch(
       new Request("https://worker/api/email/openapi.json"),
       { ...env, ACCESS_AUD: "required-aud" } as Env,
@@ -537,6 +540,24 @@ describe("dashboard inbox routes", () => {
     expect(response.status).toBe(201);
     const body = (await response.json()) as { mailbox: string };
     expect(body.mailbox).toBe("agent-a@shiba.dev");
+  });
+
+
+  it("PATCH /api/drafts/:id edits only the located registered mailbox draft", async () => {
+    const { env, stubA, stubB } = makeEnvWithTwoMailboxes();
+    const response = await worker.fetch(new Request("http://localhost/api/drafts/drf-1", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subject: "Edited subject", body_text: "edited body" }),
+    }), env, ctx);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ mailbox: "agent-a@shiba.dev", draft: { id: "drf-1", subject: "Edited subject", body_text: "edited body" } });
+    const patch = stubA.calls.find((call) => call.method === "PATCH");
+    expect(patch?.url).toBe("https://internal/internal/mailbox/drafts/drf-1");
+    expect(JSON.parse(patch?.body ?? "{}")).toEqual({ subject: "Edited subject", body_text: "edited body" });
+    expect(stubB.calls.some((call) => call.method === "PATCH")).toBe(false);
+    expect((await worker.fetch(new Request("http://localhost/api/drafts/drf-none", {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject: "x" }),
+    }), env, ctx)).status).toBe(404);
   });
 
   it("POST /api/drafts/:id/send refuses while the approval bridge is unwired", async () => {
