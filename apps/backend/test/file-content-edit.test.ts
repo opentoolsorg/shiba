@@ -139,6 +139,21 @@ describe("file content editing", () => {
     }
   });
 
+  it("rejects edited control bytes instead of saving a file the editor cannot reopen", async () => {
+    const { env, sqlite, objects, sent } = fixture();
+    try {
+      const record = await seed(env);
+      const response = await handleFiles(patch(record.id, { content: "\u001b[31mred\u001b[0m", expectedVersion: 1 }), env);
+      expect(response?.status).toBe(422);
+      const body = await response?.json() as { error?: string };
+      expect(body.error).toMatch(/control characters/);
+      expect(sent).toHaveLength(0);
+      expect([...objects.keys()]).toEqual(["files/brief"]);
+    } finally {
+      sqlite.close();
+    }
+  });
+
   it("edits files containing multi-byte UTF-8 characters", async () => {
     const { env, sqlite, objects, sent } = fixture();
     try {

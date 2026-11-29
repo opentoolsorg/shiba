@@ -143,6 +143,9 @@ export async function updateTextFileContent(
   if (bytes.byteLength > KNOWLEDGE_TEXT_EDIT_MAX_BYTES) {
     throw new FilesStoreError("Edited file exceeds the 256 KiB text editing limit.", 413);
   }
+  if (!isUtf8TextBytes(bytes)) {
+    throw new FilesStoreError("Edited content contains control characters that cannot be round-tripped safely. Remove them before saving.", 422);
+  }
   const stored = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM files WHERE id=?`)
     .bind(fileId).first<{ r2_key: string }>();
   if (!stored) throw new KnowledgeAccessError("File not found.", 404);
