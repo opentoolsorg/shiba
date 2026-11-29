@@ -70,8 +70,10 @@ export function useRoomLinkRoute(actorId: string | null, directory: Directory) {
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, [clearIntent]);
   const clearForWorkspaceSelection = useCallback((targetWorkspaceId: string) => {
-    if (targetWorkspaceId !== directory.selectedWorkspaceId || intent) clear();
-  }, [clear, directory.selectedWorkspaceId, intent]);
+    const preserveActiveRoom = Boolean(intent && intent !== "invalid" && membership &&
+      targetWorkspaceId === intent.workspaceId && directory.selectedWorkspaceId === intent.workspaceId);
+    if (!preserveActiveRoom && (targetWorkspaceId !== directory.selectedWorkspaceId || intent)) clear();
+  }, [clear, directory.selectedWorkspaceId, intent, membership]);
   const onRoomChange = useCallback((roomId: string, options: { push?: boolean } = {}) => {
     if (!actorId || !directory.verified || directory.error || !isRoomId(roomId) ||
       !directory.workspaces.some((workspace) => workspace.workspaceId === directory.selectedWorkspaceId && workspace.membership.workspaceId === directory.selectedWorkspaceId && workspace.membership.userId === actorId)) return;

@@ -126,6 +126,18 @@ describe("canonical workspace room links", () => {
     expect(window.location.search).toBe("");
     expect(result.current.ready).toBe(true);
   });
+  it("keeps a valid room link when the active team selection is unchanged", () => {
+    openLink();
+    const value = { ...directory(), selectedWorkspaceId: workspaceId };
+    const { result } = renderHook(() => useRoomLinkRoute(actor, value));
+    expect(result.current.ready).toBe(true);
+    const search = window.location.search;
+
+    act(() => result.current.clearForWorkspaceSelection(workspaceId));
+
+    expect(window.location.search).toBe(search);
+    expect(result.current.roomId).toBe(roomId);
+  });
   it("clears a bare personal project selector when navigation changes workspace", () => {
     window.history.replaceState(null, "", "/projects/?project=personal-project");
     const value = directory();
