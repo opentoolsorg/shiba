@@ -33,6 +33,8 @@ Check the full task and repository in the reply. Choose **Approve** to allow tha
 
 Only configured approvers can decide. Telegram approvals are handled in that chat; do not look for the same card in the dashboard.
 
+The first approval starts the run only. If approved repository work produces changes, Shiba posts a separate publication approval in the same chat or topic before pushing those changes and opening a pull request. Rejecting it leaves the completed work unpublished.
+
 ## Read the outcome
 
 Shiba posts progress and the result back to the chat. Follow any pull request link and inspect the actual changes and checks. If a run fails, read its error before starting another.

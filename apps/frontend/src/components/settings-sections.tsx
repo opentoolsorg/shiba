@@ -147,7 +147,8 @@ function ChecklistRow({
   detail,
 }: {
   label: string;
-  ok: boolean;
+  /** true = present, false = absent, null = local state could not be read. */
+  ok: boolean | null;
   detail: string;
 }): JSX.Element {
   return (
@@ -155,14 +156,14 @@ function ChecklistRow({
       <span
         aria-hidden="true"
         className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[var(--radius-button)] border text-[10px] font-bold ${
-          ok
+          ok === true
             ? "border-[var(--success)]/40 bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success)]"
             : "border-[var(--border-2)] bg-[var(--secondary)] text-[var(--muted-foreground-2)]"
         }`}
       >
-        {ok ? "✓" : "·"}
+        {ok === true ? "✓" : ok === null ? "?" : "·"}
       </span>
-      <span className="sr-only">{ok ? "Configured" : "Not configured"}</span>
+      <span className="sr-only">{ok === true ? "Configured" : ok === null ? "Unknown" : "Not configured"}</span>
       <div className="min-w-0 flex-1">
         <div className="text-xs font-medium text-[var(--fg)]">{label}</div>
         <div className="font-mono text-[11px] text-[var(--muted-foreground-2)]">{detail}</div>
@@ -331,12 +332,12 @@ function SlackReadinessRows({ status }: { status: SetupStatus }): JSX.Element {
       <ChecklistRow
         label="Slack signing secret"
         ok={status.slack.signingSecret}
-        detail="SLACK_SIGNING_SECRET — verifies Slack callbacks"
+        detail="SLACK_SIGNING_SECRET — real Slack app secret; presence is not live validation"
       />
       <ChecklistRow
         label="Slack bot token"
         ok={status.slack.botToken}
-        detail="SLACK_BOT_TOKEN — posts approval cards"
+        detail="SLACK_BOT_TOKEN — real Slack app bot token; presence is not live validation"
       />
       <ChecklistRow
         label="Slack approvers"
@@ -404,6 +405,12 @@ function AutomationsRows({ status }: { status: SetupStatus }): JSX.Element {
 }
 
 function MailboxRows({ status }: { status: SetupStatus }): JSX.Element {
+  const emailChannel = status.channels?.email;
+  const registeredDetail = emailChannel === undefined
+    ? "REGISTERED_TASK_MAILBOX — backend does not report registry state"
+    : emailChannel.registeredMailboxes === null
+      ? "REGISTERED_TASK_MAILBOX — mailbox registry unreadable, so registration is unknown"
+      : `REGISTERED_TASK_MAILBOX — ${emailChannel.registeredMailboxes} mailbox(es) registered locally; intake must map one`;
   return (
     <>
       <ChecklistRow
@@ -426,6 +433,19 @@ function MailboxRows({ status }: { status: SetupStatus }): JSX.Element {
         ok={status.transactionalEmail.queueBound}
         detail="EMAIL_QUEUE binding (WS01) for durable delivery and retries."
       />
+      <ChecklistRow
+        label="Email task intake settings"
+        ok={emailChannel ? emailChannel.intakeConfigured : null}
+        detail="EMAIL_TASK_SENDERS + EMAIL_TASK_EMPLOYEES — local intake configuration only."
+      />
+      <ChecklistRow
+        label="Registered task mailbox"
+        ok={emailChannel ? (emailChannel.registeredMailboxes === null ? null : emailChannel.registeredTaskMailbox) : null}
+        detail={registeredDetail}
+      />
+      <div className="border-t border-[var(--border-1)] px-4 py-2.5 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+        Cloudflare Email Routing is external to this status. Local mailbox registration and bindings do not prove inbound or outbound live delivery.
+      </div>
     </>
   );
 }
@@ -483,7 +503,7 @@ function SlackSection({
       {!status.slack.botToken || !status.slack.signingSecret ? (
         <SlackSetupCard />
       ) : (
-        <p role="status">Slack signing secret and bot token are configured. <a href="/docs/slack-setup/" className="underline">Check the Slack connection</a>.</p>
+        <p role="status">Slack signing secret and bot token values are present, but live Slack access is not verified here. <a href="/docs/slack-setup/" className="underline">Check the Slack connection</a>.</p>
       )}
       <GroupCard title="Slack readiness">
         <SlackReadinessRows status={status} />

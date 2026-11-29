@@ -22,17 +22,21 @@ An approver decides in one of two places:
 - **Dashboard**: the request appears in **Approvals** with the full task. Only people on `DASHBOARD_APPROVERS` can decide it.
 - **Slack**: when `SLACK_APPROVALS_CHANNEL` is set, an approval card is posted there. Only people on `SLACK_APPROVERS` can press its buttons.
 
-After approval, the selected employee runs the task. Progress and results are in the dashboard, and the email request doesn't ask Shiba to publish a pull request.
+After approval, the selected employee runs the task. Progress and results are in the dashboard. If approved repository work produces changes, Shiba asks for a separate publication approval before pushing those changes and opening a pull request. That publication decision never happens by email; it stays in the dashboard or Slack. Rejecting it leaves the completed work unpublished.
 
 ## Set up email intake
 
 This part is for your installation administrator. Email intake is off until you configure it.
 
-1. Set up inbound mail first: route each address to the Worker with Cloudflare Email Routing and register it as a mailbox, as described under **Agent mailbox** in [Launch](/docs/launch/). Replies go out through the `SEND_EMAIL` binding; without it, requests are still queued but senders get no reply.
+1. Set up inbound mail first: route each address to the Worker with Cloudflare Email Routing and register it as a mailbox, as described under **Agent mailbox** in [Launch](/docs/launch/). Replies go out through the `SEND_EMAIL` binding; without it, requests are still queued but senders get no reply. Registering the mailbox and setting intake variables are only local Shiba configuration: they do not create DNS, routing, or a Cloudflare Email Routing rule, and `/api/setup/status` cannot verify that external routing. A real test message is the proof that inbound delivery is live.
 2. Map each task mailbox to a saved employee in this installation with `EMAIL_TASK_EMPLOYEES`, for example `{"dev@your-company.example": "engineering"}`. Use the employee ID or slug. Other registered mailboxes still only receive ordinary mail.
 3. Set `EMAIL_TASK_SENDERS` to a comma-separated list of exact sender addresses, such as `alice@your-company.example,bob@your-company.example`. Leaving it empty turns task intake off.
 4. Optionally set `EMAIL_TASK_REPOS` to a JSON map from mailbox address to repository, for example `{"dev@your-company.example": "https://github.com/owner/repo"}`.
 5. Make sure `DASHBOARD_APPROVERS` (and `SLACK_APPROVERS` if you use the Slack card) names the people who should decide. Sender allowlisting lets people request work, not approve it.
+
+Mailbox keys in `EMAIL_TASK_EMPLOYEES` and `EMAIL_TASK_REPOS` must be lowercase exact addresses; uppercase keys never match because inbound recipients are normalized before lookup. `GET /api/setup/status` includes setup-doctor findings for malformed JSON, invalid sender entries, unusable mailbox keys, and invalid repository URLs. The findings use counts and setting names only, never the configured addresses or repository values.
+
+That status check is local configuration validation only. It cannot prove that the domain's DNS, Cloudflare Email Routing rule, or registered mailbox is correct. Send a real message from an allowed address to prove end-to-end delivery.
 
 ### Which mail is accepted
 

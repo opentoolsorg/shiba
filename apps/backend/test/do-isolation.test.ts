@@ -42,7 +42,19 @@ const principal: TokenRecord = { principal: "agent-a", orgId: "workspace-a", sco
 const requests: Request[] = [];
 const token = "a-deployment-trigger-token-at-least-32-characters";
 function environment(flag?: string): Env {
-  return { SHIBA_SCOPED_DO: flag, CodingOrchestrator: {}, TRIGGER_TOKEN: token, SLACK_SIGNING_SECRET: "signed" } as unknown as Env;
+  const seen = new Set<string>();
+  return {
+    SHIBA_SCOPED_DO: flag, CodingOrchestrator: {}, TRIGGER_TOKEN: token, SLACK_SIGNING_SECRET: "signed",
+    Automations: {
+      idFromName: () => "automations",
+      get: () => ({ fetch: async (input: Request | string) => {
+        const body = (await new Request(input).json()) as { key?: string };
+        if (typeof body.key === "string" && seen.has(body.key)) return Response.json({ seen: true });
+        if (typeof body.key === "string") seen.add(body.key);
+        return Response.json({ seen: false });
+      } }),
+    },
+  } as unknown as Env;
 }
 function tools(env: Env) {
   const handlers = new Map<string, McpToolHandler>();
@@ -56,7 +68,7 @@ function names() { return vi.mocked(getAgentByName).mock.calls.map(([, name]) =>
 async function slash(env: Env, teamId = "TEAM_A") {
   return handleSlackCommand(new Request("https://worker.test/api/slack/command", {
     method: "POST",
-    body: new URLSearchParams({ command: "/shiba", team_id: teamId, channel_id: "CHANNEL_A", user_id: "USER_A", text: "https://github.com/example/repo fix bug" }),
+    body: new URLSearchParams({ command: "/shiba", team_id: teamId, channel_id: "CHANNEL_A", user_id: "USER_A", text: "https://github.com/example/repo fix bug", trigger_id: `${Date.now()}.${Math.random().toString(16).slice(2)}` }),
   }), env);
 }
 

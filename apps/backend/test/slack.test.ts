@@ -147,12 +147,28 @@ describe("Slack post outcome classification", () => {
 
 describe("slack slash command", () => {
   const ROUTE_SECRET = "test-route-signing-secret";
+  let triggerSequence = 0;
+
+  function automationsFixture() {
+    const seen = new Set<string>();
+    return {
+      idFromName: () => "automations",
+      get: () => ({
+        fetch: async (input: Request | string) => {
+          const body = (await new Request(input).json()) as { key?: string };
+          if (typeof body.key === "string" && seen.has(body.key)) return Response.json({ seen: true });
+          if (typeof body.key === "string") seen.add(body.key);
+          return Response.json({ seen: false });
+        },
+      }),
+    };
+  }
 
   async function signedCommandRequest(
     params: Record<string, string>,
     secret = ROUTE_SECRET,
   ): Promise<Request> {
-    const body = new URLSearchParams({ team_id: "T123", channel_id: "C456", ...params }).toString();
+    const body = new URLSearchParams({ team_id: "T123", channel_id: "C456", trigger_id: `13345224609.${++triggerSequence}`, ...params }).toString();
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = await sign(secret, timestamp, body);
     return new Request("https://example.com/api/slack/command", {
@@ -166,7 +182,7 @@ describe("slack slash command", () => {
   }
 
   function routeEnv(overrides: Record<string, unknown> = {}) {
-    return { SLACK_SIGNING_SECRET: ROUTE_SECRET, CodingOrchestrator: {}, ...overrides } as never;
+    return { SLACK_SIGNING_SECRET: ROUTE_SECRET, CodingOrchestrator: {}, Automations: automationsFixture(), ...overrides } as never;
   }
 
   it("routes slash command to orchestrator and returns Task queued", async () => {
@@ -196,6 +212,38 @@ describe("slack slash command", () => {
     const actions = body.blocks?.find((b) => b.type === "actions");
     expect(JSON.stringify(actions)).toContain("a-77");
     expect(JSON.stringify(actions)).toContain("slack-command:T123:C456");
+  });
+
+  it("fails closed without queueing when command dedupe is unavailable", async () => {
+    const request = await signedCommandRequest({
+      command: "/shiba",
+      text: "https://github.com/owner/repo Fix the login bug",
+    });
+    const brokenAutomations = {
+      idFromName: () => "automations",
+      get: () => ({ fetch: async () => Response.json({ error: "down" }, { status: 500 }) }),
+    };
+    const fetchMock = vi.fn(async () => Response.json({ approvalId: "unused" }));
+    const response = await handleSlackCommand(request, routeEnv({ Automations: brokenAutomations }), {
+      orchestratorStub: { fetch: fetchMock },
+    });
+    expect(response?.status).toBe(200);
+    expect(JSON.stringify(await response?.json())).toContain("could not confirm");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("dedupes a retried slash command trigger id", async () => {
+    const trigger_id = "13345224609.000001";
+    const env = routeEnv();
+    const fetchMock = vi.fn(async () => Response.json({ approvalId: "dedupe-approval" }));
+    for (const expected of ["Task queued", "Already processed"]) {
+      const request = await signedCommandRequest({
+        command: "/shiba", trigger_id, text: "https://github.com/owner/repo Fix the login bug",
+      });
+      const response = await handleSlackCommand(request, env, { orchestratorStub: { fetch: fetchMock } });
+      expect(JSON.stringify(await response?.json())).toContain(expected);
+    }
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("seals configured canvas origin only after verifying the Slack command", async () => {

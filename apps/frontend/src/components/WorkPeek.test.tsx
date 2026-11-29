@@ -104,6 +104,24 @@ describe("Work inspector", () => {
     expect(screen.getByTestId("board-column-todo").textContent).toContain("Ready thread");
     expect(screen.queryByRole("combobox")).toBeNull();
   });
+  it("shows a budget-held run as paused instead of merely pending", () => {
+    const held: RetainedRun = {
+      ...run,
+      status: "pending",
+      pullUrl: undefined,
+      budgetHold: { approvalId: "budget-override:run-one:1", blockedPeriods: ["daily", "run"], at: 1794560500000 },
+    };
+    render(<WorkView runs={[held]} />);
+    expect(screen.getByText("Paused for budget approval")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Inspect persisted evidence/ }));
+    const modal = screen.getByRole("dialog", { name: /Work inspector/ });
+    expect(within(modal).getAllByText("Paused for budget approval").length).toBeGreaterThan(0);
+    expect(modal.textContent).toContain("Execution is paused because continuing would exceed the daily and per-run spending limit");
+    expect(modal.textContent).toContain("budget-override:run-one:1");
+    expect(modal.textContent).toContain("must resolve before this run can continue");
+  });
+
   it("opens over the board, remembers layout and restores focus after Escape", () => {
     window.history.replaceState(
       { key: "router-entry" },

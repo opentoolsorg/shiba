@@ -1,6 +1,6 @@
 /**
  * ChannelMatrix — the honest omnichannel capability and setup matrix for
- * Slack, Discord, Teams, Telegram, and the planned Gmail / iOS surfaces.
+ * Slack, Discord, Teams, Telegram, email, and the planned iOS surface.
  *
  * Every capability cell reflects what the backend channel adapters actually
  * implement today (see `apps/backend/src/channels/*`): a "No" here is a real
@@ -11,10 +11,17 @@
 import type { JSX } from "react";
 import { ToneChip, type ChipTone } from "./ToneChip";
 
-export type ChannelSurfaceId = "slack" | "discord" | "teams" | "telegram" | "gmail" | "ios";
+export type ChannelSurfaceId = "slack" | "discord" | "teams" | "telegram" | "email" | "ios";
 
-/** Live connection read for a surface, when the dashboard has a real API for it. */
-export type ChannelConnectionState = "connected" | "disconnected" | "checking" | "unknown";
+/** Connection proof for a surface: a real live read where one exists, or explicit local-setup state. */
+export type ChannelConnectionState =
+  | "connected"
+  | "disconnected"
+  | "configured"
+  | "partiallyConfigured"
+  | "notConfigured"
+  | "checking"
+  | "unknown";
 
 export type ChannelCapabilityState = "yes" | "no" | "partial" | "elsewhere";
 
@@ -52,7 +59,7 @@ export const CHANNEL_CAPABILITY_MATRIX: readonly ChannelMatrixEntry[] = [
     id: "slack",
     name: "Slack",
     implementation: "implemented",
-    implementationNote: "Full chat lane: queue tasks, approve runs, receive results in-thread.",
+    implementationNote: "Full chat lane: queue tasks, approve runs, receive results in-thread. Requires credentials from a real Slack app.",
     approvals: yes("Approve/Reject buttons post in-channel; only allow-listed approvers can press them."),
     publication: yes("The second pull-request publication approval posts into the originating channel."),
     history: yes("Channel and thread history through conversations.history."),
@@ -97,10 +104,10 @@ export const CHANNEL_CAPABILITY_MATRIX: readonly ChannelMatrixEntry[] = [
     setupLabel: "Telegram setup guide",
   },
   {
-    id: "gmail",
-    name: "Gmail / email",
+    id: "email",
+    name: "Email",
     implementation: "partial",
-    implementationNote: "Inbound email is a task front door and replies are post-only. A full Gmail chat surface is planned.",
+    implementationNote: "Inbound email is a task front door and replies are post-only. Cloudflare Email Routing must deliver a registered address before this lane is live. A full Gmail chat surface is planned separately.",
     approvals: no("No", "Email is spoofable, so nothing a sender writes can decide an approval; approvals stay in the dashboard and chat channels."),
     publication: no("No", "Publication approvals are never decided over email."),
     history: no("No", "The email transport is post-only."),
@@ -135,16 +142,34 @@ const IMPLEMENTATION_CHIP: Record<ChannelMatrixEntry["implementation"], { tone: 
   planned: { tone: "neutral", label: "Planned" },
 };
 
-function connectionChip(state: ChannelConnectionState | undefined): { tone: ChipTone; label: string } {
+function connectionChip(state: ChannelConnectionState | undefined): { tone: ChipTone; label: string; detail: string } {
   switch (state) {
     case "connected":
-      return { tone: "ok", label: "Live" };
+      return { tone: "ok", label: "Live", detail: "A real connection read reported an active connection." };
     case "disconnected":
-      return { tone: "neutral", label: "Not connected" };
+      return { tone: "neutral", label: "Not connected", detail: "A real connection read found no active connection." };
+    case "configured":
+      return {
+        tone: "pending",
+        label: "Configured locally",
+        detail: "Required local pieces are present; live delivery is not verified by this status.",
+      };
+    case "partiallyConfigured":
+      return {
+        tone: "pending",
+        label: "Partially configured",
+        detail: "Some local pieces are present; complete setup before testing live delivery.",
+      };
+    case "notConfigured":
+      return { tone: "neutral", label: "Not configured", detail: "The required local pieces are missing." };
     case "checking":
-      return { tone: "neutral", label: "Checking…" };
+      return { tone: "neutral", label: "Checking…", detail: "Reading deployment setup state." };
     default:
-      return { tone: "neutral", label: "Not verified here" };
+      return {
+        tone: "neutral",
+        label: "Not verified here",
+        detail: "This deployment does not expose a live connection read for this surface.",
+      };
   }
 }
 
@@ -158,10 +183,10 @@ function CapabilityCellView({ cell }: { cell: ChannelCapabilityCell }): JSX.Elem
 }
 
 export function ChannelMatrix({
-  live,
+  connections,
 }: {
-  /** Per-surface live connection reads, where the dashboard has a real API for them. */
-  live?: Partial<Record<ChannelSurfaceId, ChannelConnectionState>>;
+  /** Per-surface connection reads or deployment-local setup state, where available. */
+  connections?: Partial<Record<ChannelSurfaceId, ChannelConnectionState>>;
 }): JSX.Element {
   return (
     <section
@@ -175,7 +200,7 @@ export function ChannelMatrix({
       <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-[var(--muted-foreground-2)]">
         What each omnichannel surface can actually do today. Every run stays approval-gated: a connected channel can queue work,
         but nothing executes until a human approves it. A surface only shows <span className="font-medium text-[var(--fg)]">Live</span> when
-        this deployment reported a real connection.
+        this deployment reported a real connection. “Configured locally” means settings or registry pieces exist; it does not prove Slack access or email delivery.
       </p>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[720px] border-collapse text-left">
@@ -195,7 +220,7 @@ export function ChannelMatrix({
           <tbody>
             {CHANNEL_CAPABILITY_MATRIX.map((entry) => {
               const implementation = IMPLEMENTATION_CHIP[entry.implementation];
-              const connection = entry.implementation === "planned" ? null : connectionChip(live?.[entry.id]);
+              const connection = entry.implementation === "planned" ? null : connectionChip(connections?.[entry.id]);
               return (
                 <tr key={entry.id} data-testid={`channel-matrix-row-${entry.id}`} className="border-b border-[var(--border-1)] align-top last:border-b-0">
                   <th scope="row" className="px-3 py-3 font-normal">
@@ -205,8 +230,13 @@ export function ChannelMatrix({
                       <span className="max-w-[220px] text-[11px] leading-snug text-[var(--muted-foreground-2)]">{entry.implementationNote}</span>
                     </div>
                   </th>
-                  <td className="px-3 py-3">
-                    {connection ? <ToneChip tone={connection.tone} label={connection.label} /> : <span className="text-[11px] text-[var(--muted-foreground-2)]">—</span>}
+                  <td className="max-w-[190px] px-3 py-3">
+                    {connection ? (
+                      <div className="flex flex-col gap-1">
+                        <ToneChip tone={connection.tone} label={connection.label} />
+                        <span className="text-[11px] leading-snug text-[var(--muted-foreground-2)]">{connection.detail}</span>
+                      </div>
+                    ) : <span className="text-[11px] text-[var(--muted-foreground-2)]">—</span>}
                   </td>
                   <td className="max-w-[200px] px-3 py-3"><CapabilityCellView cell={entry.approvals} /></td>
                   <td className="max-w-[200px] px-3 py-3"><CapabilityCellView cell={entry.publication} /></td>
