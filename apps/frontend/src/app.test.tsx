@@ -579,6 +579,7 @@ describe("app Work and Threads routing", () => {
     try {
       const view = render(<App />);
       const draft = await screen.findByRole("textbox", { name: "Task draft" });
+      await act(async () => {});
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
       await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
@@ -619,6 +620,7 @@ describe("app Work and Threads routing", () => {
     try {
       const view = render(<App />);
       const draft = await screen.findByRole("textbox", { name: "Task draft" });
+      await act(async () => {});
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
       await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
@@ -646,6 +648,7 @@ describe("app Work and Threads routing", () => {
     try {
       const view = render(<App />);
       const draft = await screen.findByRole("textbox", { name: "Task draft" });
+      await act(async () => {});
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
       await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
