@@ -252,9 +252,23 @@ def window_geometry(wid):
     }
 
 
+def root_window_id():
+    for line in x_query(["xwininfo", "-root", "-int"]).splitlines():
+        match = re.search(r"Window id:\s+(\d+)", line)
+        if match:
+            return match.group(1)
+    return None
+
+
 def window_inventory():
-    ids = [w for w in x_query(["xdotool", "search", "--onlyvisible", "--name", ""]).split()
-           if w.isdigit()][:WINDOW_LIMIT]
+    root = root_window_id()
+    ids = []
+    for wid in x_query(["xdotool", "search", "--onlyvisible", "--name", ""]).split():
+        if not wid.isdigit() or wid == root:
+            continue
+        ids.append(wid)
+        if len(ids) >= WINDOW_LIMIT:
+            break
     active = x_query(["xdotool", "getactivewindow"]).strip()
     windows = []
     for wid in ids:

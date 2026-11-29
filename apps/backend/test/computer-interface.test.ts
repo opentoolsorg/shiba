@@ -124,6 +124,29 @@ print(json.dumps(out))
     expect(result.tree).toEqual(["query", "tree"]);
   });
 
+  it("excludes the X11 root window before applying the window inventory limit", () => {
+    const result = evaluate(`
+def xq(argv, timeout=5):
+    key = ' '.join(argv)
+    return {
+      'xwininfo -root -int': 'xwininfo: Window id: 123 (the root window) "shiba"\\n',
+      'xdotool search --onlyvisible --name ': '123\\n456\\n',
+      'xdotool getactivewindow': '456\\n',
+      'xdotool getwindowname 456': 'Browser\\n',
+      'xdotool getwindowpid 456': '789\\n',
+      'xdotool getwindowgeometry --shell 456': 'X=10\\nY=20\\nWIDTH=300\\nHEIGHT=200\\n',
+    }.get(key, '')
+mod.x_query = xq
+mod.WINDOW_LIMIT = 1
+tree = mod.accessibility_tree()
+assert len(tree['windows']) == 1
+assert tree['windows'][0]['id'] == 456
+assert all(element['elementToken'] != 'window:123' for element in tree['elements'])
+print(json.dumps({'ok': True}))
+`);
+    expect(result).toEqual({ ok: true });
+  });
+
   it("builds honest window-level accessibility elements and focuses them before clicking", () => {
     const result = evaluate(`
 def xq(argv, timeout=5):
