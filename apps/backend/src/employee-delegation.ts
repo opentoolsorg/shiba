@@ -30,7 +30,6 @@ export const employeeDelegateInputSchema = z.object({
   context: z.string().trim().max(4000).optional(),
   permissions: capabilityListSchema.optional(),
 }).strict();
-export type EmployeeDelegateInput = z.infer<typeof employeeDelegateInputSchema>;
 
 export function delegationId(): string {
   return `del_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
