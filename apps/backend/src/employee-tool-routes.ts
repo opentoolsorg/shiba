@@ -515,7 +515,8 @@ export async function dispatchEmployeeToolForPrincipal(
   const id = capabilityId(toolName);
   const levelKey = { orgId, employeeId, capabilityId: id };
   const storedLevel = await getStoredEmployeeToolLevel(env, levelKey);
-  const level = strictestEmployeeToolLevel(effectiveEmployeeToolLevel(toolName, action.risk, storedLevel), constraint?.levelsByCapability?.[id]);
+  const standaloneLevel = effectiveEmployeeToolLevel(toolName, action.risk, storedLevel);
+  const level = strictestEmployeeToolLevel(standaloneLevel, constraint?.levelsByCapability?.[id]);
   if (level === "off") return jsonError("employee_tool_off", 403);
   const policyState = await resolveEmployeeToolPolicy(env, {
     orgId, employeeId, employeeVersion: employee.version, actorId,
@@ -736,7 +737,7 @@ export async function dispatchEmployeeToolForPrincipal(
       if (!nativeApprovalRecord || !await nativeApprovalDecisionCurrent(env, nativeApprovalRecord)) return employeeClaimFailure("approval authority changed");
       const claim = await claimEmployeeActionInvocation(env, {
         approvalId: approvedAction.approvalId, orgId, principal: actorId, tool: name,
-        argsHash: await hashToolArgs(toolArgs), idempotencyKey, employeeLevel: level,
+        argsHash: await hashToolArgs(toolArgs), idempotencyKey, employeeLevel: standaloneLevel as "ask" | "auto",
       });
       if (claim.kind === "claimed") {
         return guardedDispatchRegistry.invoke(name, toolArgs, callPrincipal, {
