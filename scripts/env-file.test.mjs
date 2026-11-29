@@ -57,8 +57,17 @@ test("multiline env assignments survive repeated patching without duplicated con
   assert.equal((changed.match(/token/g) ?? []).length, 1);
 });
 
+test("env serialization round-trips both quote types through backtick multiline values", () => {
+  const value = 'both"quotes' + "'" + "\nnewline";
+  const serialized = serializeEnvAssignment("A", value);
+  assert.equal(serialized, '`' + value + '`');
+  assert.deepEqual(parseDeploymentEnvText(`A=${serialized}\n`), { A: value });
+  const once = patchEnvText("", { A: value });
+  assert.equal(patchEnvText(once, { A: value }), once);
+});
+
 test("env serialization fails loudly when no node:util.parseEnv representation round-trips", () => {
-  assert.throws(() => serializeEnvAssignment("A", "both\\\"quotes'\nnewline"), /cannot be represented losslessly/);
+  assert.throws(() => serializeEnvAssignment("A", 'both"quotes' + "'" + '`\nnewline'), /cannot be represented losslessly/);
 });
 
 test("effective deployment env gives process environment precedence over .env", () => {

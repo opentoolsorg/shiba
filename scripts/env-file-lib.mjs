@@ -28,6 +28,7 @@ export function serializeEnvAssignment(key, value) {
   const candidates = [value];
   if (!value.includes("'")) candidates.push(`'${value}'`);
   if (!value.includes('"')) candidates.push(`"${value}"`);
+  if (!value.includes('`')) candidates.push('`' + value + '`');
   for (const candidate of candidates) {
     try {
       if (parseEnv(`${key}=${candidate}\n`)[key] === value) return candidate;
@@ -47,7 +48,7 @@ function splitEnvLogicalLines(text) {
     if (match) {
       const valueStart = match[2].replace(/^[ \t]+/, "");
       const quote = valueStart[0];
-      if ((quote === '"' || quote === "'") && !valueStart.slice(1).includes(quote)) {
+      if ((quote === '"' || quote === "'" || quote === '`') && !valueStart.slice(1).includes(quote)) {
         const parts = [line];
         let closed = false;
         while (index + 1 < physical.length) {
