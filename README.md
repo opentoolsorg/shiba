@@ -211,7 +211,7 @@ Implemented foundations include structured delegation, exact approvals, sandbox 
 Do not read those foundations as proof of a finished AI employee workspace:
 
 - Real sandbox container + live model + live GitHub end-to-end execution is not verified on an operator-owned Cloudflare deployment.
-- Slack's P3 acceptance bar has not been exercised against a real workspace.
+- Slack's P3 acceptance bar has not been exercised against a real workspace. Operator setup validation is documented in [docs/slack-setup-validation.md](docs/slack-setup-validation.md); it performs static, signed no-op endpoint, and optional `auth.test` checks without claiming live workspace success.
 - ComputeSDK backends such as E2B, Daytona, and Modal are not production-verified for Shiba invariants.
 - The multi-round review loop endpoint remains incomplete.
 - General employee goal ownership, cross-bot delegation, artifact lineage, and role-specific semantic verification are still roadmap work.
