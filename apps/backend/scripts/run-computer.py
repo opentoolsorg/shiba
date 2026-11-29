@@ -294,6 +294,8 @@ def accessibility_tree():
 def click_element(token, clicks, button):
     require(valid_element_token(token) and clicks in ("1", "2", "3") and button in ("1", "2", "3"))
     wid = token.split(":", 1)[1]
+    if not focus_window(wid)["ok"]:
+        return {"ok": False, "error": "The matching window element could not be focused before clicking."}
     window = next((w for w in window_inventory()["windows"] if str(w["id"]) == wid), None)
     if window is None or window["width"] <= 0 or window["height"] <= 0:
         return {"ok": False, "error": "No matching window element."}

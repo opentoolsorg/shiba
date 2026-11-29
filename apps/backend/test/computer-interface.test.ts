@@ -124,7 +124,7 @@ print(json.dumps(out))
     expect(result.tree).toEqual(["query", "tree"]);
   });
 
-  it("builds honest window-level accessibility elements and clicks their center", () => {
+  it("builds honest window-level accessibility elements and focuses them before clicking", () => {
     const result = evaluate(`
 def xq(argv, timeout=5):
     key = ' '.join(argv)
@@ -147,7 +147,38 @@ assert tree['elements'][0]['elementToken'] == 'window:123'
 assert tree['elements'][0]['frame'] == {'x': 10, 'y': 20, 'width': 300, 'height': 200}
 assert 'AT-SPI controls' in tree['approximation']
 assert click == {'ok': True, 'elementToken': 'window:123', 'x': 160, 'y': 120}
-assert calls == [['xdotool', 'mousemove', '160', '120'], ['xdotool', 'click', '1']]
+assert calls == [
+  ['xdotool', 'windowactivate', '123'],
+  ['xdotool', 'windowraise', '123'],
+  ['xdotool', 'mousemove', '160', '120'],
+  ['xdotool', 'click', '1'],
+]
+print(json.dumps({'ok': True}))
+`);
+    expect(result).toEqual({ ok: true });
+  });
+
+  it("does not click a window element that cannot become active", () => {
+    const result = evaluate(`
+def xq(argv, timeout=5):
+    key = ' '.join(argv)
+    return {
+      'xdotool search --onlyvisible --name ': '123\\n',
+      'xdotool getactivewindow': '999\\n',
+      'xdotool getwindowname 123': 'Browser\\n',
+      'xdotool getwindowpid 123': '456\\n',
+      'xdotool getwindowgeometry --shell 123': 'X=10\\nY=20\\nWIDTH=300\\nHEIGHT=200\\n',
+    }.get(key, '')
+mod.x_query = xq
+calls = []
+def xc(argv, **kwargs):
+    calls.append(argv)
+    return 0
+mod.x_command = xc
+click = mod.click_element('window:123', '1', '1')
+assert click['ok'] is False
+assert 'could not be focused' in click['error']
+assert calls == [['xdotool', 'windowactivate', '123'], ['xdotool', 'windowraise', '123']]
 print(json.dumps({'ok': True}))
 `);
     expect(result).toEqual({ ok: true });
