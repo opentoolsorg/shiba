@@ -167,7 +167,16 @@ export function createChatScreenTools(env: Env, ctx: {
       description: "Execute up to 12 validated cloud-computer actions in order under one desktop lock. Submit, buy, or delete clicks require risk plus confirm:true. Requires human confirmation.",
       inputSchema: screenRunStepsInputSchema,
       needsApproval: true,
-      execute: ({ runId, steps }) => capture(runId, undefined, { type: "steps", steps }),
+      execute: async ({ runId, steps }) => {
+        const { screenshotBase64, ...result } = await act(runId, { type: "steps", steps });
+        if (!screenshotBase64) return { ...result, artifactId: undefined };
+        try {
+          const file = await saveRunComputerScreenshot(env, { ...ctx, runId, screenshotBase64 });
+          return { ...result, ok: true, ...file };
+        } catch {
+          return { ...result, artifactId: undefined, screenshotError: "The final screenshot could not be saved to private Outputs." };
+        }
+      },
       toModelOutput: captureModelOutput,
     }),
     screen_scroll: tool({
