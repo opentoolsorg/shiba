@@ -17,6 +17,7 @@ import { LOCAL_RUNTIME_FLAG, type ChannelSetupStatuses } from "@shiba/shared";
 import { readModelRoute, readToolSetup, type ModelRouteStatus, type ToolSetupRow } from "./model-route-status.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { mailboxDirectoryStub } from "./mailbox-do.js";
+import { EMAIL_ADDRESS_RE } from "./channels/email/index.js";
 import { parseChannelRepoMap } from "./slack-context.js";
 
 export interface SetupStatus {
@@ -102,8 +103,6 @@ async function readRegisteredMailboxSummary(env: Env): Promise<RegisteredMailbox
   }
 }
 
-const EMAIL_ADDRESS_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 function hasConfiguredSender(raw: string | undefined): boolean {
   return Boolean(raw?.split(",").some((entry) => EMAIL_ADDRESS_RE.test(entry.trim())));
 }
@@ -117,7 +116,8 @@ function readChannelSetupStatuses(env: Env, approverCount: number, registeredMai
 
   const emailMissing: string[] = [];
   const sendersConfigured = hasConfiguredSender(env.EMAIL_TASK_SENDERS);
-  const employeeMap = parseChannelRepoMap(env.EMAIL_TASK_EMPLOYEES);
+  const employeeMap = Object.fromEntries(Object.entries(parseChannelRepoMap(env.EMAIL_TASK_EMPLOYEES))
+    .filter(([address, employee]) => EMAIL_ADDRESS_RE.test(address) && employee.trim().length > 0));
   const employeesConfigured = Object.keys(employeeMap).length > 0;
   // Runtime lookup is the exact lowercase envelope recipient key; do not
   // normalize away a config spelling that would miss at runtime.

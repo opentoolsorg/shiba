@@ -136,6 +136,32 @@ describe("readSetupStatus channel setup truthfulness", () => {
     });
   });
 
+  it("does not count blank employee mappings or addresses the email transport rejects", async () => {
+    const blank = await readSetupStatus(setupStatusEnv({
+      Mailbox: mailboxNamespace(["dev@example.test"]),
+      EMAIL_TASK_SENDERS: "owner@example.test",
+      EMAIL_TASK_EMPLOYEES: JSON.stringify({ "dev@example.test": "   " }),
+      SEND_EMAIL: {} as never,
+    }), false);
+    expect(blank.channels.email).toMatchObject({
+      localConfiguration: "partial",
+      intakeConfigured: false,
+      missingPieces: ["EMAIL_TASK_EMPLOYEES"],
+    });
+
+    const invalid = await readSetupStatus(setupStatusEnv({
+      Mailbox: mailboxNamespace(["not-an-email"]),
+      EMAIL_TASK_SENDERS: "not-an-email",
+      EMAIL_TASK_EMPLOYEES: JSON.stringify({ "also-not-an-email": "engineering" }),
+      SEND_EMAIL: {} as never,
+    }), false);
+    expect(invalid.channels.email).toMatchObject({
+      localConfiguration: "partial",
+      intakeConfigured: false,
+      missingPieces: ["EMAIL_TASK_SENDERS", "EMAIL_TASK_EMPLOYEES"],
+    });
+  });
+
   it("does not treat malformed or absent email intake configuration as configured", async () => {
     const status = await readSetupStatus(setupStatusEnv({
       Mailbox: mailboxNamespace([]),
