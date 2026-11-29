@@ -48,6 +48,10 @@ electronFuses:
   onlyLoadAppFromAsar: true
   enableEmbeddedAsarIntegrityValidation: true
   grantFileProtocolExtraPrivileges: false
+linux:
+  # Linux portals, window grouping, badges, and the installed shiba: handler all
+  # resolve the app through its .desktop filename; keep it aligned with package.json.
+  syncDesktopName: true
 mac:
   extendInfo:
     NSMicrophoneUsageDescription: Shiba uses the microphone for voice input in the app.
