@@ -74,6 +74,32 @@ the author to approve it. Apply the same scrutiny to changing the
 serializer/projection, shrinking a fixture, or removing a row; each can make
 the gate easier to pass. The gate doesn't regenerate or waive budgets.
 
+### Human-controlled Chrome browser tool (2026-11-29)
+
+Measured base `2a8398c02978c8735f3aee14baa359837317ab0f` against the
+side-panel browser change `10db0f6ab58e2b01d8301f838ebaf9e4931b7ae8` with the
+fixture serializer unchanged. The change intentionally adds one
+`chrome_browser` schema when a direct dashboard Chat explicitly opts in to
+browser tools. It is not a duplicate of the cloud `browser_*` tools: those
+operate Shiba-managed browser sessions, while `chrome_browser` delegates
+bounded actions to the signed-in person's own Chrome through the extension.
+The first draft also registered an MCP-only denial placeholder. That eager
+schema was removed instead of budgeted because MCP clients cannot satisfy the
+direct-human boundary.
+
+Measured bytes and ceilings:
+
+| Fixture | Old measurement / ceiling | New measurement / ceiling | Reason |
+| --- | ---: | ---: | --- |
+| `chat-image` tools | 4500 / 4800 | 5763 / 6110 | direct-human Chrome action schema |
+| `chat-video` tools | 4994 / 5300 | 6257 / 6635 | same opt-in browser schema |
+| `chat-report` tools | 4871 / 5200 | 6134 / 6505 | same opt-in browser schema |
+| `chat-page` tools | 4599 / 4900 | 5862 / 6215 | same opt-in browser schema |
+
+Each new ceiling keeps roughly 6% headroom over the measured fixture. Future
+work should prefer lazy exposure, a shorter wire schema, or a reviewed
+protocol migration over raising these rows again.
+
 Initial ceilings leave roughly 4–12% headroom on normal nonempty rows, under
 1% on the intentionally large Slack instruction fixture, and no headroom
 when the expected tool set is empty. Independently review larger allowances

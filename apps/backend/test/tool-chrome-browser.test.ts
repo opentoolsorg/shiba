@@ -4,7 +4,7 @@ import { chromeBrowserNeedsApproval, validateChromeBrowserInput } from "../src/t
 
 describe("chrome_browser tool policy", () => {
   it("normalizes public page URLs and rejects embedded credentials", () => {
-    expect(validateChromeBrowserInput({ action: "open", url: "https://EXAMPLE.com/a#x" }).url).toBe("https://example.com/a#x");
+    expect(validateChromeBrowserInput({ action: "open", url: "https://EXAMPLE.com/a#x" })).toMatchObject({ action: "open", url: "https://example.com/a#x" });
     expect(() => validateChromeBrowserInput({ action: "open", url: "https://user:pass@example.com/" })).toThrow(/HTTP or HTTPS/);
     expect(() => validateChromeBrowserInput({ action: "open", url: "file:///etc/passwd" })).toThrow(/HTTP or HTTPS/);
   });
