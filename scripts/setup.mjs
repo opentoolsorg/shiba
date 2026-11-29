@@ -7,8 +7,7 @@
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { existsSync, readFileSync } from "node:fs";
-import { randomBytes } from "node:crypto";
-import { parseEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
+import { mintOperationalSecret, parseDeploymentEnvText, parseEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
 import { pendingLockFirstWork, readLockFirstState } from "./lock-first-lib.mjs";
 
 const ENV_FILE = ".env";
@@ -26,20 +25,19 @@ const save = () => {
   writeEnvFileAtomic(ENV_FILE, patchEnvText(original, env));
 };
 
-const secret = (bytes = 32) => randomBytes(bytes).toString("base64url");
 // Self-host installs must not depend on hand-minted operational secrets. Empty
 // means missing here; existing non-empty values are never regenerated or shown.
 for (const [name, bytes] of [
   ["INTERNAL_SIGNING_KEY", 32],
   ["ARTIFACT_SIGNING_KEY", 32],
-  ["MODEL_CREDENTIAL_KEY", 32],
   ["PAIRING_SECRET", 32],
   ["TRIGGER_TOKEN", 32],
   ["BETTER_AUTH_SECRET", 48],
   ["BETTER_AUTH_BOOTSTRAP_TOKEN", 32],
 ]) {
-  if (!env[name]?.trim()) env[name] = secret(bytes);
+  if (!env[name]?.trim()) env[name] = mintOperationalSecret(name, bytes);
 }
+if (!env.MODEL_CREDENTIAL_KEY?.trim()) env.MODEL_CREDENTIAL_KEY = mintOperationalSecret("MODEL_CREDENTIAL_KEY");
 const ask = async (name, hint, fallback = env[name] ?? "") => {
   const shown = fallback && /TOKEN|SECRET|KEY|DSN|HEADERS/.test(name) ? "<kept>" : fallback;
   const answer = (await rl.question(`${name} — ${hint}${shown ? ` [${shown}]` : ""}: `)).trim();
@@ -163,13 +161,14 @@ if (host !== "<worker-host>") {
   const pending = pendingLockFirstWork(state, { stage: "live", host });
   let lockFirst = sameInstall && (pending.deployPhases.length > 0 || pending.wake);
   if (!sameInstall) {
-    const answer = (await rl.question(`First install at https://${host}? Use lock-first deployment. [Y/n]: `)).trim().toLowerCase();
-    lockFirst = !["n", "no", "0"].includes(answer);
+    const answer = (await rl.question(`Type ${host} to use lock-first deployment, or press Enter for a normal deploy: `)).trim();
+    lockFirst = answer === host;
   }
   if (lockFirst) deployArgs.push("--lock-first");
 }
 rl.close();
-if (run("node", deployArgs, { env: { ...process.env, ...env } }).status !== 0) {
+const deploymentEnv = parseDeploymentEnvText(readFileSync(ENV_FILE, "utf8"));
+if (run("node", deployArgs, { env: { ...deploymentEnv, ...process.env } }).status !== 0) {
   console.log("Deploy failed — fix the error above and re-run `pnpm run bootstrap`; completed lock-first steps resume automatically.");
   process.exit(1);
 }

@@ -86,8 +86,8 @@ it("re-exports the production migration classes required by the locked upload", 
   }
 });
 
-it("keeps non-fetch triggers inert during the short locked install window", async () => {
-  await expect(worker.queue()).resolves.toBeUndefined();
+it("keeps scheduled and email triggers inert while queue delivery is preserved during the short locked install window", async () => {
+  await expect(worker.queue()).rejects.toThrow(/preserved for retry/);
   await expect(worker.scheduled()).resolves.toBeUndefined();
   await expect(worker.email()).resolves.toBeUndefined();
 });

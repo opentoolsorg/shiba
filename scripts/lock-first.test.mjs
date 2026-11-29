@@ -31,6 +31,7 @@ test("lock-first eligibility is explicit and fails closed for upstream productio
     ACCESS_EMAILS: "owner@example.com",
   };
   assert.doesNotThrow(() => assertLockFirstEligible({ stage: "live", operation: "deploy", env }));
+  assert.throws(() => assertLockFirstEligible({ stage: "live", operation: "deploy", env: { ...env, WORKER_HOSTNAME: "app.tryshiba.dev" } }), /canonical upstream production/);
   assert.throws(() => assertLockFirstEligible({ stage: "live", operation: "deploy", env: { ...env, SHIBA_SELF_HOST: "" } }), /SHIBA_SELF_HOST/);
   assert.throws(() => assertLockFirstEligible({ stage: "live", operation: "plan", env }), /deploy operation/);
   assert.throws(() => assertLockFirstEligible({ stage: "dogfood", operation: "deploy", env }), /live install/);
