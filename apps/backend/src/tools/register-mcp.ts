@@ -5,7 +5,7 @@ import type { ToolRegistry } from "../mcp-gateway.js";
 import { registerAskUserTool } from "./ws08-ask-user.js";
 import { registerAskUiTool } from "./ask-ui.js";
 import { registerKnowledgeSearchTool } from "../knowledge/knowledge-tool.js";
-import { browserClick, browserOpen, browserRead, browserScreenshot, browserSnapshot, browserToolError, browserType } from "./browser.js";
+import { browserClick, browserOpen, browserRead, browserScreenshot, browserToolError, browserType } from "./browser.js";
 import { loginIdSchema } from "./browser-logins.js";
 import { videoCapability, videoInputSchema } from "./video-gen.js";
 import { generateImage } from "./image-gen.js";
@@ -119,9 +119,8 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
-        const selector = typeof args.selector === "string" && args.selector ? args.selector : undefined;
-        const ref = typeof args.ref === "string" && args.ref ? args.ref : undefined;
-        const clicked = await browserClick(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)), selector, { ...(ref ? { ref } : {}) });
+        const selector = String(args.selector ?? "");
+        const clicked = await browserClick(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)), selector);
         return jsonResult({ ok: true, ...clicked });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -129,7 +128,7 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     },
     {
       description: "Click an element in the active browser session. Use dashboard chat for approval-required selectors.",
-      inputSchema: { ...browserRunSchema, selector: z.string().min(1).max(500).optional(), ref: z.string().min(1).max(80).optional() },
+      inputSchema: { ...browserRunSchema, selector: z.string().min(1).max(500) },
       annotations: { readOnlyHint: false },
     },
   );
@@ -140,10 +139,9 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const runId = runIdFromArgs(args, ctx.principal.principal);
-        const selector = typeof args.selector === "string" && args.selector ? args.selector : undefined;
-        const ref = typeof args.ref === "string" && args.ref ? args.ref : undefined;
+        const selector = String(args.selector ?? "");
         const text = String(args.text ?? "");
-        const typed = await browserType(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)), selector, text, { ...(ref ? { ref } : {}) });
+        const typed = await browserType(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)), selector, text);
         return jsonResult({ ok: true, ...typed });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -153,30 +151,10 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
       description: "Type into an element. Use dashboard chat for approval-required selectors.",
       inputSchema: {
         ...browserRunSchema,
-        selector: z.string().min(1).max(500).optional(),
-        ref: z.string().min(1).max(80).optional(),
+        selector: z.string().min(1).max(500),
         text: z.string().max(2000),
       },
       annotations: { readOnlyHint: false },
-    },
-  );
-
-  registry.registerTool(
-    "browser_snapshot",
-    "api:read",
-    async (args, ctx) => {
-      try {
-        const runId = runIdFromArgs(args, ctx.principal.principal);
-        const result = await browserSnapshot(env, browserMcpKey(ctx.principal.orgId, ctx.principal.principal, runId, browserProfileFor(ctx)));
-        return jsonResult({ ok: true, ...result });
-      } catch (error) {
-        return jsonResult({ ok: false, ...browserToolError(error) });
-      }
-    },
-    {
-      description: "Capture a redacted semantic page snapshot with fresh element references.",
-      inputSchema: browserRunSchema,
-      annotations: { readOnlyHint: true },
     },
   );
 
