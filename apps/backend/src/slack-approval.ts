@@ -24,7 +24,7 @@ import { buildSlackThreadName, parseSlackCommandScope, parseSlackThreadName, sla
 import { answerSlackUiBlock, type SlackUiPayload } from "./slack-ui-blocks.js";
 import { log } from "./obs/log.js";
 import { isApprover, parseApproverAllowlist } from "./slack-approvers.js";
-import { SEND_SLACK_REPLY_ACTION, sendReviewedSlackReply } from "./slack-reply-review.js";
+import { deliverSlackThreadReply, SEND_SLACK_REPLY_ACTION, sendReviewedSlackReply } from "./slack-reply-review.js";
 export { isApprover, parseApproverAllowlist };
 
 export const SLACK_INTERACT_PATH = "/api/slack/interact";
@@ -260,11 +260,23 @@ export async function postSlackPublicationApproval(
     ...(input.canvasUrl ? { canvasUrl: input.canvasUrl } : {}),
     ...(input.liveCanvas ? { liveCanvas: true } : {}),
   };
+  const blocks = buildApprovalBlocks(card);
+  // A thread in a channel shared outside the workspace holds its cards in one
+  // authorized reviewer's DM rather than publishing task text to the other
+  // organization. A slash-command destination has no thread identity yet, so it
+  // keeps the direct post.
+  if (slack) {
+    await deliverSlackThreadReply(env, slack, `publication:${input.approvalId}`, {
+      text: input.text,
+      native: { blocks },
+      persona: "reviewer",
+    });
+    return { status: "posted" };
+  }
   await adapter.post({
     placeId: channel,
-    ...(slack ? { threadId: slack.threadTs } : {}),
     text: input.text,
-    native: { blocks: buildApprovalBlocks(card) },
+    native: { blocks },
     persona: "reviewer",
   });
   return { status: "posted" };
