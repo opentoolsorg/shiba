@@ -201,6 +201,8 @@ const ROUTES: RouteCase[] = [
   get("/api/email/openapi.json", 401, "meta-routes"),
   get("/api/email/delivery-status", 401, "email/routes (also needs operator)"),
   get("/api/health", 200, "PUBLIC: isPublicRequest GET /api/health"),
+  get("/internal/health", 200, "PUBLIC: installer/operator liveness"),
+  post("/internal/health", 401, "POST not in the public exemption"),
   post("/api/health", 401, "POST not in the public exemption"),
   get("/api/runs", 401, "runs-routes"),
   post("/api/runs", 401, "runs-routes intake"),

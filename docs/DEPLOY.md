@@ -106,7 +106,18 @@ Use an isolated Alchemy stage so live hostnames and stores are never touched.
    npx wrangler d1 migrations apply shiba-audit --remote --config apps/backend/wrangler.jsonc
    ```
 
-5. Verify: Access login (if configured), `/api/setup/status`, throwaway task with publishing disabled.
+5. Verify: Access login (if configured), `/internal/health`, `/api/setup/status`, throwaway task with publishing disabled.
+
+### First self-hosted install: lock-first sequence
+
+`pnpm run bootstrap` is the one-command operator path. It patches `.env` without rewriting comments or unchanged values, mints missing operational secrets locally, and loads the saved file with dotenv semantics for the deploy child while process environment stays authoritative. It uses the resumable lock-first sequence only when the operator explicitly types the selected hostname or `.shiba/selfhost-install.json` has an incomplete install for that live host:
+
+1. `SHIBA_DEPLOY_PHASE=locked` uploads `apps/backend/src/installer-lock.ts`, a Worker that re-exports the production Durable Object/workflow classes but refuses every route except thin `/internal/health` liveness. Queue delivery is retried rather than acknowledged, so existing jobs survive the locked phase.
+2. `SHIBA_DEPLOY_PHASE=access` keeps that locked Worker live while Alchemy creates/updates the managed Access application and exact machine-caller bypass destinations.
+3. `SHIBA_DEPLOY_PHASE=open` uploads the real `src/index.ts` Worker with the managed Access AUD. The production ingress verifies `Cf-Access-Jwt-Assertion` in-Worker before trusting identity headers.
+4. The deploy verifies `https://<WORKER_HOSTNAME>/internal/health` and records the wake step in `.shiba/selfhost-install.json` (gitignored, metadata only). A failed bootstrap resumes at the first incomplete phase; a verified install uses the normal open deploy for later upgrades.
+
+Never run the lock-first sequence against the upstream production custom domain. `scripts/deploy.mjs --lock-first` requires `SHIBA_SELF_HOST=1`, the live stage, `WORKER_HOSTNAME`, and `ACCESS_EMAILS`; it refuses `app.tryshiba.dev`, preview/destroy/plan operations, and inherited manual `SHIBA_DEPLOY_PHASE` values.
 
 ### Required / optional secrets
 

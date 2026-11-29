@@ -7,7 +7,8 @@
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { existsSync, readFileSync } from "node:fs";
-import { effectiveDeploymentEnv, parseDeploymentEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
+import { effectiveDeploymentEnv, mintOperationalSecret, parseDeploymentEnvText, patchEnvText, writeEnvFileAtomic } from "./env-file-lib.mjs";
+import { pendingLockFirstWork, readLockFirstState } from "./lock-first-lib.mjs";
 
 const ENV_FILE = ".env";
 const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -16,10 +17,27 @@ const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { stdio: "inherit", .
 const capture = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8" });
 
 const env = existsSync(ENV_FILE) ? parseDeploymentEnvText(readFileSync(ENV_FILE, "utf8")) : {};
+
+// Preserve comments, ordering, empty assignments, unknown lines and values the
+// operator did not change. Writes are atomic so bootstrap cannot truncate secrets.
 const save = () => {
   const original = existsSync(ENV_FILE) ? readFileSync(ENV_FILE, "utf8") : "";
   writeEnvFileAtomic(ENV_FILE, patchEnvText(original, env));
 };
+
+// Self-host installs must not depend on hand-minted operational secrets. Empty
+// means missing here; existing non-empty values are never regenerated or shown.
+for (const [name, bytes] of [
+  ["INTERNAL_SIGNING_KEY", 32],
+  ["ARTIFACT_SIGNING_KEY", 32],
+  ["PAIRING_SECRET", 32],
+  ["TRIGGER_TOKEN", 32],
+  ["BETTER_AUTH_SECRET", 48],
+  ["BETTER_AUTH_BOOTSTRAP_TOKEN", 32],
+]) {
+  if (!env[name]?.trim()) env[name] = mintOperationalSecret(name, bytes);
+}
+if (!env.MODEL_CREDENTIAL_KEY?.trim()) env.MODEL_CREDENTIAL_KEY = mintOperationalSecret("MODEL_CREDENTIAL_KEY");
 const ask = async (name, hint, fallback = env[name] ?? "") => {
   const shown = fallback && /TOKEN|SECRET|KEY|DSN|HEADERS/.test(name) ? "<kept>" : fallback;
   const answer = (await rl.question(`${name} — ${hint}${shown ? ` [${shown}]` : ""}: `)).trim();
@@ -49,9 +67,17 @@ if (!process.env.CLOUDFLARE_API_TOKEN && !env.CLOUDFLARE_API_TOKEN && !/cloudfla
 ok("alchemy connected to Cloudflare");
 
 // 3. Config. Access gates the dashboard; the workers.dev subdomain names its hostname.
+console.log("\n== Cloudflare target ==");
+await ask("CLOUDFLARE_ACCOUNT_ID", "32-character account id (not a secret)");
+await ask("WORKERS_SUBDOMAIN", "your account's workers.dev subdomain (the <x> in *.<x>.workers.dev)");
+if (!env.WORKER_HOSTNAME && env.WORKERS_SUBDOMAIN) {
+  env.WORKER_HOSTNAME = `shiba-ai-coworker.${env.WORKERS_SUBDOMAIN}.workers.dev`;
+}
+await ask("WORKER_HOSTNAME", "public dashboard hostname", env.WORKER_HOSTNAME);
+env.SHIBA_SELF_HOST = "1";
+
 console.log("\n== Access (dashboard login for web + iPhone) ==");
 await ask("ACCESS_EMAILS", "emails allowed to sign in, comma-separated", env.ACCESS_EMAILS ?? accountEmail);
-await ask("WORKERS_SUBDOMAIN", "your account's workers.dev subdomain (the <x> in *.<x>.workers.dev)");
 
 console.log("\n== Optional monitoring (non-secret choices only) ==");
 for (const [name, hint, fallback] of [
@@ -90,16 +116,30 @@ await ask("AGENT_MAILBOX", "address the agent uses to sign up/receive OTPs", "de
 save();
 ok(".env written (mode 600, gitignored) — alchemy.run.ts binds every secret present there");
 console.log("Secret values are never typed into this terminal. Edit .env directly for optional tokens/keys/DSNs, then re-run `pnpm run bootstrap`.");
-rl.close();
 const deploymentEnv = effectiveDeploymentEnv(parseDeploymentEnvText(readFileSync(ENV_FILE, "utf8")), process.env);
 
 // 4. Build + deploy. Alchemy replaces all secrets on each deploy, so .env is the source of truth.
-if (run("node", ["scripts/deploy.mjs", "--stage=prod"], { env: deploymentEnv }).status !== 0) {
-  console.log("Deploy failed — fix the error above and re-run `pnpm run bootstrap`.");
+// A matching incomplete install always resumes lock-first. Without state, ask before
+// locking the hostname: bootstrap is also the upgrade path for pre-lock-first installs.
+const host = deploymentEnv.WORKER_HOSTNAME ?? (deploymentEnv.WORKERS_SUBDOMAIN ? `shiba-ai-coworker.${deploymentEnv.WORKERS_SUBDOMAIN}.workers.dev` : "<worker-host>");
+const deployArgs = ["scripts/deploy.mjs", "--stage=prod"];
+if (host !== "<worker-host>") {
+  const state = readLockFirstState(process.cwd());
+  const sameInstall = state?.stage === "live" && state.host === host;
+  const pending = pendingLockFirstWork(state, { stage: "live", host });
+  let lockFirst = sameInstall && (pending.deployPhases.length > 0 || pending.wake);
+  if (!sameInstall) {
+    const answer = (await rl.question(`Type ${host} to use lock-first deployment, or press Enter for a normal deploy: `)).trim();
+    lockFirst = answer === host;
+  }
+  if (lockFirst) deployArgs.push("--lock-first");
+}
+rl.close();
+if (run("node", deployArgs, { env: deploymentEnv }).status !== 0) {
+  console.log("Deploy failed — fix the error above and re-run `pnpm run bootstrap`; completed lock-first steps resume automatically.");
   process.exit(1);
 }
 
-const host = env.WORKER_HOSTNAME ?? (env.WORKERS_SUBDOMAIN ? `shiba-ai-coworker.${env.WORKERS_SUBDOMAIN}.workers.dev` : "<worker-host>");
 console.log(`
 == Deployed ==
 Dashboard (web + iPhone: open in Safari → Share → Add to Home Screen):
@@ -127,5 +167,5 @@ Telegram: @BotFather → /newbot → token into TELEGRAM_BOT_TOKEN, then
 Discord: developer portal → app → Public Key into DISCORD_PUBLIC_KEY →
   Interactions Endpoint https://${host}/api/discord/interactions.
 AI Gateway: add a provider key (BYOK) to gateway "default" in the dashboard.
-Check: https://${host}/api/setup/status (after signing in)
+Check: https://${host}/internal/health then /api/setup/status (after signing in)
 `);

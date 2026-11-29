@@ -10,7 +10,7 @@ const host = "shiba-ai-coworker-pr-162.example.workers.dev";
 
 test("preview uses its own hostname and managed Access", () => {
   assert.deepEqual(deploymentConfig(env, preview), {
-    workerHost: host, accessEnabled: true, accessEmails: ["owner@example.com"], openDashboard: false,
+    workerHost: host, accessEnabled: true, accessEmails: ["owner@example.com"], openDashboard: false, usesWorkersDev: true, deployPhase: "open",
   });
 });
 
@@ -59,6 +59,27 @@ test("live requires explicit custom host and puts Access on that host", () => {
   assert.equal(deploymentConfig({ ...env, SANDBOX_IMAGE: `registry.cloudflare.com/${account}/sandbox:latest` }, preview).workerHost, host);
 });
 
+test("explicit self-host live deploys may use their workers.dev host or a custom host", () => {
+  const live = { ...preview, isLiveStage: true, workerName: "shiba-ai-coworker" };
+  const base = { ...env, ALCHEMY_STAGE: "live", SHIBA_SELF_HOST: "1" };
+  const workersHost = "shiba-ai-coworker.example.workers.dev";
+  const workers = deploymentConfig({ ...base, WORKER_HOSTNAME: workersHost }, live);
+  assert.equal(workers.workerHost, workersHost);
+  assert.equal(workers.usesWorkersDev, true);
+  const custom = deploymentConfig({ ...base, WORKER_HOSTNAME: "shiba.example.com" }, live);
+  assert.equal(custom.workerHost, "shiba.example.com");
+  assert.equal(custom.usesWorkersDev, false);
+  assert.throws(() => deploymentConfig({ ...base, WORKER_HOSTNAME: "other.example.workers.dev" }, live), /workers\.dev/);
+  assert.throws(() => deploymentConfig({ ...base, WORKER_HOSTNAME: "Bad.Host" }, live), /lowercase DNS/);
+});
+
+test("lock-first deploy phases are explicit and validated", () => {
+  for (const phase of ["locked", "access", "open"]) {
+    assert.equal(deploymentConfig({ ...env, SHIBA_DEPLOY_PHASE: phase }, preview).deployPhase, phase);
+  }
+  assert.throws(() => deploymentConfig({ ...env, SHIBA_DEPLOY_PHASE: "unlock" }, preview), /SHIBA_DEPLOY_PHASE/);
+});
+
 test("Alchemy protects validated stage origins from override spreads", () => {
   const stack = readFileSync(new URL("../alchemy.run.ts", import.meta.url), "utf8");
   const configVars = stack.match(/\.\.\.configVars\(\[([\s\S]*?)\]\)/)?.[1];
@@ -66,7 +87,10 @@ test("Alchemy protects validated stage origins from override spreads", () => {
   for (const name of ["BETTER_AUTH_URL", "WORKER_HOSTNAME", "REQUIRE_ACCESS", "ACCESS_AUD"]) {
     assert.ok(!configVars.includes(`"${name}"`), `${name} must not override validation`);
   }
-  assert.ok(stack.includes('BETTER_AUTH_URL: isLiveStage ? "https://app.tryshiba.dev" : workerOrigin'));
+  assert.ok(stack.includes("BETTER_AUTH_URL: workerOrigin"));
+  assert.ok(stack.includes("WORKER_HOSTNAME: workerHost"));
+  assert.match(stack, /main: deployPhase === "open"[\s\S]*installer-lock\.ts/);
+  assert.match(stack, /const manageAccess = accessEnabled && deployPhase !== "locked"/);
   assert.match(stack, /const workerOrigin = `https:\/\/\$\{workerHost\}`/);
   assert.match(stack, /const LIVE_STAGE = \/\^live\$\//);
   assert.match(stack, /uri: workerHost as string/);

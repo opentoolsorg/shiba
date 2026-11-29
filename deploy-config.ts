@@ -18,12 +18,27 @@ export function deploymentConfig(
     throw new Error("WORKERS_SUBDOMAIN must be one lowercase DNS label");
   }
   if (!isLiveStage && !subdomain) throw new Error("Preview stages require WORKERS_SUBDOMAIN");
-  const workerHost = isLiveStage ? liveHost : `${workerName}.${subdomain}.workers.dev`;
-  if (env.WORKER_HOSTNAME && env.WORKER_HOSTNAME !== workerHost) {
+  const deployPhase = env.SHIBA_DEPLOY_PHASE ?? "open";
+  if (!["locked", "access", "open"].includes(deployPhase)) {
+    throw new Error("SHIBA_DEPLOY_PHASE must be one of locked, access, open");
+  }
+  const selfHost = env.SHIBA_SELF_HOST === "1";
+  const workersDevHost = subdomain ? `${workerName}.${subdomain}.workers.dev` : "";
+  const workerHost = isLiveStage ? (selfHost ? env.WORKER_HOSTNAME?.trim() ?? "" : liveHost) : workersDevHost;
+  if (!isLiveStage && env.WORKER_HOSTNAME && env.WORKER_HOSTNAME !== workerHost) {
     throw new Error("WORKER_HOSTNAME must match the selected stage's public hostname");
   }
-  if (isLiveStage && env.WORKER_HOSTNAME !== liveHost) {
+  if (isLiveStage && !selfHost && env.WORKER_HOSTNAME !== liveHost) {
     throw new Error("Live deployment requires explicit WORKER_HOSTNAME matching the checked-in custom domain");
+  }
+  if (isLiveStage && selfHost) {
+    if (!workerHost) throw new Error("Self-hosted live deployment requires explicit WORKER_HOSTNAME");
+    if (!/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/.test(workerHost) || workerHost.includes("..")) {
+      throw new Error("WORKER_HOSTNAME must be a lowercase DNS hostname");
+    }
+    if (workerHost.endsWith(".workers.dev") && workerHost !== workersDevHost) {
+      throw new Error("A workers.dev WORKER_HOSTNAME must match <worker>.<WORKERS_SUBDOMAIN>.workers.dev");
+    }
   }
   if (env.BETTER_AUTH_URL && env.BETTER_AUTH_URL !== `https://${workerHost}`) {
     throw new Error("BETTER_AUTH_URL must match the selected stage's HTTPS origin");
@@ -59,5 +74,12 @@ export function deploymentConfig(
         "the secret to finish the signing-key split.",
     );
   }
-  return { workerHost, accessEnabled, accessEmails, openDashboard: !isLiveStage && !accessEnabled && !betterAuthEnabled };
+  return {
+    workerHost,
+    accessEnabled,
+    accessEmails,
+    openDashboard: !isLiveStage && !accessEnabled && !betterAuthEnabled,
+    usesWorkersDev: isLiveStage ? selfHost && workerHost === workersDevHost : true,
+    deployPhase,
+  };
 }
