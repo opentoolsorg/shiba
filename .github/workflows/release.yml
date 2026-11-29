@@ -58,7 +58,9 @@ jobs:
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -am "chore(release): $RELEASE_TAG"
-          git tag -a "$RELEASE_TAG" -m "$RELEASE_TAG"
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              tag -a "$RELEASE_TAG" -m "$RELEASE_TAG"
           git push origin HEAD:main
           git push origin "$RELEASE_TAG"
       - name: Verify and publish the GitHub release
