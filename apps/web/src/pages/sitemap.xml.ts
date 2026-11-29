@@ -1,6 +1,7 @@
 import { getCollection } from 'astro:content';
 import { entryRouteKey, getCollectionUrl, getVersionStatus, getVisibleEntries, isDiscoverable } from '@cloudflare/nimbus-docs/runtime';
 import { getPublishedPosts } from '../lib/journal';
+import { FEATURES, INDUSTRIES, RESEARCH_GUIDES } from '../data/marketing-catalogs';
 
 const SITE = 'https://tryshiba.dev';
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -21,6 +22,10 @@ export async function GET() {
 		{ path: '/waitlist/' },
 		{ path: '/network/' },
 		{ path: '/integrations/' },
+		{ path: '/employees/' },
+		{ path: '/features/' },
+		{ path: '/industries/' },
+		{ path: '/research/' },
 		{ path: '/blog/', lastmod: newest(posts) },
 		{ path: '/privacy/' },
 		{ path: '/terms/' },
@@ -33,6 +38,9 @@ export async function GET() {
 		entries.push({ path: `/blog/category/${category}/`, lastmod: newest(categoryPosts) });
 	}
 	for (const post of posts) entries.push({ path: `/blog/${post.id}/`, lastmod: postDay(post) });
+	for (const item of FEATURES) entries.push({ path: `/features/${item.slug}/` });
+	for (const item of INDUSTRIES) entries.push({ path: `/industries/${item.slug}/` });
+	for (const item of RESEARCH_GUIDES) entries.push({ path: `/research/${item.slug}/` });
 	for (const d of docs.filter((d) => d.id !== '404' && isDiscoverable(d))) {
 		entries.push({
 			path: `/${entryRouteKey(d.id)}/`.replace(/\/+/g, '/'),
