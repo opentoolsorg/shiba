@@ -244,7 +244,15 @@ export function createEmployeeRunTools(
     };
     const response = await dispatchEmployeeToolForPrincipal(env, context.employeeId, context.principal, toolName, args, executionContextId, beforeDispatch, options?.abortSignal, readRequestId);
     const body = await response.json().catch(() => ({})) as Record<string, unknown>;
-    if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : `Employee tool call failed (${response.status}).`);
+    if (!response.ok) {
+      // A missing app account pauses the run instead of failing the turn. The
+      // person connects the app and resumes; nothing was executed here.
+      if (body.status === "paused_needs_connection") {
+        return { status: "paused_needs_connection", pauseId: body.pauseId, providerKey: body.providerKey,
+          action: body.action, message: body.message };
+      }
+      throw new Error(typeof body.error === "string" ? body.error : `Employee tool call failed (${response.status}).`);
+    }
     if (draftStore && toolName === "gmail_read" && response.status !== 202) {
       const result = body.result as { isError?: boolean; _meta?: { "com.shiba/invocation"?: { replayed?: boolean } } } | undefined;
       if (!result || result.isError) throw new Error("Source read did not succeed.");
@@ -296,7 +304,7 @@ export function createEmployeeRunTools(
       },
     }),
     employee_tool_call: tool({
-      description: "Call one supported Shiba app tool listed by employee_tool_catalog. The Worker rechecks employee version, grants, resource and exact-payload approval for every call.",
+      description: "Call one supported Shiba app tool listed by employee_tool_catalog. The Worker rechecks employee version, grants, resource and exact-payload approval for every call. A paused_needs_connection result means the person must connect that app; tell them which one and stop.",
       inputSchema,
       execute: async ({ tool: toolName, args, readRequestId }, options) => callTool(toolName, args, options, readRequestId),
     }),

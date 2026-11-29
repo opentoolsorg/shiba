@@ -26,6 +26,10 @@ export function renderUiBlockToSlack(block: UiBlock, { runId }: { runId: string 
     blocks.push({ type: "context", elements: [plain("Fill in this form in the dashboard; Slack modals are not supported here.")] });
   } else if (block.type === "confirm") {
     blocks.push({ type: "actions", elements: [button("yes", block.confirmLabel, block.danger), button("no", block.cancelLabel)] });
+  } else if (block.type === "connect_app") {
+    // Connecting an account is a dashboard step; Slack links to it instead of
+    // offering a button that cannot complete the sign-in.
+    blocks.push({ type: "context", elements: [plain(`Connect ${block.providerKey} in the dashboard, then resume this run there.`)] });
   } else if (block.type === "quick_replies" || (!block.multiple && block.options.length <= 5)) {
     blocks.push({ type: "actions", elements: block.options.map((option) => button(option.id, option.label, option.danger)) });
   } else if (!block.multiple) {
@@ -86,6 +90,8 @@ export async function answerSlackUiBlock(env: Env, payload: SlackUiPayload): Pro
     if (p.optionId !== "yes" && p.optionId !== "no") throw new Error("Invalid confirmation choice.");
     if (p.optionId === "yes" && question.block.danger && p.confirmed !== true) throw new Error("danger_requires_confirm");
     answer = { blockId: p.blockId, confirmed: p.optionId === "yes" };
+  } else if (question.block.type === "connect_app") {
+    throw new Error("Connect this app account in the dashboard, then resume the run there.");
   } else if (question.block.type === "choice" && question.block.multiple) {
     if (p.optionId !== "submit") throw new Error("Submit the selected choices.");
     const options: string[] = [];

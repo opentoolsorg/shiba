@@ -17,6 +17,7 @@ import { isGmailConnectionActive, readGmailForEmployee, resolveGmailResourceCand
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 import { getCustomAgentById, updateCustomAgent } from "./custom-agents-store.js";
 import { createToolRegistry, hashToolArgs, type ToolRegistry } from "./mcp-gateway.js";
+
 import {
   EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX,
   claimEmployeeActionInvocation,
@@ -402,6 +403,43 @@ async function readPolicy(request: Request, env: Env, employeeId: string): Promi
     })) }, { headers: { "cache-control": "no-store" } });
 }
 
+/**
+ * Turn a refused app call into a paused run so the person can connect the app
+ * and resume the same call. The connect block freezes only the request; the
+ * resume re-enters this dispatch, so grants and approval are checked again.
+ */
+async function pauseRunForMissingApp(env: Env, context: {
+  orgId: string; employeeId: string; actorId: string; executionContextId?: string;
+  toolName: string; args: Record<string, unknown>; resourceId: string; employeeLabel: string;
+}): Promise<Response | null> {
+  if (!context.executionContextId || !context.toolName.startsWith("integrations.")) return null;
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(context.resourceId)) return null;
+  if (!/^web:/.test(context.executionContextId)) return null;
+  const frozen = JSON.stringify(context.args);
+  if (new TextEncoder().encode(frozen).length > 4000) return null;
+  const requestHash = await hashToolArgs({ employeeId: context.employeeId, action: context.toolName, resourceId: context.resourceId, args: context.args });
+  const blockId = `connect_${requestHash.slice(0, 20)}`;
+  const block = {
+    version: 1 as const, id: blockId, type: "connect_app" as const,
+    title: `Connect ${context.resourceId} to continue`,
+    prompt: `${context.employeeLabel} paused this run because it needs an app account for ${context.resourceId}. `
+      + `Connect the account and make sure the employee is allowed to use it, then resume. Resuming re-checks access `
+      + `and asks for approval of the exact action; it never executes one on its own.`,
+    providerKey: context.resourceId, actionLabel: context.toolName,
+    connectLabel: `Connect ${context.resourceId}`, resumeLabel: "Resume run",
+    orgId: context.orgId, employeeId: context.employeeId, action: context.toolName,
+    frozenArguments: frozen, requestHash,
+  };
+  const { createUiBlock } = await import("./ui-block-store.js");
+  const saved = await createUiBlock(env, context.actorId, context.executionContextId, block).catch(() => null);
+  if (!saved) return null;
+  return Response.json({
+    ok: false, status: "paused_needs_connection", error: "run_needs_app_connection",
+    pauseId: blockId, blockId, providerKey: context.resourceId, action: context.toolName,
+    message: `This run is paused: connect ${context.resourceId} for ${context.employeeLabel}, then resume the exact action.`,
+  }, { status: 409, headers: { "cache-control": "no-store" } });
+}
+
 async function callEmployeeTool(request: Request, env: Env, employeeId: string): Promise<Response> {
   if (!env.AGENT_AUDIT) return jsonError("employee_policy_storage_unavailable", 503);
   const rawToken = bearer(request);
@@ -524,14 +562,22 @@ export async function dispatchEmployeeToolForPrincipal(
       capabilityId: id, resourceId,
     });
   }
-  if (!connection) return jsonError("employee_connection_or_resource_grant_missing", 403);
+  const pauseContext = {
+    orgId, employeeId, actorId, executionContextId, toolName, args, resourceId,
+    employeeLabel: employee.config.name?.trim() || employee.slug,
+  };
+  if (!connection) return (await pauseRunForMissingApp(env, { ...pauseContext, resourceId })) ?? jsonError("employee_connection_or_resource_grant_missing", 403);
   if (toolName.startsWith("integrations.")) {
     const provider = getIntegrationProvider(env);
-    if (!connection.accountId || connection.policyVersion !== `integrations:${provider.id}`) return jsonError("integration_connection_changed", 403);
+    if (!connection.accountId || connection.policyVersion !== `integrations:${provider.id}`) {
+      return (await pauseRunForMissingApp(env, { ...pauseContext, resourceId })) ?? jsonError("integration_connection_changed", 403);
+    }
     let connections: IntegrationProviderConnection[];
     try { connections = await provider.listConnections({ userId: connection.accountId }); }
     catch { return jsonError("integration_connections_unavailable", 503); }
-    if (!connections.some((item) => item.providerKey === resourceId && item.id === connection.connectionId && item.executionReady === true)) return jsonError("integration_connection_disconnected", 403);
+    if (!connections.some((item) => item.providerKey === resourceId && item.id === connection.connectionId && item.executionReady === true)) {
+      return (await pauseRunForMissingApp(env, { ...pauseContext, resourceId })) ?? jsonError("integration_connection_disconnected", 403);
+    }
     if (toolName === "integrations.execute" && resourceId === "googleads") {
       try {
         const actions = await provider.searchActions({ userId: connection.accountId, toolkitSlug: resourceId, actionId: String(args.toolSlug), limit: 1 });

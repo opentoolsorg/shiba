@@ -31,7 +31,20 @@ function utf8Size(text: string): number {
   return size;
 }
 
-export const uiBlockSchema = z.discriminatedUnion("type", [
+/** A paused run waiting on an app account. Only the Worker creates this block. */
+export const connectAppBlockSchema = z.object({ ...common, type: z.literal("connect_app"),
+  providerKey: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actionLabel: label, connectLabel: label, resumeLabel: label,
+  // The frozen call the run paused on. It is the request, never a permission:
+  // resuming re-enters dispatch, so grants and approval are checked again.
+  orgId: z.string().min(1).max(200), employeeId: z.string().min(1).max(100), action: z.string().min(1).max(100),
+  frozenArguments: plain(4000), requestHash: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+
+/**
+ * Blocks a model may ask for. A connect card carries a frozen call and a
+ * connection request, so only the Worker writes one; keeping it out of this
+ * schema keeps the asking tool small.
+ */
+export const askUiBlockSchema = z.discriminatedUnion("type", [
   z.object({ ...common, type: z.literal("confirm"), confirmLabel: label, cancelLabel: label, danger: z.boolean().optional() }).strict(),
   z.object({ ...common, type: z.literal("quick_replies"), options: z.array(quickOption).min(1).max(10) }).strict(),
   z.object({ ...common, type: z.literal("choice"), options: z.array(option).min(2).max(25), multiple: z.boolean().optional(), minSelections: z.number().int().min(0).optional(), maxSelections: z.number().int().positive().optional() }).strict(),
@@ -55,6 +68,9 @@ export const uiBlockSchema = z.discriminatedUnion("type", [
   }
   if (utf8Size(JSON.stringify(block)) > 8192) ctx.addIssue({ code: "custom", message: "Block exceeds 8 KB" });
 });
+
+/** Every stored or rendered block, including the Worker-written connect card. */
+export const uiBlockSchema = z.union([askUiBlockSchema, connectAppBlockSchema]);
 
 export type UiBlock = z.infer<typeof uiBlockSchema>;
 export const uiAnswerSchema = z.object({
@@ -80,6 +96,8 @@ export function validateUiAnswer(block: UiBlock, input: unknown): Result<{ answe
   if (block.type === "confirm") {
     if (typeof answer.confirmed !== "boolean" || answer.optionIds !== undefined || answer.values !== undefined) errors.push("invalid_confirm_answer");
     if (block.danger && answer.confirmed === undefined) errors.push("danger_requires_confirm");
+  } else if (block.type === "connect_app") {
+    if (answer.confirmed !== true || answer.optionIds !== undefined || answer.values !== undefined) errors.push("connect_app_requires_confirm");
   } else if (block.type === "form") {
     if (answer.optionIds !== undefined) errors.push("unexpected_option_ids");
     const values = answer.values ?? {};
@@ -113,6 +131,7 @@ export function validateUiAnswer(block: UiBlock, input: unknown): Result<{ answe
 export function uiBlockFallbackQuestions(block: UiBlock): string {
   const lines = [block.title, block.prompt, block.fallbackText].filter((value): value is string => value !== undefined);
   if (block.type === "confirm") lines.push(`Yes: ${block.confirmLabel}${block.danger ? " (destructive)" : ""}; No: ${block.cancelLabel}`, `Reply yes/no.${block.danger ? " Include the word confirm to proceed." : ""}`);
+  else if (block.type === "connect_app") lines.push(`Connect ${block.providerKey}, then reply resume.`);
   else if (block.type === "form") {
     for (const item of block.fields) {
       const options = item.kind === "select" ? ` (${item.options.map((entry, index) => `${index + 1}. ${entry.label}${entry.danger ? " (destructive)" : ""}`).join("; ")})` : item.kind === "checkbox" ? " (yes/no)" : "";
@@ -144,6 +163,9 @@ export function parseUiBlockFallbackReply(block: UiBlock, text: string): UiAnswe
       if (block.danger && !explicitConfirm) return { error: "danger_requires_confirm" };
       answer = { blockId: block.id, confirmed: true };
     } else return { error: "Expected yes/no" };
+  } else if (block.type === "connect_app") {
+    if (!/\b(resume|continue)\b/i.test(clean)) return { error: "Expected resume" };
+    answer = { blockId: block.id, confirmed: true };
   } else if (block.type === "form") {
     const values: Record<string, string | boolean> = {};
     for (const line of clean.split("\n")) {

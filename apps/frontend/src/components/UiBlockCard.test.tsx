@@ -158,3 +158,54 @@ describe("UiBlockQuestions", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("503");
   });
 });
+
+const connectApp: UiBlock = { version: 1, id: "connect_call", type: "connect_app", providerKey: "github",
+  prompt: "The assistant paused this run because it needs a GitHub account.", actionLabel: "integrations.execute",
+  connectLabel: "Connect github", resumeLabel: "Resume run", orgId: "self-hosted", employeeId: "employee-one",
+  action: "integrations.execute", frozenArguments: '{"toolkitSlug":"github"}', requestHash: "a".repeat(64) };
+
+describe("connect app card", () => {
+  it("keeps resume disabled until a fresh account read confirms the app", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).startsWith("/api/integrations/provider/connections")) return Response.json({ ok: true, provider: "openconnector", configured: true, connections: [] });
+      return Response.json({ ok: true });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<UiBlockCard {...props} block={connectApp} />);
+    await screen.findByText("Connect the account to enable resuming.");
+    expect((screen.getByRole("button", { name: "Resume run" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(fetcher.mock.calls.every((call) => !String(call[0]).includes("/answer"))).toBe(true);
+  });
+
+  it("resumes the paused call and reports the approval it now needs", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).startsWith("/api/integrations/provider/connections")) return Response.json({ ok: true, provider: "openconnector", configured: true,
+        connections: [{ id: "connection-github", provider: "openconnector", providerKey: "github", executionReady: true }] });
+      return Response.json({ ok: true, resume: { status: "awaiting_approval", approvalId: "eap_one" } });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<UiBlockCard {...props} block={connectApp} />);
+    await waitFor(() => expect((screen.getByRole("button", { name: "Resume run" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Resume run" }));
+    await screen.findByText(/Run resumed. The exact action is waiting for human approval/);
+    const calls = fetcher.mock.calls as unknown as [RequestInfo | URL, RequestInit | undefined][];
+    const answer = calls.find((call) => String(call[0]).endsWith("/answer"))!;
+    expect(String(answer[0])).toBe("/api/runs/web%3Aowner%3Asession/ui-blocks/connect_call/answer");
+    expect(JSON.parse(String(answer[1]?.body))).toEqual({ blockId: "connect_call", confirmed: true });
+  });
+
+  it("keeps the card pending and says so when the account is still missing", async () => {
+    let connected = true;
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).startsWith("/api/integrations/provider/connections")) return Response.json({ ok: true, provider: "openconnector", configured: true,
+        connections: connected ? [{ id: "connection-github", provider: "openconnector", providerKey: "github", executionReady: true }] : [] });
+      connected = false;
+      return Response.json({ error: "app_connection_missing", resourceId: "github" }, { status: 409 });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<UiBlockCard {...props} block={connectApp} />);
+    await waitFor(() => expect((screen.getByRole("button", { name: "Resume run" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Resume run" }));
+    await screen.findByText(/app account or the employee/);
+  });
+});
