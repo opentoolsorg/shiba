@@ -131,5 +131,4 @@
 ["types","apps/web/src/components/ui/button/index.ts","ButtonVariant"]
 ["types","apps/web/src/components/ui/button/index.ts","ButtonVariantsOptions"]
 ["types","packages/sdk/src/generated/openapi.ts","$defs"]
-["types","packages/sdk/src/generated/openapi.ts","operations"]
 ["types","packages/sdk/src/generated/openapi.ts","webhooks"]

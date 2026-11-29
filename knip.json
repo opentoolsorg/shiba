@@ -17,34 +17,95 @@
   },
   "workspaces": {
     ".": {
-      "entry": ["alchemy.run.ts", "scripts/**/*.mjs", "eslint.config.mjs"],
-      "project": ["scripts/**/*.mjs", "*.ts", "*.mjs"],
-      "ignoreBinaries": ["check", "preview"],
-      "ignoreDependencies": ["@types/react"]
+      "entry": [
+        "alchemy.run.ts",
+        "scripts/**/*.mjs",
+        "eslint.config.mjs"
+      ],
+      "project": [
+        "scripts/**/*.mjs",
+        "*.ts",
+        "*.mjs"
+      ],
+      "ignoreBinaries": [
+        "check",
+        "preview"
+      ],
+      "ignoreDependencies": [
+        "@types/react"
+      ]
     },
     "apps/backend": {
-      "entry": ["src/index.ts", "test/**/*.test.ts", "test/cloudflare-stub.ts", "vitest.config.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts"]
+      "entry": [
+        "src/index.ts",
+        "test/**/*.test.ts",
+        "test/cloudflare-stub.ts",
+        "vitest.config.ts",
+        "src/v1/openapi-mobile.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "test/**/*.ts"
+      ]
     },
     "apps/desktop": {
-      "entry": ["src/main.ts", "src/preload.ts", "src/diff-preload.ts", "test/**/*.test.ts", "test/**/*.e2e.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts"]
+      "entry": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/diff-preload.ts",
+        "test/**/*.test.ts",
+        "test/**/*.e2e.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "test/**/*.ts"
+      ]
     },
     "apps/frontend": {
-      "entry": ["src/app.tsx", "src/router.tsx", "src/routeTree.gen.ts", "vite.config.ts", "tailwind.config.js", "postcss.config.js"],
-      "project": ["src/**/*.{ts,tsx}"]
+      "entry": [
+        "src/app.tsx",
+        "src/router.tsx",
+        "src/routeTree.gen.ts",
+        "vite.config.ts",
+        "tailwind.config.js",
+        "postcss.config.js"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}"
+      ]
     },
     "apps/web": {
-      "entry": ["astro.config.mjs", "src/content.config.ts", "src/content/**/*.{md,mdx}", "src/pages/**/*", "postcss.config.js"],
-      "project": ["src/**/*.{ts,tsx,astro,mjs}"]
+      "entry": [
+        "astro.config.mjs",
+        "src/content.config.ts",
+        "src/content/**/*.{md,mdx}",
+        "src/pages/**/*",
+        "postcss.config.js"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,astro,mjs}"
+      ]
     },
     "packages/shared": {
-      "entry": ["src/index.ts"],
-      "project": ["src/**/*.ts"]
+      "entry": [
+        "src/index.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
     },
     "packages/sdk": {
-      "entry": ["src/index.ts", "scripts/*.mjs", "vitest.config.ts", "examples/*.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts"]
+      "entry": [
+        "src/index.ts",
+        "scripts/*.mjs",
+        "vitest.config.ts",
+        "examples/*.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "test/**/*.ts",
+        "examples/**/*.ts"
+      ]
     }
   }
 }
