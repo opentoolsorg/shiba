@@ -34,6 +34,58 @@ export const knowledgeFileSchema = z.object({
 });
 export type KnowledgeFile = z.infer<typeof knowledgeFileSchema>;
 
+/** Largest text file the dashboard may edit as one complete in-memory document. */
+export const KNOWLEDGE_TEXT_EDIT_MAX_BYTES = 256 * 1024;
+
+/** Whether the file's type and size are safe for complete text editing. */
+export function isEditableKnowledgeTextFile(
+  file: Pick<KnowledgeFile, "name" | "mime" | "size">,
+): boolean {
+  if (file.size > KNOWLEDGE_TEXT_EDIT_MAX_BYTES) return false;
+  const mime = file.mime.split(";")[0]!.trim().toLowerCase();
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (mime === "text/csv" || extension === "csv") return false;
+  if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return true;
+  if (mime.includes("html") || ["htm", "html"].includes(extension)) return true;
+  if (mime === "text/plain" || mime === "application/json") return true;
+  return [
+    "txt",
+    "log",
+    "json",
+    "js",
+    "jsx",
+    "ts",
+    "tsx",
+    "css",
+    "xml",
+    "yaml",
+    "yml",
+    "toml",
+    "py",
+    "sh",
+  ].includes(extension);
+}
+
+/**
+ * Whether raw bytes are safe to edit as UTF-8 text: valid UTF-8 with no NUL
+ * bytes or binary control characters. Metadata (name, MIME) can lie when a
+ * binary file is renamed to a text extension, and lossy decoding of Latin-1
+ * or UTF-16 bytes corrupts content on save, so both the dashboard and the
+ * Worker must check the actual bytes before editing.
+ */
+export function isUtf8TextBytes(bytes: Uint8Array): boolean {
+  for (const byte of bytes) {
+    if (byte === 0) return false;
+    if (byte < 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d) return false;
+  }
+  try {
+    new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Queue payload bound as `INGEST_QUEUE`. */
 export const ingestQueueMessageSchema = z.object({
   jobId: z.string(),

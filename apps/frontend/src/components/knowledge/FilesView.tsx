@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
-import { ArrowLeft, BookOpen, Code, Download, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderPlus, LayoutGrid, List, SquareMousePointer, Plus, Search, Trash2, Upload, X } from "lucide-react";
-import type { KnowledgeFile, KnowledgeScope, KnowledgeSearchHit } from "@shiba/shared";
+import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSpreadsheet, FileText, FolderInput, FolderPlus, LayoutGrid, List, SquareMousePointer, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
@@ -11,6 +11,14 @@ import { MarkdownPreview } from "../TaskDetailSections";
 import { queueNewNoteIntent } from "./new-note-intent";
 
 type FolderRow = { id: string; name: string; parent_id?: string | null };
+
+function textFileMime(name: string): string {
+  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  if (["md", "markdown"].includes(extension)) return "text/markdown";
+  if (["htm", "html"].includes(extension)) return "text/html";
+  if (extension === "json") return "application/json";
+  return "text/plain";
+}
 
 function folderPathLabel(folder: FolderRow, folders: FolderRow[], depth = 0): string {
   if (!folder.parent_id || depth > 12) return folder.name;
@@ -33,7 +41,7 @@ type FileViewerKind =
 type FileViewerState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "ready"; text: string; url: string }
+  | { status: "ready"; text: string; url: string; version: number; textSafe: boolean }
   | { status: "error"; error: string };
 
 function viewerKind(file: KnowledgeFile): FileViewerKind {
@@ -139,12 +147,14 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   const [searchHits, setSearchHits] = useState<KnowledgeSearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [folderName, setFolderName] = useState("");
+  const [fileName, setFileName] = useState("");
   const [folders, setFolders] = useState<FolderRow[]>([]);
   const [folderId, setFolderId] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const folderUploadRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadingRef = useRef(false);
   const fileRequest = useRef(0);
   const folderRequest = useRef(0);
@@ -154,6 +164,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   const [searchOpen, setSearchOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [folderFormOpen, setFolderFormOpen] = useState(false);
+  const [fileFormOpen, setFileFormOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectMode, setSelectMode] = useState(false);
@@ -163,6 +174,13 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("file"),
   );
   const [viewer, setViewer] = useState<FileViewerState>({ status: "idle" });
+  const [sourceOpenFor, setSourceOpenFor] = useState<string | null>(null);
+  // Drafts carry the file version they were authored against. Saving always
+  // sends that base version, never the live list version, so a draft written
+  // before a concurrent edit can never silently overwrite the newer content.
+  const [contentDrafts, setContentDrafts] = useState<Record<string, { text: string; baseVersion: number }>>({});
+  const [contentSaving, setContentSaving] = useState(false);
+  const [contentError, setContentError] = useState<string | null>(null);
   const workspaceHeaders = useMemo(() => teamWorkspaceHeaders(workspaceId ?? undefined), [workspaceId]);
   const selectedFile = files.find((file) => file.id === selectedFileId) ?? null;
 
@@ -185,7 +203,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   function closeFile() {
     setSelectedFileId(null);
+    viewerLoadedRef.current = null;
     setViewer({ status: "idle" });
+    setSourceOpenFor(null);
+    setContentError(null);
     updateFileQuery(null);
   }
 
@@ -222,8 +243,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   }, [searchOpen]);
 
   useEffect(() => {
-    if (createOpen) folderInputRef.current?.focus();
-  }, [createOpen]);
+    if (!createOpen) return;
+    if (fileFormOpen) fileInputRef.current?.focus();
+    else if (folderFormOpen) folderInputRef.current?.focus();
+  }, [createOpen, fileFormOpen, folderFormOpen]);
 
   useEffect(() => {
     if (!files.some((file) => file.ingestion.state === "pending" || file.ingestion.state === "processing")) return;
@@ -232,6 +255,8 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   }, [files, load]);
 
 
+  const viewerLoadedRef = useRef<{ id: string; version: number } | null>(null);
+
   useEffect(() => {
     if (!selectedFile) {
       setViewer({ status: "idle" });
@@ -239,8 +264,13 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     }
     const kind = viewerKind(selectedFile);
     const downloadUrl = `/api/files/${encodeURIComponent(selectedFile.id)}/download`;
+    const versionAtLoad = selectedFile.version;
+    // Skip the refetch when the viewer already shows exactly this version,
+    // e.g. right after our own save bumped it, so the editor does not flicker.
+    const loaded = viewerLoadedRef.current;
+    if (loaded && loaded.id === selectedFile.id && loaded.version === versionAtLoad) return;
     if (!["markdown", "text", "csv", "html"].includes(kind)) {
-      setViewer({ status: "ready", text: "", url: downloadUrl });
+      setViewer({ status: "ready", text: "", url: downloadUrl, version: versionAtLoad, textSafe: false });
       return;
     }
     let cancelled = false;
@@ -251,12 +281,19 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       headers: workspaceHeaders,
     })
       .then(async (response) => {
-        const body = await response.text();
-        if (!response.ok)
+        if (!response.ok) {
+          const body = await response.text();
           throw new Error(
             (JSON.parse(body || "{}") as { error?: string }).error ??
               `File preview unavailable (${response.status}).`,
           );
+        }
+        // Decode bytes explicitly: response.text() lossy-replaces non-UTF-8
+        // input (Latin-1, UTF-16, renamed binaries), and saving such a decode
+        // corrupts the file. Mark the bytes so editing is gated on real UTF-8.
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const textSafe = isUtf8TextBytes(bytes);
+        const body = new TextDecoder("utf-8").decode(bytes);
         let url = downloadUrl;
         if (kind === "html") {
           const previewUrl = `/api/files/${encodeURIComponent(selectedFile.id)}/preview`;
@@ -267,7 +304,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
           });
           if (previewResponse.ok) url = previewUrl;
         }
-        if (!cancelled) setViewer({ status: "ready", text: body, url });
+        if (!cancelled) {
+          viewerLoadedRef.current = { id: selectedFile.id, version: versionAtLoad };
+          setViewer({ status: "ready", text: body, url, version: versionAtLoad, textSafe });
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled)
@@ -279,7 +319,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     return () => {
       cancelled = true;
     };
-  }, [selectedFile?.id, selectedFile?.mime, selectedFile?.name, workspaceHeaders]);
+  }, [selectedFile?.id, selectedFile?.mime, selectedFile?.name, selectedFile?.version, workspaceHeaders]);
   async function createFolder() {
     if (!folderName.trim()) return;
     setBusy(true);
@@ -297,6 +337,30 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       await loadFolders();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Folder create failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createTextFile() {
+    const name = fileName.trim();
+    if (!name || busy) return;
+    if (/[\\/]/.test(name) || name.length > 200) {
+      setError("File name must be 1–200 characters without slashes.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const file = new File(["\n"], name, { type: textFileMime(name) });
+      const created = await uploadFile(file, { scope, folderId: folderId || null, headers: workspaceHeaders });
+      setFileName("");
+      setCreateOpen(false);
+      setFileFormOpen(false);
+      await load();
+      if (created) openFile(created);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "File create failed.");
     } finally {
       setBusy(false);
     }
@@ -398,6 +462,55 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     }
   }
 
+  async function saveFileContent(file: KnowledgeFile) {
+    if (viewer.status !== "ready" || contentSaving) return;
+    const draft = contentDrafts[file.id];
+    const content = draft?.text ?? viewer.text;
+    if (content === viewer.text) return;
+    // Optimistic concurrency: the base version is the one this content was
+    // authored against, even if the file list has since refreshed to a newer
+    // version. A concurrent edit therefore conflicts (409) instead of being
+    // silently overwritten.
+    const baseVersion = draft?.baseVersion ?? viewer.version;
+    setContentSaving(true);
+    setContentError(null);
+    try {
+      const response = await fetch(`/api/files/${encodeURIComponent(file.id)}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { ...workspaceHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ content, expectedVersion: baseVersion }),
+      });
+      const result = await response.json().catch(() => ({})) as { file?: KnowledgeFile; error?: string };
+      if (!response.ok || !result.file) throw new Error(result.error ?? "File content could not be saved.");
+      setFiles((current) => current.map((item) => item.id === file.id ? result.file! : item));
+      viewerLoadedRef.current = { id: file.id, version: result.file!.version };
+      setViewer((current) => current.status === "ready" ? { ...current, text: content, version: result.file!.version } : current);
+      setContentDrafts((current) => {
+        const next = { ...current };
+        delete next[file.id];
+        return next;
+      });
+      setSourceOpenFor(null);
+      void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load."));
+    } catch (err: unknown) {
+      setContentError(err instanceof Error ? err.message : "File content could not be saved.");
+    } finally {
+      setContentSaving(false);
+    }
+  }
+
+  function discardFileContentDraft(file: KnowledgeFile) {
+    if (viewer.status !== "ready") return;
+    setContentDrafts((current) => {
+      const next = { ...current };
+      delete next[file.id];
+      return next;
+    });
+    setContentError(null);
+    setSourceOpenFor(null);
+  }
+
   function toggleFileSelected(id: string) {
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -492,6 +605,12 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     const previewUrl = `/api/files/${encodeURIComponent(file.id)}/preview`;
     const ready = viewer.status === "ready" ? viewer : null;
     const renderedHtml = kind === "html" && ready?.url === previewUrl;
+    const editable = isEditableKnowledgeTextFile(file) && ["markdown", "text", "html"].includes(kind) && (ready ? ready.textSafe : true);
+    const rendersFirst = kind === "markdown" || kind === "html";
+    const editing = Boolean(editable && ready && (!rendersFirst || sourceOpenFor === file.id));
+    const draft = contentDrafts[file.id];
+    const content = draft?.text ?? ready?.text ?? "";
+    const dirty = draft !== undefined && draft.text !== ready?.text;
     return (
       <section
         aria-label={`${file.name} viewer`}
@@ -527,6 +646,37 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
               className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 text-sm font-medium outline-none transition-colors hover:border-[var(--border-1)] focus:border-[var(--border-3)] focus:bg-[var(--card)]"
             />
           </div>
+          {editable && rendersFirst ? (
+            <button
+              type="button"
+              disabled={!ready || contentSaving}
+              onClick={() => setSourceOpenFor(editing ? null : file.id)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50"
+            >
+              {editing ? <Eye size={13} /> : <Pencil size={13} />}
+              {editing ? "Preview" : "Edit"}
+            </button>
+          ) : null}
+          {dirty ? (
+            <>
+              <button
+                type="button"
+                disabled={contentSaving}
+                onClick={() => void saveFileContent(file)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50"
+              >
+                <Check size={13} /> {contentSaving ? "Saving…" : "Save"}
+              </button>
+              <button
+                type="button"
+                disabled={contentSaving}
+                onClick={() => discardFileContentDraft(file)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50"
+              >
+                <X size={13} /> Discard
+              </button>
+            </>
+          ) : null}
           <a
             href={downloadUrl}
             download={file.name}
@@ -543,6 +693,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
           <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5">
             {file.ingestion.state}
           </span>
+          {ready && !ready.textSafe && isEditableKnowledgeTextFile(file) ? (
+            <span className="text-amber-700 dark:text-amber-300">Not UTF-8 text — editing disabled to protect the file.</span>
+          ) : null}
+          {contentError && !editing ? <span role="alert" className="text-red-600">{contentError}</span> : null}
         </div>
         {viewer.status === "loading" ? (
           <div className="flex min-h-64 items-center justify-center text-xs text-[var(--muted-light)]">
@@ -564,18 +718,51 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
         ) : null}
         {ready ? (
           <div className="min-h-0 flex-1">
-            {kind === "markdown" ? (
+            {editing ? (
+              <div className="flex min-h-[calc(100vh-15rem)] flex-col rounded-lg border border-[var(--border-1)] bg-[var(--card)]">
+                <textarea
+                  aria-label="File contents"
+                  value={content}
+                  disabled={contentSaving}
+                  onChange={(event) => {
+                    const text = event.target.value;
+                    setContentDrafts((current) => {
+                      if (text === ready?.text) {
+                        const next = { ...current };
+                        delete next[file.id];
+                        return next;
+                      }
+                      return {
+                        ...current,
+                        [file.id]: {
+                          text,
+                          baseVersion: current[file.id]?.baseVersion ?? ready?.version ?? file.version,
+                        },
+                      };
+                    });
+                    setContentError(null);
+                  }}
+                  placeholder="Start typing…"
+                  className="min-h-[calc(100vh-17rem)] w-full flex-1 resize-none rounded-t-lg bg-transparent px-4 py-4 font-mono text-sm leading-6 text-[var(--fg)] outline-none placeholder:text-[var(--muted-light)] disabled:opacity-70"
+                />
+                <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-1)] px-3 py-2 text-[11px] text-[var(--muted-light)]">
+                  <span>{dirty ? "Unsaved changes" : "Text editing"}</span>
+                  {contentError ? <span role="alert" className="text-red-600">{contentError}</span> : null}
+                </div>
+              </div>
+            ) : null}
+            {!editing && kind === "markdown" ? (
               <article className="rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-6 py-5 text-sm leading-6">
                 <MarkdownPreview source={ready.text} allowMailto={false} />
               </article>
             ) : null}
             {kind === "csv" ? <CsvPreview source={ready.text} /> : null}
-            {kind === "text" ? (
+            {!editing && kind === "text" ? (
               <pre className="max-h-[calc(100vh-15rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4 font-mono text-xs leading-5">
                 {ready.text}
               </pre>
             ) : null}
-            {kind === "html" ? (
+            {!editing && kind === "html" ? (
               renderedHtml ? (
                 <iframe
                   title={`${file.name} preview`}
@@ -695,24 +882,37 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             <button type="button" title="Create" aria-label="Create folder" aria-expanded={createOpen} aria-haspopup="menu" onClick={() => {
                 setCreateOpen((open) => !open);
                 setFolderFormOpen(false);
+                setFileFormOpen(false);
                 setUploadOpen(false);
               }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">
               <Plus size={15} />
             </button>
             {createOpen ? <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-40 rounded-lg border border-[var(--border-1)] bg-[var(--card)] py-1 shadow-lg">
-              {!folderFormOpen ? <>
+              {!folderFormOpen && !fileFormOpen ? <>
                 <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => {
                   setCreateOpen(false);
                   setFolderFormOpen(false);
+                  setFileFormOpen(false);
                   if (onNavigate) queueNewNoteIntent(scope);
                   onNavigate?.("notes");
                 }}>
                   <BookOpen size={13} /> New Note
                 </button>
+                <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => setFileFormOpen(true)}>
+                  <FileText size={13} /> New File
+                </button>
                 <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => setFolderFormOpen(true)}>
                   <FolderPlus size={13} /> New Folder
                 </button>
-              </> : <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
+              </> : fileFormOpen ? <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
+                e.preventDefault();
+                void createTextFile();
+              }}>
+                <input ref={fileInputRef} aria-label="New file name" className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={fileName} onChange={(e) => setFileName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setCreateOpen(false); }} placeholder="filename.md" />
+                <button type="submit" aria-label="Create named file" title="Create file" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" disabled={busy}>
+                  <FileText size={13} />
+                </button>
+              </form> : <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
                 e.preventDefault();
                 void createFolder();
               }}>
@@ -736,6 +936,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
               setUploadOpen((open) => !open);
               setCreateOpen(false);
               setFolderFormOpen(false);
+              setFileFormOpen(false);
             }}>
               <Upload size={15} />
             </button>

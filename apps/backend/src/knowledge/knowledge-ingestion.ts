@@ -194,10 +194,11 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
       .all<{ id: string }>();
     const staleIds = stale.results.map((row) => row.id);
     const chunkIdPrefix = `kchunk_${message.sourceKind}_${message.sourceId}_${message.version}_`;
-    const replacementIds = new Set(chunks.map((_, ordinal) => `${chunkIdPrefix}${ordinal}`));
+    const replacementIdList = chunks.map((_, ordinal) => `${chunkIdPrefix}${ordinal}`);
+    const replacementIds = new Set(replacementIdList);
     const cleanupIds = staleIds.filter((id) => !replacementIds.has(id));
-    // FTS rowids mirror knowledge_chunks rowids, so deletion uses the FTS
-    // rowid index rather than scanning the unindexed chunk_id text column.
+    // Rows written across the rowid migration can be misaligned, so removal
+    // covers both indexed rowids and the deterministic chunk ids being replaced.
     const writes = [];
     if (cleanupIds.length) {
       // Persist cleanup intent in the same atomic replacement. If the external
@@ -211,12 +212,20 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
         ).bind(message.sourceKind, message.sourceId, now, JSON.stringify(cleanupIds)),
       );
     }
+    if (replacementIdList.length) {
+      writes.push(
+        env.AGENT_AUDIT.prepare(
+          `DELETE FROM knowledge_fts WHERE chunk_id IN (SELECT value FROM json_each(?)) AND ${currentSourceGuard}`,
+        ).bind(JSON.stringify(replacementIdList), message.sourceId, message.version),
+      );
+    }
     writes.push(
       env.AGENT_AUDIT.prepare(
-        `DELETE FROM knowledge_fts WHERE rowid IN (
-           SELECT rowid FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=?
+        `DELETE FROM knowledge_fts WHERE (
+           rowid IN (SELECT rowid FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=?)
+           OR chunk_id IN (SELECT id FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=?)
          ) AND ${currentSourceGuard}`,
-      ).bind(message.sourceKind, message.sourceId, message.version, message.sourceId, message.version),
+      ).bind(message.sourceKind, message.sourceId, message.version, message.sourceKind, message.sourceId, message.version, message.sourceId, message.version),
       env.AGENT_AUDIT.prepare(
         `DELETE FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=? AND ${currentSourceGuard}`,
       ).bind(message.sourceKind, message.sourceId, message.version, message.sourceId, message.version),
@@ -253,7 +262,7 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
       );
       writes.push(
         env.AGENT_AUDIT.prepare(
-          `INSERT INTO knowledge_fts (rowid, chunk_id, workspace_id, scope, source_kind, source_id, text)
+          `INSERT OR REPLACE INTO knowledge_fts (rowid, chunk_id, workspace_id, scope, source_kind, source_id, text)
            SELECT chunks.rowid, ? || je.key, ?,?,?,?, je.value
            FROM json_each(?) AS je
            JOIN knowledge_chunks AS chunks ON chunks.id = ? || je.key
