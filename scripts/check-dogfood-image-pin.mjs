@@ -13,7 +13,12 @@
  */
 import { execFileSync } from "node:child_process";
 
-const IMAGE_INPUTS = ["apps/backend/Dockerfile", "apps/backend/scripts/acp-install.sh"];
+const IMAGE_INPUTS = [
+  "apps/backend/Dockerfile",
+  "apps/backend/scripts/acp-install.sh",
+  "apps/backend/scripts/run-computer.py",
+  "apps/backend/scripts/run-computer.policy.json",
+];
 const DOGFOOD_CONFIG = "apps/backend/wrangler.dogfood.jsonc";
 const PIN_PATTERN = /"image"\s*:\s*"([^"]+)"/;
 
