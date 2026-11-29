@@ -24,10 +24,6 @@ function aad(profile: BrowserProfileRef, origin: string) {
   return { aad: new TextEncoder().encode(JSON.stringify([purpose, profile.orgId, profile.employeeId, origin])) };
 }
 
-export function browserProfileKey(profile: BrowserProfileRef): string {
-  return JSON.stringify(["employee-browser-profile", profile.orgId, profile.employeeId]);
-}
-
 export function isBrowserProfileTool(name: string): boolean {
   return ["browser_open", "browser_read", "browser_snapshot", "browser_click", "browser_type", "browser_screenshot", "browser_run_steps", "browser_close"].includes(name);
 }
@@ -78,10 +74,4 @@ export async function saveBrowserProfileState(env: ProfileEnv, profile: BrowserP
        updated_at = excluded.updated_at`,
   ).bind(profile.orgId, profile.employeeId, state.origin, ciphertext, Date.now()).run();
   return Boolean(result.meta.changes);
-}
-
-export async function deleteBrowserProfileStates(env: Pick<Env, "AGENT_AUDIT">, orgId: string, employeeId: string): Promise<void> {
-  if (!env.AGENT_AUDIT) return;
-  await env.AGENT_AUDIT.prepare("DELETE FROM browser_profile_states WHERE org_id = ? AND employee_id = ?")
-    .bind(orgId, employeeId).run();
 }

@@ -61,6 +61,31 @@ provider/CLI-owned instructions are not budgeted. Add a named row or document a
 reviewed exclusion when introducing another assembly path; don't treat this
 matrix as an automatic inventory of model call sites.
 
+
+### Browser semantic snapshot and approved step batching (2026-11-29)
+
+Measured base `2a8398c02978c8735f3aee14baa359837317ab0f` against the browser
+profile implementation `188b5cd1d5381438227824b7a033a4670d22ae3f` with the
+fixture serializer unchanged. The change intentionally adds `browser_snapshot`
+and approval-gated `browser_run_steps` to direct dashboard Chat browser
+opt-ins. The first draft exposed the batch action through MCP as well. That
+schema was removed instead of budgeted because MCP clients cannot supply the
+required approval; MCP keeps the existing selector-based click/type contract,
+and its broad measurement remains 24328 bytes under the unchanged 24750-byte
+ceiling. The model-facing step schema was also compacted while strict
+server-side validation remains in force.
+
+| Fixture | Old measurement / ceiling | New measurement / ceiling | Reason |
+| --- | ---: | ---: | --- |
+| `chat-image` tools | 4500 / 4800 | 5676 / 6020 | redacted snapshot plus approved bounded steps |
+| `chat-video` tools | 4994 / 5300 | 6170 / 6540 | same opt-in browser schemas |
+| `chat-report` tools | 4871 / 5200 | 6047 / 6410 | same opt-in browser schemas |
+| `chat-page` tools | 4599 / 4900 | 5775 / 6125 | same opt-in browser schemas |
+
+Each new ceiling keeps roughly 6% headroom over the measured fixture. Future
+work should prefer narrower step payloads, lazy activation after a snapshot, or
+a reviewed protocol migration over raising these rows again.
+
 ## Intentional changes
 
 Reproduce the same fixture on the target base and on the proposed change.
