@@ -225,6 +225,12 @@ export function createEmployeeRunTools(
     const trustedBinding = await binding(context, executionContextId);
     if (isEmployeeExternalMcpScope(capabilityId(toolName))) {
       if (readRequestId !== undefined) throw new Error("readRequestId is only supported by built-in reads.");
+      const capability = capabilityId(toolName);
+      const externalAction = context.externalActions?.find((action) => action.tool === toolName && action.capabilityId === capability);
+      const selectedResource = externalAction ? args[externalAction.resourceArgument] : undefined;
+      if (!externalAction || typeof selectedResource !== "string" || !(context.resources[capability] ?? []).includes(selectedResource)) {
+        throw new Error("Employee MCP resource is unavailable under the current delegation ceiling.");
+      }
       const result = await callEmployeeExternalMcp(env, trustedBinding, toolName, args, options.toolCallId, options.abortSignal, context.runtimeExecutionPrevalidated === true);
       if (draftStore && !result.isError && result._meta?.[EMPLOYEE_MCP_READ_META]) {
         const receipt = await recordEmployeeExternalRead(env, draftStore, trustedBinding, options.toolCallId, result, options.abortSignal);
