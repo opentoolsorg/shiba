@@ -147,6 +147,24 @@ describe.each(["note", "file"] as const)("current %s knowledge", (kind) => {
     } finally { f.sqlite.close(); }
   });
 
+  it("marks ingestion failed when inherited vector cleanup fails", async () => {
+    const f = await fixture(kind);
+    try {
+      await f.database.prepare(
+        `INSERT INTO knowledge_vector_cleanup (chunk_id, source_kind, source_id, created_at)
+         VALUES ('inherited-cleanup',?,?,0)`,
+      ).bind(kind, f.message.sourceId).run();
+      f.deleteByIds.mockRejectedValueOnce(new Error("inherited cleanup failed"));
+      await expect(f.ingest()).rejects.toThrow("inherited cleanup failed");
+      expect(await f.database.prepare(`SELECT state FROM ingestion_jobs WHERE id=?`).bind(f.message.jobId).first()).toMatchObject({ state: "failed" });
+      expect(await f.database.prepare(`SELECT ingestion_state FROM ${f.table} WHERE id=?`).bind(f.message.sourceId).first()).toMatchObject({ ingestion_state: "failed" });
+
+      await f.ingest();
+      expect(f.deleteByIds).toHaveBeenCalledWith(["inherited-cleanup"]);
+      expect(await f.database.prepare(`SELECT ingestion_state FROM ${f.table} WHERE id=?`).bind(f.message.sourceId).first()).toMatchObject({ ingestion_state: "done" });
+    } finally { f.sqlite.close(); }
+  });
+
   it.each(["archive", "delete"])("excludes sources after %s in both search paths", async (action) => {
     const f = await fixture(kind);
     try {

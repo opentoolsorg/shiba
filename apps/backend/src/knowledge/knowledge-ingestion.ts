@@ -135,7 +135,26 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
     const restored = await currentSource();
     return restored?.version === message.version ? restored : null;
   };
-  await flushVectorCleanup(env, message.sourceKind, message.sourceId);
+  const markFailed = async (error: unknown) => {
+    const messageText = error instanceof Error ? error.message : "Ingestion failed.";
+    await env.AGENT_AUDIT.prepare(
+      `UPDATE ingestion_jobs SET state='failed', error=?, updated_at=? WHERE id=?`,
+    )
+      .bind(messageText.slice(0, 500), now, message.jobId)
+      .run();
+    await env.AGENT_AUDIT.prepare(
+      `UPDATE ${sourceTable}
+       SET ingestion_state='failed', ingestion_error=?, updated_at=? WHERE id=? AND version=? AND archived_at IS NULL`,
+    )
+      .bind(messageText.slice(0, 500), now, message.sourceId, message.version)
+      .run();
+  };
+  try {
+    await flushVectorCleanup(env, message.sourceKind, message.sourceId);
+  } catch (error) {
+    await markFailed(error);
+    throw error;
+  }
   let source = await currentSource();
   if (!source || source.version !== message.version) {
     source = await finishObsoleteJob();
@@ -315,18 +334,7 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
         /* A delivery failure must not fail completed ingestion. */
       });
   } catch (error) {
-    const messageText = error instanceof Error ? error.message : "Ingestion failed.";
-    await env.AGENT_AUDIT.prepare(
-      `UPDATE ingestion_jobs SET state='failed', error=?, updated_at=? WHERE id=?`,
-    )
-      .bind(messageText.slice(0, 500), now, message.jobId)
-      .run();
-    await env.AGENT_AUDIT.prepare(
-      `UPDATE ${sourceTable}
-       SET ingestion_state='failed', ingestion_error=?, updated_at=? WHERE id=? AND version=? AND archived_at IS NULL`,
-    )
-      .bind(messageText.slice(0, 500), now, message.sourceId, message.version)
-      .run();
+    await markFailed(error);
     throw error;
   }
 }
