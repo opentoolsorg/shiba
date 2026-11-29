@@ -90,27 +90,87 @@ async function embedMany(env: Env, texts: string[]): Promise<number[][]> {
   return result.data ?? [];
 }
 
+async function flushVectorCleanup(env: Env, sourceKind: IngestQueueMessage["sourceKind"], sourceId: string): Promise<void> {
+  if (!env.MEMORY_VECTORS) return;
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT chunk_id FROM knowledge_vector_cleanup WHERE source_kind=? AND source_id=? ORDER BY created_at, chunk_id`,
+  )
+    .bind(sourceKind, sourceId)
+    .all<{ chunk_id: string }>();
+  const ids = rows.results.map((row) => row.chunk_id);
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const batch = ids.slice(offset, offset + 100);
+    await env.MEMORY_VECTORS.deleteByIds(batch);
+    await env.AGENT_AUDIT.prepare(
+      `DELETE FROM knowledge_vector_cleanup WHERE chunk_id IN (SELECT value FROM json_each(?))`,
+    )
+      .bind(JSON.stringify(batch))
+      .run();
+  }
+}
+
 export async function runIngestionJob(env: Env, message: IngestQueueMessage): Promise<void> {
   const now = Date.now();
   const sourceTable = message.sourceKind === "file" ? "files" : "notes";
-  const currentSource = () => env.AGENT_AUDIT.prepare(
-    `SELECT version, created_by FROM ${sourceTable} WHERE id=? AND archived_at IS NULL`,
-  ).bind(message.sourceId).first<{ version: number; created_by: string }>();
-  const finishObsoleteJob = () => env.AGENT_AUDIT.prepare(
-    `UPDATE ingestion_jobs SET state='done', error=NULL, updated_at=? WHERE id=?`,
-  ).bind(now, message.jobId).run();
-  const source = await currentSource();
+  const currentSource = () =>
+    env.AGENT_AUDIT.prepare(
+      `SELECT version, created_by FROM ${sourceTable} WHERE id=? AND archived_at IS NULL`,
+    )
+      .bind(message.sourceId)
+      .first<{ version: number; created_by: string }>();
+  const currentSourceGuard = `EXISTS(SELECT 1 FROM ${sourceTable} WHERE id=? AND version=? AND archived_at IS NULL)`;
+  /**
+   * Archival is transient. Serialize the obsolete decision against a restore:
+   * if the source became current again first, continue this same-version job;
+   * otherwise the job is terminal and restore can restart it exactly once.
+   */
+  const finishObsoleteJob = async () => {
+    const finished = await env.AGENT_AUDIT.prepare(
+      `UPDATE ingestion_jobs SET state='done', error=NULL, updated_at=?
+       WHERE id=? AND NOT ${currentSourceGuard}`,
+    )
+      .bind(now, message.jobId, message.sourceId, message.version)
+      .run();
+    if ((finished.meta.changes ?? 0) === 1) return null;
+    const restored = await currentSource();
+    return restored?.version === message.version ? restored : null;
+  };
+  const markFailed = async (error: unknown) => {
+    const messageText = error instanceof Error ? error.message : "Ingestion failed.";
+    await env.AGENT_AUDIT.prepare(
+      `UPDATE ingestion_jobs SET state='failed', error=?, updated_at=? WHERE id=?`,
+    )
+      .bind(messageText.slice(0, 500), now, message.jobId)
+      .run();
+    await env.AGENT_AUDIT.prepare(
+      `UPDATE ${sourceTable}
+       SET ingestion_state='failed', ingestion_error=?, updated_at=? WHERE id=? AND version=? AND archived_at IS NULL`,
+    )
+      .bind(messageText.slice(0, 500), now, message.sourceId, message.version)
+      .run();
+  };
+  try {
+    await flushVectorCleanup(env, message.sourceKind, message.sourceId);
+  } catch (error) {
+    await markFailed(error);
+    throw error;
+  }
+  let source = await currentSource();
   if (!source || source.version !== message.version) {
-    await finishObsoleteJob();
-    return;
+    source = await finishObsoleteJob();
+    if (!source) return;
   }
   await env.AGENT_AUDIT.prepare(
     `UPDATE ingestion_jobs SET state='processing', updated_at=? WHERE id=? AND state IN ('pending','failed')`,
-  ).bind(now, message.jobId).run();
+  )
+    .bind(now, message.jobId)
+    .run();
   await env.AGENT_AUDIT.prepare(
-    `UPDATE ${message.sourceKind === "file" ? "files" : "notes"}
-     SET ingestion_state='processing', ingestion_error=NULL, updated_at=? WHERE id=? AND version=?`,
-  ).bind(now, message.sourceId, message.version).run();
+    `UPDATE ${sourceTable}
+     SET ingestion_state='processing', ingestion_error=NULL, updated_at=? WHERE id=? AND version=? AND archived_at IS NULL`,
+  )
+    .bind(now, message.sourceId, message.version)
+    .run();
   try {
     const object = await filesBucket(env).get(message.r2Key);
     if (!object) throw new Error("Object missing from file storage.");
@@ -118,44 +178,101 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
     const text = await extractText(bytes, message.mime, env);
     const chunks = chunkText(text);
     const embeddings = await embedMany(env, chunks);
-    // Extraction and embedding can outlast an edit; check again before replacing chunks.
-    const latest = await currentSource();
+    // Extraction and embedding can outlast an edit or archive; check again before replacing chunks.
+    let latest = await currentSource();
     if (!latest || latest.version !== message.version) {
-      await finishObsoleteJob();
-      return;
+      latest = await finishObsoleteJob();
+      if (!latest) return;
     }
     const createdBy = latest.created_by;
-    // Replace all versions, including this version's chunks on a retry.
+    // Only replace versions this job is allowed to fence. An older job can never
+    // delete newer chunks, while a current retry still replaces its own version.
     const stale = await env.AGENT_AUDIT.prepare(
-      `SELECT id FROM knowledge_chunks WHERE source_kind=? AND source_id=?`,
-    ).bind(message.sourceKind, message.sourceId).all<{ id: string }>();
+      `SELECT id FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=?`,
+    )
+      .bind(message.sourceKind, message.sourceId, message.version)
+      .all<{ id: string }>();
     const staleIds = stale.results.map((row) => row.id);
-    if (env.MEMORY_VECTORS) {
-      for (let offset = 0; offset < staleIds.length; offset += 100) {
-        await env.MEMORY_VECTORS.deleteByIds(staleIds.slice(offset, offset + 100));
-      }
+    const chunkIdPrefix = `kchunk_${message.sourceKind}_${message.sourceId}_${message.version}_`;
+    const replacementIds = new Set(chunks.map((_, ordinal) => `${chunkIdPrefix}${ordinal}`));
+    const cleanupIds = staleIds.filter((id) => !replacementIds.has(id));
+    // FTS rowids mirror knowledge_chunks rowids, so deletion uses the FTS
+    // rowid index rather than scanning the unindexed chunk_id text column.
+    const writes = [];
+    if (cleanupIds.length) {
+      // Persist cleanup intent in the same atomic replacement. If the external
+      // vector delete later fails, a retry can still recover these ids after
+      // their chunk rows have been replaced. Ids this run reinserts are not
+      // cleanup candidates: deleting them could erase live embeddings.
+      writes.push(
+        env.AGENT_AUDIT.prepare(
+          `INSERT OR IGNORE INTO knowledge_vector_cleanup (chunk_id, source_kind, source_id, created_at)
+           SELECT value, ?, ?, ? FROM json_each(?)`,
+        ).bind(message.sourceKind, message.sourceId, now, JSON.stringify(cleanupIds)),
+      );
     }
-    for (const row of stale.results) {
-      await env.AGENT_AUDIT.prepare(`DELETE FROM knowledge_fts WHERE chunk_id=?`).bind(row.id).run();
+    writes.push(
+      env.AGENT_AUDIT.prepare(
+        `DELETE FROM knowledge_fts WHERE rowid IN (
+           SELECT rowid FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=?
+         ) AND ${currentSourceGuard}`,
+      ).bind(message.sourceKind, message.sourceId, message.version, message.sourceId, message.version),
+      env.AGENT_AUDIT.prepare(
+        `DELETE FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=? AND ${currentSourceGuard}`,
+      ).bind(message.sourceKind, message.sourceId, message.version, message.sourceId, message.version),
+    );
+    const vectors: Array<{
+      id: string;
+      values: number[];
+      metadata: Record<string, string | number>;
+    }> = [];
+    const chunkValues = JSON.stringify(chunks);
+    if (chunks.length) {
+      // Bulk JSON1 inserts keep the atomic replacement small enough for large
+      // files, while deterministic ids make duplicate delivery idempotent.
+      writes.push(
+        env.AGENT_AUDIT.prepare(
+          `INSERT INTO knowledge_chunks
+           (id, workspace_id, scope, source_kind, source_id, ordinal, text, sha256, version, created_at)
+           SELECT ? || je.key, ?,?,?,?, je.key, je.value, ?,?,?
+           FROM json_each(?) AS je
+           WHERE ${currentSourceGuard}`,
+        ).bind(
+          chunkIdPrefix,
+          message.workspaceId,
+          message.scope,
+          message.sourceKind,
+          message.sourceId,
+          message.sha256,
+          message.version,
+          now,
+          chunkValues,
+          message.sourceId,
+          message.version,
+        ),
+      );
+      writes.push(
+        env.AGENT_AUDIT.prepare(
+          `INSERT INTO knowledge_fts (rowid, chunk_id, workspace_id, scope, source_kind, source_id, text)
+           SELECT chunks.rowid, ? || je.key, ?,?,?,?, je.value
+           FROM json_each(?) AS je
+           JOIN knowledge_chunks AS chunks ON chunks.id = ? || je.key
+           WHERE ${currentSourceGuard}`,
+        ).bind(
+          chunkIdPrefix,
+          message.workspaceId,
+          message.scope,
+          message.sourceKind,
+          message.sourceId,
+          chunkValues,
+          chunkIdPrefix,
+          message.sourceId,
+          message.version,
+        ),
+      );
     }
-    await env.AGENT_AUDIT.prepare(
-      `DELETE FROM knowledge_chunks WHERE source_kind=? AND source_id=?`,
-    ).bind(message.sourceKind, message.sourceId).run();
-    const vectors: Array<{ id: string; values: number[]; metadata: Record<string, string | number> }> = [];
     for (const [ordinal, chunkTextValue] of chunks.entries()) {
-      const chunkId = `kchunk_${randomHex(12)}`;
-      await env.AGENT_AUDIT.prepare(
-        `INSERT INTO knowledge_chunks
-         (id, workspace_id, scope, source_kind, source_id, ordinal, text, sha256, version, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      ).bind(
-        chunkId, message.workspaceId, message.scope, message.sourceKind, message.sourceId,
-        ordinal, chunkTextValue, message.sha256, message.version, now,
-      ).run();
-      await env.AGENT_AUDIT.prepare(
-        `INSERT INTO knowledge_fts (chunk_id, workspace_id, scope, source_kind, source_id, text)
-         VALUES (?,?,?,?,?,?)`,
-      ).bind(chunkId, message.workspaceId, message.scope, message.sourceKind, message.sourceId, chunkTextValue).run();
+      const chunkId = `${chunkIdPrefix}${ordinal}`;
       const values = embeddings[ordinal];
       if (values?.length) {
         vectors.push({
@@ -176,29 +293,48 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
         });
       }
     }
-    if (vectors.length && env.MEMORY_VECTORS) await env.MEMORY_VECTORS.upsert(vectors);
-    await env.AGENT_AUDIT.prepare(
-      `UPDATE ingestion_jobs SET state='done', error=NULL, updated_at=? WHERE id=?`,
-    ).bind(now, message.jobId).run();
-    await env.AGENT_AUDIT.prepare(
-      `UPDATE ${message.sourceKind === "file" ? "files" : "notes"}
-       SET ingestion_state='done', ingestion_error=NULL, updated_at=? WHERE id=? AND version=?`,
-    ).bind(now, message.sourceId, message.version).run();
-    if (message.scope === "workspace" || createdBy) await publishWorkspaceEvent(env, message.workspaceId, {
-      type: message.sourceKind === "file" ? "file.ingestion.done" : "note.ingestion.done",
-      resourceId: message.sourceId,
-      version: message.version,
-      ...(message.scope === "personal" ? { audience: { userIds: [createdBy] } } : {}),
-    }).catch(() => { /* A delivery failure must not fail completed ingestion. */ });
+    // A guarded write proves the whole chunk replacement committed while the
+    // source was still current, without marking indexing done before vectors.
+    writes.push(
+      env.AGENT_AUDIT.prepare(
+        `UPDATE ${sourceTable} SET ingestion_state='processing', updated_at=?
+         WHERE id=? AND version=? AND archived_at IS NULL`,
+      ).bind(now, message.sourceId, message.version),
+    );
+    const committed = await env.AGENT_AUDIT.batch(writes);
+    const commitGuard = committed.at(-1);
+    if ((commitGuard?.meta.changes ?? 0) !== 1) {
+      await finishObsoleteJob();
+      return;
+    }
+    await flushVectorCleanup(env, message.sourceKind, message.sourceId);
+    if (env.MEMORY_VECTORS && vectors.length) await env.MEMORY_VECTORS.upsert(vectors);
+    const terminal = await env.AGENT_AUDIT.batch([
+      env.AGENT_AUDIT.prepare(
+        `UPDATE ingestion_jobs SET state='done', error=NULL, updated_at=?
+         WHERE id=? AND ${currentSourceGuard}`,
+      ).bind(now, message.jobId, message.sourceId, message.version),
+      env.AGENT_AUDIT.prepare(
+        `UPDATE ${sourceTable}
+         SET ingestion_state='done', ingestion_error=NULL, updated_at=?
+         WHERE id=? AND version=? AND archived_at IS NULL`,
+      ).bind(now, message.sourceId, message.version),
+    ]);
+    if ((terminal.at(-1)?.meta.changes ?? 0) !== 1) {
+      await finishObsoleteJob();
+      return;
+    }
+    if (message.scope === "workspace" || createdBy)
+      await publishWorkspaceEvent(env, message.workspaceId, {
+        type: message.sourceKind === "file" ? "file.ingestion.done" : "note.ingestion.done",
+        resourceId: message.sourceId,
+        version: message.version,
+        ...(message.scope === "personal" ? { audience: { userIds: [createdBy] } } : {}),
+      }).catch(() => {
+        /* A delivery failure must not fail completed ingestion. */
+      });
   } catch (error) {
-    const messageText = error instanceof Error ? error.message : "Ingestion failed.";
-    await env.AGENT_AUDIT.prepare(
-      `UPDATE ingestion_jobs SET state='failed', error=?, updated_at=? WHERE id=?`,
-    ).bind(messageText.slice(0, 500), now, message.jobId).run();
-    await env.AGENT_AUDIT.prepare(
-      `UPDATE ${message.sourceKind === "file" ? "files" : "notes"}
-       SET ingestion_state='failed', ingestion_error=?, updated_at=? WHERE id=? AND version=?`,
-    ).bind(messageText.slice(0, 500), now, message.sourceId, message.version).run();
+    await markFailed(error);
     throw error;
   }
 }
@@ -206,19 +342,58 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
 export async function enqueueIngestion(
   env: Env,
   input: Omit<IngestQueueMessage, "jobId"> & { mime: string },
+  options?: { restartExisting?: boolean },
 ): Promise<string> {
-  const jobId = `ingest_${randomHex(12)}`;
   const now = Date.now();
-  await env.AGENT_AUDIT.prepare(
+  const mintedJobId = `ingest_${randomHex(12)}`;
+  const inserted = await env.AGENT_AUDIT.prepare(
     `INSERT OR IGNORE INTO ingestion_jobs
      (id, source_kind, source_id, workspace_id, sha256, version, state, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?,?)`,
-  ).bind(jobId, input.sourceKind, input.sourceId, input.workspaceId, input.sha256, input.version, "pending", now, now).run();
-  const message: IngestQueueMessage = { jobId, ...input };
-  if (env.INGEST_QUEUE) {
-    await enqueue("INGEST_QUEUE", message as unknown as Record<string, unknown>, env);
-  } else {
-    await runIngestionJob(env, message);
+  )
+    .bind(
+      mintedJobId,
+      input.sourceKind,
+      input.sourceId,
+      input.workspaceId,
+      input.sha256,
+      input.version,
+      "pending",
+      now,
+      now,
+    )
+    .run();
+  let jobId = mintedJobId;
+  let shouldDispatch = (inserted.meta.changes ?? 0) === 1;
+  if (!shouldDispatch) {
+    const existing = await env.AGENT_AUDIT.prepare(
+      `SELECT id, state FROM ingestion_jobs WHERE source_kind=? AND source_id=? AND sha256=? AND version=?`,
+    )
+      .bind(input.sourceKind, input.sourceId, input.sha256, input.version)
+      .first<{ id: string; state: string }>();
+    if (!existing) throw new Error("Ingestion job missing after insert conflict.");
+    jobId = existing.id;
+    if (options?.restartExisting) {
+      const restarted = await env.AGENT_AUDIT.prepare(
+        `UPDATE ingestion_jobs SET state='pending', error=NULL, updated_at=?
+         WHERE id=? AND state IN ('processing','done','failed')`,
+      )
+        .bind(now, jobId)
+        .run();
+      // The state transition is the admission ticket: exactly one concurrent
+      // restart can claim it. A processing job interrupted by archive/restore
+      // still transitions here and is redispatched; same-version ingestion is
+      // fenced and idempotent.
+      shouldDispatch = (restarted.meta.changes ?? 0) === 1;
+    }
+  }
+  if (shouldDispatch) {
+    const message: IngestQueueMessage = { jobId, ...input };
+    if (env.INGEST_QUEUE) {
+      await enqueue("INGEST_QUEUE", message as unknown as Record<string, unknown>, env);
+    } else {
+      await runIngestionJob(env, message);
+    }
   }
   return jobId;
 }
@@ -226,7 +401,17 @@ export async function enqueueIngestion(
 export function parseIngestMessage(body: unknown): IngestQueueMessage | null {
   if (!body || typeof body !== "object") return null;
   const record = body as Record<string, unknown>;
-  const required = ["jobId", "sourceKind", "sourceId", "workspaceId", "scope", "sha256", "version", "r2Key", "mime"] as const;
+  const required = [
+    "jobId",
+    "sourceKind",
+    "sourceId",
+    "workspaceId",
+    "scope",
+    "sha256",
+    "version",
+    "r2Key",
+    "mime",
+  ] as const;
   for (const key of required) {
     if (typeof record[key] !== "string" && typeof record[key] !== "number") return null;
   }
