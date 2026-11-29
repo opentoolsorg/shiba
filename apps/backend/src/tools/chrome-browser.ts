@@ -64,7 +64,7 @@ export async function executeChromeBrowserCommand(
   const wait = options.sleep ?? sleep;
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const status = await browserCommand<StatusResponse>(env, key, { kind: "chrome-status", commandId: queued.commandId });
+    const status = await browserCommand<StatusResponse>(env, key, { kind: "chrome-status", actor, runId: threadName, commandId: queued.commandId });
     if (status.status === "done" && status.result) {
       if (status.result.action === "read" && typeof status.result.text === "string") {
         return { ...status.result, trust: "untrusted", text: labelUntrustedPageText(status.result.text) };

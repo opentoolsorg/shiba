@@ -32,7 +32,7 @@ export type BrowserCommand =
   | { kind: "control"; actor: string; runId: string; control: BrowserControl }
   | { kind: "prepare-sign-in" | "sign-in"; loginId: string; actor: string; toolCallId: string }
   | { kind: "chrome-enqueue"; actor: string; runId: string; input: ChromeBrowserInput }
-  | { kind: "chrome-status"; commandId: string }
+  | { kind: "chrome-status"; actor: string; runId: string; commandId: string }
   | { kind: "chrome-poll"; actor: string; runId: string }
   | { kind: "chrome-result"; actor: string; runId: string; commandId: string; result: ChromeBrowserResult }
   | { kind: "chrome-stop"; actor: string; runId: string };
