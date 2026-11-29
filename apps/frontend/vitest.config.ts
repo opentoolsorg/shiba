@@ -8,6 +8,7 @@ const rootDir = fileURLToPath(new URL(".", import.meta.url));
 export default defineConfig({
   resolve: {
     alias: {
+      "@shiba/sdk": resolve(rootDir, "../../packages/sdk/src/index.ts"),
       // Same lucide -> Hugeicons shim as vite.config.ts.
       "lucide-react": resolve(rootDir, "src/icons.tsx"),
     },

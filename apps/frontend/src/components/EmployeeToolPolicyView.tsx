@@ -1,3 +1,4 @@
+import { shiba } from "../shiba-client.js";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { useSetupStatus } from "../live-status";
 import { ToolSetupList } from "./SetupCards";
@@ -134,12 +135,12 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
       setLoading(true); setError(null);
       try {
         const [employeeResponse, principalResponse, identityResponse] = await Promise.all([
-          fetch("/api/custom-agents", { credentials: "same-origin" }),
+          shiba.employees.list(),
           fetch("/api/agents", { credentials: "same-origin" }),
           fetch("/api/whoami", { credentials: "same-origin" }),
         ]);
         const [employeeBody, principalBody, identityBody] = await Promise.all([
-          readJson<{ agents?: Employee[] }>(employeeResponse), readJson<{ principals?: AgentPrincipal[] }>(principalResponse),
+          Promise.resolve(employeeResponse as { agents?: Employee[] }), readJson<{ principals?: AgentPrincipal[] }>(principalResponse),
           readJson<{ agent?: string }>(identityResponse),
         ]);
         if (cancelled) return;

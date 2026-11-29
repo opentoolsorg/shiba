@@ -100,3 +100,7 @@ When adding a stateful service, update `apps/backend/wrangler.jsonc`,
 the owning layer row here. When adding an execution lane, document its approval
 input, evidence/result envelope, egress/credential model, cancellation behavior,
 and publication boundary before treating it as production-capable.
+
+## Versioned mobile/API seam
+
+`/api/v1` is the stable external API surface. `apps/backend/src/v1/mobile.ts` is a facade that rewrites mobile-ready resource routes into the owning authenticated domain handlers for approvals, employees, rooms, workspace connections, shared computers, and verified artifacts; it must not copy domain authorization or integrity logic. `apps/backend/src/v1/openai-compatible.ts` adapts employee runtime chat to `/api/v1/models` and `/api/v1/chat/completions` without granting repository, sandbox, credential, or external-effect authority. New mobile/OpenAI contract schemas live in `packages/shared/src/v1-api.ts`; `apps/backend/src/v1/openapi-mobile.ts` converts them with zod and `scripts/generate-v1-openapi.mjs` additively merges them into the legacy hand-maintained OpenAPI document. Runtime-store-backed mobile routes currently re-authenticate through their owning routes and therefore remain session-oriented until the runtime-store portability seam lands.

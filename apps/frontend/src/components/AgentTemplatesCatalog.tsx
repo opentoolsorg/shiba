@@ -1,3 +1,4 @@
+import { shiba } from "../shiba-client.js";
 import { useEffect, useMemo, useState, type JSX } from "react";
 import { AGENT_TEMPLATES, validateAgentTemplate, validateEmployeeBundle, type CustomAgentConfig, type EmployeeBundle } from "@shiba/shared";
 import { EmployeeBundleExport, EmployeeBundleReview } from "./EmployeeBundleReview";
@@ -36,9 +37,7 @@ export function AgentTemplatesCatalog({ onUse, workspaceId, onReviewToolPolicy }
     let current = true;
     setMyTemplates([]); setMyProfiles({});
     setMyLoading(true);
-    fetch("/api/custom-agents", { headers: teamWorkspaceHeaders(workspaceId) }).then(async (response) => {
-      if (!response.ok) throw new Error("Your saved bots could not be loaded.");
-      const body = await response.json() as { agents?: { id?: string; version?: number; slug: string; config: CustomAgentConfig }[] };
+    shiba.employees.list<{ id?: string; version?: number; slug: string; config: CustomAgentConfig }>(workspaceId).then((body) => {
       if (!current) return;
       setMyProfiles(Object.fromEntries((body.agents ?? []).filter((agent) => agent.id && agent.version).map((agent) => [agent.slug, { employeeId: agent.id!, expectedVersion: agent.version!, codingModel: agent.config.codingModel, config: agent.config }])));
       setMyTemplates((body.agents ?? []).filter((agent) => agent.config.instructions).map((agent) => ({

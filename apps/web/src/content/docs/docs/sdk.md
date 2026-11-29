@@ -68,6 +68,32 @@ const comments = await shiba.pullRequests.comments(threadId);
 const review = await shiba.pullRequests.review(threadId);
 ```
 
+## Same-origin dashboard use
+
+`apiKey` is optional. Omitting it sends no Bearer token, which lets the dashboard use its existing same-origin session cookie. The frontend wires `@shiba/sdk` to source during monorepo development; published consumers use the built `dist` package.
+
+## Mobile-ready control-plane facade
+
+Versioned v1 resources now expose a coherent mobile slice: approvals, employees, rooms, workspace connections, shared computers, and thread artifact metadata/content. These routes re-enter the owning authenticated domain handlers rather than copying authorization rules. Runtime-store-dependent routes remain unavailable to org API keys until the runtime-store portability seam lands; same-origin dashboard sessions can use them today.
+
+```ts
+const approvals = await shiba.approvals.list();
+const employees = await shiba.employees.list(workspaceId);
+const artifacts = await shiba.artifacts.list(threadId);
+```
+
+## OpenAI-compatible employee chat
+
+`shiba.openai.models()` lists employees as model IDs and `shiba.openai.chat()` calls `POST /api/v1/chat/completions`. The facade is inference-only employee runtime chat: no repository, sandbox, credential, or external-effect authority is added. `stream: true` currently returns an explicit `stream_not_implemented` error.
+
+The operator CLI exposes the same surface as:
+
+```bash
+SHIBA_API_KEY=shk_... pnpm shiba chat --model <employee-id> "Summarize this"
+SHIBA_API_KEY=shk_... pnpm shiba task create "Fix the flaky test" --repo https://github.com/acme/repo
+SHIBA_API_KEY=shk_... pnpm shiba task wait <threadId>
+```
+
 ## Errors and retries
 
 Failed responses throw `ShibaApiError` with `status` and a **redacted** `body` (API keys and bearer tokens are stripped). Idempotent requests (`GET`, thread `create` with `requestId`, and `send` with `clientKey`) retry on `408`, `429`, and `5xx` with exponential backoff.

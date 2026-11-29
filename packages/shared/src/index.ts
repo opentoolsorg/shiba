@@ -111,3 +111,5 @@ export * from "./governance.js";
 export * from "./discord-installations.js";
 
 export * from "./agent-host.js";
+
+export * from "./v1-api.js";

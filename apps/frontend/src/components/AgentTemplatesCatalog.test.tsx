@@ -88,7 +88,7 @@ describe("AgentTemplatesCatalog", () => {
   });
 
   it("offers a reviewed new archived copy without claiming ownership of a legacy shared bot", async () => {
-    const request = vi.fn(async (url: string, init?: RequestInit) => url === "/api/custom-agents" ? Response.json({ agents: [{
+    const request = vi.fn(async (url: string, init?: RequestInit) => url === "/api/v1/employees" ? Response.json({ agents: [{
       id: "cag-old", version: 4, slug: "shared-people", config: { name: "Shared people", instructions: "Approved shared facts.", roleTemplateId: "hr", harness: "codex" },
     }] }) : Response.json({ recipe: JSON.parse(String(init?.body)).recipe, previewId: "ebp-preview", digest: "d".repeat(64), expiresAt: Date.now() + 60_000 }));
     vi.stubGlobal("fetch", request);
@@ -96,7 +96,7 @@ describe("AgentTemplatesCatalog", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Template category" }), { target: { value: "my" } });
     fireEvent.click(await screen.findByRole("button", { name: "Save as new archived bot" }));
     await screen.findByText(/Review digest:/);
-    expect(request.mock.calls.map(([url]) => url)).toEqual(["/api/custom-agents", "/api/employee-bundles/preview"]);
+    expect(request.mock.calls.map(([url]) => url)).toEqual(["/api/v1/employees", "/api/employee-bundles/preview"]);
     expect(JSON.parse(String(request.mock.calls[1]?.[1]?.body)).recipe.profile.provenance).toEqual({ kind: "employee", id: "cag-old", revision: "4" });
   });
 

@@ -25,7 +25,7 @@
     "docs:verify": "node scripts/check-docs.mjs",
     "flags:doc": "node scripts/list-flags.mjs",
     "selfhost:smoke": "node scripts/self-hosting-smoke.mjs",
-    "sdk:check-types": "pnpm -C packages/sdk check:types",
+    "sdk:check-types": "pnpm openapi:check && pnpm --filter @shiba/sdk check-types",
     "env:load": "varlock load",
     "env:scan": "varlock scan",
     "check": "biome check --formatter-enabled=false --assist-enabled=false .",
@@ -62,7 +62,9 @@
     "routes:generate": "node scripts/generate-routes.mjs",
     "routes:check": "node scripts/generate-routes.mjs --check",
     "slack:check": "node scripts/check-slack-setup.mjs",
-    "test:slack-setup": "node --test scripts/check-slack-setup.test.mjs"
+    "test:slack-setup": "node --test scripts/check-slack-setup.test.mjs",
+    "openapi:generate": "node scripts/generate-v1-openapi.mjs",
+    "openapi:check": "node scripts/generate-v1-openapi.mjs --check"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",

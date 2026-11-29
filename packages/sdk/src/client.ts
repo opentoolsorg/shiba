@@ -14,8 +14,8 @@ import type {
 export interface ShibaOptions {
   /** Worker origin, e.g. `https://shiba.example.com` (no trailing `/api/v1`). */
   baseUrl: string;
-  /** Org-scoped public API key (`shk_…`). */
-  apiKey: string;
+  /** Org-scoped public API key (`shk_…`). Omit for same-origin cookie/session use. */
+  apiKey?: string;
   /** Injectable fetch (Workers, Node 18+, Bun, Deno). */
   fetch?: FetchLike;
   maxRetries?: number;
@@ -97,6 +97,47 @@ export class Shiba {
         reconnect: options?.reconnect,
       });
     },
+  };
+
+  readonly approvals = {
+    list: async (): Promise<{ approvals?: unknown[]; decided?: unknown[] }> =>
+      this.#http.request("/approvals"),
+    decide: async (approvalId: string, body: { threadKey: string; approved: boolean; claimAction?: "queue" | "new_branch" | "cancel" }): Promise<unknown> =>
+      this.#http.request(`/approvals/${encodeURIComponent(approvalId)}/decision`, { method: "POST", body, idempotent: false }),
+  };
+
+  readonly employees = {
+    list: async <T = unknown>(workspaceId?: string): Promise<{ agents?: T[] }> =>
+      this.#http.request("/employees", workspaceId ? { headers: { "x-shiba-workspace": workspaceId } } : {}),
+  };
+
+  readonly rooms = {
+    list: async (): Promise<unknown> => this.#http.request("/rooms"),
+    get: async (roomId: string): Promise<unknown> => this.#http.request(`/rooms/${encodeURIComponent(roomId)}`),
+  };
+
+  readonly connections = {
+    list: async (workspaceId?: string): Promise<unknown> =>
+      this.#http.request("/connections", workspaceId ? { headers: { "x-shiba-workspace": workspaceId } } : {}),
+  };
+
+  readonly computers = {
+    list: async (): Promise<unknown> => this.#http.request("/computers"),
+    revoke: async (machineId: string): Promise<unknown> =>
+      this.#http.request(`/computers/${encodeURIComponent(machineId)}/revoke`, { method: "POST", idempotent: false }),
+  };
+
+  readonly artifacts = {
+    list: async (threadId: string): Promise<{ ok: true; threadId: string; artifacts: unknown[] }> =>
+      this.#http.request(`/threads/${encodeURIComponent(threadId)}/artifacts`),
+    contentUrl: (threadId: string, index: number): string =>
+      this.#http.url(`/threads/${encodeURIComponent(threadId)}/artifacts/${index}/content`),
+  };
+
+  readonly openai = {
+    models: async (): Promise<{ object: "list"; data: unknown[] }> => this.#http.request("/models"),
+    chat: async (body: { model: string; messages: Array<{ role: "system" | "user" | "assistant"; content: string }>; user?: string; conversationId?: string }): Promise<unknown> =>
+      this.#http.request("/chat/completions", { method: "POST", body, idempotent: false }),
   };
 
   readonly orgAgents = {

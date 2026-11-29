@@ -35,6 +35,8 @@ import { handleSystem } from "./v1/system.js";
 import { handleOrgAgents } from "./v1/org-agents.js";
 import { handleExtensionSkills } from "./v1/extension-skills.js";
 import { handleExtensionConnectors } from "./extensions/connectors-routes.js";
+import { handleMobileV1 } from "./v1/mobile.js";
+import { handleOpenAiCompatible } from "./v1/openai-compatible.js";
 import { handleThreads } from "./v1/threads.js";
 import { publicRunMessage, runTimedOut } from "./public-error.js";
 import { reviewerTask } from "./review/prompt.js";
@@ -99,7 +101,8 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
   const bearerSafePath = url.pathname === "/api/v1/capabilities"
     || url.pathname === "/api/v1/model-providers"
     || url.pathname === "/api/v1/org-agents" || url.pathname.startsWith("/api/v1/org-agents/")
-    || url.pathname === "/api/v1/extensions/skills" || url.pathname.startsWith("/api/v1/extensions/skills/");
+    || url.pathname === "/api/v1/extensions/skills" || url.pathname.startsWith("/api/v1/extensions/skills/")
+    || url.pathname === "/api/v1/models" || url.pathname === "/api/v1/chat/completions";
   if (principal.apiKey && !bearerSafePath) {
     return Response.json({
       ok: false,
@@ -127,6 +130,8 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
   } };
   for (const group of [
     handleOpenApi,
+    handleOpenAiCompatible,
+    handleMobileV1,
     handleSendMessage,
     handleQueuedMessagesList,
     handleSubagents,

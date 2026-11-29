@@ -11,7 +11,7 @@ describe("EmployeeToolPolicyView", () => {
     const writes: Record<string, unknown>[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url === "/api/custom-agents") return json({ agents: [{ id: "employee-1", slug: "sales", version: 3, config: { name: "Sales" } }] });
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "sales", version: 3, config: { name: "Sales" } }] });
       if (url === "/api/agents") return json({ principals: [] });
       if (url === "/api/whoami") return json({ agent: "owner@example.test" });
       if (url === "/api/employee-tools/approvals") return json({ approvals: [] });
@@ -34,7 +34,7 @@ describe("EmployeeToolPolicyView", () => {
     const writes: Record<string, unknown>[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url === "/api/custom-agents") return json({ agents: [{ id: "employee-1", slug: "sales", version: 1, config: { name: "Sales" } }] });
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "sales", version: 1, config: { name: "Sales" } }] });
       if (url === "/api/agents") return json({ principals: [] });
       if (url === "/api/whoami") return json({ agent: "owner@example.test" });
       if (url === "/api/employee-tools/approvals") return json({ approvals: [] });
@@ -64,7 +64,7 @@ describe("EmployeeToolPolicyView", () => {
       employeeContext: { employeeId: "employee-1", employeeVersion: 2, executionContextId: "web:owner:session", resourceIds: ["record-1"] } }];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input); const method = init?.method ?? "GET";
-      if (url === "/api/custom-agents") return json({ agents: [{ id: "employee-1", slug: "crm", version, config: { name: "CRM reader" } }] });
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "crm", version, config: { name: "CRM reader" } }] });
       if (url === "/api/agents") return json({ principals: [] });
       if (url === "/api/whoami") return json({ agent: "owner@example.test", auth: "better-auth" });
       if (url === "/api/employee-tools/approvals") return json({ approvals });
@@ -97,7 +97,7 @@ describe("EmployeeToolPolicyView", () => {
       { approvalId: "eap-2", employeeId: "employee-1", employeeVersion: 2, actorId: "agent-a", action: "queue_run", resourceId: "https://github.com/acme/demo", payload: { task: "x" }, status: "pending", createdAt: 1, expiresAt: 99_999_999_999 }];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input); const method = init?.method ?? "GET";
-      if (url === "/api/custom-agents") return json({ agents: [{ id: "employee-1", slug: "scout", version: 2, config: { name: "Scout" } }] });
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "scout", version: 2, config: { name: "Scout" } }] });
       if (url === "/api/agents") return json({ principals: [] });
       if (url === "/api/whoami") return json({ agent: "owner@example.test" });
       if (url === "/api/employee-tools/approvals") return json({ approvals });
@@ -140,7 +140,7 @@ describe("EmployeeToolPolicyView", () => {
     const writes: Array<Record<string, unknown>> = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input); const method = init?.method ?? "GET";
-      if (url === "/api/custom-agents") return json({ agents: [{ id: "employee-1", slug: "researcher", version, config: { name: "Researcher" } }] });
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "researcher", version, config: { name: "Researcher" } }] });
       if (url === "/api/agents") return json({ principals: [{ principal: "owner@example.test", scopes: [], created: 1, live: true }] });
       if (url === "/api/whoami") return json({ agent: "owner@example.test", auth: "better-auth" });
       if (url === "/api/employee-tools/approvals") return json({ approvals: [] });
@@ -171,7 +171,7 @@ describe("EmployeeToolPolicyView", () => {
       const url = String(input); const method = init?.method ?? "GET";
       const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : undefined;
       requests.push({ url, method, body });
-      if (url === "/api/custom-agents") return json({ agents: [{ id: "employee-1", slug: "researcher", version: policyVersion, config: { name: "Researcher" } }] });
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "researcher", version: policyVersion, config: { name: "Researcher" } }] });
       if (url === "/api/agents") return json({ principals: [{ principal: "researcher", scopes: ["sandbox:exec"], created: 1, live: true }] });
       if (url === "/api/whoami") return json({ agent: "owner@example.test", auth: "better-auth" });
       if (url === "/api/employee-tools/approvals" && method === "GET") return json({ approvals });

@@ -486,6 +486,97 @@ async function cmdSetup() {
   await ensureSetup({ force: true, answersFile, docker });
 }
 
+
+function cliHost() {
+  return opt("host", process.env.SHIBA_HOST ?? "http://127.0.0.1:8788").replace(/\/$/, "");
+}
+
+function cliApiKey() {
+  const inline = opt("api-key", "");
+  if (inline) {
+    console.error("shiba: warning: --api-key can leak through shell history; prefer SHIBA_API_KEY");
+    return inline;
+  }
+  return process.env.SHIBA_API_KEY ?? "";
+}
+
+async function apiJson(path, { method = "GET", body } = {}) {
+  const key = cliApiKey();
+  if (!key) fail("SHIBA_API_KEY is required (shk_...). Never paste secrets into chat or logs.");
+  const response = await fetch(`${cliHost()}${path}`, {
+    method,
+    headers: {
+      accept: "application/json",
+      authorization: `Bearer ${key}`,
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  if (!response.ok) {
+    const message = data?.error?.message ?? data?.detail ?? data?.error ?? `HTTP ${response.status}`;
+    fail(`${method} ${path} failed: ${escapeTerminal(String(message))}`, 1);
+  }
+  return data;
+}
+
+async function positionalOrStdin(position, label) {
+  const rest = args.slice(1).filter((arg) => !arg.startsWith("--"));
+  const inline = rest[position];
+  if (inline) return inline;
+  if (!input.isTTY) {
+    const chunks = [];
+    for await (const chunk of input) chunks.push(chunk);
+    const value = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).toString("utf8").trim();
+    if (value) return value;
+  }
+  fail(`${label} is required (argument or stdin).`);
+}
+
+async function cmdChat() {
+  const rest = args.slice(1).filter((arg) => !arg.startsWith("--"));
+  const model = opt("model", rest[0] ?? "");
+  if (!model) fail("employee model is required: pnpm shiba chat --model <employee-id> <message>");
+  const message = await positionalOrStdin(rest[0] === model ? 1 : 0, "message");
+  const result = await apiJson("/api/v1/chat/completions", {
+    method: "POST",
+    body: { model, messages: [{ role: "user", content: message }] },
+  });
+  if (flag("json")) console.log(JSON.stringify(result, null, 2));
+  else console.log(result?.choices?.[0]?.message?.content ?? "");
+}
+
+async function cmdTask() {
+  const action = args[1];
+  if (action === "create") {
+    const rest = args.slice(2).filter((arg) => !arg.startsWith("--"));
+    const title = await positionalOrStdin(0, "task title/prompt");
+    const repoUrl = opt("repo", "");
+    if (!repoUrl) fail("--repo=https://github.com/owner/repo is required; approval-gated task creation cannot guess a repository");
+    const receipt = await apiJson("/api/v1/threads", { method: "POST", body: { repoUrl, task: title } });
+    console.log(flag("json") ? JSON.stringify(receipt, null, 2) : `approval=${receipt?.approvalId ?? "pending"}\nstatus=waiting_for_approval`);
+    return;
+  }
+  if (action === "wait") {
+    const threadId = args.slice(2).find((arg) => !arg.startsWith("--"));
+    if (!threadId) fail("usage: pnpm shiba task wait <threadId> [--timeout=<seconds>]");
+    const timeoutMs = Number(opt("timeout", "120")) * 1000;
+    const deadline = Date.now() + timeoutMs;
+    let last = null;
+    while (Date.now() < deadline) {
+      last = await apiJson(`/api/v1/threads/${encodeURIComponent(threadId)}/run-state`);
+      const state = String(last?.state ?? last?.run?.state ?? last?.status ?? last?.run?.status ?? "unknown");
+      if (["completed", "failed", "cancelled", "canceled", "needs_approval", "awaiting_approval"].includes(state)) break;
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 2000));
+    }
+    console.log(flag("json") ? JSON.stringify(last, null, 2) : String(last?.state ?? last?.run?.state ?? last?.status ?? last?.run?.status ?? "unknown"));
+    return;
+  }
+  fail("usage: pnpm shiba task <create|wait>");
+}
+
 function printHelp() {
   console.log(`Usage: pnpm shiba <command> [options]
 
@@ -493,6 +584,8 @@ Commands:
   dev      Setup wizard, then local Worker + Sandbox
   setup    GitHub, model, sandbox, and test-repo wizard (every step skippable)
   doctor   Local checks + live /api/setup/status from a running Worker
+  chat     OpenAI-compatible employee chat (SHIBA_API_KEY required)
+  task     Create or wait for a v1 task thread (SHIBA_API_KEY required)
 
 Dev options:
   --dry-run           Print the planned commands without running them
@@ -536,6 +629,10 @@ if (sub === "dev") {
   await cmdSetup();
 } else if (sub === "doctor") {
   await cmdDoctor();
+} else if (sub === "chat") {
+  await cmdChat();
+} else if (sub === "task") {
+  await cmdTask();
 } else {
   fail(`unknown command "${sub}" — run pnpm shiba --help`);
 }

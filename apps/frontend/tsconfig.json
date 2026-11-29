@@ -24,6 +24,9 @@
     "paths": {
       "lucide-react": [
         "./src/icons.tsx"
+      ],
+      "@shiba/sdk": [
+        "../../packages/sdk/src/index.ts"
       ]
     }
   },
