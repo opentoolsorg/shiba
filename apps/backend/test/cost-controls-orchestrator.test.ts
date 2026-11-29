@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { DelegatedRun, PendingApproval } from "@shiba/shared";
+import { APPROVAL_TTL_MS, type DelegatedRun, type PendingApproval } from "@shiba/shared";
 
 vi.mock("@cloudflare/think", () => ({ Think: class {
   setState(next: unknown) { Object.assign(this, { state: next }); }
@@ -185,7 +185,7 @@ describe("orchestrator budget enforcement", () => {
     const instance = budgetHost({ dailyLimitUsd: null, monthlyLimitUsd: null, perRunLimitUsd: null, onExceed: "ask" }, [held]);
     instance.state.pendingApprovals = [approval];
     await (instance as unknown as { enforceUsageBudget(now: number): Promise<void> })
-      .enforceUsageBudget(1000 + 31 * 60 * 1000);
+      .enforceUsageBudget(1000 + APPROVAL_TTL_MS + 1);
     expect(instance.state.runs[0]!.status).toBe("cancelled");
     expect(instance.state.runs[0]!.budgetHold).toBeUndefined();
   });
