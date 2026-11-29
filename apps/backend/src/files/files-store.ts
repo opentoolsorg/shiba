@@ -4,6 +4,7 @@ import {
   isUtf8TextBytes,
   KNOWLEDGE_TEXT_EDIT_MAX_BYTES,
   type KnowledgeFile,
+  type KnowledgeFilePage,
   type KnowledgeScope,
 } from "@shiba/shared";
 import type { Env } from "../env.js";
@@ -156,6 +157,110 @@ export async function listFolders(
   return rows.results;
 }
 
+export const FILE_LIST_DEFAULT_LIMIT = 200;
+export const FILE_LIST_MAX_LIMIT = 200;
+
+export interface FileListOptions {
+  folderId?: string | null;
+  limit?: number;
+  cursor?: string | null;
+}
+
+type FileCursor = { timestamp: number; id: string };
+
+function encodeFileCursor(timestamp: number, id: string): string {
+  return `${timestamp}:${id}`;
+}
+
+function decodeFileCursor(cursor: string | null | undefined): FileCursor | null {
+  if (!cursor) return null;
+  const separator = cursor.indexOf(":");
+  if (separator < 1) throw new FilesStoreError("Invalid files cursor.", 400);
+  const rawTimestamp = cursor.slice(0, separator);
+  const id = cursor.slice(separator + 1);
+  if (!/^\d+$/.test(rawTimestamp) || !id || id.length > 200) {
+    throw new FilesStoreError("Invalid files cursor.", 400);
+  }
+  const timestamp = Number(rawTimestamp);
+  if (!Number.isSafeInteger(timestamp) || timestamp < 0) {
+    throw new FilesStoreError("Invalid files cursor.", 400);
+  }
+  return { timestamp, id };
+}
+
+async function listFilePage(
+  env: Env,
+  input: {
+    workspaceId: string;
+    scope: KnowledgeScope;
+    viewer: string;
+    archived: boolean;
+    folderId?: string | null;
+    limit?: number;
+    cursor?: string | null;
+  },
+): Promise<KnowledgeFilePage> {
+  const limit = input.limit ?? FILE_LIST_DEFAULT_LIMIT;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > FILE_LIST_MAX_LIMIT) {
+    throw new FilesStoreError("File list limit must be between 1 and 200.", 400);
+  }
+  const cursor = decodeFileCursor(input.cursor);
+  const orderingColumn = input.archived ? "archived_at" : "updated_at";
+  const values: unknown[] = [
+    input.workspaceId,
+    input.scope,
+    input.viewer,
+    input.folderId ?? null,
+    input.folderId ?? null,
+  ];
+  let cursorSql = "";
+  if (cursor) {
+    cursorSql = ` AND (${orderingColumn} < ? OR (${orderingColumn} = ? AND id < ?))`;
+    values.push(cursor.timestamp, cursor.timestamp, cursor.id);
+  }
+  values.push(limit + 1);
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT * FROM files WHERE workspace_id=? AND scope=? AND archived_at IS ${input.archived ? "NOT " : ""}NULL
+       AND (scope='workspace' OR created_by=?)
+       AND (? IS NULL OR folder_id IS ?)${cursorSql}
+     ORDER BY ${orderingColumn} DESC, id DESC LIMIT ?`,
+  )
+    .bind(...values)
+    .all();
+  const pageRows = rows.results
+    .slice(0, limit)
+    .map((row) => fileDto(row as Record<string, unknown>));
+  const hasMore = rows.results.length > limit;
+  const last = pageRows.at(-1);
+  const cursorTimestamp = input.archived ? last?.archivedAt : last?.updatedAt;
+  return {
+    files: pageRows,
+    hasMore,
+    nextCursor:
+      hasMore && last && cursorTimestamp != null ? encodeFileCursor(cursorTimestamp, last.id) : null,
+  };
+}
+
+export async function listFilesPage(
+  env: Env,
+  workspaceId: string,
+  scope: KnowledgeScope,
+  viewer: string,
+  options: FileListOptions = {},
+): Promise<KnowledgeFilePage> {
+  return listFilePage(env, { workspaceId, scope, viewer, archived: false, ...options });
+}
+
+export async function listArchivedFilesPage(
+  env: Env,
+  workspaceId: string,
+  scope: KnowledgeScope,
+  viewer: string,
+  options: FileListOptions = {},
+): Promise<KnowledgeFilePage> {
+  return listFilePage(env, { workspaceId, scope, viewer, archived: true, ...options });
+}
+
 export async function listFiles(
   env: Env,
   workspaceId: string,
@@ -163,15 +268,17 @@ export async function listFiles(
   viewer: string,
   folderId?: string | null,
 ): Promise<KnowledgeFile[]> {
-  const rows = await env.AGENT_AUDIT.prepare(
-    `SELECT * FROM files WHERE workspace_id=? AND scope=? AND archived_at IS NULL
-       AND (scope='workspace' OR created_by=?)
-       AND (? IS NULL OR folder_id IS ?)
-     ORDER BY updated_at DESC LIMIT 200`,
-  )
-    .bind(workspaceId, scope, viewer, folderId ?? null, folderId ?? null)
-    .all();
-  return rows.results.map((row) => fileDto(row as Record<string, unknown>));
+  return (await listFilesPage(env, workspaceId, scope, viewer, { folderId })).files;
+}
+
+export async function listArchivedFiles(
+  env: Env,
+  workspaceId: string,
+  scope: KnowledgeScope,
+  viewer: string,
+  folderId?: string | null,
+): Promise<KnowledgeFile[]> {
+  return (await listArchivedFilesPage(env, workspaceId, scope, viewer, { folderId })).files;
 }
 
 export async function listProjectFiles(
@@ -424,9 +531,35 @@ export async function archiveFile(env: Env, fileId: string): Promise<KnowledgeFi
   const file = await getFile(env, fileId);
   if (!file || file.archivedAt) throw new KnowledgeAccessError("File not found.", 404);
   const now = Date.now();
-  await env.AGENT_AUDIT.prepare(`UPDATE files SET archived_at=?, updated_at=? WHERE id=?`)
+  const transitioned = await env.AGENT_AUDIT.prepare(
+    `UPDATE files SET archived_at=?, updated_at=? WHERE id=? AND archived_at IS NULL`,
+  )
     .bind(now, now, fileId)
     .run();
+  if ((transitioned.meta.changes ?? 0) !== 1) {
+    throw new KnowledgeAccessError("File not found.", 404);
+  }
+  const updated = await getFile(env, fileId);
+  if (!updated) throw new FilesStoreError("File missing.", 500);
+  return updated;
+}
+
+export async function restoreFile(env: Env, fileId: string): Promise<KnowledgeFile> {
+  const file = await getFile(env, fileId);
+  if (!file?.archivedAt) throw new KnowledgeAccessError("File not found.", 404);
+  const transitioned = await env.AGENT_AUDIT.prepare(
+    `UPDATE files
+     SET archived_at=NULL,
+         updated_at=?,
+         ingestion_state=CASE WHEN ingestion_state IN ('pending','processing') THEN 'pending' ELSE ingestion_state END,
+         ingestion_error=CASE WHEN ingestion_state IN ('pending','processing') THEN NULL ELSE ingestion_error END
+     WHERE id=? AND archived_at IS NOT NULL`,
+  )
+    .bind(Date.now(), fileId)
+    .run();
+  if ((transitioned.meta.changes ?? 0) !== 1) {
+    throw new KnowledgeAccessError("File not found.", 404);
+  }
   const updated = await getFile(env, fileId);
   if (!updated) throw new FilesStoreError("File missing.", 500);
   return updated;

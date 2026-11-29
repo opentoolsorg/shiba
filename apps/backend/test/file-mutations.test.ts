@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env.js";
 import {
-  archiveFile, createFolder, insertFileRecord, listFiles, updateFileDetails, updateTextFileContent,
+  archiveFile, createFolder, insertFileRecord, listArchivedFiles, listFiles, restoreFile, updateFileDetails, updateTextFileContent,
 } from "../src/files/files-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
@@ -56,6 +56,35 @@ describe("file mutations", () => {
       const archived = await archiveFile(env, record.id);
       expect(archived.archivedAt).toEqual(expect.any(Number));
       expect(await listFiles(env, "ws", "personal", "alice@example.test")).toEqual([]);
+      expect(await listArchivedFiles(env, "ws", "personal", "alice@example.test")).toHaveLength(1);
+      const restored = await restoreFile(env, record.id);
+      expect(restored.archivedAt).toBeNull();
+      expect(await listFiles(env, "ws", "personal", "alice@example.test")).toHaveLength(1);
+      expect(await listArchivedFiles(env, "ws", "personal", "alice@example.test")).toEqual([]);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("restores workspace files into their original folder for workspace members", async () => {
+    const { env, sqlite } = fixture();
+    try {
+      const folder = await createFolder(env, {
+        workspaceId: "ws", scope: "workspace", name: "Shared Docs", createdBy: "alice@example.test",
+      });
+      const record = await insertFileRecord(env, {
+        workspaceId: "ws", scope: "workspace", folderId: folder.id, name: "roadmap.md", mime: "text/markdown",
+        size: 24, r2Key: "roadmap", sha256: "b".repeat(64), createdBy: "alice@example.test",
+      });
+      const archived = await archiveFile(env, record.id);
+      expect(archived.folderId).toBe(folder.id);
+      expect(await listFiles(env, "ws", "workspace", "bob@example.test", folder.id)).toEqual([]);
+      expect((await listArchivedFiles(env, "ws", "workspace", "bob@example.test")).map((item) => item.id)).toEqual([record.id]);
+
+      const restored = await restoreFile(env, record.id);
+      expect(restored).toMatchObject({ scope: "workspace", folderId: folder.id, archivedAt: null });
+      expect(await listArchivedFiles(env, "ws", "workspace", "bob@example.test")).toEqual([]);
+      expect((await listFiles(env, "ws", "workspace", "bob@example.test", folder.id)).map((item) => item.id)).toEqual([record.id]);
     } finally {
       sqlite.close();
     }

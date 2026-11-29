@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
-import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSpreadsheet, FileText, Folder, FolderInput, FolderPlus, LayoutGrid, List, SquareMousePointer, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
-import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
+import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSpreadsheet, FileText, Folder, FolderInput, FolderPlus, LayoutGrid, List, RotateCcw, SquareMousePointer, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeFilePage, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
@@ -152,6 +152,9 @@ function CsvPreview({ source }: { source: string }) {
 export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavigate?: (view: AppNavView) => void; appPreviewOwner?: string; workspaceId?: string | null } = {}): JSX.Element {
   const [scope, setScope] = useState<KnowledgeScope>("personal");
   const [files, setFiles] = useState<KnowledgeFile[]>([]);
+  const filesRef = useRef<KnowledgeFile[]>([]);
+  const [filePage, setFilePage] = useState<{ hasMore: boolean; nextCursor: string | null }>({ hasMore: false, nextCursor: null });
+  const [loadingMoreFiles, setLoadingMoreFiles] = useState(false);
   const [query, setQuery] = useState("");
   const [searchHits, setSearchHits] = useState<KnowledgeSearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -176,6 +179,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   const [fileFormOpen, setFileFormOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [moveMenuFor, setMoveMenuFor] = useState<string | null>(null);
@@ -218,6 +222,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   }
 
   function openFile(file: KnowledgeFile) {
+    if (showArchived) return;
     if (selectMode) {
       toggleFileSelected(file.id);
       return;
@@ -245,14 +250,63 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     closeFile();
   }
 
+  useEffect(() => {
+    filesRef.current = files;
+  }, [files]);
+
   const load = useCallback(async () => {
     const request = ++fileRequest.current;
+    const previousCount = filesRef.current.length;
     setError(null);
-    const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
-    const body = await response.json() as { files?: KnowledgeFile[]; error?: string };
-    if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
-    if (request === fileRequest.current) setFiles(body.files);
-  }, [scope, folderId, workspaceHeaders]);
+    const fetchPage = async (cursor: string | null) => {
+      const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
+      const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
+      if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
+      return body;
+    };
+    const first = await fetchPage(null);
+    const filesAcrossLoadedPages = [...first.files!];
+    let hasMore = first.hasMore === true;
+    let nextCursor = first.nextCursor ?? null;
+    const seen = new Set(filesAcrossLoadedPages.map((file) => file.id));
+    while (hasMore && nextCursor && filesAcrossLoadedPages.length < previousCount) {
+      const page = await fetchPage(nextCursor);
+      for (const file of page.files!) {
+        if (!seen.has(file.id)) {
+          seen.add(file.id);
+          filesAcrossLoadedPages.push(file);
+        }
+      }
+      hasMore = page.hasMore === true;
+      nextCursor = page.nextCursor ?? null;
+    }
+    if (request === fileRequest.current) {
+      setFiles(filesAcrossLoadedPages);
+      setFilePage({ hasMore, nextCursor });
+    }
+  }, [scope, folderId, showArchived, workspaceHeaders]);
+
+  const loadMoreFiles = useCallback(async () => {
+    if (!filePage.hasMore || !filePage.nextCursor || loadingMoreFiles) return;
+    const request = fileRequest.current;
+    setLoadingMoreFiles(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}&cursor=${encodeURIComponent(filePage.nextCursor)}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
+      const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
+      if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
+      if (request !== fileRequest.current) return;
+      setFiles((current) => {
+        const seen = new Set(current.map((file) => file.id));
+        return [...current, ...body.files!.filter((file) => !seen.has(file.id))];
+      });
+      setFilePage({ hasMore: body.hasMore === true, nextCursor: body.nextCursor ?? null });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Files failed to load.");
+    } finally {
+      setLoadingMoreFiles(false);
+    }
+  }, [filePage, folderId, loadingMoreFiles, scope, showArchived, workspaceHeaders]);
 
   useEffect(() => {
     void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load."));
@@ -552,6 +606,39 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     setSourceOpenFor(null);
   }
 
+  async function restoreFileEntry(file: Pick<KnowledgeFile, "id">): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/files/${encodeURIComponent(file.id)}/restore`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: workspaceHeaders,
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "File could not be restored.");
+      await load();
+      return true;
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "File could not be restored.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function fileActions(file: KnowledgeFile) {
+    if (showArchived) {
+      return <button type="button" aria-label={`Restore ${file.name}`} title="Restore file" disabled={busy} onClick={(event) => {
+        event.stopPropagation();
+        void restoreFileEntry(file);
+      }} className="inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-1)] px-2 text-[11px] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+        Restore
+      </button>;
+    }
+    return <>{moveControls(file)}{deleteControl(file)}</>;
+  }
+
   function toggleFileSelected(id: string) {
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -583,6 +670,23 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     }
     setSelectedIds((current) => new Set([...current].filter((id) => !deleted.has(id))));
     setError(`${failed.size} selected ${failed.size === 1 ? "file" : "files"} could not be deleted.`);
+  }
+
+  async function restoreSelectedFiles() {
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    const failed = new Set<string>();
+    const restored = new Set<string>();
+    for (const id of ids) {
+      if (await restoreFileEntry({ id })) restored.add(id);
+      else failed.add(id);
+    }
+    if (!failed.size) {
+      exitSelectMode();
+      return;
+    }
+    setSelectedIds((current) => new Set([...current].filter((id) => !restored.has(id))));
+    setError(`${failed.size} selected ${failed.size === 1 ? "file" : "files"} could not be restored.`);
   }
 
   function moveControls(file: KnowledgeFile) {
@@ -906,26 +1010,33 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground-2)]" />
             <input ref={searchInputRef} type="search" aria-label="Search files and notes" className="h-8 w-full rounded-md border border-[var(--border-1)] bg-[var(--card)] pl-8 pr-3 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") closeSearch(); }} placeholder="Search files…" />
           </form> : null}
+          <button type="button" aria-pressed={showArchived} onClick={() => {
+            setShowArchived((current) => !current);
+            exitSelectMode();
+            closeFile();
+          }} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors ${showArchived ? "border-[var(--border-3)] bg-[var(--panel-2)] text-[var(--fg)]" : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"}`}>
+            <FileArchive size={13} />Archived
+          </button>
           <button type="button" title={searchOpen ? "Close search files" : "Search files"} aria-label={searchOpen ? "Close search files" : "Search files"} aria-pressed={searchOpen} onClick={() => { searchOpen ? closeSearch() : setSearchOpen(true); }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">
             <Search size={15} />
           </button>
-          {!selectMode ? <button type="button" title="Select items" aria-label="Select items" onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">
+          {!selectMode ? <button type="button" title="Select items" aria-label="Select items" onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
             <SquareMousePointer size={15} />
           </button> : <>
             <button type="button" onClick={exitSelectMode} className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"><X size={13} />Cancel</button>
-            <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={13} />Delete ({selectedIds.size})</button>
+            {showArchived ? <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void restoreSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs leading-none text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw size={13} />Restore ({selectedIds.size})</button> : <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={13} />Delete ({selectedIds.size})</button>}
           </>}
           <div className="flex h-8 items-center rounded-md border border-[var(--border-1)] bg-[var(--panel)] p-0.5">
             <button type="button" title="List" aria-label="List layout" aria-pressed={layout === "list"} onClick={() => setLayout("list")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "list" ? "bg-[var(--card)] text-[var(--fg)] shadow-xs" : "text-[var(--muted-light)] hover:text-[var(--fg)]"}`}><List size={14} /></button>
             <button type="button" title="Cards" aria-label="Cards layout" aria-pressed={layout === "cards"} onClick={() => setLayout("cards")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "cards" ? "bg-[var(--card)] text-[var(--fg)] shadow-xs" : "text-[var(--muted-light)] hover:text-[var(--fg)]"}`}><LayoutGrid size={14} /></button>
           </div>
           <div className="relative">
-            <button type="button" title="Create" aria-label="Create folder" aria-expanded={createOpen} aria-haspopup="menu" onClick={() => {
+            <button type="button" title="Create" aria-label="Create folder" aria-expanded={createOpen} aria-haspopup="menu" disabled={showArchived} onClick={() => {
                 setCreateOpen((open) => !open);
                 setFolderFormOpen(false);
                 setFileFormOpen(false);
                 setUploadOpen(false);
-              }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">
+              }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
               <Plus size={15} />
             </button>
             {createOpen ? <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-40 rounded-lg border border-[var(--border-1)] bg-[var(--card)] py-1 shadow-lg">
@@ -973,7 +1084,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             e.currentTarget.value = "";
           }} />
           <div className="relative">
-            <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" aria-label="Upload" title="Upload" aria-expanded={uploadOpen} aria-haspopup="menu" disabled={busy} onClick={() => {
+            <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" aria-label="Upload" title="Upload" aria-expanded={uploadOpen} aria-haspopup="menu" disabled={busy || showArchived} onClick={() => {
               setUploadOpen((open) => !open);
               setCreateOpen(false);
               setFolderFormOpen(false);
@@ -1032,7 +1143,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
           {selectedFile ? renderFileDetail(selectedFile) : null}
           {!selectedFile ? <section aria-label="File list" onDragOver={(e) => e.preventDefault()} onDrop={(e) => {
             e.preventDefault();
-            void uploadFiles(e.dataTransfer.files);
+            if (!showArchived) void uploadFiles(e.dataTransfer.files);
           }}>
             <p className="sr-only">Drop files here to upload{folderId ? " into the selected folder" : ""}.</p>
             <nav aria-label="Folder breadcrumb" className="mb-3 flex min-w-0 flex-wrap items-center gap-1 text-xs text-[var(--muted-foreground-2)]">
@@ -1069,10 +1180,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     /^file_[a-f0-9]{24}$/.test(file.id) && file.name.endsWith(".app-preview.json");
                   return <li key={file.id} className={canPreview ? "group rounded-[8px] border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]" : "group flex items-center gap-3 rounded-[8px] border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]"}>
                     {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="size-4 shrink-0 accent-[var(--accent)]" /> : iconFor(file)}
-                    <button type="button" aria-label={`Open ${file.name}`} onClick={() => openFile(file)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed">
+                    <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed disabled:cursor-not-allowed disabled:opacity-60">
                       <span className="block truncate">{file.name}</span>
                     </button>
-                    {!selectMode ? <div className={`flex shrink-0 items-center gap-0.5 ${REVEAL_ON_HOVER}`}>{moveControls(file)}{deleteControl(file)}</div> : null}
+                    {!selectMode ? <div className={`flex shrink-0 items-center gap-0.5 ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div> : null}
                     <span className={`hidden shrink-0 text-xs text-[var(--muted-light)] ${REVEAL_ON_HOVER} lg:inline`}>{file.mime ?? "file"}</span>
                     <span className={`hidden shrink-0 text-xs text-[var(--muted-light)] ${REVEAL_ON_HOVER} sm:inline`}>{new Date(file.updatedAt).toLocaleDateString()}</span>
                     <span className={`shrink-0 text-xs tabular-nums text-[var(--muted-light)] ${REVEAL_ON_HOVER}`}>{file.size.toLocaleString()} bytes</span>
@@ -1101,11 +1212,11 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     /^file_[a-f0-9]{24}$/.test(file.id) && file.name.endsWith(".app-preview.json");
                   return <li key={file.id} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-xs transition-shadow hover:shadow-md">
                     <div className="relative flex h-28 items-center justify-center bg-[var(--panel)]">
-                      {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="absolute left-2.5 top-2.5 z-10 size-4 accent-[var(--accent)]" /> : <div className={`absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md bg-[var(--card)]/90 p-0.5 shadow-xs ${REVEAL_ON_HOVER}`}>{moveControls(file)}{deleteControl(file)}</div>}
+                      {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="absolute left-2.5 top-2.5 z-10 size-4 accent-[var(--accent)]" /> : <div className={`absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md bg-[var(--card)]/90 p-0.5 shadow-xs ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div>}
                       <span className={`inline-flex size-16 items-center justify-center rounded-lg shadow-xs ${iconFrameFor(file)}`}>{iconFor(file, 36)}</span>
                     </div>
                     <div className="px-3 py-2">
-                      <button type="button" aria-label={`Open ${file.name}`} onClick={() => openFile(file)} className="block w-full text-left">
+                      <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="block w-full text-left disabled:cursor-not-allowed disabled:opacity-60">
                         <span className="line-clamp-2 text-xs font-medium">{file.name}</span>
                       </button>
                       <p className="mt-1 line-clamp-2 text-[10px] text-[var(--muted-foreground-2)]">{file.folderId ? folders.find((folder) => folder.id === file.folderId)?.name ?? "Folder" : "All files"}</p>
@@ -1116,7 +1227,8 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                 })}
               </ul>
             )}
-            {!files.length && !childFolders.length ? <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{folderId ? "This folder is empty" : "No files yet"}</span></div> : null}
+            {(showArchived ? !files.length : !files.length && !childFolders.length) ? <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span></div> : null}
+            {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-lg border border-[var(--border-1)] px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
           </section> : null}
         </div>
       </div>

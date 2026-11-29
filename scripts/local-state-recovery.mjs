@@ -48,15 +48,30 @@ async function offline(root) {
     if (error.stdout?.trim()) throw new Error("Persistence files are open. Stop Wrangler and all other readers/writers first.");
     if (error.code === 1 && !error.stdout?.trim()) {
       const stderrLines = String(error.stderr ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
-      const messageQueueMount = "/dev/mqueue";
-      const overlapsMessageQueues = root === path.parse(root).root || root === messageQueueMount ||
-        root.startsWith(`${messageQueueMount}${path.sep}`) || messageQueueMount.startsWith(`${root}${path.sep}`);
-      // Some Linux sandboxes cannot inspect the unrelated POSIX message queue mount.
-      // Its continuation belongs to the warning. Persistence inspection errors still fail closed.
-      const benign = stderrLines.length === 0 || (!overlapsMessageQueues && stderrLines.every((line, index) =>
-        line === "lsof: WARNING: can't stat() mqueue file system /dev/mqueue" ||
-        (line === "Output information may be incomplete." && stderrLines[index - 1] === "lsof: WARNING: can't stat() mqueue file system /dev/mqueue"),
-      ));
+      const overlaps = (mount) => root === path.parse(root).root || root === mount ||
+        root.startsWith(`${mount}${path.sep}`) || mount.startsWith(`${root}${path.sep}`);
+      const unrelatedStatWarning = (line) => {
+        const warning = /^lsof: WARNING: can't stat\(\) (\S+) file system (\S+)$/.exec(line);
+        if (!warning) return false;
+        const [, filesystem, mount] = warning;
+        if (overlaps(mount)) return false;
+        return (filesystem === "mqueue" && mount === "/dev/mqueue") ||
+          (filesystem === "overlay" && mount.startsWith("/var/lib/docker/rootfs/overlayfs/")) ||
+          (filesystem === "nsfs" && mount.startsWith("/run/docker/netns/"));
+      };
+      // Some Linux sandboxes cannot inspect unrelated pseudo-filesystems or
+      // Docker mounts. Their continuation belongs to the warning. Persistence
+      // inspection errors, including warnings overlapping the target, still fail closed.
+      let warningWasBenign = false;
+      const benign = stderrLines.length === 0 || stderrLines.every((line) => {
+        if (unrelatedStatWarning(line)) {
+          warningWasBenign = true;
+          return true;
+        }
+        if (line === "Output information may be incomplete." && warningWasBenign) return true;
+        warningWasBenign = false;
+        return false;
+      });
       if (benign) return;
     }
     throw new Error(`Cannot establish offline state: lsof inspection failed (${error.code ?? "unknown"}). Stop writers and check permissions.`);
