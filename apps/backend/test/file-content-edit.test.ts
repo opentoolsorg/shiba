@@ -33,7 +33,7 @@ function fixture() {
     },
     INGEST_QUEUE: { send: vi.fn(async (message: unknown) => { sent.push(message); }) },
   } as unknown as Env;
-  return { env, sqlite, objects, sent };
+  return { env, database, sqlite, objects, sent };
 }
 
 async function seed(env: Env) {
@@ -161,6 +161,31 @@ describe("file content editing", () => {
       objects.set("files/brief", new TextEncoder().encode("# caf\u00e9 \u2014 antes"));
       const response = await handleFiles(patch(record.id, { content: "# caf\u00e9 \u2014 despu\u00e9s", expectedVersion: 1 }), env);
       expect(response?.status).toBe(200);
+      expect(sent).toHaveLength(1);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("restarts the terminal ingestion job when retrying a failed file", async () => {
+    const { env, database, sqlite, sent } = fixture();
+    try {
+      const record = await seed(env);
+      await database.prepare(`UPDATE files SET ingestion_state='failed', ingestion_error='embedding failed' WHERE id=?`).bind(record.id).run();
+      await database.prepare(
+        `INSERT INTO ingestion_jobs (id, source_kind, source_id, workspace_id, sha256, version, state, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+      ).bind("ingest_retry_terminal", "file", record.id, record.workspaceId, record.sha256, record.version, "failed", 1, 1).run();
+      const response = await handleFiles(new Request(`https://shiba.test/api/files/${record.id}/retry-ingest`, {
+        method: "POST",
+        headers: {
+          "CF-Access-Authenticated-User-Email": owner,
+          Origin: "https://shiba.test",
+        },
+      }), env);
+      expect(response?.status).toBe(200);
+      const body = await response?.json() as { jobId?: string };
+      expect(body.jobId).toBe("ingest_retry_terminal");
       expect(sent).toHaveLength(1);
     } finally {
       sqlite.close();
