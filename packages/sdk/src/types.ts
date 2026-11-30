@@ -176,18 +176,6 @@ export type ApprovalItem = {
 };
 export type ApprovalListResponse = { approvals: ApprovalItem[]; decided: ApprovalItem[] };
 
-export type EmployeeSummary = {
-  id: string;
-  orgId: string;
-  slug: string;
-  version: number;
-  config: Record<string, unknown>;
-  createdAt: number;
-  updatedAt: number;
-  archivedAt?: number;
-};
-export type EmployeeListResponse = { ok?: true; agents: EmployeeSummary[] };
-
 export type ComputerSummary = {
   machineId: string;
   hostname: string;
