@@ -462,6 +462,7 @@
 }
 
 .mkt-header:has(.mkt-noscript-nav) {
+  position: relative;
   height: auto;
 }
 
