@@ -6,10 +6,11 @@
  * receipt-map eviction.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AGENT_PRINCIPAL_HEADER } from "@shiba/shared";
 import { formatAgentResult } from "../src/opencode-input.js";
 import { CodingOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
-import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
+import { productionEnvStubs, sendWorkerRequest, setStateLikeProduction } from "./orchestrator-host.js";
 import {
   approvalEvidenceFor,
   automationCommandId,
@@ -213,6 +214,29 @@ describe("run.queue command receipt", () => {
     const a = (await first.json()) as { approvalId: string };
     const b = (await second.json()) as { approvalId: string };
     expect(a.approvalId).not.toBe(b.approvalId);
+    expect(instance.state.pendingApprovals).toHaveLength(2);
+  });
+
+  it("scopes caller commandId replay to the vouched agent principal", async () => {
+    const instance = agent();
+    const commandId = "shared-command";
+    const asAgent = (principal: string) => {
+      const request = queueBody("fix", { commandId });
+      request.headers.set(AGENT_PRINCIPAL_HEADER, principal);
+      return sendWorkerRequest(instance, request);
+    };
+
+    const first = await asAgent("agent-a");
+    const replay = await asAgent("agent-a");
+    const otherPrincipal = await asAgent("agent-b");
+    const a = (await first.json()) as { approvalId: string };
+    const b = (await replay.json()) as { approvalId: string; deduped?: boolean };
+    const c = (await otherPrincipal.json()) as { approvalId: string; deduped?: boolean };
+
+    expect(b.approvalId).toBe(a.approvalId);
+    expect(b.deduped).toBe(true);
+    expect(c.approvalId).not.toBe(a.approvalId);
+    expect(c.deduped).toBeUndefined();
     expect(instance.state.pendingApprovals).toHaveLength(2);
   });
 });

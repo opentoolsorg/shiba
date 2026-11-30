@@ -198,7 +198,7 @@ describe("registerRunTools", () => {
     });
     const activeArchive = await registry.invoke("archive_run", { runId: "r1" }, agent);
     expect(activeArchive.isError).toBe(true);
-    expect((activeArchive.content[0] as { text: string }).text).toContain("Only a terminal run can be archived");
+    expect((activeArchive.content[0] as { text: string }).text).toContain("Agent principals can archive only terminal runs");
 
     const listed = await registry.invoke("list_runs", { limit: 2 }, agent);
     expect((data(listed).runs as Array<{ runId: string }>).map((r) => r.runId)).toEqual(["r3", "r2"]);

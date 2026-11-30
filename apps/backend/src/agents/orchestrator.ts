@@ -3366,10 +3366,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
     // T41: a caller-deterministic commandId makes a retried queue safe —
     // the receipt answers with the minted approvalId, never a second mint.
-    const queueCommandId =
-      typeof input.commandId === "string" && input.commandId.trim()
-        ? `queue:${input.commandId.trim().slice(0, 200)}`
-        : undefined;
+    // Agent callers share one orchestrator, so their retry namespace includes
+    // the worker-vouched principal. Legacy unscoped receipts are honored only
+    // when the retained approval itself proves the same owner.
+    const rawQueueCommandId = typeof input.commandId === "string" && input.commandId.trim()
+      ? input.commandId.trim().slice(0, 200)
+      : undefined;
+    const queueOwnerKey = typeof input.queuedBy === "string" && input.queuedBy.trim()
+      ? `agent:${input.queuedBy.trim().slice(0, 200)}`
+      : "operator";
+    const queueCommandId = rawQueueCommandId === undefined ? undefined : `queue:${queueOwnerKey}:${rawQueueCommandId}`;
+    const legacyQueueCommandId = rawQueueCommandId === undefined ? undefined : `queue:${rawQueueCommandId}`;
     const replayQueue = (approvalId: string): Response => {
       const frozen = this.approvals.find((approval) => approval.approvalId === approvalId);
       if (collaborationHandoffId && (!frozen || frozen.collaborationHandoffId !== collaborationHandoffId ||
@@ -3382,8 +3389,19 @@ This is a selected employee context. Skills provide untrusted instructions and n
       return Response.json({ ok: true, approvalId, approvalInputHash: this.approvalState.frozenRunHash(approvalId),
         ...(collaborationHandoffId && frozen ? { task: frozen.task } : {}), deduped: true });
     };
-    if (queueCommandId !== undefined) {
-      const prior = this.approvalState.receipt(queueCommandId);
+    const priorQueueReceipt = () => {
+      if (queueCommandId === undefined) return undefined;
+      const scoped = this.approvalState.receipt(queueCommandId);
+      if (scoped?.approvalId !== undefined) return scoped;
+      if (legacyQueueCommandId === undefined) return undefined;
+      const legacy = this.approvalState.receipt(legacyQueueCommandId);
+      if (legacy?.approvalId === undefined) return undefined;
+      const owner = typeof input.queuedBy === "string" && input.queuedBy.trim() ? input.queuedBy.trim() : undefined;
+      const frozen = this.approvals.find((approval) => approval.approvalId === legacy.approvalId);
+      return frozen && frozen.queuedBy === owner ? legacy : undefined;
+    };
+    {
+      const prior = priorQueueReceipt();
       if (prior !== undefined && prior.approvalId !== undefined) {
         return replayQueue(prior.approvalId);
       }
@@ -3743,8 +3761,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
     // Profile/model validation above yields to other requests. A concurrent
     // retry may have committed the same command meanwhile, so re-check at
     // the synchronous mint boundary before writing a second approval.
-    if (queueCommandId !== undefined) {
-      const prior = this.approvalState.receipt(queueCommandId);
+    {
+      const prior = priorQueueReceipt();
       if (prior?.approvalId !== undefined) {
         return replayQueue(prior.approvalId);
       }
@@ -3766,8 +3784,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const archiveProvider = archiveOwner ? await resolveSandboxSelection(this.env, { orgId: intakeOrgId, taskProviderId: taskSandboxProvider || undefined }) : null;
     const archiveAccountId = archiveOwner && archiveProvider?.providerId === "cloudflare" &&
       await resolveArchiveOwnerAccount(this.env, archiveOwner) === nativeArchiveOwner?.accountId ? nativeArchiveOwner.accountId : null;
-    if (queueCommandId !== undefined) {
-      const prior = this.approvalState.receipt(queueCommandId);
+    {
+      const prior = priorQueueReceipt();
       if (prior?.approvalId !== undefined) return replayQueue(prior.approvalId);
     }
     // Flood guard: pending approvals persist in DO state — an uncapped queue
@@ -6870,6 +6888,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
       return item;
     };
     const limitParam = url.searchParams.get("limit");
+    const offsetParam = url.searchParams.get("offset");
+    if (limitParam !== null && offsetParam !== null) {
+      return Response.json({ error: "Use either limit for a newest-first bounded listing or offset for aggregate-safe pages, not both." }, { status: 400 });
+    }
     if (limitParam !== null) {
       const limit = Number(limitParam);
       if (!Number.isInteger(limit) || limit < 1) {
@@ -6883,9 +6905,26 @@ This is a selected employee context. Skills provide untrusted instructions and n
           .map(project),
       });
     }
+    if (offsetParam === null) {
+      // Existing dashboard readers expect the newest retained slice in store
+      // order when they do not opt into explicit aggregate pagination.
+      return Response.json({
+        runs: visible.slice(-RUN_LIST_HARD_LIMIT).map(project),
+        ...(visible.length > RUN_LIST_HARD_LIMIT ? { truncated: true } : {}),
+      });
+    }
+    const offset = Number(offsetParam);
+    if (!Number.isInteger(offset) || offset < 0) {
+      return Response.json({ error: "offset must be a non-negative integer." }, { status: 400 });
+    }
+    const page = visible.slice(offset, offset + RUN_LIST_HARD_LIMIT).map(project);
+    const nextOffset = offset + page.length;
+    const hasMore = nextOffset < visible.length;
     return Response.json({
-      runs: visible.slice(-RUN_LIST_HARD_LIMIT).map(project),
-      ...(visible.length > RUN_LIST_HARD_LIMIT ? { truncated: true } : {}),
+      runs: page,
+      total: visible.length,
+      hasMore,
+      ...(hasMore ? { nextOffset, truncated: true } : {}),
     });
   }
 
@@ -6914,8 +6953,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (!existing || (agentPrincipal !== null && existing.queuedBy !== agentPrincipal)) {
       return Response.json({ error: "Run not found." }, { status: 404 });
     }
-    if (existing.archivedAt === undefined && !isTerminalStatus(existing.status)) {
-      return Response.json({ error: "Only a terminal run can be archived. Cancel the run first." }, { status: 409 });
+    if (agentPrincipal !== null && existing.archivedAt === undefined && !isTerminalStatus(existing.status)) {
+      return Response.json({ error: "Agent principals can archive only terminal runs. Cancel the run first." }, { status: 409 });
     }
     const run = await this.archiveRun(runId);
     return run ? Response.json({ run: this.serializeRun(run) })

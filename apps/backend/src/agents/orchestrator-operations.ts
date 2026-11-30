@@ -148,7 +148,7 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
     mcp: {
       name: "archive_run",
       scope: "sandbox:exec",
-      description: "Archive one visible retained run by runId. Agent principals can archive only runs they queued.",
+      description: "Archive one visible retained run by runId. Agent principals can archive only terminal runs they queued.",
       inputSchema: runStatusInputSchema.shape,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
@@ -179,8 +179,6 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
     http: { method: "POST", path: "/api/approvals" },
   },
 ];
-
-export type OrchestratorOperationId = (typeof ORCHESTRATOR_OPERATIONS)[number]["id"];
 
 export interface OrchestratorOperationHost {
   queueRun(request: Request, agentPrincipal: string | null, verification: { signed: boolean }): Promise<Response>;
