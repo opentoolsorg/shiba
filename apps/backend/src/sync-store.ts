@@ -324,6 +324,12 @@ export async function listOutboundForUser(env: Db, tenantId: string, workspaceId
 export async function pendingOutbound(env: Db, limit = 10) {
   return await all(env, "SELECT * FROM sync_outbound_messages WHERE status='pending' ORDER BY created_at LIMIT ?", [limit]);
 }
+export async function staleSendingOutbound(env: Db, now: number, limit = 10) {
+  return await all(env,
+    "SELECT outbound_id FROM sync_outbound_messages WHERE status='sending' AND updated_at<? ORDER BY updated_at LIMIT ?",
+    [now - 60_000, limit],
+  );
+}
 export async function claimOutbound(env: Db, outboundId: string, now: number) {
   const result = await env.AGENT_AUDIT.prepare(
     "UPDATE sync_outbound_messages SET status='sending', updated_at=? WHERE outbound_id=? AND status='pending'",

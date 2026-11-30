@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
-import { slackMrkdwnToCollaboration, handleSlackSyncEvents, processSlackInboundEvent } from "../src/slack-sync.js";
+import { slackMrkdwnToCollaboration, handleSlackSyncEvents, processSlackInboundEvent, retrySlackSyncWork } from "../src/slack-sync.js";
 import { createChannelLink, connectWorkspaceSlackInstallation, disconnectMemberAccount, recordInboundEvent } from "../src/sync-store.js";
 import { recordSlackInstallationRevocation } from "../src/slack-installations-store.js";
 import { handleMultiInstallationSlackCallback } from "../src/slack-installations-routing.js";
@@ -154,6 +154,18 @@ describe("slack sync outbound identity and revocation", () => {
     await disconnectMemberAccount(env, tenantId, workspaceId, "ana@example.com", now + 1);
     expect(sqlite.prepare("SELECT status FROM sync_outbound_messages WHERE outbound_id='sout_111111111111111111111111'").get()!.status).toBe("blocked");
     expect(sqlite.prepare("SELECT status FROM sync_outbound_messages WHERE outbound_id='sout_222222222222222222222222'").get()!.status).toBe("pending");
+  });
+
+  it("reconciles a stale sending outbound as unknown instead of repeating it", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    const outboundId = "sout_444444444444444444444444";
+    await seedMemberAndOutbound(env, "ana@example.com", "UANA", outboundId, "sending");
+    sqlite.prepare("UPDATE sync_outbound_messages SET updated_at=? WHERE outbound_id=?").run(now - 120_000, outboundId);
+    await retrySlackSyncWork(env);
+    const row = sqlite.prepare("SELECT status,error FROM sync_outbound_messages WHERE outbound_id=?").get(outboundId)!;
+    expect(row.status).toBe("unknown");
+    expect(row.error).toContain("outcome uncertain");
   });
   it("bot revocation revokes workspace sync authority and clears member tokens", async () => {
     const { env, sqlite } = envWithD1();

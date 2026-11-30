@@ -4,7 +4,7 @@ import { openSlackSecret } from "./slack-installations-crypto.js";
 import {
   activeLinkForChannel, connectionForExternalWorkspace, createChannelLink, findMappedMessage, inboundEvent, markInboundEvent,
   markMappedMessageDeleted, recordInboundEvent, recordMappedMessage, syncIdentityMap, updateChannelLink, upsertSyncIdentity,
-  claimOutbound, finishOutbound, outboundById, claimInboundEvent, pendingOutbound, retryableInboundEvents, revokeSyncForExternalWorkspace, revokeSyncMemberExternalUsers, syncConnectionInstallationActive,
+  claimOutbound, finishOutbound, outboundById, claimInboundEvent, pendingOutbound, retryableInboundEvents, revokeSyncForExternalWorkspace, revokeSyncMemberExternalUsers, staleSendingOutbound, syncConnectionInstallationActive,
 } from "./sync-store.js";
 import { createChannel, ensureCollabV2Migrated } from "./collaboration-v2-store.js";
 import { attachMessageV2Metadata } from "./collaboration-mentions.js";
@@ -189,6 +189,9 @@ export async function retrySlackSyncWork(env: Env, limit = 10): Promise<void> {
   const now = Date.now();
   for (const row of await retryableInboundEvents(env, now, limit)) {
     await processSlackInboundEvent(env, String(row.provider), String(row.external_workspace_id), String(row.event_id)).catch(() => {});
+  }
+  for (const row of await staleSendingOutbound(env, now, limit)) {
+    await finishOutbound(env, String(row.outbound_id), { status: "unknown", error: "Slack delivery outcome uncertain after processor timeout.", now });
   }
   for (const row of await pendingOutbound(env, limit)) {
     await processSlackOutbound(env, String(row.outbound_id)).catch(() => {});
