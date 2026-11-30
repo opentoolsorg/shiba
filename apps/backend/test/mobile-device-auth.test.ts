@@ -51,7 +51,11 @@ describe("mobile paired-device auth", () => {
 
     const rotated = await refreshDeviceToken(e, redeemed.refreshToken);
     expect(rotated.refreshToken).not.toBe(redeemed.refreshToken);
-    await expect(refreshDeviceToken(e, redeemed.refreshToken)).rejects.toMatchObject({
+    // A lost response/concurrent retry inside the short grace is not a replay.
+    const retried = await refreshDeviceToken(e, redeemed.refreshToken);
+    expect(retried.refreshToken).not.toBe(redeemed.refreshToken);
+    // After the grace, the same predecessor is a replay signal and revokes the device.
+    await expect(refreshDeviceToken(e, redeemed.refreshToken, Date.now() + 31_000)).rejects.toMatchObject({
       status: 401,
       message: expect.stringContaining("replay"),
     });

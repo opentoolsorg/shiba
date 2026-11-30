@@ -1286,7 +1286,6 @@ export type components = {
             pairingId: string;
             code: string;
             qrPayload: string;
-            universalLink: string;
             expiresAt: number;
         };
         DevicePairingRedeemRequest: {

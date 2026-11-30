@@ -44,6 +44,24 @@ tests.
     opens only for approved destinations. Other lanes use explicit provider or
     connector credentials and audited action paths.
 
+## Mobile and versioned API access
+
+`/api/v1` is not an Access trust inheritance path. The Worker verifies a
+dashboard session, scoped API key, OAuth token, exact-thread stream ticket, or
+paired-device JWT before dispatch. Device pairing codes are single-use and
+short-lived; refresh tokens rotate, carry a brief network-retry grace, and
+post-grace reuse revokes the device. Device JWTs are short-lived and receive
+only `api:read`/`api:write`; they never receive API-key administration scope.
+The mobile facade forwards an already verified device principal into owning
+dashboard handlers only as a signed, 60-second internal propagation header. The
+header family is stripped at public ingress, so clients cannot mint or replay it
+as an external credential.
+
+Notification endpoints are encrypted at rest, redacted in API responses, and
+delivered through a retryable outbox. Endpoint revocation removes later delivery
+authority; webpush is currently wake-only and does not claim encrypted RFC 8291
+payload delivery.
+
 ## Authority planes
 
 | Plane | Examples | Rule |

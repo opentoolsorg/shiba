@@ -29,6 +29,7 @@ CREATE TABLE device_refresh_tokens (
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   rotated_at INTEGER,
+  grace_until INTEGER,
   revoked_at INTEGER,
   FOREIGN KEY(device_id) REFERENCES mobile_devices(device_id)
 );
@@ -63,7 +64,22 @@ CREATE TABLE notification_deliveries (
   channel TEXT NOT NULL,
   status TEXT NOT NULL,
   error TEXT,
+  retryable INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX notification_deliveries_notification ON notification_deliveries(notification_id);
+
+CREATE TABLE notification_outbox (
+  notification_id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  user_ids_json TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX notification_outbox_status ON notification_outbox(status, created_at);

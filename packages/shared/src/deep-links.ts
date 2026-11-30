@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Reserved deep-link shapes for future native clients. They carry identifiers, never credentials. */
+/** Reserved deep-link shapes for future native clients. Entity links carry identifiers, never credentials. Pairing QR payloads are the one exception: they are a short-lived pairing secret by design. */
 
 export const shibaDeepLinkEntitySchema = z.enum(["approvals", "threads", "computers"]);
 export type ShibaDeepLinkEntity = z.infer<typeof shibaDeepLinkEntitySchema>;
@@ -39,13 +39,6 @@ export function shibaPairingSchemeLink(code: string): string {
   return `shiba://pair?code=${encodeURIComponent(parsed)}`;
 }
 
-export function shibaPairingUniversalLink(origin: string, code: string): string {
-  const base = new URL(origin);
-  const url = new URL("/links/pair", base);
-  url.searchParams.set("code", z.string().trim().min(8).max(64).parse(code));
-  return url.toString();
-}
-
 export function parseShibaSchemeLink(
   value: string,
 ): { entity: ShibaDeepLinkEntity; id: string } | { pairCode: string } | null {
@@ -72,7 +65,7 @@ export function parseShibaSchemeLink(
 
 export function parseShibaUniversalLink(
   value: string,
-): { entity: ShibaDeepLinkEntity; id: string } | { pairCode: string } | null {
+): { entity: ShibaDeepLinkEntity; id: string } | null {
   let url: URL;
   try {
     url = new URL(value);
@@ -81,10 +74,6 @@ export function parseShibaUniversalLink(
   }
   if (url.protocol !== "https:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1")
     return null;
-  if (url.pathname === "/links/pair") {
-    const code = url.searchParams.get("code") ?? "";
-    return code.length >= 8 && code.length <= 64 ? { pairCode: code } : null;
-  }
   const match = url.pathname.match(/^\/links\/(approvals|threads|computers)\/([^/]+)$/);
   if (!match) return null;
   try {

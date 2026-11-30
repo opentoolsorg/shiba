@@ -26,6 +26,7 @@ import { Spaces } from "./spaces-do.js";
 import { ComputerSession } from "./computer-session.js";
 import { redactSecrets } from "./security.js";
 import { isBetterAuthConfigured } from "./better-auth.js";
+import { stripDeviceIdentityHeaders } from "./device-identity.js";
 import { isAccessConfigured, isAuthorizedRequest } from "./request-auth.js";
 import { ORCHESTRATOR_NAME } from "./slack-routes.js";
 import { isOrgApiPath, isPublicRequest } from "./public-routes.js";
@@ -149,6 +150,7 @@ export default {
         headers.delete(MCP_PRINCIPAL_HEADER);
         request = new Request(request, { headers });
       }
+      request = stripDeviceIdentityHeaders(request);
       const url = new URL(request.url);
       const context = createRequestContext(request, env, ctx);
       const ingressResponse = await dispatchRoutes("ingress", context, recordRoute);

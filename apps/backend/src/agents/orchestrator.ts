@@ -14,6 +14,7 @@ import {
 } from "../workspace-billing.js";
 import { billingSubjectForRun, type BillingSubject } from "../billing-subject.js";
 import { audit } from "../audit.js";
+import { queueWorkspaceNotification } from "../notifications/channel-fanout.js";
 import { sha256Hex } from "../agent-tokens.js";
 import { personalExecutionSnapshotSchema, personalExecutionClaimSchema, personalExecutionContextDigest, APPROVAL_TTL_MS as PERSONAL_APPROVAL_TTL_MS, type PersonalExecutionSnapshot } from "@shiba/shared";
 import { revalidatePersonalExecutionSnapshot } from "../personal-execution-store.js";
@@ -791,7 +792,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
    * site, not only the ones that emit explicitly), and fold the
    * side_effect.* events into the outbox projection.
    */
-  private applySpine(next: OrchestratorState): void {
+  private applySpine(next: OrchestratorState): SpineEvent[] {
     const before = this.state?.pendingApprovals ?? [];
     const after = next.pendingApprovals ?? [];
     // Snapshot the buffer; it is drained by setState only after the
@@ -837,7 +838,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
         }
       }
     }
-    if (inputs.length === 0) return;
+    if (inputs.length === 0) return [];
     const priorLog = this.state?.events ?? next.events ?? [];
     const appended = appendBatch(priorLog, inputs);
     next.events = [...priorLog, ...appended].slice(-MAX_SPINE_EVENTS);
@@ -846,6 +847,34 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
       outbox = foldOutboxEvent(outbox, event);
     }
     next.outbox = outbox;
+    return appended;
+  }
+
+  /** Notifications are a best-effort subscriber of committed spine facts; they never gate execution or approval state. */
+  private queueSpineNotifications(events: SpineEvent[]): void {
+    const userId = initiatorUserIdFromOrchestratorName(this.name);
+    const relevant = events.filter((event) =>
+      event.kind === "approval.requested" || event.kind === "run.completed" || event.kind === "run.failed" || event.kind === "run.cancelled");
+    if (!userId || relevant.length === 0) return;
+    const workspaceId = this.employeeToolOrgId();
+    const work = Promise.all(relevant.map(async (event) => {
+      const entityId = event.kind === "approval.requested" ? event.approvalId : event.runId;
+      if (!entityId) return;
+      const eventHash = (await sha256Hex(`${this.name}:${event.seq}:${event.kind}:${entityId}`)).slice(0, 24);
+      await queueWorkspaceNotification(this.env, {
+        notificationId: `ntfjob_spine_${eventHash}`,
+        workspaceId,
+        kind: event.kind,
+        entityId,
+        payload: event.kind === "approval.requested"
+          ? { title: "Approval needed", body: "A Shiba task is waiting for your approval." }
+          : { title: "Run finished", body: `A Shiba run finished with status ${event.kind.slice(4)}.` },
+        userIds: [userId],
+      });
+    })).then(() => undefined).catch((error) => {
+      log.error("Spine notification queue failed", redactSecrets(String(error)));
+    });
+    this.holdOpen(work);
   }
 
   /**
@@ -862,7 +891,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
       return { ...run, sandboxMeter: meterSandboxRun(run, run.updatedAt, resolveInstanceType(this.env.INSTANCE_TYPE), true) };
     });
     next = { ...next, runs };
-    this.applySpine(next);
+    const committedSpine = this.applySpine(next);
     try {
       super.setState(next);
     } catch (error) {
@@ -874,6 +903,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
       throw error;
     }
     this.spineBuf = [];
+    this.queueSpineNotifications(committedSpine);
     if (this.env.SLACK_AGENT_SESSIONS_ENABLED === "true") void this.#scheduleSlackAgentSessionStatus();
   }
 

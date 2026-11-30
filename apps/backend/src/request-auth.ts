@@ -10,6 +10,7 @@ import {
   isBetterAuthPath,
   resolveBetterAuthUserId,
 } from "./better-auth.js";
+import { verifyDeviceIdentityHeaders } from "./device-identity.js";
 import type { Env } from "./env.js";
 import { isLocalRuntimePath } from "./local-routes.js";
 
@@ -145,6 +146,7 @@ export async function isAuthorizedRequest(
   env: Env,
 ): Promise<boolean> {
   return (
+    (await verifyDeviceIdentityHeaders(request, env)) !== null ||
     isAuthenticated(request, env) ||
     (await resolveBetterAuthUserId(request, env)) !== null
   );
@@ -186,6 +188,8 @@ export async function resolveUserId(
   request: Request,
   env: Env,
 ): Promise<string | null> {
+  const deviceIdentity = await verifyDeviceIdentityHeaders(request, env);
+  if (deviceIdentity) return deviceIdentity.userId;
   if (isAccessConfigured(env)) {
     return getUserId(request) ?? (await resolveBetterAuthUserId(request, env));
   }
@@ -201,5 +205,5 @@ export async function resolveRequestIdentity(
   env: Env,
 ): Promise<{ userId: string | null; authorized: boolean }> {
   const userId = await resolveUserId(request, env);
-  return { userId, authorized: isAuthenticated(request, env) || (isBetterAuthConfigured(env) && userId !== null) };
+  return { userId, authorized: userId !== null || isAuthenticated(request, env) };
 }

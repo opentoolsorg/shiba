@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@shiba/sdk": "workspace:*",
-    "@shiba/shared": "workspace:*",
     "react": "catalog:"
   },
   "devDependencies": {

@@ -177,6 +177,7 @@ Every ingress surface authenticates independently:
 - Slack, Discord, Telegram, GitHub, email, and webhook signature or secret
   checks;
 - MCP bearer/OAuth behavior;
+- `/api/v1` session, scoped API key, OAuth token, stream-ticket, or paired-device JWT verification;
 - local daemon bearer/pairing;
 - internal Worker-to-Durable-Object signing.
 

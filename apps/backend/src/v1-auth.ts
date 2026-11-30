@@ -15,6 +15,13 @@ import { verifyDeviceAccessToken } from "./device-auth.js";
 import { verifyOAuthAccessToken } from "./oauth-mcp.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
 
+export class V1RateLimitError extends Error {
+  constructor() {
+    super("v1_rate_limited");
+    this.name = "V1RateLimitError";
+  }
+}
+
 export interface V1Principal {
   principal: string;
   orgId: string;
@@ -58,7 +65,7 @@ export async function authorizeV1Request(request: Request, env: Env): Promise<V1
       return {
         principal: device.userId,
         orgId: "self-hosted",
-        scopes: DASHBOARD_API_SCOPES,
+        scopes: ["api:read", "api:write"],
         device: { deviceId: device.deviceId },
       };
     }
@@ -70,7 +77,7 @@ export async function authorizeV1Request(request: Request, env: Env): Promise<V1
       return null;
     }
     if (await apiKeyRateLimited(env, record, request)) {
-      return null;
+      throw new V1RateLimitError();
     }
     return {
       principal: record.principal,

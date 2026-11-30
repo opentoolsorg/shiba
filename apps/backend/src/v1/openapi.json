@@ -1155,9 +1155,6 @@
           "qrPayload": {
             "type": "string"
           },
-          "universalLink": {
-            "type": "string"
-          },
           "expiresAt": {
             "type": "number"
           }
@@ -1167,7 +1164,6 @@
           "pairingId",
           "code",
           "qrPayload",
-          "universalLink",
           "expiresAt"
         ],
         "additionalProperties": false

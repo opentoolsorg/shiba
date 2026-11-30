@@ -1,4 +1,4 @@
-import { notificationEndpointInputSchema } from "@shiba/shared";
+import { notificationEndpointInputSchema, notificationPreferenceSchema } from "@shiba/shared";
 import {
   listNotificationEndpoints,
   registerNotificationEndpoint,
@@ -18,7 +18,13 @@ export async function handleNotificationEndpointsV1(ctx: V1Context): Promise<Res
   if (ctx.url.pathname === "/api/v1/notifications/endpoints") {
     if (ctx.request.method === "GET") {
       return Response.json(
-        { ok: true, endpoints: await listNotificationEndpoints(ctx.env, ctx.principal.principal) },
+        {
+          ok: true,
+          endpoints: await listNotificationEndpoints(
+            ctx.env,
+            ctx.principal.principal.trim().toLowerCase(),
+          ),
+        },
         { headers: { "cache-control": "no-store" } },
       );
     }
@@ -32,7 +38,7 @@ export async function handleNotificationEndpointsV1(ctx: V1Context): Promise<Res
             ok: true,
             endpoint: await registerNotificationEndpoint(
               ctx.env,
-              ctx.principal.principal,
+              ctx.principal.principal.trim().toLowerCase(),
               parsed.data,
             ),
           },
@@ -55,7 +61,11 @@ export async function handleNotificationEndpointsV1(ctx: V1Context): Promise<Res
     } catch {
       return Response.json({ ok: false, error: "invalid_endpoint" }, { status: 400 });
     }
-    const ok = await revokeNotificationEndpoint(ctx.env, ctx.principal.principal, endpointId);
+    const ok = await revokeNotificationEndpoint(
+      ctx.env,
+      ctx.principal.principal.trim().toLowerCase(),
+      endpointId,
+    );
     return Response.json({ ok }, { status: ok ? 200 : 404 });
   }
   if (ctx.url.pathname === "/api/v1/notifications/preferences") {
@@ -64,7 +74,7 @@ export async function handleNotificationEndpointsV1(ctx: V1Context): Promise<Res
       const row = await ctx.env.AGENT_AUDIT.prepare(
         "SELECT prefs_json FROM notification_preferences WHERE user_id=? AND workspace_id=?",
       )
-        .bind(ctx.principal.principal, workspaceId)
+        .bind(ctx.principal.principal.trim().toLowerCase(), workspaceId)
         .first<{ prefs_json: string }>();
       return Response.json(
         {
@@ -84,19 +94,22 @@ export async function handleNotificationEndpointsV1(ctx: V1Context): Promise<Res
         typeof raw?.workspaceId === "string" && raw.workspaceId.trim()
           ? raw.workspaceId.trim()
           : "default";
-      const events =
-        raw?.events && typeof raw.events === "object" && !Array.isArray(raw.events)
-          ? raw.events
-          : {};
-      const channels =
-        raw?.channels && typeof raw.channels === "object" && !Array.isArray(raw.channels)
-          ? raw.channels
-          : {};
-      const preferences = { events, channels };
+      const parsed = notificationPreferenceSchema.safeParse({
+        events: raw?.events ?? {},
+        channels: raw?.channels ?? {},
+      });
+      if (!parsed.success)
+        return Response.json({ ok: false, error: "invalid_preferences" }, { status: 400 });
+      const preferences = parsed.data;
       await ctx.env.AGENT_AUDIT.prepare(
         "INSERT INTO notification_preferences(user_id,workspace_id,prefs_json,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id,workspace_id) DO UPDATE SET prefs_json=excluded.prefs_json,updated_at=excluded.updated_at",
       )
-        .bind(ctx.principal.principal, workspaceId, JSON.stringify(preferences), Date.now())
+        .bind(
+          ctx.principal.principal.trim().toLowerCase(),
+          workspaceId,
+          JSON.stringify(preferences),
+          Date.now(),
+        )
         .run();
       return Response.json({ ok: true, preferences });
     }

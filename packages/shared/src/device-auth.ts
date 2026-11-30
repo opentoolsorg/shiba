@@ -19,7 +19,6 @@ export const devicePairingCreateResponseSchema = z
     pairingId: z.string(),
     code: z.string(),
     qrPayload: z.string(),
-    universalLink: z.string(),
     expiresAt: z.number(),
   })
   .strict();

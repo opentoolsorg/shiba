@@ -5,13 +5,18 @@ import { handleComputers } from "../computers-routes.js";
 import { handleCustomAgents } from "../custom-agents-routes.js";
 import { handleWorkspaceIntegrations } from "../workspace-integrations-routes.js";
 import { handleRuns } from "../runs-routes.js";
+import { deviceIdentityHeaders } from "../device-identity.js";
 import type { V1Context } from "./context.js";
 
-function rewritten(request: Request, path: string, body?: unknown): Request {
+function rewritten(request: Request, path: string, body: unknown | undefined, identityHeaders: Record<string, string>): Request {
   const current = new URL(request.url);
   const url = new URL(path + current.search, current);
   const headers = new Headers(request.headers);
   headers.delete("content-length");
+  if (Object.keys(identityHeaders).length > 0) {
+    headers.delete("authorization");
+    for (const [name, value] of Object.entries(identityHeaders)) headers.set(name, value);
+  }
   if (body !== undefined) headers.set("content-type", "application/json");
   return new Request(url, {
     method: body !== undefined ? "POST" : request.method,
@@ -40,10 +45,13 @@ async function readJsonObject(request: Request): Promise<Record<string, unknown>
  */
 export async function handleMobileV1(ctx: V1Context): Promise<Response | null> {
   const path = ctx.url.pathname;
+  const identityHeaders = ctx.principal.device
+    ? await deviceIdentityHeaders(ctx.env, { userId: ctx.principal.principal, deviceId: ctx.principal.device.deviceId })
+    : {};
 
   if (path === "/api/v1/approvals") {
     if (ctx.request.method !== "GET") return badMethod();
-    return handleApprovals(rewritten(ctx.request, "/api/approvals"), ctx.env);
+    return handleApprovals(rewritten(ctx.request, "/api/approvals", undefined, identityHeaders), ctx.env);
   }
   const decision = path.match(/^\/api\/v1\/approvals\/([^/]+)\/decision$/);
   if (decision) {
@@ -58,28 +66,28 @@ export async function handleMobileV1(ctx: V1Context): Promise<Response | null> {
     return handleApprovals(rewritten(ctx.request, "/api/approvals", {
       ...parsed.data,
       approvalId,
-    }), ctx.env);
+    }, identityHeaders), ctx.env);
   }
 
   if (path === "/api/v1/employees" || path.startsWith("/api/v1/employees/")) {
     const rewrittenPath = path.replace(/^\/api\/v1\/employees/, "/api/custom-agents");
-    return handleCustomAgents(rewritten(ctx.request, rewrittenPath), ctx.env);
+    return handleCustomAgents(rewritten(ctx.request, rewrittenPath, undefined, identityHeaders), ctx.env);
   }
 
   if (path === "/api/v1/rooms" || /^\/api\/v1\/rooms\/[^/]+$/.test(path)) {
     if (ctx.request.method !== "GET") return badMethod();
     const rewrittenPath = path.replace(/^\/api\/v1\/rooms/, "/api/collaboration/rooms");
-    return handleCollaboration(rewritten(ctx.request, rewrittenPath), ctx.env);
+    return handleCollaboration(rewritten(ctx.request, rewrittenPath, undefined, identityHeaders), ctx.env);
   }
 
   if (path === "/api/v1/connections") {
     if (ctx.request.method !== "GET") return badMethod();
-    return handleWorkspaceIntegrations(rewritten(ctx.request, "/api/workspace-integrations/connections"), ctx.env);
+    return handleWorkspaceIntegrations(rewritten(ctx.request, "/api/workspace-integrations/connections", undefined, identityHeaders), ctx.env);
   }
 
   if (path === "/api/v1/computers") {
     if (ctx.request.method !== "GET") return badMethod();
-    return handleComputers(rewritten(ctx.request, "/api/computers"), ctx.env);
+    return handleComputers(rewritten(ctx.request, "/api/computers", undefined, identityHeaders), ctx.env);
   }
   const revokeComputer = path.match(/^\/api\/v1\/computers\/([^/]+)\/revoke$/);
   if (revokeComputer) {
@@ -89,7 +97,7 @@ export async function handleMobileV1(ctx: V1Context): Promise<Response | null> {
       return Response.json({ ok: false, error: "invalid_machine_id" }, { status: 400 });
     }
     if (!machineId) return Response.json({ ok: false, error: "invalid_machine_id" }, { status: 400 });
-    return handleComputers(rewritten(ctx.request, "/api/computers/revoke", { machineId }), ctx.env);
+    return handleComputers(rewritten(ctx.request, "/api/computers/revoke", { machineId }, identityHeaders), ctx.env);
   }
 
   const artifacts = path.match(/^\/api\/v1\/threads\/([^/]+)\/artifacts(?:\/([^/]+)(?:\/(content))?)?$/);
@@ -106,7 +114,7 @@ export async function handleMobileV1(ctx: V1Context): Promise<Response | null> {
     if (artifacts[2] && artifacts[3] !== "content") return null;
     if (rawIndex !== undefined) {
       if (!/^(0|[1-7])$/.test(rawIndex)) return Response.json({ ok: false, error: "invalid_artifact_index" }, { status: 400 });
-      return handleRuns(rewritten(ctx.request, `/api/runs/${encodeURIComponent(threadId)}/deliverables/${rawIndex}`), ctx.env);
+      return handleRuns(rewritten(ctx.request, `/api/runs/${encodeURIComponent(threadId)}/deliverables/${rawIndex}`, undefined, identityHeaders), ctx.env);
     }
     const response = await ctx.forward("GET", `/api/runs/${encodeURIComponent(threadId)}`);
     if (!response.ok) return response;

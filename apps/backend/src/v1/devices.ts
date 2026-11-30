@@ -1,8 +1,4 @@
-import {
-  devicePairingCreateRequestSchema,
-  shibaPairingSchemeLink,
-  shibaPairingUniversalLink,
-} from "@shiba/shared";
+import { devicePairingCreateRequestSchema, shibaPairingSchemeLink } from "@shiba/shared";
 import {
   createPairingCode,
   DeviceAuthError,
@@ -69,13 +65,11 @@ export async function handleDevicesV1(ctx: V1Context): Promise<Response | null> 
         userId: ctx.principal.principal,
         ...parsed.data,
       });
-      const origin = ctx.url.origin;
       return Response.json(
         {
           ok: true,
           ...pairing,
           qrPayload: shibaPairingSchemeLink(pairing.code),
-          universalLink: shibaPairingUniversalLink(origin, pairing.code),
         },
         { headers: { "cache-control": "no-store" } },
       );

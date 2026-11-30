@@ -485,9 +485,6 @@ importers:
       '@shiba/sdk':
         specifier: workspace:*
         version: link:../sdk
-      '@shiba/shared':
-        specifier: workspace:*
-        version: link:../shared
       react:
         specifier: 'catalog:'
         version: 19.3.0
