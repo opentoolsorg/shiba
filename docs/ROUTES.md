@@ -104,7 +104,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | runsResponse | model | `*` | `^/api/(?:runs\|spine\|tasks\|employee-drafts)` | session |  |
 | swarmResponse | model | `*` | `^/api/swarm/` | session |  |
 | v1-schema | model | `*` | `^/api/v1/openapi\.json$` | public | Published API schema; ingress permits GET only. |
-| v1 | model | `*` | `^/api/v1(?:/(?!openapi\.json$))?$` | bearer | In-Worker verification of dashboard sessions, scoped API keys, OAuth tokens, stream tickets, or paired-device JWTs. |
+| v1 | model | `*` | `^/api/v1(?:/(?!openapi\.json$).*)?$` | bearer | In-Worker verification of dashboard sessions, scoped API keys, OAuth tokens, stream tickets, or paired-device JWTs. |
 | usageResponse | model | `*` | `^/api/usage$` | session |  |
 | billingWebhook | model | `*` | `^/api/billing/stripe/webhook$` | signature | Stripe-Signature HMAC verified inside handler. |
 | billing | model | `*` | `^/api/billing(?:$\|/(?:checkout\|portal)$)` | session |  |
