@@ -10,7 +10,7 @@ import { InputError } from "./security.js";
 
 export const EMAIL_DIRECTORY_NAME = "__email_directory__";
 const ROUTE = "/internal/email-directory";
-const ADDRESS_RE = /^[a-z0-9][a-z0-9._-]{0,62}[a-z0-9]@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const ADDRESS_RE = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 export interface EmailDirectoryEntry {
   address: string;

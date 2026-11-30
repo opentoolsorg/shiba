@@ -167,7 +167,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
   }, [initialEmployeeId, refreshApprovals, refreshPolicy]);
 
   const chooseEmployee = async (id: string) => {
-    setEmployeeId(id); setPolicy(null); setError(null); setNotice(null);
+    setEmployeeId(id); setPolicy(null); setError(null); setNotice(null); setUndoReceipt(null);
     if (!id) return;
     try { await refreshPolicy(id, actorId); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   };

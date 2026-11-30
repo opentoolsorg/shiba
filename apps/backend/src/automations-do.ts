@@ -415,13 +415,7 @@ export class Automations {
       resolveCustomAgentPin: async (pin) => {
         if (!this.env.AGENT_AUDIT) return null;
         const current = await getCustomAgentById(this.env, pin.orgId, pin.id);
-        return current
-          ? {
-              version: current.version,
-              configSha256: await sha256Hex(JSON.stringify(current.config)),
-              instructionsChars: typeof current.config.instructions === "string" ? current.config.instructions.length : 0,
-            }
-          : null;
+        return current ? { version: current.version, configSha256: await sha256Hex(JSON.stringify(current.config)), instructions: current.config.instructions } : null;
       },
       resolveApproval: (input) => resolveOnOrchestrator(orchestrator, input),
     };

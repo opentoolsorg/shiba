@@ -133,15 +133,17 @@ export async function searchMcpRegistry(input: {
   try {
     response = await (input.fetchImpl ?? fetch)(url, {
       headers: { accept: "application/json" },
-      redirect: "error",
+      // workerd rejects redirect:"error"; "manual" plus explicit 3xx
+      // rejection preserves the never-follow boundary in both runtimes.
+      redirect: "manual",
       signal: AbortSignal.timeout(8_000),
     });
   } catch {
     throw new McpRegistryError("registry_unavailable");
   }
-  if (!response.ok || (response.url && response.url !== url.toString())) {
+  if (response.type === "opaqueredirect" || response.status === 0 || (response.status >= 300 && response.status < 400) || !response.ok || (response.url && response.url !== url.toString())) {
     await response.body?.cancel().catch(() => undefined);
-    throw new McpRegistryError(response.ok ? "registry_redirect_rejected" : "registry_unavailable");
+    throw new McpRegistryError(response.ok || response.status === 0 || (response.status >= 300 && response.status < 400) ? "registry_redirect_rejected" : "registry_unavailable");
   }
   return normalizeResults(await readBoundedJson(response));
 }
