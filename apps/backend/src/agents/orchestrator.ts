@@ -195,6 +195,7 @@ import { OrchestratorRuns } from "./orchestrator-runs.js";
 import { OrchestratorApprovals } from "./orchestrator-approvals.js";
 import { OrchestratorReviews } from "./orchestrator-reviews.js";
 import { OrchestratorSessions } from "./orchestrator-sessions.js";
+import { handleOrchestratorOperation, RUN_LIST_HARD_LIMIT } from "./orchestrator-operations.js";
 import { slackCanvasOriginPatch, slackSessionIntent } from "./orchestrator-slack.js";
 import { restartDisposition } from "../run-resume.js";
 import { recordQueuedAck, syncRunMilestones } from "../run-milestones.js";
@@ -6808,6 +6809,155 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
   }
 
+  /** Operation implementation: queue an exact approval request; no sandbox or local lane starts here. */
+  private async queueRunOperation(
+    request: Request,
+    agentPrincipal: string | null,
+    verification: { signed: boolean },
+  ): Promise<Response> {
+    const trustedSlackOrigin = await verifySlackCanvasIntake(request, this.env.INTERNAL_SIGNING_KEY, this.name, Date.now(), this.env.SHIBA_LEGACY_SIGNING_FALLBACK, this.env);
+    if (!trustedSlackOrigin && ["X-Shiba-Slack-Canvas-Origin", "X-Shiba-Slack-Canvas-Timestamp", "X-Shiba-Slack-Canvas-Signature"].some((header) => request.headers.has(header))) {
+      return Response.json({ error: "Invalid Slack intake provenance." }, { status: 403 });
+    }
+    let queueBody: unknown;
+    try {
+      queueBody = await request.json();
+    } catch {
+      return Response.json({ error: "Request body is not valid JSON." }, { status: 400 });
+    }
+    if (typeof queueBody !== "object" || queueBody === null || Array.isArray(queueBody)) {
+      return Response.json({ error: "Request body must be a JSON object." }, { status: 400 });
+    }
+    // queuedBy comes only from the vouched header — a body field would
+    // let any caller attribute its run to another principal. Same for the
+    // T51 intake voucher: only the Worker's /api/runs handler stamps
+    // X-Shiba-Intake: dashboard (after deleting the caller's copy).
+    const nativeArchiveAccount = !request.headers.has("authorization") && !agentPrincipal && !trustedSlackOrigin && request.headers.get(LOCAL_INTAKE_HEADER) === LOCAL_INTAKE_DASHBOARD
+      ? await resolveBetterAuthSessionAccount(request, this.env, redactSecrets) : null;
+    // A dry run promises that no write executes, so it may only be queued
+    // from an intake the Worker vouched for. An unsigned intake cannot prove
+    // the dry flag, and queuing it anyway would run the routine for real.
+    const claimedRoutine = routineIdentity(request.headers.get(LOCAL_INTAKE_HEADER));
+    if (claimedRoutine?.dryRun && !verification.signed) {
+      return Response.json({ error: "A dry-run intake must be signed." }, { status: 403 });
+    }
+    return this.queueSlackRun({
+      ...(queueBody as Record<string, unknown>),
+      routineRun: verification.signed ? claimedRoutine : undefined,
+      queuedBy: agentPrincipal ?? undefined,
+      intake: request.headers.get(LOCAL_INTAKE_HEADER) ?? undefined,
+    }, MAX_APPROVED_TASK_CHARS, undefined, trustedSlackOrigin ?? undefined,
+    nativeArchiveAccount?.emailVerified && nativeArchiveAccount.policy.kind === "bootstrap"
+      ? { accountId: nativeArchiveAccount.policy.accountId, userId: nativeArchiveAccount.policy.email } : undefined);
+  }
+
+  private async listRunsOperation(url: URL, agentPrincipal: string | null): Promise<Response> {
+    await this.reclaimRunsForRead();
+    const visible = agentPrincipal === null
+      ? this.store.list()
+      : this.store.list().filter((run) => run.queuedBy === agentPrincipal);
+    const summary = url.searchParams.get("view") === "summary";
+    const project = (run: DelegatedRun) => {
+      const serialized = this.serializeRun(run);
+      if (!summary) return serialized;
+      // Lists are a projection only. Full detail and persisted approval/
+      // receipt state remain untouched and available from GET /runs/:id.
+      const item = { ...serialized, hasDiff: Boolean(serialized.diff) };
+      delete item.diff;
+      delete item.receipts;
+      delete item.signals;
+      delete item.steering;
+      return item;
+    };
+    const limitParam = url.searchParams.get("limit");
+    if (limitParam !== null) {
+      const limit = Number(limitParam);
+      if (!Number.isInteger(limit) || limit < 1) {
+        return Response.json({ error: "limit must be a positive integer." }, { status: 400 });
+      }
+      // Store order is oldest-first; a bounded listing serves newest first.
+      return Response.json({
+        runs: visible
+          .slice(-Math.min(limit, RUN_LIST_HARD_LIMIT))
+          .reverse()
+          .map(project),
+      });
+    }
+    return Response.json({ runs: visible.map(project) });
+  }
+
+  private async readRunOperation(runId: string, agentPrincipal: string | null): Promise<Response> {
+    await this.reclaimRunsForRead();
+    const run = this.store.get(runId);
+    return run && (agentPrincipal === null || run.queuedBy === agentPrincipal)
+      ? Response.json({ run: this.serializeRun(run) })
+      : Response.json({ error: "Run not found." }, { status: 404 });
+  }
+
+  private async cancelRunOperation(runId: string, agentPrincipal: string | null): Promise<Response> {
+    await this.reclaimRuns();
+    const existing = this.store.get(runId);
+    if (!existing || (agentPrincipal !== null && existing.queuedBy !== agentPrincipal)) {
+      return Response.json({ error: "Run not found." }, { status: 404 });
+    }
+    const run = await this.cancelRun(runId);
+    return run
+      ? Response.json({ run: this.serializeRun(run) })
+      : Response.json({ error: "Run not found." }, { status: 404 });
+  }
+
+  private async archiveRunOperation(runId: string, agentPrincipal: string | null): Promise<Response> {
+    const existing = this.store.get(runId);
+    if (!existing || (agentPrincipal !== null && existing.queuedBy !== agentPrincipal)) {
+      return Response.json({ error: "Run not found." }, { status: 404 });
+    }
+    const run = await this.archiveRun(runId);
+    return run ? Response.json({ run: this.serializeRun(run) })
+      : Response.json({ error: "Run not found." }, { status: 404 });
+  }
+
+  private async clearRunRegistryOperation(agentPrincipal: string | null): Promise<Response> {
+    // Registry clear is an operator action — never agent-bulk-deletable.
+    if (agentPrincipal !== null) {
+      return Response.json(
+        { error: "Agent principals cannot clear the run registry." },
+        { status: 403 },
+      );
+    }
+    try {
+      await this.reclaimRuns();
+      await this.clearRuns();
+    } catch (error) {
+      console.error("Run registry clear refused", redactSecrets(String(error)));
+      return Response.json({ error: "The credit ledger could not be written, so run history was kept. Try again." }, { status: 503 });
+    }
+    return Response.json({ ok: true });
+  }
+
+  private async resolveApprovalOperation(request: Request, agentPrincipal: string | null): Promise<Response> {
+    // Approving is a human act — an agent principal can never decide.
+    if (agentPrincipal !== null) {
+      return Response.json(
+        { error: "Agent principals cannot decide approvals." },
+        { status: 403 },
+      );
+    }
+    let approvalBody: unknown;
+    try {
+      approvalBody = await request.json();
+    } catch {
+      return Response.json({ error: "Request body is not valid JSON." }, { status: 400 });
+    }
+    if (
+      typeof approvalBody !== "object" ||
+      approvalBody === null ||
+      Array.isArray(approvalBody)
+    ) {
+      return Response.json({ error: "Request body must be a JSON object." }, { status: 400 });
+    }
+    return this.resolveApproval(approvalBody as Record<string, unknown>);
+  }
+
   /**
    * GET the live approval pointers — the dashboard's Approvals surface
    * lists them to a human who decides via POST. Expired pendings are
@@ -7612,6 +7762,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
           /^\/api\/tasks\/[^/]+\/cancel$/.test(url.pathname) || url.pathname === "/internal/collaboration-handoff-cancel"));
       if (!allowed) return Response.json({ error: "Personal execution does not authorize this operation." }, { status: 403 });
     }
+    const operationResponse = await handleOrchestratorOperation(request, url, agentPrincipal, verification, {
+      queueRun: (operationRequest, principal, operationVerification) => this.queueRunOperation(operationRequest, principal, operationVerification),
+      listRuns: (operationUrl, principal) => this.listRunsOperation(operationUrl, principal),
+      clearRuns: (principal) => this.clearRunRegistryOperation(principal),
+      readRun: (runId, principal) => this.readRunOperation(runId, principal),
+      cancelRun: (runId, principal) => this.cancelRunOperation(runId, principal),
+      archiveRun: (runId, principal) => this.archiveRunOperation(runId, principal),
+      listApprovals: (principal) => this.listApprovals(principal),
+      resolveApproval: (operationRequest, principal) => this.resolveApprovalOperation(operationRequest, principal),
+    });
+    if (operationResponse) return operationResponse;
     // Cron backstop for the poll-driven stale-draft sweep — in a quiet
     // system no approvals fetch or DO restart ever calls it, so a human
     // who stops polling would leave `sending`-locked drafts held forever.
@@ -7828,36 +7989,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
       return this.spawnSubagent(body as Record<string, unknown>, agentPrincipal);
     }
-    if (url.pathname === "/api/approvals" && request.method === "GET") {
-      return this.listApprovals(agentPrincipal);
-    }
-    if (request.method === "POST" && url.pathname === "/api/approvals") {
-      // Approving is a human act — an agent principal can never decide.
-      if (agentPrincipal !== null) {
-        return Response.json(
-          { error: "Agent principals cannot decide approvals." },
-          { status: 403 },
-        );
-      }
-      let approvalBody: unknown;
-      try {
-        approvalBody = await request.json();
-      } catch {
-        return Response.json({ error: "Request body is not valid JSON." }, { status: 400 });
-      }
-      if (
-        typeof approvalBody !== "object" ||
-        approvalBody === null ||
-        Array.isArray(approvalBody)
-      ) {
-        return Response.json({ error: "Request body must be a JSON object." }, { status: 400 });
-      }
-      return this.resolveApproval(approvalBody as Record<string, unknown>);
-    }
-    if (url.pathname === "/api/approvals") {
-      return Response.json({ error: "Method not allowed." }, { status: 405 });
-    }
-    // P9 spine surface (PLAN-V2-NEXT): the durable event log + outbox —
+    // P9 spine surface    // P9 spine surface (PLAN-V2-NEXT): the durable event log + outbox —
     // what the orchestrator decided and which side effects it still owes.
     if (url.pathname === "/api/spine") {
       if (request.method !== "GET") {
@@ -7941,20 +8073,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
         return Response.json({ error: "Invalid run ID." }, { status: 400 });
       }
       return this.screenAction(screenRunId, screenBody, actor);
-    }
-    const archiveMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/archive$/);
-    if (archiveMatch) {
-      if (request.method !== "POST") return Response.json({ error: "Method not allowed." }, { status: 405 });
-      let id: string;
-      try { id = decodeURIComponent(archiveMatch[1]!); }
-      catch { return Response.json({ error: "Invalid run ID." }, { status: 400 }); }
-      const existing = this.store.get(id);
-      if (!existing || (agentPrincipal !== null && existing.queuedBy !== agentPrincipal)) {
-        return Response.json({ error: "Run not found." }, { status: 404 });
-      }
-      const run = await this.archiveRun(id);
-      return run ? Response.json({ run: this.serializeRun(run) })
-        : Response.json({ error: "Run not found." }, { status: 404 });
     }
     const artifactReviewMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/deliverables\/([0-7])\/review$/);
     if (artifactReviewMatch) {
@@ -8191,124 +8309,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
       return this.forkRun(forkRunId, forkBody as Record<string, unknown>, agentPrincipal);
     }
-    const match = url.pathname.match(/^\/api\/runs(?:\/([^/]+))?$/);
-    if (!match) {
-      return super.onRequest(request);
-    }
-    if (request.method === "POST" && url.pathname === "/api/runs") {
-      const trustedSlackOrigin = await verifySlackCanvasIntake(request, this.env.INTERNAL_SIGNING_KEY, this.name, Date.now(), this.env.SHIBA_LEGACY_SIGNING_FALLBACK, this.env);
-      if (!trustedSlackOrigin && ["X-Shiba-Slack-Canvas-Origin", "X-Shiba-Slack-Canvas-Timestamp", "X-Shiba-Slack-Canvas-Signature"].some((header) => request.headers.has(header))) {
-        return Response.json({ error: "Invalid Slack intake provenance." }, { status: 403 });
-      }
-      let queueBody: unknown;
-      try {
-        queueBody = await request.json();
-      } catch {
-        return Response.json({ error: "Request body is not valid JSON." }, { status: 400 });
-      }
-      if (typeof queueBody !== "object" || queueBody === null || Array.isArray(queueBody)) {
-        return Response.json({ error: "Request body must be a JSON object." }, { status: 400 });
-      }
-      // queuedBy comes only from the vouched header — a body field would
-      // let any caller attribute its run to another principal. Same for the
-      // T51 intake voucher: only the Worker's /api/runs handler stamps
-      // X-Shiba-Intake: dashboard (after deleting the caller's copy).
-      const nativeArchiveAccount = !request.headers.has("authorization") && !agentPrincipal && !trustedSlackOrigin && request.headers.get(LOCAL_INTAKE_HEADER) === LOCAL_INTAKE_DASHBOARD
-        ? await resolveBetterAuthSessionAccount(request, this.env, redactSecrets) : null;
-      // A dry run promises that no write executes, so it may only be queued
-      // from an intake the Worker vouched for. An unsigned intake cannot prove
-      // the dry flag, and queuing it anyway would run the routine for real.
-      const claimedRoutine = routineIdentity(request.headers.get(LOCAL_INTAKE_HEADER));
-      if (claimedRoutine?.dryRun && !verification.signed) {
-        return Response.json({ error: "A dry-run intake must be signed." }, { status: 403 });
-      }
-      return this.queueSlackRun({
-        ...(queueBody as Record<string, unknown>),
-        routineRun: verification.signed ? claimedRoutine : undefined,
-        queuedBy: agentPrincipal ?? undefined,
-        intake: request.headers.get(LOCAL_INTAKE_HEADER) ?? undefined,
-      }, MAX_APPROVED_TASK_CHARS, undefined, trustedSlackOrigin ?? undefined,
-      nativeArchiveAccount?.emailVerified && nativeArchiveAccount.policy.kind === "bootstrap"
-        ? { accountId: nativeArchiveAccount.policy.accountId, userId: nativeArchiveAccount.policy.email } : undefined);
-    }
-    if (request.method !== "GET" && request.method !== "DELETE") {
-      return Response.json({ error: "Method not allowed." }, { status: 405 });
-    }
-    let id: string | null;
-    try {
-      id = match[1] ? decodeURIComponent(match[1]) : null;
-    } catch {
-      return Response.json({ error: "Invalid run ID." }, { status: 400 });
-    }
-    // GET polls share a floored sweep; DELETE keeps the full reclaim —
-    // a cancel needs the store fresh before it fences the run.
-    await (request.method === "GET" ? this.reclaimRunsForRead() : this.reclaimRuns());
-    if (request.method === "GET" && id === null) {
-      const visible =
-        agentPrincipal === null
-          ? this.store.list()
-          : this.store.list().filter((run) => run.queuedBy === agentPrincipal);
-      const summary = url.searchParams.get("view") === "summary";
-      const project = (run: DelegatedRun) => {
-        const serialized = this.serializeRun(run);
-        if (!summary) return serialized;
-        // Lists are a projection only. Full detail and persisted approval/
-        // receipt state remain untouched and available from GET /runs/:id.
-        const item = { ...serialized, hasDiff: Boolean(serialized.diff) };
-        delete item.diff;
-        delete item.receipts;
-        delete item.signals;
-        delete item.steering;
-        return item;
-      };
-      const limitParam = url.searchParams.get("limit");
-      if (limitParam !== null) {
-        const limit = Number(limitParam);
-        if (!Number.isInteger(limit) || limit < 1) {
-          return Response.json({ error: "limit must be a positive integer." }, { status: 400 });
-        }
-        // Store order is oldest-first; a bounded listing serves newest first.
-        return Response.json({
-          runs: visible
-            .slice(-Math.min(limit, 500))
-            .reverse()
-            .map(project),
-        });
-      }
-      return Response.json({ runs: visible.map(project) });
-    }
-    if (request.method === "DELETE" && id === null) {
-      // Registry clear is an operator action — never agent-bulk-deletable.
-      if (agentPrincipal !== null) {
-        return Response.json(
-          { error: "Agent principals cannot clear the run registry." },
-          { status: 403 },
-        );
-      }
-      try {
-        await this.clearRuns();
-      } catch (error) {
-        console.error("Run registry clear refused", redactSecrets(String(error)));
-        return Response.json({ error: "The credit ledger could not be written, so run history was kept. Try again." }, { status: 503 });
-      }
-      return Response.json({ ok: true });
-    }
-    if (id !== null && request.method === "GET") {
-      const run = this.store.get(id);
-      return run && (agentPrincipal === null || run.queuedBy === agentPrincipal)
-        ? Response.json({ run: this.serializeRun(run) })
-        : Response.json({ error: "Run not found." }, { status: 404 });
-    }
-    if (id !== null && request.method === "DELETE") {
-      const existing = this.store.get(id);
-      if (!existing || (agentPrincipal !== null && existing.queuedBy !== agentPrincipal)) {
-        return Response.json({ error: "Run not found." }, { status: 404 });
-      }
-      const run = await this.cancelRun(id);
-      return run
-        ? Response.json({ run: this.serializeRun(run) })
-        : Response.json({ error: "Run not found." }, { status: 404 });
-    }
-    return Response.json({ error: "Method not allowed." }, { status: 405 });
+    return super.onRequest(request);
   }
 }

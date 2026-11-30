@@ -29,6 +29,16 @@ current binding matters:
 architecture uses the role names above. Do not claim either binding has been
 renamed until the code and Durable Object migration actually land.
 
+The room/coding orchestrator now exposes its run/approval control slice through
+`agents/orchestrator-operations.ts`. Each operation declares its authority
+`level`, state-changing `effect`, allowed `callers`, and hard `ceiling`; the
+same definition drives the authenticated HTTP route and the MCP/tool exposure.
+The first migrated slice covers queue/list/read/cancel/archive/clear runs and
+list/resolve approvals. Approval resolution remains UI-only because deciding an
+approval is a human act; there is still no MCP approve tool. The rest of the
+orchestrator is not yet behind the layer and must migrate in behavior-sized
+slices rather than file moves.
+
 ## Architectural spine
 
 ```text

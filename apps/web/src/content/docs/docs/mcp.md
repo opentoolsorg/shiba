@@ -58,6 +58,8 @@ Before minting, confirm `npx wrangler whoami` shows the Cloudflare account that 
 | `run_status` | `runs:read` | Returns one run record by `runId`. |
 | `list_runs` | `runs:read` | Lists run records, newest first (`limit`, default 20). |
 | `list_approvals` | `runs:read` | Lists pending and recently decided run approvals. Email approvals are left out. |
+| `cancel_run` | `sandbox:exec` | Cancels one visible run by `runId`. The calling principal can cancel only a run it queued. |
+| `archive_run` | `sandbox:exec` | Archives one visible retained run by `runId` under the same per-principal ownership rule. |
 | `list_mailboxes`, `list_emails`, `get_email`, `get_thread`, `search_emails`, `mark_email_read`, `extract_otp`, `latest_verification` | `email:read` | Mailbox reads. |
 | `create_draft`, `update_draft`, `draft_reply`, `move_email` | `email:draft` | Draft and organize. |
 | `send_email`, `send_reply` | `email:send` | Queue an email send for human approval. |
@@ -129,7 +131,7 @@ Two read-only tools serve the sign-in flow: `extract_otp` pulls a one-time code 
 
 The gateway has no approve tool. This MCP tool accepts repository/task/branch/publish/test-command inputs, not a per-run harness or model; queued runs use the deployment's configured defaults (`AGENT_HARNESS`, `CODING_MODEL`, and the selected harness's model default) when approved. Harness implementation and verification status are documented in [Coding Harnesses](/docs/claude-code/). No cloud end-to-end run is recorded; the dated local OpenCode exercise did not reach successful model inference.
 
-Run visibility is per-principal: `run_status`, `list_runs`, and `list_approvals` only return records the calling token's principal queued (`queuedBy` is stamped at intake). Dashboard run reads resolve the verified user's own session; shared operator runs additionally require the configured approver authority. Slack and shared-room views enforce their own source and audience checks. A dashboard login does not grant access to every user's runs. Pair `sandbox:exec` with `runs:read` on tokens that queue and poll runs.
+Run visibility is per-principal: `run_status`, `list_runs`, `list_approvals`, `cancel_run`, and `archive_run` only see or affect records the calling token's principal queued (`queuedBy` is stamped at intake). Dashboard run reads resolve the verified user's own session; shared operator runs additionally require the configured approver authority. Slack and shared-room views enforce their own source and audience checks. A dashboard login does not grant access to every user's runs. Pair `sandbox:exec` with `runs:read` on tokens that queue and poll runs.
 
 
 ## OAuth access tiers

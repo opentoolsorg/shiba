@@ -198,13 +198,13 @@ describe("registerRunTools", () => {
     registerEmailTools(registry, env);
     registerMemoryTools(registry, env);
     const names = registry.tools().map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(["queue_run", "run_status", "list_runs", "list_approvals"]));
+    expect(names).toEqual(expect.arrayContaining(["queue_run", "run_status", "list_runs", "list_approvals", "cancel_run", "archive_run"]));
     expect(names.filter((n) => /approve|decide|resolve/i.test(n))).toEqual([]);
     expect(
       Object.fromEntries(
-        registry.tools().filter((t) => ["queue_run", "run_status", "list_runs", "list_approvals"].includes(t.name)).map((t) => [t.name, t.scope]),
+        registry.tools().filter((t) => ["queue_run", "run_status", "list_runs", "list_approvals", "cancel_run", "archive_run"].includes(t.name)).map((t) => [t.name, t.scope]),
       ),
-    ).toEqual({ queue_run: "sandbox:exec", run_status: "runs:read", list_runs: "runs:read", list_approvals: "runs:read" });
+    ).toEqual({ queue_run: "sandbox:exec", cancel_run: "sandbox:exec", archive_run: "sandbox:exec", run_status: "runs:read", list_runs: "runs:read", list_approvals: "runs:read" });
   });
 
   it("scopes runs and approvals to the calling principal", async () => {
@@ -261,5 +261,15 @@ describe("registerRunTools", () => {
       }),
     );
     expect(foreignCancel.status).toBe(404);
+
+    // The same operation contract is exposed to scoped MCP callers: the owner
+    // may cancel and later archive its own run, while the foreign principal
+    // remains hidden at the DO boundary above.
+    const cancelled = await registry.invoke("cancel_run", { runId }, agent);
+    expect(cancelled.isError).toBeUndefined();
+    expect(["cancelled", "error"]).toContain((data(cancelled).run as { status: string }).status);
+    const archived = await registry.invoke("archive_run", { runId }, agent);
+    expect(archived.isError).toBeUndefined();
+    expect((data(archived).run as { runId: string }).runId).toBe(runId);
   });
 });
