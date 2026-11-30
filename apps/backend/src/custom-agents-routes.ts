@@ -82,7 +82,7 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
       if (origin) {
         try {
           const parsed = assertPublicBrowserUrl(origin);
-          if (parsed.protocol !== "https:" || parsed.pathname !== "/" || parsed.search || parsed.hash) throw new Error();
+          if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || parsed.pathname !== "/" || parsed.search || parsed.hash) throw new Error();
           origin = parsed.origin;
         } catch { return Response.json({ ok: false, error: "invalid_origin" }, { status: 400 }); }
       }

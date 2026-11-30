@@ -31,6 +31,7 @@ export interface BrowserRefTarget {
   tag: string;
   role: string;
   label: string;
+  labelCiphertext?: string;
   sensitive: boolean;
   submitLike: boolean;
 }
@@ -221,24 +222,29 @@ function inspectRefTargetInPage(selector: string) {
   };
 }
 
-export async function verifyBrowserRefTarget(page: Pick<Page, "evaluate">, target: BrowserRefTarget, redact: (text: string) => string = (text) => text): Promise<boolean> {
+export async function verifyBrowserRefTarget(page: Pick<Page, "evaluate">, target: BrowserRefTarget, expectedLabel: string): Promise<boolean> {
   try {
     const actual = await page.evaluate(inspectRefTargetInPage, target.selector) as { visible: boolean; label: string; tag: string; role: string; sensitive: boolean; submitLike: boolean } | null;
     return Boolean(actual?.visible && actual.tag === target.tag && actual.role === target.role &&
-      actual.sensitive === target.sensitive && actual.submitLike === target.submitLike && redact(actual.label) === target.label);
+      actual.sensitive === target.sensitive && actual.submitLike === target.submitLike && actual.label === expectedLabel);
   } catch {
     return false;
   }
 }
 
-export async function captureBrowserRefs(page: Pick<Page, "evaluate" | "title">, revision: number, redact: (text: string) => string = (text) => text): Promise<{ refs: BrowserRefMap; snapshot: Omit<BrowserSnapshot, "url" | "revision" | "settled" | "cookieBannerRejected" | "botCheck"> & { text: string; title: string } }> {
+export async function captureBrowserRefs(page: Pick<Page, "evaluate" | "title">, revision: number, redact: (text: string) => string = (text) => text, sealLabel: (label: string) => Promise<string>): Promise<{ refs: BrowserRefMap; snapshot: Omit<BrowserSnapshot, "url" | "revision" | "settled" | "cookieBannerRejected" | "botCheck"> & { text: string; title: string } }> {
   const raw = await page.evaluate(snapshotInPage) as { title: string; text: string; elements: RawSnapshotElement[] };
   const targets: Record<string, BrowserRefTarget> = {};
-  const elements = raw.elements.slice(0, 60).map((element) => {
+  const elements = await Promise.all(raw.elements.slice(0, 60).map(async (element) => {
     const ref = `r${revision}.${element.ref}`;
-    targets[ref] = { selector: element.selector, tag: element.tag, role: element.role, label: redact(element.label), sensitive: Boolean((element as { sensitive?: boolean }).sensitive), submitLike: Boolean((element as { submitLike?: boolean }).submitLike) };
-    return { ref, role: element.role, label: redact(element.label), tag: element.tag, disabled: element.disabled };
-  });
+    const redacted = redact(element.label);
+    targets[ref] = {
+      selector: element.selector, tag: element.tag, role: element.role, label: redacted,
+      labelCiphertext: await sealLabel(element.label),
+      sensitive: Boolean((element as { sensitive?: boolean }).sensitive), submitLike: Boolean((element as { submitLike?: boolean }).submitLike),
+    };
+    return { ref, role: element.role, label: redacted, tag: element.tag, disabled: element.disabled };
+  }));
   return {
     refs: { revision, targets },
     snapshot: { title: redact(raw.title), text: redact(raw.text), elements },

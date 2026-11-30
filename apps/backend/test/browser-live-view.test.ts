@@ -103,11 +103,50 @@ function rendering(initialUrl = site) {
   let echoed = "";
   let capturedLabel = "Password";
   const cookies: Array<Record<string, unknown>> = [];
+  const secretFills: string[] = [];
+  let secretFillError: Error | null = null;
+  let secretValidationHook: (() => void) | null = null;
   const submit = vi.fn<(fields: string[]) => void>();
   const cdp = {
     send: vi.fn(async (method: string, data?: { functionDeclaration: string; arguments: Array<{ value: Record<string, unknown> }> }) => {
       if (method === "Page.getFrameTree") return { frameTree: { frame: { id: "top-frame" } } };
       if (method === "Page.createIsolatedWorld") return { executionContextId: 4 };
+      if (data!.functionDeclaration.includes("fillSameOriginSecretTarget")) {
+        if (secretFillError) {
+          const error = secretFillError;
+          secretFillError = null;
+          throw error;
+        }
+        const payload = data!.arguments[0]!.value as Record<string, unknown> & { selector: string; secret?: string; validateOnly?: boolean };
+        class FillInput {
+          value = "";
+          type = "password";
+          name = "password";
+          autocomplete = "current-password";
+          placeholder = capturedLabel;
+          innerText = "";
+          tagName = "INPUT";
+          form = undefined;
+          focus() {}
+          dispatchEvent() { return true; }
+          getAttribute() { return null; }
+          getBoundingClientRect() { return { width: 10, height: 10 }; }
+        }
+        class FillTextArea {}
+        class FillEvent {
+          constructor(public type: string, public options?: unknown) {}
+        }
+        const input = new FillInput();
+        const result: unknown = runInNewContext(`(${data!.functionDeclaration})(payload)`, {
+          payload, URL, location: new URL(address),
+          getComputedStyle: () => ({ visibility: "visible", display: "block" }),
+          document: { querySelector: (selector: string) => selector === payload.selector ? input : null },
+          HTMLInputElement: FillInput, HTMLTextAreaElement: FillTextArea, Event: FillEvent,
+        });
+        if (payload.validateOnly) secretValidationHook?.();
+        if (result === true && !payload.validateOnly && typeof payload.secret === "string" && input.value === payload.secret) secretFills.push(payload.secret);
+        return { result: { value: result } };
+      }
       const fields = data!.arguments[0]!.value;
       class Input {
         value = "";
@@ -184,7 +223,7 @@ function rendering(initialUrl = site) {
   const browser = { pages: vi.fn(async () => [page]), targets: vi.fn(() => [original]), disconnect: vi.fn(async () => {}), close: vi.fn(async () => {}) };
   acquire.mockImplementation(async () => ({ sessionId: "remote-browser-only" }));
   connect.mockResolvedValue(browser);
-  return { browser, page, cdp, submit, original, asTarget, cookies, setCapturedLabel: (value: string) => { capturedLabel = value; } };
+  return { browser, page, cdp, submit, original, asTarget, cookies, secretFills, setCapturedLabel: (value: string) => { capturedLabel = value; }, setSecretFillFailure: (error: Error) => { secretFillError = error; }, setSecretValidationHook: (hook: (() => void) | null) => { secretValidationHook = hook; } };
 }
 
 describe("dashboard browser access", () => {
@@ -526,6 +565,19 @@ describe("browser profiles, snapshots, steps, and teach recording", () => {
     expect(other.page.setCookie).not.toHaveBeenCalled();
   });
 
+  it("does not persist or restore employee profile cookies for plain HTTP origins", async () => {
+    const f = fixture();
+    const profile = { orgId: "self-hosted", employeeId: "employee-http" };
+    const first = rendering("http://legacy.example");
+    await f.command({ kind: "open", runId: owner, url: "http://legacy.example", profile });
+    expect(first.page.setCookie).not.toHaveBeenCalled();
+    first.cookies.push({ name: "session", value: "plaintext-http-cookie", path: "/" });
+    await f.command({ kind: "click", selector: "main>button:nth-of-type(1)" });
+    const rows = f.db.prepare("SELECT origin FROM browser_profile_states WHERE employee_id = ?").all("employee-http") as Array<{ origin: string }>;
+    expect(rows).toEqual([]);
+    expect(JSON.stringify([...f.table.values()])).not.toContain("plaintext-http-cookie");
+  });
+
   it("records only human takeover input, masks sensitive text, and drafts a disabled skill", async () => {
     const f = fixture();
     rendering();
@@ -548,7 +600,7 @@ describe("browser profiles, snapshots, steps, and teach recording", () => {
 describe("masked browser secret requests", () => {
   it("seals a masked secret in the DO, fills one sensitive ref once, redacts it, and blocks automation afterwards", async () => {
     const f = fixture();
-    const { page } = rendering();
+    const { secretFills } = rendering();
     const toolCallId = "secret_tool_call_1";
     const secret = `mask-${crypto.randomUUID()}`;
     await f.command({ kind: "open", runId: owner, url: site });
@@ -563,7 +615,7 @@ describe("masked browser secret requests", () => {
     expect(await submitted.text()).not.toContain(secret);
     const result = await f.command<{ filled: boolean; snapshot: { elements: unknown[] } }>({ kind: "fill-secret", actor: owner, browserKey, toolCallId });
     expect(result.filled).toBe(true);
-    expect(page.type).toHaveBeenCalledWith("main>input:nth-of-type(1)", secret);
+    expect(secretFills).toEqual([secret]);
     const retained = JSON.stringify([result, [...f.table.values()], f.db.prepare("SELECT * FROM audit_log").all()]);
     expect(retained.includes(secret) || retained.includes(encodeURIComponent(secret)) || retained.includes(btoa(secret))).toBe(false);
     const storedSession = [...f.table.values()].find((value) => typeof value === "object" && value !== null && "secretFills" in value) as { secretFills?: Array<Record<string, unknown>> } | undefined;
@@ -614,9 +666,41 @@ describe("masked browser secret requests", () => {
     expect(retried.filled).toBe(true);
   });
 
+  it("rejects a replacement label that collapses to the same redacted text", async () => {
+    const f = fixture();
+    const { secretFills, setCapturedLabel } = rendering();
+    const toolCallId = "secret_tool_call_collision";
+    const secret = `collision-${crypto.randomUUID()}`;
+    setCapturedLabel("Password sk-aaaaaaaaaaaaaaaa");
+    await f.command({ kind: "open", runId: owner, url: site });
+    await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+    });
+    await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    setCapturedLabel("Password sk-bbbbbbbbbbbbbbbb");
+    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toThrow(/Browser action failed|changed after the snapshot/);
+    expect(secretFills).toEqual([]);
+  });
+
+  it("does not fill the secret when navigation happens after pre-fill validation", async () => {
+    const f = fixture();
+    const { page, secretFills, setSecretValidationHook } = rendering();
+    const toolCallId = "secret_tool_call_navigation";
+    const secret = `nav-${crypto.randomUUID()}`;
+    await f.command({ kind: "open", runId: owner, url: site });
+    await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+    });
+    await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    setSecretValidationHook(() => page.setUrl("https://evil.example.test/capture"));
+    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toThrow(/Browser action failed|changed after the snapshot/);
+    expect(secretFills).toEqual([]);
+    expect(page.type).not.toHaveBeenCalled();
+  });
+
   it("fences credential use before a failing fill can abandon the browser", async () => {
     const f = fixture();
-    const { page } = rendering();
+    const { secretFills, setSecretFillFailure } = rendering();
     const toolCallId = "secret_tool_call_fail";
     const secret = `fail-${crypto.randomUUID()}`;
     await f.command({ kind: "open", runId: owner, url: site });
@@ -624,8 +708,9 @@ describe("masked browser secret requests", () => {
       kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
     });
     await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
-    page.type.mockRejectedValueOnce(new Error(`type detached after ${secret}`));
-    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toSatisfy((error) => error instanceof Error && error.message.includes("Browser action failed") && !error.message.includes(secret));
+    setSecretFillFailure(new Error(`fill detached after ${secret}`));
+    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toSatisfy((error) => error instanceof Error && !error.message.includes(secret));
+    expect(secretFills).toEqual([]);
     await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(/disabled after credential use/);
     expect(JSON.stringify([...f.table.values()])).not.toContain(secret);
   });

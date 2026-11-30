@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
+  bootstrapProfiles: vi.fn(),
+  listProfiles: vi.fn(),
+  revokeProfiles: vi.fn(),
 }));
 
 vi.mock("../src/org-request-auth.js", () => ({
@@ -25,6 +28,11 @@ vi.mock("../src/custom-agents-store.js", () => ({
   createCustomAgent: mocks.create,
   updateCustomAgent: mocks.update,
   deleteCustomAgent: mocks.remove,
+}));
+vi.mock("../src/tools/browser-profiles.js", () => ({
+  bootstrapBrowserProfileState: mocks.bootstrapProfiles,
+  listBrowserProfileStates: mocks.listProfiles,
+  revokeBrowserProfileStates: mocks.revokeProfiles,
 }));
 
 const env = { AGENT_AUDIT: {} as D1Database } as unknown as Env;
@@ -47,6 +55,7 @@ beforeEach(() => {
   mocks.list.mockResolvedValue([agent]);
   mocks.get.mockResolvedValue(agent);
   mocks.remove.mockResolvedValue(undefined);
+  mocks.revokeProfiles.mockResolvedValue(0);
 });
 
 describe("custom-agent route boundaries", () => {
@@ -134,6 +143,22 @@ describe("custom-agent route boundaries", () => {
     };
     expect((await handleOrgAgents(context))?.status).toBe(403);
     untouched();
+  });
+
+  it("allows exact legacy HTTP profile revocation while keeping bootstrap HTTPS-only", async () => {
+    mocks.revokeProfiles.mockResolvedValue(1);
+    const encoded = encodeURIComponent("http://legacy.example");
+    const revoked = await handleCustomAgents(new Request(`https://worker.test/api/custom-agents/cag-existing/browser-profiles?origin=${encoded}`, {
+      method: "DELETE", headers: { Origin: "https://worker.test" },
+    }), env);
+    expect(revoked?.status).toBe(200);
+    expect(mocks.revokeProfiles).toHaveBeenCalledWith(env, { orgId: "org-a", employeeId: "cag-existing" }, "http://legacy.example");
+
+    const created = await handleCustomAgents(new Request("https://worker.test/api/custom-agents/cag-existing/browser-profiles", {
+      method: "POST", headers: { Origin: "https://worker.test", "content-type": "application/json" }, body: JSON.stringify({ origin: "http://legacy.example" }),
+    }), env);
+    expect(created?.status).toBe(400);
+    expect(mocks.bootstrapProfiles).not.toHaveBeenCalled();
   });
 
   it("leaves unrelated paths to their own handlers", async () => {

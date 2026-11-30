@@ -55,11 +55,14 @@ ephemeral refs (`r<revision>.e<n>`). `browser_snapshot` refreshes those refs;
 `browser_click` and `browser_type` accept either a selector (with the existing
 approval gate) or one fresh ref. Ref use is approval-gated in chat; the DO also
 rejects sensitive credential fields and unapproved submit-like targets using
-server-owned snapshot metadata. Ref targets persist only the redacted label
-copy shown in the snapshot, never a raw echoed credential. Refs are
+server-owned snapshot metadata. Ref targets expose only the redacted label
+copy shown in the snapshot. For freshness they also retain a vault-encrypted
+copy of the exact label, bound to the browser session, so two distinct echoed
+labels that redact to the same text cannot pass as the same control; raw labels
+are never stored in browser-session state or tool output. Refs are
 generation-scoped: after an action returns a new snapshot, old refs fail
 closed. Before using a ref the DO re-inspects the structural selector in the page and requires the visible role,
-tag, label, sensitivity, and submit-like classification to match the captured
+tag, exact unsealed label, sensitivity, and submit-like classification to match the captured
 snapshot metadata; changed or ambiguous elements fail closed. Cookie-consent rejection is a
 fixed server-owned helper that only clicks explicit reject/decline/necessary
 labels; ambiguous or accept-only banners are left alone. Bot-check markers are
@@ -76,7 +79,10 @@ before navigation for exactly the same organization/employee/origin, and are
 not shared with other employees or unprofiled browser sessions. Operator
 bootstrap is idempotent and additive: the first use creates an exact-origin
 binding with empty encrypted state, while repeat bootstrap preserves cookies
-already captured for that origin. Reviving a tombstoned origin is a single
+already captured for that origin. Profiles are HTTPS-only: plain HTTP cookies
+are not restored or newly persisted. Legacy HTTP rows may still exist from the
+earlier implementation, so single-origin revocation accepts exact public HTTP
+or HTTPS origins while bootstrap remains HTTPS-only. Reviving a tombstoned origin is a single
 conditional upsert so revocation cannot be half-cleared. Revocation replaces state with a tombstone
 for one origin or every stored origin, preventing a still-open session from writing the revoked profile back.
 It does not expose cookies. Active browser sessions are short-lived and may
@@ -103,10 +109,14 @@ the request when present. After human
 approval the browser session takes the ciphertext exactly once, fills the
 staged sensitive ref only while the page remains on the same exact origin,
 deletes the request, and reports only metadata plus a redacted snapshot. The
-session validates origin, target sensitivity, and ref freshness before
-consuming the one-shot request, then records sealed credential use before
-typing. Typing or navigation failure cannot leave an unfenced browser or
-reusable request. Subsequent snapshots and reads decrypt only server-owned
+session validates origin, target sensitivity, and exact ref freshness before
+consuming the one-shot request, then records sealed credential use before the
+fill. The fill itself is navigation-race safe: a secretless validation runs in
+one isolated browser execution context, and the secret is sent only to that
+same context after validation. Cross-document navigation destroys the context
+before the second call, while the fill call revalidates origin and target
+atomically before writing the value. Fill or navigation failure cannot leave
+an unfenced browser or reusable request. Subsequent snapshots and reads decrypt only server-owned
 ciphertext retained for the life of the browser session for redaction
 matching; raw, URL-encoded, and base64/base64url forms are stripped. After
 credential use the displayed URL is reduced to origin so reflected paths

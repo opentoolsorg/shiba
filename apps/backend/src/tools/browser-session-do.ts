@@ -4,7 +4,7 @@ import type { Env } from "../env.js";
 import { audit } from "../audit.js";
 import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
 import { browserLoginIntent, browserLoginWorkspace, decryptBrowserLogin, type BrowserLoginScope } from "./browser-logins.js";
-import { browserLoginCode, redactBrowserLoginOutput, submitBrowserLogin } from "./browser-sign-in.js";
+import { browserLoginCode, fillBrowserSecretTarget, redactBrowserLoginOutput, submitBrowserLogin } from "./browser-sign-in.js";
 import { assertPublicBrowserUrl } from "./browser-url.js";
 import type { BrowserCommand, BrowserControlInput, BrowserSecretKind } from "./browser-sessions.js";
 import { browserCommand, secretRequestKey } from "./browser-sessions.js";
@@ -17,6 +17,7 @@ const IDLE_MS = 3 * 60_000;
 const APPROVAL_MS = 2 * 60_000;
 const SECRET_REQUEST_MS = 2 * 60_000;
 const SECRET_PURPOSE = "browser-secret";
+const REF_LABEL_PURPOSE = "browser-ref-label";
 const PAUSED = "Browser paused: a person is controlling the browser.";
 
 type SignInApproval = {
@@ -120,6 +121,10 @@ function secretAad(actor: string, toolCallId: string, origin: string) {
   return { aad: new TextEncoder().encode(JSON.stringify([SECRET_PURPOSE, actor, toolCallId, origin])) };
 }
 
+function refLabelAad(session: Session) {
+  return { aad: new TextEncoder().encode(JSON.stringify([REF_LABEL_PURPOSE, session.remoteId, session.targetId ?? ""])) };
+}
+
 function validSecretRequestId(value: string): boolean {
   return /^[A-Za-z0-9_-]{6,128}$/.test(value);
 }
@@ -211,7 +216,8 @@ export class BrowserSession extends DurableObject<Env> {
     const secrets = await this.redactionSecrets(session);
     const redact = (text: string) => redactBrowserLoginOutput(text, secrets);
     const revision = (session.snapshotRevision ?? 0) + 1;
-    const captured = await captureBrowserRefs(page, revision, redact);
+    const captured = await captureBrowserRefs(page, revision, redact, async (label) =>
+      label ? encryptVaultSecret(label, this.env, REF_LABEL_PURPOSE, refLabelAad(session)) : "");
     session.snapshotRevision = revision;
     session.refs = captured.refs;
     const url = displayUrl(page, session, secrets);
@@ -231,6 +237,7 @@ export class BrowserSession extends DurableObject<Env> {
     if (!session.profile || !this.env.AGENT_AUDIT) return;
     let origin: string;
     try { origin = pageUrl(page).origin; } catch { return; }
+    if (!origin.startsWith("https:")) return;
     if (typeof page.cookies !== "function") return;
     const cookies = await page.cookies(origin).catch(() => null);
     if (!cookies) return;
@@ -244,7 +251,7 @@ export class BrowserSession extends DurableObject<Env> {
   }
 
   private async restoreProfileState(session: Session, page: Page, origin: string) {
-    if (!session.profile || !this.env.AGENT_AUDIT) return;
+    if (!session.profile || !this.env.AGENT_AUDIT || !origin.startsWith("https:")) return;
     const state = await loadBrowserProfileState({ ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT }, session.profile, origin);
     if (!state?.cookies.length || typeof page.setCookie !== "function") return;
     await page.setCookie(...state.cookies);
@@ -268,11 +275,22 @@ export class BrowserSession extends DurableObject<Env> {
     if (target.submitLike && !approved) throw new BrowserCommandError("Submit-like browser actions require human approval.");
   }
 
-  private async assertFreshRef(session: Session, page: Page, target: BrowserRefTarget) {
-    const secrets = await this.redactionSecrets(session);
-    if (!await verifyBrowserRefTarget(page, target, (text) => redactBrowserLoginOutput(text, secrets))) {
+  private async unsealRefLabel(session: Session, target: BrowserRefTarget): Promise<string | null> {
+    if (target.labelCiphertext === undefined) return null;
+    if (!target.labelCiphertext) return "";
+    try {
+      return await decryptVaultSecret(target.labelCiphertext, this.env, REF_LABEL_PURPOSE, refLabelAad(session));
+    } catch {
+      return null;
+    }
+  }
+
+  private async assertFreshRef(session: Session, page: Page, target: BrowserRefTarget): Promise<string> {
+    const expectedLabel = await this.unsealRefLabel(session, target);
+    if (expectedLabel === null || !await verifyBrowserRefTarget(page, target, expectedLabel)) {
       throw new BrowserCommandError("That browser element changed after the snapshot. Capture a fresh browser_snapshot.");
     }
+    return expectedLabel;
   }
 
   private async actOnSteps(session: Session, page: Page, steps: BrowserStep[], approved?: boolean) {
@@ -454,7 +472,7 @@ export class BrowserSession extends DurableObject<Env> {
           if (pageUrl(page).origin !== described.fill.origin) throw new BrowserCommandError("The current page does not match the secret's exact HTTPS origin.");
           const target = this.resolveRef(session, described.fill.ref, undefined);
           if (!target.sensitive) throw new BrowserCommandError("The requested target is not a sensitive field.");
-          await this.assertFreshRef(session, page, target);
+          const expectedLabel = await this.assertFreshRef(session, page, target);
           const taken = await browserCommand<{ secret: string; fill: SecretFillRef & { ref: string; label: string } }>(this.env, secretRequestKey(command.toolCallId), {
             kind: "secret-take", browserKey: command.browserKey, toolCallId: command.toolCallId,
           });
@@ -462,10 +480,16 @@ export class BrowserSession extends DurableObject<Env> {
             actor: taken.fill.actor, toolCallId: taken.fill.toolCallId, origin: taken.fill.origin, ciphertext: taken.fill.ciphertext,
           }];
           await this.save(session);
-          await page.type(target.selector, taken.secret);
-          if (pageUrl(page).origin !== taken.fill.origin) {
-            throw new BrowserCommandError("The browser left the approved origin during secret fill.");
-          }
+          const filled = await fillBrowserSecretTarget(page, {
+            origin: taken.fill.origin,
+            selector: target.selector,
+            label: expectedLabel,
+            tag: target.tag,
+            role: target.role,
+            sensitive: target.sensitive,
+            submitLike: target.submitLike,
+          }, taken.secret);
+          if (!filled) throw new BrowserCommandError("That browser element changed after the snapshot. Capture a fresh browser_snapshot.");
           session.snapshotRevision = 0;
           session.refs = undefined;
           const settled = await settleBrowserPage(page, 1000);
