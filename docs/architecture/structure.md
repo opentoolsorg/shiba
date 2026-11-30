@@ -81,7 +81,7 @@ authority.
 |---|---|---|
 | **Presentation** | `apps/frontend`, `apps/web`, `apps/docs` | Dashboard, public docs, marketing surfaces. Frontend is built by turbo into `apps/backend/public`; Cloudflare Workers Assets serves it. |
 | **Ingress/API** | `apps/backend/src/index.ts`, `routes/`, channel ingress | Authentication, workspace selection, REST/RPC, Slack/Teams/Discord/Telegram/email/webhook/MCP ingress. |
-| **Employee runtime** | `apps/backend/src/employee-runtime-do.ts`, `employee-runtime-store.ts`, `employee-runtime-routes.ts` | Provider-independent actor-private conversation state, memory, routines, execution checkpoints, stream cursors, cancellation, recovery, and lightweight tool turns. |
+| **Employee runtime** | `apps/backend/src/employee-runtime-do.ts`, `employee-runtime-store.ts`, `employee-runtime-routes.ts` | Provider-independent actor-private conversation state, memory, routines, execution checkpoints, stream cursors, cancellation, recovery, turn guards, memory review/undo, inspectable memory projections, and lightweight tool turns. |
 | **Room/coding orchestration** | `apps/backend/src/agents/orchestrator.ts` | Shared-room conversation, goal/plan/task interpretation, approval queue, delegation, and run lineage. Current implementation `CodingOrchestrator`. |
 | **Run execution control** | `apps/backend/src/agents/opencode-agent.ts`, sandbox/run modules | Structured execution envelope, progress/events, result envelopes. Conceptual Run Execution Agent; current implementation `OpenCodeAgent`. |
 | **Authority and policy** | approvals, workspace/employee access, tool policy, funding/receipt modules | Decide whether a run/action is executable, what exact resources it may use, and whether a result may be published. |

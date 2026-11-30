@@ -26,7 +26,7 @@ Current Durable Object bindings in `apps/backend/wrangler.jsonc`:
 | `Spaces` | Shared workspace/space presence and coordination. |
 | `ConversationRoom` | Room-scoped chat/session state. |
 | `WorkspaceEvents` | Workspace event distribution and realtime coordination. |
-| **Employee Runtime** (`EmployeeRuntime` in current code and binding) | Per-employee live actor-private conversation coordination, execution checkpoints, durable stream cursors, cancellation, recovery, routines, and private working memory. |
+| **Employee Runtime** (`EmployeeRuntime` in current code and binding) | Per-employee live actor-private conversation coordination, execution checkpoints, durable stream cursors, cancellation, recovery, routines, private working memory, memory-review state, the memory undo journal, and deterministic inspectable memory-file projections. The Markdown/JSONL projections are read-only views; DO SQLite remains the mutable owner. |
 | `DiscordGateway` | Discord gateway connection state. |
 | `BrowserSession` | Browser control/session state. |
 | `ComputerSession` where configured | Dedicated computer allocation, evidence, control, and release. |

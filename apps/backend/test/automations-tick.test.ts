@@ -4,6 +4,7 @@ vi.mock("agents/routing", () => ({ getAgentByName: vi.fn() }));
 vi.mock("../src/slack-routes.js", () => ({ ORCHESTRATOR_NAME: "default" }));
 
 import { Automations, type AutomationsState, type OrchestratorStub } from "../src/automations-do.js";
+import { APPROVAL_TTL_MS } from "../src/pending-approvals.js";
 import { createAutomation, reviewedSkillPinSha256, type Automation } from "../src/automations.js";
 import type { Env } from "../src/env.js";
 
@@ -533,7 +534,8 @@ it("allows the next occurrence after a known pending approval expires", async ()
   });
   // Absence alone must not release an approval before its TTL.
   expect(await automation.tick(orchestrator, NOW + 5 * 60_000)).toEqual({ fired: 0 });
-  expect(await automation.tick(orchestrator, NOW + 35 * 60_000)).toEqual({ fired: 1 });
+  expect(await automation.tick(orchestrator, NOW + 35 * 60_000)).toEqual({ fired: 0 });
+  expect(await automation.tick(orchestrator, NOW + APPROVAL_TTL_MS + 5 * 60_000)).toEqual({ fired: 1 });
   const saved = (await storage.get<AutomationsState>("state"))?.items[0];
   expect(saved?.occurrences?.map((occurrence) => occurrence.outcome)).toEqual(["expired", "approval-pending"]);
 });
