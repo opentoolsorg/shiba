@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { fakeSqlStorage } from "./fixtures/do-sql-storage.js";
 import type { Env } from "../src/env.js";
-import { EmailDirectory, claimEmployeeEmail, emailDirectoryStub, lookupEmployeeEmail, releaseEmployeeEmail } from "../src/email-directory-do.js";
+import { EmailDirectory, claimEmployeeEmail, emailDirectoryStub, lookupEmployeeEmail, normalizeEmployeeEmailAddress, releaseEmployeeEmail } from "../src/email-directory-do.js";
 
 function harness() {
   const db = new DatabaseSync(":memory:");
@@ -38,6 +38,10 @@ describe("EmailDirectory DO", () => {
     await expect(claimEmployeeEmail(env, { address: "scout@agents.example.com", orgId: "org-a", agentId: "cag-2" })).rejects.toThrow("email_address_taken");
     await releaseEmployeeEmail(env, { address: "scout@agents.example.com", orgId: "org-b", agentId: "cag-2" });
     expect(await lookupEmployeeEmail(env, "scout@agents.example.com")).toMatchObject({ agentId: "cag-1" });
+  });
+
+  it("accepts a single-letter employee local part", () => {
+    expect(normalizeEmployeeEmailAddress("a@agents.example.com")).toBe("a@agents.example.com");
   });
 
   it("uses one reserved singleton stub name", () => {
