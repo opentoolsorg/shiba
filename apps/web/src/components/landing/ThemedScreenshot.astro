@@ -7,7 +7,9 @@ const surfaces = [
   {
     id: 'slack',
     label: 'Slack',
+    icon: '/assets/channels/slack.svg',
     initial: 'S',
+    main: '#ffffff', mainText: '#1d1c1d', mainMuted: '#616061', mainLine: '#e8e8e8', mainCard: '#f8f8f8', composer: '#ffffff',
     accent: '#4A154B',
     sidebar: '#3F0E40',
     sidebarText: '#F4EAF4',
@@ -33,7 +35,9 @@ const surfaces = [
   {
     id: 'discord',
     label: 'Discord',
+    icon: '/assets/channels/discord.svg',
     initial: 'D',
+    main: '#313338', mainText: '#dbdee1', mainMuted: '#949ba4', mainLine: '#26272d', mainCard: '#2b2d31', composer: '#383a40',
     accent: '#5865F2',
     sidebar: '#1E1F22',
     sidebarText: '#F2F3F5',
@@ -59,7 +63,9 @@ const surfaces = [
   {
     id: 'teams',
     label: 'Teams',
+    icon: '/assets/channels/teams.svg',
     initial: 'T',
+    main: '#ffffff', mainText: '#242424', mainMuted: '#616161', mainLine: '#e0e0e0', mainCard: '#f5f5f5', composer: '#ffffff',
     accent: '#6264A7',
     sidebar: '#252338',
     sidebarText: '#EFEDFA',
@@ -93,7 +99,7 @@ const surfaces = [
       </button>
       {surfaces.map((surface) => (
         <button class="preview-tab" type="button" role="tab" id={`surface-tab-${surface.id}`} aria-controls={`surface-panel-${surface.id}`} aria-selected="false" data-surface-tab={surface.id}>
-          <span class="preview-tab-mark" style={`background:${surface.accent}`}>{surface.initial}</span><span>{surface.label}</span>
+          <span class="preview-tab-mark preview-brand-mark"><img src={surface.icon} alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>{surface.label}</span>
         </button>
       ))}
     </div>
@@ -172,28 +178,30 @@ const surfaces = [
     </div>
     </div>
     {surfaces.map((surface) => (
-      <div class="chat-surface" data-surface-panel={surface.id} id={`surface-panel-${surface.id}`} role="tabpanel" aria-labelledby={`surface-tab-${surface.id}`} tabindex="0" hidden style={`--chat-accent:${surface.accent}; --chat-side:${surface.sidebar}; --chat-side-text:${surface.sidebarText}; --chat-side-muted:${surface.sidebarMuted};`}>
+      <div class={`chat-surface surface-${surface.id}`} data-surface-panel={surface.id} id={`surface-panel-${surface.id}`} role="tabpanel" aria-labelledby={`surface-tab-${surface.id}`} tabindex="0" hidden style={`--chat-accent:${surface.accent}; --chat-side:${surface.sidebar}; --chat-side-text:${surface.sidebarText}; --chat-side-muted:${surface.sidebarMuted}; --surface-main:${surface.main}; --surface-text:${surface.mainText}; --surface-muted:${surface.mainMuted}; --surface-line:${surface.mainLine}; --surface-card:${surface.mainCard}; --surface-composer:${surface.composer};`}>
         <aside class="chat-rail" aria-hidden="true">
-          <span class="chat-rail-mark">{surface.initial}</span>
+          <span class="chat-rail-mark"><img src={surface.icon} alt="" width="20" height="20" loading="lazy" decoding="async" /></span>
+          <span class="chat-rail-workspace">{surface.id === 'slack' ? 'O' : surface.id === 'discord' ? 'F' : 'M'}</span>
           <span class="chat-rail-dot is-online"></span>
           <span class="chat-rail-dot"></span>
           <span class="chat-rail-dot"></span>
         </aside>
         <aside class="chat-sidebar" aria-hidden="true">
-          <div class="chat-workspace"><span>{surface.initial}</span><strong>{surface.workspace}</strong></div>
+          <div class="chat-workspace"><span class="chat-workspace-avatar">{surface.id === 'slack' ? 'O' : surface.id === 'discord' ? 'F' : 'M'}</span><div><strong>{surface.workspace}</strong><small>{surface.presence}</small></div><em>⌄</em></div>
           <div class="chat-channel-list">
             {surface.channels.map((channel, index) => (
               <span class:list={["chat-channel", index === 0 && "is-active"]}>{surface.id === 'teams' ? channel : `# ${channel}`}</span>
             ))}
           </div>
-          <div class="chat-connection"><span></span>{surface.presence}</div>
+          <div class="chat-connection"><span></span><div><strong>{surface.user}</strong><small>Online</small></div></div>
         </aside>
         <div class="chat-main">
           <header class="chat-header">
-            <div><strong>{surface.title}</strong><small>Illustrative workflow · approval stays in Shiba</small></div>
-            <span class="chat-open-app">Open Shiba</span>
+            <div class="chat-title"><span class="chat-title-icon">{surface.id === 'teams' ? '#' : '#'}</span><div><strong>{surface.title}</strong><small>Illustrative workflow · approval stays in Shiba</small></div></div>
+            <div class="chat-header-actions"><span class="chat-search">Search</span><span class="chat-open-app">Open Shiba</span></div>
           </header>
           <div class="chat-scroll">
+            <div class="chat-date"><span>Today</span></div>
             <section class="chat-step chat-user" style="--step-delay:.12s">
               <span class="chat-avatar">{surface.user.slice(0, 1)}</span>
               <div><header><strong>{surface.user}</strong><time>{surface.time}</time></header><p>{surface.prompt}</p></div>
@@ -201,7 +209,7 @@ const surfaces = [
             <section class="chat-step chat-shiba" style="--step-delay:.78s">
               <span class="chat-avatar chat-avatar-shiba"><RobotAvatar character="shiba" size="mark" /></span>
               <div>
-                <header><strong>Shiba</strong><span>{surface.employee}</span></header>
+                <header><strong>Shiba</strong><b class="chat-app-badge">APP</b><span>{surface.employee}</span></header>
                 <div class="chat-command">{surface.command}</div>
                 <article class="chat-task-card">
                   <small>PROPOSED TASK</small>
@@ -214,7 +222,7 @@ const surfaces = [
             <section class="chat-step chat-approval" style="--step-delay:1.46s">
               <span class="chat-step-icon">⏸</span>
               <div><strong>{surface.approval}</strong><p>{surface.guardrail}</p></div>
-              <span class="chat-review-pill">Review in Shiba</span>
+              <span class="chat-action-group"><span class="chat-review-pill">Review in Shiba</span><span class="chat-secondary-pill">Reject</span></span>
             </section>
             <section class="chat-step chat-execution" style="--step-delay:2.1s">
               <span class="chat-step-icon">▶</span>
@@ -225,7 +233,7 @@ const surfaces = [
               <div><strong>{surface.result}</strong><p>Human review remains the final step.</p></div>
             </section>
           </div>
-          <footer class="chat-input"><span>{surface.input}</span><b>＋</b></footer>
+          <footer class="chat-input"><div class="chat-formatbar"><span>B</span><span>I</span><span>•</span><span>⌘</span></div><span>{surface.input}</span><b>⌁</b></footer>
         </div>
       </div>
     ))}
@@ -285,6 +293,8 @@ const surfaces = [
   .preview-tab:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
   .preview-tab.is-active { border-color: color-mix(in srgb, var(--lp-ink) 12%, transparent); background: var(--lp-paper); color: var(--lp-ink); font-weight: 650; }
   .preview-tab-mark { display: grid; place-items: center; width: 20px; height: 20px; overflow: hidden; border-radius: 6px; color: white; font: 700 9px/1 Geist Mono, monospace; }
+  .preview-brand-mark { background: #fff; border: 1px solid var(--lp-line); }
+  .preview-brand-mark img { width: 17px; height: 17px; object-fit: contain; }
   .preview-tab-shiba { background: color-mix(in srgb, var(--lp-accent) 8%, var(--lp-card)); }
   .preview-tab-shiba svg { width: 17px; height: 17px; }
   .preview-surface[hidden], .chat-surface[hidden] { display: none !important; }
@@ -296,55 +306,100 @@ const surfaces = [
   .is-playing .mock-metrics article:nth-child(3) { animation-delay: .48s; }
   .is-playing .mock-request { animation: preview-rise .6s cubic-bezier(.16,1,.3,1) .68s both; }
   .is-playing .mock-activity { animation: preview-rise .6s cubic-bezier(.16,1,.3,1) .86s both; }
-  .chat-surface { display: grid; grid-template-columns: 56px 190px minmax(0,1fr); height: 612px; overflow: hidden; background: var(--lp-paper); color: var(--lp-ink); font-family: Geist, system-ui, sans-serif; }
-  .chat-rail { display: flex; align-items: center; flex-direction: column; gap: 10px; padding: 13px 0; background: color-mix(in srgb, var(--chat-side) 88%, black); }
-  .chat-rail-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--chat-accent); color: white; font: 800 12px/1 Geist Mono, monospace; }
-  .chat-rail-dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--chat-side-text) 32%, transparent); }
-  .chat-rail-dot.is-online { background: #2fbf71; box-shadow: 0 0 0 4px color-mix(in srgb, #2fbf71 14%, transparent); }
-  .chat-sidebar { display: flex; flex-direction: column; min-width: 0; padding: 14px 10px; background: var(--chat-side); color: var(--chat-side-text); }
-  .chat-workspace { display: flex; align-items: center; gap: 8px; padding: 0 4px 14px; border-bottom: 1px solid color-mix(in srgb, var(--chat-side-text) 14%, transparent); }
-  .chat-workspace > span { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; background: var(--chat-accent); color: white; font: 800 10px/1 Geist Mono, monospace; }
-  .chat-workspace strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-  .chat-channel-list { display: grid; gap: 4px; padding-top: 13px; }
-  .chat-channel { overflow: hidden; padding: 7px 8px; border-radius: 7px; color: var(--chat-side-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-  .chat-channel.is-active { background: color-mix(in srgb, var(--chat-accent) 72%, transparent); color: white; font-weight: 650; }
-  .chat-connection { display: flex; align-items: center; gap: 7px; margin-top: auto; padding: 10px 4px 0; border-top: 1px solid color-mix(in srgb, var(--chat-side-text) 14%, transparent); color: var(--chat-side-muted); font-size: 9px; }
-  .chat-connection span { width: 7px; height: 7px; border-radius: 50%; background: #2fbf71; }
-  .chat-main { display: grid; grid-template-rows: auto minmax(0,1fr) auto; min-width: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--lp-card) 70%, var(--lp-paper)), var(--lp-paper)); }
-  .chat-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 0 16px; border-bottom: 1px solid var(--lp-line); }
-  .chat-header > div { display: grid; gap: 3px; }
-  .chat-header strong { font-size: 12px; }
-  .chat-header small { color: var(--lp-ink2); font-size: 9px; }
-  .chat-open-app { padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--chat-accent) 34%, var(--lp-line)); border-radius: 999px; color: var(--chat-accent); font-size: 9px; font-weight: 650; }
-  .chat-scroll { min-height: 0; padding: 20px 18px 12px; overflow: hidden; }
-  .chat-step { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 15px; opacity: 0; }
+  .chat-surface { display: grid; grid-template-columns: 58px 216px minmax(0,1fr); height: 640px; overflow: hidden; background: var(--surface-main); color: var(--surface-text); font-family: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  .chat-rail { display: flex; align-items: center; flex-direction: column; gap: 9px; padding: 10px 0; background: color-mix(in srgb, var(--chat-side) 90%, black); }
+  .chat-rail-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,.08); }
+  .chat-rail-mark img { width: 23px; height: 23px; object-fit: contain; }
+  .chat-rail-dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 11px; background: color-mix(in srgb, var(--chat-side-text) 8%, transparent); }
+  .chat-rail-dot::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--chat-side-text) 42%, transparent); }
+  .chat-rail-dot.is-online { outline: 2px solid color-mix(in srgb, #2fbf71 54%, transparent); }
+  .chat-rail-dot.is-online::before { background: #2fbf71; }
+  .chat-sidebar { display: flex; flex-direction: column; min-width: 0; background: var(--chat-side); color: var(--chat-side-text); border-right: 1px solid color-mix(in srgb, black 18%, transparent); }
+  .chat-workspace { display: flex; align-items: center; gap: 9px; min-height: 54px; padding: 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--chat-side-text) 14%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, black 10%, transparent); }
+  .chat-workspace > span { display: grid; place-items: center; width: 29px; height: 29px; flex: 0 0 auto; border-radius: 8px; background: color-mix(in srgb, white 10%, transparent); }
+  .chat-workspace img { width: 20px; height: 20px; object-fit: contain; }
+  .chat-workspace > div { display: grid; gap: 2px; min-width: 0; }
+  .chat-workspace strong { overflow: hidden; font-size: 11px; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-workspace small { overflow: hidden; color: var(--chat-side-muted); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-workspace em { margin-left: auto; color: var(--chat-side-muted); font-style: normal; font-size: 13px; }
+  .chat-channel-list { display: grid; gap: 2px; padding: 12px 8px; }
+  .chat-channel-list::before { content: 'Channels'; margin: 0 7px 7px; color: var(--chat-side-muted); font-size: 8px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+  .chat-channel { overflow: hidden; min-height: 28px; padding: 6px 8px; border-radius: 5px; color: var(--chat-side-muted); font-size: 10px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-channel.is-active { background: color-mix(in srgb, var(--chat-accent) 58%, transparent); color: #fff; font-weight: 650; }
+  .chat-connection { display: flex; align-items: center; gap: 8px; margin-top: auto; min-height: 48px; padding: 8px 10px; border-top: 1px solid color-mix(in srgb, var(--chat-side-text) 12%, transparent); color: var(--chat-side-muted); }
+  .chat-connection > span { position: relative; width: 24px; height: 24px; flex: 0 0 auto; border-radius: 50%; background: color-mix(in srgb, var(--chat-accent) 42%, #777); }
+  .chat-connection > span::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 8px; height: 8px; border: 2px solid var(--chat-side); border-radius: 50%; background: #2fbf71; }
+  .chat-connection div { display: grid; gap: 1px; }
+  .chat-connection strong { color: var(--chat-side-text); font-size: 9px; }
+  .chat-connection small { color: var(--chat-side-muted); font-size: 8px; }
+  .chat-main { display: grid; grid-template-rows: auto minmax(0,1fr) auto; min-width: 0; background: var(--surface-main); color: var(--surface-text); }
+  .chat-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 0 14px; border-bottom: 1px solid var(--surface-line); background: color-mix(in srgb, var(--surface-main) 94%, var(--surface-card)); }
+  .chat-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .chat-title-icon { color: var(--surface-muted); font-size: 15px; font-weight: 500; }
+  .chat-title > div { display: grid; gap: 2px; min-width: 0; }
+  .chat-header strong { overflow: hidden; color: var(--surface-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-header small { overflow: hidden; color: var(--surface-muted); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-header-actions { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
+  .chat-search { display: inline-flex; align-items: center; width: 96px; height: 27px; padding: 0 9px; border: 1px solid var(--surface-line); border-radius: 6px; background: var(--surface-card); color: var(--surface-muted); font-size: 8px; }
+  .chat-open-app { display: inline-flex; align-items: center; min-height: 29px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--chat-accent) 42%, var(--surface-line)); border-radius: 6px; color: var(--chat-accent); font-size: 8px; font-weight: 700; }
+  .chat-scroll { min-height: 0; padding: 0 0 12px; overflow: hidden; }
+  .chat-date { display: flex; align-items: center; gap: 12px; margin: 8px 18px 7px; color: var(--surface-muted); font-size: 8px; font-weight: 650; }
+  .chat-date::before, .chat-date::after { content: ''; height: 1px; flex: 1; background: var(--surface-line); }
+  .chat-step { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 7px 18px; opacity: 0; }
+  .chat-step:hover { background: color-mix(in srgb, var(--surface-card) 64%, transparent); }
   .is-playing .chat-step { animation: preview-rise .48s cubic-bezier(.16,1,.3,1) var(--step-delay) both; }
-  .chat-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; overflow: hidden; border-radius: 9px; background: color-mix(in srgb, var(--chat-accent) 12%, var(--lp-card)); color: var(--chat-accent); font: 750 10px/1 Geist Mono, monospace; }
-  .chat-avatar-shiba { background: color-mix(in srgb, var(--lp-accent) 7%, var(--lp-card)); }
-  .chat-avatar-shiba svg { width: 25px; height: 25px; }
-  .chat-step > div { min-width: 0; }
-  .chat-step header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
-  .chat-step header strong { color: var(--lp-ink); font-size: 10px; }
-  .chat-step header time, .chat-step header span { color: var(--lp-ink2); font-size: 8px; }
-  .chat-step p { margin: 0; color: var(--lp-ink); font-size: 10px; line-height: 1.48; }
-  .chat-command { display: inline-flex; margin: 2px 0 8px; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--chat-accent) 28%, var(--lp-line)); border-radius: 7px; background: color-mix(in srgb, var(--chat-accent) 6%, var(--lp-card)); color: color-mix(in srgb, var(--chat-accent) 42%, var(--lp-ink)); font: 600 8px/1.35 Geist Mono, monospace; }
-  .chat-task-card { max-width: 470px; padding: 12px; border: 1px solid var(--lp-line); border-left: 3px solid var(--chat-accent); border-radius: 10px; background: var(--lp-card); box-shadow: 0 12px 28px -24px color-mix(in srgb, var(--lp-ink) 42%, transparent); }
-  .chat-task-card small { color: var(--lp-ink2); font: 700 8px/1.4 Geist Mono, monospace; letter-spacing: .08em; }
-  .chat-task-card h3 { margin: 4px 0 5px; color: var(--lp-ink); font-size: 13px; letter-spacing: -.025em; }
-  .chat-task-card p { color: var(--lp-ink2); font-size: 9px; }
-  .chat-scope { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
-  .chat-scope span { padding: 4px 6px; border: 1px solid var(--lp-line); border-radius: 999px; color: var(--lp-ink2); font: 600 8px/1 Geist Mono, monospace; }
-  .chat-approval, .chat-execution, .chat-result { align-items: center; max-width: 520px; padding: 10px 11px; border: 1px solid var(--lp-line); border-radius: 10px; background: color-mix(in srgb, var(--lp-card) 78%, var(--lp-paper)); }
-  .chat-step-icon { display: grid; place-items: center; width: 25px; height: 25px; flex: 0 0 auto; border-radius: 50%; background: color-mix(in srgb, var(--chat-accent) 10%, var(--lp-card)); color: var(--chat-accent); font-size: 10px; font-weight: 700; }
-  .chat-approval strong, .chat-execution strong, .chat-result strong { display: block; color: var(--lp-ink); font-size: 10px; }
-  .chat-approval p, .chat-result p { margin-top: 3px; color: var(--lp-ink2); font-size: 8px; }
-  .chat-review-pill { margin-left: auto; padding: 7px 9px; border-radius: 7px; background: var(--chat-accent); color: white; font-size: 8px; font-weight: 700; white-space: nowrap; }
-  .chat-progress { display: block; width: min(270px,32vw); height: 5px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--lp-ink) 10%, transparent); }
+  .chat-avatar { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 auto; overflow: hidden; border-radius: 7px; background: color-mix(in srgb, var(--chat-accent) 12%, var(--surface-card)); color: var(--chat-accent); font: 750 10px/1 Geist Mono, monospace; }
+  .chat-avatar-shiba { background: color-mix(in srgb, var(--lp-accent) 8%, var(--surface-card)); border-radius: 50%; }
+  .chat-avatar-shiba svg { width: 26px; height: 26px; }
+  .chat-step > div { min-width: 0; flex: 1; }
+  .chat-step header { display: flex; align-items: baseline; gap: 7px; margin-bottom: 2px; }
+  .chat-step header strong { color: var(--surface-text); font-size: 10px; }
+  .chat-step header time, .chat-step header span { color: var(--surface-muted); font-size: 8px; }
+  .chat-app-badge { padding: 1px 3px; border-radius: 3px; background: color-mix(in srgb, var(--chat-accent) 14%, var(--surface-card)); color: var(--chat-accent); font-size: 6px; letter-spacing: .03em; }
+  .chat-step p { margin: 0; color: var(--surface-text); font-size: 10px; line-height: 1.48; }
+  .chat-command { display: inline-flex; margin: 3px 0 7px; padding: 5px 7px; border: 1px solid color-mix(in srgb, var(--chat-accent) 28%, var(--surface-line)); border-radius: 5px; background: color-mix(in srgb, var(--chat-accent) 6%, var(--surface-card)); color: color-mix(in srgb, var(--chat-accent) 42%, var(--surface-text)); font: 500 8px/1.35 Geist Mono, monospace; }
+  .chat-task-card { max-width: 500px; padding: 11px 12px 12px; border: 1px solid var(--surface-line); border-left: 4px solid var(--chat-accent); border-radius: 7px; background: var(--surface-card); box-shadow: 0 1px 2px color-mix(in srgb, black 12%, transparent); }
+  .chat-task-card small { color: var(--surface-muted); font: 700 7px/1.4 Geist Mono, monospace; letter-spacing: .08em; }
+  .chat-task-card h3 { margin: 4px 0 4px; color: var(--surface-text); font-size: 12px; letter-spacing: -.015em; }
+  .chat-task-card p { color: var(--surface-muted); font-size: 9px; }
+  .chat-scope { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+  .chat-scope span { padding: 4px 6px; border: 1px solid var(--surface-line); border-radius: 4px; color: var(--surface-muted); font: 500 8px/1 Geist Mono, monospace; }
+  .chat-approval, .chat-execution, .chat-result { align-items: center; width: min(560px, calc(100% - 36px)); margin: 5px 18px; padding: 10px; border: 1px solid var(--surface-line); border-radius: 8px; background: var(--surface-card); }
+  .chat-step-icon { display: grid; place-items: center; width: 26px; height: 26px; flex: 0 0 auto; border-radius: 50%; background: color-mix(in srgb, var(--chat-accent) 12%, var(--surface-main)); color: var(--chat-accent); font-size: 10px; font-weight: 700; }
+  .chat-approval strong, .chat-execution strong, .chat-result strong { display: block; color: var(--surface-text); font-size: 10px; }
+  .chat-approval p, .chat-result p { margin-top: 3px; color: var(--surface-muted); font-size: 8px; }
+  .chat-action-group { display: flex; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+  .chat-review-pill, .chat-secondary-pill { display: inline-flex; align-items: center; min-height: 28px; padding: 0 9px; border-radius: 5px; font-size: 8px; font-weight: 700; white-space: nowrap; }
+  .chat-review-pill { background: var(--chat-accent); color: white; }
+  .chat-secondary-pill { border: 1px solid var(--surface-line); color: var(--surface-muted); }
+  .chat-progress { display: block; width: min(300px,30vw); height: 5px; margin-top: 7px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--surface-text) 12%, transparent); }
   .chat-progress i { display: block; width: 68%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--chat-accent), color-mix(in srgb, var(--chat-accent) 62%, white)); animation: chat-progress 1.5s ease-in-out 2.2s infinite alternate; }
-  .chat-result { border-color: color-mix(in srgb, #2fbf71 30%, var(--lp-line)); }
-  .chat-result .chat-step-icon { background: color-mix(in srgb, #2fbf71 12%, var(--lp-card)); color: #148f54; }
-  .chat-input { display: flex; align-items: center; justify-content: space-between; margin: 0 16px 14px; padding: 11px 12px; border: 1px solid var(--lp-line); border-radius: 10px; background: var(--lp-card); color: var(--lp-ink2); font-size: 10px; }
-  .chat-input b { color: var(--chat-accent); font-size: 13px; }
+  .chat-result { border-color: color-mix(in srgb, #2fbf71 30%, var(--surface-line)); }
+  .chat-result .chat-step-icon { background: color-mix(in srgb, #2fbf71 12%, var(--surface-main)); color: #148f54; }
+  .chat-input { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; margin: 0 14px 12px; border: 1px solid var(--surface-line); border-radius: 8px; background: var(--surface-composer); color: var(--surface-muted); font-size: 10px; }
+  .chat-formatbar { grid-column: 1 / -1; display: flex; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--surface-line); color: var(--surface-muted); font-size: 8px; }
+  .chat-input > span { padding: 10px 12px; }
+  .chat-input b { padding-right: 12px; color: var(--chat-accent); font-size: 13px; }
+  .chat-rail-workspace { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--chat-side-text) 14%, transparent); color: var(--chat-side-text); font-size: 11px; font-weight: 800; }
+  .chat-workspace-avatar { color: var(--chat-side-text); font-size: 10px; font-weight: 800; }
+  .surface-teams { grid-template-columns: 58px 224px minmax(0,1fr); }
+  .surface-teams .chat-rail { background: #ebe9f7; }
+  .surface-teams .chat-rail-mark { background: transparent; }
+  .surface-teams .chat-rail-workspace { background: #dcd8f0; color: #444163; }
+  .surface-teams .chat-rail-dot { background: transparent; }
+  .surface-teams .chat-rail-dot::before { background: #9b99af; }
+  .surface-teams .chat-rail-dot.is-online { outline-color: #6264a7; }
+  .surface-teams .chat-rail-dot.is-online::before { background: #6264a7; }
+  .surface-teams .chat-sidebar { background: #f5f5f5; color: #242424; border-right-color: #e0e0e0; }
+  .surface-teams .chat-workspace { border-bottom-color: #e0e0e0; box-shadow: none; }
+  .surface-teams .chat-workspace > span { background: #e5e2f5; color: #444163; }
+  .surface-teams .chat-workspace small, .surface-teams .chat-workspace em, .surface-teams .chat-channel-list::before, .surface-teams .chat-channel { color: #616161; }
+  .surface-teams .chat-channel-list::before { content: 'Team channels'; }
+  .surface-teams .chat-channel.is-active { background: #e8e6f7; color: #242424; font-weight: 650; }
+  .surface-teams .chat-connection { border-top-color: #e0e0e0; background: #fff; }
+  .surface-teams .chat-connection strong { color: #242424; }
+  .surface-teams .chat-connection small { color: #616161; }
+  .surface-teams .chat-connection > span::after { border-color: #fff; }
   @keyframes preview-rise { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
   @keyframes chat-progress { from { width: 28%; } to { width: 84%; } }
   @media (prefers-reduced-motion: reduce) {
