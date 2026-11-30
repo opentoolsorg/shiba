@@ -125,4 +125,14 @@ describe("EmployeeRuntimeStore", () => {
     store.clearConversation("default");
     expect(store.getMemory(automatic.id)).toMatchObject({ content: "derived fact", origin: "manual", essential: true });
   });
+
+  it("preserves manual provenance when the automatic reviewer edits a memory", () => {
+    const store = makeStore();
+    const manual = store.createMemory({ scope: "thread", conversationId: "default", kind: "fact", content: "Release Monday", essential: false });
+    const updated = store.updateMemory(manual.id, { content: "Release Tuesday", actor: "automatic" });
+    expect(updated).toMatchObject({ content: "Release Tuesday", origin: "manual" });
+    expect(store.listMemoryJournal({ conversationId: "default" })[0]).toMatchObject({ actor: "automatic", action: "update" });
+    store.clearConversation("default");
+    expect(store.getMemory(manual.id)).toMatchObject({ content: "Release Tuesday", origin: "manual" });
+  });
 });

@@ -321,7 +321,7 @@ export class EmployeeRuntimeStore {
     return memory;
   }
 
-  updateMemory(memoryId: string, input: { content?: string; topic?: string; essential?: boolean; now?: number; origin?: "manual" | "automatic" }): EmployeeRuntimeMemory | null {
+  updateMemory(memoryId: string, input: { content?: string; topic?: string; essential?: boolean; now?: number; origin?: "manual" | "automatic"; actor?: "manual" | "automatic" }): EmployeeRuntimeMemory | null {
     const current = this.getMemory(memoryId);
     if (!current) return null;
     const content = input.content?.trim() || current.content;
@@ -329,13 +329,15 @@ export class EmployeeRuntimeStore {
     const topic = input.topic?.trim() || current.topic;
     if (topic && topic.length > 80) throw new InputError("Memory topic must be 80 characters or fewer.");
     const essential = input.essential ?? current.essential;
-    const origin = input.origin ?? "manual";
+    const currentOrigin = current.origin ?? "manual";
+    const origin = input.origin ?? (input.actor ? currentOrigin : "manual");
+    const actor = input.actor ?? origin;
     const now = input.now ?? Date.now();
     this.exec(`UPDATE employee_runtime_memories SET content=?,topic=?,essential=?,origin=?,updated_at=? WHERE id=?`, content, topic ?? null, essential ? 1 : 0, origin, now, memoryId);
     this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memoryId);
     this.exec(`INSERT INTO employee_runtime_memory_fts(memory_id,content) VALUES(?,?)`, memoryId, content);
     const memory = { ...current, content, ...(topic ? { topic } : {}), essential, origin, updatedAt: now };
-    this.appendMemoryJournal({ action: "update", memory: current, after: memory, actor: origin, now });
+    this.appendMemoryJournal({ action: "update", memory: current, after: memory, actor, now });
     return memory;
   }
 

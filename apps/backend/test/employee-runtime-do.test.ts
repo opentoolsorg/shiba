@@ -415,6 +415,22 @@ describe("EmployeeRuntime Durable Object", () => {
     expect(update.status).toBe(200);
   });
 
+  it("accepts manager authority and storage-length ids on memory undo", async () => {
+    const { runtime } = fixture();
+    const conversationId = `u_${"a".repeat(32)}_${"x".repeat(500)}`;
+    const write = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope: "thread", kind: "fact", conversationId, content: "Undo this fact" }),
+    }));
+    expect(write.status).toBe(201);
+    const undo = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/undo", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId, manager: true }),
+    }));
+    expect(undo.status).toBe(200);
+    expect(await undo.json()).toMatchObject({ undone: true, action: "create" });
+  });
+
   it("replays only the conversation prefix that existed at the interrupted prompt", async () => {
     const { runtime, db } = fixture({ SHIBA_VERIFY_STANDIN: "0", AI: {} as Env["AI"] });
     db.prepare(`INSERT INTO employee_runtime_profiles(conversation_id,profile_json,updated_at) VALUES('default',?,1)`).run(JSON.stringify(profile));

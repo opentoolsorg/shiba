@@ -220,7 +220,7 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
   };
 
   const undoMemory = async () => {
-    await mutate("/memory-undo", { conversationId }, "Latest memory change undone.");
+    await mutate("/memory/undo", { conversationId }, "Latest memory change undone.");
   };
 
   if (loading && memories.length === 0) return <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading this bot's memory…</p>;

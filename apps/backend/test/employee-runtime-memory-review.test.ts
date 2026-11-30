@@ -101,6 +101,47 @@ describe("employee runtime automatic memory review", () => {
     expect(mocks.generateText.mock.calls.filter(([input]) => Boolean((input as { output?: unknown }).output))).toHaveLength(1);
   });
 
+  it("does not apply a stale review forget after a newer manual edit", async () => {
+    const { runtime, db } = fixture();
+    const write = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope: "thread", conversationId: "default", kind: "fact", content: "Release Monday", essential: false }),
+    }));
+    const { memory } = await write.json() as { memory: { id: string } };
+    db.prepare(`INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES(?,?,?,?,?)`)
+      .run("msg_review", "default", "user", "Release Monday", 1);
+    mocks.generateText.mockImplementationOnce(async () => {
+      await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/update", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ memoryId: memory.id, conversationId: "default", content: "Release Tuesday" }),
+      }));
+      return { text: "", output: { actions: [{ type: "forget", memoryId: memory.id }], skillSuggestions: [] } };
+    });
+    await (runtime as unknown as { reviewConversationMemories(body: unknown, signal: AbortSignal): Promise<void> })
+      .reviewConversationMemories({ profile, conversationId: "default", message: "trigger", mode: "chat" }, new AbortController().signal);
+    const state = await runtime.onRequest(new Request("https://do/internal/employee-runtime/state?conversationId=default"));
+    expect(await state.json()).toMatchObject({ memories: [{ content: "Release Tuesday", origin: "manual" }] });
+  });
+
+  it("keeps manual provenance when the automatic reviewer updates a memory", async () => {
+    const { runtime, db } = fixture();
+    const write = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope: "thread", conversationId: "default", kind: "fact", content: "Release Monday", essential: false }),
+    }));
+    const { memory } = await write.json() as { memory: { id: string } };
+    db.prepare(`INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES(?,?,?,?,?)`)
+      .run("msg_review", "default", "user", "Release Monday", 1);
+    mocks.generateText.mockImplementationOnce(async () => ({ text: "", output: { actions: [{ type: "update", memoryId: memory.id, content: "Release Tuesday" }], skillSuggestions: [] } }));
+    await (runtime as unknown as { reviewConversationMemories(body: unknown, signal: AbortSignal): Promise<void> })
+      .reviewConversationMemories({ profile, conversationId: "default", message: "trigger", mode: "chat" }, new AbortController().signal);
+    await runtime.onRequest(new Request("https://do/internal/employee-runtime/clear", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId: "default" }),
+    }));
+    const state = await runtime.onRequest(new Request("https://do/internal/employee-runtime/state?conversationId=default"));
+    expect(await state.json()).toMatchObject({ memories: [{ content: "Release Tuesday", origin: "manual" }] });
+  });
+
   it("skips automatic extraction when the deterministic standin is active", async () => {
     const { runtime, db } = fixture();
     (runtime as unknown as { env: Env }).env.SHIBA_VERIFY_STANDIN = "1";

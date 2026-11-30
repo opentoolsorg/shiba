@@ -11,13 +11,14 @@ import {
   employeeRuntimeRoutineDeleteSchema,
   employeeRuntimeRoutineWriteSchema,
   employeeRuntimeStreamResumeSchema,
+  type EmployeeAccessLevel,
 } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { getCustomAgentById } from "./custom-agents-store.js";
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
 import type { ResolvedOrgAuth } from "./org-request-auth.js";
 import { resolveUserId } from "./request-auth.js";
-import { resolveEmployeeAccess } from "./governance/employee-access.js";
+import { employeeAccessDenial, resolveEmployeeAccess } from "./governance/employee-access.js";
 
 function json(body: unknown, init?: ResponseInit): Response {
   return Response.json(body, {
@@ -136,10 +137,17 @@ async function runtimeToolActorId(request: Request, env: Env, auth: ResolvedOrgA
   return await resolveUserId(request, env);
 }
 
-async function canManageEmployee(env: Env, auth: ResolvedOrgAuth, employeeId: string): Promise<boolean> {
-  if (!auth.workspace) return true;
-  const userId = auth.principal?.principal ?? auth.workspace.userId;
-  return await resolveEmployeeAccess(env, auth.workspace.workspaceId, employeeId, userId) === "manage";
+async function employeeRuntimeAccess(env: Env, auth: ResolvedOrgAuth, employeeId: string): Promise<EmployeeAccessLevel> {
+  const workspaceId = auth.workspace?.workspaceId ?? /^team:(ws_[a-f0-9]{24})$/.exec(auth.orgId)?.[1];
+  if (!workspaceId) return "manage";
+  const userId = auth.principal?.principal ?? auth.workspace?.userId;
+  if (!userId) return "none";
+  return await resolveEmployeeAccess(env, workspaceId, employeeId, userId);
+}
+
+function runtimeAccessRequired(action: string, method: string): EmployeeAccessLevel {
+  if (action === "recover" || action === "routine-delete" || (action === "routines" && method !== "GET")) return "manage";
+  return method === "GET" ? "view" : "chat";
 }
 
 /**
@@ -163,7 +171,10 @@ export async function handleEmployeeRuntimeRequest(
   if (agent.archivedAt && !["state", "memory-search", "clear"].includes(action)) return json({ ok: false, error: "employee_archived" }, { status: 409 });
   const stub = employeeRuntimeStub(env, orgId, agent.id);
   const internal = `https://internal/internal/employee-runtime${action === "state" ? "/state" : action === "memory" ? "/memory" : action === "memory-update" ? "/memory/update" : action === "memory-delete" ? "/memory/delete" : action === "memory-undo" ? "/memory/undo" : action === "memory-search" ? "/memory/search" : action === "cancel" ? "/cancel" : action === "clear" ? "/clear" : action === "recover" ? "/recover" : action === "routines" ? "/routines" : action === "routine-delete" ? "/routines/delete" : action === "chat-stream" ? "/chat/stream" : action === "chat-stream-resume" ? "/chat/stream/resume" : "/chat"}`;
-  const manager = await canManageEmployee(env, auth, agent.id);
+  const access = await employeeRuntimeAccess(env, auth, agent.id);
+  const denied = employeeAccessDenial(access, runtimeAccessRequired(action, request.method));
+  if (denied) return denied;
+  const manager = access === "manage";
   const toolActorId = await runtimeToolActorId(request, env, auth);
   const runtimeModel = agent.config.model;
   const profile = {

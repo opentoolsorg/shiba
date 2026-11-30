@@ -25,6 +25,7 @@ import {
   EMPLOYEE_RUNTIME_ROUTINE_MAX_PER_EMPLOYEE,
   verifyStandinEnabled,
   type EmployeeRuntimeChatResponse,
+  type EmployeeRuntimeMemory,
   type EmployeeRuntimeMessage,
   type EmployeeRuntimeProfile,
   type EmployeeRuntimeRoutine,
@@ -68,7 +69,7 @@ const internalRuntimeStreamResumeSchema = employeeRuntimeStreamResumeSchema;
 const internalMemoryWriteSchema = employeeRuntimeMemoryWriteSchema.safeExtend({ conversationId: internalConversationIdSchema });
 const internalMemoryUpdateSchema = employeeRuntimeMemoryUpdateSchema.safeExtend({ conversationId: internalConversationIdSchema });
 const internalMemoryDeleteSchema = employeeRuntimeMemoryDeleteSchema.safeExtend({ conversationId: internalConversationIdSchema });
-const internalMemoryUndoSchema = employeeRuntimeMemoryUndoSchema;
+const internalMemoryUndoSchema = employeeRuntimeMemoryUndoSchema.safeExtend({ conversationId: z.string().trim().min(1).max(600).default("default"), manager: z.boolean().optional() });
 const internalConversationRequestSchema = z.object({ conversationId: z.string().trim().min(1).max(600) }).strict();
 const internalRoutineWriteSchema = employeeRuntimeRoutineWriteSchema.safeExtend({ conversationId: z.string().trim().min(1).max(600) });
 const internalRoutineDeleteSchema = employeeRuntimeRoutineDeleteSchema.safeExtend({ conversationId: z.string().trim().min(1).max(600) });
@@ -925,16 +926,18 @@ ${input.prompt}`, mode: "chat" };
       } else if (action.type === "update" && action.memoryId && content) {
         const current = byId.get(action.memoryId);
         if (!current) continue;
+        if (!this.memorySnapshotIsCurrent(current)) continue;
         this.store.updateMemory(current.id, {
           content,
           ...(action.topic ? { topic: action.topic } : {}),
-          origin: "automatic",
+          actor: "automatic",
         });
         keys.delete(normalizeAutomaticMemory(current.content).toLowerCase());
         keys.add(content.toLowerCase());
       } else if (action.type === "forget" && action.memoryId) {
         const current = byId.get(action.memoryId);
         if (!current) continue;
+        if (!this.memorySnapshotIsCurrent(current)) continue;
         this.store.deleteMemory(current.id, { actor: "automatic" });
         keys.delete(normalizeAutomaticMemory(current.content).toLowerCase());
       }
@@ -1115,6 +1118,19 @@ ${transcript}` }],
     return json(state);
   }
 
+  private memorySnapshotIsCurrent(snapshot: EmployeeRuntimeMemory): boolean {
+    const current = this.store.getMemory(snapshot.id);
+    return current !== null
+      && current.conversationId === snapshot.conversationId
+      && current.scope === snapshot.scope
+      && current.kind === snapshot.kind
+      && current.content === snapshot.content
+      && current.topic === snapshot.topic
+      && current.essential === snapshot.essential
+      && (current.origin ?? "manual") === (snapshot.origin ?? "manual")
+      && current.updatedAt === snapshot.updatedAt;
+  }
+
   private async writeMemory(request: Request): Promise<Response> {
     const raw = await bodyObject(request);
     const parsed = internalMemoryWriteSchema.parse(raw);
@@ -1138,6 +1154,7 @@ ${transcript}` }],
       ...(parsed.content !== undefined ? { content: parsed.content } : {}),
       ...(parsed.topic !== undefined ? { topic: parsed.topic } : {}),
       ...(parsed.essential !== undefined ? { essential: parsed.essential } : {}),
+      origin: "manual",
     });
     return json({ memory });
   }
