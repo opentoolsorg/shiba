@@ -5,12 +5,30 @@ import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
+import {
+  browserPageMetadataInPage,
+  browserStepsSchema,
+  classifyBotCheck,
+} from "../src/tools/browser-page.js";
+import {
+  bootstrapBrowserProfileState,
+  listBrowserProfileStates,
+  loadBrowserProfileState,
+  revokeBrowserProfileStates,
+  saveBrowserProfileState,
+} from "../src/tools/browser-profiles.js";
+import {
+  handleBrowserLogins,
+  handleBrowserSecretRequests,
+  handleBrowserSession,
+} from "../src/tools/browser-routes.js";
 import { BrowserSession } from "../src/tools/browser-session-do.js";
-import { handleBrowserLogins, handleBrowserSecretRequests, handleBrowserSession } from "../src/tools/browser-routes.js";
+import {
+  type BrowserCommand,
+  browserCommand,
+  chatBrowserKey,
+} from "../src/tools/browser-sessions.js";
 import { browserLoginCode } from "../src/tools/browser-sign-in.js";
-import { browserStepsSchema, classifyBotCheck } from "../src/tools/browser-page.js";
-import { bootstrapBrowserProfileState, listBrowserProfileStates, loadBrowserProfileState, revokeBrowserProfileStates, saveBrowserProfileState } from "../src/tools/browser-profiles.js";
-import { browserCommand, chatBrowserKey, type BrowserCommand } from "../src/tools/browser-sessions.js";
 import { createChatAgentMediaTools } from "../src/tools/chat-agent-tools.js";
 import { registerAgentMediaMcpTools } from "../src/tools/register-mcp.js";
 import { buildSessionAgentName } from "../src/web-sessions.js";
@@ -47,54 +65,122 @@ function fixture() {
   const table = new Map<string, unknown>();
   const storage = {
     get: async (key: string) => structuredClone(table.get(key)),
-    put: async (key: string, value: unknown) => { table.set(key, structuredClone(value)); },
+    put: async (key: string, value: unknown) => {
+      table.set(key, structuredClone(value));
+    },
     delete: async (key: string) => table.delete(key),
     setAlarm: vi.fn(),
   };
+  let browserSession: BrowserSession | undefined;
   const env = {
-    REQUIRE_ACCESS: "1", AGENT_AUDIT: { prepare, batch: async (commands: ReturnType<typeof prepare>[]) => Promise.all(commands.map((cmd) => cmd.run())) },
-    MODEL_CREDENTIAL_KEY: "ab".repeat(32), VAULT_WRITE_V2: "1",
-    BROWSER: {}, BrowserSession: {
+    REQUIRE_ACCESS: "1",
+    AGENT_AUDIT: {
+      prepare,
+      batch: async (commands: ReturnType<typeof prepare>[]) =>
+        Promise.all(commands.map((cmd) => cmd.run())),
+    },
+    MODEL_CREDENTIAL_KEY: "ab".repeat(32),
+    VAULT_WRITE_V2: "1",
+    BROWSER: {},
+    BrowserSession: {
       idFromName: (id: string) => id,
       get: vi.fn((id: string) => ({
         fetch: async (url: string, init: RequestInit) => {
-          if (id === browserKey) return new BrowserSession({ storage } as never, env).fetch(new Request(url, init));
+          if (id === browserKey)
+            return (browserSession ??= new BrowserSession({ storage } as never, env)).fetch(
+              new Request(url, init),
+            );
           if (typeof id === "string" && id.includes("secret-request")) {
-            const secretStorage = (env as unknown as { __secretStorage?: unknown }).__secretStorage ??= {
-              get: async (key: string) => structuredClone((env as unknown as { __secretTable?: Map<string, unknown> }).__secretTable?.get(key)),
-              put: async (key: string, value: unknown) => { ((env as unknown as { __secretTable?: Map<string, unknown> }).__secretTable ??= new Map()).set(key, structuredClone(value)); },
-              delete: async (key: string) => ((env as unknown as { __secretTable?: Map<string, unknown> }).__secretTable ??= new Map()).delete(key),
+            const secretStorage = ((
+              env as unknown as { __secretStorage?: unknown }
+            ).__secretStorage ??= {
+              get: async (key: string) =>
+                structuredClone(
+                  (env as unknown as { __secretTable?: Map<string, unknown> }).__secretTable?.get(
+                    key,
+                  ),
+                ),
+              put: async (key: string, value: unknown) => {
+                ((env as unknown as { __secretTable?: Map<string, unknown> }).__secretTable ??=
+                  new Map()).set(key, structuredClone(value));
+              },
+              delete: async (key: string) =>
+                ((env as unknown as { __secretTable?: Map<string, unknown> }).__secretTable ??=
+                  new Map()).delete(key),
               setAlarm: vi.fn(),
-            };
-            return new BrowserSession({ storage: secretStorage } as never, env).fetch(new Request(url, init));
+            });
+            return new BrowserSession({ storage: secretStorage } as never, env).fetch(
+              new Request(url, init),
+            );
           }
           return Response.json({ state: "none" });
         },
       })),
     },
   } as unknown as Env;
-  const response = (command: BrowserCommand) => new BrowserSession({ storage } as never, env).fetch(
-    new Request("https://browser-session.internal/command", { method: "POST", body: JSON.stringify(command) }),
-  );
+  const response = (command: BrowserCommand) =>
+    (browserSession ??= new BrowserSession({ storage } as never, env)).fetch(
+      new Request("https://browser-session.internal/command", {
+        method: "POST",
+        body: JSON.stringify(command),
+      }),
+    );
   const command = async <T>(value: BrowserCommand) => browserCommand<T>(env, browserKey, value);
-  return { env, db, table, storage, command, response };
+  return {
+    env,
+    db,
+    table,
+    storage,
+    command,
+    response,
+    restartBrowserSession: () => {
+      browserSession = undefined;
+    },
+  };
 }
 
-function request(path: string, { actor = owner, method = "GET", body, origin = app, authorization }: {
-  actor?: string; method?: string; body?: unknown; origin?: string; authorization?: string;
-} = {}) {
+function request(
+  path: string,
+  {
+    actor = owner,
+    method = "GET",
+    body,
+    origin = app,
+    authorization,
+  }: {
+    actor?: string;
+    method?: string;
+    body?: unknown;
+    origin?: string;
+    authorization?: string;
+  } = {},
+) {
   const headers = new Headers({ "content-type": "application/json", origin });
   if (actor) headers.set("Cf-Access-Authenticated-User-Email", actor);
   if (authorization) headers.set("authorization", authorization);
-  return new Request(`${app}${path}`, { headers, method, body: body === undefined ? undefined : JSON.stringify(body) });
+  return new Request(`${app}${path}`, {
+    headers,
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
 }
 
 async function createLogin(env: Env) {
-  const result = await handleBrowserLogins(request("/api/browser-logins", {
-    method: "POST", body: { label: "Vendor console", origin: site, username: "operator", password, totpSecret: fakeSeed },
-  }), env);
+  const result = await handleBrowserLogins(
+    request("/api/browser-logins", {
+      method: "POST",
+      body: {
+        label: "Vendor console",
+        origin: site,
+        username: "operator",
+        password,
+        totpSecret: fakeSeed,
+      },
+    }),
+    env,
+  );
   expect(result.status).toBe(201);
-  const { login } = await result.json() as { login: { id: string } };
+  const { login } = (await result.json()) as { login: { id: string } };
   return login.id;
 }
 
@@ -104,107 +190,285 @@ function rendering(initialUrl = site) {
   let capturedLabel = "Password";
   const cookies: Array<Record<string, unknown>> = [];
   const secretFills: string[] = [];
+  const secretWrites: string[] = [];
+  const fillEvents: Array<{ type: string; key?: string; data?: string; inputType?: string }> = [];
   let secretFillError: Error | null = null;
   let secretValidationHook: (() => void) | null = null;
+  let fillEventHook: ((input: { value: string }, event: { type: string }) => void) | null = null;
   const submit = vi.fn<(fields: string[]) => void>();
   const cdp = {
-    send: vi.fn(async (method: string, data?: { functionDeclaration: string; arguments: Array<{ value: Record<string, unknown> }> }) => {
-      if (method === "Page.getFrameTree") return { frameTree: { frame: { id: "top-frame" } } };
-      if (method === "Page.createIsolatedWorld") return { executionContextId: 4 };
-      if (data!.functionDeclaration.includes("fillSameOriginSecretTarget")) {
-        if (secretFillError) {
-          const error = secretFillError;
-          secretFillError = null;
-          throw error;
+    send: vi.fn(
+      async (
+        method: string,
+        data?: {
+          functionDeclaration: string;
+          arguments: Array<{ value: Record<string, unknown> }>;
+        },
+      ) => {
+        if (method === "Page.getFrameTree") return { frameTree: { frame: { id: "top-frame" } } };
+        if (method === "Page.createIsolatedWorld") return { executionContextId: 4 };
+        if (data!.functionDeclaration.includes("fillSameOriginSecretTarget")) {
+          if (secretFillError) {
+            const error = secretFillError;
+            secretFillError = null;
+            throw error;
+          }
+          const payload = data!.arguments[0]!.value as Record<string, unknown> & {
+            selector: string;
+            secret?: string;
+            validateOnly?: boolean;
+          };
+          class FillEvent {
+            type: string;
+            bubbles: boolean;
+            cancelable: boolean;
+            defaultPrevented = false;
+            constructor(type: string, options?: { bubbles?: boolean; cancelable?: boolean }) {
+              this.type = type;
+              this.bubbles = Boolean(options?.bubbles);
+              this.cancelable = Boolean(options?.cancelable);
+            }
+            preventDefault() {
+              if (this.cancelable) this.defaultPrevented = true;
+            }
+          }
+          class FillKeyboardEvent extends FillEvent {
+            key?: string;
+            constructor(
+              type: string,
+              options?: { key?: string; bubbles?: boolean; cancelable?: boolean },
+            ) {
+              super(type, options);
+              this.key = options?.key;
+            }
+          }
+          class FillInputEvent extends FillEvent {
+            data?: string;
+            inputType?: string;
+            constructor(
+              type: string,
+              options?: {
+                data?: string;
+                inputType?: string;
+                bubbles?: boolean;
+                cancelable?: boolean;
+              },
+            ) {
+              super(type, options);
+              this.data = options?.data;
+              this.inputType = options?.inputType;
+            }
+          }
+          class FillInput {
+            private storedValue = "";
+            type = "password";
+            name = "password";
+            autocomplete = "current-password";
+            placeholder = capturedLabel;
+            innerText = "";
+            tagName = "INPUT";
+            form = undefined;
+            disabled = false;
+            readOnly = false;
+            isConnected = true;
+            get value() {
+              return this.storedValue;
+            }
+            set value(next: string) {
+              this.storedValue = next;
+              secretWrites.push(next);
+            }
+            get selectionStart() {
+              return this.storedValue.length;
+            }
+            get selectionEnd() {
+              return this.storedValue.length;
+            }
+            focus() {}
+            setSelectionRange() {}
+            dispatchEvent(event: FillKeyboardEvent | FillInputEvent | FillEvent) {
+              fillEvents.push({
+                type: event.type,
+                key: "key" in event ? event.key : undefined,
+                data: "data" in event ? event.data : undefined,
+                inputType: "inputType" in event ? event.inputType : undefined,
+              });
+              fillEventHook?.(this, event);
+              return !(event.cancelable && event.defaultPrevented);
+            }
+            getAttribute() {
+              return null;
+            }
+            getBoundingClientRect() {
+              return { width: 10, height: 10 };
+            }
+          }
+          class FillTextArea {}
+          const input = new FillInput();
+          const result: unknown = runInNewContext(`(${data!.functionDeclaration})(payload)`, {
+            payload,
+            URL,
+            location: new URL(address),
+            getComputedStyle: () => ({ visibility: "visible", display: "block" }),
+            document: {
+              querySelector: (selector: string) => (selector === payload.selector ? input : null),
+            },
+            HTMLInputElement: FillInput,
+            HTMLTextAreaElement: FillTextArea,
+            Event: FillEvent,
+            KeyboardEvent: FillKeyboardEvent,
+            InputEvent: FillInputEvent,
+          });
+          if (payload.validateOnly) secretValidationHook?.();
+          if (result === true && !payload.validateOnly && typeof payload.secret === "string")
+            secretFills.push(payload.secret);
+          return { result: { value: result } };
         }
-        const payload = data!.arguments[0]!.value as Record<string, unknown> & { selector: string; secret?: string; validateOnly?: boolean };
-        class FillInput {
+        const fields = data!.arguments[0]!.value;
+        class Input {
           value = "";
-          type = "password";
-          name = "password";
-          autocomplete = "current-password";
-          placeholder = capturedLabel;
-          innerText = "";
-          tagName = "INPUT";
-          form = undefined;
-          focus() {}
-          dispatchEvent() { return true; }
-          getAttribute() { return null; }
-          getBoundingClientRect() { return { width: 10, height: 10 }; }
+          readOnly = false;
+          form?: Form;
+          constructor(
+            public name: string,
+            public type: string,
+            public autocomplete: string,
+          ) {}
+          matches() {
+            return false;
+          }
+          getClientRects() {
+            return [1];
+          }
         }
-        class FillTextArea {}
-        class FillEvent {
-          constructor(public type: string, public options?: unknown) {}
+        class Form {
+          method = "post";
+          elements: Input[] = [];
+          matches() {
+            return false;
+          }
+          getAttribute(name: string) {
+            return name === "action" ? "/session" : null;
+          }
+          submit() {
+            submit(this.elements.map((field) => field.value));
+            echoed = `Fake echo: ${fields.password} ${fields.code} ${fakeSeed} ${btoa(String(fields.password))}`;
+          }
         }
-        const input = new FillInput();
-        const result: unknown = runInNewContext(`(${data!.functionDeclaration})(payload)`, {
-          payload, URL, location: new URL(address),
-          getComputedStyle: () => ({ visibility: "visible", display: "block" }),
-          document: { querySelector: (selector: string) => selector === payload.selector ? input : null },
-          HTMLInputElement: FillInput, HTMLTextAreaElement: FillTextArea, Event: FillEvent,
+        const form = new Form();
+        const secret = new Input("password", "password", "current-password");
+        secret.form = form;
+        form.elements = [
+          new Input("login", "email", "username"),
+          secret,
+          new Input("code", "text", "one-time-code"),
+        ];
+        const result: unknown = runInNewContext(`(${data!.functionDeclaration})(fields)`, {
+          fields,
+          URL,
+          location: new URL(address),
+          getComputedStyle: () => ({ visibility: "visible" }),
+          document: {
+            baseURI: address,
+            querySelectorAll: () => [secret],
+            querySelector: () => null,
+          },
+          HTMLInputElement: Input,
+          HTMLFormElement: Form,
         });
-        if (payload.validateOnly) secretValidationHook?.();
-        if (result === true && !payload.validateOnly && typeof payload.secret === "string" && input.value === payload.secret) secretFills.push(payload.secret);
+        expect(secret.value).toBe("");
         return { result: { value: result } };
-      }
-      const fields = data!.arguments[0]!.value;
-      class Input {
-        value = "";
-        readOnly = false;
-        form?: Form;
-        constructor(public name: string, public type: string, public autocomplete: string) {}
-        matches() { return false; }
-        getClientRects() { return [1]; }
-      }
-      class Form {
-        method = "post";
-        elements: Input[] = [];
-        matches() { return false; }
-        getAttribute(name: string) { return name === "action" ? "/session" : null; }
-        submit() {
-          submit(this.elements.map((field) => field.value));
-          echoed = `Fake echo: ${fields.password} ${fields.code} ${fakeSeed} ${btoa(String(fields.password))}`;
-        }
-      }
-      const form = new Form();
-      const secret = new Input("password", "password", "current-password");
-      secret.form = form;
-      form.elements = [new Input("login", "email", "username"), secret, new Input("code", "text", "one-time-code")];
-      const result: unknown = runInNewContext(`(${data!.functionDeclaration})(fields)`, {
-        fields, URL, location: new URL(address), getComputedStyle: () => ({ visibility: "visible" }),
-        document: { baseURI: address, querySelectorAll: () => [secret], querySelector: () => null },
-        HTMLInputElement: Input, HTMLFormElement: Form,
-      });
-      expect(secret.value).toBe("");
-      return { result: { value: result } };
-    }),
+      },
+    ),
     detach: vi.fn(async () => {}),
   };
   const page = {
     viewport: () => ({ width: 800, height: 600 }),
-    target: () => ({ createCDPSession: async () => ({
-      send: async () => ({ targetInfo: { targetId: "original-tab" } }), detach: async () => {},
-    }) }),
-    url: () => address, setUrl: (next: string) => { address = next; },
-    goto: vi.fn(async () => {}), setViewport: vi.fn(async () => {}),
+    target: () => ({
+      createCDPSession: async () => ({
+        send: async () => ({ targetInfo: { targetId: "original-tab" } }),
+        detach: async () => {},
+      }),
+    }),
+    url: () => address,
+    setUrl: (next: string) => {
+      address = next;
+    },
+    goto: vi.fn(async () => {}),
+    setViewport: vi.fn(async () => {}),
     title: () => echoed || "Vendor login",
     evaluate: vi.fn(async (fn: (...args: unknown[]) => unknown, ...args: unknown[]) => {
       const source = fn.toString();
-      if (source.includes("inspectRefTargetInPage")) {
-        const passwordField = args[0] === "main>input:nth-of-type(1)";
-        return passwordField
-          ? { visible: true, label: capturedLabel, tag: "input", role: "textbox", sensitive: true, submitLike: false }
-          : { visible: true, label: "Continue", tag: "button", role: "button", sensitive: false, submitLike: false };
+      if (source.includes("browserPageMetadataInPage")) {
+        const request = args[0] as { mode?: string; selector?: string } | undefined;
+        if (request?.mode === "inspect") {
+          const passwordField = request.selector === "main>input:nth-of-type(1)";
+          return passwordField
+            ? {
+                visible: true,
+                label: capturedLabel,
+                displayLabel: capturedLabel,
+                tag: "input",
+                role: "textbox",
+                sensitive: true,
+                submitLike: false,
+                disabled: false,
+                labelTooLong: false,
+              }
+            : {
+                visible: true,
+                label: "Continue",
+                displayLabel: "Continue",
+                tag: "button",
+                role: "button",
+                sensitive: false,
+                submitLike: false,
+                disabled: false,
+                labelTooLong: false,
+              };
+        }
+        if (request?.mode === "snapshot") {
+          return {
+            title: echoed || "Vendor login",
+            text: echoed || "Vendor sign in",
+            elements: [
+              {
+                ref: "e1",
+                role: "button",
+                label: "Continue",
+                exactLabel: "Continue",
+                labelTooLong: false,
+                tag: "button",
+                disabled: false,
+                sensitive: false,
+                submitLike: false,
+                selector: "main>button:nth-of-type(1)",
+              },
+              {
+                ref: "e2",
+                role: "textbox",
+                label: capturedLabel,
+                exactLabel: capturedLabel,
+                labelTooLong: false,
+                tag: "input",
+                disabled: false,
+                sensitive: true,
+                submitLike: false,
+                selector: "main>input:nth-of-type(1)",
+              },
+            ],
+          };
+        }
       }
-      if (source.includes("interactive") && source.includes("elementPath")) {
-        return { title: echoed || "Vendor login", text: echoed || "Vendor sign in", elements: [{ ref: "e1", role: "button", label: "Continue", tag: "button", disabled: false, sensitive: false, submitLike: false, selector: "main>button:nth-of-type(1)" }, { ref: "e2", role: "textbox", label: capturedLabel, tag: "input", disabled: false, sensitive: true, submitLike: false, selector: "main>input:nth-of-type(1)" }] };
-      }
-      if (source.includes("reject all") || source.includes("elementFromPoint")) return source.includes("reject all") ? false : null;
+      if (source.includes("reject all") || source.includes("elementFromPoint"))
+        return source.includes("reject all") ? false : null;
       if (source.includes("activeElement")) return { sensitive: true, label: "Password" };
       return source.includes("getClientRects") ? true : echoed;
     }),
     cookies: vi.fn(async () => cookies),
-    setCookie: vi.fn(async (...items: Array<Record<string, unknown>>) => { cookies.push(...items); }),
+    setCookie: vi.fn(async (...items: Array<Record<string, unknown>>) => {
+      cookies.push(...items);
+    }),
     waitForNetworkIdle: vi.fn(async () => {}),
     screenshot: vi.fn(async () => "ZmFrZS1wbmc="),
     createCDPSession: vi.fn(async () => cdp),
@@ -218,13 +482,97 @@ function rendering(initialUrl = site) {
     mouse: { click: vi.fn(), move: vi.fn(), wheel: vi.fn() },
     keyboard: { press: vi.fn(), sendCharacter: vi.fn() },
   };
-  const asTarget = (tab: typeof page) => ({ ...tab.target(), type: () => "page", page: vi.fn(async () => tab) });
+  const asTarget = (tab: typeof page) => ({
+    ...tab.target(),
+    type: () => "page",
+    page: vi.fn(async () => tab),
+  });
   const original = asTarget(page);
-  const browser = { pages: vi.fn(async () => [page]), targets: vi.fn(() => [original]), disconnect: vi.fn(async () => {}), close: vi.fn(async () => {}) };
+  const browser = {
+    pages: vi.fn(async () => [page]),
+    targets: vi.fn(() => [original]),
+    disconnect: vi.fn(async () => {}),
+    close: vi.fn(async () => {}),
+  };
   acquire.mockImplementation(async () => ({ sessionId: "remote-browser-only" }));
   connect.mockResolvedValue(browser);
-  return { browser, page, cdp, submit, original, asTarget, cookies, secretFills, setCapturedLabel: (value: string) => { capturedLabel = value; }, setSecretFillFailure: (error: Error) => { secretFillError = error; }, setSecretValidationHook: (hook: (() => void) | null) => { secretValidationHook = hook; } };
+  return {
+    browser,
+    page,
+    cdp,
+    submit,
+    original,
+    asTarget,
+    cookies,
+    secretFills,
+    secretWrites,
+    fillEvents,
+    setCapturedLabel: (value: string) => {
+      capturedLabel = value;
+    },
+    setSecretFillFailure: (error: Error) => {
+      secretFillError = error;
+    },
+    setSecretValidationHook: (hook: (() => void) | null) => {
+      secretValidationHook = hook;
+    },
+    setFillEventHook: (
+      hook: ((input: { value: string }, event: { type: string }) => void) | null,
+    ) => {
+      fillEventHook = hook;
+    },
+  };
 }
+
+function inspectLabelMetadata(label: string, type = "text") {
+  class MockInput {
+    tagName = "INPUT";
+    placeholder = label;
+    innerText = "";
+    name = "";
+    autocomplete = "";
+    disabled = false;
+    constructor(public type: string) {}
+    getAttribute() {
+      return null;
+    }
+    getBoundingClientRect() {
+      return { width: 10, height: 10 };
+    }
+  }
+  const input = new MockInput(type);
+  return runInNewContext(`(${browserPageMetadataInPage.toString()})(request)`, {
+    request: { mode: "inspect", selector: "input" },
+    document: { querySelector: () => input },
+    getComputedStyle: () => ({ visibility: "visible", display: "block" }),
+  }) as { label: string; displayLabel: string; sensitive: boolean; labelTooLong: boolean };
+}
+
+describe("browser ref metadata", () => {
+  it("uses one canonical long label for sensitivity classification and exact freshness", () => {
+    const label = `${"x".repeat(170)} password`;
+    const metadata = inspectLabelMetadata(label, "text");
+    expect(metadata.sensitive).toBe(true);
+    expect(metadata.label).toBe(label);
+    expect(metadata.displayLabel).not.toContain("password");
+  });
+
+  it("truncates display labels on Unicode code points without splitting surrogate pairs", () => {
+    const emoji = "😀";
+    const metadata = inspectLabelMetadata(`${"x".repeat(159)}${emoji}suffix`);
+    expect(Array.from(metadata.displayLabel)).toHaveLength(160);
+    expect(metadata.displayLabel.endsWith(emoji)).toBe(true);
+    expect(metadata.displayLabel).not.toContain("�");
+    expect(metadata.label.endsWith("suffix")).toBe(true);
+  });
+
+  it("fails overlong exact labels closed while keeping sensitivity classification consistent", () => {
+    const metadata = inspectLabelMetadata(`${"x".repeat(1100)} password`);
+    expect(metadata.labelTooLong).toBe(true);
+    expect(metadata.label).toBe("");
+    expect(metadata.sensitive).toBe(true);
+  });
+});
 
 describe("dashboard browser access", () => {
   it("uses the reconnected page viewport for frame metadata and input bounds", async () => {
@@ -232,9 +580,19 @@ describe("dashboard browser access", () => {
     const { page } = rendering();
     await f.command({ kind: "open", runId: owner, url: site });
     expect(await f.command({ kind: "frame", actor: owner })).toMatchObject(page.viewport());
-    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "takeover" } });
-    const click = (x: number) => f.command({ kind: "control", actor: owner, runId: owner,
-      control: { action: "input", input: { kind: "click", x, y: 599 } } });
+    await f.command({
+      kind: "control",
+      actor: owner,
+      runId: owner,
+      control: { action: "takeover" },
+    });
+    const click = (x: number) =>
+      f.command({
+        kind: "control",
+        actor: owner,
+        runId: owner,
+        control: { action: "input", input: { kind: "click", x, y: 599 } },
+      });
     await click(799);
     await expect(click(800)).rejects.toThrow(/outside the browser viewport/);
     expect(page.mouse.click).toHaveBeenCalledExactlyOnceWith(799, 599);
@@ -244,9 +602,16 @@ describe("dashboard browser access", () => {
     const f = fixture();
     const { page, browser, original, asTarget } = rendering();
     await f.command({ kind: "open", runId: owner, url: site });
-    const replacement = { ...page, title: () => "Not the original tab", target: () => ({
-      createCDPSession: async () => ({ send: async () => ({ targetInfo: { targetId: "different-tab" } }), detach: async () => {} }),
-    }) };
+    const replacement = {
+      ...page,
+      title: () => "Not the original tab",
+      target: () => ({
+        createCDPSession: async () => ({
+          send: async () => ({ targetInfo: { targetId: "different-tab" } }),
+          detach: async () => {},
+        }),
+      }),
+    };
     const different = asTarget(replacement);
     browser.pages.mockResolvedValue([replacement, page]);
     browser.targets.mockReturnValue([different, original]);
@@ -263,40 +628,104 @@ describe("dashboard browser access", () => {
     await f.command({ kind: "open", runId: owner, url: site });
     const path = "/api/sessions/browser";
     expect((await handleBrowserSession(request(path, { actor: "" }), f.env)).status).toBe(401);
-    expect((await handleBrowserSession(request(path, { authorization: "Bearer example" }), f.env)).status).toBe(401);
+    expect(
+      (await handleBrowserSession(request(path, { authorization: "Bearer example" }), f.env))
+        .status,
+    ).toBe(401);
     const host = await handleBrowserSession(request(path), f.env);
     expect(host.headers.get("cache-control")).toBe("no-store");
-    expect(await host.json()).toMatchObject({ state: "live", image: "ZmFrZS1wbmc=", url: `${site}/` });
-    expect(await (await handleBrowserSession(request(path, { actor: outsider }), f.env)).json()).toEqual({ state: "none" });
+    expect(await host.json()).toMatchObject({
+      state: "live",
+      image: "ZmFrZS1wbmc=",
+      url: `${site}/`,
+    });
+    expect(
+      await (await handleBrowserSession(request(path, { actor: outsider }), f.env)).json(),
+    ).toEqual({ state: "none" });
     const sessionId = "11111111-1111-4111-8111-111111111111";
-    const registry = vi.fn(async () => Response.json({
-      session: { id: sessionId, userId: owner, agentName: buildSessionAgentName(owner, sessionId), name: "Browser thread", createdAt: 1, updatedAt: 1 },
-    }));
-    f.env.CodingOrchestrator = { idFromName: (id: string) => id, get: () => ({ fetch: registry, __unsafe_ensureInitialized: async () => {} }) } as never;
-    expect((await handleBrowserSession(request(`${path}?session=${sessionId}`, { actor: outsider }), f.env)).status).toBe(404);
+    const registry = vi.fn(async () =>
+      Response.json({
+        session: {
+          id: sessionId,
+          userId: owner,
+          agentName: buildSessionAgentName(owner, sessionId),
+          name: "Browser thread",
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      }),
+    );
+    f.env.CodingOrchestrator = {
+      idFromName: (id: string) => id,
+      get: () => ({ fetch: registry, __unsafe_ensureInitialized: async () => {} }),
+    } as never;
+    expect(
+      (
+        await handleBrowserSession(
+          request(`${path}?session=${sessionId}`, { actor: outsider }),
+          f.env,
+        )
+      ).status,
+    ).toBe(404);
     expect(registry).toHaveBeenCalledOnce();
-    expect((await handleBrowserSession(request(path, { method: "POST", origin: site, body: { action: "stop" } }), f.env)).status).toBe(403);
+    expect(
+      (
+        await handleBrowserSession(
+          request(path, { method: "POST", origin: site, body: { action: "stop" } }),
+          f.env,
+        )
+      ).status,
+    ).toBe(403);
   });
 
   it("reconnects across requests, pauses every agent action, and records only take-over and hand-back", async () => {
     const f = fixture();
     const { browser, page } = rendering();
     await f.command({ kind: "open", runId: owner, url: site });
-    expect(acquire.mock.calls[0]?.[1]).toMatchObject({ guardrails: { allowedDomains: ["accounts.example.test"] } });
-    expect((await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "takeover" } }))).toEqual({ state: "paused", controlling: true });
-    await expect(f.command({ kind: "open", runId: owner, url: site })).rejects.toThrow(/paused: a person/);
+    expect(acquire.mock.calls[0]?.[1]).toMatchObject({
+      guardrails: { allowedDomains: ["accounts.example.test"] },
+    });
+    expect(
+      await f.command({
+        kind: "control",
+        actor: owner,
+        runId: owner,
+        control: { action: "takeover" },
+      }),
+    ).toEqual({ state: "paused", controlling: true });
+    await expect(f.command({ kind: "open", runId: owner, url: site })).rejects.toThrow(
+      /paused: a person/,
+    );
     await expect(f.command({ kind: "read" })).rejects.toThrow(/paused: a person/);
     await expect(f.command({ kind: "close" })).rejects.toThrow(/paused: a person/);
-    await expect(f.command({
-      kind: "control", actor: outsider, runId: owner, control: { action: "input", input: { kind: "click", x: 123, y: 456 } },
-    })).rejects.toThrow(/paused: a person/);
-    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "input", input: { kind: "click", x: 123, y: 456 } } });
+    await expect(
+      f.command({
+        kind: "control",
+        actor: outsider,
+        runId: owner,
+        control: { action: "input", input: { kind: "click", x: 123, y: 456 } },
+      }),
+    ).rejects.toThrow(/paused: a person/);
+    await f.command({
+      kind: "control",
+      actor: owner,
+      runId: owner,
+      control: { action: "input", input: { kind: "click", x: 123, y: 456 } },
+    });
     expect(page.mouse.click).toHaveBeenCalledWith(123, 456);
-    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "handback" } });
+    await f.command({
+      kind: "control",
+      actor: owner,
+      runId: owner,
+      control: { action: "handback" },
+    });
     expect(await f.command({ kind: "read" })).toMatchObject({ url: `${site}/` });
     expect(connect.mock.calls.every(([, id]) => id === "remote-browser-only")).toBe(true);
     expect(browser.disconnect).toHaveBeenCalled();
-    const rows = f.db.prepare("SELECT tool FROM audit_log ORDER BY rowid").all().map((row) => row.tool);
+    const rows = f.db
+      .prepare("SELECT tool FROM audit_log ORDER BY rowid")
+      .all()
+      .map((row) => row.tool);
     expect(rows).toEqual(["browser_takeover", "browser_handback"]);
     await f.command({ kind: "end" });
     expect(await f.command({ kind: "frame", actor: owner })).toEqual({ state: "closed" });
@@ -318,38 +747,69 @@ describe("dashboard browser access", () => {
 });
 
 describe("saved browser logins", () => {
-  it.each([false, true])("executes only after an affirmative SDK approval response (approved=%s)", async (approved) => {
-    const f = fixture();
-    const { submit } = rendering();
-    const loginId = await createLogin(f.env);
-    await f.command({ kind: "open", runId: owner, url: site });
-    const tools = createChatAgentMediaTools(f.env, { runId: owner, userId: owner, canUseBrowserLogins: async () => true });
-    const usage = {
-      inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
-      outputTokens: { total: 1, text: 1, reasoning: 0 },
-    };
-    const model = new MockLanguageModelV4({ doGenerate: [
-      { usage, warnings: [], finishReason: { unified: "tool-calls", raw: undefined }, content: [
-        { type: "tool-call", toolName: "browser_sign_in", toolCallId: "sdk-login", input: JSON.stringify({ loginId }) },
-      ] },
-      { usage, warnings: [], finishReason: { unified: "stop", raw: undefined }, content: [{ type: "text", text: "Done" }] },
-    ] });
-    const messages: ModelMessage[] = [{ role: "user", content: "Use the synthetic saved login." }];
-    const pending = await generateText({ model, tools, messages });
-    const approval = pending.content.find((part) => part.type === "tool-approval-request");
-    if (!approval || approval.isAutomatic) throw new Error("Expected a manual approval.");
-    expect(submit).not.toHaveBeenCalled();
-    messages.push(...pending.responseMessages, {
-      role: "tool", content: [{ type: "tool-approval-response", approvalId: approval.approvalId, approved }],
-    });
-    const result = await generateText({ model, tools, messages });
-    expect(submit).toHaveBeenCalledTimes(approved ? 1 : 0);
-    const visible = JSON.stringify([messages, result.responseMessages, model.doGenerateCalls]);
-    expect(visible.includes(password) || visible.includes(fakeSeed)).toBe(false);
-    if (approved) expect(visible).toContain("Vendor console");
-  });
+  it.each([false, true])(
+    "executes only after an affirmative SDK approval response (approved=%s)",
+    async (approved) => {
+      const f = fixture();
+      const { submit } = rendering();
+      const loginId = await createLogin(f.env);
+      await f.command({ kind: "open", runId: owner, url: site });
+      const tools = createChatAgentMediaTools(f.env, {
+        runId: owner,
+        userId: owner,
+        canUseBrowserLogins: async () => true,
+      });
+      const usage = {
+        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 1, text: 1, reasoning: 0 },
+      };
+      const model = new MockLanguageModelV4({
+        doGenerate: [
+          {
+            usage,
+            warnings: [],
+            finishReason: { unified: "tool-calls", raw: undefined },
+            content: [
+              {
+                type: "tool-call",
+                toolName: "browser_sign_in",
+                toolCallId: "sdk-login",
+                input: JSON.stringify({ loginId }),
+              },
+            ],
+          },
+          {
+            usage,
+            warnings: [],
+            finishReason: { unified: "stop", raw: undefined },
+            content: [{ type: "text", text: "Done" }],
+          },
+        ],
+      });
+      const messages: ModelMessage[] = [
+        { role: "user", content: "Use the synthetic saved login." },
+      ];
+      const pending = await generateText({ model, tools, messages });
+      const approval = pending.content.find((part) => part.type === "tool-approval-request");
+      if (!approval || approval.isAutomatic) throw new Error("Expected a manual approval.");
+      expect(submit).not.toHaveBeenCalled();
+      messages.push(...pending.responseMessages, {
+        role: "tool",
+        content: [{ type: "tool-approval-response", approvalId: approval.approvalId, approved }],
+      });
+      const result = await generateText({ model, tools, messages });
+      expect(submit).toHaveBeenCalledTimes(approved ? 1 : 0);
+      const visible = JSON.stringify([messages, result.responseMessages, model.doGenerateCalls]);
+      expect(visible.includes(password) || visible.includes(fakeSeed)).toBe(false);
+      if (approved) expect(visible).toContain("Vendor console");
+    },
+  );
   it.each([
-    ["DELETE", "frame"], ["PATCH", "frame"], ["DELETE", "input"], ["PATCH", "input"], ["invalid URL", "frame"],
+    ["DELETE", "frame"],
+    ["PATCH", "frame"],
+    ["DELETE", "input"],
+    ["PATCH", "input"],
+    ["invalid URL", "frame"],
   ] as const)("invalidates the live signed-in tab on %s before %s", async (reason, check) => {
     const f = fixture();
     const { page, browser } = rendering();
@@ -358,18 +818,36 @@ describe("saved browser logins", () => {
     await f.command({ kind: "open", runId: owner, url: site });
     await f.command({ kind: "prepare-sign-in", ...args });
     expect(await f.command({ kind: "sign-in", ...args })).toMatchObject({ signedIn: true });
-    if (check === "input") await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "takeover" } });
+    if (check === "input")
+      await f.command({
+        kind: "control",
+        actor: owner,
+        runId: owner,
+        control: { action: "takeover" },
+      });
     if (reason === "invalid URL") page.setUrl("about:blank");
     else {
-      const update = await handleBrowserLogins(request(`/api/browser-logins/${loginId}`, {
-        method: reason, ...(reason === "PATCH" ? { body: { label: "Rotated" } } : {}),
-      }), f.env);
+      const update = await handleBrowserLogins(
+        request(`/api/browser-logins/${loginId}`, {
+          method: reason,
+          ...(reason === "PATCH" ? { body: { label: "Rotated" } } : {}),
+        }),
+        f.env,
+      );
       expect(update.ok).toBe(true);
     }
     if (check === "input") {
-      await expect(f.command({ kind: "control", actor: owner, runId: owner, control: {
-        action: "input", input: { kind: "click", x: 10, y: 10 },
-      } })).rejects.toThrow(/was closed/);
+      await expect(
+        f.command({
+          kind: "control",
+          actor: owner,
+          runId: owner,
+          control: {
+            action: "input",
+            input: { kind: "click", x: 10, y: 10 },
+          },
+        }),
+      ).rejects.toThrow(/was closed/);
     } else {
       expect(await f.command({ kind: "frame", actor: owner })).toEqual({ state: "closed" });
     }
@@ -387,15 +865,34 @@ describe("saved browser logins", () => {
     const results = [
       await handleBrowserLogins(request(path), env),
       await handleBrowserLogins(request("/api/browser-logins"), env),
-      await handleBrowserLogins(request(path, { method: "PATCH", body: { label: "Updated login" } }), env),
+      await handleBrowserLogins(
+        request(path, { method: "PATCH", body: { label: "Updated login" } }),
+        env,
+      ),
     ];
     for (const result of results) {
       const output = await result.text();
-      expect(output.includes(password) || output.includes(fakeSeed) || output.includes("ciphertext")).toBe(false);
+      expect(
+        output.includes(password) || output.includes(fakeSeed) || output.includes("ciphertext"),
+      ).toBe(false);
     }
     expect((await handleBrowserLogins(request(path, { actor: outsider }), env)).status).toBe(404);
-    expect((await handleBrowserLogins(request(path, { method: "PATCH", body: { origin: "https://login.example.test" } }), env)).status).toBe(409);
-    expect((await handleBrowserLogins(request(path, { method: "PATCH", body: { origin: "https://*.example.test" } }), env)).status).toBe(400);
+    expect(
+      (
+        await handleBrowserLogins(
+          request(path, { method: "PATCH", body: { origin: "https://login.example.test" } }),
+          env,
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await handleBrowserLogins(
+          request(path, { method: "PATCH", body: { origin: "https://*.example.test" } }),
+          env,
+        )
+      ).status,
+    ).toBe(400);
     expect((await handleBrowserLogins(request(path, { method: "DELETE" }), env)).status).toBe(200);
     expect((await handleBrowserLogins(request(path), env)).status).toBe(404);
   });
@@ -403,7 +900,9 @@ describe("saved browser logins", () => {
   it("allows workspace owners and admins but not members or outsiders to manage logins", async () => {
     const f = fixture();
     const { env, db } = f;
-    const { workspaceId } = await createTeamWorkspace({ AGENT_AUDIT: env.AGENT_AUDIT! }, owner, { name: "Credential fixture" });
+    const { workspaceId } = await createTeamWorkspace({ AGENT_AUDIT: env.AGENT_AUDIT! }, owner, {
+      name: "Credential fixture",
+    });
     const workspace = `/api/browser-logins?workspaceId=${workspaceId}`;
     const include = db.prepare(`INSERT INTO team_workspace_memberships
       (tenant_id, workspace_id, user_id, role, status, version, joined_at)
@@ -413,19 +912,51 @@ describe("saved browser logins", () => {
     const body = { label: "Team console", origin: site, username: owner, password };
     const created = await handleBrowserLogins(request(workspace, { method: "POST", body }), env);
     expect(created.status).toBe(201);
-    const { login } = await created.json() as { login: { id: string } };
-    expect((await handleBrowserLogins(request(workspace, { actor: "admin@example.test" }), env)).status).toBe(200);
-    expect((await handleBrowserLogins(request(workspace, { actor: "member@example.test", method: "POST", body }), env)).status).toBe(403);
-    expect((await handleBrowserLogins(request(workspace, { actor: outsider }), env)).status).toBe(404);
-    expect(await (await handleBrowserLogins(request("/api/browser-logins"), env)).json()).toEqual({ logins: [] });
+    const { login } = (await created.json()) as { login: { id: string } };
+    expect(
+      (await handleBrowserLogins(request(workspace, { actor: "admin@example.test" }), env)).status,
+    ).toBe(200);
+    expect(
+      (
+        await handleBrowserLogins(
+          request(workspace, { actor: "member@example.test", method: "POST", body }),
+          env,
+        )
+      ).status,
+    ).toBe(403);
+    expect((await handleBrowserLogins(request(workspace, { actor: outsider }), env)).status).toBe(
+      404,
+    );
+    expect(await (await handleBrowserLogins(request("/api/browser-logins"), env)).json()).toEqual({
+      logins: [],
+    });
     const { submit } = rendering();
     await f.command({ kind: "open", runId: owner, url: site });
-    await expect(f.command({ kind: "prepare-sign-in", actor: "member@example.test", loginId: login.id, toolCallId: "member" }))
-      .rejects.toThrow(/unavailable in this scope/);
-    await f.command({ kind: "prepare-sign-in", actor: "admin@example.test", loginId: login.id, toolCallId: "admin" });
-    db.prepare("UPDATE team_workspace_memberships SET role = 'member' WHERE workspace_id = ? AND user_id = ?").run(workspaceId, "admin@example.test");
-    await expect(f.command({ kind: "sign-in", actor: "admin@example.test", loginId: login.id, toolCallId: "admin" }))
-      .rejects.toThrow(/unavailable in this scope/);
+    await expect(
+      f.command({
+        kind: "prepare-sign-in",
+        actor: "member@example.test",
+        loginId: login.id,
+        toolCallId: "member",
+      }),
+    ).rejects.toThrow(/unavailable in this scope/);
+    await f.command({
+      kind: "prepare-sign-in",
+      actor: "admin@example.test",
+      loginId: login.id,
+      toolCallId: "admin",
+    });
+    db.prepare(
+      "UPDATE team_workspace_memberships SET role = 'member' WHERE workspace_id = ? AND user_id = ?",
+    ).run(workspaceId, "admin@example.test");
+    await expect(
+      f.command({
+        kind: "sign-in",
+        actor: "admin@example.test",
+        loginId: login.id,
+        toolCallId: "admin",
+      }),
+    ).rejects.toThrow(/unavailable in this scope/);
     expect(submit).not.toHaveBeenCalled();
   });
 
@@ -436,9 +967,17 @@ describe("saved browser logins", () => {
     const opts = { loginId, actor: owner, toolCallId: "rev-bound-approval" };
     await f.command({ kind: "open", runId: owner, url: site });
     await f.command({ kind: "prepare-sign-in", ...opts });
-    expect((await handleBrowserLogins(request(`/api/browser-logins/${loginId}`, {
-      method: "PATCH", body: { username: "another operator" },
-    }), f.env)).ok).toBe(true);
+    expect(
+      (
+        await handleBrowserLogins(
+          request(`/api/browser-logins/${loginId}`, {
+            method: "PATCH",
+            body: { username: "another operator" },
+          }),
+          f.env,
+        )
+      ).ok,
+    ).toBe(true);
     await expect(f.command({ kind: "sign-in", ...opts })).rejects.toThrow(/changed after approval/);
     expect(submit).not.toHaveBeenCalled();
   });
@@ -448,11 +987,16 @@ describe("saved browser logins", () => {
     const loginId = await createLogin(f.env);
     const { page } = rendering();
     const tools = createChatAgentMediaTools(f.env, {
-      runId: owner, userId: owner, canUseBrowserLogins: async () => true,
+      runId: owner,
+      userId: owner,
+      canUseBrowserLogins: async () => true,
     });
     const signIn = tools.browser_sign_in!;
     const options = { toolCallId: "tool-request", messages: [], context: undefined };
-    const approval = signIn.needsApproval as (input: { loginId: string }, options: unknown) => Promise<boolean>;
+    const approval = signIn.needsApproval as (
+      input: { loginId: string },
+      options: unknown,
+    ) => Promise<boolean>;
     await f.command({ kind: "open", runId: owner, url: site });
     await expect(signIn.execute?.({ loginId }, options)).rejects.toThrow(/fresh human approval/);
     page.setUrl("https://accounts.example.test:444");
@@ -478,7 +1022,12 @@ describe("saved browser logins", () => {
     expect(submit.mock.calls[0]?.[0]?.[0]).toBe("operator");
     expect(submit.mock.calls[0]?.[0]?.[1] === password).toBe(true);
     expect(submit.mock.calls[0]?.[0]?.[2]).toBe("287082");
-    const sameOrigin = { isInterceptResolutionHandled: () => false, url: () => `${site}/session`, continue: vi.fn(async () => {}), abort: vi.fn(async () => {}) };
+    const sameOrigin = {
+      isInterceptResolutionHandled: () => false,
+      url: () => `${site}/session`,
+      continue: vi.fn(async () => {}),
+      abort: vi.fn(async () => {}),
+    };
     const otherOrigin = { ...sameOrigin, url: () => "https://accounts.example.test:444/session" };
     const handle = page.on.mock.calls[0]?.[1];
     handle(sameOrigin);
@@ -487,13 +1036,27 @@ describe("saved browser logins", () => {
     expect(otherOrigin.abort).toHaveBeenCalledOnce();
     const read = await f.command({ kind: "read" });
     expect(read).toMatchObject({ text: "Fake echo: [redacted] [redacted] [redacted] [redacted]" });
-    const retained = JSON.stringify([result, read, [...f.table.values()], f.db.prepare("SELECT * FROM audit_log").all()]);
-    expect(retained.includes(password) || retained.includes(fakeSeed) || retained.includes("287082") || retained.includes(btoa(password))).toBe(false);
-    await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(/disabled after saved sign-in/);
+    const retained = JSON.stringify([
+      result,
+      read,
+      [...f.table.values()],
+      f.db.prepare("SELECT * FROM audit_log").all(),
+    ]);
+    expect(
+      retained.includes(password) ||
+        retained.includes(fakeSeed) ||
+        retained.includes("287082") ||
+        retained.includes(btoa(password)),
+    ).toBe(false);
+    await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(
+      /disabled after saved sign-in/,
+    );
     expect(page.screenshot).not.toHaveBeenCalled();
     await expect(f.command({ kind: "sign-in", ...opts })).rejects.toThrow(/fresh human approval/);
     await f.command({ kind: "open", runId: owner, url: site });
-    await expect(f.command({ kind: "prepare-sign-in", ...opts })).rejects.toThrow(/no longer applies/);
+    await expect(f.command({ kind: "prepare-sign-in", ...opts })).rejects.toThrow(
+      /no longer applies/,
+    );
   });
 
   it("doesn't forward a Browser Rendering error containing a synthetic password, and refuses MCP self-approval", async () => {
@@ -509,9 +1072,18 @@ describe("saved browser logins", () => {
     expect(JSON.stringify(result).includes(password)).toBe(false);
     expect(await f.command({ kind: "frame", actor: owner })).toEqual({ state: "closed" });
     const handlers = new Map();
-    registerAgentMediaMcpTools({ registerTool: (name: string, _scope: string, handler: unknown) => handlers.set(name, handler) } as never, f.env);
+    registerAgentMediaMcpTools(
+      {
+        registerTool: (name: string, _scope: string, handler: unknown) =>
+          handlers.set(name, handler),
+      } as never,
+      f.env,
+    );
     const denied = await handlers.get("browser_sign_in")({ loginId, approved: true });
-    expect(denied).toMatchObject({ isError: true, structuredContent: { status: "approval_required" } });
+    expect(denied).toMatchObject({
+      isError: true,
+      structuredContent: { status: "approval_required" },
+    });
   });
 });
 
@@ -519,24 +1091,46 @@ describe("browser profiles, snapshots, steps, and teach recording", () => {
   it("returns a snapshot on open, refuses stale refs, and runs bounded declarative steps", async () => {
     const f = fixture();
     const { page } = rendering();
-    const opened = await f.command<{ snapshot: { revision: number; elements: Array<{ ref: string; label: string }>; cookieBannerRejected: boolean; botCheck: { suspected: boolean } } }>({ kind: "open", runId: owner, url: site });
+    const opened = await f.command<{
+      snapshot: {
+        revision: number;
+        elements: Array<{ ref: string; label: string }>;
+        cookieBannerRejected: boolean;
+        botCheck: { suspected: boolean };
+      };
+    }>({ kind: "open", runId: owner, url: site });
     expect(opened.snapshot.revision).toBe(1);
-    expect(opened.snapshot.elements).toEqual([expect.objectContaining({ ref: "r1.e1", label: "Continue" }), expect.objectContaining({ ref: "r1.e2", label: "Password" })]);
-    await expect(f.command({ kind: "steps", steps: [{ kind: "type", ref: "r1.e2", text: password }] })).rejects.toThrow(/Credential fields/);
+    expect(opened.snapshot.elements).toEqual([
+      expect.objectContaining({ ref: "r1.e1", label: "Continue" }),
+      expect.objectContaining({ ref: "r1.e2", label: "Password" }),
+    ]);
+    await expect(
+      f.command({ kind: "steps", steps: [{ kind: "type", ref: "r1.e2", text: password }] }),
+    ).rejects.toThrow(/Credential fields/);
     expect(opened.snapshot.cookieBannerRejected).toBe(false);
     expect(opened.snapshot.botCheck.suspected).toBe(false);
-    await expect(f.command({ kind: "steps", steps: [{ kind: "click", ref: "r999.e1" }] })).rejects.toThrow(/stale/);
-    const result = await f.command<{ results: Array<Record<string, unknown>>; snapshot: { revision: number } }>({ kind: "steps", steps: [
-      { kind: "click", ref: "r1.e1" },
-      { kind: "type", ref: "r1.e1", text: "ordinary input" },
-      { kind: "key", key: "Enter" },
-      { kind: "wait", ms: 100 },
-    ] });
+    await expect(
+      f.command({ kind: "steps", steps: [{ kind: "click", ref: "r999.e1" }] }),
+    ).rejects.toThrow(/stale/);
+    const result = await f.command<{
+      results: Array<Record<string, unknown>>;
+      snapshot: { revision: number };
+    }>({
+      kind: "steps",
+      steps: [
+        { kind: "click", ref: "r1.e1" },
+        { kind: "type", ref: "r1.e1", text: "ordinary input" },
+        { kind: "key", key: "Enter" },
+        { kind: "wait", ms: 100 },
+      ],
+    });
     expect(result.results).toHaveLength(4);
     expect(result.snapshot.revision).toBe(2);
     expect(page.click).toHaveBeenCalledWith("main>button:nth-of-type(1)");
     expect(page.type).toHaveBeenCalledWith("main>button:nth-of-type(1)", "ordinary input");
-    await expect(f.command({ kind: "steps", steps: [{ kind: "click", ref: "r1.e1" }] })).rejects.toThrow(/stale/);
+    await expect(
+      f.command({ kind: "steps", steps: [{ kind: "click", ref: "r1.e1" }] }),
+    ).rejects.toThrow(/stale/);
   });
 
   it("encrypts employee profile cookies and restores them only for the same employee", async () => {
@@ -544,11 +1138,21 @@ describe("browser profiles, snapshots, steps, and teach recording", () => {
     const profile = { orgId: "self-hosted", employeeId: "employee-1" };
     const first = rendering();
     await f.command({ kind: "open", runId: owner, url: site, profile });
-    first.cookies.push({ name: "session", value: "cookie-secret-value", domain: "accounts.example.test", path: "/", expires: 4102444800, httpOnly: true, secure: true });
+    first.cookies.push({
+      name: "session",
+      value: "cookie-secret-value",
+      domain: "accounts.example.test",
+      path: "/",
+      expires: 4102444800,
+      httpOnly: true,
+      secure: true,
+    });
     await f.command({ kind: "click", selector: "main>button:nth-of-type(1)" });
     expect(JSON.stringify([...f.table.values()])).not.toContain("cookie-secret-value");
     await f.command({ kind: "close" });
-    const row = f.db.prepare("SELECT state_ciphertext FROM browser_profile_states WHERE employee_id = ?").get("employee-1") as { state_ciphertext: string };
+    const row = f.db
+      .prepare("SELECT state_ciphertext FROM browser_profile_states WHERE employee_id = ?")
+      .get("employee-1") as { state_ciphertext: string };
     expect(row.state_ciphertext).toMatch(/^v2\./);
     expect(row.state_ciphertext).not.toContain("cookie-secret-value");
     expect(JSON.stringify(row)).not.toContain(encodeURIComponent("cookie-secret-value"));
@@ -557,11 +1161,18 @@ describe("browser profiles, snapshots, steps, and teach recording", () => {
     acquire.mockClear();
     const second = rendering();
     await f.command({ kind: "open", runId: `${owner}-next`, url: site, profile });
-    expect(second.page.setCookie).toHaveBeenCalledWith(expect.objectContaining({ name: "session", value: "cookie-secret-value" }));
+    expect(second.page.setCookie).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "session", value: "cookie-secret-value" }),
+    );
 
     const other = rendering();
     other.page.setCookie.mockClear();
-    await f.command({ kind: "open", runId: `${owner}-other`, url: site, profile: { ...profile, employeeId: "employee-2" } });
+    await f.command({
+      kind: "open",
+      runId: `${owner}-other`,
+      url: site,
+      profile: { ...profile, employeeId: "employee-2" },
+    });
     expect(other.page.setCookie).not.toHaveBeenCalled();
   });
 
@@ -573,24 +1184,86 @@ describe("browser profiles, snapshots, steps, and teach recording", () => {
     expect(first.page.setCookie).not.toHaveBeenCalled();
     first.cookies.push({ name: "session", value: "plaintext-http-cookie", path: "/" });
     await f.command({ kind: "click", selector: "main>button:nth-of-type(1)" });
-    const rows = f.db.prepare("SELECT origin FROM browser_profile_states WHERE employee_id = ?").all("employee-http") as Array<{ origin: string }>;
+    const rows = f.db
+      .prepare("SELECT origin FROM browser_profile_states WHERE employee_id = ?")
+      .all("employee-http") as Array<{ origin: string }>;
     expect(rows).toEqual([]);
     expect(JSON.stringify([...f.table.values()])).not.toContain("plaintext-http-cookie");
+  });
+
+  it("captures and uses ordinary snapshot refs without a vault key", async () => {
+    const f = fixture();
+    delete (f.env as { MODEL_CREDENTIAL_KEY?: string }).MODEL_CREDENTIAL_KEY;
+    delete (f.env as { VAULT_WRITE_V2?: string }).VAULT_WRITE_V2;
+    rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    await expect(
+      f.command({ kind: "steps", steps: [{ kind: "click", ref: "r1.e1" }] }),
+    ).resolves.toMatchObject({ results: [{ ok: true }] });
+    const stored = f.table.get("session") as
+      | { refs?: { targets: Record<string, Record<string, unknown>> } }
+      | undefined;
+    expect(stored?.refs?.targets["r2.e2"]).toBeTruthy();
+    expect(stored?.refs?.targets["r2.e2"]).not.toHaveProperty("labelCiphertext");
+    expect(stored?.refs?.targets["r2.e2"]).not.toHaveProperty("exactLabel");
+  });
+
+  it("fails closed after a Durable Object restart until a fresh snapshot", async () => {
+    const f = fixture();
+    rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    f.restartBrowserSession();
+    await expect(
+      f.command({ kind: "steps", steps: [{ kind: "click", ref: "r1.e1" }] }),
+    ).rejects.toThrow(/changed after the snapshot|stale/);
+    await f.command({ kind: "snapshot" });
+    await expect(
+      f.command({ kind: "steps", steps: [{ kind: "click", ref: "r2.e1" }] }),
+    ).resolves.toMatchObject({ results: [{ ok: true }] });
   });
 
   it("records only human takeover input, masks sensitive text, and drafts a disabled skill", async () => {
     const f = fixture();
     rendering();
     await f.command({ kind: "open", runId: owner, url: site });
-    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "takeover" } });
-    await expect(f.command({ kind: "control", actor: owner, runId: owner, control: { action: "record-start" } })).resolves.toMatchObject({ recording: true });
-    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "input", input: { kind: "click", x: 10, y: 10 } } });
-    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "input", input: { kind: "text", text: password } } });
-    const stopped = await f.command<{ steps: number; skillId: string; instructions: string }>({ kind: "control", actor: owner, runId: owner, control: { action: "record-stop" } });
+    await f.command({
+      kind: "control",
+      actor: owner,
+      runId: owner,
+      control: { action: "takeover" },
+    });
+    await expect(
+      f.command({
+        kind: "control",
+        actor: owner,
+        runId: owner,
+        control: { action: "record-start" },
+      }),
+    ).resolves.toMatchObject({ recording: true });
+    await f.command({
+      kind: "control",
+      actor: owner,
+      runId: owner,
+      control: { action: "input", input: { kind: "click", x: 10, y: 10 } },
+    });
+    await f.command({
+      kind: "control",
+      actor: owner,
+      runId: owner,
+      control: { action: "input", input: { kind: "text", text: password } },
+    });
+    const stopped = await f.command<{ steps: number; skillId: string; instructions: string }>({
+      kind: "control",
+      actor: owner,
+      runId: owner,
+      control: { action: "record-stop" },
+    });
     expect(stopped.steps).toBe(2);
     expect(stopped.instructions).toContain("operator-provided secret");
     expect(stopped.instructions).not.toContain(password);
-    const skill = f.db.prepare("SELECT enabled, instructions FROM org_extension_skills WHERE id = ?").get(stopped.skillId) as { enabled: number; instructions: string };
+    const skill = f.db
+      .prepare("SELECT enabled, instructions FROM org_extension_skills WHERE id = ?")
+      .get(stopped.skillId) as { enabled: number; instructions: string };
     expect(skill.enabled).toBe(0);
     expect(skill.instructions).not.toContain(password);
     expect(JSON.stringify([...f.table.values()])).not.toContain(password);
@@ -600,29 +1273,146 @@ describe("browser profiles, snapshots, steps, and teach recording", () => {
 describe("masked browser secret requests", () => {
   it("seals a masked secret in the DO, fills one sensitive ref once, redacts it, and blocks automation afterwards", async () => {
     const f = fixture();
-    const { secretFills } = rendering();
+    const { secretFills, secretWrites, fillEvents, setFillEventHook } = rendering();
     const toolCallId = "secret_tool_call_1";
     const secret = `mask-${crypto.randomUUID()}`;
+    let keyupSawCompleteValue = false;
+    setFillEventHook((input, event) => {
+      if (event.type === "keyup" && input.value === secret) keyupSawCompleteValue = true;
+    });
     await f.command({ kind: "open", runId: owner, url: site });
     await f.command({ kind: "validate-secret-target", origin: site, ref: "r1.e2" });
     await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
-      kind: "secret-prepare", actor: owner, browserKey: browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+      kind: "secret-prepare",
+      actor: owner,
+      browserKey: browserKey,
+      toolCallId,
+      origin: site,
+      label: "Vendor password",
+      ref: "r1.e2",
+      secretKind: "password",
     });
-    const bad = await handleBrowserSecretRequests(request("/api/browser-secret-requests", { actor: outsider, method: "POST", body: { toolCallId, secret } }), f.env);
+    const bad = await handleBrowserSecretRequests(
+      request("/api/browser-secret-requests", {
+        actor: outsider,
+        method: "POST",
+        body: { toolCallId, secret },
+      }),
+      f.env,
+    );
     expect(bad.status).toBe(409);
-    const submitted = await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    const submitted = await handleBrowserSecretRequests(
+      request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }),
+      f.env,
+    );
     expect(submitted.status).toBe(200);
     expect(await submitted.text()).not.toContain(secret);
-    const result = await f.command<{ filled: boolean; snapshot: { elements: unknown[] } }>({ kind: "fill-secret", actor: owner, browserKey, toolCallId });
+    const result = await f.command<{ filled: boolean; snapshot: { elements: unknown[] } }>({
+      kind: "fill-secret",
+      actor: owner,
+      browserKey,
+      toolCallId,
+    });
     expect(result.filled).toBe(true);
     expect(secretFills).toEqual([secret]);
-    const retained = JSON.stringify([result, [...f.table.values()], f.db.prepare("SELECT * FROM audit_log").all()]);
-    expect(retained.includes(secret) || retained.includes(encodeURIComponent(secret)) || retained.includes(btoa(secret))).toBe(false);
-    const storedSession = [...f.table.values()].find((value) => typeof value === "object" && value !== null && "secretFills" in value) as { secretFills?: Array<Record<string, unknown>> } | undefined;
-    expect(Object.keys(storedSession?.secretFills?.[0] ?? {}).sort()).toEqual(["actor", "ciphertext", "origin", "toolCallId"]);
-    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toThrow(/Browser action failed|not supplied|expired/);
-    await expect(f.command({ kind: "steps", steps: [{ kind: "click", ref: "r2.e1" }] })).rejects.toThrow(/disabled after credential use|stale/);
-    await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(/disabled after credential use/);
+    expect(secretWrites.at(-1)).toBe(secret);
+    expect(keyupSawCompleteValue).toBe(true);
+    for (const type of ["keydown", "keypress", "beforeinput", "input", "keyup", "change"]) {
+      expect(fillEvents.some((event) => event.type === type)).toBe(true);
+    }
+    const retained = JSON.stringify([
+      result,
+      [...f.table.values()],
+      f.db.prepare("SELECT * FROM audit_log").all(),
+    ]);
+    expect(
+      retained.includes(secret) ||
+        retained.includes(encodeURIComponent(secret)) ||
+        retained.includes(btoa(secret)),
+    ).toBe(false);
+    const storedSession = [...f.table.values()].find(
+      (value) => typeof value === "object" && value !== null && "secretFills" in value,
+    ) as { secretFills?: Array<Record<string, unknown>> } | undefined;
+    expect(Object.keys(storedSession?.secretFills?.[0] ?? {}).sort()).toEqual([
+      "actor",
+      "ciphertext",
+      "origin",
+      "toolCallId",
+    ]);
+    await expect(
+      f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId }),
+    ).rejects.toThrow(/Browser action failed|not supplied|expired/);
+    await expect(
+      f.command({ kind: "steps", steps: [{ kind: "click", ref: "r2.e1" }] }),
+    ).rejects.toThrow(/disabled after credential use|stale/);
+    await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(
+      /disabled after credential use/,
+    );
+  });
+
+  it("reports fill success when verification clears an accepted one-time code", async () => {
+    const f = fixture();
+    const { secretFills, secretWrites, setFillEventHook } = rendering();
+    const toolCallId = "secret_tool_call_otp";
+    const secret = "928471";
+    setFillEventHook((input, event) => {
+      if (event.type === "input" && input.value === secret) input.value = "";
+    });
+    await f.command({ kind: "open", runId: owner, url: site });
+    await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+      kind: "secret-prepare",
+      actor: owner,
+      browserKey,
+      toolCallId,
+      origin: site,
+      label: "One-time code",
+      ref: "r1.e2",
+      secretKind: "otp",
+    });
+    await handleBrowserSecretRequests(
+      request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }),
+      f.env,
+    );
+    const result = await f.command<{ filled: boolean }>({
+      kind: "fill-secret",
+      actor: owner,
+      browserKey,
+      toolCallId,
+    });
+    expect(result.filled).toBe(true);
+    expect(secretWrites).toContain(secret);
+    expect(secretFills).toEqual([secret]);
+  });
+
+  it("fills a long Unicode-sensitive label with the same canonical metadata used at capture", async () => {
+    const f = fixture();
+    const { secretFills, setCapturedLabel } = rendering();
+    const toolCallId = "secret_tool_call_long_unicode";
+    const secret = `unicode-${crypto.randomUUID()}`;
+    setCapturedLabel(`${"x".repeat(159)}😀 password`);
+    await f.command({ kind: "open", runId: owner, url: site });
+    await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+      kind: "secret-prepare",
+      actor: owner,
+      browserKey,
+      toolCallId,
+      origin: site,
+      label: "Vendor password",
+      ref: "r1.e2",
+      secretKind: "password",
+    });
+    await handleBrowserSecretRequests(
+      request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }),
+      f.env,
+    );
+    const result = await f.command<{ filled: boolean }>({
+      kind: "fill-secret",
+      actor: owner,
+      browserKey,
+      toolCallId,
+    });
+    expect(result.filled).toBe(true);
+    expect(secretFills).toEqual([secret]);
   });
 
   it("masks reflected URL paths and never stores echoed raw ref labels", async () => {
@@ -632,12 +1422,29 @@ describe("masked browser secret requests", () => {
     const secret = `reflect-${crypto.randomUUID()}`;
     await f.command({ kind: "open", runId: owner, url: site });
     await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
-      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+      kind: "secret-prepare",
+      actor: owner,
+      browserKey,
+      toolCallId,
+      origin: site,
+      label: "Vendor password",
+      ref: "r1.e2",
+      secretKind: "password",
     });
-    await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
-    const result = await f.command<{ snapshot: { url: string } }>({ kind: "fill-secret", actor: owner, browserKey, toolCallId });
+    await handleBrowserSecretRequests(
+      request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }),
+      f.env,
+    );
+    const result = await f.command<{ snapshot: { url: string } }>({
+      kind: "fill-secret",
+      actor: owner,
+      browserKey,
+      toolCallId,
+    });
     expect(result.snapshot.url).toBe(site);
-    page.setUrl(`${site}/callback/${encodeURIComponent(secret)}?code=${encodeURIComponent(secret)}`);
+    page.setUrl(
+      `${site}/callback/${encodeURIComponent(secret)}?code=${encodeURIComponent(secret)}`,
+    );
     const read = await f.command<{ url: string }>({ kind: "read" });
     expect(read.url).toBe(site);
     expect(JSON.stringify(read)).not.toContain(secret);
@@ -656,13 +1463,30 @@ describe("masked browser secret requests", () => {
     const secret = `stale-${crypto.randomUUID()}`;
     await f.command({ kind: "open", runId: owner, url: site });
     await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
-      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+      kind: "secret-prepare",
+      actor: owner,
+      browserKey,
+      toolCallId,
+      origin: site,
+      label: "Vendor password",
+      ref: "r1.e2",
+      secretKind: "password",
     });
-    await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    await handleBrowserSecretRequests(
+      request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }),
+      f.env,
+    );
     setCapturedLabel("Password changed");
-    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toThrow(/Browser action failed|changed after the snapshot/);
+    await expect(
+      f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId }),
+    ).rejects.toThrow(/Browser action failed|changed after the snapshot/);
     setCapturedLabel("Password");
-    const retried = await f.command<{ filled: boolean }>({ kind: "fill-secret", actor: owner, browserKey, toolCallId });
+    const retried = await f.command<{ filled: boolean }>({
+      kind: "fill-secret",
+      actor: owner,
+      browserKey,
+      toolCallId,
+    });
     expect(retried.filled).toBe(true);
   });
 
@@ -674,11 +1498,23 @@ describe("masked browser secret requests", () => {
     setCapturedLabel("Password sk-aaaaaaaaaaaaaaaa");
     await f.command({ kind: "open", runId: owner, url: site });
     await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
-      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+      kind: "secret-prepare",
+      actor: owner,
+      browserKey,
+      toolCallId,
+      origin: site,
+      label: "Vendor password",
+      ref: "r1.e2",
+      secretKind: "password",
     });
-    await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    await handleBrowserSecretRequests(
+      request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }),
+      f.env,
+    );
     setCapturedLabel("Password sk-bbbbbbbbbbbbbbbb");
-    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toThrow(/Browser action failed|changed after the snapshot/);
+    await expect(
+      f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId }),
+    ).rejects.toThrow(/Browser action failed|changed after the snapshot/);
     expect(secretFills).toEqual([]);
   });
 
@@ -689,11 +1525,23 @@ describe("masked browser secret requests", () => {
     const secret = `nav-${crypto.randomUUID()}`;
     await f.command({ kind: "open", runId: owner, url: site });
     await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
-      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+      kind: "secret-prepare",
+      actor: owner,
+      browserKey,
+      toolCallId,
+      origin: site,
+      label: "Vendor password",
+      ref: "r1.e2",
+      secretKind: "password",
     });
-    await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    await handleBrowserSecretRequests(
+      request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }),
+      f.env,
+    );
     setSecretValidationHook(() => page.setUrl("https://evil.example.test/capture"));
-    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toThrow(/Browser action failed|changed after the snapshot/);
+    await expect(
+      f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId }),
+    ).rejects.toThrow(/Browser action failed|changed after the snapshot/);
     expect(secretFills).toEqual([]);
     expect(page.type).not.toHaveBeenCalled();
   });
@@ -705,13 +1553,27 @@ describe("masked browser secret requests", () => {
     const secret = `fail-${crypto.randomUUID()}`;
     await f.command({ kind: "open", runId: owner, url: site });
     await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
-      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+      kind: "secret-prepare",
+      actor: owner,
+      browserKey,
+      toolCallId,
+      origin: site,
+      label: "Vendor password",
+      ref: "r1.e2",
+      secretKind: "password",
     });
-    await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    await handleBrowserSecretRequests(
+      request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }),
+      f.env,
+    );
     setSecretFillFailure(new Error(`fill detached after ${secret}`));
-    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toSatisfy((error) => error instanceof Error && !error.message.includes(secret));
+    await expect(
+      f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId }),
+    ).rejects.toSatisfy((error) => error instanceof Error && !error.message.includes(secret));
     expect(secretFills).toEqual([]);
-    await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(/disabled after credential use/);
+    await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(
+      /disabled after credential use/,
+    );
     expect(JSON.stringify([...f.table.values()])).not.toContain(secret);
   });
 
@@ -721,12 +1583,31 @@ describe("masked browser secret requests", () => {
     const toolCallId = "secret_tool_call_reject";
     await f.command({ kind: "open", runId: owner, url: site });
     await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
-      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+      kind: "secret-prepare",
+      actor: owner,
+      browserKey,
+      toolCallId,
+      origin: site,
+      label: "Vendor password",
+      ref: "r1.e2",
+      secretKind: "password",
     });
     const headers = new Headers({ origin: app, "Cf-Access-Authenticated-User-Email": owner });
-    const rejected = await handleBrowserSecretRequests(new Request(`${app}/api/browser-secret-requests?toolCallId=${toolCallId}`, { method: "DELETE", headers }), f.env);
+    const rejected = await handleBrowserSecretRequests(
+      new Request(`${app}/api/browser-secret-requests?toolCallId=${toolCallId}`, {
+        method: "DELETE",
+        headers,
+      }),
+      f.env,
+    );
     expect(rejected.status).toBe(200);
-    await expect(browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), { kind: "secret-take", browserKey, toolCallId })).rejects.toThrow();
+    await expect(
+      browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+        kind: "secret-take",
+        browserKey,
+        toolCallId,
+      }),
+    ).rejects.toThrow();
   });
 });
 
@@ -738,31 +1619,60 @@ describe("employee browser profile lifecycle", () => {
     const second = await bootstrapBrowserProfileState(f.env, profile, "https://two.example");
     expect([first.revision, second.revision]).toEqual([1, 1]);
     const listed = await listBrowserProfileStates(f.env, profile);
-    expect(listed.map((item) => item.origin).sort()).toEqual(["https://one.example", "https://two.example"]);
+    expect(listed.map((item) => item.origin).sort()).toEqual([
+      "https://one.example",
+      "https://two.example",
+    ]);
     expect(JSON.stringify(listed)).not.toMatch(/cookie|secret|ciphertext/i);
-    const cookieState = { version: 1 as const, origin: "https://one.example", cookies: [{ name: "session", value: "saved" }], capturedAt: Date.now() };
+    const cookieState = {
+      version: 1 as const,
+      origin: "https://one.example",
+      cookies: [{ name: "session", value: "saved" }],
+      capturedAt: Date.now(),
+    };
     expect(await saveBrowserProfileState(f.env, profile, cookieState)).toBe(true);
     const repeat = await bootstrapBrowserProfileState(f.env, profile, "https://one.example");
     expect(repeat.revision).toBe(2);
-    expect((await loadBrowserProfileState(f.env, profile, "https://one.example"))?.cookies).toEqual(cookieState.cookies);
+    expect((await loadBrowserProfileState(f.env, profile, "https://one.example"))?.cookies).toEqual(
+      cookieState.cookies,
+    );
     expect(await revokeBrowserProfileStates(f.env, profile, "https://one.example")).toBe(1);
-    expect((await listBrowserProfileStates(f.env, profile)).map((item) => item.origin)).toEqual(["https://two.example"]);
+    expect((await listBrowserProfileStates(f.env, profile)).map((item) => item.origin)).toEqual([
+      "https://two.example",
+    ]);
     expect(await loadBrowserProfileState(f.env, profile, "https://one.example")).toBeFalsy();
-    expect(await saveBrowserProfileState(f.env, profile, { version: 1, origin: "https://one.example", cookies: [], capturedAt: Date.now() })).toBe(false);
+    expect(
+      await saveBrowserProfileState(f.env, profile, {
+        version: 1,
+        origin: "https://one.example",
+        cookies: [],
+        capturedAt: Date.now(),
+      }),
+    ).toBe(false);
     expect(await revokeBrowserProfileStates(f.env, profile)).toBe(1);
     expect(await listBrowserProfileStates(f.env, profile)).toEqual([]);
     const rebooted = await bootstrapBrowserProfileState(f.env, profile, "https://one.example");
     expect(rebooted.origin).toBe("https://one.example");
-    expect((await loadBrowserProfileState(f.env, profile, "https://one.example"))?.cookies).toEqual([]);
+    expect((await loadBrowserProfileState(f.env, profile, "https://one.example"))?.cookies).toEqual(
+      [],
+    );
   });
 });
 
 describe("browser snapshot safety contracts", () => {
   it("detects bot checks as takeover signals and bounds declarative steps", () => {
-    expect(classifyBotCheck("Verify you are human", "Complete the captcha to continue").takeoverRecommended).toBe(true);
+    expect(
+      classifyBotCheck("Verify you are human", "Complete the captcha to continue")
+        .takeoverRecommended,
+    ).toBe(true);
     expect(classifyBotCheck("Vendor console", "Dashboard ready").suspected).toBe(false);
-    expect(browserStepsSchema.safeParse([{ kind: "click", ref: "r1.e1", extra: true }]).success).toBe(false);
-    expect(browserStepsSchema.safeParse(Array.from({ length: 13 }, () => ({ kind: "wait", ms: 100 }))).success).toBe(false);
+    expect(
+      browserStepsSchema.safeParse([{ kind: "click", ref: "r1.e1", extra: true }]).success,
+    ).toBe(false);
+    expect(
+      browserStepsSchema.safeParse(Array.from({ length: 13 }, () => ({ kind: "wait", ms: 100 })))
+        .success,
+    ).toBe(false);
     expect(browserStepsSchema.safeParse([{ kind: "wait", ms: 100 }]).success).toBe(true);
   });
 });

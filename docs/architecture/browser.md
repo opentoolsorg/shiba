@@ -55,14 +55,18 @@ ephemeral refs (`r<revision>.e<n>`). `browser_snapshot` refreshes those refs;
 `browser_click` and `browser_type` accept either a selector (with the existing
 approval gate) or one fresh ref. Ref use is approval-gated in chat; the DO also
 rejects sensitive credential fields and unapproved submit-like targets using
-server-owned snapshot metadata. Ref targets expose only the redacted label
-copy shown in the snapshot. For freshness they also retain a vault-encrypted
-copy of the exact label, bound to the browser session, so two distinct echoed
-labels that redact to the same text cannot pass as the same control; raw labels
-are never stored in browser-session state or tool output. Refs are
+server-owned snapshot metadata. Ref targets expose and persist only the
+redacted display label copy shown in the snapshot. Exact canonical labels are
+held only in non-persisted Durable Object memory for freshness comparison, so
+ordinary browsing does not depend on vault configuration and a Durable Object
+restart fails closed until a fresh snapshot. Canonical labels use one shared
+Unicode-code-point-safe capture/verification helper, which also uses the same
+full canonical label for sensitivity classification; exact labels over 1,024
+code points are not truncatingly compared and fail closed instead. Two distinct echoed labels that
+redact to the same display text therefore cannot pass as the same control. Refs are
 generation-scoped: after an action returns a new snapshot, old refs fail
 closed. Before using a ref the DO re-inspects the structural selector in the page and requires the visible role,
-tag, exact unsealed label, sensitivity, and submit-like classification to match the captured
+tag, exact canonical label, sensitivity, and submit-like classification to match the captured
 snapshot metadata; changed or ambiguous elements fail closed. Cookie-consent rejection is a
 fixed server-owned helper that only clicks explicit reject/decline/necessary
 labels; ambiguous or accept-only banners are left alone. Bot-check markers are
@@ -115,7 +119,11 @@ fill. The fill itself is navigation-race safe: a secretless validation runs in
 one isolated browser execution context, and the secret is sent only to that
 same context after validation. Cross-document navigation destroys the context
 before the second call, while the fill call revalidates origin and target
-atomically before writing the value. Fill or navigation failure cannot leave
+atomically before writing the value. The write is input-compatible rather than
+a bare value assignment: it focuses the control and emits the keyboard,
+beforeinput, input, and change lifecycle while inserting the value. Completing
+that write/event sequence is success; verification logic may legitimately
+clear an accepted one-time code afterwards. Fill or navigation failure cannot leave
 an unfenced browser or reusable request. Subsequent snapshots and reads decrypt only server-owned
 ciphertext retained for the life of the browser session for redaction
 matching; raw, URL-encoded, and base64/base64url forms are stripped. After
