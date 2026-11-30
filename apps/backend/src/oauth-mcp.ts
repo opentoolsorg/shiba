@@ -281,7 +281,8 @@ function handleDiscovery(request: Request, pathname: string): Response | null {
     return Response.json({
       resource: `${origin}/mcp`,
       authorization_servers: [origin],
-      scopes_supported: [...OAUTH_SCOPE_TIERS, ...SCOPES],
+      scopes_supported: [...EVERYTHING_TIER_SCOPES],
+      scope_tiers_supported: [...OAUTH_SCOPE_TIERS],
       bearer_methods_supported: ["header"],
     });
   }

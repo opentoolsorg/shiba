@@ -17,7 +17,7 @@ import { recordEmployeeBundleProfileOwner } from "./employee-bundles-store.js";
 import { visibleEmployees } from "./governance/employee-access.js";
 import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
-import { disableEmployeeEmail, enableEmployeeEmail, EmployeeEmailError } from "./employee-email.js";
+import { disableEmployeeEmail, enableEmployeeEmail, EmployeeEmailError, retireDeletedEmployeeEmail } from "./employee-email.js";
 import { lookupEmployeeEmail } from "./email-directory-do.js";
 
 function publicAgent(record: Awaited<ReturnType<typeof listCustomAgents>>[number]) {
@@ -83,7 +83,8 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
       if (request.method === "GET") {
         const routing = agent.config.emailRouting;
         const directory = routing && env.EmailDirectory ? await lookupEmployeeEmail(env, routing.address).catch(() => null) : null;
-        return Response.json({ ok: true, emailRouting: routing ?? { enabled: false }, directory }, { headers: { "cache-control": "no-store" } });
+        const visibleDirectory = routing?.enabled && directory?.orgId === agent.orgId && directory.agentId === agent.id ? directory : null;
+        return Response.json({ ok: true, emailRouting: routing ?? { enabled: false }, directory: visibleDirectory }, { headers: { "cache-control": "no-store" } });
       }
       if (request.method === "DELETE") {
         const updated = await disableEmployeeEmail(env, agent);
@@ -269,7 +270,9 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
 
   if (agentId && request.method === "DELETE") {
     try {
-      await deleteCustomAgent(env, auth.orgId, agentId);
+      const agent = await getCustomAgentById(env, auth.orgId, agentId, { includeArchived: true });
+      if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+      await retireDeletedEmployeeEmail(env, agent, () => deleteCustomAgent(env, auth.orgId, agentId));
       return Response.json({ ok: true });
     } catch {
       return Response.json({ ok: false, error: "not_found" }, { status: 404 });

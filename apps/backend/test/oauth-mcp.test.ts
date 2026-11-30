@@ -511,6 +511,17 @@ describe("product scope tiers", () => {
     expect(metadata.scopes_supported).toEqual(expect.arrayContaining(["read", "read-write", "everything", "runs:read"]));
   });
 
+
+
+  it("uses discovered protected-resource scopes as a valid client fallback", async () => {
+    const { env } = makeEnv();
+    const response = await handleOAuth(new Request(`${ORIGIN}/.well-known/oauth-protected-resource`), env, null);
+    const metadata = (await response!.json()) as { scopes_supported: string[] };
+    expect(metadata.scopes_supported).not.toEqual(expect.arrayContaining(["read", "read-write", "everything"]));
+    const { token } = await grantWithScope(env, metadata.scopes_supported.join(" "));
+    expect(typeof token?.access_token).toBe("string");
+  });
+
   it("expands read to read-only granular scopes and labels the grant read", async () => {
     const { env, sqlite } = makeEnv();
     const { token } = await grantWithScope(env, "read");

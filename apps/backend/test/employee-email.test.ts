@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { fakeSqlStorage } from "./fixtures/do-sql-storage.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import type { Env } from "../src/env.js";
-import { createCustomAgent } from "../src/custom-agents-store.js";
-import { EmailDirectory } from "../src/email-directory-do.js";
-import { disableEmployeeEmail, enableEmployeeEmail, resolveEmployeeEmailRecipient } from "../src/employee-email.js";
+import { createCustomAgent, deleteCustomAgent, updateCustomAgent } from "../src/custom-agents-store.js";
+import { EmailDirectory, lookupEmployeeEmail } from "../src/email-directory-do.js";
+import { disableEmployeeEmail, enableEmployeeEmail, resolveEmployeeEmailRecipient, retireDeletedEmployeeEmail } from "../src/employee-email.js";
 import { Mailbox } from "../src/mailbox-do.js";
 
 function addMailboxDirectory(env: Env): void {
@@ -92,4 +92,27 @@ describe("per-employee email routing", () => {
     const resolved = await resolveEmployeeEmailRecipient(env, "shared@agents.example.com");
     expect(resolved.inEmployeeDomain && resolved.recipient?.agent.id).toBe(first.id);
   });
+
+  it("keeps an active claim when a stale disable request conflicts", async () => {
+    const env = harness();
+    const agent = await createCustomAgent(env, "org-a", "scout", { name: "Scout", instructions: "Triage mail." });
+    const enabled = await enableEmployeeEmail(env, agent, { localPart: "scout" });
+    await updateCustomAgent(env, "org-a", agent.id, { ...enabled.config, instructions: "Updated elsewhere." }, enabled.version);
+    await expect(disableEmployeeEmail(env, enabled, enabled.version)).rejects.toThrow("Version conflict");
+    const resolved = await resolveEmployeeEmailRecipient(env, "scout@agents.example.com");
+    expect(resolved.inEmployeeDomain && resolved.recipient?.agent.id).toBe(agent.id);
+  });
+
+  it("releases a renamed address and permanent deletion releases the current address", async () => {
+    const env = harness();
+    const agent = await createCustomAgent(env, "org-a", "scout", { name: "Scout", instructions: "Triage mail." });
+    const enabled = await enableEmployeeEmail(env, agent, { localPart: "scout" });
+    const renamed = await enableEmployeeEmail(env, enabled, { localPart: "research", expectedVersion: enabled.version });
+    expect(renamed.config.emailRouting?.address).toBe("research@agents.example.com");
+    expect(await lookupEmployeeEmail(env, "scout@agents.example.com")).toBeNull();
+    expect(await lookupEmployeeEmail(env, "research@agents.example.com")).toMatchObject({ agentId: agent.id });
+    await retireDeletedEmployeeEmail(env, renamed, () => deleteCustomAgent(env, "org-a", agent.id));
+    expect(await lookupEmployeeEmail(env, "research@agents.example.com")).toBeNull();
+  });
+
 });

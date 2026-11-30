@@ -32,7 +32,7 @@
 import PostalMime, { addressParser, type Address, type Attachment } from "postal-mime";
 import { buildEmailEnvelope } from "./channels/email/index.js";
 import type { Env } from "./env.js";
-import { mailboxDirectoryStub, mailboxStub } from "./mailbox-do.js";
+import { mailboxDirectoryStub, mailboxStub, registeredMailbox } from "./mailbox-do.js";
 import {
   EMPTY_SUBJECT,
   randomHex,
@@ -347,12 +347,25 @@ export async function handleInboundEmail(
   try {
     const employeeResolution = await resolveEmployeeEmailRecipient(env, to);
     if (employeeResolution.inEmployeeDomain && employeeResolution.recipient === null) {
-      stats.unregisteredDrops += 1;
-      logWarn("inbound_email_dropped_unregistered", { to, reason: "employee_address_unavailable" });
-      // Unknown, disabled, archived, mismatched, and never-provisioned employee
-      // addresses deliberately share the registered-mailbox negative response.
-      message.setReject("Unknown address");
-      return;
+      const mailbox = await registeredMailbox(env, to).catch((error: unknown) => {
+        logWarn("inbound_email_directory_lookup_failed", {
+          to,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        stats.directoryErrors += 1;
+        throw error instanceof Error ? error : new Error(String(error));
+      });
+      // A missing employee claim is definitive only for employee-provisioned
+      // rows. Operator-managed legacy mailboxes predate the employee directory
+      // and intentionally continue to receive mail on a shared domain.
+      if (employeeResolution.claim || mailbox?.source === "employee" || mailbox === null) {
+        stats.unregisteredDrops += 1;
+        logWarn("inbound_email_dropped_unregistered", { to, reason: "employee_address_unavailable" });
+        // Unknown, disabled, archived, mismatched, and never-provisioned employee
+        // addresses deliberately share the registered-mailbox negative response.
+        message.setReject("Unknown address");
+        return;
+      }
     }
     employeeRecipient = employeeResolution.inEmployeeDomain ? employeeResolution.recipient : null;
   } catch (error) {
