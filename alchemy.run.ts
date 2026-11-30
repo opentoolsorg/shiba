@@ -327,7 +327,11 @@ export const Worker = Cloudflare.Worker("Worker", {
     }),
     AGENT_AUDIT: Cloudflare.D1.Database("AGENT_AUDIT", {
       name: `shiba-audit${resSuffix}`,
-      ...(isPreview ? { migrations: "./apps/backend/migrations" } : {}),
+      // Previews and self-hosted bootstrap installs own their whole database, so
+      // Alchemy can adopt/apply the append-only migration history with the same
+      // Cloudflare credential that created the database. Hosted live remains a
+      // deliberate operator step.
+      ...(isPreview || process.env.SHIBA_SELF_HOST === "1" ? { migrations: "./apps/backend/migrations" } : {}),
     }),
     MEMORY_VECTORS: Cloudflare.Vectorize.Index("MEMORY_VECTORS", {
       name: `shiba-memory${resSuffix}`,

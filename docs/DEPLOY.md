@@ -30,7 +30,7 @@ Every preview store, queue, workflow and container name ends in `-pr-<number>`. 
 
 ## Prerequisites
 
-- Node.js **22.15+**, **pnpm 10+**
+- Node.js **22.23.4+**, **pnpm 10+**
 - **Workers Paid** (Containers + Durable Objects)
 - **Docker** (or OrbStack) for Sandbox image build unless `SANDBOX_IMAGE` points at a pre-pushed `registry.cloudflare.com/...` ref
 - Cloudflare account with Workers, DO, Containers, Workers AI, KV, R2, D1, Vectorize enabled
@@ -100,10 +100,10 @@ Use an isolated Alchemy stage so live hostnames and stores are never touched.
    pnpm deploy:alchemy
    ```
 
-4. **D1 migrations (remote)** — run on the Mac after the Worker exists:
+4. **D1 migrations (remote)** — self-hosted bootstrap (`SHIBA_SELF_HOST=1`) lets Alchemy adopt/apply the append-only migration history during the deploy. For a wrangler-only rollback install, or if migrations must be finished manually, use the account-local helper; it resolves the operator's database id instead of trusting the checked-in upstream id:
 
    ```sh
-   npx wrangler d1 migrations apply shiba-audit --remote --config apps/backend/wrangler.jsonc
+   node scripts/apply-remote-d1-migrations.mjs
    ```
 
 5. Verify: Access login (if configured), `/internal/health`, `/api/setup/status`, throwaway task with publishing disabled.
@@ -114,10 +114,14 @@ Use an isolated Alchemy stage so live hostnames and stores are never touched.
 
 1. `SHIBA_DEPLOY_PHASE=locked` uploads `apps/backend/src/installer-lock.ts`, a Worker that re-exports the production Durable Object/workflow classes but refuses every route except thin `/internal/health` liveness. Queue delivery is retried rather than acknowledged, so existing jobs survive the locked phase.
 2. `SHIBA_DEPLOY_PHASE=access` keeps that locked Worker live while Alchemy creates/updates the managed Access application and exact machine-caller bypass destinations.
-3. `SHIBA_DEPLOY_PHASE=open` uploads the real `src/index.ts` Worker with the managed Access AUD. The production ingress verifies `Cf-Access-Jwt-Assertion` in-Worker before trusting identity headers.
+3. `SHIBA_DEPLOY_PHASE=open` uploads the real `src/index.ts` Worker with the managed Access AUD. The production ingress verifies `Cf-Access-Jwt-Assertion` in-Worker before trusting identity headers. Because bootstrap sets `SHIBA_SELF_HOST=1`, Alchemy also adopts/applies the append-only D1 migration history with the same deploy credential.
 4. The deploy verifies `https://<WORKER_HOSTNAME>/internal/health` and records the wake step in `.shiba/selfhost-install.json` (gitignored, metadata only). A failed bootstrap resumes at the first incomplete phase; a verified install uses the normal open deploy for later upgrades.
 
 Never run the lock-first sequence against the upstream production custom domain. `scripts/deploy.mjs --lock-first` requires `SHIBA_SELF_HOST=1`, the live stage, `WORKER_HOSTNAME`, and `ACCESS_EMAILS`; it refuses `app.tryshiba.dev`, preview/destroy/plan operations, and inherited manual `SHIBA_DEPLOY_PHASE` values.
+
+### Browser-driven installer Worker boundary
+
+`apps/installer` contains a standalone Deploy-to-Cloudflare installer Worker vertical slice with OAuth/PKCE, encrypted session token storage, digest-pinned artifact loading, lock-first upload ordering, Access setup, publish, wake, resume, and fail-closed manual prerequisites. It is **not** the default self-host path and is not a replacement for Alchemy bootstrap: the current full Shiba backend requires capabilities that the raw API installer explicitly refuses to fake (containers, static assets, workflows, secrets, and D1 migration execution). Its artifact schema is also not yet produced by the repository build. Operators evaluating that lane must read `apps/installer/README.md` and treat absent artifact/capability support as a block, not as permission to paste owner credentials into a browser.
 
 ### Required / optional secrets
 
@@ -180,7 +184,7 @@ pnpm build
 # Secrets: repeat for each name in apps/backend/worker-secrets.json you use
 npx wrangler secret put GITHUB_TOKEN --config apps/backend/wrangler.jsonc
 # ...
-npx wrangler d1 migrations apply shiba-audit --remote --config apps/backend/wrangler.jsonc
+node scripts/apply-remote-d1-migrations.mjs
 node scripts/deploy.mjs --stage=prod --wrangler
 ```
 

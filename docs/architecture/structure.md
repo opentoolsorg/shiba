@@ -10,12 +10,15 @@ shiba/
 ├── apps/
 │   ├── backend/               # Cloudflare Worker: API, Durable Objects, queues,
 │   │                          # workflows, integrations, execution control, static assets
+│   ├── installer/             # standalone browser-driven installer Worker vertical slice
 │   ├── frontend/              # React dashboard source, built into apps/backend/public
 │   ├── web/                   # Astro + Starlight marketing/docs site
 │   ├── docs/                  # mintlify docs source, static-exported into the backend
 │   └── local-daemon/          # optional paired-machine daemon
 └── packages/
     ├── shared/                # protocol and control-plane types used across boundaries
+    ├── sandbox/               # sandbox provider interface and built-in adapters
+    ├── selfhost/              # scoped npm artifact for pinned no-checkout installs
     └── ui/                    # reusable dashboard primitives
 ```
 
@@ -91,7 +94,7 @@ authority.
 | **Artifacts and recall** | R2, KV, Vectorize, memory modules | Private object bytes, token lookup, embeddings/recall, governed memory. |
 | **Async control** | Queues and Workflows | Retryable jobs and long-running orchestration. They are infrastructure lanes, not places to hide authority decisions. |
 | **Integrations** | workspace integrations, OpenConnector boundary, external MCP | Connected apps and tools. Connections/grants are workspace authority; execution still requires task-level approval/policy. |
-| **Deployment** | `alchemy.run.ts`, `apps/backend/wrangler*.jsonc`, turbo | Infrastructure definitions, environment-specific deploys, preview/dev configuration. |
+| **Deployment** | `alchemy.run.ts`, `apps/backend/wrangler*.jsonc`, turbo, `apps/installer`, `packages/selfhost` | Infrastructure definitions, environment-specific deploys, preview/dev configuration, pinned source-release acquisition, bootstrap orchestration, and the bounded browser-driven installer experiment. |
 
 ## Keep this document current
 

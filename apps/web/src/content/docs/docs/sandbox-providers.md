@@ -32,6 +32,25 @@ SHIBA_DOCKER_SANDBOX_IMAGE=shiba-sandbox:local   # docker build -f apps/backend/
 
 The backend **refuses** `docker-local` unless `SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1`, so you cannot accidentally disable egress enforcement in production.
 
+## Docker "runner node" evaluation
+
+A separate OpenBot-style Docker runner service is not a Cloudflare Containers
+replacement. Shiba already has two narrower lanes that cover coherent use cases:
+
+- the paired **Local Machine Host** (`scripts/shiba-local-daemon.mjs` plus
+  `LocalDispatch`) is an outbound-only, device-authenticated execution lane for
+  operator-approved machines; and
+- `docker-local` is a trusted single-box development adapter with the explicit
+  unenforced-egress opt-in described above.
+
+A production runner node needs the same approval lineage, device identity,
+claim/settlement, cancellation, evidence, egress, preview, reaping, and
+publication boundaries as the existing lanes. Implementing it as a parallel
+Docker control plane duplicates that authority model and, on ordinary Docker
+networking, still cannot enforce Worker-side egress. Treat any such runner as a
+bounded execution lane with those controls, not as a drop-in way to bypass
+Cloudflare Containers or the approval boundary.
+
 ## Multi-provider via ComputeSDK (`computesdk`)
 
 [ComputeSDK](https://github.com/computesdk/computesdk) (MIT, core **4.1.12**) unifies ~25 sandbox vendors behind one TypeScript API (`compute.instances.create`, `runCommand`, `filesystem`, `getUrl`, `destroy`).

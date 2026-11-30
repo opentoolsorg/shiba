@@ -33,7 +33,7 @@
     "check:ci": "pnpm check:agent-context && pnpm theme:check && biome ci --formatter-enabled=false --assist-enabled=false . && pnpm check:knip && pnpm check:deps",
     "check:deps": "sherif -i tailwindcss -i zod@4.6.6",
     "check:knip": "node scripts/check-knip-baseline.mjs",
-    "check:deploy": "node scripts/check-alchemy-drift.mjs && node scripts/check-dogfood-drift.mjs && node scripts/check-dogfood-image-pin.mjs && node scripts/check-env-types.mjs && node --experimental-strip-types --test scripts/deploy-config.test.mjs scripts/check-dogfood-drift.test.mjs scripts/check-slack-setup.test.mjs scripts/release.test.mjs scripts/env-file.test.mjs scripts/lock-first.test.mjs",
+    "check:deploy": "node scripts/check-alchemy-drift.mjs && node scripts/check-dogfood-drift.mjs && node scripts/check-dogfood-image-pin.mjs && node scripts/check-env-types.mjs && node --experimental-strip-types --test scripts/deploy-config.test.mjs scripts/check-dogfood-drift.test.mjs scripts/check-slack-setup.test.mjs scripts/release.test.mjs scripts/apply-remote-d1-migrations.test.mjs scripts/build-source-release.test.mjs scripts/env-file.test.mjs scripts/lock-first.test.mjs",
     "check:dev-vars": "node scripts/check-dev-vars-example.mjs",
     "check:source-layout": "node scripts/source-layout.mjs --check",
     "format": "biome format --write .",
