@@ -1,3 +1,4 @@
+export * from "./agent-package-import.js";
 /**
  * @shiba/shared — single source of truth for wire types between the
  * backend Worker, the dashboard frontend, and the docs site. Pure
@@ -16,6 +17,7 @@ export * from "./command-receipts.js";
 export * from "./run-signals.js";
 export * from "./mailbox.js";
 export * from "./mcp.js";
+export * from "./mcp-registry.js";
 export * from "./memory.js";
 export * from "./knowledge.js";
 export * from "./governance.js";

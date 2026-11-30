@@ -140,7 +140,7 @@ All declared infrastructure bindings must be available for deployment even when 
 
 | Category | Binding names |
 | --- | --- |
-| Core state and sandbox | `CodingOrchestrator`, `OpenCodeAgent`, `Sandbox`, `Automations`, `Mailbox`, `Memory`, `Waitlist`, `ModelConfig`, `LocalDispatch`, `ChatGptAuth`, `UserProviderOAuth` |
+| Core state and sandbox | `CodingOrchestrator`, `OpenCodeAgent`, `Sandbox`, `Automations`, `Mailbox`, `EmailDirectory`, `Memory`, `Waitlist`, `ModelConfig`, `LocalDispatch`, `ChatGptAuth`, `UserProviderOAuth` |
 | Assets and compute | `ASSETS`, `AI`, `LOADER`, `BROWSER` |
 | Storage and limits | `AGENT_TOKENS`, `AGENT_AUDIT`, `ATTACHMENTS`, `MEMORY_VECTORS`, `MCP_RATE_LIMIT` |
 | Email transport | `SEND_EMAIL` |

@@ -14,6 +14,7 @@ import { ensureLiveCodingModel } from "./coding-model.js";
 import type { Env } from "./env.js";
 import { reportError } from "./observability.js";
 import { Mailbox } from "./mailbox-do.js";
+import { EmailDirectory } from "./email-directory-do.js";
 import { MCP_PRINCIPAL_HEADER } from "./mcp-principal.js";
 import { Memory } from "./memory-do.js";
 import { Sandbox, SandboxOutbound } from "./sandbox.js";
@@ -59,6 +60,7 @@ export {
   UserProviderOAuth,
   LocalDispatch,
   Mailbox,
+  EmailDirectory,
   Memory,
   ModelConfig,
   Sandbox,

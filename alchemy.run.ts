@@ -53,6 +53,7 @@ import { deploymentConfig } from "./deploy-config.js";
 import type { CodingOrchestrator } from "./apps/backend/src/agents/orchestrator.js";
 import type { OpenCodeAgent } from "./apps/backend/src/agents/opencode-agent.js";
 import type { Mailbox } from "./apps/backend/src/mailbox-do.js";
+import type { EmailDirectory } from "./apps/backend/src/email-directory-do.js";
 import type { Memory } from "./apps/backend/src/memory-do.js";
 import type { Sandbox } from "./apps/backend/src/sandbox.js";
 import type { Waitlist } from "./apps/backend/src/waitlist-do.js";
@@ -274,6 +275,9 @@ export const Worker = Cloudflare.Worker("Worker", {
     Mailbox: Cloudflare.DurableObject<Mailbox>("Mailbox", {
       className: "Mailbox",
     }),
+    EmailDirectory: Cloudflare.DurableObject<EmailDirectory>("EmailDirectory", {
+      className: "EmailDirectory",
+    }),
     Memory: Cloudflare.DurableObject<Memory>("Memory", {
       className: "Memory",
     }),
@@ -490,6 +494,9 @@ export const Worker = Cloudflare.Worker("Worker", {
       : {}),
     // Upstream MCP egress is deny-by-default; operators add exact public hosts explicitly.
     MCP_TRUSTED_HOSTS: "",
+    // Empty means per-employee email routing is unavailable; operators set the
+    // Email Routing catch-all domain through the deploy environment.
+    EMPLOYEE_EMAIL_DOMAIN: "",
     // T56 (PLAN.md §20): the shipped role pin, as a LITERAL env member — the
     // drift guard compares declared vars by value (scripts/check-alchemy-drift.mjs),
     // so a configVars() spread would read as an absent var.
@@ -585,6 +592,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "EMAIL_TASK_SENDERS",
       "EMAIL_TASK_EMPLOYEES",
       "EMAIL_TASK_REPOS",
+      "EMPLOYEE_EMAIL_DOMAIN",
       "DISCORD_APPROVERS",
       "DISCORD_CHANNEL_REPOS",
       "DISCORD_AGENT_HARNESS",

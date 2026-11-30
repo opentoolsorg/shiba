@@ -218,6 +218,41 @@ async function queueDraftSend(env: Env, draftId: string): Promise<Response> {
   });
 }
 
+
+/** PATCH /api/drafts/:id — edit only rows still in `draft`; queued rows are immutable so approvals freeze what a person saw. */
+async function updateInboxDraft(env: Env, request: Request, draftId: string): Promise<Response> {
+  const located = await findInboxDraft(env, draftId);
+  if (located === null) {
+    return Response.json({ error: `Draft "${draftId}" was not found in any registered mailbox.` }, { status: 404 });
+  }
+  const body = await jsonObjectBody(request);
+  const allowed = new Set(["to_addr", "subject", "body_text"]);
+  if (Object.keys(body).some((key) => !allowed.has(key))) {
+    return Response.json({ error: "Only to_addr, subject, and body_text are editable." }, { status: 400 });
+  }
+  if (Object.entries(body).some(([, value]) => typeof value !== "string")) {
+    return Response.json({ error: "Draft fields must be strings." }, { status: 400 });
+  }
+  const fields: Record<string, unknown> = {};
+  if (Object.hasOwn(body, "to_addr")) fields.to_addr = body.to_addr;
+  if (Object.hasOwn(body, "subject")) fields.subject = body.subject;
+  if (Object.hasOwn(body, "body_text")) fields.body_text = body.body_text;
+  if (Object.keys(fields).length === 0) return Response.json({ error: "Provide to_addr, subject, or body_text." }, { status: 400 });
+  try {
+    const updated = await mailboxDoJson<{ draft: DraftRecord }>(
+      mailboxStub(env, located.mailbox),
+      `/drafts/${encodeURIComponent(draftId)}`,
+      { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) },
+    );
+    return Response.json({ mailbox: located.mailbox, draft: updated.draft });
+  } catch (error) {
+    if (error instanceof InputError && error.message.includes("only drafts still in 'draft' are editable")) {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
+    throw error;
+  }
+}
+
 export async function handleInbox(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   const { pathname } = url;
@@ -225,6 +260,7 @@ export async function handleInbox(request: Request, env: Env): Promise<Response 
   const attachmentMatch = /^\/api\/emails\/([^/]+)\/attachments\/([^/]+)$/.exec(pathname);
   const emailReadId = /^\/api\/emails\/([^/]+)\/read$/.exec(pathname)?.[1];
   const threadId = /^\/api\/threads\/([^/]+)$/.exec(pathname)?.[1];
+  const draftId = /^\/api\/drafts\/([^/]+)$/.exec(pathname)?.[1];
   const draftSendId = /^\/api\/drafts\/([^/]+)\/send$/.exec(pathname)?.[1];
   if (
     pathname !== "/api/mailboxes" &&
@@ -235,6 +271,7 @@ export async function handleInbox(request: Request, env: Env): Promise<Response 
     attachmentMatch === null &&
     emailReadId === undefined &&
     threadId === undefined &&
+    draftId === undefined &&
     draftSendId === undefined
   ) {
     return null;
@@ -469,6 +506,10 @@ export async function handleInbox(request: Request, env: Env): Promise<Response 
         return Response.json({ mailbox: registered, draft: created.draft }, { status: 201 });
       }
       return methodNotAllowed();
+    }
+    if (draftId !== undefined) {
+      if (request.method !== "PATCH") return methodNotAllowed();
+      return await updateInboxDraft(env, request, draftId);
     }
     if (draftSendId !== undefined) {
       if (request.method !== "POST") return methodNotAllowed();

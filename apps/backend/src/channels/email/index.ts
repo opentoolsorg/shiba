@@ -159,12 +159,8 @@ function conversationKeyFor(sender: string): string {
   return EMAIL_ADDRESS_RE.test(sender) ? `email:${sender}` : "";
 }
 
-export const emailTransport: ChannelTransport = {
-  channel: "email",
-  async verify(rawBody, headers, env) {
-    if (!env.EMAIL_TASK_SENDERS?.trim() || !env.EMAIL_TASK_EMPLOYEES?.trim()) {
-      return { ok: false, status: 503, error: "Email task intake is not configured." };
-    }
+/** DMARC/envelope verification shared by the static env lane and explicit per-employee routing. */
+export async function verifyEmailEnvelope(rawBody: string, headers: Headers): Promise<{ ok: true } | { ok: false; status: 401 | 503; error: string }> {
     const [authserv = "", ...props] = firstAuthenticationResults(headers)
       .split(";")
       .map((part) => part.trim());
@@ -192,6 +188,15 @@ export const emailTransport: ChannelTransport = {
       };
     }
     return { ok: true };
+}
+
+export const emailTransport: ChannelTransport = {
+  channel: "email",
+  async verify(rawBody, headers, env) {
+    if (!env.EMAIL_TASK_SENDERS?.trim() || !env.EMAIL_TASK_EMPLOYEES?.trim()) {
+      return { ok: false, status: 503, error: "Email task intake is not configured." };
+    }
+    return verifyEmailEnvelope(rawBody, headers);
   },
   parse(rawBody): InboundMessage | null {
     const envelope = parseEnvelope(rawBody);

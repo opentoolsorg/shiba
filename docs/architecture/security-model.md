@@ -99,6 +99,31 @@ AI employees broaden the security model beyond the coding sandbox:
 - employee-to-employee execution remains disabled until the coordination gates
   in `docs/team-employee-coordination.md` pass.
 
+## Self-configuration receipts and undo
+
+Employee tool levels still cannot weaken sandbox, publication, or external-write
+approval requirements. A dashboard level change is itself a self-configuration
+action: the backend returns a durable receipt containing the previous and new
+level and a short-lived single-use undo token. Only the token hash is stored.
+Undo restores exactly the previous level for up to ten minutes and requires the
+same authenticated human employee-management authority as the original change.
+It is a convenience for low-risk tool policy correction, not a way to recall an
+action that already ran or to reverse an external effect.
+
+## Routine URL watch boundary
+
+URL watches are unauthenticated Worker-side reads of configured public HTTPS
+URLs. Userinfo credentials, fragments, localhost and IP-literal hosts, `.local`
+and `.internal` names, redirects, and common credential-bearing query parameter
+names are rejected. Response reads are bounded, redirected output is not
+followed, and query strings are redacted before the URL enters model-visible
+task text. Response bodies remain untrusted external data: they are escaped,
+secret-scrubbed, and cannot alter tools, approval requirements, or execution
+settings. The current guard validates URL syntax and blocked host forms; it is
+not a DNS-resolution or egress firewall control. Command and script watches are
+not implemented because arbitrary shell execution would need a separate
+approval and sandbox design.
+
 ## Practical test
 
 Before shipping a lane or integration, answer these questions in code or docs:
