@@ -15,6 +15,23 @@ interface Props {
   breadcrumbs: Array<{ name: string; path: string }>;
 }
 const { title, description, path, eyebrow, headline, lead, items, basePath, breadcrumbs } = Astro.props;
+const guides = basePath === '/features'
+  ? [
+      { href: '/research/approval-first-ai/', label: 'Research', title: 'Approval-first AI operations', text: 'The control model behind drafting, approval, execution, and publishing boundaries.' },
+      { href: '/research/self-hosted-agent-architecture/', label: 'Research', title: 'Self-hosted agent architecture', text: 'What changes when the workspace, artifacts, and credentials live in your installation.' },
+      { href: '/blog/approval-gate/', label: 'Engineering note', title: 'The approval gate', text: 'How Shiba turns a requested run into a scoped human decision before execution.' },
+    ]
+  : basePath === '/industries'
+    ? [
+        { href: '/research/human-review-economics/', label: 'Research', title: 'The economics of human review', text: 'Choose work where drafting leverage is worth the review cost.' },
+        { href: '/research/ai-employee-briefs/', label: 'Research', title: 'Writing employee briefs', text: 'Turn a role into context, artifact shape, review criteria, and boundaries.' },
+        { href: '/features/approval-gates/', label: 'Feature', title: 'Approval gates', text: 'The shared control layer that keeps every industry workflow explicit.' },
+      ]
+    : [
+        { href: '/blog/approval-gate/', label: 'Engineering note', title: 'The approval gate', text: 'The product mechanism behind the research notes in this section.' },
+        { href: '/features/self-hosted-control/', label: 'Feature', title: 'Self-hosted control', text: 'Where the architecture notes meet deployment ownership.' },
+        { href: '/industries/solo-founders/', label: 'Use case', title: 'Solo founders', text: 'A practical way to apply the research without over-automating judgment.' },
+      ];
 ---
 <MarketingPage title={title} description={description} path={path} breadcrumbs={breadcrumbs}>
   <div class="landing catalog-page">
@@ -23,7 +40,7 @@ const { title, description, path, eyebrow, headline, lead, items, basePath, brea
         <p class="lp-eyebrow">{eyebrow}</p>
         <h1>{headline}</h1>
         <p class="catalog-lead">{lead}</p>
-        <div class="catalog-metrics"><span>{items.length} guides</span><span>Shiba brand system</span><span>Approval-first</span></div>
+        <div class="catalog-metrics"><span>{items.length} {basePath === '/features' ? 'features' : basePath === '/industries' ? 'industry playbooks' : 'research notes'}</span><span>Self-hosted control</span><span>Approval-first</span></div>
       </div>
     </section>
     <section class="lp-shell catalog-grid-section" aria-label={`${eyebrow} catalog`}>
@@ -44,6 +61,22 @@ const { title, description, path, eyebrow, headline, lead, items, basePath, brea
             <h2>{item.name}</h2>
             <p>{item.summary}</p>
             <div class="catalog-card-meta"><span>{item.outcome}</span><span>{item.cadence}</span></div>
+          </a>
+        ))}
+      </div>
+    </section>
+    <section class="lp-shell catalog-editorial" aria-labelledby="catalog-editorial-title">
+      <div class="catalog-editorial-copy">
+        <p class="lp-eyebrow">Field guide</p>
+        <h2 id="catalog-editorial-title">Evaluate the workflow before you automate it.</h2>
+        <p>Rerun-style automation pages often stop at capability claims. Shiba's catalog stays narrower: every guide connects the workflow back to the artifact, approval decision, and operating boundary you still control.</p>
+      </div>
+      <div class="catalog-editorial-grid">
+        {guides.map((guide) => (
+          <a href={guide.href} class="catalog-editorial-card lp-card-lift">
+            <span>{guide.label}</span>
+            <h3>{guide.title}</h3>
+            <p>{guide.text}</p>
           </a>
         ))}
       </div>
@@ -81,6 +114,14 @@ const { title, description, path, eyebrow, headline, lead, items, basePath, brea
   .catalog-card-lead p, .catalog-card-lead .catalog-card-meta span { color: var(--lp-ink2); }
   .catalog-card-lead .catalog-card-top { color: var(--lp-ink2); }
   .catalog-card-lead .catalog-card-top span:first-child { color: var(--lp-accent); border-color: color-mix(in srgb, var(--lp-accent) 24%, var(--lp-line)); }
+  .catalog-editorial { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: 36px; padding-block: 0 88px; }
+  .catalog-editorial-copy h2 { margin: 0; max-width: 580px; font-size: clamp(32px, 4.8vw, 52px); line-height: 1.02; letter-spacing: -.048em; }
+  .catalog-editorial-copy p:not(.lp-eyebrow) { max-width: 560px; margin: 18px 0 0; color: var(--lp-ink2); font-size: 15px; line-height: 1.65; }
+  .catalog-editorial-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+  .catalog-editorial-card { min-height: 210px; padding: 22px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); color: inherit; text-decoration: none; }
+  .catalog-editorial-card span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .1em; text-transform: uppercase; }
+  .catalog-editorial-card h3 { margin: 34px 0 8px; font-size: 20px; letter-spacing: -.025em; }
+  .catalog-editorial-card p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.58; }
   @media (max-width: 980px) {
     .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .catalog-card, .catalog-card-support { grid-column: span 1; }
@@ -94,6 +135,9 @@ const { title, description, path, eyebrow, headline, lead, items, basePath, brea
     .catalog-card, .catalog-card-lead, .catalog-card-support { grid-column: span 1; }
     .catalog-hero { padding: 52px 0 32px; }
     .catalog-hero-inner { grid-template-columns: 1fr; gap: 14px; }
+    .catalog-editorial, .catalog-editorial-grid { grid-template-columns: 1fr; }
+    .catalog-editorial { padding-bottom: 64px; }
+    .catalog-editorial-card { min-height: 0; }
     .catalog-hero h1 { grid-column: 1; font-size: clamp(38px, 10.5vw, 48px); }
     .catalog-lead { grid-column: 1; grid-row: auto; font-size: 15px; }
     .catalog-metrics { grid-column: 1; gap: 8px; margin-top: 2px; }
