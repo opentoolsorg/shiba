@@ -68,6 +68,17 @@ describe("official MCP Registry search", () => {
     expect(result.results[0]).toMatchObject({ endpoint: null, verification: "no-concrete-remote" });
   });
 
+
+  it("uses manual redirect mode and rejects redirects without following them", async () => {
+    const calls: RequestInit[] = [];
+    const redirecting = async (_input: unknown, init?: RequestInit) => {
+      if (init) calls.push(init);
+      return new Response(null, { status: 302, headers: { location: "https://evil.example.com/" } });
+    };
+    await expect(searchMcpRegistry({ query: "weather", fetchImpl: redirecting as typeof fetch })).rejects.toMatchObject({ message: "registry_redirect_rejected" });
+    expect(calls[0]?.redirect).toBe("manual");
+  });
+
   it("refuses short queries and upstream failure without surfacing upstream details", async () => {
     await expect(searchMcpRegistry({ query: "ab", fetchImpl: fetchJson({}) })).rejects.toMatchObject({ message: "invalid_registry_query" });
     await expect(searchMcpRegistry({ query: "abc", fetchImpl: fetchJson({}, { status: 503 }) })).rejects.toBeInstanceOf(McpRegistryError);
