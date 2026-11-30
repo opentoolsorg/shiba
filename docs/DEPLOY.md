@@ -234,4 +234,4 @@ wrangler applies only the entries after it.
 
 ## Mobile API secrets
 
-Mobile pairing uses `DEVICE_TOKEN_SECRET` when configured and falls back to the existing single-worker signing secrets. Web Push wake delivery uses optional `WEBPUSH_VAPID_PUBLIC_KEY`/`WEBPUSH_VAPID_PRIVATE_KEY`; `/api/v1` bypasses Cloudflare Access only because the Worker independently verifies its bearer/session credentials.
+Mobile pairing uses `DEVICE_TOKEN_SECRET` when configured and falls back to the existing single-worker signing secrets. Web Push uses optional `WEBPUSH_VAPID_PUBLIC_KEY`/`WEBPUSH_VAPID_PRIVATE_KEY` for VAPID authority and RFC 8291 encrypted payloads when browser subscription keys are registered (legacy keyless subscriptions remain wake-only); `/api/v1` bypasses Cloudflare Access only because the Worker independently verifies its bearer/session credentials.

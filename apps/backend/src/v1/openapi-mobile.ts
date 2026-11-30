@@ -100,7 +100,7 @@ export const v1MobileOpenApiAddition = {
       get: {
         operationId: "listComputers",
         tags: ["computers"],
-        summary: "List shared computers for the caller workspace",
+        summary: "List the paired local execution machine fleet for the caller workspace",
         security: sessionSecurity,
         responses: { "200": json("V1ComputerList"), "401": jsonError("Unauthorized") },
       },
@@ -109,7 +109,7 @@ export const v1MobileOpenApiAddition = {
       post: {
         operationId: "revokeComputer",
         tags: ["computers"],
-        summary: "Revoke a shared computer",
+        summary: "Revoke a paired local execution machine",
         security: sessionSecurity,
         parameters: [itemParam("machineId", "Machine identifier")],
         responses: { "200": { description: "Computer revoked" }, "401": jsonError("Unauthorized") },

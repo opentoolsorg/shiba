@@ -48,9 +48,9 @@ tests.
 
 `/api/v1` is not an Access trust inheritance path. The Worker verifies a
 dashboard session, scoped API key, OAuth token, exact-thread stream ticket, or
-paired-device JWT before dispatch. Device pairing codes are single-use and
-short-lived; refresh tokens rotate, carry a brief network-retry grace, and
-post-grace reuse revokes the device. Device JWTs are short-lived and receive
+paired-device JWT before dispatch. Stream tickets are read-only exact-thread capabilities. Device pairing codes are single-use and
+short-lived; refresh tokens rotate on every use, and predecessor reuse
+revokes the device rather than minting an independent credential family. Device JWTs are short-lived and receive
 only `api:read`/`api:write`; they never receive API-key administration scope.
 The mobile facade forwards an already verified device principal into owning
 dashboard handlers only as a signed, 60-second internal propagation header. The
@@ -59,8 +59,14 @@ as an external credential.
 
 Notification endpoints are encrypted at rest, redacted in API responses, and
 delivered through a retryable outbox. Endpoint revocation removes later delivery
-authority; webpush is currently wake-only and does not claim encrypted RFC 8291
-payload delivery.
+authority. Web Push uses VAPID authorization plus RFC 8291 `aes128gcm` payload
+encryption when the browser subscription supplies `auth` and `p256dh` keys;
+legacy keyless subscriptions remain wake-only and clients must fetch details
+authenticated. Push redirects are not followed with VAPID authority. Web Push
+endpoint validation rejects loopback/private/local and IP-literal hosts, but URL
+validation cannot pin DNS answers; strict anti-rebinding control belongs in an
+operator egress policy if a deployment needs it. APNs/FCM/Expo remain reserved
+future channel ids.
 
 ## Authority planes
 

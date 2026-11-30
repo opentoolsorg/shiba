@@ -125,6 +125,18 @@ export default tseslint.config(
           name: "localStorage",
           message: "Portable packages must not use DOM storage; inject persistence.",
         },
+        {
+          name: "sessionStorage",
+          message: "Portable packages must not use DOM storage; inject persistence.",
+        },
+        {
+          name: "EventSource",
+          message: "Portable streaming must use injected fetch/SSE primitives, not DOM EventSource.",
+        },
+        {
+          name: "navigator",
+          message: "Portable packages must not depend on browser navigator state.",
+        },
       ],
     },
   },
