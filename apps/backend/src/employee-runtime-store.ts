@@ -113,12 +113,15 @@ export const EMPLOYEE_RUNTIME_SCHEMA = [
     child_employee_id TEXT NOT NULL,
     child_conversation_id TEXT NOT NULL,
     child_execution_id TEXT,
-    status TEXT NOT NULL CHECK(status IN ('pending','completed','blocked','failed')),
+    status TEXT NOT NULL CHECK(status IN ('pending','completed','blocked','failed','cancelled')),
     task TEXT NOT NULL,
     lineage_json TEXT NOT NULL,
     permission_ceiling_json TEXT NOT NULL,
     result TEXT,
     error TEXT,
+    cancelled_at INTEGER,
+    cancellation_reason TEXT,
+    receipt_json TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
@@ -219,6 +222,38 @@ export class EmployeeRuntimeStore {
     if (!memoryColumns.includes("topic")) this.exec(`ALTER TABLE employee_runtime_memories ADD COLUMN topic TEXT`);
     const journalColumns = this.exec(`PRAGMA table_info(employee_runtime_memory_journal)`).map((row) => String(row.name));
     if (!journalColumns.includes("retired_at")) this.exec(`ALTER TABLE employee_runtime_memory_journal ADD COLUMN retired_at INTEGER`);
+    const delegationTable = this.exec(`SELECT sql FROM sqlite_master WHERE type='table' AND name='employee_runtime_delegations'`)[0];
+    if (delegationTable && !String(delegationTable.sql).includes("'cancelled'")) {
+      this.exec(`DROP INDEX IF EXISTS employee_runtime_delegations_conversation`);
+      this.exec(`ALTER TABLE employee_runtime_delegations RENAME TO employee_runtime_delegations_legacy`);
+      this.exec(`CREATE TABLE employee_runtime_delegations(
+        id TEXT PRIMARY KEY,
+        conversation_id TEXT NOT NULL,
+        parent_execution_id TEXT NOT NULL,
+        child_employee_id TEXT NOT NULL,
+        child_conversation_id TEXT NOT NULL,
+        child_execution_id TEXT,
+        status TEXT NOT NULL CHECK(status IN ('pending','completed','blocked','failed','cancelled')),
+        task TEXT NOT NULL,
+        lineage_json TEXT NOT NULL,
+        permission_ceiling_json TEXT NOT NULL,
+        result TEXT,
+        error TEXT,
+        cancelled_at INTEGER,
+        cancellation_reason TEXT,
+        receipt_json TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`);
+      this.exec(`INSERT INTO employee_runtime_delegations(id,conversation_id,parent_execution_id,child_employee_id,child_conversation_id,child_execution_id,status,task,lineage_json,permission_ceiling_json,result,error,created_at,updated_at)
+        SELECT id,conversation_id,parent_execution_id,child_employee_id,child_conversation_id,child_execution_id,status,task,lineage_json,permission_ceiling_json,result,error,created_at,updated_at FROM employee_runtime_delegations_legacy`);
+      this.exec(`DROP TABLE employee_runtime_delegations_legacy`);
+      this.exec(`CREATE INDEX IF NOT EXISTS employee_runtime_delegations_conversation ON employee_runtime_delegations(conversation_id,created_at,id)`);
+    }
+    const delegationColumns = this.exec(`PRAGMA table_info(employee_runtime_delegations)`).map((row) => String(row.name));
+    if (!delegationColumns.includes("cancelled_at")) this.exec(`ALTER TABLE employee_runtime_delegations ADD COLUMN cancelled_at INTEGER`);
+    if (!delegationColumns.includes("cancellation_reason")) this.exec(`ALTER TABLE employee_runtime_delegations ADD COLUMN cancellation_reason TEXT`);
+    if (!delegationColumns.includes("receipt_json")) this.exec(`ALTER TABLE employee_runtime_delegations ADD COLUMN receipt_json TEXT`);
   }
 
   pinProfile(conversationId: string, profile: EmployeeRuntimeProfile, now = Date.now()): void {
@@ -327,6 +362,17 @@ export class EmployeeRuntimeStore {
     this.appendMemoryJournal({ action: "create", memory: null, after: memory, actor: memory.origin ?? "manual", now });
     this.pruneMemories();
     return memory;
+  }
+
+  /** Copy is deliberate: later workspace edits never write back to the personal source. */
+  promoteThreadMemory(memoryId: string, conversationId: string, now = Date.now()): EmployeeRuntimeMemory | null {
+    const source = this.getMemory(memoryId);
+    if (!source || source.scope !== "thread" || source.conversationId !== cleanId(conversationId, "conversationId")) return null;
+    return this.createMemory({
+      scope: "employee", kind: source.kind, content: source.content,
+      ...(source.topic ? { topic: source.topic } : {}), essential: source.essential,
+      now, origin: "manual",
+    });
   }
 
   updateMemory(memoryId: string, input: { content?: string; topic?: string; essential?: boolean; now?: number; origin?: "manual" | "automatic"; actor?: "manual" | "automatic" }): EmployeeRuntimeMemory | null {
@@ -562,16 +608,52 @@ export class EmployeeRuntimeStore {
   }
 
   updateDelegation(delegationId: string, patch: {
-    status?: EmployeeRuntimeDelegation["status"]; childExecutionId?: string; result?: string; error?: string; now?: number;
+    status?: EmployeeRuntimeDelegation["status"]; childExecutionId?: string; result?: string; error?: string;
+    cancelledAt?: number; cancellationReason?: string; receipt?: EmployeeRuntimeDelegation["receipt"]; now?: number;
   }): EmployeeRuntimeDelegation | null {
     const current = this.getDelegation(delegationId);
     if (!current) return null;
     const now = patch.now ?? Date.now();
     this.exec(
-      `UPDATE employee_runtime_delegations SET status=?,child_execution_id=COALESCE(?,child_execution_id),result=COALESCE(?,result),error=COALESCE(?,error),updated_at=? WHERE id=?`,
-      patch.status ?? current.status, patch.childExecutionId ?? null, patch.result?.slice(0, 8000) ?? null, patch.error?.slice(0, 2000) ?? null, now, cleanId(delegationId, "delegationId"),
+      `UPDATE employee_runtime_delegations SET status=?,child_execution_id=COALESCE(?,child_execution_id),result=COALESCE(?,result),error=COALESCE(?,error),cancelled_at=COALESCE(?,cancelled_at),cancellation_reason=COALESCE(?,cancellation_reason),receipt_json=COALESCE(?,receipt_json),updated_at=? WHERE id=?`,
+      patch.status ?? current.status, patch.childExecutionId ?? null, patch.result?.slice(0, 8000) ?? null, patch.error?.slice(0, 2000) ?? null,
+      patch.cancelledAt ?? null, patch.cancellationReason?.slice(0, 500) ?? null, patch.receipt ? JSON.stringify(patch.receipt) : null,
+      now, cleanId(delegationId, "delegationId"),
     );
     return this.getDelegation(delegationId);
+  }
+
+  updateDelegationIfPending(delegationId: string, patch: Parameters<EmployeeRuntimeStore["updateDelegation"]>[1]): EmployeeRuntimeDelegation | null {
+    const current = this.getDelegation(delegationId);
+    if (!current) return null;
+    if (current.status !== "pending") return current;
+    return this.updateDelegation(delegationId, patch);
+  }
+
+  cancelPendingDelegationsForExecution(parentExecutionId: string, reason: string, now = Date.now()): EmployeeRuntimeDelegation[] {
+    const clean = cleanId(parentExecutionId, "parentExecutionId");
+    const rows = this.exec(`SELECT * FROM employee_runtime_delegations WHERE parent_execution_id=? AND status='pending'`, clean);
+    const cancelled: EmployeeRuntimeDelegation[] = [];
+    for (const row of rows) {
+      const updated = this.updateDelegation(String(row.id), {
+        status: "cancelled", cancelledAt: now, cancellationReason: reason.slice(0, 500), error: reason.slice(0, 2000), now,
+      });
+      if (updated) cancelled.push(updated);
+    }
+    return cancelled;
+  }
+
+  cancelPendingDelegationsForConversation(conversationId: string, reason: string, now = Date.now()): EmployeeRuntimeDelegation[] {
+    const clean = cleanId(conversationId, "conversationId");
+    const rows = this.exec(`SELECT * FROM employee_runtime_delegations WHERE conversation_id=? AND status='pending'`, clean);
+    const cancelled: EmployeeRuntimeDelegation[] = [];
+    for (const row of rows) {
+      const updated = this.updateDelegation(String(row.id), {
+        status: "cancelled", cancelledAt: now, cancellationReason: reason.slice(0, 500), error: reason.slice(0, 2000), now,
+      });
+      if (updated) cancelled.push(updated);
+    }
+    return cancelled;
   }
 
   getDelegation(delegationId: string): EmployeeRuntimeDelegation | null {
@@ -736,6 +818,14 @@ function rowToMemory(row: SqlRow): EmployeeRuntimeMemory {
   };
 }
 
+function parseDelegationReceipt(value: unknown): EmployeeRuntimeDelegation["receipt"] | undefined {
+  if (value == null) return undefined;
+  try {
+    const parsed = JSON.parse(String(value)) as EmployeeRuntimeDelegation["receipt"];
+    return parsed && typeof parsed === "object" ? parsed : undefined;
+  } catch { return undefined; }
+}
+
 function rowToDelegation(row: SqlRow): EmployeeRuntimeDelegation {
   let lineage: EmployeeRuntimeDelegation["lineage"] = { delegationId: String(row.id), rootDelegationId: String(row.id), parentDelegationId: null, hop: 1, employeePath: [] };
   let permissionCeiling: string[] = [];
@@ -747,6 +837,9 @@ function rowToDelegation(row: SqlRow): EmployeeRuntimeDelegation {
     ...(row.child_execution_id != null ? { childExecutionId: String(row.child_execution_id) } : {}),
     status: row.status as EmployeeRuntimeDelegation["status"], task: String(row.task), lineage, permissionCeiling,
     ...(row.result != null ? { result: String(row.result) } : {}), ...(row.error != null ? { error: String(row.error) } : {}),
+    ...(row.cancelled_at != null ? { cancelledAt: Number(row.cancelled_at) } : {}),
+    ...(row.cancellation_reason != null ? { cancellationReason: String(row.cancellation_reason) } : {}),
+    ...(parseDelegationReceipt(row.receipt_json) ? { receipt: parseDelegationReceipt(row.receipt_json) } : {}),
     createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
   };
 }
