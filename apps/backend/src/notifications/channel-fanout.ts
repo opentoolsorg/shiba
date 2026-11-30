@@ -4,6 +4,7 @@ import type {
   NotificationEventKind,
   ShibaNotification,
 } from "@shiba/shared";
+import { COLLAB_TENANT_ID, COLLAB_WORKSPACE_ID } from "../collaboration-store.js";
 import type { Env } from "../env.js";
 import { nativeEnrollmentEmailConfiguration } from "../native-enrollment-email.js";
 import { decryptSecret, encryptSecret } from "../vault.js";
@@ -435,6 +436,11 @@ export async function fanoutWorkspaceNotification(
       : {};
   let retryableFailures = 0;
   const outcomes = { sent: 0, failed: 0, revoked: 0 };
+  const collaborationWorkspaceId = input.workspaceId.startsWith("team:")
+    ? input.workspaceId.slice(5)
+    : input.workspaceId === COLLAB_TENANT_ID
+      ? COLLAB_WORKSPACE_ID
+      : input.workspaceId;
   for (const userId of userIds) {
     const prefRow = await env.AGENT_AUDIT.prepare(
       "SELECT prefs_json FROM notification_preferences WHERE user_id=? AND workspace_id=?",
@@ -448,6 +454,15 @@ export async function fanoutWorkspaceNotification(
         })
       : {};
     if (prefs.events?.[kind] === false) continue;
+    const workspacePrefRow = await env.AGENT_AUDIT.prepare(
+      "SELECT prefs_json FROM workspace_notification_prefs WHERE tenant_id=? AND workspace_id=? AND user_id=?",
+    )
+      .bind(COLLAB_TENANT_ID, collaborationWorkspaceId, userId)
+      .first<{ prefs_json: string }>();
+    const workspacePrefs = workspacePrefRow
+      ? (JSON.parse(workspacePrefRow.prefs_json) as { agentApprovals?: boolean })
+      : {};
+    if (kind === "approval-needed" && workspacePrefs.agentApprovals === false) continue;
     const rows = await env.AGENT_AUDIT.prepare(
       "SELECT * FROM notification_endpoints WHERE user_id=? AND revoked_at IS NULL",
     )
@@ -457,7 +472,7 @@ export async function fanoutWorkspaceNotification(
     if (endpoints.length === 0) continue;
     const notificationId = input.notificationId ?? `ntf_${crypto.randomUUID()}`;
     const entityPath =
-      kind === "approval-needed" ? "approvals" : kind === "question" ? "threads" : "threads";
+      kind === "approval-needed" ? "approvals" : kind === "question" ? "threads" : "runs";
     const notification: ShibaNotification = {
       notificationId,
       kind,

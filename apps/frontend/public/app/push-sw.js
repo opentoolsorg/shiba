@@ -7,18 +7,28 @@ function bounded(value, fallback, max) {
   return typeof value === "string" && value.trim() ? value.slice(0, max) : fallback;
 }
 
+function workTarget(taskKind, id, tab) {
+  return `/work/?view=board&task=${encodeURIComponent(id)}&taskKind=${taskKind}&tab=${tab}`;
+}
+
 function targetForDeepLink(value) {
   if (typeof value !== "string") return FALLBACK_TARGET;
-  const match = value.match(/^shiba:\/\/(approvals|threads|computers)\/([^/?#]+)$/);
+  const match = value.match(/^shiba:\/\/(approvals|threads|computers|runs)\/([^/?#]+)$/);
   if (!match) return FALLBACK_TARGET;
-  const id = match[2];
-  if (!/^[A-Za-z0-9._~-]{1,191}$/.test(id)) return FALLBACK_TARGET;
+  let id = "";
+  try {
+    id = decodeURIComponent(match[2]);
+  } catch {
+    return FALLBACK_TARGET;
+  }
+  if (!/^[A-Za-z0-9._~:-]{1,191}$/.test(id)) return FALLBACK_TARGET;
   if (match[1] === "threads") {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
       ? `/threads/?session=${encodeURIComponent(id)}`
       : "/threads/";
   }
-  if (match[1] === "approvals") return `/approvals/?approval=${encodeURIComponent(id)}`;
+  if (match[1] === "approvals") return workTarget("approval", id, "approval");
+  if (match[1] === "runs") return workTarget("run", id, "steps");
   return "/remote/";
 }
 

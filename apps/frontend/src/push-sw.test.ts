@@ -56,8 +56,26 @@ describe("push service worker contract", () => {
     expect(h.notifications).toHaveLength(1);
     expect(h.notifications[0]?.title).toBe("Approval needed");
     expect(h.notifications[0]?.options.body).toBe("Review the deployment");
-    expect(h.notifications[0]?.options.data).toMatchObject({ target: "/approvals/?approval=approval-1" });
+    expect(h.notifications[0]?.options.data).toMatchObject({ target: "/work/?view=board&task=approval-1&taskKind=approval&tab=approval" });
     expect(JSON.stringify(h.notifications[0])).not.toMatch(/auth-secret|p256dh|subscription-secret/);
+  });
+
+  it("maps exact run alerts into the run inspector even when the run id is not a thread id", async () => {
+    const h = harness();
+    await dispatch(h.listeners.get("push")!, {
+      data: {
+        json: () => ({
+          notificationId: "ntf_run",
+          kind: "run-finished",
+          title: "Run finished",
+          body: "Inspect the result",
+          deepLink: "shiba://runs/agent-tool%3Aa1",
+        }),
+      },
+    });
+    expect(h.notifications[0]?.options.data).toMatchObject({
+      target: "/work/?view=board&task=agent-tool%3Aa1&taskKind=run&tab=steps",
+    });
   });
 
   it("uses a generic wake notification when a legacy keyless push has no payload", async () => {
