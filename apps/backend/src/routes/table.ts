@@ -84,6 +84,7 @@ export const ROUTES: readonly RouteEntry[] = [
   route("apiKeysResponse", "authenticated", "*", "^/api/api-keys$", "bearer", handlers.apiKeysResponse, "Session or scoped API bearer, verified by org resolver."),
   route("outboundWebhooksResponse", "authenticated", "*", "^/api/webhooks", "session", handlers.outboundWebhooksResponse),
   route("customAgentsResponse", "authenticated", "*", "^/api/custom-agents", "bearer", handlers.customAgentsResponse, "Session or scoped API bearer, verified by org resolver."),
+  route("employeeGoalsResponse", "authenticated", "*", "^/api/employee-goals(?:/|$)", "session", handlers.employeeGoalsResponse, "Human dashboard session only; goal ledger never accepts automation bearer identities."),
   route("employeeToolsResponse", "authenticated", "*", "^/api/employee-tools", "bearer", handlers.employeeToolsResponse, "Session or scoped API bearer, verified by org resolver."),
   route("reasonNetworkResponse", "authenticated", "*", "^/api/reason-network(?:/|$)", "session", handlers.reasonNetworkResponse),
   route("skillLibraryResponse", "authenticated", "*", "^/api/skills/library", "bearer", handlers.skillLibraryResponse, "Session or scoped API bearer, verified by org resolver."),

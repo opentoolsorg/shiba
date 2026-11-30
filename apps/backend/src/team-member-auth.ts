@@ -46,6 +46,7 @@ const workspaceApi = [
   /^\/api\/workspace-integrations(?:\/|$)/,
   /^\/api\/browser-logins(?:\/|$)/,
   /^\/api\/(?:custom-agents|employee-bundles|skills)(?:\/|$)/,
+  /^\/api\/employee-goals(?:\/|$)/,
   /^\/api\/employee-tools(?:\/|$)/,
   /^\/api\/v1\/extensions\/skills(?:\/|$)/,
   /^\/api\/onboarding\/progress(?:\/team-task)?\/?$/,
@@ -93,7 +94,7 @@ export async function enforceTeamMemberApiPolicy(request: Request, env: Env): Pr
       return deny("team_workspace_required", "Select an active team workspace to use this feature.");
     }
     const account = await resolveBetterAuthSessionAccount(request, env, redactSecrets);
-    if (!account || !account.emailVerified || !await getTeamWorkspaceMembership(env, workspaceId, account.policy.email)) {
+    if (!account?.emailVerified || !await getTeamWorkspaceMembership(env, workspaceId, account.policy.email)) {
       return deny("team_workspace_unavailable", "Workspace access is unavailable or was removed.", 404);
     }
     return null;
