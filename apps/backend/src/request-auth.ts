@@ -99,32 +99,37 @@ export function isOAuthPath(pathname: string): boolean {
   );
 }
 
-export function isAuthenticated(request: Request, env: Env): boolean {
+export function isAuthenticated(
+  request: Request,
+  env: Env,
+  options: { includeSurfaceExemptions?: boolean } = {},
+): boolean {
+  const includeSurfaceExemptions = options.includeSurfaceExemptions !== false;
   const { pathname } = new URL(request.url);
-  if (SIGNATURE_AUTHENTICATED.includes(pathname)) return true;
-  if (isAutomationWebhookPath(pathname)) return true;
+  if (includeSurfaceExemptions && SIGNATURE_AUTHENTICATED.includes(pathname)) return true;
+  if (includeSurfaceExemptions && isAutomationWebhookPath(pathname)) return true;
   // `/mcp` runs on bearer tokens, not Access identity — the handler itself
   // verifies before any MCP traffic is served.
-  if (isMcpPath(pathname)) return true;
+  if (includeSurfaceExemptions && isMcpPath(pathname)) return true;
   // `/api/v1` is the machine/mobile API surface. Like `/mcp`, its handler
   // verifies dashboard sessions, scoped API keys, OAuth tokens, or paired-device
   // JWTs in-Worker before any route runs; Cloudflare Access cannot host these clients.
-  if (isV1ApiPath(pathname)) return true;
-  if (isOAuthPath(pathname)) return true;
+  if (includeSurfaceExemptions && isV1ApiPath(pathname)) return true;
+  if (includeSurfaceExemptions && isOAuthPath(pathname)) return true;
   // `/api/local` self-authenticates with a bearer token — same shape as
   // /mcp, exempt from the Access gate.
-  if (isLocalRuntimePath(pathname)) return true;
+  if (includeSurfaceExemptions && isLocalRuntimePath(pathname)) return true;
   // `/api/agent-host` self-authenticates with a signed device credential.
   // `/api/agent-hosts` (plural) remains the dashboard-operator surface below.
-  if (pathname.startsWith("/api/agent-host/")) return true;
+  if (includeSurfaceExemptions && pathname.startsWith("/api/agent-host/")) return true;
   // Anonymous previews may expose only the static shell and its assets.
   // This flag never grants API identity, private data, or execution authority.
-  if (env.OPEN_DASHBOARD === "1" && (request.method === "GET" || request.method === "HEAD") &&
+  if (includeSurfaceExemptions && env.OPEN_DASHBOARD === "1" && (request.method === "GET" || request.method === "HEAD") &&
       (pathname === "/" || pathname === "/app" || pathname.startsWith("/app/") || pathname.startsWith("/assets/"))) return true;
   // `/api/auth/*` self-authenticates: sign-in/sign-up/session verbs are how
   // a caller proves identity in the first place. The subscription-connect
   // paths under /api/auth are NOT exempted here — they stay gated below.
-  if (isBetterAuthPath(pathname) && isBetterAuthConfigured(env)) return true;
+  if (includeSurfaceExemptions && isBetterAuthPath(pathname) && isBetterAuthConfigured(env)) return true;
   // With no identity system configured, only local development hosts bypass.
   if (!isAccessConfigured(env) && !isBetterAuthConfigured(env)) {
     return isLoopbackRequest(request);
@@ -136,18 +141,6 @@ export function isAuthenticated(request: Request, env: Env): boolean {
 }
 
 
-/** Dashboard human/session identity only: unlike surface self-auth exemptions,
- * this never treats `/api/v1`, `/mcp`, callback, or OAuth protocol paths as
- * authenticated merely because their handlers perform their own bearer checks.
- */
-export async function isDashboardSessionAuthorized(request: Request, env: Env): Promise<boolean> {
-  if (!isAccessConfigured(env) && !isBetterAuthConfigured(env)) {
-    return isLoopbackRequest(request);
-  }
-  if (isAccessConfigured(env) && getUserId(request) !== null) return true;
-  return (await resolveBetterAuthUserId(request, env)) !== null;
-}
-
 /**
  * Full async gate: the synchronous {@link isAuthenticated} check plus the
  * better-auth cookie-session verification when the lane is configured.
@@ -157,10 +150,11 @@ export async function isDashboardSessionAuthorized(request: Request, env: Env): 
 export async function isAuthorizedRequest(
   request: Request,
   env: Env,
+  options: { includeSurfaceExemptions?: boolean } = {},
 ): Promise<boolean> {
   return (
     (await verifyDeviceIdentityHeaders(request, env)) !== null ||
-    isAuthenticated(request, env) ||
+    isAuthenticated(request, env, options) ||
     (await resolveBetterAuthUserId(request, env)) !== null
   );
 }
