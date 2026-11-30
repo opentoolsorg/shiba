@@ -352,6 +352,12 @@ const finalSchemas = schema
         trigger.setAttribute('aria-expanded', String(open));
         panel.hidden = !open;
       };
+      const closeTimers = new Map<HTMLElement, number>();
+      const cancelDropdownClose = (dropdown: HTMLElement) => {
+        const timer = closeTimers.get(dropdown);
+        if (timer !== undefined) window.clearTimeout(timer);
+        closeTimers.delete(dropdown);
+      };
       const closeDropdowns = (except?: HTMLElement) => dropdowns.forEach((dropdown) => {
         if (dropdown !== except) setDropdown(dropdown, false);
       });
@@ -359,19 +365,25 @@ const finalSchemas = schema
         const trigger = dropdown.querySelector<HTMLButtonElement>('.nav-dropdown-trigger');
         if (!trigger) return;
         trigger.addEventListener('click', () => {
-          const desktopHover = matchMedia('(hover: hover) and (min-width: 801px)').matches;
-          const open = desktopHover ? true : trigger.getAttribute('aria-expanded') !== 'true';
+          const open = trigger.getAttribute('aria-expanded') !== 'true';
           closeDropdowns(dropdown);
           setDropdown(dropdown, open);
         });
         dropdown.addEventListener('pointerenter', () => {
           if (matchMedia('(hover: hover) and (min-width: 801px)').matches) {
+            cancelDropdownClose(dropdown);
             closeDropdowns(dropdown);
             setDropdown(dropdown, true);
           }
         });
         dropdown.addEventListener('pointerleave', () => {
-          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) setDropdown(dropdown, false);
+          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) {
+            cancelDropdownClose(dropdown);
+            closeTimers.set(dropdown, window.setTimeout(() => {
+              setDropdown(dropdown, false);
+              closeTimers.delete(dropdown);
+            }, 180));
+          }
         });
         dropdown.addEventListener('focusout', () => {
           requestAnimationFrame(() => {
@@ -384,7 +396,13 @@ const finalSchemas = schema
         if (!dropdowns.some((dropdown) => dropdown.contains(target))) closeDropdowns();
       });
       document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') closeDropdowns();
+        if (event.key !== 'Escape') return;
+        const activeElement = document.activeElement;
+        const activeDropdown = activeElement
+          ? dropdowns.find((dropdown) => dropdown.contains(activeElement))
+          : undefined;
+        closeDropdowns();
+        activeDropdown?.querySelector<HTMLButtonElement>('.nav-dropdown-trigger')?.focus();
       });
     </script>
   </body>
