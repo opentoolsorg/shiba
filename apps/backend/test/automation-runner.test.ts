@@ -607,7 +607,7 @@ describe("watch output budgeting for pinned employees", () => {
 
   it("reserves pinned-instruction headroom when a budget is passed", () => {
     const reserved = 1200;
-    const task = buildAutomationTask(automationBase, watchEvent("x".repeat(9000)), 4000 - reserved);
+    const task = buildAutomationTask(automationBase, watchEvent("x".repeat(9000)), { reserveChars: reserved });
     expect(task.length).toBeLessThanOrEqual(4000 - reserved);
     expect(task).toContain("watched output truncated");
   });

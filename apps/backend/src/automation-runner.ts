@@ -407,9 +407,6 @@ async function commitAutomationFire(
       const failed = occurrence("rejected", "not-queued", nowMs);
       return { fired: false, automation: failed ? withOccurrence(skipped, failed) : skipped, reason: detail };
     }
-    // Pinned employee instructions are prepended downstream ("instructions\n\n---\n\n"),
-    // so watch output must leave that space unused or the orchestrator rejects the queue.
-    let pinOverheadChars = 0;
     if (automation.customAgentPin) {
       const current = await deps.resolveCustomAgentPin?.(automation.customAgentPin);
       if (!current || current.version !== automation.customAgentPin.version || current.configSha256 !== automation.customAgentPin.configSha256) {
@@ -418,7 +415,6 @@ async function commitAutomationFire(
         const failed = occurrence("rejected", "not-queued", nowMs);
         return { fired: false, automation: failed ? withOccurrence(skipped, failed) : skipped, reason: detail };
       }
-      pinOverheadChars = (current.instructionsChars ?? 0) > 0 ? (current.instructionsChars ?? 0) + 6 : 0;
     }
     for (const pin of automation.skillPins ?? []) {
       if (!pin.enabled || await reviewedSkillPinSha256(pin) !== pin.sha256) {
