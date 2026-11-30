@@ -111,6 +111,29 @@ and accepts the result only for that lease. A lost or expired lease is
 cancelled rather than redelivered. The host validates that its configured run
 root is inside an approved folder root before it polls or executes.
 
+The daemon can additionally confine non-personal API-key runs in per-command
+Docker containers with `SHIBA_LOCAL_EXECUTOR=docker`. This is an executor
+backend on the already paired host, not a second control plane or runtime lane:
+approval, machine pinning, leasing, cancellation, and result evidence remain in
+`LocalDispatch`. The host still clones the repository and collects diff/file
+evidence outside the container. Only allowlisted setup commands, harness argv,
+native harness sessions, and test commands run in the configured image
+(`SHIBA_RUNNER_IMAGE`, defaulting to the same `shiba-sandbox:local` image built
+from `apps/backend/Dockerfile`). Containers use an internal per-run Docker
+network, drop all Linux capabilities, disallow privilege escalation, run as the
+operator's host uid/gid where the platform exposes one, and mount only the
+per-run root. The daemon binds a reverse proxy on
+the network gateway, gives the harness a dummy provider key plus the proxy base
+URL, strips container-supplied credential headers and credential query keys,
+requires a per-run opaque capability path, allows only the pinned inference API
+path prefixes, and attaches the operator's real OpenAI/Anthropic key only in
+that host-side proxy. Personal subscription execution, subscription harnesses, OpenCode, and
+other non-API-key harnesses are refused in this slice rather than falling back
+to host execution. This Linux-only slice is narrower than Cloudflare Sandbox egress: the
+internal network has no internet route, but Docker does not by itself promise
+the same Worker-mediated host/path policy or isolation from host-local services. Do not describe it
+as Cloudflare sandbox equivalence.
+
 ## 5. Employee app-tool flow
 
 Not every employee action uses the sandbox lane. A turn pinned to a custom

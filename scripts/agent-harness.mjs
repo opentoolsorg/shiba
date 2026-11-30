@@ -379,7 +379,7 @@ async function openCodex(spec, emit) {
   const bin = spec.bin || "codex";
   const args = [...(spec.binArgs ?? []), "app-server", "--listen", "stdio://"];
   for (const entry of spec.launchArgs ?? []) args.push("-c", entry);
-  const child = spawnChild(bin, args, spec.cwd, spec.env ?? process.env, spec.detached === true);
+  const child = spawnChild(bin, args, spec.spawnCwd ?? spec.cwd, spec.spawnEnv ?? spec.env ?? process.env, spec.detached === true);
   spec.onChild?.(child);
   const rpc = attachJsonRpc(child);
   let threadId = spec.resumeThreadId ?? "";
@@ -656,7 +656,7 @@ async function openClaude(spec, emit) {
     spec.cwd,
   ];
   if (spec.resumeThreadId) args.push("--resume", spec.resumeThreadId);
-  const child = spawnChild(bin, args, spec.cwd, spec.env ?? process.env, spec.detached === true);
+  const child = spawnChild(bin, args, spec.spawnCwd ?? spec.cwd, spec.spawnEnv ?? spec.env ?? process.env, spec.detached === true);
   spec.onChild?.(child);
   let threadId = spec.resumeThreadId ?? "";
   let prompted = false;
@@ -885,7 +885,7 @@ async function openLoggedSession(spec) {
   emit({ type: "session.updated", sessionId: id, status: "starting" });
   const provider = await openProvider(spec, emit);
   emit({ type: "session.updated", sessionId: id, status: "ready", threadId: provider.threadId });
-  const env = spec.env ?? process.env;
+  const env = spec.spawnEnv ?? spec.env ?? process.env;
   return {
     id,
     logPath,
@@ -919,14 +919,14 @@ async function openLoggedSession(spec) {
       emit({ type: "thread.updated", threadId, status: "ready" });
     },
     async checkpoint() {
-      const ref = await captureWorktreeCheckpoint(spec.cwd, id, refs.length, env);
+      const ref = await captureWorktreeCheckpoint(spec.spawnCwd ?? spec.cwd, id, refs.length, env);
       refs.push(ref);
       emit({ type: "checkpoint.captured", ref });
       return ref;
     },
     async diff() {
       if (refs.length < 2) return "";
-      const patch = await diffCheckpointRefs(spec.cwd, refs[0], refs[refs.length - 1], env);
+      const patch = await diffCheckpointRefs(spec.spawnCwd ?? spec.cwd, refs[0], refs[refs.length - 1], env);
       emit({ type: "diff.updated", patch, text: "diff updated" });
       return patch;
     },

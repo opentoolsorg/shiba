@@ -78,6 +78,7 @@ AI employees broaden the security model beyond the coding sandbox:
 - local machine execution must remain tied to the paired user/machine lane;
 - outbound agent-host enrollment must bind the operator-approved owner, device key fingerprint, verification phrase, and selected folder roots; revocation must be authoritative for later polls and credential renewal;
 - host folder grants are control-plane approval scope and daemon run-root placement checks, not an OS filesystem sandbox around the harness process;
+- the optional Docker executor for non-personal local runs keeps model keys on the host-side egress proxy and gives containers only dummy keys, but its internal Docker network is a narrower boundary than Worker-mediated sandbox egress; it is not a claim of Cloudflare sandbox equivalence or LAN isolation;
 - employee-to-employee execution remains disabled until the coordination gates
   in `docs/team-employee-coordination.md` pass.
 

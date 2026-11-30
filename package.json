@@ -62,7 +62,8 @@
     "routes:generate": "node scripts/generate-routes.mjs",
     "routes:check": "node scripts/generate-routes.mjs --check",
     "slack:check": "node scripts/check-slack-setup.mjs",
-    "test:slack-setup": "node --test scripts/check-slack-setup.test.mjs"
+    "test:slack-setup": "node --test scripts/check-slack-setup.test.mjs",
+    "test:docker-runner": "node --test scripts/docker-runner.test.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",
