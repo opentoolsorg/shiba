@@ -2,15 +2,15 @@
 import RobotAvatar from '../RobotAvatar.astro';
 
 const roles = [
-  { t: 'Marketing', kind: 'Built-in template', robot: 'marketing', d: 'Turn a product brief into campaign drafts for your review.', a: 'Launch brief', b: 'Campaign copy' },
-  { t: 'Sales', kind: 'Custom role example', robot: 'sales', d: 'Prepare account research and outreach drafts from supplied context.', a: 'Account brief', b: 'Draft outreach' },
-  { t: 'Research', kind: 'Built-in template', robot: 'research', d: 'Answer a focused question with sources and gaps made clear.', a: 'Research report', b: 'Sources and open questions' },
-  { t: 'Product', kind: 'Custom role example', robot: 'product', d: 'Turn customer evidence into a product brief your team can discuss.', a: 'Product brief', b: 'Scope and acceptance checks' },
-  { t: 'Design', kind: 'Custom role example', robot: 'design', d: 'Map a user flow and draft interface copy before you build.', a: 'Design specification', b: 'States and accessibility checks' },
-  { t: 'Engineering', kind: 'Built-in template', robot: 'engineering', d: 'Make a focused code change and report the checks run.', a: 'Code changes and tests', b: 'Review handoff' },
-  { t: 'QA & Testing', kind: 'Custom role example', robot: 'engineering', d: 'Check a feature and document what passed, failed, or needs another look.', a: 'Test report', b: 'Reproduction steps' },
-  { t: 'Operations', kind: 'Built-in template', robot: 'operations', d: 'Turn a recurring process into a checklist someone can follow.', a: 'Operating runbook', b: 'Readiness and recovery steps' },
-  { t: 'Your custom role', kind: 'Custom role', robot: 'custom', d: 'Give an employee instructions for the work your team repeats.', a: 'Your working brief', b: 'The files you need' },
+  { t: 'Draft campaigns', role: 'Marketing', kind: 'Core template', robot: 'marketing', d: 'Turn a product brief into campaign drafts for your review.', a: 'Launch brief', b: 'Campaign copy' },
+  { t: 'Prepare outreach', role: 'Sales', kind: 'Additional role template', robot: 'sales', d: 'Prepare account research and outreach drafts from supplied context.', a: 'Account brief', b: 'Draft outreach' },
+  { t: 'Answer with sources', role: 'Research', kind: 'Core template', robot: 'research', d: 'Answer a focused question with sources and gaps made clear.', a: 'Research report', b: 'Sources and open questions' },
+  { t: 'Shape product briefs', role: 'Product', kind: 'Additional role template', robot: 'product', d: 'Turn customer evidence into a product brief your team can discuss.', a: 'Product brief', b: 'Scope and acceptance checks' },
+  { t: 'Map user flows', role: 'Design', kind: 'Additional role template', robot: 'design', d: 'Map a user flow and draft interface copy before you build.', a: 'Design specification', b: 'States and accessibility checks' },
+  { t: 'Ship focused fixes', role: 'Engineering', kind: 'Core template', robot: 'engineering', d: 'Make a focused code change and report the checks run.', a: 'Code changes and tests', b: 'Review handoff' },
+  { t: 'Verify features', role: 'QA & Testing', kind: 'Additional role template', robot: 'engineering', d: 'Check a feature and document what passed, failed, or needs another look.', a: 'Test report', b: 'Reproduction steps' },
+  { t: 'Run the playbook', role: 'Operations', kind: 'Core template', robot: 'operations', d: 'Turn a recurring process into a checklist someone can follow.', a: 'Operating runbook', b: 'Readiness and recovery steps' },
+  { t: 'Handle repeat work', role: 'Your custom role', kind: 'Custom role', robot: 'custom', d: 'Give an employee instructions for the work your team repeats.', a: 'Your working brief', b: 'The files you need' },
 ];
 ---
 
@@ -22,8 +22,8 @@ const roles = [
         <h2 id="employees-title" class="lp-h2">Every department.<br />One workspace.</h2>
       </div>
       <p class="lp-cast-side">
-        Four built-in templates: Engineering, Marketing, Research and Operations. Sales, Product, Design and QA are
-        custom-role examples. Add your own instructions for any role.
+        Engineering, Marketing, Research and Operations are the core product templates. Sales, Product, Design and QA
+        are additional role templates. Add your own instructions for any role.
       </p>
     </div>
 
@@ -38,6 +38,7 @@ const roles = [
             <div class="lp-avatar">
               <RobotAvatar character={e.robot} size="card" />
             </div>
+            <p class="lp-role-name">{e.role}</p>
             <h3>{e.t}</h3>
             <p class="lp-role">{e.d}</p>
             <div class="lp-deliverables">
@@ -52,10 +53,17 @@ const roles = [
       }
     </div>
 
+    <div class="lp-anatomy" aria-label="Coworker anatomy">
+      <article><span>01</span><strong>Instructions</strong><p>The working brief you can inspect and edit.</p></article>
+      <article><span>02</span><strong>Workspace</strong><p>The repository or private file workspace it may use.</p></article>
+      <article><span>03</span><strong>Approval</strong><p>The frozen proposal that waits for your decision.</p></article>
+      <article><span>04</span><strong>Evidence</strong><p>The returned diff, notes, checks, and remaining questions.</p></article>
+    </div>
+
     <div class="lp-cast-notes">
       <p>
-        Engineering, Marketing, Research, and Operations have built-in templates. The other roles shown here are
-        examples you can create with custom instructions.
+        Engineering, Marketing, Research, and Operations are the core product templates. Sales, Product, Design,
+        and QA are additional role templates; their full product journeys are still being verified.
       </p>
       <p>
         Roles use information you supply to prepare drafts. A role alone does not connect accounts, make payments,
@@ -138,6 +146,14 @@ const roles = [
     height: auto;
   }
 
+  .lp-role-name {
+    margin: 0 0 5px;
+    color: var(--lp-ink2);
+    font: 500 10px/1.4 var(--lp-font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
   .lp-agent-card h3 {
     margin: 0 0 10px;
     color: var(--lp-ink);
@@ -180,6 +196,42 @@ const roles = [
     overflow-wrap: anywhere;
   }
 
+  .lp-anatomy {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+  }
+
+  .lp-anatomy article {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--lp-line);
+    border-radius: var(--radius-card-sm);
+    background: var(--lp-panel);
+  }
+
+  .lp-anatomy span {
+    color: var(--lp-accent);
+    font: 500 10px/1.4 var(--lp-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lp-anatomy strong {
+    display: block;
+    margin-top: 5px;
+    color: var(--lp-ink);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .lp-anatomy p {
+    margin: 5px 0 0;
+    color: var(--lp-ink2);
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
   .lp-cast-notes {
     max-width: 900px;
     margin-top: 32px;
@@ -201,7 +253,13 @@ const roles = [
     }
   }
 
+  @media (max-width: 860px) {
+    .lp-anatomy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
   @media (max-width: 560px) {
+    .lp-anatomy { grid-template-columns: 1fr; }
+
     .lp-cast-grid {
       grid-template-columns: 1fr;
       gap: 20px;

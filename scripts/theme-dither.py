@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Shiba-style steel-blue dither for blog hero images.
+"""Shiba-style indigo dither for blog hero images.
 
 Usage: python3 scripts/theme-dither.py <input.png> <output.png> [pixel_size] [palette]
 
 Downscales, applies a 4x4 Bayer ordered dither, quantizes to the
-steel-blue palette, and upscales with nearest neighbour for crisp
+indigo palette, and upscales with nearest neighbour for crisp
 retro pixels. Requires numpy + Pillow.
 """
 import sys
@@ -12,54 +12,44 @@ import numpy as np
 from PIL import Image
 
 PALETTES = {
-    # Shiba steel-blue blog palette (matching #9cbce2 button and retro terminals)
-    "steel-blue": np.array([
-        [16, 18, 26],     # void
-        [45, 62, 92],     # deep steel slate
-        [156, 188, 226],  # steel blue (#9cbce2)
-        [225, 238, 252],  # crisp ice white
+    # Canonical Shiba indigo palette for dark hero artwork.
+    "indigo-dusk": np.array([
+        [5, 5, 7],        # canvas deep
+        [42, 26, 168],    # accent deep
+        [177, 166, 255],  # dark accent tint
+        [243, 244, 248],  # crisp light neutral
     ], dtype=np.float32),
-    # Legacy alias pointing to the steel-blue palette
-    "violet-dusk": np.array([
-        [16, 18, 26],
-        [45, 62, 92],
-        [156, 188, 226],
-        [225, 238, 252],
-    ], dtype=np.float32),
-    # Shiba theme tokens (apps/web/src/styles/theme.css), light mode:
-    # --paper --card --line --navy --ink
+    # Canonical theme tokens (design.md), light mode:
+    # background, surface-elevated, border, accent, foreground
     "shiba-light": np.array([
-        [246, 244, 237],
-        [255, 254, 248],
-        [224, 222, 213],
-        [0, 0, 168],
-        [34, 35, 32],
+        [243, 244, 248],
+        [255, 255, 255],
+        [223, 226, 234],
+        [59, 50, 232],
+        [10, 10, 10],
     ], dtype=np.float32),
-    # Shiba theme tokens, dark mode:
-    # --paper --card --line --navy --ink
+    # Canonical theme tokens, dark mode:
     "shiba-dark": np.array([
-        [25, 26, 24],
-        [34, 35, 32],
-        [59, 61, 54],
-        [156, 188, 226],
-        [234, 232, 225],
+        [7, 7, 10],
+        [23, 23, 29],
+        [43, 45, 56],
+        [177, 166, 255],
+        [255, 255, 255],
     ], dtype=np.float32),
-    # Marketing landing tokens (apps/web/src/styles/landing.css), light mode:
-    # --lp-paper --lp-card --lp-line --lp-accent --lp-ink
+    # Marketing uses the same canonical tokens.
     "shiba-marketing-light": np.array([
-        [251, 248, 241],
-        [255, 254, 248],
-        [224, 222, 213],
-        [0, 0, 168],
-        [17, 17, 17],
+        [243, 244, 248],
+        [255, 255, 255],
+        [223, 226, 234],
+        [59, 50, 232],
+        [10, 10, 10],
     ], dtype=np.float32),
-    # Marketing landing tokens, dark mode:
     "shiba-marketing-dark": np.array([
-        [19, 18, 9],
-        [24, 24, 24],
-        [42, 42, 38],
-        [156, 188, 226],
-        [246, 241, 230],
+        [7, 7, 10],
+        [23, 23, 29],
+        [43, 45, 56],
+        [177, 166, 255],
+        [255, 255, 255],
     ], dtype=np.float32),
 }
 
@@ -73,9 +63,9 @@ BAYER_4X4 = np.array([
 
 
 def theme_dither(input_path, output_path, pixel_size=2, strength=35.0,
-                palette="steel-blue"):
+                palette="indigo-dusk"):
     img = Image.open(input_path).convert("RGB")
-    pal = PALETTES.get(palette, PALETTES["steel-blue"])
+    pal = PALETTES.get(palette, PALETTES["indigo-dusk"])
 
     small_w = max(1, img.width // pixel_size)
     small_h = max(1, img.height // pixel_size)
@@ -105,6 +95,6 @@ def theme_dither(input_path, output_path, pixel_size=2, strength=35.0,
 if __name__ == "__main__":
     src, dst = sys.argv[1], sys.argv[2]
     px = int(sys.argv[3]) if len(sys.argv) > 3 else 2
-    pal_name = sys.argv[4] if len(sys.argv) > 4 else "steel-blue"
+    pal_name = sys.argv[4] if len(sys.argv) > 4 else "indigo-dusk"
     theme_dither(src, dst, pixel_size=px, palette=pal_name)
 

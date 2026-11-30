@@ -235,7 +235,8 @@ The forward-looking sequence is in [docs/plans/roadmap.md](docs/plans/roadmap.md
 │   └── desktop/             # Electron desktop prototype
 ├── packages/
 │   ├── shared/              # browser-safe wire contracts and schemas
-│   └── sandbox/             # sandbox runtime and provider adapters
+│   ├── sandbox/             # sandbox runtime and provider adapters
+│   └── theme/               # generated visual tokens from design.md
 └── docs/
     ├── architecture/        # living architecture companion documents
     ├── plans/               # dated and active feature plans

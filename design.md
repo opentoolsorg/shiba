@@ -1,52 +1,87 @@
 ---
 version: alpha
 name: Shiba workspace
-description: Neutral workspace visual system for Shiba dashboard, docs, and marketing surfaces.
+description: Canonical neutral and indigo visual system for Shiba dashboard, docs, and marketing surfaces.
 colors:
   light:
-    background: "#fafafa"
+    background: "#f3f4f8"
+    canvas-deep: "#e7e9f0"
     foreground: "#0a0a0a"
-    muted: "#71717a"
-    muted-light: "#a1a1aa"
-    border: "#e4e4e7"
+    muted: "#4a4d60"
+    muted-light: "#6f7488"
+    border: "#dfe2ea"
+    border-strong: "#c7ccd9"
     surface-elevated: "#ffffff"
-    surface-muted: "#f5f5f5"
-    surface-subtle: "#f0f0f0"
-    sidebar-surface: "#f5f5f5"
-    button-primary-bg: "#dcdce1"
-    button-primary-hover: "#ccccd3"
-    button-primary-text: "#27272a"
+    surface-muted: "#eceef4"
+    surface-subtle: "#f7f8fb"
+    sidebar-surface: "#eceef4"
+    button-primary-bg: "#3b32e8"
+    button-primary-hover: "#2a1aa8"
+    button-primary-text: "#ffffff"
     input-background: "#ffffff"
-    input-border: "#e4e4e7"
-    accent: "#0000a8"
-    accent-hover: "#000078"
+    input-border: "#dfe2ea"
+    accent: "#3b32e8"
+    accent-hover: "#2a1aa8"
     accent-contrast: "#ffffff"
-    accent-soft: "rgba(0, 0, 168, 0.1)"
-    success: "#10b981"
+    accent-deep: "#2a1aa8"
+    accent-tint: "#b1a6ff"
+    accent-tint-strong: "#cfc6ff"
+    accent-soft: "rgba(59, 50, 232, 0.1)"
+    spot: "#f0127f"
+    success: "#7CB342"
+    success-fg: "#4f7d1f"
     warning: "#f59e0b"
+    warning-fg: "#b45309"
     danger: "#ef4444"
+    danger-fg: "#b91c1c"
+    provider-claude: "#d97757"
+    scrim: "rgba(0, 0, 0, 0.48)"
+    scrim-strong: "rgba(0, 0, 0, 0.92)"
+    scrim-foreground: "#ffffff"
   dark:
-    background: "#09090b"
-    foreground: "#f5f5f5"
-    muted: "#a1a1aa"
-    muted-light: "#71717a"
-    border: "#27272a"
-    surface-elevated: "#111113"
-    surface-muted: "#151518"
-    surface-subtle: "#1c1c20"
-    sidebar-surface: "#111113"
-    button-primary-bg: "#3b3b42"
-    button-primary-hover: "#484850"
-    button-primary-text: "#ededf0"
-    input-background: "#111113"
-    input-border: "#27272a"
-    accent: "#9cbce2"
-    accent-hover: "#b8d0ee"
-    accent-contrast: "#111111"
-    accent-soft: "rgba(156, 188, 226, 0.14)"
-    success: "#34d399"
-    warning: "#fbbf24"
-    danger: "#f87171"
+    background: "#07070a"
+    canvas-deep: "#050507"
+    foreground: "#ffffff"
+    muted: "#b3b9c9"
+    muted-light: "#7b8195"
+    border: "#2b2d38"
+    border-strong: "#3a3d4b"
+    surface-elevated: "#17171d"
+    surface-muted: "#101016"
+    surface-subtle: "#1f1f27"
+    sidebar-surface: "#101016"
+    button-primary-bg: "#b1a6ff"
+    button-primary-hover: "#cfc6ff"
+    button-primary-text: "#050507"
+    input-background: "#101016"
+    input-border: "#2b2d38"
+    accent: "#b1a6ff"
+    accent-hover: "#cfc6ff"
+    accent-contrast: "#050507"
+    accent-deep: "#2a1aa8"
+    accent-tint: "#b1a6ff"
+    accent-tint-strong: "#cfc6ff"
+    accent-soft: "rgba(177, 166, 255, 0.14)"
+    spot: "#f0127f"
+    success: "#7CB342"
+    success-fg: "#a6d785"
+    warning: "#f59e0b"
+    warning-fg: "#fbbf24"
+    danger: "#ef4444"
+    danger-fg: "#f87171"
+    provider-claude: "#d97757"
+    scrim: "rgba(0, 0, 0, 0.48)"
+    scrim-strong: "rgba(0, 0, 0, 0.92)"
+    scrim-foreground: "#ffffff"
+elevation:
+  light:
+    card: "0 1px 2px rgba(5, 5, 7, 0.05), 0 18px 45px -30px rgba(5, 5, 7, 0.24)"
+    overlay: "0 10px 30px rgba(5, 5, 7, 0.12), 0 2px 8px rgba(5, 5, 7, 0.06)"
+    overlayBlur: 6px
+  dark:
+    card: "0 1px 2px rgba(0, 0, 0, 0.42), 0 18px 45px -30px rgba(0, 0, 0, 0.72)"
+    overlay: "0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28)"
+    overlayBlur: 6px
 typography:
   display:
     fontFamily: Geist
@@ -65,10 +100,10 @@ typography:
     fontWeight: 500
     lineHeight: 1.25
 rounded:
-  sm: 6px
-  md: 8px
-  lg: 12px
-  xl: 16px
+  control: 0.45rem
+  card-sm: 0.75rem
+  card: 1rem
+  card-lg: 1.5rem
   full: 9999px
 spacing:
   xs: 4px
@@ -84,65 +119,77 @@ motion:
   panel:
     duration: 220ms
     timingFunction: cubic-bezier(0.16, 1, 0.3, 1)
+  reveal:
+    duration: 420ms
+    timingFunction: cubic-bezier(0.22, 1, 0.36, 1)
 components:
   button-primary:
     backgroundColor: "{colors.light.button-primary-bg}"
     textColor: "{colors.light.button-primary-text}"
     typography: "{typography.label}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
     padding: "{spacing.sm}"
     height: 36px
   button-secondary:
     backgroundColor: "{colors.light.surface-muted}"
     textColor: "{colors.light.foreground}"
     typography: "{typography.label}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
     padding: "{spacing.sm}"
     height: 36px
   input-field:
     backgroundColor: "{colors.light.input-background}"
     textColor: "{colors.light.foreground}"
     typography: "{typography.body}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
     padding: "{spacing.sm}"
     height: 44px
   card:
     backgroundColor: "{colors.light.surface-elevated}"
     textColor: "{colors.light.foreground}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.card-sm}"
     padding: "{spacing.lg}"
   sidebar:
     backgroundColor: "{colors.light.sidebar-surface}"
     textColor: "{colors.light.foreground}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.card-sm}"
     padding: "{spacing.md}"
+  chip:
+    backgroundColor: "{colors.light.surface-muted}"
+    textColor: "{colors.light.foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    padding: "{spacing.xs}"
 ---
 
 ## Overview
 
 Shiba uses a quiet, modern workspace design: neutral surfaces, compact type,
-rounded panels, flat controls, and little decoration. The product should feel
-fast and obvious. Visual structure comes from spacing, fill, hierarchy, and
-alignment rather than heavy borders or brand effects.
+rounded panels, soft depth, and little decoration. The product should feel fast
+and obvious. Visual structure comes from spacing, fill, hierarchy, and alignment
+rather than heavy borders or brand effects.
 
 This file follows the Google `DESIGN.md` format. The YAML tokens are the
-machine-readable contract. The prose explains how agents should apply them.
-CSS custom properties remain the runtime delivery mechanism.
+machine-readable contract. `packages/theme/tokens.css` is generated from these
+tokens and is the shared runtime delivery mechanism for `apps/web` and
+`apps/frontend`. Run `pnpm theme:generate` after editing the YAML and commit the
+generated CSS. `pnpm theme:check` fails when the generated file is stale.
 
 This is the target contract, not a measured snapshot. Current implementation
 status:
 
 | Surface | Status |
 | --- | --- |
-| `apps/frontend` | Closest to this direction because it already uses neutral workspace tokens, rounded radii, and soft elevation. |
-| `apps/web` | Marketing uses the warm-paper/navy Shiba palette with editorial catalog composition: large centered heroes, visible product or employee catalog in the first viewport, rounded cards, workspace grids, and finite entrance motion. Docs may still carry migration debt. |
+| `apps/frontend` | Uses the shared neutral workspace shell and consumes the shared accent, status, shape, elevation, and motion tokens. |
+| `apps/web` | Marketing and docs use the same neutral and indigo token foundation. Marketing adds stronger editorial composition, bento catalog structure, visible product or employee workspace in the first viewport, and finite entrance motion. |
 
 ## Colors
 
 Use semantic tokens, not page-specific colors. Light and dark themes change
 values, not token names.
 
-- `background` is the page fill.
+- `background` is the page fill. `canvas-deep` is the darkest recessed canvas
+  used inside product frames and high-depth marketing moments.
 - `surface-elevated` is the main card, dialog, popover, and composer fill.
 - `surface-muted` and `surface-subtle` separate nested regions without heavy
   borders.
@@ -150,51 +197,69 @@ values, not token names.
 - `foreground` is primary text. `muted` and `muted-light` are secondary text.
 - `border` is reserved for inputs, the composer, and rare separation that fill
   cannot communicate.
-- Dashboard primary buttons remain neutral filled controls. Marketing primary calls to action may use `accent`; secondary actions stay neutral.
-- `accent` is the one brand accent: Shiba navy in light theme and periwinkle in dark theme for links, active states, key marketing emphasis, and marketing primary calls to action. `accent-contrast` is text or iconography directly on that accent, and `accent-soft` is its low-emphasis wash.
-- `success`, `warning`, and `danger` carry status only.
+- `accent` is the one brand accent: indigo `#3b32e8` in light theme and tint
+  `#b1a6ff` in dark theme for links, active states, key emphasis, and primary
+  calls to action. `accent-deep`, `accent-tint`, and `accent-tint-strong` are
+  the only accent family extensions.
+- `spot` is magenta reserved for rare emphasis moments, never chrome or large
+  fills.
+- `success`, `warning`, and `danger` carry status only. Use the paired `-fg`
+  tokens for status text because the raw status fills are not always accessible
+  text colors.
+- `provider-claude` and future provider colors exist only inside provider marks
+  or logos. They must not become UI chrome accents.
+- `scrim`, `scrim-strong`, and `scrim-foreground` are overlay chrome only. They
+  do not replace surface, text, or status tokens.
 
-Do not reintroduce hard offset shadows or pixelated chrome as the default
-product language. Marketing may use the established warm-paper/navy Shiba brand
-and subtle workspace-grid backgrounds when they serve the editorial composition.
+Do not reintroduce warm paper, navy, hard offset shadows, pixelated chrome, or
+dot grids as the default product language. The warm-paper/navy marketing scheme
+is superseded by this neutral and indigo contract.
 
 ## Typography
 
 Use Geist for interface and display text. Use Geist Mono for paths, machine
-facts, keyboard hints, compact labels, and status metadata.
+facts, keyboard hints, compact labels, timestamps, and status metadata. Shiba
+keeps Geist rather than adopting another product's typeface; the Rerun-inspired
+part of the system is its hierarchy, spacing, card structure, and motion
+discipline.
 
-Headings are semibold and compact. Do not use a serif display face for normal
-product UI. Marketing may use stronger scale and spacing, but it must keep the
-same neutral palette and restrained voice.
+Use only weights 400, 500, and 600. Headings are compact and never heavier than
+600. Marketing may use stronger scale and spacing, but it must keep the same
+palette and restrained voice.
 
 ## Layout
 
 Use a workspace shell with clear navigation, a focused content column, and
-contextual detail panels where the workflow needs them. Surfaces may be rounded
-up to 12px. Keep an 8px rhythm for controls and small gaps, with 16px and 24px
-for section spacing.
+contextual detail panels where the workflow needs them. Keep an 8px rhythm for
+controls and small gaps, with 16px and 24px for section spacing. Marketing may
+use a wider editorial grid and asymmetric bento composition.
 
 Headers use the same fill as the surface below them. Do not add divider lines
 or backdrop blur by default. Let the content hierarchy separate the header.
 
 ## Elevation & Depth
 
-Most in-page surfaces are flat. Use fill changes instead of resting borders.
-Use soft shadows only for floating layers: `shadow-md` for menus, popovers, and
-tooltips; `shadow-lg` for dialogs and sheets. Focus rings remain visible for
-keyboard focus.
+Most in-page surfaces are flat or carry the soft card shadow. Use fill changes
+instead of resting borders. Use `shadow-card` for cards that need lift and
+`shadow-overlay` for menus, popovers, dialogs, sheets, and floating navigation.
+Floating overlays use exactly `--overlay-blur: 6px`. Focus rings remain visible
+for keyboard focus.
 
 ## Shapes
 
-Controls use rounded rectangles. Use `rounded.md` for buttons and inputs,
-`rounded.lg` for cards and panels, and `rounded.full` only for small status or
-selection pills. Do not mix sharp retro chrome with this system.
+Dashboard controls use `radius-control` (`0.45rem`) for buttons and inputs.
+Cards use the `0.75rem` to `1.5rem` card radius range. Marketing primary calls
+to action, chips, status pills, and small selection pills use `radius-full`.
+Do not mix sharp retro chrome with this system.
 
 ## Motion & Micro-interaction
 
-Motion is short and functional. Use about 150ms for hover and color changes
-and about 220ms for panels and menus. Respect reduced motion. Do not add
-decorative parallax, glows, or continuous animation.
+Motion is short, finite, and functional. Use about 150ms for hover and color
+changes, 220ms for panels and menus, and up to 420ms for one-shot marketing
+reveals. Respect reduced motion. Do not add decorative parallax, glows, or
+continuous animation. The single sanctioned continuous treatment is the shimmer
+gradient for genuinely in-progress text or skeleton state, and it must stop or
+simplify under reduced motion.
 
 ## Voice & Content Strategy
 
@@ -215,24 +280,39 @@ submit or stop state. Tool and approval rows stay compact and text-first.
 
 ## Marketing composition
 
-Marketing pages may use stronger editorial composition than the dashboard while
-keeping Shiba's warm-paper/navy brand: confident typography with a restrained
-color accent, a floating pill navigation shell, compact provider indicators, a
-visible product or employee workspace in the first viewport, subtle structural
-motifs, rounded catalog cards, and finite staggered entrance motion. Keep
-headlines clean and unboxed; avoid oversized filled keyword panels.
+Marketing pages use stronger editorial composition than the dashboard while
+sharing the same neutral and indigo tokens: confident typography, a floating
+pill navigation shell, compact provider indicators, a visible product or
+employee workspace in the first viewport, subtle structural motifs, rounded
+catalog and bento cards, proof rows with factual metrics, job cards written as
+verbs, coworker anatomy cards, outcome-status lines, and finite staggered
+entrance motion. Keep headlines clean and unboxed; avoid oversized filled
+keyword panels.
+
 Marketing catalogs use reusable data-driven index and detail pages for features,
 industries, research, and employee templates. Feature and industry navigation
 may use centered mega-dropdown panels with a featured catalog link and concise
 detail-page shortcuts. Detail pages pair editorial heroes with workflow proof,
 visible FAQs, internal links, and indexable metadata rather than thin landing
-copy. The marketing theme uses Shiba
-navy (`#0000a8` light) and periwinkle (`#9cbce2` dark) over warm paper and dark
-paper surfaces. Docs use the same brand with rounded, low-shadow reading
-surfaces while keeping long-form content quiet. Do not import another product's
-accent palette, brand assets, glassy color treatment, or continuous decorative
-animation. Robot mascots, approval boundaries, and self-hosting copy remain the
+copy. Docs use rounded, low-shadow reading surfaces while keeping long-form
+content quiet. Do not copy another product's code, text, images, logos, or brand
+assets. Robot mascots, approval boundaries, and self-hosting copy remain the
 Shiba identity.
+
+## Legacy token names
+
+`--paper`, `--ink`, `--navy`, `--lp-*`, and `--nb-*` are compatibility aliases,
+never canonical tokens. Aliases must map with `var(...)` to canonical semantic
+tokens and must not introduce new literal colors. New code uses canonical names.
+`--navy` now means `var(--accent)` everywhere it remains; migrate it to
+`--accent` when touching the consumer.
+
+Some dashboard components still contain pre-existing hardcoded zinc utility
+pairs such as `text-[#71717a] dark:text-zinc-400`. Those are migration debt,
+not a parallel theme contract. When touching those surfaces, replace the pair
+with one semantic token (`var(--muted)`, `var(--fg)`, `var(--border-1)`,
+`var(--card)`, or a more specific canonical token) so light and dark mode stay
+synchronized.
 
 ## Do's and Don'ts
 
@@ -240,7 +320,8 @@ Do:
 
 - Read this file before adding visual rules.
 - Use semantic tokens and keep light and dark themes working.
-- Update this file in the same commit when a durable visual rule changes.
+- Update this file and regenerate `packages/theme/tokens.css` in the same
+  commit when a durable visual rule changes.
 - Migrate older paper-OS surfaces toward this system when touching them.
 - Keep controls keyboard accessible and at least 44px high where touch matters.
 
@@ -248,7 +329,8 @@ Do not:
 
 - Invent page-specific colors or a second accent system.
 - Use heavy borders where a fill change is enough.
-- Add glass, gradients, glows, paper texture, dot grids, or retro window chrome.
+- Add glassy color washes, decorative gradients, glows, paper texture, dot
+  grids, hard offset shadows, or retro window chrome.
 - Copy external product code or assets wholesale; adopt the design principles
   and token discipline, not another product's brand or identity.
 - Treat the older `apps/web` paper-OS implementation as the target for new work.

@@ -83,8 +83,8 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
           </p>
           <div class="hero-connect" aria-label="Supported model providers">
             <span>Connect</span>
-            <span class="provider-chip">ChatGPT</span>
-            <span class="provider-chip">Claude</span>
+            <span class="provider-chip"><img src="/assets/harnesses/openai.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />ChatGPT</span>
+            <span class="provider-chip provider-claude"><img src="/assets/harnesses/claude.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />Claude</span>
             <span>or</span>
             <span class="provider-chip">AI Gateway</span>
           </div>
@@ -111,6 +111,23 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     <section id="dashboard" class="dashboard" aria-label="Shiba dashboard">
       <div class="lp-shell dashboard-inner" data-motion="reveal">
         <ThemedScreenshot />
+      </div>
+    </section>
+
+    <section class="proof-strip" aria-label="Proof of control">
+      <div class="lp-shell proof-inner" data-motion="reveal">
+        <div class="proof-metrics">
+          <article><strong>0</strong><span>sandboxes before approval</span></article>
+          <article><strong>1</strong><span>repository scope per coding run</span></article>
+          <article><strong>4</strong><span>built-in employee templates</span></article>
+          <article><strong>100%</strong><span>source available under AGPL-3.0</span></article>
+        </div>
+        <div class="platform-strip" aria-label="Platform and workspace surfaces">
+          <span>Runs on Cloudflare</span>
+          <span>Works in GitHub repositories</span>
+          <span>Responds in Slack, Telegram, Discord, and email</span>
+          <span>Extends through reviewed MCP tools</span>
+        </div>
       </div>
     </section>
 
@@ -212,7 +229,6 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     </section>
 
     <section id="cta" class="cta" aria-labelledby="cta-title">
-      <div class="cta-dots" aria-hidden="true"></div>
       <div class="lp-shell cta-inner" data-motion="reveal">
         <span class="cta-logo"><RobotAvatar character="shiba" size="mark" /></span>
         <h2 id="cta-title" class="cta-title">Give the next task a clear place to start.</h2>
@@ -283,7 +299,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     color: var(--lp-ink);
     font-family: var(--lp-font-sans);
     font-size: clamp(54px, 6.2vw, 82px);
-    font-weight: 520;
+    font-weight: 500;
     line-height: 1.01;
     letter-spacing: -0.06em;
     text-wrap: balance;
@@ -318,8 +334,11 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     background: color-mix(in srgb, var(--lp-accent) 4%, var(--lp-card));
     color: var(--lp-ink2);
     font-size: 12px;
-    font-weight: 550;
+    font-weight: 500;
   }
+  .provider-chip img { display: block; width: 14px; height: 14px; object-fit: contain; }
+  .provider-claude { border-color: color-mix(in srgb, var(--provider-claude) 34%, var(--lp-line)); }
+
   .hero-actions,
   .cta-actions {
     display: flex;
@@ -331,7 +350,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   .hero-actions .lp-btn {
     min-height: 48px;
     padding-inline: 20px;
-    border-radius: 12px;
+    border-radius: var(--radius-full);
     font-size: 14px;
   }
   .hero-actions .lp-btn-primary {
@@ -413,8 +432,62 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   .hero-illustration-caption strong {
     color: var(--lp-ink);
     font-size: 17px;
-    font-weight: 550;
+    font-weight: 500;
     letter-spacing: -0.025em;
+  }
+
+  /* Proof and platform strip */
+  .proof-strip { padding: 0 0 72px; }
+  .proof-inner {
+    max-width: calc(1180px + 2 * var(--lp-gutter));
+    display: grid;
+    gap: 12px;
+  }
+  .proof-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .proof-metrics article {
+    min-width: 0;
+    padding: 18px 20px;
+    border: 1px solid var(--lp-line);
+    border-radius: var(--radius-card);
+    background: var(--lp-card);
+    box-shadow: var(--lp-shadow);
+  }
+  .proof-metrics strong {
+    display: block;
+    color: var(--lp-accent);
+    font-size: clamp(28px, 3vw, 42px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.05em;
+  }
+  .proof-metrics span {
+    display: block;
+    margin-top: 8px;
+    color: var(--lp-ink2);
+    font: 500 10px/1.45 var(--lp-font-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .platform-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    color: var(--lp-ink2);
+    font: 500 11px/1.5 var(--lp-font-mono);
+  }
+  .platform-strip span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 4px 11px;
+    border: 1px solid var(--lp-line);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--lp-card) 86%, var(--lp-panel));
   }
 
   /* Dashboard */
@@ -663,13 +736,6 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     color: var(--lp-ctafg);
     text-align: center;
   }
-  .cta-dots {
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(var(--lp-ctafg) 1px, transparent 1.3px);
-    background-size: 12px 12px;
-    opacity: 0.1;
-  }
   .cta-inner { position: relative; }
   .cta-logo {
     display: block;
@@ -715,6 +781,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     .hero-note { text-align: center; }
     .hero-illustration { justify-self: center; max-width: 520px; }
     .dashboard { padding: 20px 0 56px; }
+    .proof-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .bento-lead, .bento-half, .bento-third { grid-column: span 2; grid-row: auto; }
     .bento-lead h3 { font-size: 26px; }
@@ -757,6 +824,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     .cta-actions .lp-btn { width: 100%; }
     .hero-actions .lp-btn:nth-child(3) { width: auto; }
     .hero-illustration { padding: 12px; border-radius: 18px; }
+    .proof-metrics { grid-template-columns: 1fr; }
     .hero-illustration-art { border-radius: 10px; }
     .hero-illustration-caption { gap: 5px; padding-top: 11px; }
     .hero-illustration-caption strong { font-size: 15px; }

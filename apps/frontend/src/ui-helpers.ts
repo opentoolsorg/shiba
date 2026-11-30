@@ -150,7 +150,7 @@ export const ERROR_FAMILY_STATUSES: ReadonlySet<string> = new Set([
 // Status chip classes — single source for app.tsx, WorkspacePanel, and any
 // future pane that renders run/session status pills.
 export const STATUS_CHIP_CLASSES: Record<string, string> = {
-  completed: "text-[var(--success)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)]",
+  completed: "text-[var(--success-fg)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)]",
   ready: "text-[var(--muted-foreground-2)] border-[var(--border-1)] bg-[var(--card)]",
   running: "text-[var(--primary)] border-[var(--primary)]/30 bg-[var(--primary-soft)]",
   pending: "text-[var(--warning-fg)] border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)]",

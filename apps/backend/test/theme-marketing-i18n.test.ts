@@ -8,7 +8,7 @@ describe("theme, docs, marketing, and mascot specifications", () => {
   const themeProviderPath = join(root, "apps", "frontend", "src", "components", "ThemeProvider.tsx");
   const homePath = join(root, "apps", "web", "src", "pages", "index.astro");
   const landingCssPath = join(root, "apps", "web", "src", "styles", "landing.css");
-  const docsThemePath = join(root, "apps", "web", "src", "styles", "theme.css");
+  const generatedThemePath = join(root, "packages", "theme", "tokens.css");
 
   it("shares consistent theme preference key across frontend app and web/astro", () => {
     const tpContent = readFileSync(themeProviderPath, "utf-8");
@@ -28,9 +28,9 @@ describe("theme, docs, marketing, and mascot specifications", () => {
     expect(mpContent).toContain("data-theme");
     expect(mpContent).toContain("theme-toggle-btn");
 
-    const docsTheme = readFileSync(docsThemePath, "utf-8");
+    const generatedTheme = readFileSync(generatedThemePath, "utf-8");
     // Quote style is incidental; the selector contract is not.
-    expect(docsTheme).toMatch(/:root\[data-theme=["']dark["']\]/);
+    expect(generatedTheme).toMatch(/:root\[data-theme=["']dark["']\]/);
   });
 
   it("respects prefers-reduced-motion in landing animations", () => {

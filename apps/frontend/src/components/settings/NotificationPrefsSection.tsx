@@ -111,7 +111,7 @@ function NotificationPrefsCard(): JSX.Element {
         </label>
       ))}
       {notice ? (
-        <p role="status" className="border-t border-[var(--border-1)] px-4 py-2 text-xs text-[var(--success)]">
+        <p role="status" className="border-t border-[var(--border-1)] px-4 py-2 text-xs text-[var(--success-fg)]">
           {notice}
         </p>
       ) : null}

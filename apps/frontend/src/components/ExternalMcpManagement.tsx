@@ -291,7 +291,7 @@ export function ExternalMcpManagement(): JSX.Element {
       {notice ? (
         <p
           role="status"
-          className="border border-[var(--success)] p-2 text-xs text-[var(--success)]"
+          className="border border-[var(--success)] p-2 text-xs text-[var(--success-fg)]"
         >
           {notice}
         </p>

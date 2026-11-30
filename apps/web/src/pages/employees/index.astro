@@ -4,19 +4,19 @@ import RobotAvatar from '../../components/RobotAvatar.astro';
 import MarketingPage from '../../layouts/MarketingPage.astro';
 
 const roles = [
-  { slug: 'marketing', name: 'Marketing', kind: 'Built-in template', robot: 'marketing', summary: 'Turn a product brief into launch plans, campaign drafts, and channel-ready copy for review.', outputs: ['Launch brief', 'Campaign copy'], cadence: 'On demand' },
-  { slug: 'engineering', name: 'Engineering', kind: 'Built-in template', robot: 'engineering', summary: 'Make focused repository changes, run available checks, and hand back a reviewable pull request.', outputs: ['Code changes', 'Checks report'], cadence: 'Per approved run' },
-  { slug: 'research', name: 'Research', kind: 'Built-in template', robot: 'research', summary: 'Answer a focused question with sources, uncertainty, and open questions made explicit.', outputs: ['Research report', 'Source list'], cadence: 'On demand' },
-  { slug: 'operations', name: 'Operations', kind: 'Built-in template', robot: 'operations', summary: 'Turn repeated work into checklists, handoffs, recovery notes, and operating runbooks.', outputs: ['Runbook', 'Handoff checklist'], cadence: 'Recurring' },
-  { slug: 'sales', name: 'Sales', kind: 'Custom role example', robot: 'sales', summary: 'Prepare account research and outreach drafts from context your team supplies.', outputs: ['Account brief', 'Draft outreach'], cadence: 'On demand' },
-  { slug: 'design', name: 'Design', kind: 'Custom role example', robot: 'design', summary: 'Map user flows, draft interface copy, and document states before the team builds.', outputs: ['Flow map', 'Design notes'], cadence: 'Per brief' },
-  { slug: 'product', name: 'Product', kind: 'Custom role example', robot: 'product', summary: 'Turn customer evidence into product briefs, scope options, and acceptance checks.', outputs: ['Product brief', 'Acceptance checks'], cadence: 'Per cycle' },
-  { slug: 'qa', name: 'QA & Testing', kind: 'Custom role example', robot: 'engineering', summary: 'Check a feature and document what passed, failed, and what needs another look.', outputs: ['Test report', 'Reproduction steps'], cadence: 'Before release' },
+  { slug: 'marketing', name: 'Marketing', kind: 'Core template', robot: 'marketing', summary: 'Turn a product brief into launch plans, campaign drafts, and channel-ready copy for review.', outputs: ['Launch brief', 'Campaign copy'], cadence: 'On demand' },
+  { slug: 'engineering', name: 'Engineering', kind: 'Core template', robot: 'engineering', summary: 'Make focused repository changes, run available checks, and hand back a reviewable pull request.', outputs: ['Code changes', 'Checks report'], cadence: 'Per approved run' },
+  { slug: 'research', name: 'Research', kind: 'Core template', robot: 'research', summary: 'Answer a focused question with sources, uncertainty, and open questions made explicit.', outputs: ['Research report', 'Source list'], cadence: 'On demand' },
+  { slug: 'operations', name: 'Operations', kind: 'Core template', robot: 'operations', summary: 'Turn repeated work into checklists, handoffs, recovery notes, and operating runbooks.', outputs: ['Runbook', 'Handoff checklist'], cadence: 'Recurring' },
+  { slug: 'sales', name: 'Sales', kind: 'Additional template', robot: 'sales', summary: 'Prepare account research and outreach drafts from context your team supplies.', outputs: ['Account brief', 'Draft outreach'], cadence: 'On demand' },
+  { slug: 'design', name: 'Design', kind: 'Additional template', robot: 'design', summary: 'Map user flows, draft interface copy, and document states before the team builds.', outputs: ['Flow map', 'Design notes'], cadence: 'Per brief' },
+  { slug: 'product', name: 'Product', kind: 'Additional template', robot: 'product', summary: 'Turn customer evidence into product briefs, scope options, and acceptance checks.', outputs: ['Product brief', 'Acceptance checks'], cadence: 'Per cycle' },
+  { slug: 'qa', name: 'QA & Testing', kind: 'Additional template', robot: 'engineering', summary: 'Check a feature and document what passed, failed, and what needs another look.', outputs: ['Test report', 'Reproduction steps'], cadence: 'Before release' },
 ];
 ---
 <MarketingPage
   title="AI Employee Templates — Shiba"
-  description="Browse built-in and custom AI employee templates for engineering, marketing, research, operations, sales, design, product, and QA work."
+  description="Browse core and additional AI employee role templates for engineering, marketing, research, operations, sales, design, product, and QA work."
   path="/employees/"
   breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Employees', path: '/employees/' }]}
 >
@@ -25,8 +25,8 @@ const roles = [
       <div class="lp-shell employees-hero-inner">
         <p class="lp-eyebrow">AI employee templates</p>
         <h1 id="employees-page-title">Choose the teammate. Keep the final say.</h1>
-        <p class="employees-lead">Start from a built-in employee template or shape a custom role around the work your team repeats. Every proposed run still waits for human approval.</p>
-        <div class="employee-count"><span>{roles.length} templates</span><span>4 built in</span><span>Approval-first</span></div>
+        <p class="employees-lead">Start from a core employee template, use an additional role template, or shape a custom role around the work your team repeats. Every proposed run still waits for human approval.</p>
+        <div class="employee-count"><span>{roles.length} templates</span><span>4 core + 4 additional</span><span>Approval-first</span></div>
       </div>
     </section>
 
@@ -85,7 +85,7 @@ const roles = [
   .employee-card > p { min-height: 84px; margin: 0 0 18px; color: var(--lp-ink2); font-size: 13px; line-height: 1.55; }
   .employee-card dl { margin: 0; padding-top: 14px; border-top: 1px dashed var(--lp-line2); }
   .employee-card dl div + div { margin-top: 10px; }
-  .employee-card dt { color: var(--lp-ink2); font: 700 9px/1.4 var(--lp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
+  .employee-card dt { color: var(--lp-ink2); font: 600 9px/1.4 var(--lp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
   .employee-card dd { margin: 2px 0 0; color: var(--lp-ink); font-size: 12px; line-height: 1.45; }
   .employee-boundary { max-width: 880px; padding: 72px 24px 96px; text-align: center; }
   .employee-boundary h2 { margin: 0 auto 16px; max-width: 720px; font-size: clamp(36px, 5vw, 56px); line-height: 1.02; letter-spacing: -.045em; }

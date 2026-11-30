@@ -84,8 +84,8 @@ const finalSchemas = schema
     <meta name="description" content={description} />
     <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
     <meta name="author" content="Prince Pal" />
-    <meta name="theme-color" content="#FBF8F1" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#131209" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f3f4f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#07070a" media="(prefers-color-scheme: dark)" />
 
     <!-- Open Graph -->
     <meta property="og:type" content={type} />
@@ -145,7 +145,7 @@ const finalSchemas = schema
           var theme = root.dataset.themePreference === 'system' ? (systemTheme.matches ? 'dark' : 'light') : stored;
           root.dataset.theme = theme;
           document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
-            meta.setAttribute('content', theme === 'dark' ? '#131209' : '#FBF8F1');
+            meta.setAttribute('content', theme === 'dark' ? '#07070a' : '#f3f4f8');
           });
           document.querySelectorAll('source[data-theme-source]').forEach(function(source) {
             source.media = theme === 'dark' ? 'all' : 'not all';
@@ -431,135 +431,8 @@ const finalSchemas = schema
 </html>
 
 <style is:global>
-  /* marketing system in Shiba colors */
-  :root {
-    color-scheme: light;
-    --paper: #FBF8F1;
-    --card: #FFFEF8;
-    --panel-2: #EAE4D6;
-    --raised: #FFFEF8;
-    --ink: #111111;
-    --ink-2: #5F5A4D;
-    --hairline: rgba(17, 17, 17, 0.12);
-    --line: rgba(17, 17, 17, 0.12);
-    --line-2: rgba(17, 17, 17, 0.2);
-    --input-line: #7d7e73;
-    --border: #111111;
-    --accent: #0000A8;
-    --accent-border: #0000A8;
-    --accent-hover: #000078;
-    --on-accent: #ffffff;
-    --shadow-hard: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
-    --shadow-accent: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
-    --navy: #0000A8;
-    --navy-2: #000078;
-    --paper-title: #171717;
-    --paper-title-fg: #ffffff;
-    --paper-shadow: #2527261c;
-    --paper-dot: #24272919;
-    --ok: #227146;
-    --pending: #8a5a00;
-    --danger: #b3261e;
-    --logo-paper: #ffffff;
-    --mask-opaque: #000000;
-    --window-button: #bdbdbd;
-    --window-edge: #444444;
-    --window-highlight: #f5f5f5;
-    --surface: var(--card);
-    --text: var(--ink);
-    --muted: var(--ink-2);
-    --teal: var(--navy);
-    --background: var(--paper);
-    --foreground: var(--ink);
-    --surface-elevated: var(--card);
-    --surface-muted: var(--panel-2);
-    --surface-subtle: var(--raised);
-    --accent-contrast: var(--on-accent);
-    --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-    --r-sm: 8px;
-    --r-md: 12px;
-    --r-lg: 18px;
-    --shadow-soft: 0 2px 6px #00000008, 0 12px 32px #00000010;
-    --dur-fast: 150ms;
-    --dur-med: 300ms;
-    --ease-out: cubic-bezier(.22, 1, .36, 1);
-  }
-
-  html[data-theme='dark'] {
-    color-scheme: dark;
-    --paper: #131209;
-    --card: #181818;
-    --panel-2: #1F1F1F;
-    --raised: #242424;
-    --ink: #F6F1E6;
-    --ink-2: #A9A291;
-    --hairline: rgba(246, 241, 230, 0.14);
-    --line: rgba(246, 241, 230, 0.14);
-    --line-2: rgba(246, 241, 230, 0.22);
-    --input-line: #85877b;
-    --border: #F6F1E6;
-    --accent: #9CBCE2;
-    --accent-border: #9CBCE2;
-    --accent-hover: #B8D0EE;
-    --on-accent: #111111;
-    --shadow-hard: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-    --shadow-accent: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-    --navy: #9CBCE2;
-    --navy-2: #B8D0EE;
-    --paper-title: #222320;
-    --paper-title-fg: #eae8e1;
-    --paper-shadow: rgba(0, 0, 0, 0.5);
-    --paper-dot: rgba(255, 255, 255, 0.08);
-    --ok: #8fbc6f;
-    --pending: #ebc04b;
-    --danger: #e26d5a;
-    --surface: var(--card);
-    --text: var(--ink);
-    --muted: var(--ink-2);
-    --teal: var(--navy);
-    --window-button: #4a4d46;
-    --window-edge: #1a1a18;
-    --window-highlight: #6c7066;
-  }
-
-  /* CSS fallback also honors the OS when scripts or storage are unavailable. */
+  /* Theme values come from @shiba/theme/tokens.css. */
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) {
-      color-scheme: dark;
-      --paper: #131209;
-      --card: #181818;
-      --panel-2: #1F1F1F;
-      --raised: #242424;
-      --ink: #F6F1E6;
-      --ink-2: #A9A291;
-      --hairline: rgba(246, 241, 230, 0.14);
-      --line: rgba(246, 241, 230, 0.14);
-      --line-2: rgba(246, 241, 230, 0.22);
-      --input-line: #85877b;
-      --border: #F6F1E6;
-      --accent: #9CBCE2;
-      --accent-border: #9CBCE2;
-      --accent-hover: #B8D0EE;
-      --on-accent: #111111;
-      --shadow-hard: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-      --shadow-accent: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-      --navy: #9CBCE2;
-      --navy-2: #B8D0EE;
-      --paper-title: #222320;
-      --paper-title-fg: #eae8e1;
-      --paper-shadow: rgba(0, 0, 0, 0.5);
-      --paper-dot: rgba(255, 255, 255, 0.08);
-      --ok: #8fbc6f;
-      --pending: #ebc04b;
-      --danger: #e26d5a;
-      --surface: var(--card);
-      --text: var(--ink);
-      --muted: var(--ink-2);
-      --teal: var(--navy);
-      --window-button: #4a4d46;
-      --window-edge: #1a1a18;
-      --window-highlight: #6c7066;
-    }
     :root:not([data-theme='light']) .icon-sun { display: block; }
     :root:not([data-theme='light']) .icon-moon { display: none; }
   }
@@ -623,8 +496,8 @@ const finalSchemas = schema
     border: 1px solid var(--hairline);
     border-radius: 999px;
     background: color-mix(in srgb, var(--card) 92%, transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(var(--overlay-blur));
+    -webkit-backdrop-filter: blur(var(--overlay-blur));
     box-shadow: 0 4px 20px color-mix(in srgb, var(--ink) 6%, transparent);
     transition: border-color 300ms var(--ease-out), box-shadow 300ms var(--ease-out);
   }
@@ -660,7 +533,7 @@ const finalSchemas = schema
   .nav-dropdown-feature,
   .nav-dropdown-item { min-width: 0; color: inherit; text-decoration: none; border-radius: 12px; white-space: normal; transition: background 150ms var(--ease-out), transform 150ms var(--ease-out); }
   .nav-dropdown-feature { grid-row: span 3; display: flex; flex-direction: column; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--line)); background: color-mix(in srgb, var(--accent) 4%, var(--panel-2)); }
-  .nav-dropdown-feature-kicker { color: var(--accent); font: 700 10px/1.4 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
+  .nav-dropdown-feature-kicker { color: var(--accent); font: 600 10px/1.4 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
   .nav-dropdown-art { position: relative; display: block; width: 100%; aspect-ratio: 1416 / 480; margin: 12px 0 14px; overflow: hidden; border-radius: 12px; background: var(--panel-2); }
   .nav-dropdown-art img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
   .nav-dropdown-art img.nav-dropdown-art-dark { display: none; }

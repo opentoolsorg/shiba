@@ -157,7 +157,7 @@ function ChecklistRow({
         aria-hidden="true"
         className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[var(--radius-button)] border text-[10px] font-bold ${
           ok === true
-            ? "border-[var(--success)]/40 bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success)]"
+            ? "border-[var(--success)]/40 bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
             : "border-[var(--border-2)] bg-[var(--secondary)] text-[var(--muted-foreground-2)]"
         }`}
       >

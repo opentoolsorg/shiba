@@ -94,11 +94,12 @@ and lockfile updates aligned with the exact dependency versions.
 
 ### 7. The design system is one vocabulary
 
-Tokens are defined in `design.md`. `apps/frontend/src/styles.css` declares the
-canonical names (`--paper`, `--card`, `--ink`, `--navy`) with literal colors and
-derives local aliases (`--bg`, `--panel`, `--text`, `--accent`) via `var()`.
-Dark mode overrides the **canonical** names only. **Read `design.md` before
-adding any color.** Never introduce a third name for an existing color.
+Tokens are defined in `design.md` and delivered at runtime by generated
+`packages/theme/tokens.css`, consumed as `@shiba/theme/tokens.css`. App styles
+derive legacy aliases (`--paper`, `--card`, `--ink`, `--navy`) from canonical
+semantic names via `var()`. Dark mode overrides the **canonical** names only.
+**Read `design.md` before adding any color** and run `pnpm theme:generate`
+after changing token values. Never introduce a third name for an existing color.
 
 ## Common commands
 
