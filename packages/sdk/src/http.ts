@@ -12,7 +12,7 @@ export interface RequestOptions {
 
 export interface HttpClientOptions {
   baseUrl: string;
-  apiKey: string;
+  apiKey?: string;
   fetch?: FetchLike;
   maxRetries?: number;
 }
@@ -33,7 +33,7 @@ function joinUrl(base: string, path: string): string {
 
 export class HttpClient {
   readonly #baseUrl: string;
-  readonly #apiKey: string;
+  readonly #apiKey?: string;
   readonly #fetch: FetchLike;
   readonly #maxRetries: number;
 
@@ -49,7 +49,7 @@ export class HttpClient {
   }
 
   authHeaders(extra: Record<string, string> = {}): Record<string, string> {
-    return { authorization: `Bearer ${this.#apiKey}`, accept: "application/json", ...extra };
+    return { ...(this.#apiKey ? { authorization: `Bearer ${this.#apiKey}` } : {}), accept: "application/json", ...extra };
   }
 
   url(path: string): string {
@@ -60,7 +60,7 @@ export class HttpClient {
     const method = options.method ?? "GET";
     const idempotent = options.idempotent ?? (method === "GET" || method === "HEAD");
     const headers: Record<string, string> = {
-      authorization: `Bearer ${this.#apiKey}`,
+      ...(this.#apiKey ? { authorization: `Bearer ${this.#apiKey}` } : {}),
       accept: "application/json",
       ...options.headers,
     };

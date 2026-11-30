@@ -65,6 +65,8 @@ jobs:
       - run: pnpm test:serial
       - name: Verify personal native account isolation and daemon controls
         run: pnpm test:personal-daemon
+      - name: Verify Docker runner credential isolation
+        run: pnpm test:docker-runner
       - run: pnpm build
       # Boot guard for the bundled Worker: dependency dedupe has twice broken
       # startup without any unit test noticing (zod initialized after the

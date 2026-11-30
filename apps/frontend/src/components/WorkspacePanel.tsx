@@ -4,7 +4,7 @@
  * it after the views became full pages — and is deleted.
  */
 import { type JSX } from "react";
-import { describeRoute } from "@shiba/shared";
+import { approvalLifecycle, describeRoute } from "@shiba/shared";
 import { formatTimeAgo, statusChipClass, storedApprovalUsesCloudComputer } from "../ui-helpers";
 import type { StoredApproval } from "../types";
 import { RunOutputArchivePolicy } from "./RunOutputArchivePolicy";
@@ -73,6 +73,7 @@ export function StoredApprovalCard({
   /** Hosts that already show the stage rail (WorkPeek header) pass false. */
   showStages?: boolean;
 }): JSX.Element {
+  const lifecycle = approvalLifecycle(approval, Date.now());
   const frozen =
     approval.payload ??
     ({
@@ -108,7 +109,9 @@ export function StoredApprovalCard({
           ? decision
             ? approval.kind === undefined || approval.kind === "run" ? "Approved — sandbox starting" : "Approved — queued for execution"
             : "Denied. This decision is final."
-          : "Waiting for your approval"}
+          : lifecycle.shouldRemind
+            ? "Waiting for your approval — reminder due; this request expires at 24 hours"
+            : "Waiting for your approval"}
       </p>
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <span className="text-xs font-medium text-[var(--warning-fg)]">

@@ -19,11 +19,13 @@ Write approvals are bound to employee ID/version, actor, exact payload, resource
 
 ## Approval levels
 
-Each native action has an Ask / Auto / Off level per employee, stored in `employee_tool_levels` (migration `0071`) and set with `PUT /api/employee-tools/:id/levels` by an authenticated person with manage access (API keys and agent tokens are refused). Reads default to Auto and writes to Ask. Off refuses dispatch with `employee_tool_off` and removes the action from the run catalog. Ask on a read sends it through the same exact-payload approval and one-shot claim as a write. `queue_run`, `integrations.execute` and `send_email` allow only Ask and Off; a stored level that is no longer allowed is read as Ask. The mailbox send and sandbox start approvals remain separate.
+Each native action has an Ask / Auto / Off level per employee, stored in `employee_tool_levels` (migrations `0071` and `0082`) and set with `PUT /api/employee-tools/:id/levels` by an authenticated person with manage access (API keys and agent tokens are refused). Reads default to Auto and writes to Ask. Off refuses dispatch with `employee_tool_off` and removes the action from the run catalog. Ask on a read sends it through the same exact-payload approval and one-shot claim as a write. `queue_run`, `integrations.execute` and `send_email` allow only Ask and Off; a stored level that is no longer allowed is read as Ask. The mailbox send and sandbox start approvals remain separate.
 
 Queueing a coding run and admitting an employee into a collaboration room both require the employee's current profile version and a live resource grant for every configured app-tool scope. An Off level removes the action from the run catalog and refuses its calls without blocking that admission.
 
 `GET /policy` returns `levels` with each action's allowed levels, its default, and `suggestStanding` once two one-time approvals were decided in 14 days. A decision with `alwaysApprove: true` approves the call and sets the tool to Auto when Auto is allowed and the decider can manage the employee. `GET /api/employee-tools/approvals?view=history` lists decisions visible to the same audience as the original request, with `levelAtDecision` and `levelAtExecution`.
+
+A direct `PUT /levels` change returns a receipt and a ten-minute single-use undo token (migration `0082`). The stored token is SHA-256 hashed; the raw token appears only in that response. The write captures the overwritten level with a compare-and-write guard, so undo restores the actual predecessor rather than a stale concurrent read. `POST /levels/undo` requires the same human manage authority, consumes the token atomically, and restores only the policy level. It does not recall work already dispatched or reverse an external effect. A newer level mutation invalidates the older undo credential.
 
 ## Paused runs waiting on an app account
 

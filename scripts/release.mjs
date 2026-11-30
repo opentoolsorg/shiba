@@ -121,10 +121,14 @@ function cmdStamp(versionInput, channel = "stable") {
   const pkg = readJson("package.json");
   pkg.version = versionString(version);
   writeFileSync("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
-  console.log(`Stamped ${plan.tag} in CHANGELOG.md and package.json`);
+  const selfhostPath = "packages/selfhost/package.json";
+  const selfhost = readJson(selfhostPath);
+  selfhost.version = versionString(version);
+  writeFileSync(selfhostPath, `${JSON.stringify(selfhost, null, 2)}\n`);
+  console.log(`Stamped ${plan.tag} in CHANGELOG.md, package.json, and packages/selfhost/package.json`);
 }
 
-export function releaseContentErrors({ changelog, pkgVersion, versionInput, tagExists, mode = "pre-tag" }) {
+export function releaseContentErrors({ changelog, pkgVersion, selfhostPkgVersion, versionInput, tagExists, mode = "pre-tag" }) {
   const version = parseVersion(versionInput);
   if (!["pre-tag", "post-tag"].includes(mode)) {
     throw new Error(`Unknown check mode "${mode}" — use pre-tag or post-tag`);
@@ -137,6 +141,11 @@ export function releaseContentErrors({ changelog, pkgVersion, versionInput, tagE
   if (pkgVersion !== versionString(version)) {
     errors.push(
       `package.json version is ${pkgVersion}, expected ${versionString(version)} — run release.mjs stamp`,
+    );
+  }
+  if (selfhostPkgVersion !== undefined && selfhostPkgVersion !== versionString(version)) {
+    errors.push(
+      `packages/selfhost/package.json version is ${selfhostPkgVersion}, expected ${versionString(version)} — run release.mjs stamp`,
     );
   }
   if (mode === "pre-tag" && tagExists) errors.push(`git tag v${versionString(version)} already exists`);
@@ -152,6 +161,7 @@ function cmdCheck(versionInput, mode = "pre-tag") {
   const errors = releaseContentErrors({
     changelog: readFileSync("CHANGELOG.md", "utf8"),
     pkgVersion: readJson("package.json").version,
+    selfhostPkgVersion: readJson("packages/selfhost/package.json").version,
     versionInput,
     tagExists: Boolean(tag),
     mode,

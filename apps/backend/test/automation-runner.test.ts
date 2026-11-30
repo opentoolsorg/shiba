@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   automationThreadKey,
+  buildAutomationTask,
   fireAutomation,
   fireMatchingAutomations,
   githubWebhookToEvent,
@@ -581,5 +582,33 @@ describe("run_when predicate fan-out", () => {
     expect(results[0]!.reason).toMatch(/model down/);
     expect(results[1]!.fired).toBe(true);
     expect(d.queueRun).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("watch output budgeting for pinned employees", () => {
+  const automationBase = {
+    id: "auto-1",
+    prompt: "Summarize the change.",
+    repoUrl: "https://github.com/example/repo",
+    triggers: [],
+    enabled: true,
+  } as never;
+  const watchEvent = (output: string) => ({
+    kind: "schedule" as const,
+    nowMs: Date.now(),
+    watches: { "auto-1": { kind: "url" as const, url: "https://example.com/page", output, outputHash: "abc", bytes: output.length, attempts: 1 } },
+  });
+
+  it("fills the full approval budget when unpinned", () => {
+    const task = buildAutomationTask(automationBase, watchEvent("x".repeat(9000)));
+    expect(task.length).toBeLessThanOrEqual(4000);
+    expect(task.length).toBeGreaterThan(3500);
+  });
+
+  it("reserves pinned-instruction headroom when a budget is passed", () => {
+    const reserved = 1200;
+    const task = buildAutomationTask(automationBase, watchEvent("x".repeat(9000)), { reserveChars: reserved });
+    expect(task.length).toBeLessThanOrEqual(4000 - reserved);
+    expect(task).toContain("watched output truncated");
   });
 });

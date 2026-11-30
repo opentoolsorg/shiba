@@ -59,7 +59,7 @@ export async function executeChromeBrowserCommand(
     return browserCommand<ChromeBrowserResult>(env, key, { kind: "chrome-enqueue", actor, runId: threadName, input });
   }
   const queued = await browserCommand<{ commandId: string }>(env, key, { kind: "chrome-enqueue", actor, runId: threadName, input });
-  const timeoutMs = options.timeoutMs ?? 45_000;
+  const timeoutMs = options.timeoutMs ?? 125_000;
   const pollMs = options.pollMs ?? 350;
   const wait = options.sleep ?? sleep;
   const deadline = Date.now() + timeoutMs;

@@ -38,6 +38,7 @@ export default defineConfig({
       // lucide imports resolve to the Hugeicons-backed shim; keeps call sites
       // untouched while swapping the glyph set (src/icons.tsx).
       "lucide-react": resolve(rootDir, "src/icons.tsx"),
+      "@shiba/sdk": resolve(rootDir, "../../packages/sdk/src/index.ts"),
     },
   },
   // The dashboard's favicon and og:image live only in apps/web/public.

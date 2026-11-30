@@ -72,6 +72,8 @@ export interface Env {
    * per mailbox address, plus the shared `__directory__` registry stub.
    */
   Mailbox: DurableObjectNamespace;
+  /** Singleton routing index for explicitly enabled per-employee email addresses. */
+  EmailDirectory?: DurableObjectNamespace;
   /**
    * Bound to the Memory Durable Object class in wrangler.jsonc — one stub
    * per agent name plus the shared "global" registry that indexes fact ids
@@ -333,6 +335,9 @@ export interface Env {
   SLACK_APPROVERS?: string;
   /** Optional. Worker-only bot token for verified Slack replies, cards and opt-in session status. */
   SLACK_BOT_TOKEN?: string;
+  WEBPUSH_VAPID_PUBLIC_KEY?: string;
+  WEBPUSH_VAPID_PRIVATE_KEY?: string;
+  WEBPUSH_VAPID_SUBJECT?: string;
   /** Set to "0" to disable automatically attaching outputs to source chat threads. */
   SHIBA_CHANNEL_OUTPUT_DELIVERY?: string;
   /** Managed installations are opt-in; credentials stay in encrypted Worker storage. */
@@ -381,6 +386,8 @@ export interface Env {
   EMAIL_TASK_EMPLOYEES?: string;
   /** Optional. JSON map `{mailbox: "https://github.com/owner/repo"}` for emailed tasks without a URL. */
   EMAIL_TASK_REPOS?: string;
+  /** Optional public domain whose Email Routing catch-all serves per-employee addresses. */
+  EMPLOYEE_EMAIL_DOMAIN?: string;
   /** Optional. Teams bot (Entra app registration) id; with TEAMS_APP_PASSWORD enables POST /api/teams/messages. */
   TEAMS_APP_ID?: string;
   /** Optional. Teams bot client secret; used only for the Bot Framework client-credentials token. */
@@ -467,6 +474,8 @@ export interface Env {
   STRIPE_PORTAL_CONFIGURATION_ID?: string;
   /** Worker-only root for purpose-derived internal signatures. */
   INTERNAL_SIGNING_KEY?: string;
+  /** Optional dedicated HS256 secret for paired-device access JWTs; falls back to BETTER_AUTH_SECRET or INTERNAL_SIGNING_KEY in self-hosted single-worker deployments. */
+  DEVICE_TOKEN_SECRET?: string;
   /** One-release grace: defaults to "1"; set "0" to reject legacy signatures. */
   SHIBA_LEGACY_SIGNING_FALLBACK?: string;
   /**

@@ -112,25 +112,55 @@ back. The backend Durable Object relay binds commands to the private session
 actor and thread and deliberately refuses API-key, automation, Slack, team,
 and agent-to-agent surfaces.
 
-The extension opens only tabs it created and keeps them in the `Shiba agent`
-tab group. Stop is always visible in the side panel, cancels queued work, and
-closes the owned group. A service-worker restart does not by itself resume a
-stopped session; Stop is persisted in extension storage, the panel mints a
-one-time reconnect nonce only over its live panel port, closing the panel
-invalidates it, and both backend resume and extension resume must use that same
-nonce. Opening a host requires a one-time exact-host approval on an
-extension-owned approval page; approval clicks are ignored for the first 700ms
-and can be revoked in the panel. Password, OTP, and payment-card fields are
-refused both before transport and in the page. Read output is capped and
-explicitly labelled `UNTRUSTED PAGE TEXT` before it reaches the model. Native
-form submission and password-like typing still use Shiba approval. The
-extension does not use imported cookies itself; ordinary Chrome session state
-remains under the human browser profile and never enters the Worker.
+The extension declares broad HTTP(S) scripting capability because Chrome host
+permissions cannot express the port-sensitive exact-host boundary and native
+optional-permission prompts cannot replace Shiba's frozen-action approval.
+That capability is not itself model authority: the exact-host approval,
+owned-tab, sender-origin, sensitive-field, Stop, and result-labeling checks
+remain the enforcement boundary. The extension opens only tabs it created, records their owning Chat session,
+keeps them in the `Shiba agent` tab group, and never lets another session act
+in them. Owned-tab identity is persisted so a service-worker restart does not
+make Stop forget the group. Stop is always visible in the side panel, cancels
+queued work and pending host-approval waits, and closes the owned group. Stop
+is persisted in extension storage. Reconnecting after Stop is a fresh human
+action: the panel mints a one-time nonce only when the person explicitly
+connects the active Shiba tab, closing the panel invalidates it, and both
+backend resume and extension resume must use that same nonce. Opening a host
+requires exact-host approval on an extension-owned approval page; approval
+clicks are ignored for the first 700ms and can be revoked in the panel. The
+original command remains pending while that approval page is open, so
+approving continues the same frozen action without asking the model to retry.
+Denial or closing the approval tab completes the command without execution.
+The two-minute extension command expiry is the authority fence; the backend
+waits slightly longer so a command cannot act after the caller has already
+timed out. Approval and execution are re-checked after navigation, and the
+injected action itself refuses to run if the document host changed. Password,
+OTP, and payment-card fields are refused both before transport and in the
+page. Results are schema-normalized, bound to the queued action, capped, and
+read output is explicitly labelled `UNTRUSTED PAGE TEXT` before it reaches the
+model. Native form submission and password-like typing still use Shiba
+approval. The extension does not use imported cookies itself; ordinary Chrome
+session state remains under the human browser profile and never enters the
+Worker. MV3 termination during a long approval can still lose the in-flight
+continuation promise; the command expiry remains the safe failure boundary and
+browser-restart durability is not claimed.
 
-This lane supersedes the desktop click-a-button-only local browser as the
-preferred browser-control surface for signed-in human Chat requests. The
-desktop window remains available as a local operator surface, but it is not a
-credential or automation authority source for agents.
+Product decision: this Chrome side-panel lane is the supported browser-control
+surface for signed-in human Chat requests. The desktop click-a-button-only
+local browser is retained only as a local operator/trusted-window surface. It
+is not the preferred agent browser UI, is not a credential or automation
+authority source for agents, and should not gain a remote/agent bridge unless
+that boundary is redesigned and documented.
+
+Durable verification uses `.cursor/skills/verify-shiba/scripts/drive-chrome-sidepanel.mjs`
+against the isolated loopback verification Worker. It loads the unpacked
+extension in real Chrome, signs in a disposable operator, clicks the real
+approval page, and captures HAR/trace/screenshots/evidence for continuation,
+read/click/type, and password-field refusal. The verification-only command
+endpoint is fail-closed unless the loopback mock-GitHub stand-in mode is active.
+Packaging groundwork is `pnpm package:chrome-extension`; store upload remains a
+manual operator decision because Chrome Web Store credentials and the first
+store-key decision are outside this repository.
 
 ## Frontend
 

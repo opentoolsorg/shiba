@@ -42,8 +42,31 @@ same version — `check` refuses existing tags by design.
    tagged:
    `pnpm typecheck && pnpm lint && pnpm lint:imports && pnpm test && pnpm build && pnpm test:built && pnpm check:ci`.
 3. Dispatch the `Release` workflow with the version and channel.
-4. Deploy the tagged commit per `docs/DEPLOY.md`. A tag is not a deploy; prod
+4. The workflow builds `shiba-source-v<version>.tar.gz` plus a SHA-256 sidecar,
+   attaches both to the GitHub release, embeds the artifact digest in
+   `@shiba/selfhost`, and publishes that scoped npm package with the `latest`
+   dist-tag for stable or `edge` for edge. Only `packages/selfhost` is published;
+   the private monorepo root is never an npm artifact.
+5. Deploy the tagged commit per `docs/DEPLOY.md`. A tag is not a deploy; prod
    and dogfood still require an owner's explicit action.
+
+The source archive is `git archive` for the exact tag plus a tracked-file
+manifest. The installer extracts it without requiring `.git`, verifies the
+SHA-256 before extraction, and refuses archive links/traversal. The npm package
+version must match the Shiba version because `npx @shiba/selfhost@<version>`
+implies source release `v<version>`.
+
+npm publication uses trusted publishing/OIDC when the package is configured for
+this workflow. Bootstrapping a brand-new npm package or recovering from a failed
+publish may require a one-time maintainer publish or npm trusted-publisher
+configuration; never commit an npm token. If the GitHub release exists but npm
+publish failed, do not retag. Publish the same `packages/selfhost` version after
+fixing the npm-side configuration, or cut the next patch version when the
+release itself is wrong.
+
+The unscoped npm package name `shiba` belongs to an unrelated project. The
+installer therefore ships as `@shiba/selfhost`; documentation must not tell
+users to run literal `npx shiba` unless that name is transferred and verified.
 
 ## Versioning rules
 

@@ -28,6 +28,20 @@ describe("streamSse", () => {
     }
     expect(received).toEqual([{ ok: true }, { n: 2 }]);
   });
+
+  it("sends an optional POST body when opening a stream", async () => {
+    let seen: { method?: string; body?: string } = {};
+    const events: unknown[] = [];
+    for await (const event of streamSse({
+      url: "https://example.test/stream", headers: {}, method: "POST", body: '{"stream":true}', reconnect: false,
+      fetch: async (_url, init) => {
+        seen = { method: init?.method, body: typeof init?.body === "string" ? init.body : undefined };
+        return new Response('data: {"ok":true}\n\n');
+      },
+    })) events.push(event);
+    expect(seen).toEqual({ method: "POST", body: '{"stream":true}' });
+    expect(events).toEqual([{ ok: true }]);
+  });
 });
 
 async function collectFrame(frame: string): Promise<unknown[]> {

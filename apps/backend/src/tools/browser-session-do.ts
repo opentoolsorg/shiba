@@ -59,7 +59,7 @@ type ChromeRelayState = {
   commands: ChromeCommandState[];
 };
 
-const CHROME_COMMAND_TTL_MS = 45_000;
+const CHROME_COMMAND_TTL_MS = 120_000;
 const CHROME_RESULT_TTL_MS = 2 * 60_000;
 
 function json(data: unknown, status = 200) {
@@ -589,12 +589,13 @@ export class BrowserSession extends DurableObject<Env> {
         return json({
           state: relay.stoppedAt ? "stopped" : available.length || relay.commands.some((item) => item.status === "claimed") ? "active" : "idle",
           ...(relay.stoppedAt ? { stoppedAt: relay.stoppedAt } : {}),
-          commands: available.map((item) => ({ version: 1, id: item.id, createdAt: item.createdAt, expiresAt: item.expiresAt, input: item.input })),
+          commands: available.map((item) => ({ version: 1, id: item.id, createdAt: item.createdAt, expiresAt: item.expiresAt, session: relay.runId, input: item.input })),
         });
       }
       case "chrome-result": {
         const item = relay.commands.find((entry) => entry.id === command.commandId);
         if (!item || (item.status !== "pending" && item.status !== "claimed")) throw new BrowserCommandError("Chrome browser command is no longer pending.");
+        if (command.result.action !== item.input.action) throw new BrowserCommandError("Chrome browser result does not match the queued action.");
         await this.writeChromeRelay({
           ...relay,
           commands: relay.commands.map((entry) => entry.id === item.id ? { ...entry, status: "done", result: command.result } : entry),

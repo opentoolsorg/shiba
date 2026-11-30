@@ -49,7 +49,36 @@ The repository also contains the first outbound Agent Host lane for a user-contr
 
 This slice is currently API/CLI-first rather than a finished dashboard pairing flow. An operator can mint a pairing code through `POST /api/agent-hosts/pairing-codes`, approve the exact host with `POST /api/agent-hosts/<hostId>/approve` after comparing the phrase and choosing absolute folder roots, and revoke it through the existing fleet revoke action or `POST /api/agent-hosts/<hostId>/revoke`. Unlike legacy pairing tokens, Agent Host pairing requires `PAIRING_SECRET` to be at least 32 characters; it does not fall back to `LOCAL_ADAPTER_TOKEN` because that would confuse machine and deployment authority.
 
-The daemon stores the Ed25519 private key locally at `agent-host-ed25519.json` under its run root with mode `0600`. Approved roots are stored on the Worker because they are the approval authority, so operators should treat those host-local paths as private operational data. The current implementation checks that the daemon's run root is inside an approved root, but it does not create an OS-level sandbox around repository or harness code. Do not describe folder grants as filesystem confinement until a separate OS user, container, or equivalent isolation exists.
+The daemon stores the Ed25519 private key locally at `agent-host-ed25519.json` under its run root with mode `0600`. Approved roots are stored on the Worker because they are the approval authority, so operators should treat those host-local paths as private operational data. The current implementation checks that the daemon's run root is inside an approved root. Folder grants remain control-plane approval scope; use the optional Docker executor below when you want container confinement for supported harness commands.
+
+## Optional Docker executor for local runs
+
+For a self-hosted runner node that does not execute repository-controlled harness commands directly on the host, start the same outbound daemon with:
+
+```sh
+docker build -f apps/backend/Dockerfile -t shiba-sandbox:local .
+export OPENAI_API_KEY=...        # or ANTHROPIC_API_KEY for claude-code
+export SHIBA_LOCAL_EXECUTOR=docker
+# optional overrides:
+# export SHIBA_RUNNER_IMAGE=shiba-sandbox:local
+# export SHIBA_DOCKER_BINARY=/path/to/docker
+node scripts/shiba-local-daemon.mjs --once   # or the normal long-running command
+```
+
+The operator key stays in the daemon host process. The daemon creates one internal Docker network per run, binds a provider egress proxy on that network's gateway, and launches setup, harness, and test commands in containers that drop Linux capabilities, disallow privilege escalation, run as the host uid/gid where available, and mount only the per-run directory. Containers receive `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` as `shiba-dummy-key` and a base URL on the isolated network gateway pointing at the host-side proxy. The proxy requires a per-run opaque capability path, allows only pinned inference API path prefixes, and removes container-supplied credential headers/query keys before attaching the real key.
+
+This slice is intentionally narrow:
+
+- supported platforms: Linux Docker hosts only in this vertical slice (Docker Desktop for macOS/Windows is refused because its host-gateway channel differs);
+- supported lanes: API-key `codex` and API-key `claude-code` only;
+- refused rather than silently downgraded: personal subscription execution, subscription harnesses, `opencode`, `agy`, and unknown harnesses;
+- repository cloning, diff collection, and evidence upload still happen on the host under the existing approval and cancellation rules;
+- the daemon needs Docker socket access, which is host-admin-equivalent authority on many Docker installations; prefer a dedicated runner machine or a hardened/rootless Docker setup;
+- the image must already exist locally; the daemon does not pull an unpinned image implicitly;
+- commands that need package downloads or other internet access can fail because the container network is internal;
+- this is not Cloudflare Sandbox equivalence. The internal network has no direct internet route, but Docker bridge networking is not Worker-mediated host/path egress policy and does not prove LAN isolation.
+
+If Docker, the image, or the required provider key is unavailable, the run fails before execution. The daemon does not fall back to host execution while `SHIBA_LOCAL_EXECUTOR=docker` is set. Unset the variable to return to the existing host execution mode.
 
 ## Files on the machine
 
@@ -66,7 +95,7 @@ The older environment-variable setup still works. If `SHIBA_WORKER_URL` and `LOC
 
 ## Heartbeat and status
 
-At startup the daemon checks which harnesses are installed by running `claude`, `codex`, `opencode`, and `agy` with `--version`. Each check has a 5-second timeout. Only the names of harnesses that respond are reported; version strings are not.
+At startup the daemon checks which harnesses are installed by running `claude`, `codex`, `opencode`, and `agy` with `--version`. Each check has a 5-second timeout. Only the names of harnesses that respond are reported; version strings are not. In Docker executor mode the daemon instead advertises `codex` or `claude` only when the corresponding operator-side API key is present, because the configured image supplies the CLI inside the container.
 
 The daemon then sends a heartbeat to `POST /api/local/heartbeat` every 30 seconds. Each heartbeat includes the machine id, hostname, platform (`process.platform-process.arch`, such as `darwin-arm64`), daemon version, harness list, and the id of the run in progress, if any.
 

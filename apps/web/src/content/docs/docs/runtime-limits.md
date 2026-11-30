@@ -63,3 +63,7 @@ For practical workflows, see [Files and revisions](/docs/artifacts/) and [Contex
 ## Verify your own usage
 
 The dated [`docs/verification/verification.md`](/docs/readiness/#evidence-status-2026-09-24) does not provide measured end-to-end cloud usage or a validated price per task. Clearing history does not stop running resources. Cancellation requests best-effort cleanup; confirm the task and resource state in your installation and check actual provider charges.
+
+## Employee turn guards
+
+Employee-runtime model turns use bounded guards in addition to their ordinary provider and step limits. After 60 seconds the model receives a convergence nudge, after three minutes it is instructed to wrap up, and at five minutes tools are disabled so it must answer with available evidence. Five identical trailing tool calls stop the tool loop as a loop guard. These guards bound one model turn; they do not cancel a separately approved coding run or change sandbox runtime deadlines.

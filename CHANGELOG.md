@@ -15,9 +15,25 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Scoped `@shiba/selfhost` npm installer and release source artifacts: exact
+  version download, SHA-256 verification, safe extraction, resumable non-secret
+  install state, pinned dependency install, bootstrap delegation, D1 migration
+  completion, and `/internal/health` verification. The unscoped npm `shiba`
+  package is unrelated and remains unsupported.
+- `apps/installer`: a browser-driven installer Worker vertical slice with OAuth/PKCE,
+  encrypted session token storage, digest-pinned artifact validation, lock-first
+  upload/Access/publish/wake orchestration, resume, sanitized logs, and explicit
+  fail-closed capability boundaries. It is documented as experimental because the
+  full backend artifact/capability producer is not yet available.
 - `SETUP_PROMPT.md` with copy-paste install prompts for agentic coding tools.
 - Tagged releases: `scripts/release.mjs`, the `release.yml` one-button workflow,
-  stable vs edge channels, and this changelog. See `docs/RELEASES.md`.
+  stable vs edge channels, source-release artifact publication, scoped npm
+  dist-tags, and this changelog. See `docs/RELEASES.md`.
+
+### Changed
+- Self-hosted Alchemy bootstrap now applies the append-only D1 migration history
+  with the same deployment credential; wrangler rollback installs use the new
+  account-local migration helper rather than the checked-in upstream database id.
 
 ## [0.1.0] - 2026-11-29
 

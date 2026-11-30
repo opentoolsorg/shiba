@@ -66,6 +66,7 @@ const SCREEN_EXEC_ALLOWLIST = [
   ["shiba-run-computer", "action"],
   ["shiba-run-computer", "steps"],
   ["shiba-run-computer", "control"],
+  ["shiba-run-computer", "stream"],
 ] as const;
 
 /** Input failed validation before it could become argv. */

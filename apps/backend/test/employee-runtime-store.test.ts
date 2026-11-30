@@ -125,4 +125,35 @@ describe("EmployeeRuntimeStore", () => {
     store.clearConversation("default");
     expect(store.getMemory(automatic.id)).toMatchObject({ content: "derived fact", origin: "manual", essential: true });
   });
+
+  it("preserves manual provenance when the automatic reviewer edits a memory", () => {
+    const store = makeStore();
+    const manual = store.createMemory({ scope: "thread", conversationId: "default", kind: "fact", content: "Release Monday", essential: false });
+    const updated = store.updateMemory(manual.id, { content: "Release Tuesday", actor: "automatic" });
+    expect(updated).toMatchObject({ content: "Release Tuesday", origin: "manual" });
+    expect(store.listMemoryJournal({ conversationId: "default" })[0]).toMatchObject({ actor: "automatic", action: "update" });
+    store.clearConversation("default");
+    expect(store.getMemory(manual.id)).toMatchObject({ content: "Release Tuesday", origin: "manual" });
+  });
+
+  it("retires cleared automatic-memory undo candidates before older manual edits", () => {
+    const store = makeStore();
+    const manual = store.createMemory({ scope: "thread", conversationId: "default", kind: "fact", content: "Initial fact", essential: false, now: 1 });
+    store.updateMemory(manual.id, { content: "Edited fact", now: 2 });
+    const automatic = store.createMemory({ scope: "thread", conversationId: "default", kind: "fact", content: "Derived fact", essential: false, origin: "automatic", now: 3 });
+    store.clearConversation("default");
+    expect(store.getMemory(automatic.id)).toBeNull();
+    expect(store.listMemoryJournal({ conversationId: "default" }).find((entry) => entry.memoryId === automatic.id)).toMatchObject({ retiredAt: expect.any(Number) });
+    expect(store.undoLatestMemoryChange({ conversationId: "default", now: 4 })).toMatchObject({ status: "undone" });
+    expect(store.getMemory(manual.id)).toMatchObject({ content: "Initial fact" });
+  });
+
+  it("requires explicit employee-memory authority for undo", () => {
+    const store = makeStore();
+    const employee = store.createMemory({ scope: "employee", kind: "fact", content: "Shared fact", essential: false });
+    expect(store.undoLatestMemoryChange({ conversationId: "default" })).toMatchObject({ status: "forbidden" });
+    expect(store.getMemory(employee.id)).toMatchObject({ content: "Shared fact" });
+    expect(store.undoLatestMemoryChange({ conversationId: "default", allowEmployee: true })).toMatchObject({ status: "undone" });
+    expect(store.getMemory(employee.id)).toBeNull();
+  });
 });

@@ -171,6 +171,35 @@ describe("InboxTab", () => {
     });
   });
 
+
+  it("edits a draft before queueing it for approval", async () => {
+    let patchBody: Record<string, unknown> | null = null;
+    const updated = { ...mockDrafts[0]!, subject: "Edited hotfix", body_text: "Edited before approval.", updated_at: Date.now() };
+    const { mailbox: _omittedMailbox, ...draftResponse } = updated;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path === "/api/drafts/dr_1" && init?.method === "PATCH") {
+        patchBody = JSON.parse(String(init.body));
+        return json({ draft: draftResponse });
+      }
+      if (path === "/api/mailboxes") return json({ mailboxes: [] });
+      if (path === "/api/approvals") return json({ approvals: [] });
+      if (path.startsWith("/api/emails")) return json({ emails: [] });
+      if (path.startsWith("/api/drafts")) return json({ drafts: mockDrafts });
+      return json({});
+    }));
+    render(<InboxTab activeFolder="drafts" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit before send" }));
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "owner@external.test" } });
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Edited hotfix" } });
+    fireEvent.change(screen.getByLabelText("Body"), { target: { value: "Edited before approval." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Edited hotfix")).toBeDefined();
+    expect(patchBody).toEqual({ to_addr: "owner@external.test", subject: "Edited hotfix", body_text: "Edited before approval." });
+    expect(screen.getByText("via ops@shiba.local")).toBeDefined();
+    expect(screen.getByRole("button", { name: /Send for approval/i })).toBeDefined();
+  });
+
   it("shows empty state when no items exist in folder", async () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input);

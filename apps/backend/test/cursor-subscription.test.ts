@@ -50,7 +50,7 @@ const envWith = (extra: Record<string, unknown> = {}) =>
   }) as unknown as Env;
 
 const post = (path: string, body: unknown = {}, email = "owner@example.com") =>
-  new Request(`https://app.example.com${path}`, {
+  new Request(`http://localhost${path}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -60,7 +60,7 @@ const post = (path: string, body: unknown = {}, email = "owner@example.com") =>
   });
 
 const get = (path: string) =>
-  new Request(`https://app.example.com${path}`, {
+  new Request(`http://localhost${path}`, {
     headers: { "CF-Access-Authenticated-User-Email": "owner@example.com" },
   });
 

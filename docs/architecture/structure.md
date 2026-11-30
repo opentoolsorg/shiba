@@ -10,12 +10,17 @@ shiba/
 ├── apps/
 │   ├── backend/               # Cloudflare Worker: API, Durable Objects, queues,
 │   │                          # workflows, integrations, execution control, static assets
+│   ├── installer/             # standalone browser-driven installer Worker vertical slice
 │   ├── frontend/              # React dashboard source, built into apps/backend/public
 │   ├── web/                   # Astro + Starlight marketing/docs site
 │   ├── docs/                  # mintlify docs source, static-exported into the backend
 │   └── local-daemon/          # optional paired-machine daemon
 └── packages/
     ├── shared/                # protocol and control-plane types used across boundaries
+    ├── sandbox/               # sandbox provider interface and built-in adapters
+    ├── selfhost/              # scoped npm artifact for pinned no-checkout installs
+    ├── sdk/                   # typed `/api/v1` client generated from the OpenAPI contract
+    ├── app-core/              # DOM-free headless React state for web/native shells
     └── ui/                    # reusable dashboard primitives
 ```
 
@@ -81,17 +86,17 @@ authority.
 |---|---|---|
 | **Presentation** | `apps/frontend`, `apps/web`, `apps/docs` | Dashboard, public docs, marketing surfaces. Frontend is built by turbo into `apps/backend/public`; Cloudflare Workers Assets serves it. |
 | **Ingress/API** | `apps/backend/src/index.ts`, `routes/`, channel ingress | Authentication, workspace selection, REST/RPC, Slack/Teams/Discord/Telegram/email/webhook/MCP ingress. |
-| **Employee runtime** | `apps/backend/src/employee-runtime-do.ts`, `employee-runtime-store.ts`, `employee-runtime-routes.ts` | Provider-independent actor-private conversation state, memory, routines, execution checkpoints, stream cursors, cancellation, recovery, and lightweight tool turns. |
+| **Employee runtime** | `apps/backend/src/employee-runtime-do.ts`, `employee-runtime-store.ts`, `employee-runtime-routes.ts` | Provider-independent actor-private conversation state, memory, routines, execution checkpoints, stream cursors, cancellation, recovery, turn guards, memory review/undo, inspectable memory projections, and lightweight tool turns. |
 | **Room/coding orchestration** | `apps/backend/src/agents/orchestrator.ts` | Shared-room conversation, goal/plan/task interpretation, approval queue, delegation, and run lineage. Current implementation `CodingOrchestrator`. |
 | **Run execution control** | `apps/backend/src/agents/opencode-agent.ts`, sandbox/run modules | Structured execution envelope, progress/events, result envelopes. Conceptual Run Execution Agent; current implementation `OpenCodeAgent`. |
 | **Authority and policy** | approvals, workspace/employee access, tool policy, funding/receipt modules | Decide whether a run/action is executable, what exact resources it may use, and whether a result may be published. |
 | **Execution lanes** | sandbox harnesses, artifact workspace, integrations, local daemon, browser/computer sessions | Perform approved work. Lanes share lineage and evidence contracts but have lane-specific runtimes. |
-| **Coordination state** | Durable Object bindings in `apps/backend/wrangler.jsonc` | Serialized live state for conversations, employee runtimes, runs, mailboxes, realtime sessions, dispatch, provider auth, and computer/browser sessions. |
+| **Coordination state** | Durable Object bindings in `apps/backend/wrangler.jsonc` | Serialized live state for conversations, employee runtimes, runs, mailboxes, per-employee email routing, realtime sessions, dispatch, provider auth, and computer/browser sessions. |
 | **Shared domain state** | D1 migrations and query modules | Durable workspace/domain records and relational queries. |
 | **Artifacts and recall** | R2, KV, Vectorize, memory modules | Private object bytes, token lookup, embeddings/recall, governed memory. |
 | **Async control** | Queues and Workflows | Retryable jobs and long-running orchestration. They are infrastructure lanes, not places to hide authority decisions. |
 | **Integrations** | workspace integrations, OpenConnector boundary, external MCP | Connected apps and tools. Connections/grants are workspace authority; execution still requires task-level approval/policy. |
-| **Deployment** | `alchemy.run.ts`, `apps/backend/wrangler*.jsonc`, turbo | Infrastructure definitions, environment-specific deploys, preview/dev configuration. |
+| **Deployment** | `alchemy.run.ts`, `apps/backend/wrangler*.jsonc`, turbo, `apps/installer`, `packages/selfhost` | Infrastructure definitions, environment-specific deploys, preview/dev configuration, pinned source-release acquisition, bootstrap orchestration, and the bounded browser-driven installer experiment. |
 
 ## Keep this document current
 
@@ -100,3 +105,7 @@ When adding a stateful service, update `apps/backend/wrangler.jsonc`,
 the owning layer row here. When adding an execution lane, document its approval
 input, evidence/result envelope, egress/credential model, cancellation behavior,
 and publication boundary before treating it as production-capable.
+
+## Versioned mobile/API seam
+
+`/api/v1` is the stable external API surface. `apps/backend/src/v1/mobile.ts` is a facade that rewrites mobile-ready resource routes into the owning authenticated domain handlers for approvals, employees, rooms, workspace connections, shared computers, and verified artifacts; it must not copy domain authorization or integrity logic. `apps/backend/src/v1/openai-compatible.ts` adapts employee runtime chat to `/api/v1/models` and `/api/v1/chat/completions` through the explicit `inferenceOnly` runtime lane. That lane is enforced inside EmployeeRuntime by removing every model-visible tool and delegation tool, withholding the automatic tool actor, rejecting contradictory tool/delegation authority, and preserving the flag in recovery metadata. The facade filters `/models` by employee view access, requires employee chat access for completions, and translates the durable runtime stream into OpenAI chunks without adding repository, sandbox, credential, connected-app, external MCP, or other external-effect authority. New mobile/OpenAI contract schemas live in `packages/shared/src/v1-api.ts`; `apps/backend/src/v1/openapi-mobile.ts` converts them with zod and `scripts/generate-v1-openapi.mjs` additively merges them into the legacy hand-maintained OpenAPI document. Employees are bearer-capable because they alias the org-scoped custom-agent D1 surface and pass the already authenticated principal through. `packages/app-core` is the portable headless React state layer for web and future native shells; it consumes `@shiba/sdk`, owns no DOM storage or rendering, and exposes `useThread`, `useApprovals`, `useEmployees`, and `useRunStream`. `v1/devices.ts`/`device-auth.ts` own QR or single-use-code pairing, rotating refresh tokens, revocable devices, and short-lived device JWT verification. `v1/stream-tickets.ts` mints exact-thread 60-second SSE URL capabilities. `notifications/channel-fanout.ts` owns encrypted endpoint storage, preference filtering, the retryable delivery outbox, and webpush/Slack/email adapters; committed approval/run spine events and workspace question events enqueue notification jobs without blocking execution. APNs/FCM/Expo are reserved channel ids rather than implemented adapters. For paired-device callers the facade strips the external bearer and propagates the verified principal to owning handlers through a signed 60-second internal identity header; public ingress strips that header family so it cannot be supplied by clients. Approvals, rooms, workspace connections, shared computers, and thread artifacts remain session-only unless device identity propagation explicitly covers them: their owning routes require verified human approval authority, workspace membership, or private user/session runtime-store identity rather than an org credential. Generated OpenAPI security metadata must preserve that distinction.

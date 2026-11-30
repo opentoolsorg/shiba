@@ -926,3 +926,41 @@ describe("employee tool local workflow", () => {
     });
   });
 });
+
+describe("employee tool level receipts", () => {
+  it("returns a receipt and single-use undo that restores the previous level", async () => {
+    authState.dashboard = true;
+    const bindings = env();
+    const employee = await createCustomAgent(bindings, "self-hosted", "level-undo", { name: "Undo", instructions: "Read status", harness: "opencode" });
+    const owner = { "CF-Access-Authenticated-User-Email": "owner@example.test" };
+    const changed = await handleEmployeeTools(new Request(`https://x/api/employee-tools/${employee.id}/levels`, {
+      method: "PUT", headers: { "content-type": "application/json", ...owner },
+      body: JSON.stringify({ capabilityId: "mcp:shiba:run_status", level: "ask" }),
+    }), bindings);
+    expect(changed?.status).toBe(200);
+    const changedBody = await changed!.json() as { receipt?: { undoToken: string; previousLevel: string; level: string; undoExpiresAt: number }; levels?: { tool: string; level: string }[] };
+    expect(changedBody.receipt).toMatchObject({ previousLevel: "auto", level: "ask" });
+    expect(changedBody.receipt?.undoToken).toMatch(/^[0-9a-f-]{36}$/);
+    expect(changedBody.levels?.find((item) => item.tool === "run_status")?.level).toBe("ask");
+
+    const second = await handleEmployeeTools(new Request(`https://x/api/employee-tools/${employee.id}/levels`, {
+      method: "PUT", headers: { "content-type": "application/json", ...owner },
+      body: JSON.stringify({ capabilityId: "mcp:shiba:run_status", level: "off" }),
+    }), bindings);
+    expect(second?.status).toBe(200);
+    const secondBody = await second!.json() as { receipt?: { undoToken: string; previousLevel: string; level: string } };
+    expect(secondBody.receipt).toMatchObject({ previousLevel: "ask", level: "off" });
+
+    const undo = (token: string) => handleEmployeeTools(new Request(`https://x/api/employee-tools/${employee.id}/levels/undo`, {
+      method: "POST", headers: { "content-type": "application/json", ...owner },
+      body: JSON.stringify({ capabilityId: "mcp:shiba:run_status", undoToken: token }),
+    }), bindings);
+    expect((await undo("short"))?.status).toBe(400);
+    expect((await undo(crypto.randomUUID()))?.status).toBe(403);
+    const restored = await undo(secondBody.receipt!.undoToken);
+    expect(restored?.status).toBe(200);
+    expect(await restored!.json()).toMatchObject({ level: "ask", levels: expect.arrayContaining([expect.objectContaining({ tool: "run_status", level: "ask" })]) });
+    expect((await undo(secondBody.receipt!.undoToken))?.status).toBe(404);
+    expect((await undo(changedBody.receipt!.undoToken))?.status).toBe(404);
+  });
+});

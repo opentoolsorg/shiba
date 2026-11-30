@@ -30,6 +30,15 @@ export function isPublicRequest(request: Request): boolean {
 export function isOrgApiPath(path: string): boolean {
   return path === "/api/api-keys"
     || path === "/api/v1/extensions/skills" || path.startsWith("/api/v1/extensions/skills/")
+    || path === "/api/v1/capabilities" || path === "/api/v1/model-providers"
+    || path === "/api/v1/org-agents" || path.startsWith("/api/v1/org-agents/")
+    || path === "/api/v1/employees" || path.startsWith("/api/v1/employees/")
+    || path === "/api/v1/models" || path === "/api/v1/chat/completions"
+    || path === "/api/v1/approvals" || /^\/api\/v1\/approvals\/[^/]+\/decision$/.test(path)
+    || path === "/api/v1/rooms" || /^\/api\/v1\/rooms\/[^/]+$/.test(path)
+    || path === "/api/v1/connections"
+    || path === "/api/v1/computers" || /^\/api\/v1\/computers\/[^/]+\/revoke$/.test(path)
+    || /^\/api\/v1\/threads\/[^/]+\/artifacts(?:\/|$)/.test(path)
     || path === "/api/skills/library" || path.startsWith("/api/skills/library/")
     || path === "/api/spaces" || path.startsWith("/api/spaces/")
     || path === "/api/employee-tools" || path.startsWith("/api/employee-tools/")
