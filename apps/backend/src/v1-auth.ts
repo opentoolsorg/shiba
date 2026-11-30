@@ -11,8 +11,16 @@ import {
   verifyToken,
 } from "./agent-tokens.js";
 import type { Env } from "./env.js";
+import { verifyDeviceAccessToken } from "./device-auth.js";
 import { verifyOAuthAccessToken } from "./oauth-mcp.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
+
+export class V1RateLimitError extends Error {
+  constructor() {
+    super("v1_rate_limited");
+    this.name = "V1RateLimitError";
+  }
+}
 
 export interface V1Principal {
   principal: string;
@@ -20,6 +28,8 @@ export interface V1Principal {
   scopes: Scope[];
   /** Present when the caller used a bearer API key. */
   apiKey?: TokenRecord;
+  /** Present when the caller used a short-lived paired-device JWT. */
+  device?: { deviceId: string };
 }
 
 function bearerToken(request: Request): string | null {
@@ -49,6 +59,16 @@ export async function authorizeV1Request(request: Request, env: Env): Promise<V1
   const bearer = bearerToken(request);
   if (request.headers.has("authorization")) {
     if (bearer === null) return null;
+    if (bearer.split(".").length === 3) {
+      const device = await verifyDeviceAccessToken(env, bearer);
+      if (!device) return null;
+      return {
+        principal: device.userId,
+        orgId: "self-hosted",
+        scopes: ["api:read", "api:write"],
+        device: { deviceId: device.deviceId },
+      };
+    }
     const record = await resolveBearerRecord(env, bearer);
     if (!record || record.kind !== "api_key") {
       return null;
@@ -57,7 +77,7 @@ export async function authorizeV1Request(request: Request, env: Env): Promise<V1
       return null;
     }
     if (await apiKeyRateLimited(env, record, request)) {
-      return null;
+      throw new V1RateLimitError();
     }
     return {
       principal: record.principal,
@@ -66,7 +86,7 @@ export async function authorizeV1Request(request: Request, env: Env): Promise<V1
       apiKey: record,
     };
   }
-  if (!(await isAuthorizedRequest(request, env))) {
+  if (!(await isAuthorizedRequest(request, env, { includeSurfaceExemptions: false }))) {
     return null;
   }
   return {

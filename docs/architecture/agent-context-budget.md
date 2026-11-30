@@ -165,6 +165,13 @@ The first draft also registered an MCP-only denial placeholder. That eager
 schema was removed instead of budgeted because MCP clients cannot satisfy the
 direct-human boundary.
 
+The later result-contract completion added optional positive integer `tabId` and `truncated`
+to `chrome_browser` results so the dashboard-mediated extension result
+can round-trip without weakening strict validation. Result payloads are not
+part of the model-facing tool schema measurements above; no chat token
+ceiling changed. Verification evidence for the real extension path is owned
+by `docs/architecture/browser.md`, not this budget.
+
 Measured bytes and ceilings:
 
 | Fixture | Old measurement / ceiling | New measurement / ceiling | Reason |

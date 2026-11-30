@@ -31,7 +31,7 @@ import { audit, type AuditEnv } from "./audit.js";
 import {
   consumeMcpGrantRefresh,
   detectMcpGrantRefreshReplay,
-  noteRotatedRefreshHash,
+  activeMcpGrantForClient,
   upsertOAuthMcpGrant,
 } from "./mcp-grants.js";
 import { randomHex } from "./mailbox-store.js";
@@ -45,6 +45,7 @@ interface ClientRecord {
   name: string;
   redirectUris: string[];
   created: number;
+  scope?: string;
 }
 
 interface CodeRecord {
@@ -54,6 +55,8 @@ interface CodeRecord {
   scopes: Scope[];
   owner: string;
   expiresAt: number;
+  grantId: string;
+  familyVersion: number;
 }
 
 interface AccessRecord {
@@ -63,6 +66,8 @@ interface AccessRecord {
   expiresAt: number;
   revoked: boolean;
   clientId: string;
+  grantId?: string;
+  familyVersion?: number;
 }
 
 interface RefreshRecord {
@@ -76,6 +81,7 @@ interface RefreshRecord {
   grantId: string;
   refreshVersion: number;
   ownerUserId: string;
+  familyVersion?: number;
 }
 
 /**
@@ -109,6 +115,59 @@ const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const ACCESS_TOKEN_RE = /^sho_[0-9a-f]{16}_[0-9a-f]{48}$/;
 const REFRESH_TOKEN_RE = /^shr_[0-9a-f]{16}_[0-9a-f]{48}$/;
 const S256_RE = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * Product-level OAuth scope tiers. They are aliases expanded server-side
+ * into the existing granular scopes, so enforcement never depends on a
+ * display label. `read-write` writes only Shiba-owned state (drafts and
+ * memory); connectors, external MCP tools, email sends/deletes, and sandbox
+ * execution remain in `everything`. Administration and public API-key scopes
+ * are never part of a tier.
+ */
+export const OAUTH_SCOPE_TIERS = ["read", "read-write", "everything"] as const;
+export type OAuthScopeTier = (typeof OAUTH_SCOPE_TIERS)[number];
+const READ_TIER_SCOPES: readonly Scope[] = [
+  "gmail:read",
+  "email:read",
+  "memory:read",
+  "knowledge:read",
+  "runs:read",
+  "integrations:read",
+];
+const WRITE_TIER_ADDITIONS: readonly Scope[] = ["email:draft", "memory:write"];
+const EVERYTHING_TIER_SCOPES: readonly Scope[] = [
+  ...READ_TIER_SCOPES,
+  ...WRITE_TIER_ADDITIONS,
+  "email:send",
+  "email:delete",
+  "sandbox:exec",
+  "mcp:external",
+  "integrations:execute",
+];
+const TIER_SCOPES: Record<OAuthScopeTier, readonly Scope[]> = {
+  read: READ_TIER_SCOPES,
+  "read-write": [...READ_TIER_SCOPES, ...WRITE_TIER_ADDITIONS],
+  everything: EVERYTHING_TIER_SCOPES,
+};
+
+function expandScopes(input: readonly string[]): Scope[] | null {
+  const tiers = input.filter((scope): scope is OAuthScopeTier =>
+    (OAUTH_SCOPE_TIERS as readonly string[]).includes(scope));
+  if (tiers.length > 1 || (tiers.length === 1 && input.length > 1)) return null;
+  const expanded = tiers.length === 1 ? [...TIER_SCOPES[tiers[0]!]] : [...input];
+  const unique = [...new Set(expanded)];
+  if (!unique.every((scope) => (SCOPES as readonly string[]).includes(scope))) return null;
+  return unique as Scope[];
+}
+
+function grantAccessForScopes(scopes: readonly Scope[]): "read" | "write" | "full" {
+  if (scopes.some((scope) => ![
+    "gmail:read", "email:read", "memory:read", "knowledge:read", "runs:read", "integrations:read",
+    "email:draft", "memory:write",
+  ].includes(scope))) return "full";
+  if (scopes.some((scope) => scope === "email:draft" || scope === "memory:write")) return "write";
+  return "read";
+}
 
 export interface OAuthEnv extends AgentTokensEnv, AuditEnv {
   OAUTH_RATE_LIMIT?: RateLimit;
@@ -220,14 +279,15 @@ function handleDiscovery(request: Request, pathname: string): Response | null {
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
-      scopes_supported: [...SCOPES],
+      scopes_supported: [...OAUTH_SCOPE_TIERS, ...SCOPES],
     });
   }
   if (pathname === "/.well-known/oauth-protected-resource") {
     return Response.json({
       resource: `${origin}/mcp`,
       authorization_servers: [origin],
-      scopes_supported: [...SCOPES],
+      scopes_supported: [...EVERYTHING_TIER_SCOPES],
+      scope_tiers_supported: [...OAUTH_SCOPE_TIERS],
       bearer_methods_supported: ["header"],
     });
   }
@@ -279,15 +339,14 @@ async function handleRegister(request: Request, env: OAuthEnv): Promise<Response
     cleaned.push(valid);
   }
   const requestedScopes = typeof body.scope === "string" ? body.scope.split(/\s+/).filter(Boolean) : [];
-  for (const scope of requestedScopes) {
-    if (!(SCOPES as readonly string[]).includes(scope)) {
-      return jsonError(400, "invalid_client_metadata", `unknown scope "${scope}".`);
-    }
+  if (expandScopes(requestedScopes) === null) {
+    return jsonError(400, "invalid_client_metadata", "scope must name one access tier or valid granular scopes.");
   }
   const record: ClientRecord = {
     name: typeof body.client_name === "string" ? body.client_name.slice(0, 128) : "mcp-client",
     redirectUris: cleaned,
     created: Date.now(),
+    ...(requestedScopes.length > 0 ? { scope: requestedScopes.join(" ") } : {}),
   };
   const clientId = `shc_${randomHex(16)}`;
   await kvPut(env, `${CLIENT_PREFIX}${clientId}`, record);
@@ -311,12 +370,9 @@ async function handleRegister(request: Request, env: OAuthEnv): Promise<Response
 // Authorization — owner consent mints a single-use code.
 
 function parseScopes(raw: string | null): Scope[] | null {
-  const scopes = (raw ?? "").split(/\s+/).filter(Boolean);
-  if (scopes.length === 0) return null;
-  for (const scope of scopes) {
-    if (!(SCOPES as readonly string[]).includes(scope)) return null;
-  }
-  return scopes as Scope[];
+  const requested = (raw ?? "").split(/\s+/).filter(Boolean);
+  if (requested.length === 0) return null;
+  return expandScopes(requested);
 }
 
 function consentPage(clientName: string, scopes: Scope[], action: string, consent: string): string {
@@ -355,6 +411,12 @@ async function handleAuthorize(request: Request, env: OAuthEnv, ownerId: string 
   }
   const scopes = parseScopes(params.get("scope"));
   if (scopes === null) return jsonError(400, "invalid_scope", "scope must be a non-empty subset of the registered scopes.");
+  const registered = typeof client.scope === "string" && client.scope.trim()
+    ? expandScopes(client.scope.split(/\s+/).filter(Boolean))
+    : null;
+  if (registered && scopes.some((scope) => !registered.includes(scope))) {
+    return jsonError(400, "invalid_scope", "scope must be a non-empty subset of the registered scopes.");
+  }
   if (params.get("response_type") !== "code") return jsonError(400, "unsupported_response_type", "only code is supported.");
   const challenge = params.get("code_challenge") ?? "";
   if (params.get("code_challenge_method") !== "S256" || !S256_RE.test(challenge)) {
@@ -429,10 +491,14 @@ async function handleAuthorize(request: Request, env: OAuthEnv, ownerId: string 
     return jsonError(429, "rate_limited", "Too many authorization requests.");
   }
 
+  const grant = await upsertOAuthMcpGrant(env, {
+    userId: owner, clientId, clientName: client.name, access: grantAccessForScopes(scopes),
+  });
   const code = randomHex(32);
   const record: CodeRecord = {
     clientId, redirectUri, codeChallenge: challenge, scopes,
     owner, expiresAt: Date.now() + CODE_TTL_MS,
+    grantId: grant.id, familyVersion: grant.familyVersion,
   };
   // Code rides the 302 Location per the spec — the KV key is its hash, so a
   // store read can never replay it, and it is deleted on redemption.
@@ -455,23 +521,25 @@ async function issueTokenPair(
   clientId: string,
   owner: string,
   scopes: Scope[],
-  grantSeed?: { refreshVersion: number; grantId: string },
+  grantSeed?: { refreshVersion: number; grantId: string; familyVersion: number },
 ): Promise<Response> {
   const client = asRecord<ClientRecord>(await kvGet(env, `${CLIENT_PREFIX}${clientId}`), ["name"]);
   const clientName = client?.name ?? "mcp-client";
   const grant = grantSeed
-    ? { id: grantSeed.grantId, refreshVersion: grantSeed.refreshVersion }
-    : await upsertOAuthMcpGrant(env, { userId: owner, clientId, clientName, access: "full" });
+    ? { id: grantSeed.grantId, refreshVersion: grantSeed.refreshVersion, familyVersion: grantSeed.familyVersion }
+    : await upsertOAuthMcpGrant(env, { userId: owner, clientId, clientName, access: grantAccessForScopes(scopes) });
   const access = `sho_${randomHex(8)}_${randomHex(24)}`;
   const refresh = `shr_${randomHex(8)}_${randomHex(24)}`;
   const now = Date.now();
   const principal = `oauth:${clientId}:${owner}`;
   await kvPut(env, `${ACCESS_PREFIX}${await sha256Hex(access)}`, {
     principal, scopes, created: now, expiresAt: now + ACCESS_TOKEN_TTL_MS, revoked: false, clientId,
+    grantId: grant.id, familyVersion: grant.familyVersion,
   } satisfies AccessRecord, ACCESS_TOKEN_TTL_MS);
   await kvPut(env, `${REFRESH_PREFIX}${await sha256Hex(refresh)}`, {
     principal, scopes, created: now, expiresAt: now + REFRESH_TOKEN_TTL_MS, revoked: false, clientId,
     grantId: grant.id, refreshVersion: grant.refreshVersion, ownerUserId: owner,
+    familyVersion: grant.familyVersion,
   } satisfies RefreshRecord, REFRESH_TOKEN_TTL_MS);
   await audit(env, {
     principal, tool: "oauth.token",
@@ -521,7 +589,13 @@ async function handleToken(request: Request, env: OAuthEnv): Promise<Response> {
       });
       return jsonError(400, "invalid_grant", "code_verifier does not match.");
     }
-    return issueTokenPair(env, clientId, record.owner, record.scopes);
+    const currentGrant = await activeMcpGrantForClient(env, { userId: record.owner, clientId });
+    if (!currentGrant || currentGrant.id !== record.grantId || currentGrant.familyVersion !== record.familyVersion) {
+      return jsonError(400, "invalid_grant", "authorization code belongs to a superseded consent.");
+    }
+    return issueTokenPair(env, clientId, record.owner, record.scopes, {
+      grantId: record.grantId, familyVersion: record.familyVersion, refreshVersion: currentGrant.refreshVersion,
+    });
   }
 
   if (grantType === "refresh_token") {
@@ -539,21 +613,31 @@ async function handleToken(request: Request, env: OAuthEnv): Promise<Response> {
       return jsonError(400, "invalid_grant", "refresh token is unknown, revoked, or expired.");
     }
     const ownerUserId = claimed.ownerUserId ?? claimed.principal.replace(/^oauth:[^:]+:/, "");
-    const nextVersion = await consumeMcpGrantRefresh(env, {
+    const currentGrant = await activeMcpGrantForClient(env, { userId: ownerUserId, clientId: claimed.clientId });
+    const claimedFamily = claimed.familyVersion ?? 0;
+    if (!currentGrant || currentGrant.id !== claimed.grantId || currentGrant.familyVersion !== claimedFamily) {
+      return jsonError(400, "invalid_grant", "refresh token belongs to a superseded authorization.");
+    }
+    const consumed = await consumeMcpGrantRefresh(env, {
       userId: ownerUserId,
       clientId: claimed.clientId,
+      grantId: claimed.grantId,
+      familyVersion: claimedFamily,
       expectedVersion: claimed.refreshVersion,
+      rotatedRefreshHash: refreshHash,
     });
-    if (nextVersion === null) {
+    if (consumed.status === "replay") {
       return jsonError(401, "invalid_grant", "refresh token replay detected; grant revoked.");
     }
-    await noteRotatedRefreshHash(env, { grantId: claimed.grantId, refreshHash });
+    if (consumed.status !== "consumed") {
+      return jsonError(400, "invalid_grant", "refresh token belongs to a superseded authorization.");
+    }
     return issueTokenPair(
       env,
       claimed.clientId,
       ownerUserId,
       claimed.scopes,
-      { grantId: claimed.grantId, refreshVersion: nextVersion },
+      { grantId: claimed.grantId, refreshVersion: consumed.nextVersion, familyVersion: claimedFamily },
     );
   }
 
@@ -602,7 +686,14 @@ export async function verifyOAuthAccessToken(env: OAuthEnv, bearer: string): Pro
   const record = asRecord<AccessRecord>(await kvGet(env, `${ACCESS_PREFIX}${await sha256Hex(bearer)}`),
     ["principal", "scopes", "expiresAt", "revoked"]);
   if (record === null || record.revoked || record.expiresAt < Date.now()) return null;
-  return { principal: record.principal, scopes: record.scopes, created: record.created, revoked: false };
+  return {
+    principal: record.principal,
+    scopes: record.scopes,
+    created: record.created,
+    revoked: false,
+    ...(record.grantId ? { grantId: record.grantId } : {}),
+    ...(typeof record.familyVersion === "number" ? { familyVersion: record.familyVersion } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------

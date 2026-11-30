@@ -12,6 +12,7 @@ import {
 } from "../src/email-handler.js";
 import type { Env } from "../src/env.js";
 import { MAILBOX_DIRECTORY_NAME, Mailbox } from "../src/mailbox-do.js";
+import { EmailDirectory } from "../src/email-directory-do.js";
 import type { StoredAttachment, StoredEmail } from "../src/mailbox-store.js";
 
 /**
@@ -138,6 +139,33 @@ function rfc822(headers: Record<string, string>, body = ""): string {
 }
 
 describe("handleInboundEmail", () => {
+
+  it("preserves operator-managed legacy mailboxes on the employee domain", async () => {
+    resetInboundEmailStats();
+    const env = makeEnv();
+    env.EMPLOYEE_EMAIL_DOMAIN = "shiba.dev";
+    const db = new DatabaseSync(":memory:");
+    const ctx = {
+      id: { name: "__email_directory__" },
+      storage: fakeSqlStorage(db),
+      blockConcurrencyWhile: async (fn: () => Promise<unknown>) => fn(),
+      waitUntil: () => {},
+    };
+    const directoryObject = new EmailDirectory(ctx as unknown as DurableObjectState, env);
+    const directory = { fetch: (request: Request) => directoryObject.fetch(request) };
+    env.EmailDirectory = {
+      idFromName: (name: string) => ({ name }),
+      get: () => directory,
+    } as unknown as DurableObjectNamespace;
+    await registerMailbox(env);
+    const { message, rejectReason } = makeMessage(
+      rfc822({ From: "pal@example.com", To: REGISTERED, Subject: "Legacy inbox", "Message-ID": "<legacy@example.com>" }, "still delivered"),
+    );
+    await handleInboundEmail(message, env);
+    expect(rejectReason()).toBeUndefined();
+    expect((await listEmails(env))[0]).toMatchObject({ subject: "Legacy inbox" });
+  });
+
   it("rejects + counts mail to an unregistered recipient without storing", async () => {
     resetInboundEmailStats();
     const env = makeEnv();

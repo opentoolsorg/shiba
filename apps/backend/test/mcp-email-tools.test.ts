@@ -208,7 +208,7 @@ describe("registerEmailTools — scope map", () => {
       search_emails: "email:read",
       extract_otp: "email:read",
       latest_verification: "email:read",
-      mark_email_read: "email:read",
+      mark_email_read: "email:draft",
       move_email: "email:draft",
       create_draft: "email:draft",
       update_draft: "email:draft",

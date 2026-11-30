@@ -48,7 +48,6 @@
 ["exports","apps/backend/src/usage.ts","DEFAULT_WEB_SEARCH_BUDGET"]
 ["exports","apps/backend/src/usage.ts","USAGE_BUDGET_ENV"]
 ["exports","apps/backend/src/usage.ts","incrementToolUsage"]
-["exports","apps/backend/src/v1-auth.ts","v1TooManyRequests"]
 ["exports","apps/frontend/src/run-thread-search.ts","parseRunThreadSearch"]
 ["exports","apps/frontend/src/run-thread-search.ts","updateRunThreadSearch"]
 ["exports","apps/frontend/src/saved.ts","getSavedSkillsError"]
@@ -131,5 +130,4 @@
 ["types","apps/web/src/components/ui/button/index.ts","ButtonVariant"]
 ["types","apps/web/src/components/ui/button/index.ts","ButtonVariantsOptions"]
 ["types","packages/sdk/src/generated/openapi.ts","$defs"]
-["types","packages/sdk/src/generated/openapi.ts","operations"]
 ["types","packages/sdk/src/generated/openapi.ts","webhooks"]

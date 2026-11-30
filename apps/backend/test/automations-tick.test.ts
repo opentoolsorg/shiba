@@ -4,6 +4,7 @@ vi.mock("agents/routing", () => ({ getAgentByName: vi.fn() }));
 vi.mock("../src/slack-routes.js", () => ({ ORCHESTRATOR_NAME: "default" }));
 
 import { Automations, type AutomationsState, type OrchestratorStub } from "../src/automations-do.js";
+import { APPROVAL_TTL_MS } from "../src/pending-approvals.js";
 import { createAutomation, reviewedSkillPinSha256, type Automation } from "../src/automations.js";
 import type { Env } from "../src/env.js";
 
@@ -533,7 +534,67 @@ it("allows the next occurrence after a known pending approval expires", async ()
   });
   // Absence alone must not release an approval before its TTL.
   expect(await automation.tick(orchestrator, NOW + 5 * 60_000)).toEqual({ fired: 0 });
-  expect(await automation.tick(orchestrator, NOW + 35 * 60_000)).toEqual({ fired: 1 });
+  expect(await automation.tick(orchestrator, NOW + 35 * 60_000)).toEqual({ fired: 0 });
+  expect(await automation.tick(orchestrator, NOW + APPROVAL_TTL_MS + 5 * 60_000)).toEqual({ fired: 1 });
   const saved = (await storage.get<AutomationsState>("state"))?.items[0];
   expect(saved?.occurrences?.map((occurrence) => occurrence.outcome)).toEqual(["expired", "approval-pending"]);
+});
+
+describe("watched schedules", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function watchedAutomation(body = "Inspect the changed status output") {
+    return createAutomation({
+      id: "watch-routine", prompt: body, repoUrl: REPO,
+      triggers: [{ kind: "schedule", cron: "*/5 * * * *", timezone: "UTC", watch: { kind: "url", url: "https://status.example.com/feed" } }],
+    }).automation;
+  }
+
+  it("baselines first, stays quiet when unchanged, and wakes with bounded escaped output only after change", async () => {
+    const scheduled = watchedAutomation();
+    const { automation, storage, orchestrator, fetch } = makeDo([scheduled]);
+    let output = "status one";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(output, { status: 200 })));
+
+    expect(await automation.tick(orchestrator, NOW)).toEqual({ fired: 0 });
+    expect(fetch.mock.calls.some(([request]) => request.method === "POST")).toBe(false);
+    let saved = (await storage.get<AutomationsState>("state"))?.items[0];
+    expect(saved?.watchStates?.t0?.outputHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(saved?.lastSkip?.reason).toContain("baseline");
+
+    expect(await automation.tick(orchestrator, NOW + 5 * 60_000)).toEqual({ fired: 0 });
+    expect(fetch.mock.calls.some(([request]) => request.method === "POST")).toBe(false);
+    saved = (await storage.get<AutomationsState>("state"))?.items[0];
+    expect(saved?.lastSkip?.reason).toContain("unchanged");
+    const acknowledgedHash = saved?.watchStates?.t0?.outputHash;
+
+    output = "status <changed> API_KEY=secretvalue123";
+    expect(await automation.tick(orchestrator, NOW + 10 * 60_000)).toEqual({ fired: 1 });
+    const post = fetch.mock.calls.find(([request]) => request.method === "POST");
+    expect(post).toBeTruthy();
+    const queued = JSON.parse(await post![0].clone().text()) as { task?: string };
+    expect(queued.task).toContain("Watched output changed");
+    expect(queued.task).toContain("&lt;changed&gt;");
+    expect(queued.task).not.toContain("API_KEY=secretvalue123");
+    const finalWatchState = (await storage.get<AutomationsState>("state"))?.items[0]?.watchStates?.t0;
+    expect(finalWatchState?.lastChangedAt).toBe(NOW + 10 * 60_000);
+    expect(finalWatchState?.outputHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(finalWatchState?.outputHash).not.toBe(acknowledgedHash);
+  });
+
+  it("uses a durable overlap lease so concurrent ticks do not double-probe or double-wake", async () => {
+    const scheduled = watchedAutomation();
+    const { automation, orchestrator } = makeDo([scheduled]);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const watchFetch = vi.fn(async () => { await gate; return new Response("same", { status: 200 }); });
+    vi.stubGlobal("fetch", watchFetch);
+    const first = automation.tick(orchestrator, NOW);
+    await vi.waitFor(() => expect(watchFetch).toHaveBeenCalledTimes(1));
+    const second = await automation.tick(orchestrator, NOW);
+    expect(second).toEqual({ fired: 0 });
+    release();
+    expect(await first).toEqual({ fired: 0 });
+    expect(watchFetch).toHaveBeenCalledTimes(1);
+  });
 });

@@ -9,6 +9,7 @@ export default defineConfig({
       "@cloudflare/ai-chat/react": join(import.meta.dirname, "../frontend/node_modules/@cloudflare/ai-chat/dist/react.js"),
       "agents/react": join(import.meta.dirname, "../frontend/node_modules/agents/dist/react.js"),
       "lucide-react": join(import.meta.dirname, "../frontend/src/icons.tsx"),
+      "@shiba/sdk": join(import.meta.dirname, "../../packages/sdk/src/index.ts"),
     },
   },
   esbuild: {

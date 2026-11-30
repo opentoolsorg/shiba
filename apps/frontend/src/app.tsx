@@ -3635,7 +3635,7 @@ function employeeConversationRoomTitle(name: string): string {
   };
   return (
     <AppShell activeView={mainView} onNavigate={openView} pendingApprovalCount={teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length}>
-      <ChromeBrowserBridge />
+      <ChromeBrowserBridge sessionId={selectedSessionId} />
       {/* LEFT: app navigation rail (lg+; phones use the sheet below) */}
       <AppNavRail
         workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }} onManage={() => openView("team")} />}

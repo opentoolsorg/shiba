@@ -1,0 +1,26 @@
+{
+  "name": "@shiba/selfhost",
+  "version": "0.1.0",
+  "description": "Install a pinned Shiba self-host release without cloning the repository.",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "bin": {
+    "shiba": "./bin/shiba.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check bin/shiba.js && node --check lib/cli.js && node --check lib/installer.js && node --check lib/tar.js"
+  }
+}

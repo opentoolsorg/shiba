@@ -56,11 +56,11 @@ const profile = {
 beforeEach(() => {
   mocks.generateText.mockReset();
   mocks.generateText.mockImplementation(async (input: { output?: unknown }) => input.output
-    ? { text: "", output: { memories: [
-      { kind: "preference", content: "Prefer concise rollout updates" },
-      { kind: "fact", content: "Already remembered fact" },
-      { kind: "fact", content: "Contains token sk-1234567890abcdef" },
-    ] } }
+    ? { text: "", output: { actions: [
+      { type: "add", kind: "preference", topic: "communication", content: "Prefer concise rollout updates" },
+      { type: "add", kind: "fact", content: "Already remembered fact" },
+      { type: "add", kind: "fact", content: "Contains token sk-1234567890abcdef" },
+    ], skillSuggestions: [] } }
     : { text: "fixture model text" });
 });
 
@@ -76,12 +76,21 @@ describe("employee runtime automatic memory review", () => {
       db.prepare(`INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES(?,?,?,?,?)`)
         .run(`old_${index}`, "default", index % 2 === 0 ? "user" : "assistant", `old fact ${index}`, index + 1);
     }
+    for (let index = 0; index < 4; index += 1) {
+      db.prepare(`INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)`)
+        .run(`done_${index}`, "default", "chat", "completed", "terminal", "{}", index + 1, index + 1);
+    }
     const response = await runtime.onRequest(new Request("https://do/internal/employee-runtime/chat", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ profile, conversationId: "default", message: "trigger memory review", mode: "chat" }),
     }));
     expect(response.status).toBe(200);
-    const rows = db.prepare(`SELECT kind,content,essential,scope,conversation_id AS conversationId FROM employee_runtime_memories ORDER BY created_at,id`).all() as Array<Record<string, unknown>>;
+    let rows: Array<Record<string, unknown>> = [];
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      rows = db.prepare(`SELECT kind,content,essential,scope,conversation_id AS conversationId FROM employee_runtime_memories ORDER BY created_at,id`).all() as Array<Record<string, unknown>>;
+      if (rows.length === 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     expect(rows).toHaveLength(2);
     expect(rows).toEqual(expect.arrayContaining([
       expect.objectContaining({ content: "Already remembered fact" }),
@@ -90,6 +99,47 @@ describe("employee runtime automatic memory review", () => {
     expect(rows.some((row) => String(row.content).includes("sk-"))).toBe(false);
     expect(mocks.generateText).toHaveBeenCalledTimes(3);
     expect(mocks.generateText.mock.calls.filter(([input]) => Boolean((input as { output?: unknown }).output))).toHaveLength(1);
+  });
+
+  it("does not apply a stale review forget after a newer manual edit", async () => {
+    const { runtime, db } = fixture();
+    const write = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope: "thread", conversationId: "default", kind: "fact", content: "Release Monday", essential: false }),
+    }));
+    const { memory } = await write.json() as { memory: { id: string } };
+    db.prepare(`INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES(?,?,?,?,?)`)
+      .run("msg_review", "default", "user", "Release Monday", 1);
+    mocks.generateText.mockImplementationOnce(async () => {
+      await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/update", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ memoryId: memory.id, conversationId: "default", content: "Release Tuesday" }),
+      }));
+      return { text: "", output: { actions: [{ type: "forget", memoryId: memory.id }], skillSuggestions: [] } };
+    });
+    await (runtime as unknown as { reviewConversationMemories(body: unknown, signal: AbortSignal): Promise<void> })
+      .reviewConversationMemories({ profile, conversationId: "default", message: "trigger", mode: "chat" }, new AbortController().signal);
+    const state = await runtime.onRequest(new Request("https://do/internal/employee-runtime/state?conversationId=default"));
+    expect(await state.json()).toMatchObject({ memories: [{ content: "Release Tuesday", origin: "manual" }] });
+  });
+
+  it("keeps manual provenance when the automatic reviewer updates a memory", async () => {
+    const { runtime, db } = fixture();
+    const write = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope: "thread", conversationId: "default", kind: "fact", content: "Release Monday", essential: false }),
+    }));
+    const { memory } = await write.json() as { memory: { id: string } };
+    db.prepare(`INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES(?,?,?,?,?)`)
+      .run("msg_review", "default", "user", "Release Monday", 1);
+    mocks.generateText.mockImplementationOnce(async () => ({ text: "", output: { actions: [{ type: "update", memoryId: memory.id, content: "Release Tuesday" }], skillSuggestions: [] } }));
+    await (runtime as unknown as { reviewConversationMemories(body: unknown, signal: AbortSignal): Promise<void> })
+      .reviewConversationMemories({ profile, conversationId: "default", message: "trigger", mode: "chat" }, new AbortController().signal);
+    await runtime.onRequest(new Request("https://do/internal/employee-runtime/clear", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId: "default" }),
+    }));
+    const state = await runtime.onRequest(new Request("https://do/internal/employee-runtime/state?conversationId=default"));
+    expect(await state.json()).toMatchObject({ memories: [{ content: "Release Tuesday", origin: "manual" }] });
   });
 
   it("skips automatic extraction when the deterministic standin is active", async () => {

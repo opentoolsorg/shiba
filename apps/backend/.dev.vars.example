@@ -114,6 +114,7 @@
 # EMAIL_TASK_EMPLOYEES={"dev@your-company.example":"engineering"}
 # JSON map {mailbox: "https://github.com/owner/repo"} for emailed tasks without a URL.
 # EMAIL_TASK_REPOS=
+# EMPLOYEE_EMAIL_DOMAIN=agents.your-company.example
 
 # --- Discord -----------------------------------------------------------------
 

@@ -75,6 +75,20 @@ describe("employee runtime routes", () => {
     expect(forwarded.toolActorId).toBe("owner@example.test");
   });
 
+
+  it("marks inference-only runtime turns and withholds automatic tool actor authority", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const env = runtimeEnv(calls);
+    const agent = await createCustomAgent(env, "self-hosted", "inference-scout", { name: "Scout", instructions: "Answer carefully." });
+    const response = await handleCustomAgents(post(`/${agent.id}/runtime/chat`, {
+      conversationId: "default", message: "hello", inferenceOnly: true,
+    }), env);
+    expect(response?.status).toBe(200);
+    const forwarded = JSON.parse(String(calls[0]?.init?.body)) as Record<string, unknown>;
+    expect(forwarded.inferenceOnly).toBe(true);
+    expect(forwarded.toolActorId).toBeUndefined();
+  });
+
   it("does not give write-only API keys employee connector tool authority", async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const env = runtimeEnv(calls);
@@ -131,11 +145,14 @@ describe("employee runtime routes", () => {
   it("fails closed for unfunded team workspace inference", async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const env = runtimeEnv(calls);
-    const agent = await createCustomAgent(env, "team:ws_aaaaaaaaaaaaaaaaaaaaaaaa", "scout", { name: "Scout", instructions: "Answer carefully." });
+    const workspaceId = "ws_aaaaaaaaaaaaaaaaaaaaaaaa";
+    await env.AGENT_AUDIT.prepare(`INSERT INTO team_workspaces(tenant_id,workspace_id,name,version,created_at) VALUES('self-hosted',?,?,1,1)`).bind(workspaceId, "Team").run();
+    await env.AGENT_AUDIT.prepare(`INSERT INTO team_workspace_memberships(tenant_id,workspace_id,user_id,role,status,version,joined_at) VALUES('self-hosted',?,?,'member','active',1,1)`).bind(workspaceId, "owner@example.test").run();
+    const agent = await createCustomAgent(env, `team:${workspaceId}`, "scout", { name: "Scout", instructions: "Answer carefully." });
     const response = await handleEmployeeRuntimeRequest(
       post(`/${agent.id}/runtime/chat`, { message: "hello" }),
       env,
-      { orgId: "team:ws_aaaaaaaaaaaaaaaaaaaaaaaa", principal: null },
+      { orgId: `team:${workspaceId}`, principal: null, workspace: { workspaceId, userId: "owner@example.test", role: "member", version: 1, joinedAt: 1 } },
       agent.id,
       "chat",
     );
@@ -284,6 +301,30 @@ describe("employee runtime routes", () => {
     const forwarded = JSON.parse(String(calls[0]?.init?.body)) as { conversationId: string };
     expect(forwarded.conversationId).toMatch(/^u_[a-f0-9]{32}_[A-Za-z0-9_-]+$/);
     expect(forwarded.conversationId).not.toBe("private-thread");
+  });
+
+  it("enforces employee view access before exposing runtime state or memory history", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const env = runtimeEnv(calls);
+    const workspaceId = `ws_${"b".repeat(24)}`;
+    const orgId = `team:${workspaceId}`;
+    await env.AGENT_AUDIT.prepare(`INSERT INTO team_workspaces(tenant_id,workspace_id,name,version,created_at) VALUES('self-hosted',?,?,1,1)`).bind(workspaceId, "Team").run();
+    for (const userId of ["restricted@example.test", "viewer@example.test"]) {
+      await env.AGENT_AUDIT.prepare(`INSERT INTO team_workspace_memberships(tenant_id,workspace_id,user_id,role,status,version,joined_at) VALUES('self-hosted',?,?,'member','active',1,1)`).bind(workspaceId, userId).run();
+    }
+    const agent = await createCustomAgent(env, orgId, "access-scout", { name: "Scout", instructions: "Answer carefully." });
+    await env.AGENT_AUDIT.prepare(`INSERT INTO employee_access(tenant_id,workspace_id,employee_id,principal_kind,principal_id,principal_name,level) VALUES('self-hosted',?,?,'user','restricted@example.test','Restricted','none')`).bind(workspaceId, agent.id).run();
+    await env.AGENT_AUDIT.prepare(`INSERT INTO employee_access(tenant_id,workspace_id,employee_id,principal_kind,principal_id,principal_name,level) VALUES('self-hosted',?,?,'user','viewer@example.test','Viewer','view')`).bind(workspaceId, agent.id).run();
+    const authFor = (userId: string) => ({ orgId, principal: null, workspace: { workspaceId, userId, role: "member" as const, version: 1, joinedAt: 1 } });
+    const stateUrl = `https://x/api/custom-agents/${agent.id}/runtime/state?conversationId=client-thread`;
+
+    const denied = await handleEmployeeRuntimeRequest(new Request(stateUrl), env, authFor("restricted@example.test"), agent.id, "state");
+    expect(denied.status).toBe(404);
+    expect(calls).toEqual([]);
+
+    const allowed = await handleEmployeeRuntimeRequest(new Request(stateUrl), env, authFor("viewer@example.test"), agent.id, "state");
+    expect(allowed.status).toBe(200);
+    expect(calls).toHaveLength(1);
   });
 
 });

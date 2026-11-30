@@ -395,6 +395,7 @@ function rowToMailbox(row: SqlRow): MailboxRecord {
     address: String(row.address),
     label: row.label === null ? null : String(row.label),
     agent: row.agent === null ? null : String(row.agent),
+    ...(row.source === null || row.source === undefined ? {} : { source: String(row.source) }),
     created_at: Number(row.created_at),
   };
 }
@@ -453,6 +454,10 @@ export class MailboxStore {
     if (!columns.includes("in_reply_to_email_id")) {
       this.exec(`ALTER TABLE drafts ADD COLUMN in_reply_to_email_id TEXT`);
     }
+    const mailboxColumns = this.exec(`PRAGMA table_info(mailboxes)`).map((row) => String(row.name));
+    if (!mailboxColumns.includes("source")) {
+      this.exec(`ALTER TABLE mailboxes ADD COLUMN source TEXT`);
+    }
   }
 
   // -- mailboxes -----------------------------------------------------------
@@ -462,6 +467,8 @@ export class MailboxStore {
     label?: string;
     /** Undefined preserves an existing assignment; null explicitly unassigns it. */
     agent?: string | null;
+    /** Undefined preserves provenance; null clears it. */
+    source?: string | null;
     nowMs?: number;
   }): MailboxRecord {
     const address = requireAddress(input.address, "address").toLowerCase();
@@ -469,18 +476,25 @@ export class MailboxStore {
     if (typeof agent === "string" && (agent === "" || agent.length > 128 || /\s/.test(agent))) {
       throw new InputError("agent must be a token principal without whitespace (max 128 characters).");
     }
+    const source = input.source === null ? null : input.source?.trim();
+    if (typeof source === "string" && (source === "" || source.length > 64 || !/^[a-z0-9:-]+$/.test(source))) {
+      throw new InputError("source must be a lowercase provisioning token (max 64 characters).");
+    }
     const created = input.nowMs ?? Date.now();
     this.exec(
-      `INSERT INTO mailboxes (address, label, agent, created_at)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO mailboxes (address, label, agent, source, created_at)
+       VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(address) DO UPDATE SET
          label = COALESCE(excluded.label, mailboxes.label),
-         agent = CASE WHEN ? = 1 THEN excluded.agent ELSE mailboxes.agent END`,
+         agent = CASE WHEN ? = 1 THEN excluded.agent ELSE mailboxes.agent END,
+         source = CASE WHEN ? = 1 THEN excluded.source ELSE mailboxes.source END`,
       address,
       input.label ?? null,
       agent ?? null,
+      source ?? null,
       created,
       input.agent === undefined ? 0 : 1,
+      input.source === undefined ? 0 : 1,
     );
     const row = this.exec(`SELECT * FROM mailboxes WHERE address = ?`, address)[0];
     if (!row) {

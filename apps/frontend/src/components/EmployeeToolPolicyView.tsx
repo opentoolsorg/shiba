@@ -1,3 +1,4 @@
+import { shiba } from "../shiba-client.js";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { useSetupStatus } from "../live-status";
 import { ToolSetupList } from "./SetupCards";
@@ -13,6 +14,7 @@ interface Grant { subjectType: string; subjectId: string; capabilityId: string; 
 interface ExternalCapability { capabilityId: string; tool: string; label: string; schemaVersion: string; resourceArguments: string[]; effect: "read" | "approval_required" }
 type Level = "ask" | "auto" | "off";
 interface ToolLevel { capabilityId: string; tool: Capability; level: Level; allowedLevels: Level[]; defaultLevel: Level; recentApprovals: number; suggestStanding: boolean }
+interface LevelReceipt { id: string; capabilityId: string; level: Level; previousLevel: Level; createdAt: number; undoExpiresAt: number; undoToken: string }
 interface Policy { employeeVersion: number; toolScopes: string[]; grants: Grant[]; externalCapabilities?: ExternalCapability[]; externalResourceArguments?: Record<string, string>; levels?: ToolLevel[] }
 interface Approval { approvalId: string; employeeId: string; employeeVersion: number; actorId: string; executionContextId?: string; employeeContext?: { employeeId: string; employeeVersion: number; executionContextId: string; resourceIds: string[] }; action: string; resourceId?: string; payload: Record<string, unknown>; status: string; createdAt: number; expiresAt: number; decidedBy?: string; decidedAt?: number; levelAtDecision?: Level; levelAtExecution?: Level }
 const LEVEL_LABELS: Record<Level, string> = { ask: "Ask", auto: "Auto", off: "Off" };
@@ -75,6 +77,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [undoReceipt, setUndoReceipt] = useState<LevelReceipt | null>(null);
   const activeEmployees = useMemo(() => employees, [employees]);
   const selectableAppConnections = useMemo(() => appConnections.filter((connection) => connection.executionReady === true && appConnections.filter((other) => other.providerKey === connection.providerKey).length === 1), [appConnections]);
 
@@ -135,12 +138,12 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
       setLoading(true); setError(null);
       try {
         const [employeeResponse, principalResponse, identityResponse] = await Promise.all([
-          fetch("/api/custom-agents", { credentials: "same-origin" }),
+          shiba.employees.list(),
           fetch("/api/agents", { credentials: "same-origin" }),
           fetch("/api/whoami", { credentials: "same-origin" }),
         ]);
         const [employeeBody, principalBody, identityBody] = await Promise.all([
-          readJson<{ agents?: Employee[] }>(employeeResponse), readJson<{ principals?: AgentPrincipal[] }>(principalResponse),
+          Promise.resolve(employeeResponse as { agents?: Employee[] }), readJson<{ principals?: AgentPrincipal[] }>(principalResponse),
           readJson<{ agent?: string }>(identityResponse),
         ]);
         if (cancelled) return;
@@ -165,7 +168,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
   }, [initialEmployeeId, refreshApprovals, refreshPolicy]);
 
   const chooseEmployee = async (id: string) => {
-    setEmployeeId(id); setPolicy(null); setError(null); setNotice(null);
+    setEmployeeId(id); setPolicy(null); setError(null); setNotice(null); setUndoReceipt(null);
     if (!id) return;
     try { await refreshPolicy(id, actorId); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   };
@@ -235,12 +238,28 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
     if (!employeeId || busy) return;
     setBusy(true); setError(null); setNotice(null);
     try {
-      const body = await readJson<{ levels?: ToolLevel[] }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels`, {
+      const body = await readJson<{ levels?: ToolLevel[]; receipt?: LevelReceipt }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels`, {
         method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" },
         body: JSON.stringify({ capabilityId: `mcp:shiba:${capability}`, level }),
       }));
       setPolicy((current) => current ? { ...current, levels: body.levels ?? current.levels } : current);
+      setUndoReceipt(body.receipt && Date.now() < body.receipt.undoExpiresAt ? body.receipt : null);
       setNotice(`${CAPABILITIES.find((item) => item.id === capability)?.label ?? capability} is now ${LEVEL_LABELS[level]}.`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    finally { setBusy(false); }
+  };
+
+  const undoLevelChange = async () => {
+    if (!employeeId || !undoReceipt || busy) return;
+    setBusy(true); setError(null);
+    try {
+      const body = await readJson<{ levels?: ToolLevel[]; level?: Level }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels/undo`, {
+        method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ capabilityId: undoReceipt.capabilityId, undoToken: undoReceipt.undoToken }),
+      }));
+      setPolicy((current) => current ? { ...current, levels: body.levels ?? current.levels } : current);
+      setUndoReceipt(null);
+      setNotice(`Undone. Approval level restored to ${LEVEL_LABELS[body.level ?? undoReceipt.previousLevel]}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   };
@@ -277,7 +296,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
     <PageHeader title="Employee tool policy" detail="Grant bounded MCP actions to an employee and review exact-payload approvals." />
     <div className="mx-auto max-w-5xl space-y-6 p-6">
       {error ? <StatusNotice tone="err">{error}</StatusNotice> : null}
-      {notice ? <StatusNotice tone="ok">{notice}</StatusNotice> : null}
+      {notice ? <StatusNotice tone="ok"><span className="inline-flex flex-wrap items-center gap-2">{notice}{undoReceipt ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void undoLevelChange()}>Undo level change</button> : null}</span></StatusNotice> : null}
       {!employees.length ? <StatusNotice tone="info">Create a bot profile first. This page only configures tool access for existing profiles.</StatusNotice> : null}
       {!principals.some((principal) => principal.live) ? <StatusNotice tone="info">No active MCP principals are registered. Existing grants can still be revoked; granting requires an active principal.</StatusNotice> : null}
 

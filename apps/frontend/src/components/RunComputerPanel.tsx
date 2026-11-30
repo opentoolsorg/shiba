@@ -67,6 +67,7 @@ export function RunComputerPanel({ runId, sessionId, status, display }: { runId:
 }
 
 function LiveComputer({ url, display }: { url: string; display?: string }) {
+  const streamUrl = url.replace(/\/screen(\?|$)/, "/screen/stream$1");
   const [frame, setFrame] = useState<string | null>(null);
   const [control, setControl] = useState<Control | null>(null);
   const [message, setMessage] = useState("");
@@ -158,12 +159,21 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
 
   useEffect(() => {
     const abort = new AbortController();
-    const scope = { abort, tail: Promise.resolve() as Promise<unknown>, control: null, changingControl: false, closed: false, visibility: 0, queuedInputs: 0 };
+    const scope: {
+      abort: AbortController;
+      tail: Promise<unknown>;
+      control: Control | null;
+      changingControl: boolean;
+      visibility: number;
+      closed: boolean;
+      queuedInputs: number;
+    } = { abort, tail: Promise.resolve() as Promise<unknown>, control: null, changingControl: false, closed: false, visibility: 0, queuedInputs: 0 };
     connection.current = scope;
     let timer: number | undefined;
     let polling = false;
+    let streamActive = false;
     const poll = async () => {
-      if (polling || scope.closed || abort.signal.aborted || document.hidden) return;
+      if (polling || streamActive || scope.closed || abort.signal.aborted || document.hidden) return;
       polling = true;
       await post({ action: { type: "shot" } });
       polling = false;
@@ -179,12 +189,68 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
       setControl(null);
       setFrame(null);
       setMessage("");
-      if (!document.hidden) void poll();
+      if (document.hidden) {
+        // Do not keep an invisible desktop stream alive. The visible tab can
+        // always use the conservative polling fallback; input authority is unchanged.
+        stream?.close();
+        streamActive = false;
+        streamReady = false;
+        return;
+      }
+      if (!streamActive) startPolling();
     };
-    void poll();
+    let stream: EventSource | null = null;
+    let streamReady = false;
+    let pollingStarted = false;
+    const startPolling = () => {
+      if (pollingStarted || streamReady || scope.closed) return;
+      pollingStarted = true;
+      void poll();
+    };
+    if (typeof EventSource === "function") {
+      stream = new EventSource(streamUrl);
+      stream.addEventListener("ready", () => {
+        streamReady = true;
+        streamActive = true;
+        window.clearTimeout(timer);
+        setMessage("");
+      });
+      stream.addEventListener("frame", (event) => {
+        if (scope.closed || abort.signal.aborted || document.hidden) return;
+        try {
+          const frameEvent = JSON.parse((event as MessageEvent<string>).data) as { type?: string; jpegBase64?: string };
+          if (frameEvent.type === "frame" && typeof frameEvent.jpegBase64 === "string" && frameEvent.jpegBase64.startsWith("/9j/")) {
+            setFrame(`data:image/jpeg;base64,${frameEvent.jpegBase64}`);
+          }
+        } catch { /* malformed stream frames are ignored */ }
+      });
+      stream.addEventListener("control", (event) => {
+        if (scope.closed || abort.signal.aborted || document.hidden) return;
+        try {
+          const next = JSON.parse((event as MessageEvent<string>).data) as { control?: Control };
+          if (next.control === "agent" || next.control === "you" || next.control === "other") {
+            scope.control = next.control;
+            setControl(next.control);
+          }
+        } catch { /* malformed control events are ignored */ }
+      });
+      stream.addEventListener("error", () => {
+        if (!streamReady && !scope.closed) {
+          stream?.close();
+          streamActive = false;
+          startPolling();
+        } else if (!scope.closed) {
+          setMessage("Reconnecting the live screen…");
+        }
+      });
+      window.setTimeout(() => { if (!streamReady) startPolling(); }, 1_500);
+    } else {
+      startPolling();
+    }
     document.addEventListener("visibilitychange", refreshVisibility);
     return () => {
       abort.abort();
+      stream?.close();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", refreshVisibility);
       connection.current = null;

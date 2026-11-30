@@ -88,12 +88,19 @@ test("release content validation separates pre-tag and post-tag tag expectations
     "git tag v0.2.0 does not exist",
   ]);
   assert.deepEqual(releaseContentErrors({ ...base, tagExists: true, mode: "post-tag" }), []);
+  assert.deepEqual(releaseContentErrors({ ...base, selfhostPkgVersion: "0.1.0", tagExists: true, mode: "post-tag" }), [
+    "packages/selfhost/package.json version is 0.1.0, expected 0.2.0 — run release.mjs stamp",
+  ]);
 });
 
 test("release workflow validates inputs before mutation and never interpolates them into shell", () => {
   const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
   assert.match(workflow, /Validate inputs and plan the release[\s\S]*Stamp CHANGELOG/);
   assert.match(workflow, /pre-tag[\s\S]*Commit and tag the release[\s\S]*post-tag/);
+  assert.match(workflow, /id-token:\s*write/);
+  assert.match(workflow, /build-source-release[\s\S]*gh release upload[\s\S]*npm publish/);
+  assert.match(workflow, /npm_tag=latest[\s\S]*RELEASE_CHANNEL" = "edge"[\s\S]*npm_tag=edge/);
+  assert.match(workflow, /npm pack --dry-run --json/);
   const lines = workflow.split("\n");
   const shells = [];
   for (let i = 0; i < lines.length; i++) {

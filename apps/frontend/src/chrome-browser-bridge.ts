@@ -25,32 +25,34 @@ function sendChromeMessage(message: unknown): Promise<{ ok?: boolean; error?: st
 }
 
 /** Same-origin dashboard mediator. The extension receives no cookies or bearer credentials. */
-export function ChromeBrowserBridge() {
+export function ChromeBrowserBridge({ sessionId = "default" }: { sessionId?: string }) {
   useEffect(() => {
+    const sessionQuery = sessionId === "default" ? "" : `?session=${encodeURIComponent(sessionId)}`;
+    const bridgeUrl = (path: string) => `${path}${sessionQuery}`;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
       let delay = 1000;
       try {
-        const pending = await fetch("/api/chrome-browser/pending", { cache: "no-store" });
+        const pending = await fetch(bridgeUrl("/api/chrome-browser/pending"), { cache: "no-store" });
         if (pending.ok) {
           const parsed = chromeBrowserPendingResponseSchema.safeParse(await pending.json().catch(() => null));
           if (parsed.success) {
-            if (parsed.data.state === "stopped") await fetch("/api/chrome-browser/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
+            if (parsed.data.state === "stopped") await fetch(bridgeUrl("/api/chrome-browser/stop"), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
             const connected = await sendChromeMessage({ version: 1, type: "shiba.connect", backendStopped: parsed.data.state === "stopped" });
             if (connected?.reconnectNonce) {
-              const resumed = await fetch("/api/chrome-browser/start", {
+              const resumed = await fetch(bridgeUrl("/api/chrome-browser/start"), {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ version: 1, reconnectNonce: connected.reconnectNonce }),
               }).catch(() => null);
               if (resumed?.ok) await sendChromeMessage({ version: 1, type: "shiba.resumed", reconnectNonce: connected.reconnectNonce });
-            } else if (connected?.stoppedAt) await fetch("/api/chrome-browser/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
+            } else if (connected?.stoppedAt) await fetch(bridgeUrl("/api/chrome-browser/stop"), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
             for (const command of parsed.data.commands) {
               const completed = await sendChromeMessage({ version: 1, type: "shiba.command", command });
               if (completed?.ok) delay = 300;
               if (completed?.commandId && completed.result) {
-                await fetch("/api/chrome-browser/result", {
+                await fetch(bridgeUrl("/api/chrome-browser/result"), {
                   method: "POST",
                   headers: { "content-type": "application/json" },
                   body: JSON.stringify({ version: 1, commandId: completed.commandId, result: completed.result }),
@@ -64,6 +66,6 @@ export function ChromeBrowserBridge() {
     };
     void poll();
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, []);
+  }, [sessionId]);
   return null;
 }

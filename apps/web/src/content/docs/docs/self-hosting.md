@@ -17,7 +17,7 @@ Shiba is not an offline inference package: it does not ship model weights or a l
 
 | Requirement | Why |
 | --- | --- |
-| **Node.js 22.13+** and **pnpm 10+** | Monorepo toolchain (`package.json` `engines`) |
+| **Node.js 22.23.4+** and **pnpm 10+** | Monorepo toolchain (`package.json` `engines`) |
 | **Workers Paid** plan | Containers, Durable Objects, and Sandbox usage |
 | **Docker-compatible engine** | `wrangler dev` / deploy builds the pinned `apps/backend/Dockerfile` image |
 | **Cloudflare products enabled** | Workers, Durable Objects, **Containers**, Workers AI, KV, R2, D1, Vectorize, Browser Rendering (optional screenshots), Email Sending (optional mailbox) |
@@ -90,7 +90,16 @@ The complete local state directory is `.shiba/local-state`; it contains local D1
 
 ### Path A — Alchemy (recommended for first production)
 
-Interactive bootstrap patches `.env` in place (it never rewrites comments or unchanged secrets), mints missing operational secrets without printing them, loads the saved file with dotenv semantics for deployment while process environment stays authoritative, provisions the Worker, Durable Objects, container image binding, KV/R2/D1/Vectorize/Queues through Alchemy, and can create Access apps when `ACCESS_EMAILS` + `WORKERS_SUBDOMAIN` are set. Lock-first is explicit opt-in: the operator must type the exact selected hostname unless an incomplete state file already exists for that host. The sequence uploads a closed Worker that preserves queued work by retrying delivery, creates the Access app and machine-caller bypasses, then uploads the real Worker with the Access audience and verifies `/internal/health`. State lives in gitignored `.shiba/selfhost-install.json`; re-running `pnpm run bootstrap` resumes the first incomplete step. After the sequence is verified, later bootstrap runs use the normal open deploy so upgrades are not locked.
+Interactive bootstrap patches `.env` in place (it never rewrites comments or unchanged secrets), mints missing operational secrets without printing them, loads the saved file with dotenv semantics for deployment while process environment stays authoritative, provisions the Worker, Durable Objects, container image binding, KV/R2/D1/Vectorize/Queues through Alchemy, applies the append-only D1 migration history, and can create Access apps when `ACCESS_EMAILS` + `WORKERS_SUBDOMAIN` are set. Lock-first is explicit opt-in: the operator must type the exact selected hostname unless an incomplete state file already exists for that host. The sequence uploads a closed Worker that preserves queued work by retrying delivery, creates the Access app and machine-caller bypasses, then uploads the real Worker with the Access audience and verifies `/internal/health`. State lives in gitignored `.shiba/selfhost-install.json`; re-running `pnpm run bootstrap` resumes the first incomplete step. After the sequence is verified, later bootstrap runs use the normal open deploy so upgrades are not locked.
+
+For a tagged release that has been published by the release workflow, the no-checkout installer is:
+
+```sh
+npx --yes @shiba/selfhost@latest --plan
+npx --yes @shiba/selfhost@latest --dir ./shiba
+```
+
+The unscoped npm package `shiba` is unrelated; do not use `npx shiba`. The scoped installer verifies the exact source-artifact SHA-256, extracts safely outside the npm cache, installs the lockfile toolchain, runs bootstrap, and resumes non-secret step state after a failure. From a source checkout instead:
 
 ```sh
 pnpm install
@@ -100,10 +109,10 @@ pnpm run bootstrap   # writes .env, builds, lock-first install or normal upgrade
 
 Re-deploy: `pnpm run deploy:alchemy`. Preview plan: `pnpm deploy:preview`. Details: [Launch](/docs/launch/) and [Deployment](/docs/deployment/).
 
-After deploy:
+For wrangler-only rollback installs, finish migrations with the account-local helper (it does not trust the checked-in upstream database id):
 
 ```sh
-npx wrangler d1 migrations apply shiba-audit --remote --config apps/backend/wrangler.jsonc
+node scripts/apply-remote-d1-migrations.mjs
 ```
 
 Open `https://<your-host>/app/`, sign in via Access, check `/api/setup/status`.
@@ -118,7 +127,7 @@ pnpm install && pnpm build
 npx wrangler secret put GITHUB_TOKEN --config apps/backend/wrangler.jsonc
 npx wrangler secret put ACCESS_AUD --config apps/backend/wrangler.jsonc
 # …
-npx wrangler d1 migrations apply shiba-audit --remote --config apps/backend/wrangler.jsonc
+node scripts/apply-remote-d1-migrations.mjs
 npx wrangler deploy --config apps/backend/wrangler.jsonc
 ```
 
@@ -137,6 +146,10 @@ pnpm exec wrangler pages deploy public --project-name shiba --branch main
 
 Redirect `/app*` from Pages to your Worker host via `apps/web/public/_redirects`.
 
+## Browser installer Worker boundary
+
+The repository also contains `apps/installer`, a standalone browser-driven installer Worker vertical slice. It implements the OAuth/PKCE session, encrypted token handling, digest-pinned artifact validation, lock-first upload ordering, Access setup, publishing, wake verification, and resume against raw Cloudflare APIs. It is not the supported full install path today: the current backend needs containers, static assets, workflows, secrets, and D1 migrations that the raw installer refuses to fake, and the repository does not yet emit the installer's artifact manifest. Use the npm/bootstrap path above for real installs. See `apps/installer/README.md` before evaluating the experimental lane.
+
 ## Post-deploy verification
 
 1. `/api/setup/status` returns JSON when the API is up (not SPA HTML).
@@ -149,7 +162,7 @@ Redirect `/app*` from Pages to your Worker host via `apps/web/public/_redirects`
 - [ ] Keep the default deny gate enabled (`REQUIRE_ACCESS=1` with the matching `ACCESS_AUD`) unless you have deliberately configured the built-in dashboard auth lane and its owner bootstrap controls.
 - [ ] Use a fine-grained GitHub credential scoped to the repositories this installation needs. Keep it in the selected deploy secret store; never put it in a task, log, URL, or sandbox.
 - [ ] Add only the integrations and model credentials you intend to use. Check `/api/setup/status` after signing in; a configured flag is not proof that a third-party task succeeded.
-- [ ] Apply D1 migrations, then create a test run with publishing disabled. Confirm approval is required before execution.
+- [ ] Confirm D1 migrations completed (automatic for bootstrap; `node scripts/apply-remote-d1-migrations.mjs` for wrangler-only rollback), then create a test run with publishing disabled. Confirm approval is required before execution.
 - [ ] Decide retention and deletion needs, protect local backups or configure product-specific Cloudflare backups, and rehearse recovery before storing important work.
 
 ## Related pages

@@ -11,6 +11,19 @@ const actionRequest = (body: object) => expect.objectContaining({ method: "POST"
 const screenResponse = (control: "agent" | "you" | "other" = "agent") =>
   Response.json({ ok: true, control, screenshotBase64: frame });
 const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
+class FakeEventSource {
+  static instances: FakeEventSource[] = [];
+  listeners = new Map<string, Array<(event: unknown) => void>>();
+  closed = false;
+  constructor(readonly url: string) { FakeEventSource.instances.push(this); }
+  addEventListener(type: string, listener: (event: unknown) => void) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  }
+  close() { this.closed = true; }
+  emit(type: string, data: unknown) {
+    for (const listener of this.listeners.get(type) ?? []) listener({ data: JSON.stringify(data) });
+  }
+}
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -58,6 +71,27 @@ describe("RunComputerPanel", () => {
     expect(screen.getByText("Agent has control")).toBeTruthy();
     expect(fetcher).toHaveBeenLastCalledWith(url, actionRequest({ control: "done", reason: "other" }));
     expect(viewport.disabled).toBe(true);
+  });
+
+  it("renders low-latency JPEG stream frames and control state without screenshot polling", async () => {
+    FakeEventSource.instances = [];
+    vi.stubGlobal("EventSource", FakeEventSource);
+    const fetcher = vi.fn(async () => screenResponse());
+    vi.stubGlobal("fetch", fetcher);
+    render(<RunComputerPanel runId={runId} sessionId={sessionId} status="running" />);
+    const source = FakeEventSource.instances[0]!;
+    expect(source.url).toBe("/api/runs/web%3Aowner%2Fa/screen/stream?session=session+%26+one");
+    act(() => {
+      source.emit("ready", { type: "ready" });
+      source.emit("frame", { type: "frame", jpegBase64: "/9j/4AAQSkZJRg==" });
+      source.emit("control", { control: "you" });
+    });
+    await flush();
+    const image = screen.getByRole<HTMLImageElement>("img", { name: "Live view of the run desktop" });
+    expect(image.getAttribute("src")).toBe("data:image/jpeg;base64,/9j/4AAQSkZJRg==");
+    expect(screen.getByText("You have control")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cloud computer screen" }).disabled).toBe(false);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("sends the selected sign-in reason with takeover and Done", async () => {
