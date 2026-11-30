@@ -302,7 +302,13 @@ const finalSchemas = schema
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         });
         siteNav.addEventListener('click', event => {
-          if ((event.target as HTMLElement).closest('a')) setMenu(false);
+          const target = event.target as HTMLElement;
+          if (target.closest('[data-nav-mobile-close]')) {
+            setMenu(false);
+            menuBtn.focus();
+            return;
+          }
+          if (target.closest('a')) setMenu(false);
         });
         document.addEventListener('pointerdown', event => {
           const target = event.target as Node;
@@ -493,6 +499,7 @@ const finalSchemas = schema
   .nav-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 8px 10px; font: 500 13px/1.35 'Geist', system-ui, sans-serif; text-decoration: none; color: var(--ink-2); border: 0; background: transparent; cursor: pointer; border-radius: 10px; transition: color 150ms var(--ease-out), background 150ms var(--ease-out); }
   .nav-link[aria-current='page'], .nav-link[data-active='true'] { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .nav-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .nav-mobile-close { display: none; }
   .nav-app-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 7px 13px; border: 1px solid var(--hairline); border-radius: 999px; color: var(--ink); background: color-mix(in srgb, var(--card) 76%, transparent); font: 500 12px/1.2 'Geist', system-ui, sans-serif; text-decoration: none; transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out); }
   .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--hairline); border-radius: 999px; background: color-mix(in srgb, var(--card) 76%, transparent); color: var(--ink-2); cursor: pointer; transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out), background 150ms var(--ease-out); }
   .nav-dropdown { position: static; }
@@ -657,6 +664,7 @@ const finalSchemas = schema
     .nav-menu-copy strong { font-size: 13px; white-space: normal; }
     .nav-menu-copy small { font-size: 11px; white-space: normal; }
     .nav-stage { display: none; }
+    .nav-js .nav-links.nav-open .nav-mobile-close { display: flex; align-items: center; justify-content: center; gap: 6px; align-self: flex-end; min-width: 44px; min-height: 44px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--card) 78%, transparent); color: var(--ink); font: 600 12px/1 'Geist', sans-serif; }
     .nav-mobile-actions { position: sticky; bottom: -14px; display: block; margin: auto -14px -14px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--hairline); background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
     .nav-mobile-actions a { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 600 14px/1 'Geist', sans-serif; text-decoration: none; }
   }

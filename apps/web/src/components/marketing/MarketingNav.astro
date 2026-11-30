@@ -51,6 +51,10 @@ const isActive = (menu: MarketingNavMenu) =>
       <span class="nav-ico close-ico" aria-hidden="true">×</span>
     </button>
     <nav aria-label="Main navigation" class="nav-links" id="site-nav">
+      <button type="button" class="nav-mobile-close" data-nav-mobile-close aria-label="Close navigation menu">
+        <span aria-hidden="true">×</span>
+        <span>Close</span>
+      </button>
       {MARKETING_NAV_MENUS.map((menu) => (
         <details class="nav-dropdown" data-nav-dropdown>
           <summary class="nav-link nav-dropdown-trigger" aria-expanded="false" id={menu.id + '-trigger'} aria-controls={menu.id + '-menu'} data-active={isActive(menu) ? 'true' : undefined}>
