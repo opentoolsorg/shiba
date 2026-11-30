@@ -66,7 +66,7 @@ describe("marketing landing page", () => {
     expect(markup).toContain('id="home-title"');
     const heading = markup.match(/<h1\b[^>]*id="home-title"[^>]*>([\s\S]*?)<\/h1>/)?.[1]
       ?.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-    expect(heading).toBe("Build an AI workforce you actually own.");
+    expect(heading).toBe("Hire AI employees you actually own.");
     expect(markup).toContain('id="dashboard"');
     expect(markup).toContain('id="employees"');
     expect(markup).toContain('aria-label="Shiba dashboard workspace with robot employee avatars and template catalog"');
