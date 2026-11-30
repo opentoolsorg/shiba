@@ -23,6 +23,7 @@ import { useTheme } from "./ThemeProvider";
 import { useSavedRepos, saveRepo, removeRepo } from "../saved";
 import { NotificationPrefsSection } from "./settings/NotificationPrefsSection";
 import { SlackImportSection } from "./settings/SlackImportSection";
+import { SlackSyncSection } from "./settings/SlackSyncSection";
 import { SlackInstallationsPanel } from "./SlackInstallationsPanel";
 import { ProvidersView } from "./ProvidersView";
 import { ConnectedApps } from "./settings/ConnectedApps";
@@ -982,6 +983,7 @@ export function SettingsSectionBody({
   onSelectSection,
   slackWorkspaceId,
   slackActorId,
+  slackSyncWorkspaceId,
 }: {
   section: SettingsSectionId;
   onSelectSection?: (section: string) => void;
@@ -989,6 +991,7 @@ export function SettingsSectionBody({
   onSignOut?: () => Promise<void>;
   slackWorkspaceId?: string;
   slackActorId?: string;
+  slackSyncWorkspaceId?: string;
 }): JSX.Element {
   const hostname = typeof window !== "undefined" ? window.location.hostname : "";
 
@@ -1049,6 +1052,7 @@ export function SettingsSectionBody({
     return (
       <SectionShell title="Slack import" description="Import selected Slack channel history into a room. Thread replies stay on the same thread root.">
         {slackWorkspaceId && slackActorId ? <SlackInstallationsPanel workspaceId={slackWorkspaceId} actorId={slackActorId} /> : null}
+        {slackSyncWorkspaceId ? <SlackSyncSection workspaceId={slackSyncWorkspaceId} /> : null}
         <SlackImportSection />
       </SectionShell>
     );

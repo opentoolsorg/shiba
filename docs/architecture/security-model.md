@@ -84,6 +84,10 @@ payload delivery.
 - Harness CLIs are execution tools inside the lane. They do not define workspace
   authority.
 
+## External channel synchronization credentials
+
+Slack channel sync uses two distinct Worker-only credential lanes. The workspace bot token remains encrypted in the Slack installation store and is used for reads/history only after the active-installation guard passes. A member reply-as-self token is a separate explicit OAuth grant, encrypted against the member account and Slack user identity, and is cleared on disconnect. Browser responses expose only metadata, state, digests, errors, and platform timestamps; they never expose bearer tokens, ciphertext, key material, or OAuth verifiers. Sync ingestion is a signature-authenticated ingress surface and does not inherit agent, coworker, approval, or sandbox authority. External messages become collaboration content only; they cannot start execution without the normal approval boundary. Outbound mirroring is limited to native human messages in linked rooms and never mirrors agent/system output.
+
 ## Employee platform additions
 
 AI employees broaden the security model beyond the coding sandbox:

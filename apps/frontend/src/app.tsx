@@ -5016,6 +5016,7 @@ function employeeConversationRoomTitle(name: string): string {
               workspaceId={teamWorkspaceId || undefined}
               slackWorkspaceId={teamWorkspace?.membership.role === "owner" ? teamWorkspaceId || undefined : undefined}
               slackActorId={orchestratorName ?? undefined}
+              slackSyncWorkspaceId={teamWorkspaceId || undefined}
               invitationToken={invitationToken}
               onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
               onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}

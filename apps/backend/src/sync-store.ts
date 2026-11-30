@@ -1,0 +1,290 @@
+import type {
+  SlackSyncChannelLink,
+  SlackSyncConnection,
+  SlackSyncMemberAccount,
+  SlackSyncOutbound,
+} from "@shiba/shared";
+import { randomHex } from "./mailbox-store.js";
+import type { Env } from "./env.js";
+
+type Db = Pick<Env, "AGENT_AUDIT">;
+export class SyncStoreError extends Error {
+  constructor(message: string, readonly status = 400) { super(message); this.name = "SyncStoreError"; }
+}
+const bool = (value: unknown) => Number(value) === 1;
+const nullable = (value: unknown) => value === null || value === undefined ? null : String(value);
+const num = (value: unknown) => Number(value);
+
+function connectionRow(row: Record<string, unknown>): SlackSyncConnection {
+  return {
+    connectionId: String(row.connection_id), workspaceId: String(row.workspace_id),
+    provider: row.provider === "teams" ? "teams" : "slack", externalWorkspaceId: String(row.external_workspace_id),
+    status: String(row.status) as SlackSyncConnection["status"], autoLink: bool(row.auto_link),
+    connectedByUserId: String(row.connected_by_user_id), connectedAt: num(row.connected_at), updatedAt: num(row.updated_at),
+    disconnectedAt: row.disconnected_at === null ? null : num(row.disconnected_at), lastError: nullable(row.last_error),
+  };
+}
+function linkRow(row: Record<string, unknown>): SlackSyncChannelLink {
+  return {
+    linkId: String(row.link_id), connectionId: String(row.connection_id), externalChannelId: String(row.external_channel_id),
+    externalChannelName: nullable(row.external_channel_name), roomId: String(row.room_id),
+    state: String(row.state) as SlackSyncChannelLink["state"], autoLinked: bool(row.auto_linked),
+    historyPercent: num(row.history_percent), historyComplete: bool(row.history_complete),
+    retryAfterAt: row.retry_after_at === null ? null : num(row.retry_after_at),
+    lastEventAt: row.last_event_at === null ? null : num(row.last_event_at), lastError: nullable(row.last_error),
+    createdAt: num(row.created_at), updatedAt: num(row.updated_at), unlinkedAt: row.unlinked_at === null ? null : num(row.unlinked_at),
+  };
+}
+function memberRow(row: Record<string, unknown>): SlackSyncMemberAccount {
+  return {
+    memberAccountId: String(row.member_account_id), externalUserId: String(row.external_user_id),
+    scopes: JSON.parse(String(row.scopes_json)) as string[], status: String(row.status) as SlackSyncMemberAccount["status"],
+    dmOptIn: bool(row.dm_opt_in), createdAt: num(row.created_at), updatedAt: num(row.updated_at),
+    revokedAt: row.revoked_at === null ? null : num(row.revoked_at),
+  };
+}
+function outboundRow(row: Record<string, unknown>): SlackSyncOutbound {
+  return {
+    outboundId: String(row.outbound_id), roomId: String(row.room_id), messageId: String(row.message_id),
+    externalChannelId: String(row.external_channel_id), status: String(row.status) as SlackSyncOutbound["status"],
+    externalMessageId: nullable(row.external_message_id), error: nullable(row.error), createdAt: num(row.created_at), updatedAt: num(row.updated_at),
+  };
+}
+async function one<T extends Record<string, unknown>>(env: Db, sql: string, values: unknown[]): Promise<T | null> {
+  return await env.AGENT_AUDIT.prepare(sql).bind(...values).first<T>() ?? null;
+}
+async function all<T extends Record<string, unknown>>(env: Db, sql: string, values: unknown[]): Promise<T[]> {
+  const rows = await env.AGENT_AUDIT.prepare(sql).bind(...values).all<T>();
+  return rows.results ?? [];
+}
+
+export async function connectionForWorkspace(env: Db, tenantId: string, workspaceId: string, provider = "slack") {
+  const row = await one(env, "SELECT * FROM sync_connections WHERE tenant_id=? AND workspace_id=? AND provider=?", [tenantId, workspaceId, provider]);
+  return row ? connectionRow(row) : null;
+}
+export async function connectionForExternalWorkspace(env: Db, provider: string, externalWorkspaceId: string) {
+  const row = await one(env, "SELECT * FROM sync_connections WHERE provider=? AND external_workspace_id=?", [provider, externalWorkspaceId]);
+  return row ? { connection: connectionRow(row), tenantId: String(row.tenant_id) } : null;
+}
+export async function connectWorkspaceSlackInstallation(env: Db, input: {
+  tenantId: string; workspaceId: string; userId: string; installationId: string; teamId: string; autoLink?: boolean; now: number;
+}): Promise<SlackSyncConnection> {
+  const existingExternal = await connectionForExternalWorkspace(env, "slack", input.teamId);
+  if (existingExternal && (existingExternal.tenantId !== input.tenantId || existingExternal.connection.workspaceId !== input.workspaceId))
+    throw new SyncStoreError("Slack workspace is already connected to another Shiba workspace.", 409);
+  const existing = await connectionForWorkspace(env, input.tenantId, input.workspaceId);
+  if (existing && existing.externalWorkspaceId !== input.teamId)
+    throw new SyncStoreError("This Shiba workspace is connected to a different Slack workspace.", 409);
+  const id = existing?.connectionId ?? `sconn_${randomHex(12)}`;
+  await env.AGENT_AUDIT.prepare(
+    `INSERT INTO sync_connections (connection_id,tenant_id,workspace_id,provider,external_workspace_id,installation_id,status,auto_link,connected_by_user_id,connected_at,updated_at,disconnected_at,last_error)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL)
+     ON CONFLICT(provider,external_workspace_id) DO UPDATE SET installation_id=excluded.installation_id,status='connected',
+       auto_link=excluded.auto_link,updated_at=excluded.updated_at,disconnected_at=NULL,last_error=NULL`,
+  ).bind(id, input.tenantId, input.workspaceId, "slack", input.teamId, input.installationId, "connected",
+    input.autoLink === undefined ? (existing?.autoLink ? 1 : 0) : input.autoLink ? 1 : 0,
+    input.userId, existing?.connectedAt ?? input.now, input.now).run();
+  const row = await one(env, "SELECT * FROM sync_connections WHERE provider=? AND external_workspace_id=?", ["slack", input.teamId]);
+  return row ? connectionRow(row) : Promise.reject(new SyncStoreError("Connection was not persisted.", 500));
+}
+export async function updateConnection(env: Db, tenantId: string, workspaceId: string, connectionId: string, patch: {
+  status?: SlackSyncConnection["status"]; autoLink?: boolean; lastError?: string | null; now: number; disconnectedAt?: number | null;
+}) {
+  const current = await connectionForWorkspace(env, tenantId, workspaceId);
+  if (!current || current.connectionId !== connectionId) throw new SyncStoreError("Connection not found.", 404);
+  await env.AGENT_AUDIT.prepare(
+    `UPDATE sync_connections SET status=?, auto_link=?, last_error=?, updated_at=?, disconnected_at=? WHERE connection_id=?`,
+  ).bind(patch.status ?? current.status, (patch.autoLink ?? current.autoLink) ? 1 : 0,
+    patch.lastError === undefined ? current.lastError : patch.lastError, patch.now,
+    patch.disconnectedAt === undefined ? current.disconnectedAt : patch.disconnectedAt, connectionId).run();
+}
+export async function pauseLinksForConnection(env: Db, connectionId: string, now: number, state: "paused" | "error" = "paused", error: string | null = null) {
+  await env.AGENT_AUDIT.prepare(
+    "UPDATE sync_channel_links SET state=?, last_error=?, updated_at=? WHERE connection_id=? AND active=1 AND state<>'unlinked'",
+  ).bind(state, error, now, connectionId).run();
+}
+export async function resumeLinksForConnection(env: Db, connectionId: string, now: number) {
+  await env.AGENT_AUDIT.prepare(
+    "UPDATE sync_channel_links SET state=CASE WHEN history_complete=1 THEN 'syncing' ELSE 'history' END, last_error=NULL, updated_at=? WHERE connection_id=? AND active=1 AND state='paused'",
+  ).bind(now, connectionId).run();
+}
+
+export async function createChannelLink(env: Db, input: {
+  tenantId: string; workspaceId: string; connectionId: string; channelId: string; channelName: string | null; roomId: string;
+  userId: string; autoLinked?: boolean; history?: boolean; now: number;
+}): Promise<SlackSyncChannelLink> {
+  const id = `slink_${randomHex(12)}`;
+  try {
+    await env.AGENT_AUDIT.prepare(
+      `INSERT INTO sync_channel_links (link_id,tenant_id,workspace_id,provider,connection_id,external_channel_id,external_channel_name,room_id,state,active,auto_linked,history_percent,history_complete,created_by_user_id,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,1,?,0,0,?,?,?)`,
+    ).bind(id, input.tenantId, input.workspaceId, "slack", input.connectionId, input.channelId, input.channelName, input.roomId,
+      input.history === false ? "syncing" : "history", input.autoLinked ? 1 : 0, input.userId, input.now, input.now).run();
+  } catch (error) {
+    throw new SyncStoreError("That Slack channel or Shiba room is already linked.", 409);
+  }
+  return (await linkById(env, input.tenantId, input.workspaceId, id))!;
+}
+export async function linkById(env: Db, tenantId: string, workspaceId: string, linkId: string) {
+  const row = await one(env, "SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND link_id=?", [tenantId, workspaceId, linkId]);
+  return row ? linkRow(row) : null;
+}
+export async function activeLinkForChannel(env: Db, tenantId: string, workspaceId: string, connectionId: string, channelId: string) {
+  const row = await one(env, "SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND connection_id=? AND external_channel_id=? AND active=1", [tenantId, workspaceId, connectionId, channelId]);
+  return row ? linkRow(row) : null;
+}
+export async function activeLinkForRoom(env: Db, tenantId: string, workspaceId: string, roomId: string) {
+  const row = await one(env, "SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND room_id=? AND active=1", [tenantId, workspaceId, roomId]);
+  return row ? linkRow(row) : null;
+}
+export async function listChannelLinks(env: Db, tenantId: string, workspaceId: string, connectionId?: string) {
+  const rows = connectionId
+    ? await all(env, "SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND connection_id=? ORDER BY created_at", [tenantId, workspaceId, connectionId])
+    : await all(env, "SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? ORDER BY created_at", [tenantId, workspaceId]);
+  return rows.map(linkRow);
+}
+export async function updateChannelLink(env: Db, tenantId: string, workspaceId: string, linkId: string, patch: Partial<{
+  state: SlackSyncChannelLink["state"]; historyCursor: string | null; historyPercent: number; historyComplete: boolean;
+  retryAfterAt: number | null; lastEventAt: number | null; lastError: string | null; now: number;
+}>): Promise<void> {
+  const current = await linkById(env, tenantId, workspaceId, linkId);
+  if (!current) throw new SyncStoreError("Channel link not found.", 404);
+  await env.AGENT_AUDIT.prepare(
+    `UPDATE sync_channel_links SET state=?, history_cursor=?, history_percent=?, history_complete=?, retry_after_at=?, last_event_at=?, last_error=?, updated_at=? WHERE tenant_id=? AND workspace_id=? AND link_id=?`,
+  ).bind(patch.state ?? current.state,
+    patch.historyCursor === undefined ? await rawLinkColumn(env, linkId, "history_cursor") : patch.historyCursor,
+    patch.historyPercent ?? current.historyPercent, (patch.historyComplete ?? current.historyComplete) ? 1 : 0,
+    patch.retryAfterAt === undefined ? current.retryAfterAt : patch.retryAfterAt,
+    patch.lastEventAt === undefined ? current.lastEventAt : patch.lastEventAt,
+    patch.lastError === undefined ? current.lastError : patch.lastError,
+    patch.now ?? Date.now(), tenantId, workspaceId, linkId).run();
+}
+async function rawLinkColumn(env: Db, linkId: string, column: "history_cursor"): Promise<string | null> {
+  const row = await one(env, `SELECT ${column} AS value FROM sync_channel_links WHERE link_id=?`, [linkId]);
+  return row?.value === null || row?.value === undefined ? null : String(row.value);
+}
+export async function unlinkChannel(env: Db, tenantId: string, workspaceId: string, linkId: string, now: number) {
+  const result = await env.AGENT_AUDIT.prepare(
+    "UPDATE sync_channel_links SET state='unlinked', active=0, unlinked_at=?, updated_at=? WHERE tenant_id=? AND workspace_id=? AND link_id=? AND active=1",
+  ).bind(now, now, tenantId, workspaceId, linkId).run();
+  if (Number(result.meta?.changes ?? 0) !== 1) throw new SyncStoreError("Channel link not found.", 404);
+}
+
+export async function upsertSyncIdentity(env: Db, input: {
+  tenantId: string; workspaceId: string; connectionId: string; externalUserId: string; shibaUserId?: string | null; displayName?: string | null; avatarUrl?: string | null; now: number;
+}) {
+  await env.AGENT_AUDIT.prepare(
+    `INSERT INTO sync_identities (tenant_id,workspace_id,provider,connection_id,external_user_id,shiba_user_id,display_name,avatar_url,updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(tenant_id,workspace_id,provider,connection_id,external_user_id)
+     DO UPDATE SET shiba_user_id=COALESCE(excluded.shiba_user_id,sync_identities.shiba_user_id),display_name=COALESCE(excluded.display_name,sync_identities.display_name),avatar_url=COALESCE(excluded.avatar_url,sync_identities.avatar_url),updated_at=excluded.updated_at`,
+  ).bind(input.tenantId, input.workspaceId, "slack", input.connectionId, input.externalUserId, input.shibaUserId ?? null, input.displayName ?? null, input.avatarUrl ?? null, input.now).run();
+}
+export async function syncIdentityMap(env: Db, tenantId: string, workspaceId: string, connectionId: string) {
+  const rows = await all(env, "SELECT external_user_id,shiba_user_id,display_name FROM sync_identities WHERE tenant_id=? AND workspace_id=? AND connection_id=?", [tenantId, workspaceId, connectionId]);
+  return new Map(rows.map((row) => [String(row.external_user_id), { shibaUserId: nullable(row.shiba_user_id), displayName: nullable(row.display_name) }]));
+}
+
+export async function recordInboundEvent(env: Db, input: {
+  provider: string; externalWorkspaceId: string; eventId: string; connectionId: string | null; tenantId: string | null; workspaceId: string | null; payloadJson: string; now: number;
+}): Promise<"new" | "duplicate"> {
+  const result = await env.AGENT_AUDIT.prepare(
+    `INSERT OR IGNORE INTO sync_inbound_events (provider,external_workspace_id,event_id,connection_id,tenant_id,workspace_id,payload_json,status,attempts,received_at)
+     VALUES (?,?,?,?,?,?,?,'received',0,?)`,
+  ).bind(input.provider, input.externalWorkspaceId, input.eventId, input.connectionId, input.tenantId, input.workspaceId, input.payloadJson, input.now).run();
+  return Number(result.meta?.changes ?? 0) === 1 ? "new" : "duplicate";
+}
+export async function inboundEvent(env: Db, provider: string, externalWorkspaceId: string, eventId: string) {
+  return await one(env, "SELECT * FROM sync_inbound_events WHERE provider=? AND external_workspace_id=? AND event_id=?", [provider, externalWorkspaceId, eventId]);
+}
+export async function markInboundEvent(env: Db, provider: string, externalWorkspaceId: string, eventId: string, status: "processing" | "processed" | "ignored" | "failed", error: string | null = null) {
+  await env.AGENT_AUDIT.prepare(
+    "UPDATE sync_inbound_events SET status=?, attempts=attempts+1, error=?, processed_at=CASE WHEN ? IN ('processed','ignored') THEN ? ELSE processed_at END WHERE provider=? AND external_workspace_id=? AND event_id=?",
+  ).bind(status, error, status, Date.now(), provider, externalWorkspaceId, eventId).run();
+}
+
+export async function findMappedMessage(env: Db, tenantId: string, workspaceId: string, channelId: string, externalTs: string) {
+  return await one(env, "SELECT * FROM sync_message_map WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND external_channel_id=? AND external_message_id=?", [tenantId, workspaceId, channelId, externalTs]);
+}
+export async function recordMappedMessage(env: Db, input: {
+  tenantId: string; workspaceId: string; connectionId: string; linkId: string; channelId: string; externalTs: string; threadTs: string | null;
+  externalUserId: string | null; roomId: string; messageId: string; direction: "inbound" | "outbound"; now: number;
+}) {
+  await env.AGENT_AUDIT.prepare(
+    `INSERT INTO sync_message_map (tenant_id,workspace_id,provider,connection_id,link_id,external_channel_id,external_message_id,external_thread_ts,external_user_id,room_id,message_id,direction,created_at,updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(tenant_id,workspace_id,provider,external_channel_id,external_message_id) DO UPDATE SET updated_at=excluded.updated_at`,
+  ).bind(input.tenantId, input.workspaceId, "slack", input.connectionId, input.linkId, input.channelId, input.externalTs, input.threadTs,
+    input.externalUserId, input.roomId, input.messageId, input.direction, input.now, input.now).run();
+}
+export async function markMappedMessageDeleted(env: Db, tenantId: string, workspaceId: string, channelId: string, externalTs: string, now: number) {
+  await env.AGENT_AUDIT.prepare(
+    "UPDATE sync_message_map SET deleted_at=?, updated_at=? WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND external_channel_id=? AND external_message_id=?",
+  ).bind(now, now, tenantId, workspaceId, channelId, externalTs).run();
+}
+
+export async function memberAccountForUser(env: Db, tenantId: string, workspaceId: string, userId: string) {
+  const row = await one(env, "SELECT * FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND user_id=?", [tenantId, workspaceId, userId]);
+  return row ? memberRow(row) : null;
+}
+export async function activeMemberCredential(env: Db, tenantId: string, workspaceId: string, userId: string) {
+  return await one(env, "SELECT * FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND user_id=? AND status='active'", [tenantId, workspaceId, userId]);
+}
+export async function upsertMemberAccount(env: Db, input: {
+  memberAccountId: string; tenantId: string; workspaceId: string; connectionId: string; externalWorkspaceId: string; userId: string; nativeAccountId: string;
+  externalUserId: string; scopes: string[]; tokenKeyId: string; tokenCipher: string; now: number;
+}) {
+  await env.AGENT_AUDIT.prepare(
+    `INSERT INTO sync_member_accounts (member_account_id,tenant_id,workspace_id,provider,connection_id,external_workspace_id,user_id,native_account_id,external_user_id,scopes_json,status,dm_opt_in,token_key_id,token_cipher,created_at,updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?, 'active',0,?,?,?,?)
+     ON CONFLICT(tenant_id,workspace_id,provider,user_id) DO UPDATE SET connection_id=excluded.connection_id,external_workspace_id=excluded.external_workspace_id,native_account_id=excluded.native_account_id,external_user_id=excluded.external_user_id,scopes_json=excluded.scopes_json,status='active',token_key_id=excluded.token_key_id,token_cipher=excluded.token_cipher,updated_at=excluded.updated_at,revoked_at=NULL`,
+  ).bind(input.memberAccountId, input.tenantId, input.workspaceId, "slack", input.connectionId, input.externalWorkspaceId, input.userId,
+    input.nativeAccountId, input.externalUserId, JSON.stringify(input.scopes), input.tokenKeyId, input.tokenCipher, input.now, input.now).run();
+  await upsertSyncIdentity(env, { tenantId: input.tenantId, workspaceId: input.workspaceId, connectionId: input.connectionId, externalUserId: input.externalUserId, shibaUserId: input.userId, now: input.now });
+}
+export async function disconnectMemberAccount(env: Db, tenantId: string, workspaceId: string, userId: string, now: number) {
+  await env.AGENT_AUDIT.prepare(
+    "UPDATE sync_member_accounts SET status='disconnected', token_cipher=NULL, token_key_id=NULL, revoked_at=?, updated_at=? WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND user_id=? AND status='active'",
+  ).bind(now, now, tenantId, workspaceId, userId).run();
+  await env.AGENT_AUDIT.prepare(
+    "UPDATE sync_outbound_messages SET status='blocked', error='Slack account disconnected.', updated_at=? WHERE tenant_id=? AND workspace_id=? AND status IN ('pending','sending')",
+  ).bind(now, tenantId, workspaceId).run();
+}
+
+export async function createOutboundMessage(env: Db, input: {
+  tenantId: string; workspaceId: string; connectionId: string; linkId: string; roomId: string; messageId: string; memberAccountId: string;
+  channelId: string; threadRootMessageId: string | null; body: string; now: number;
+}) {
+  try {
+    await env.AGENT_AUDIT.prepare(
+      `INSERT INTO sync_outbound_messages (outbound_id,tenant_id,workspace_id,provider,connection_id,link_id,room_id,message_id,member_account_id,external_channel_id,thread_root_message_id,body,status,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'pending',?,?)`,
+    ).bind(`sout_${randomHex(12)}`, input.tenantId, input.workspaceId, "slack", input.connectionId, input.linkId, input.roomId, input.messageId,
+      input.memberAccountId, input.channelId, input.threadRootMessageId, input.body, input.now, input.now).run();
+  } catch {
+    // Message ids are unique. A repeated notification is a no-op rather than a second Slack write.
+  }
+}
+export async function listOutboundForUser(env: Db, tenantId: string, workspaceId: string, userId: string) {
+  const rows = await all(env,
+    `SELECT o.* FROM sync_outbound_messages o JOIN sync_member_accounts a ON a.tenant_id=o.tenant_id AND a.workspace_id=o.workspace_id AND a.member_account_id=o.member_account_id
+     WHERE o.tenant_id=? AND o.workspace_id=? AND a.user_id=? ORDER BY o.created_at DESC LIMIT 50`, [tenantId, workspaceId, userId]);
+  return rows.map(outboundRow);
+}
+export async function pendingOutbound(env: Db, limit = 10) {
+  return await all(env, "SELECT * FROM sync_outbound_messages WHERE status='pending' ORDER BY created_at LIMIT ?", [limit]);
+}
+export async function claimOutbound(env: Db, outboundId: string, now: number) {
+  const result = await env.AGENT_AUDIT.prepare(
+    "UPDATE sync_outbound_messages SET status='sending', updated_at=? WHERE outbound_id=? AND status='pending'",
+  ).bind(now, outboundId).run();
+  return Number(result.meta?.changes ?? 0) === 1;
+}
+export async function finishOutbound(env: Db, outboundId: string, patch: { status: "sent" | "failed" | "unknown" | "blocked"; externalTs?: string | null; error?: string | null; now: number }) {
+  await env.AGENT_AUDIT.prepare(
+    "UPDATE sync_outbound_messages SET status=?, external_message_id=COALESCE(?,external_message_id), error=?, updated_at=?, sent_at=CASE WHEN ?='sent' THEN ? ELSE sent_at END WHERE outbound_id=?",
+  ).bind(patch.status, patch.externalTs ?? null, patch.error ?? null, patch.now, patch.status, patch.now, outboundId).run();
+}
+export async function outboundById(env: Db, outboundId: string) {
+  return await one(env, "SELECT * FROM sync_outbound_messages WHERE outbound_id=?", [outboundId]);
+}

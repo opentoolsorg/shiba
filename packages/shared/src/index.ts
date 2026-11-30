@@ -91,6 +91,7 @@ export * from "./computer.js";
 export * from "./screen-control.js";
 export * from "./screen-stream.js";
 export * from "./slack-installations.js";
+export * from "./slack-sync.js";
 export * from "./founder-automatic-reads.js";
 export * from "./run-output-archive.js";
 export * from "./founder-automatic-slack.js";

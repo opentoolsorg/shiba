@@ -1,0 +1,112 @@
+import { z } from "zod";
+
+export const slackSyncProviderSchema = z.enum(["slack", "teams"]);
+export type SlackSyncProvider = z.infer<typeof slackSyncProviderSchema>;
+
+export const slackSyncConnectionStatusSchema = z.enum(["connected", "paused", "disconnected", "revoked", "error"]);
+export type SlackSyncConnectionStatus = z.infer<typeof slackSyncConnectionStatusSchema>;
+
+export const slackSyncLinkStateSchema = z.enum(["syncing", "history", "catching-up", "paused", "error", "unlinked"]);
+export type SlackSyncLinkState = z.infer<typeof slackSyncLinkStateSchema>;
+
+export const slackSyncMemberStatusSchema = z.enum(["active", "disconnected", "revoked"]);
+export type SlackSyncMemberStatus = z.infer<typeof slackSyncMemberStatusSchema>;
+
+/** Browser-safe connection metadata. Installation ciphertext and bearer tokens are never included. */
+export const slackSyncConnectionSchema = z.object({
+  connectionId: z.string(),
+  workspaceId: z.string(),
+  provider: slackSyncProviderSchema,
+  externalWorkspaceId: z.string(),
+  status: slackSyncConnectionStatusSchema,
+  autoLink: z.boolean(),
+  connectedByUserId: z.string().email(),
+  connectedAt: z.number().int(),
+  updatedAt: z.number().int(),
+  disconnectedAt: z.number().int().nullable(),
+  lastError: z.string().nullable(),
+});
+export type SlackSyncConnection = z.infer<typeof slackSyncConnectionSchema>;
+
+/** Browser-safe channel link. Exactly one active external channel points at one room. */
+export const slackSyncChannelLinkSchema = z.object({
+  linkId: z.string(),
+  connectionId: z.string(),
+  externalChannelId: z.string(),
+  externalChannelName: z.string().nullable(),
+  roomId: z.string(),
+  state: slackSyncLinkStateSchema,
+  autoLinked: z.boolean(),
+  historyPercent: z.number().int().min(0).max(100),
+  historyComplete: z.boolean(),
+  retryAfterAt: z.number().int().nullable(),
+  lastEventAt: z.number().int().nullable(),
+  lastError: z.string().nullable(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+  unlinkedAt: z.number().int().nullable(),
+});
+export type SlackSyncChannelLink = z.infer<typeof slackSyncChannelLinkSchema>;
+
+/** Browser-safe member identity metadata; never includes the user OAuth token. */
+export const slackSyncMemberAccountSchema = z.object({
+  memberAccountId: z.string(),
+  externalUserId: z.string(),
+  scopes: z.array(z.string()),
+  status: slackSyncMemberStatusSchema,
+  dmOptIn: z.boolean(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+  revokedAt: z.number().int().nullable(),
+});
+export type SlackSyncMemberAccount = z.infer<typeof slackSyncMemberAccountSchema>;
+
+export const slackSyncOutboundStatusSchema = z.enum(["pending", "sending", "sent", "failed", "unknown", "blocked"]);
+export type SlackSyncOutboundStatus = z.infer<typeof slackSyncOutboundStatusSchema>;
+export const slackSyncOutboundSchema = z.object({
+  outboundId: z.string(),
+  roomId: z.string(),
+  messageId: z.string(),
+  externalChannelId: z.string(),
+  status: slackSyncOutboundStatusSchema,
+  externalMessageId: z.string().nullable(),
+  error: z.string().nullable(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+export type SlackSyncOutbound = z.infer<typeof slackSyncOutboundSchema>;
+
+export const slackSyncStateSchema = z.object({
+  workspaceId: z.string(),
+  actorId: z.string().email(),
+  canManage: z.boolean(),
+  connection: slackSyncConnectionSchema.nullable(),
+  links: z.array(slackSyncChannelLinkSchema),
+  memberAccount: slackSyncMemberAccountSchema.nullable(),
+  outbound: z.array(slackSyncOutboundSchema),
+});
+export type SlackSyncState = z.infer<typeof slackSyncStateSchema>;
+
+export const slackSyncConnectSchema = z.object({
+  requestId: z.string().min(1).max(64),
+  autoLink: z.boolean().optional(),
+});
+export const slackSyncLinkCreateSchema = z.object({
+  roomId: z.string().min(1).max(128),
+  channelId: z.string().min(1).max(128),
+  channelName: z.string().min(1).max(160).optional(),
+  history: z.boolean().optional(),
+});
+export const slackSyncSettingsSchema = z.object({ autoLink: z.boolean() });
+export const slackSyncBackfillSchema = z.object({ resume: z.boolean().optional() });
+export const slackSyncMemberBeginSchema = z.object({
+  requestId: z.string().min(1).max(64),
+  consent: z.literal(true),
+});
+export const slackSyncMemberDecisionSchema = z.object({
+  requestId: z.string().min(1).max(64),
+  action: z.enum(["disconnect"]),
+  consent: z.literal(true),
+});
+
+export type SlackSyncMemberBegin = z.infer<typeof slackSyncMemberBeginSchema>;

@@ -40,6 +40,8 @@ and the publication executor. They overlap on signature verification
 deliberately: the contract suite proves the mechanism, the matrix proves the
 invariant holds for every lane at once.
 
+Slack channel sync adds a separate ingest lane at `/api/slack/sync/events`. It is intentionally distinct from coworker/agent webhooks: raw HMAC verification and D1 event idempotency happen before processing, message identity is `(team, channel, ts)` rather than delivery id, and linked-room writes have no execution authority. Disconnect/revocation blocks later ingest and outbound writes while preserving already imported room history. Reply-as-self echo suppression is exact platform-id based; same-text or same-author messages are not suppressed.
+
 ## What the matrix does not cover
 
 - Slack lane ingress dedupe is covered at the events-handler level; Slack's

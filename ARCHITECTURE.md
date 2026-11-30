@@ -68,6 +68,8 @@ the area you are changing.
   - [Shared domain state](docs/architecture/durable-objects.md#shared-domain-state)
 - [Security and authority model](docs/architecture/security-model.md)
 - [Channel acceptance matrix](docs/architecture/channel-acceptance.md)
+
+Slack channel synchronization is a workspace integration lane, not an agent/coworker execution lane. `/api/slack/sync/events` verifies the raw Slack HMAC before parsing, durably records each delivery in D1, acknowledges quickly, and processes retries idempotently. A Slack workspace connects through the encrypted installation credential; one external channel links to exactly one collaboration room and one room to at most one active external channel. Sync metadata, raw-event state, message mappings, member accounts, and outbound receipts live in the `sync_*` D1 tables. Provider tokens never appear in browser contracts, logs, model context, or containers. Backfill is newest-first, cursor-based, deduped by `(team, channel, ts)`, and defers behind Slack `Retry-After`/`app_rate_limited` state. Members may separately authorize a user-token reply-as-self lane; outbound writes persist the returned Slack timestamp before echo processing, and only exact platform ids suppress echoes. Agent/system messages are never mirrored outward.
 - [Employee work lifecycle](docs/architecture/request-lifecycle.md)
 - [Browser use](docs/architecture/browser.md)
 - [Computer use](docs/architecture/computer-use.md)

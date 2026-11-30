@@ -1,0 +1,77 @@
+import { useCallback, useEffect, useState, type FormEvent, type JSX } from "react";
+import type { SlackSyncState } from "@shiba/shared";
+import { Card } from "../settings-ui";
+
+function request(workspaceId: string, path: string, init?: RequestInit) {
+  return fetch(path, { credentials: "same-origin", cache: "no-store", ...init, headers: { "X-Shiba-Workspace": workspaceId, ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } });
+}
+const rid = () => crypto.randomUUID().replaceAll("-", "").slice(0, 24);
+
+export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.Element {
+  const [state, setState] = useState<SlackSyncState | null>(null);
+  const [rooms, setRooms] = useState<Array<{ roomId: string; title: string }>>([]);
+  const [roomId, setRoomId] = useState("");
+  const [channelId, setChannelId] = useState("");
+  const [channelName, setChannelName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const response = await request(workspaceId, "/api/slack/sync");
+      const body = await response.json() as SlackSyncState & { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Slack sync unavailable.");
+      setState(body); setError(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Slack sync unavailable."); }
+  }, [workspaceId]);
+  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 5000); return () => window.clearInterval(timer); }, [load]);
+  useEffect(() => {
+    void request(workspaceId, "/api/collaboration/rooms").then(async (response) => {
+      if (!response.ok) return;
+      const body = await response.json() as { rooms?: Array<{ roomId: string; title: string }> };
+      setRooms(body.rooms ?? []); if (!roomId && body.rooms?.[0]) setRoomId(body.rooms[0].roomId);
+    }).catch(() => {});
+  }, [workspaceId, roomId]);
+  const post = async (path: string, body: unknown = {}) => {
+    setBusy(true); setError(null);
+    try {
+      const response = await request(workspaceId, path, { method: "POST", body: JSON.stringify(body) });
+      const payload = await response.json().catch(() => ({})) as { error?: string; authorizationUrl?: string };
+      if (!response.ok) throw new Error(payload.error ?? `Request failed (${response.status}).`);
+      if (payload.authorizationUrl) window.location.assign(payload.authorizationUrl); else await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } finally { setBusy(false); }
+  };
+  const link = async (event: FormEvent) => { event.preventDefault(); await post("/api/slack/sync/links", { roomId, channelId: channelId.trim(), ...(channelName.trim() ? { channelName: channelName.trim() } : {}), history: true }); setChannelId(""); setChannelName(""); };
+  const connection = state?.connection ?? null;
+  return <Card>
+    <div className="border-b border-[var(--border-1)] px-5 py-4">
+      <h3 className="text-sm font-semibold text-[var(--fg)]">Slack channel sync</h3>
+      <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Keep one Slack channel and one Shiba room synchronized. Tokens remain encrypted in the Worker and are never shown here.</p>
+    </div>
+    <div className="space-y-4 px-5 py-4">
+      {error ? <div className="rounded-lg border border-[var(--destructive)]/30 bg-[var(--destructive)]/8 px-3 py-2 text-xs text-[var(--destructive)]">{error}</div> : null}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-3 py-3">
+        <div><div className="text-xs font-medium text-[var(--fg)]">Workspace connection</div><div className="text-xs text-[var(--muted-foreground-2)]">{connection ? `${connection.externalWorkspaceId} · ${connection.status}` : "Not connected"}</div></div>
+        {state?.canManage ? <div className="flex gap-2">
+          {!connection || connection.status !== "connected" ? <button type="button" disabled={busy} onClick={() => void post("/api/slack/sync/connect", { requestId: rid() })} className="rounded-md bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--primary-foreground)] disabled:opacity-50">Connect</button> : <button type="button" disabled={busy} onClick={() => void post("/api/slack/sync/disconnect")} className="rounded-md border border-[var(--border-2)] px-3 py-2 text-xs text-[var(--fg)] disabled:opacity-50">Disconnect</button>}
+        </div> : null}
+      </div>
+      {connection?.status === "connected" ? <>
+        {state?.canManage ? <form onSubmit={(event) => void link(event)} className="grid gap-2 rounded-lg border border-[var(--border-1)] p-3 md:grid-cols-[1fr_1fr_1fr_auto]">
+          <select aria-label="Shiba room" value={roomId} onChange={(event) => setRoomId(event.target.value)} className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]">{rooms.map((room) => <option key={room.roomId} value={room.roomId}>{room.title}</option>)}</select>
+          <input aria-label="Slack channel ID" value={channelId} onChange={(event) => setChannelId(event.target.value)} placeholder="C0123456789" className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]" />
+          <input aria-label="Slack channel name" value={channelName} onChange={(event) => setChannelName(event.target.value)} placeholder="#general (optional)" className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]" />
+          <button type="submit" disabled={busy || !roomId || !channelId.trim()} className="rounded-md bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--primary-foreground)] disabled:opacity-50">Link channel</button>
+        </form> : null}
+        <div className="space-y-2">{(state?.links ?? []).map((item) => <div key={item.linkId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-1)] px-3 py-2">
+          <div className="min-w-0"><div className="text-xs font-medium text-[var(--fg)]">{item.externalChannelName ?? item.externalChannelId}</div><div className="text-[11px] text-[var(--muted-foreground-2)]">{item.state} · history {item.historyPercent}%{item.retryAfterAt && item.retryAfterAt > Date.now() ? " · rate limited" : ""}{item.lastError ? ` · ${item.lastError}` : ""}</div></div>
+          {state?.canManage && item.state !== "unlinked" ? <div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void post(`/api/slack/sync/links/${encodeURIComponent(item.linkId)}/backfill`, { resume: true })} className="rounded-md border border-[var(--border-2)] px-2 py-1.5 text-[11px] text-[var(--fg)]">Resume history</button><button type="button" disabled={busy} onClick={() => void post(`/api/slack/sync/links/${encodeURIComponent(item.linkId)}/unlink`)} className="rounded-md border border-[var(--destructive)]/30 px-2 py-1.5 text-[11px] text-[var(--destructive)]">Unlink</button></div> : null}
+        </div>)}{state?.links.length === 0 ? <div className="text-xs text-[var(--muted-foreground-2)]">No linked channels yet.</div> : null}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-3 py-3">
+          <div><div className="text-xs font-medium text-[var(--fg)]">Reply as yourself</div><div className="text-xs text-[var(--muted-foreground-2)]">{state?.memberAccount?.status === "active" ? `Connected as Slack user ${state.memberAccount.externalUserId}` : "Connect your Slack account so room replies are sent as you."}</div></div>
+          {state?.memberAccount?.status === "active" ? <button type="button" disabled={busy} onClick={() => void post("/api/slack/sync/member/disconnect", { requestId: rid(), action: "disconnect", consent: true })} className="rounded-md border border-[var(--border-2)] px-3 py-2 text-xs text-[var(--fg)]">Disconnect account</button> : <button type="button" disabled={busy} onClick={() => void post("/api/slack/sync/member/begin", { requestId: rid(), consent: true })} className="rounded-md bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--primary-foreground)] disabled:opacity-50">Connect Slack account</button>}
+        </div>
+        {(state?.outbound ?? []).filter((item) => item.status !== "sent").slice(0, 3).map((item) => <div key={item.outboundId} className="text-[11px] text-[var(--muted-foreground-2)]">Outbound message {item.messageId}: {item.status}{item.error ? ` · ${item.error}` : ""}</div>)}
+      </> : null}
+    </div>
+  </Card>;
+}
