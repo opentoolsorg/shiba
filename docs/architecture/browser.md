@@ -120,7 +120,9 @@ one isolated browser execution context, and the secret is sent only to that
 same context after validation. Cross-document navigation destroys the context
 before the second call, while the fill call revalidates origin and target
 atomically before writing the value. The write is input-compatible rather than
-a bare value assignment: it focuses the control and emits the keyboard,
+a bare value assignment: it focuses the control, replaces pre-existing field
+content, tolerates constrained inputs that reject selection writes, and emits
+keyboard events with legacy `keyCode`/`charCode`/`which` values plus the
 beforeinput, input, and change lifecycle while inserting the value. Completing
 that write/event sequence is success; verification logic may legitimately
 clear an accepted one-time code afterwards. Fill or navigation failure cannot leave
