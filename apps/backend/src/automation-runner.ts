@@ -30,7 +30,7 @@ import { clampBurstWindowSeconds, DEFAULT_BURST_WINDOW_SECONDS } from "./slack-c
 
 export const AUTOMATIONS_DO_NAME = "default";
 
-export function buildAutomationTask(automation: Automation, event: AutomationMatchEvent): string {
+export function buildAutomationTask(automation: Automation, event: AutomationMatchEvent, taskBudget = MAX_APPROVED_TASK_CHARS): string {
   let task = automation.prompt;
   if (automation.skillPins?.length) {
     task += `\n\nReviewed skill snapshots (pinned for this schedule):\n${automation.skillPins.map((pin) =>
@@ -52,7 +52,7 @@ export function buildAutomationTask(automation: Automation, event: AutomationMat
       const suffix = `\n</external_data>`;
       const escaped = escapeWatchOutput(watch.output);
       const truncation = "\n[watched output truncated to fit the approval task limit]";
-      const room = Math.max(0, MAX_APPROVED_TASK_CHARS - task.length - prefix.length - suffix.length);
+      const room = Math.max(0, taskBudget - task.length - prefix.length - suffix.length);
       const bounded = escaped.length <= room
         ? escaped
         : room > truncation.length
@@ -90,7 +90,7 @@ export interface FireAutomationDeps {
   /** When set, durable automation workflow rows are written around queueRun. */
   env?: import("./env.js").Env;
   queueRun: (input: QueueAutomationRunInput) => Promise<{ approvalId: string; deduped?: boolean }>;
-  resolveCustomAgentPin?: (pin: NonNullable<Automation["customAgentPin"]>) => Promise<{ version: number; configSha256: string } | null>;
+  resolveCustomAgentPin?: (pin: NonNullable<Automation["customAgentPin"]>) => Promise<{ version: number; configSha256: string; instructionsChars?: number } | null>;
   resolveApproval?: (input: {
     threadKey: string;
     approvalId: string;
@@ -394,6 +394,9 @@ async function commitAutomationFire(
       const failed = occurrence("rejected", "not-queued", nowMs);
       return { fired: false, automation: failed ? withOccurrence(skipped, failed) : skipped, reason: detail };
     }
+    // Pinned employee instructions are prepended downstream ("instructions\n\n---\n\n"),
+    // so watch output must leave that space unused or the orchestrator rejects the queue.
+    let pinOverheadChars = 0;
     if (automation.customAgentPin) {
       const current = await deps.resolveCustomAgentPin?.(automation.customAgentPin);
       if (!current || current.version !== automation.customAgentPin.version || current.configSha256 !== automation.customAgentPin.configSha256) {
@@ -402,6 +405,7 @@ async function commitAutomationFire(
         const failed = occurrence("rejected", "not-queued", nowMs);
         return { fired: false, automation: failed ? withOccurrence(skipped, failed) : skipped, reason: detail };
       }
+      pinOverheadChars = (current.instructionsChars ?? 0) > 0 ? (current.instructionsChars ?? 0) + 6 : 0;
     }
     for (const pin of automation.skillPins ?? []) {
       if (!pin.enabled || await reviewedSkillPinSha256(pin) !== pin.sha256) {
@@ -413,7 +417,7 @@ async function commitAutomationFire(
         return { fired: false, automation: failed ? withOccurrence(skipped, failed) : skipped, reason: detail };
       }
     }
-    const task = buildAutomationTask(automation, event);
+    const task = buildAutomationTask(automation, event, Math.max(0, MAX_APPROVED_TASK_CHARS - pinOverheadChars));
     const queueInput: QueueAutomationRunInput = {
       routineRun: { automationId: automation.id, test: event.kind === "manual" },
       repoUrl: automation.repoUrl,
