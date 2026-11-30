@@ -124,7 +124,8 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
     || url.pathname === "/api/v1/model-providers"
     || url.pathname === "/api/v1/org-agents" || url.pathname.startsWith("/api/v1/org-agents/")
     || url.pathname === "/api/v1/extensions/skills" || url.pathname.startsWith("/api/v1/extensions/skills/")
-    || url.pathname === "/api/v1/models" || url.pathname === "/api/v1/chat/completions";
+    || url.pathname === "/api/v1/models" || url.pathname === "/api/v1/chat/completions"
+    || url.pathname === "/api/v1/employees" || url.pathname.startsWith("/api/v1/employees/");
   if (principal.apiKey && !bearerSafePath) {
     return Response.json({
       ok: false,

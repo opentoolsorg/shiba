@@ -74,7 +74,7 @@ const review = await shiba.pullRequests.review(threadId);
 
 ## Mobile-ready control-plane facade
 
-Versioned v1 resources now expose a coherent mobile slice: approvals, employees, rooms, workspace connections, shared computers, and thread artifact metadata/content. These routes re-enter the owning authenticated domain handlers rather than copying authorization rules. Runtime-store-dependent routes remain unavailable to org API keys until the runtime-store portability seam lands; same-origin dashboard sessions can use them today.
+Versioned v1 resources now expose a coherent mobile slice: approvals, employees, rooms, workspace connections, shared computers, and thread artifact metadata/content. These routes re-enter the owning authenticated domain handlers rather than copying authorization rules. Employee routes and the OpenAI-compatible inference lane accept scoped org API keys where the owning D1/org boundary supports them. Approvals, rooms, workspace connections, shared computers, and thread artifacts remain session-only because their owning routes require verified human, workspace-membership, or private runtime-store identity; the generated OpenAPI security metadata marks that distinction.
 
 ```ts
 const approvals = await shiba.approvals.list();
@@ -84,14 +84,12 @@ const artifacts = await shiba.artifacts.list(threadId);
 
 ## OpenAI-compatible employee chat
 
-`shiba.openai.models()` lists employees as model IDs and `shiba.openai.chat()` calls `POST /api/v1/chat/completions`. The facade is inference-only employee runtime chat: no repository, sandbox, credential, or external-effect authority is added. `stream: true` currently returns an explicit `stream_not_implemented` error.
+`shiba.openai.models()` lists employees as model IDs and `shiba.openai.chat()` calls `POST /api/v1/chat/completions`. The facade is an explicit inference-only employee runtime lane: no model-visible tools, connected-app actions, external MCP actions, delegation, repository, sandbox, credential, or external-effect authority is available. Runtime-owned transcript/checkpoint state may still persist for the selected conversation. `stream: true` is supported through `shiba.openai.chatStream()`; the Worker translates durable employee stream events into OpenAI chat completion chunks and `[DONE]`. Employee list/chat access follows workspace employee grants: model listing requires view access and chat requires chat access.
 
 The operator CLI exposes the same surface as:
 
 ```bash
 SHIBA_API_KEY=shk_... pnpm shiba chat --model <employee-id> "Summarize this"
-SHIBA_API_KEY=shk_... pnpm shiba task create "Fix the flaky test" --repo https://github.com/acme/repo
-SHIBA_API_KEY=shk_... pnpm shiba task wait <threadId>
 ```
 
 ## Errors and retries

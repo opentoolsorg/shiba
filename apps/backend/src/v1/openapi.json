@@ -1014,8 +1014,7 @@
             }
           },
           "stream": {
-            "type": "boolean",
-            "const": false
+            "type": "boolean"
           },
           "user": {
             "type": "string",
@@ -1986,9 +1985,6 @@
         "summary": "List pending and decided approvals",
         "security": [
           {
-            "bearerAuth": []
-          },
-          {
             "cookieAuth": []
           }
         ],
@@ -2024,9 +2020,6 @@
         ],
         "summary": "Approve or reject an approval",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
@@ -2137,9 +2130,6 @@
         "summary": "List collaboration rooms",
         "security": [
           {
-            "bearerAuth": []
-          },
-          {
             "cookieAuth": []
           }
         ],
@@ -2175,9 +2165,6 @@
         ],
         "summary": "List workspace integration connections",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
@@ -2235,9 +2222,6 @@
         "summary": "List shared computers for the caller workspace",
         "security": [
           {
-            "bearerAuth": []
-          },
-          {
             "cookieAuth": []
           }
         ],
@@ -2273,9 +2257,6 @@
         ],
         "summary": "Revoke a shared computer",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
@@ -2316,9 +2297,6 @@
         ],
         "summary": "List artifact metadata for a thread run",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
@@ -2376,9 +2354,6 @@
         ],
         "summary": "Download a verified artifact",
         "security": [
-          {
-            "bearerAuth": []
-          },
           {
             "cookieAuth": []
           }
@@ -2450,6 +2425,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "responses": {
@@ -2483,9 +2461,13 @@
           "openai-compatible"
         ],
         "summary": "Run inference-only employee chat through an OpenAI-compatible shape",
+        "description": "With `stream: true`, the successful response is `text/event-stream` containing OpenAI chat completion chunks followed by `[DONE]`; without streaming it is the JSON chat completion schema below.",
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
           }
         ],
         "requestBody": {

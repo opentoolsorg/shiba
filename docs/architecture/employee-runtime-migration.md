@@ -142,6 +142,7 @@ Implemented in this branch:
   shared employees do not expose private threads. Cancellation is bound to the
   scoped conversation and recovery requires manage authority.
 - Add cancellation plus checkpointed interrupted-execution recovery. Manager-initiated, optionally thread-scoped recovery replays the exact pinned user message when no assistant response was persisted, completes already-persisted executions without duplicating them, and fails closed for unfunded team inference.
+- Add an explicit `inferenceOnly` chat lane for request/response API facades. The lane carries no tool actor or delegation authority, exposes an empty model tool set at the EmployeeRuntime boundary, is persisted for interruption recovery, and still permits only runtime-owned transcript/checkpoint state. Implemented first consumer: the versioned OpenAI-compatible chat facade.
 - Add SSE streaming for runtime chat and a details-panel runtime chat surface
   that streams answers, stops generation, and lets authorized managers recover
   interrupted work for the selected thread without creating a sandbox. Runtime

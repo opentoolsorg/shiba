@@ -89,6 +89,31 @@ describe("Worker API credential boundaries", () => {
     },
   );
 
+
+  it.each(["/api/v1/employees", "/api/v1/models"])(
+    "lets a valid org-scoped bearer reach portable v1 path %s without an Access session",
+    async (path) => {
+      const f = fixture();
+      expect(isOrgApiPath(path)).toBe(true);
+      const { token } = await f.key();
+      const response = await worker.fetch(f.request(path, token), f.env);
+      expect(response.status).toBe(200);
+      for (const missing of [undefined, "invalid"]) {
+        expect((await worker.fetch(f.request(path, missing), f.env)).status).toBe(401);
+      }
+    },
+  );
+
+  it("keeps session-owned mobile facade routes behind the v1 runtime boundary for org keys", async () => {
+    const f = fixture();
+    const { token } = await f.key();
+    for (const path of ["/api/v1/approvals", "/api/v1/rooms", "/api/v1/connections", "/api/v1/computers", "/api/v1/threads/thread/artifacts"]) {
+      const response = await worker.fetch(f.request(path, token), f.env);
+      expect(response.status).toBe(501);
+      expect(await response.json()).toMatchObject({ error: "tenant_runtime_unavailable" });
+    }
+  });
+
   it("denies missing, invalid, and scope-denied credentials at the route's own gate", async () => {
     const f = fixture();
     for (const token of [undefined, "invalid"]) {
