@@ -34,8 +34,10 @@ The room/coding orchestrator now exposes its run/approval control slice through
 `level`, state-changing `effect`, allowed `callers`, and hard `ceiling`; the
 same definition drives the authenticated HTTP route and the MCP/tool exposure.
 The first migrated slice covers queue/list/read/cancel/archive/clear runs and
-list/resolve approvals. Approval resolution remains UI-only because deciding an
-approval is a human act; there is still no MCP approve tool. The rest of the
+list/resolve approvals. Run listing is hard-capped, active runs must be
+cancelled before archive, and queue idempotency keys pass through the same
+contract. Approval resolution remains UI-only because deciding an approval is a
+human act; there is still no MCP approve tool. The rest of the
 orchestrator is not yet behind the layer and must migrate in behavior-sized
 slices rather than file moves.
 

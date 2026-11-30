@@ -78,8 +78,11 @@ level, effect, caller surfaces, and hard ceilings in
 `apps/backend/src/agents/orchestrator-operations.ts`. That declaration is a
 routing and exposure contract, not authorization by itself: the existing
 per-surface authentication, vouched-principal scoping, frozen approval hash,
-and human-decision checks still execute in the handler path. Human approval
-resolution is deliberately not projected into MCP or employee tools.
+and human-decision checks still execute in the handler path. MCP exposure may also
+be adapted into agent-tool/codemode surfaces under the same token scope and
+principal ownership rules; that exposure is declared in `callers` rather than
+implemented as a separate mutation path. Human approval resolution is
+deliberately not projected into MCP or employee tools.
 
 ## Sandbox lane guarantees
 

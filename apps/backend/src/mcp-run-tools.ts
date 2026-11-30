@@ -63,6 +63,7 @@ function requestInitFor(
       codingModel: args.codingModel,
       connectionId: args.connectionId,
       testCommand: args.testCommand,
+      commandId: args.commandId,
     }),
   };
 }
@@ -76,6 +77,7 @@ function projectResult(operation: OrchestratorOperationDefinition, body: Record<
       // resolveApproval mints the run as `agent-tool:<approvalId>`.
       runId: `agent-tool:${approvalId}`,
       note: "Nothing runs until a human approves this in the dashboard or Slack. After approval, poll run_status with runId.",
+      ...(body.deduped === true ? { deduped: true } : {}),
     };
   }
   if (operation.id === "run.list") return { runs: Array.isArray(body.runs) ? body.runs : [] };

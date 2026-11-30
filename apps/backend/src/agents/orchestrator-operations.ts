@@ -15,7 +15,9 @@ import type { ZodRawShapeCompat } from "@modelcontextprotocol/sdk/server/zod-com
  * MCP/tool exposure. `level` is the authority tier required before the action
  * may run; `effect` names the state-changing consequence; `callers` are the
  * surfaces that may reach it; `ceiling` is the hard bound enforced or owned by
- * the implementation. Exposure never widens authority: MCP scope checks,
+ * the implementation; `affectedScope` marks the rare operation whose honest
+ * blast radius is a run tree or the registry rather than one record. Exposure
+ * never widens authority: MCP scope checks,
  * vouched-principal scoping, human approval, and the frozen-run invariants
  * remain in the handler path.
  */
@@ -35,7 +37,9 @@ export interface OrchestratorOperationCeiling {
   outputItems?: number;
   pendingApprovals?: number;
   affectedRuns?: number;
+  affectedRunTrees?: number;
   affectedApprovals?: number;
+  affectedScope?: "run" | "run-tree" | "registry";
 }
 
 export interface OrchestratorOperationMcpExposure {
@@ -81,7 +85,7 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
     version: 1,
     level: "read",
     effect: "read",
-    callers: ["ui", "mcp"],
+    callers: ["ui", "mcp", "agent-tool"],
     ceiling: { outputItems: RUN_LIST_HARD_LIMIT },
     http: { method: "GET", path: "/api/runs" },
     mcp: {
@@ -98,7 +102,7 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
     level: "operator",
     effect: "run-clear",
     callers: ["ui"],
-    ceiling: { outputItems: 0 },
+    ceiling: { outputItems: 0, affectedScope: "registry" },
     http: { method: "DELETE", path: "/api/runs" },
   },
   {
@@ -122,8 +126,8 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
     version: 1,
     level: "operator",
     effect: "run-cancel",
-    callers: ["ui", "mcp"],
-    ceiling: { affectedRuns: 1, outputItems: 1 },
+    callers: ["ui", "mcp", "agent-tool"],
+    ceiling: { affectedRunTrees: 1, affectedScope: "run-tree", outputItems: 1 },
     http: { method: "DELETE", path: "/api/runs/:runId" },
     mcp: {
       name: "cancel_run",
@@ -138,7 +142,7 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
     version: 1,
     level: "operator",
     effect: "run-archive",
-    callers: ["ui", "mcp"],
+    callers: ["ui", "mcp", "agent-tool"],
     ceiling: { affectedRuns: 1, outputItems: 1 },
     http: { method: "POST", path: "/api/runs/:runId/archive" },
     mcp: {
@@ -154,7 +158,7 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
     version: 1,
     level: "read",
     effect: "read",
-    callers: ["ui", "mcp"],
+    callers: ["ui", "mcp", "agent-tool"],
     ceiling: { outputItems: MAX_PENDING_APPROVALS * 2 },
     http: { method: "GET", path: "/api/approvals" },
     mcp: {
@@ -194,6 +198,7 @@ function operationPathSegments(path: string): string[] {
 }
 
 function matchOperationPath(pattern: string, pathname: string): Record<string, string> | null {
+  if (pathname.endsWith("/") || pathname.includes("//")) return null;
   const expected = operationPathSegments(pattern);
   const actual = operationPathSegments(pathname);
   if (expected.length !== actual.length) return null;
