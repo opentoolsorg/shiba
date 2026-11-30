@@ -488,7 +488,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
       aria-label="Workspace memory sources"
       className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 text-[var(--ink)]"
     >
-      <header className="overflow-hidden border border-[var(--line)] bg-[var(--card)] shadow-[2px_2px_0_var(--paper-shadow)]">
+      <header className="overflow-hidden border border-[var(--line)] bg-[var(--card)] shadow-[var(--shadow-card)]">
         <div className="flex items-center justify-between border-b border-[#e4e4e7] dark:border-zinc-800 bg-[#fafafa] dark:bg-zinc-800/60 px-4 py-2.5 text-xs font-mono text-[#71717a] dark:text-zinc-400">
           <span>WORKSPACE MEMORY · OWNER PRIVATE</span>
           <button className="text-[11px] underline hover:text-[#0a0a0a] dark:hover:text-zinc-100 transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]" onClick={() => void load()} type="button">

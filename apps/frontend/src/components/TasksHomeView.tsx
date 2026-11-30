@@ -183,7 +183,7 @@ function TaskRow({
   };
   const isWorking = item.bucket === "working";
   const tone = item.status === "Answered"
-    ? "border-[color-mix(in_oklch,var(--success)_42%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success)]"
+    ? "border-[color-mix(in_oklch,var(--success)_42%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
     : item.status === "Approval"
       ? "border-[color-mix(in_oklch,var(--warning)_42%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]"
       : item.status === "Failed" || item.status === "Stopped" || item.status === "Check status"
@@ -516,7 +516,7 @@ export function TasksHomeView({
         </section>
 
     {setup.state.kind === "data" && route.runTarget !== "local" ? <div className="mt-8"><ModelRouteCard modelRoute={setup.state.data.modelRoute} onConnect={onOpenProviders} /></div> : null}
-    <form onSubmit={(event) => { void submit(event); }} aria-label="Hand off work" aria-busy={busy || submitting} className="mt-8 border border-[var(--border-2)] bg-[var(--card)] shadow-[2px_2px_0_var(--paper-shadow)] focus-within:border-[var(--primary)]">
+    <form onSubmit={(event) => { void submit(event); }} aria-label="Hand off work" aria-busy={busy || submitting} className="mt-8 border border-[var(--border-2)] bg-[var(--card)] shadow-[var(--shadow-card)] focus-within:border-[var(--primary)]">
           <label htmlFor="tasks-home-prompt" className="sr-only">What do you want done?</label>
           <textarea
             id="tasks-home-prompt"
@@ -587,7 +587,7 @@ export function TasksHomeView({
               aria-describedby="tasks-home-readiness"
               aria-label="Send task"
               title={readiness.blocked ? readiness.message : undefined}
-              className="inline-flex size-9 items-center justify-center border border-[var(--navy)] bg-[var(--navy)] text-[var(--primary-text)] shadow-[2px_2px_0_var(--paper-shadow)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="inline-flex size-9 items-center justify-center border border-[var(--navy)] bg-[var(--navy)] text-[var(--primary-text)] shadow-[var(--shadow-card)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             >
               {busy || submitting ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <ArrowUp className="size-4" aria-hidden="true" />}
             </button>

@@ -1,0 +1,9 @@
+{
+  "name": "@shiba/theme",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./tokens.css"
+  }
+}

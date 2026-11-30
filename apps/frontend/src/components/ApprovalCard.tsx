@@ -99,7 +99,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
         {decided && decision !== undefined ? (
           <span className={`text-xs font-medium border px-2 py-0.5 rounded-[var(--radius-button)] shrink-0 ${
             decision
-              ? "bg-[var(--success)]/15 border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success)]"
+              ? "bg-[var(--success)]/15 border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]"
               : "bg-[var(--destructive-soft)] border-[var(--destructive)] text-[var(--destructive)]"
           }`}>
             {decision ? "Approved" : "Rejected"}

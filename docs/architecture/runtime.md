@@ -192,6 +192,7 @@ not a workspace admin.
 | Dashboard client | `apps/frontend` |
 | Public docs/marketing | `apps/web` |
 | Shared wire contracts | `packages/shared` |
+| Generated visual tokens | `packages/theme` (generated from `design.md`; do not hand-edit) |
 | Local daemon | `apps/local-daemon` and related scripts |
 | Deployment | `alchemy.run.ts`, `apps/backend/wrangler*.jsonc` |
 

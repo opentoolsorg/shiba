@@ -1,0 +1,15 @@
+---
+import CatalogPage from '../../components/marketing/CatalogPage.astro';
+import { RESEARCH_GUIDES } from '../../data/marketing-catalogs';
+---
+<CatalogPage
+  title="Research — Shiba AI Employees"
+  description="Research notes on approval-first AI operations, self-hosted agent architecture, human review economics, and employee brief design."
+  path="/research/"
+  eyebrow="Research"
+  headline="The operating notes behind AI employees."
+  lead="Short research guides for choosing where AI employees help, how approval boundaries work, and what self-hosting changes in practice."
+  items={RESEARCH_GUIDES}
+  basePath="/research"
+  breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Research', path: '/research/' }]}
+/>

@@ -356,7 +356,7 @@ export function AnalyticsView({
                           ref={selected ? focusSelectedRun : undefined}
                           tabIndex={selected ? -1 : undefined}
                           aria-current={selected ? "true" : undefined}
-                          className="h-11 border-b border-[#e4e4e7] last:border-b-0 hover:bg-[#f4f4f5] dark:border-zinc-800 dark:hover:bg-zinc-800/40 aria-[current=true]:bg-[var(--muted)] focus:outline-2 focus:-outline-offset-2 focus:outline-[var(--ring)]"
+                          className="h-11 border-b border-[#e4e4e7] last:border-b-0 hover:bg-[#f4f4f5] dark:border-zinc-800 dark:hover:bg-zinc-800/40 aria-[current=true]:bg-[var(--surface-muted)] focus:outline-2 focus:-outline-offset-2 focus:outline-[var(--ring)]"
                         >
                           <td className="px-4 py-2">
                             <div className="font-mono text-[11px] text-[#0a0a0a] dark:text-zinc-100">{run.runId.slice(0, 8)}</div>

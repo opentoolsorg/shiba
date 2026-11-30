@@ -31,7 +31,9 @@ Use the smallest current document that answers the question:
 4. `design.md` is the visual system for dashboard, docs, and marketing work.
    It follows the Google `DESIGN.md` format: machine-readable YAML tokens plus
    prose that explains how to apply them.
-5. `docs/SOURCE-LAYOUT.md` maps backend domain ownership. Update it when a
+5. For work with more than a few steps, keep a checklist in `TASKS.md` at the
+   worktree root (gitignored). It stays available after context is summarized.
+6. `docs/SOURCE-LAYOUT.md` maps backend domain ownership. Update it when a
    backend source file moves or a new one appears.
 
 `docs/plans/plan.md`, `docs/plans/roadmap.md`, `docs/verification/verification.md`, `docs/verification/verification-plan.md`, and files

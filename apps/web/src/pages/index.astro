@@ -52,31 +52,59 @@ const controls = [
   { t: 'You choose where work happens', d: 'Coding tasks use a GitHub repository. File work can use a private workspace when artifact storage is configured.' },
   { t: 'Auditable source', d: 'AGPL-3.0. Read exactly what the agent can do.' },
 ];
+
+const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?: boolean; img?: boolean }> = [
+  {
+    span: 'bento-lead',
+    eyebrow: 'The gate',
+    t: 'Nothing runs until you say so.',
+    d: 'Every proposed run arrives as a reviewable request: the task, the workspace, and the exact actions it wants to take. Approve it or reject it — that decision is always yours.',
+    mock: true,
+  },
+  { span: 'bento-half', eyebrow: 'Ownership', t: 'Runs on your servers', d: 'Self-hosted on Cloudflare or anywhere you deploy. Credentials, artifacts, and workspace state stay in your installation.' },
+  { span: 'bento-half', eyebrow: 'Team system', t: 'A workforce, not a chatbot', d: 'Built-in engineering, marketing, research and operations employees — each a brief you can inspect and shape.', img: true },
+  { span: 'bento-third', eyebrow: 'Context', t: 'Work in the right place', d: 'Repositories for code. Private workspaces for file deliverables.' },
+  { span: 'bento-third', eyebrow: 'Audit trail', t: 'Evidence, not vibes', d: 'Every run reports what changed, which checks ran, and what still needs your eyes.' },
+  { span: 'bento-third', eyebrow: 'Source', t: 'Open by license', d: 'AGPL-3.0. Read what the agent can do before you trust it — or fork it.' },
+];
 ---
 <MarketingPage title={title} description={description} path="/" schema={schema}>
   <div class="landing">
     <section class="hero" aria-labelledby="home-title">
-      <div class="hero-dots" aria-hidden="true"></div>
       <div class="lp-shell hero-inner" data-motion="hero">
-        <span class="hero-pill">Open source · AGPL-3.0 · Self-hosted</span>
-        <h1 id="home-title" class="hero-title">
-          Build an AI workforce<br />
-          <span class="hero-accent">you actually own.</span>
-        </h1>
-        <p class="hero-lead">
-          Shiba runs code, design, marketing and operations work on infrastructure you control. Brief the work, review the plan, and approve every execution.
-        </p>
-        <div class="hero-actions">
-          <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open the app</a>
-          <a class="lp-btn lp-btn-secondary" href="/docs/self-hosting/">Self-host Shiba</a>
-          <a class="lp-btn lp-btn-secondary" href={repoUrl} target="_blank" rel="noopener noreferrer">Star on GitHub <span aria-hidden="true">↗</span></a>
+        <div class="hero-copy">
+          <p class="hero-proof">Open source · AGPL-3.0 · Self-hosted</p>
+          <h1 id="home-title" class="hero-title">
+            <span class="hero-title-line">Hire AI employees</span>
+            <span class="hero-title-line hero-accent">you actually own.</span>
+          </h1>
+          <p class="hero-lead">
+            Shiba runs code, design, marketing and operations work on infrastructure you control. Brief the work, review the plan, and approve every execution.
+          </p>
+          <div class="hero-connect" aria-label="Supported model providers">
+            <span>Connect</span>
+            <span class="provider-chip"><img src="/assets/harnesses/openai.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />ChatGPT</span>
+            <span class="provider-chip provider-claude"><img src="/assets/harnesses/claude.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />Claude</span>
+            <span>or</span>
+            <span class="provider-chip">AI Gateway</span>
+          </div>
+          <div class="hero-actions">
+            <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open the app</a>
+            <a class="lp-btn lp-btn-secondary" href="/docs/self-hosting/">Self-host Shiba</a>
+            <a class="lp-btn lp-btn-secondary" href={repoUrl} target="_blank" rel="noopener noreferrer">Star on GitHub <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="hero-note">Free to self-host · hosting and model usage cost extra · coding tasks need a GitHub repository</p>
         </div>
-        <div class="hero-team" aria-label="Customizable robot employees">
-          {['marketing','engineering','research','shiba','operations','design'].map((role) => (
-            <div class="hero-mate"><RobotAvatar character={role} size="mark" /><span>{role === 'shiba' ? 'Shiba' : role}</span></div>
-          ))}
-        </div>
-        <p class="hero-note">Free to self-host · hosting and model usage cost extra · coding tasks need a GitHub repository</p>
+        <figure class="hero-illustration" aria-label="Four illustrated Shiba robots">
+          <div class="hero-illustration-art" aria-hidden="true">
+            <img class="hero-art-light" src="/assets/marketing/robot-crew.png" alt="" width="1416" height="480" fetchpriority="high" />
+            <img class="hero-art-dark" src="/assets/marketing/robot-crew-dark.png" alt="" width="1416" height="510" fetchpriority="high" />
+          </div>
+          <figcaption class="hero-illustration-caption">
+            <span>THE SHIBA CREW</span>
+            <strong>Clear roles. Human review.</strong>
+          </figcaption>
+        </figure>
       </div>
     </section>
 
@@ -86,15 +114,68 @@ const controls = [
       </div>
     </section>
 
+    <section class="proof-strip" aria-label="Proof of control">
+      <div class="lp-shell proof-inner" data-motion="reveal">
+        <div class="proof-metrics">
+          <article><strong>0</strong><span>sandboxes before approval</span></article>
+          <article><strong>1</strong><span>repository scope per coding run</span></article>
+          <article><strong>4</strong><span>built-in employee templates</span></article>
+          <article><strong>100%</strong><span>source available under AGPL-3.0</span></article>
+        </div>
+        <div class="platform-strip" aria-label="Platform and workspace surfaces">
+          <span>Runs on Cloudflare</span>
+          <span>Works in GitHub repositories</span>
+          <span>Responds in Slack, Telegram, Discord, and email</span>
+          <span>Extends through reviewed MCP tools</span>
+        </div>
+      </div>
+    </section>
+
     <EmployeeCast />
+
+    <section id="capabilities" class="lp-section lp-band" aria-labelledby="capabilities-title">
+      <div class="lp-shell">
+        <p class="lp-eyebrow">Capabilities</p>
+        <h2 id="capabilities-title" class="lp-h2 section-title">One loop for every kind of work.</h2>
+        <div class="bento">
+          {bento.map((tile, index) => (
+            <article class={`bento-tile ${tile.span} lp-card-lift`} data-motion="reveal" style={`--lp-i:${index}`}>
+              <p class="bento-eyebrow">{tile.eyebrow}</p>
+              <h3>{tile.t}</h3>
+              <p>{tile.d}</p>
+              {tile.img && (
+                <div class="bento-illustration" aria-hidden="true">
+                  <img class="dithered-light" src="/assets/marketing/robot-crew.png" alt="" width="708" height="240" loading="lazy" decoding="async" />
+                  <img class="dithered-dark" src="/assets/marketing/robot-crew-dark.png" alt="" width="708" height="240" loading="lazy" decoding="async" />
+                </div>
+              )}
+              {tile.mock && (
+                <div class="bento-mock" aria-hidden="true">
+                  <div class="bento-mock-card">
+                    <div class="bento-mock-head">
+                      <span class="bento-mock-avatar"><RobotAvatar character="engineering" size="mark" /></span>
+                      <span><strong>Engineering</strong><small>Approval requested</small></span>
+                      <span class="bento-mock-status">Awaiting review</span>
+                    </div>
+                    <h4>Refine the onboarding flow</h4>
+                    <p class="bento-mock-copy">Proposed changes · nothing has run yet</p>
+                    <div class="bento-mock-actions"><span class="bento-mock-approve">Review plan</span><span class="bento-mock-reject">Not now</span></div>
+                  </div>
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
 
     <section id="approve" class="lp-section" aria-labelledby="approve-title">
       <div class="lp-shell">
         <p class="lp-eyebrow">The approval gate</p>
         <h2 id="approve-title" class="lp-h2 section-title">Autonomous,<br />not unsupervised.</h2>
         <ol class="steps">
-          {steps.map((s) => (
-            <li class="step" data-motion="reveal">
+          {steps.map((s, i) => (
+            <li class="step lp-card-lift" data-motion="reveal" style={`--lp-i:${i}`}>
               <span class="step-num" aria-hidden="true">{s.n}</span>
               <h3>{s.t}</h3>
               <p>{s.d}</p>
@@ -148,7 +229,6 @@ const controls = [
     </section>
 
     <section id="cta" class="cta" aria-labelledby="cta-title">
-      <div class="cta-dots" aria-hidden="true"></div>
       <div class="lp-shell cta-inner" data-motion="reveal">
         <span class="cta-logo"><RobotAvatar character="shiba" size="mark" /></span>
         <h2 id="cta-title" class="cta-title">Give the next task a clear place to start.</h2>
@@ -184,66 +264,107 @@ const controls = [
   .hero {
     position: relative;
     overflow: hidden;
-    padding: 88px 0 20px;
-    text-align: center;
-  }
-  .hero-dots {
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(var(--lp-dot) 1.2px, transparent 1.4px);
-    background-size: 14px 14px;
-    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 0%, transparent 75%);
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 0%, transparent 75%);
+    padding: clamp(52px, 6vw, 78px) 0 0;
+    text-align: left;
   }
   .hero-inner {
     position: relative;
-    max-width: calc(980px + 2 * var(--lp-gutter));
+    z-index: 1;
+    max-width: calc(1180px + 2 * var(--lp-gutter));
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
+    align-items: center;
+    gap: clamp(28px, 5vw, 72px);
+  }
+  .hero-copy {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
+    min-width: 0;
   }
-  .hero-pill {
-    display: inline-block;
-    padding: 6px 14px;
-    border: 1px solid var(--lp-line);
-    border-radius: 999px;
-    background: var(--lp-card);
-    color: var(--lp-accent);
-    font: 500 11px/1.4 var(--lp-font-mono);
-    letter-spacing: 0.12em;
+  .hero-proof {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    color: var(--lp-ink2);
+    font: 600 10px/1.4 var(--lp-font-mono);
+    letter-spacing: 0.14em;
     text-transform: uppercase;
   }
+  .hero-proof::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--lp-accent); }
   .hero-title {
-    max-width: none;
-    margin: 28px 0 22px;
+    max-width: 760px;
+    margin: 22px 0 18px;
     color: var(--lp-ink);
     font-family: var(--lp-font-sans);
-    font-size: clamp(46px, 5.4vw, 64px);
+    font-size: clamp(54px, 6.2vw, 82px);
     font-weight: 500;
-    line-height: 1.04;
-    letter-spacing: -0.035em;
+    line-height: 1.01;
+    letter-spacing: -0.06em;
     text-wrap: balance;
   }
-  .hero-accent { color: inherit; }
+  .hero-title-line { display: block; }
+  .hero-accent { color: var(--lp-accent); }
   .hero-lead {
     max-width: 640px;
-    margin: 0 0 34px;
+    margin: 0 0 16px;
     color: var(--lp-ink2);
-    font-size: 20px;
+    font-size: 18px;
     line-height: 1.55;
     text-wrap: pretty;
   }
+  .hero-connect {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 0 0 22px;
+    color: var(--lp-ink2);
+    font-size: 13px;
+  }
+  .provider-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 29px;
+    padding: 4px 10px;
+    border: 1px solid color-mix(in srgb, var(--lp-accent) 12%, var(--lp-line));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--lp-accent) 4%, var(--lp-card));
+    color: var(--lp-ink2);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .provider-chip img { display: block; width: 14px; height: 14px; object-fit: contain; }
+  .provider-claude { border-color: color-mix(in srgb, var(--provider-claude) 34%, var(--lp-line)); }
+
   .hero-actions,
   .cta-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 16px;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+  .hero-actions .lp-btn {
+    min-height: 48px;
+    padding-inline: 20px;
+    border-radius: var(--radius-full);
+    font-size: 14px;
+  }
+  .hero-actions .lp-btn-primary {
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--lp-accent) 16%, transparent);
+  }
+  .hero-actions .lp-btn:nth-child(3) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--lp-ink2);
+    box-shadow: none;
   }
   .hero-team {
     max-width: 720px;
-    margin: 40px auto 0;
+    margin: 30px auto 0;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -262,18 +383,231 @@ const controls = [
   .hero-mate svg { width: 48px; height: 48px; }
   .hero-mate:nth-child(4) svg { width: 66px; height: 66px; }
   .hero-note {
-    margin: 22px 0 0;
+    max-width: 640px;
+    margin: 14px 0 0;
     color: var(--lp-ink2);
-    font: 500 12px/1.5 var(--lp-font-mono);
+    font: 500 10px/1.6 var(--lp-font-mono);
+  }
+  .hero-illustration {
+    width: 100%;
+    max-width: 470px;
+    justify-self: end;
+    margin: 0;
+    padding: clamp(14px, 2vw, 22px);
+    border: 1px solid var(--lp-line);
+    border-radius: 24px;
+    background: var(--lp-card);
+    box-shadow: 0 14px 32px color-mix(in srgb, var(--lp-ink) 6%, transparent);
+  }
+  .hero-illustration-art {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1416 / 480;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--lp-paper);
+  }
+  .hero-illustration-art img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .hero-illustration-art img.hero-art-dark { display: none; }
+  :root[data-theme='dark'] .hero-art-light { visibility: hidden; }
+  :root[data-theme='dark'] .hero-illustration-art img.hero-art-dark { display: block; }
+  .hero-illustration-caption {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 16px 2px 2px;
+  }
+  .hero-illustration-caption span {
+    color: var(--lp-ink2);
+    font: 600 10px/1.4 var(--lp-font-mono);
+    letter-spacing: 0.13em;
+  }
+  .hero-illustration-caption strong {
+    color: var(--lp-ink);
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+  }
+
+  /* Proof and platform strip */
+  .proof-strip { padding: 0 0 72px; }
+  .proof-inner {
+    max-width: calc(1180px + 2 * var(--lp-gutter));
+    display: grid;
+    gap: 12px;
+  }
+  .proof-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .proof-metrics article {
+    min-width: 0;
+    padding: 18px 20px;
+    border: 1px solid var(--lp-line);
+    border-radius: var(--radius-card);
+    background: var(--lp-card);
+    box-shadow: var(--lp-shadow);
+  }
+  .proof-metrics strong {
+    display: block;
+    color: var(--lp-accent);
+    font-size: clamp(28px, 3vw, 42px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.05em;
+  }
+  .proof-metrics span {
+    display: block;
+    margin-top: 8px;
+    color: var(--lp-ink2);
+    font: 500 10px/1.45 var(--lp-font-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .platform-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    color: var(--lp-ink2);
+    font: 500 11px/1.5 var(--lp-font-mono);
+  }
+  .platform-strip span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 4px 11px;
+    border: 1px solid var(--lp-line);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--lp-card) 86%, var(--lp-panel));
   }
 
   /* Dashboard */
-  .dashboard { padding: 32px 0 80px; }
-  .dashboard-inner { max-width: calc(1120px + 2 * var(--lp-gutter)); }
+  .dashboard { padding: 24px 0 84px; }
+  .dashboard-inner {
+    max-width: calc(1180px + 2 * var(--lp-gutter));
+    perspective: 1400px;
+  }
 
   /* Shared section heading spacing */
   .section-title { max-width: 720px; margin: 0 0 40px; }
   .compare-title { max-width: 760px; }
+
+  /* Bento capability grid */
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .bento-tile {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 28px;
+    border: 1px solid var(--lp-line);
+    border-radius: 22px;
+    background: var(--lp-card);
+  }
+  .bento-lead {
+    grid-column: span 3;
+    grid-row: span 2;
+    border-color: color-mix(in srgb, var(--lp-accent) 22%, var(--lp-line));
+    background: color-mix(in srgb, var(--lp-accent) 7%, var(--lp-card));
+  }
+  .bento-half { grid-column: span 3; }
+  .bento-third { grid-column: span 2; }
+  .bento-eyebrow {
+    margin: 0 0 14px;
+    color: var(--lp-accent);
+    font: 500 11px/1.5 var(--lp-font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .bento-tile h3 {
+    margin: 0 0 10px;
+    color: var(--lp-ink);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .bento-lead h3 { font-size: 30px; }
+  .bento-tile > p:not(.bento-eyebrow) {
+    margin: 0;
+    color: var(--lp-ink2);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .bento-lead .bento-eyebrow { color: var(--lp-accent); }
+  .bento-mock {
+    margin-top: auto;
+    padding-top: 26px;
+  }
+  .bento-illustration {
+    position: relative;
+    margin-top: auto;
+    padding-top: 18px;
+  }
+  .bento-illustration img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 12px;
+    image-rendering: pixelated;
+  }
+  .bento-illustration .dithered-dark { display: none; }
+  :root[data-theme='dark'] .bento-illustration .dithered-dark { position: absolute; inset: 18px 0 0; display: block; }
+  :root[data-theme='dark'] .bento-illustration .dithered-light { visibility: hidden; }
+  .bento-mock-card {
+    padding: 16px;
+    border: 1px solid var(--lp-line);
+    border-radius: 14px;
+    background: var(--lp-panel);
+    box-shadow: 0 8px 22px -18px color-mix(in srgb, var(--lp-ink) 28%, transparent);
+  }
+  .bento-mock-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--lp-ink);
+    font: 500 12px/1.35 var(--lp-font-sans);
+  }
+  .bento-mock-avatar {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--lp-accent) 9%, var(--lp-card));
+  }
+  .bento-mock-avatar svg { width: 22px; height: 22px; }
+  .bento-mock-head > span:nth-child(2) { display: grid; gap: 2px; }
+  .bento-mock-head strong { font-weight: 600; }
+  .bento-mock-head small { color: var(--lp-ink2); font-size: 10px; }
+  .bento-mock-status { margin-left: auto; color: var(--lp-ink2); font: 500 10px/1.4 var(--lp-font-mono); }
+  .bento-mock-card h4 { margin: 16px 0 4px; color: var(--lp-ink); font-size: 17px; letter-spacing: -.02em; }
+  .bento-mock-copy { margin: 0; color: var(--lp-ink2); font-size: 12px; line-height: 1.5; }
+  .bento-mock-actions { display: flex; gap: 8px; margin-top: 14px; }
+  .bento-mock-actions span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font: 600 11px/1 var(--lp-font-sans);
+  }
+  .bento-mock-approve { background: var(--lp-accent); color: var(--lp-onaccent); }
+  .bento-mock-reject { border: 1px solid var(--lp-line); color: var(--lp-ink2); }
 
   /* Approval gate */
   .steps {
@@ -287,7 +621,7 @@ const controls = [
   .step {
     padding: 28px;
     border: 1px solid var(--lp-line2);
-    border-radius: 12px;
+    border-radius: 20px;
     background: var(--lp-raised);
     box-shadow: var(--lp-shadow);
   }
@@ -316,7 +650,7 @@ const controls = [
   .cmp {
     overflow: hidden;
     border: 1px solid var(--lp-line2);
-    border-radius: 12px;
+    border-radius: 20px;
     background: var(--lp-raised);
   }
   .cmp-row {
@@ -365,7 +699,7 @@ const controls = [
     padding: 0;
     list-style: none;
     border: 1px solid var(--lp-line2);
-    border-radius: 12px;
+    border-radius: 20px;
     background: var(--lp-raised);
   }
   .control {
@@ -402,13 +736,6 @@ const controls = [
     color: var(--lp-ctafg);
     text-align: center;
   }
-  .cta-dots {
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(var(--lp-ctafg) 1px, transparent 1.3px);
-    background-size: 12px 12px;
-    opacity: 0.1;
-  }
   .cta-inner { position: relative; }
   .cta-logo {
     display: block;
@@ -431,7 +758,8 @@ const controls = [
     max-width: 520px;
     margin: 0 auto 32px;
     font-size: 17px;
-    opacity: 0.75;
+    color: var(--lp-ctafg);
+    opacity: 1;
   }
   .cta-btn-solid {
     background: var(--lp-ctafg);
@@ -444,10 +772,19 @@ const controls = [
   .cta-btn:focus-visible { outline-color: var(--lp-ctafg); }
 
   @media (max-width: 900px) {
-    .hero { padding-top: 64px; }
-    .hero-title { font-size: 44px; }
+    .hero { padding-top: 52px; text-align: center; }
+    .hero-inner { grid-template-columns: 1fr; gap: 28px; }
+    .hero-copy { align-items: center; }
+    .hero-title { font-size: clamp(46px, 7.2vw, 66px); }
     .hero-lead { font-size: 17px; }
-    .dashboard { padding: 24px 0 56px; }
+    .hero-connect, .hero-actions { justify-content: center; }
+    .hero-note { text-align: center; }
+    .hero-illustration { justify-self: center; max-width: 520px; }
+    .dashboard { padding: 20px 0 56px; }
+    .proof-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bento-lead, .bento-half, .bento-third { grid-column: span 2; grid-row: auto; }
+    .bento-lead h3 { font-size: 26px; }
     .steps { grid-template-columns: 1fr; }
     .trust { grid-template-columns: 1fr; gap: 32px; }
     .cta { padding: 72px 0; }
@@ -476,7 +813,20 @@ const controls = [
   }
 
   @media (max-width: 480px) {
+    .hero { padding-top: 44px; }
+    .hero-inner { gap: 22px; }
+    .hero-proof { font-size: 9px; letter-spacing: .1em; }
+    .hero-title { font-size: clamp(40px, 10.4vw, 48px); line-height: 1.03; }
+    .hero-lead { font-size: 16px; }
+    .hero-connect { gap: 6px; font-size: 12px; }
+    .provider-chip { min-height: 28px; padding-inline: 9px; font-size: 11px; }
     .hero-actions .lp-btn,
     .cta-actions .lp-btn { width: 100%; }
+    .hero-actions .lp-btn:nth-child(3) { width: auto; }
+    .hero-illustration { padding: 12px; border-radius: 18px; }
+    .proof-metrics { grid-template-columns: 1fr; }
+    .hero-illustration-art { border-radius: 10px; }
+    .hero-illustration-caption { gap: 5px; padding-top: 11px; }
+    .hero-illustration-caption strong { font-size: 15px; }
   }
 </style>
