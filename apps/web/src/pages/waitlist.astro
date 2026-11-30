@@ -30,7 +30,7 @@ const waitlistSchema = {
   <section class="shell hero-grid">
     <!-- LEFT: INVITATION & VALUE -->
     <div class="intro-pane" aria-labelledby="waitlist-title">
-      <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-[var(--card)] border border-[var(--line-2)] text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--navy)] mb-6 shadow-[2px_2px_0_var(--paper-shadow)]">
+      <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-[var(--card)] border border-[var(--line-2)] text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--navy)] mb-6 shadow-[var(--shadow-card)]">
         <span class="w-2 h-2 bg-[var(--navy)]" aria-hidden="true"></span>
         <span>BUILT IN THE OPEN</span>
       </div>
@@ -245,7 +245,7 @@ const waitlistSchema = {
     </div>
 
     <!-- QUICK GITHUB JUMP -->
-    <div class="mt-12 p-6 bg-[var(--card)] border border-[var(--line-2)] flex flex-col sm:flex-row items-center justify-between gap-6 shadow-[2px_2px_0_var(--paper-shadow)]">
+    <div class="mt-12 p-6 bg-[var(--card)] border border-[var(--line-2)] flex flex-col sm:flex-row items-center justify-between gap-6 shadow-[var(--shadow-card)]">
       <div class="space-y-1">
         <h3 class="text-[var(--ink)] font-bold text-base">Ready to submit a pull request?</h3>
         <p class="text-[var(--ink-2)] text-xs">Browse the issues, choose a focused improvement, and check the contributor guide before starting.</p>
@@ -328,7 +328,7 @@ const waitlistSchema = {
     padding: 18px 20px;
     background: var(--card);
     border: 1px solid var(--line-2);
-    box-shadow: 2px 2px 0 var(--paper-shadow);
+    box-shadow: var(--shadow-card);
     max-width: 620px;
   }
   .truth-box h2 {
@@ -343,7 +343,7 @@ const waitlistSchema = {
     background: var(--card);
     border: 1px solid var(--line-2);
     color: var(--ink);
-    box-shadow: 2px 2px 0 var(--paper-shadow);
+    box-shadow: var(--shadow-card);
     transition: border-color 160ms ease, color 160ms ease, transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
@@ -352,14 +352,14 @@ const waitlistSchema = {
       color: var(--navy);
       transform: translateY(-1px);
     }
-    .contrib-card:hover { border-color: var(--navy); box-shadow: 3px 3px 0 var(--paper-shadow); }
+    .contrib-card:hover { border-color: var(--navy); box-shadow: var(--shadow-card); }
     .contrib-cta:hover { color: var(--navy-2); }
   }
   .form-card {
     background: var(--card);
     border: 1px solid var(--line-2);
     padding: clamp(24px, 4vw, 36px);
-    box-shadow: 3px 3px 0 var(--paper-shadow);
+    box-shadow: var(--shadow-card);
   }
   .form-card h2 {
     font-family: 'Geist', system-ui, sans-serif;
@@ -371,7 +371,7 @@ const waitlistSchema = {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    box-shadow: 2px 2px 0 var(--paper-shadow);
+    box-shadow: var(--shadow-card);
     transition: border-color 200ms ease, box-shadow 200ms ease;
   }
   .contrib-icon {
@@ -384,7 +384,7 @@ const waitlistSchema = {
     justify-content: center;
     font-family: 'Geist Mono', monospace;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--navy);
     margin-bottom: 16px;
   }
@@ -395,7 +395,7 @@ const waitlistSchema = {
     min-height: 44px;
     font-family: 'Geist Mono', monospace;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--navy);
     margin-top: 12px;
     padding-top: 12px;
@@ -432,7 +432,7 @@ const waitlistSchema = {
   }
   #waitlist-form .consent input:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
   #waitlist-form button[type='submit'] { min-height: 48px; }
-  .watch-link:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--paper-shadow); }
+  .watch-link:active { transform: translate(1px, 1px); box-shadow: var(--shadow-card); }
   @media (prefers-reduced-motion: reduce) {
     .watch-link, .contrib-card, #waitlist-form :is(input, select) { transition: none; }
     .watch-link:hover, .watch-link:active { transform: none; }

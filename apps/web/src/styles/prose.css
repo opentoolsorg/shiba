@@ -166,7 +166,7 @@
   /* A smaller font on its own line height would grow the line box by half a
      pixel; 1 keeps every line of text exactly 28px. */
   line-height: 1;
-  font-weight: 450;
+  font-weight: 400;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }

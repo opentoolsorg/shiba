@@ -38,19 +38,25 @@ const accessoryPaths: Record<string, string> = {
 };
 ---
 <svg class="robot-avatar" width={width} height={width} viewBox="0 0 128 128" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : 'true'} focusable="false">
-  <path d="M64 26V13" fill="none" stroke={c.trim} stroke-width="5" stroke-linecap="round" />
-  <circle cx="64" cy="9" r="7" fill={c.trim} />
-  <circle cx="64" cy="9" r="2.5" fill={c.screen} />
-  <rect x="14" y="49" width="12" height="23" rx="5" fill={c.trim} />
-  <rect x="102" y="49" width="12" height="23" rx="5" fill={c.trim} />
-  <path d={shellPath} fill={c.shell} />
-  <path d="M43 34h42" fill="none" stroke={c.trim} stroke-width="3" opacity=".45" stroke-linecap="round" />
-  <rect x="36" y="42" width="56" height="31" rx="13" fill="#111318" />
-  <rect x="41" y="45" width="46" height="7" rx="3.5" fill="#2a303b" />
-  <rect x="50" y="56" width="8" height="5" rx="2.5" fill={c.screen} />
-  <rect x="70" y="56" width="8" height="5" rx="2.5" fill={c.screen} />
+  <ellipse cx="64" cy="106" rx="31" ry="4" fill="#111318" opacity=".08" />
+  <path d="M64 25V13" fill="none" stroke={c.trim} stroke-width="4" stroke-linecap="round" />
+  <circle cx="64" cy="10" r="7" fill={c.trim} />
+  <circle cx="64" cy="10" r="2.5" fill={c.screen} />
+  <rect x="12" y="48" width="14" height="25" rx="6" fill={c.trim} />
+  <rect x="102" y="48" width="14" height="25" rx="6" fill={c.trim} />
+  <rect x="17" y="53" width="3" height="15" rx="1.5" fill={c.shell} opacity=".32" />
+  <rect x="108" y="53" width="3" height="15" rx="1.5" fill={c.shell} opacity=".32" />
+  <path d={shellPath} fill={c.shell} stroke={c.trim} stroke-width="1.8" stroke-opacity=".42" />
+  <path d="M43 34h42" fill="none" stroke="#ffffff" stroke-width="2.5" opacity=".22" stroke-linecap="round" />
+  <rect x="34" y="41" width="60" height="35" rx="13" fill="#111318" stroke={c.trim} stroke-width="1.5" stroke-opacity=".36" />
+  <path d="M44 47h40" fill="none" stroke="#ffffff" stroke-width="2" opacity=".12" stroke-linecap="round" />
+  <rect x="50" y="56" width="8" height="6" rx="3" fill={c.screen} />
+  <rect x="70" y="56" width="8" height="6" rx="3" fill={c.screen} />
+  <circle cx="52" cy="57.5" r="1.4" fill="#ffffff" opacity=".75" />
+  <circle cx="72" cy="57.5" r="1.4" fill="#ffffff" opacity=".75" />
+  <path d="M59 68h10" fill="none" stroke={c.trim} stroke-width="2" opacity=".55" stroke-linecap="round" />
   {c.accessory ? <path d={accessoryPaths[c.accessory]} fill="none" stroke="#d4d4d8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /> : null}
 </svg>
 <style>
-  .robot-avatar { display: block; max-width: 100%; height: auto; overflow: visible; }
+  .robot-avatar { display: block; max-width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 1px 1.5px color-mix(in srgb, var(--ink, #111111) 12%, transparent)); }
 </style>

@@ -32,11 +32,13 @@
     },
     "apps/frontend": {
       "entry": ["src/app.tsx", "src/router.tsx", "src/routeTree.gen.ts", "vite.config.ts", "tailwind.config.js", "postcss.config.js"],
-      "project": ["src/**/*.{ts,tsx}"]
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@shiba/theme"]
     },
     "apps/web": {
       "entry": ["astro.config.mjs", "src/content.config.ts", "src/content/**/*.{md,mdx}", "src/pages/**/*", "postcss.config.js"],
-      "project": ["src/**/*.{ts,tsx,astro,mjs}"]
+      "project": ["src/**/*.{ts,tsx,astro,mjs}"],
+      "ignoreDependencies": ["@shiba/theme"]
     },
     "packages/shared": {
       "entry": ["src/index.ts"],

@@ -18,5 +18,42 @@ async function verifyPages(dir) {
 await verifyPages(content);
 for (const file of ['index.html', 'docs/overview/index.html', 'reference/api/index.html', 'reference/api/get/threads/index.md', 'llms.txt', 'pagefind/pagefind.js']) await access(join(dist, file));
 const landing = await readFile(join(dist, 'index.html'), 'utf8');
-if (!landing.includes('AI Employees for the Work Behind Your Company')) throw new Error('Landing page is missing its title');
-console.log('Existing docs URLs, agent Markdown, API reference, search, and landing page are present.');
+if (!landing.includes('Hire AI')) throw new Error('Landing page is missing its title');
+await access(join(dist, 'employees/index.html'));
+await access(join(dist, 'features/index.html'));
+await access(join(dist, 'features/approval-gates/index.html'));
+await access(join(dist, 'industries/index.html'));
+await access(join(dist, 'industries/agencies/index.html'));
+await access(join(dist, 'research/index.html'));
+await access(join(dist, 'research/approval-first-ai/index.html'));
+await access(join(dist, 'blog/index.html'));
+await access(join(dist, 'blog/approval-gate/index.html'));
+await access(join(dist, 'blog/rss.xml'));
+const blog = await readFile(join(dist, 'blog/index.html'), 'utf8');
+if (!blog.includes('<title>Approvals, self-hosting and AI employee guides | Shiba Blog</title>')) {
+  throw new Error('Blog index is missing its distinct SEO title');
+}
+if (!blog.includes('Inside Shiba’s approval-first AI workforce')) {
+  throw new Error('Blog index is missing its reader-facing heading');
+}
+if (!blog.includes('>Blog</a>') || blog.includes('>Journal</a>')) {
+  throw new Error('Marketing navigation does not use the Blog label');
+}
+const categoryLinks = [...blog.matchAll(/href="(\/blog\/category\/[^\"]+\/)"/g)].map((match) => match[1]);
+for (const route of categoryLinks) {
+  const category = await readFile(join(dist, route, 'index.html'), 'utf8');
+  if (category.includes('<meta name="robots" content="noindex')) {
+    throw new Error(`Blog index links to a noindex topic archive: ${route}`);
+  }
+}
+const article = await readFile(join(dist, 'blog/approval-gate/index.html'), 'utf8');
+if (!article.includes('"@type":"BlogPosting"') || !article.includes('"dateModified"')) {
+  throw new Error('Blog article is missing its structured article metadata');
+}
+const rss = await readFile(join(dist, 'blog/rss.xml'), 'utf8');
+if (!rss.includes('<title>Shiba Blog</title>')) throw new Error('RSS feed is missing its Blog title');
+const sitemap = await readFile(join(dist, 'sitemap.xml'), 'utf8');
+for (const route of ['/employees/', '/features/approval-gates/', '/industries/agencies/', '/research/approval-first-ai/']) {
+  if (!sitemap.includes(`https://tryshiba.dev${route}`)) throw new Error(`Sitemap is missing ${route}`);
+}
+console.log('Existing docs URLs, agent Markdown, API reference, search, landing, and marketing catalogs are present.');

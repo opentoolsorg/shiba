@@ -1,0 +1,15 @@
+---
+import CatalogPage from '../../components/marketing/CatalogPage.astro';
+import { INDUSTRIES } from '../../data/marketing-catalogs';
+---
+<CatalogPage
+  title="Industries — Shiba AI Employees"
+  description="See how SaaS teams, agencies, startups, engineering teams, operations teams, and solo founders use approval-first AI employees."
+  path="/industries/"
+  eyebrow="Industries"
+  headline="One workforce, shaped to the work."
+  lead="Industry playbooks for using Shiba employees with concrete output, visible review, and strict execution boundaries."
+  items={INDUSTRIES}
+  basePath="/industries"
+  breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Industries', path: '/industries/' }]}
+/>

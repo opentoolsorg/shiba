@@ -17,7 +17,7 @@ function ThemeCookieBridge() {
     };
     const syncToCookie = () => {
       const themeColor = document.querySelector('meta[name="theme-color"]');
-      if (themeColor) themeColor.setAttribute("content", resolvedTheme === "dark" ? "#09090b" : "#fafafa");
+      if (themeColor) themeColor.setAttribute("content", resolvedTheme === "dark" ? "#07070a" : "#f3f4f8");
       if (theme === "light" || theme === "dark" || theme === "system") {
         // biome-ignore lint/suspicious/noDocumentCookie: the shared cookie is the cross-subdomain channel; Cookie Store API support is not universal.
         document.cookie = sharedThemeCookie(theme, location.hostname, location.protocol);

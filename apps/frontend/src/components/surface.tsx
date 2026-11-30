@@ -43,7 +43,7 @@ export function StatusNotice({
     tone === "err"
       ? "text-[var(--destructive)] bg-[var(--destructive-soft)] border-[color-mix(in_oklch,var(--destructive)_30%,transparent)]"
       : tone === "ok"
-        ? "text-[var(--success)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border-[color-mix(in_oklch,var(--success)_30%,transparent)]"
+        ? "text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border-[color-mix(in_oklch,var(--success)_30%,transparent)]"
         : "text-[var(--muted-foreground-1)] bg-[var(--card)] border-[var(--border-1)]";
   return (
     <div role={tone === "err" ? "alert" : "status"} className={`border px-3 py-2 text-xs ${toneClass}`}>

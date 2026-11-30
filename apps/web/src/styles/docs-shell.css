@@ -19,7 +19,7 @@ header.header {
 .docs-brand .site-title { font-size: 1.65rem; gap: .55rem !important; color: var(--ink); }
 .docs-brand .site-title::after { display: none; }
 .docs-brand .site-title img { width: 1.8rem !important; height: 1.8rem !important; min-width: 1.8rem !important; min-height: 1.8rem !important; border: 0 !important; background: transparent !important; }
-.docs-brand-divider { color: var(--input-line); font-size: 1.1rem; font-weight: 300; }
+.docs-brand-divider { color: var(--input-line); font-size: 1.1rem; font-weight: 400; }
 .docs-brand-label { color: var(--ink-2); font-size: .85rem; }
 .docs-search { margin-inline: auto; width: min(100%, 27rem); min-width: 0; }
 .docs-search site-search { display: block; }
@@ -38,6 +38,48 @@ header.header {
 .docs-open-app { margin-inline-start: auto; color: var(--navy); font-size: .75rem; }
 .docs-section-nav a:hover, .docs-source-link:hover { color: var(--navy); }
 .docs-header :is(a, button, select):focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; }
+
+
+header.header {
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  backdrop-filter: blur(var(--overlay-blur));
+}
+.docs-search button[data-open-modal] {
+  border: 1px solid var(--line) !important;
+  border-radius: 999px !important;
+}
+.sidebar-content a {
+  border-radius: 10px !important;
+  border-left-color: transparent !important;
+}
+.sidebar-content a:hover { background: var(--panel-2); }
+.sidebar-content a[aria-current='page'] {
+  border: 1px solid var(--line) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--shadow-card);
+}
+main h1, .sl-markdown-content h1 {
+  font-size: clamp(2.7rem, 5vw, 4.7rem) !important;
+  line-height: .98 !important;
+  letter-spacing: -.055em !important;
+}
+.sl-markdown-content > p:first-of-type {
+  color: var(--ink-2);
+  font-size: 1.08rem;
+  line-height: 1.7;
+}
+.sl-markdown-content :is(.card, .starlight-card, .starlight-aside), .expressive-code .frame, .pagination-links a {
+  border: 1px solid var(--line) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--shadow-card) !important;
+}
+.pagination-links a {
+  transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+@media (hover: hover) {
+  .pagination-links a:hover { transform: translateY(-2px); border-color: var(--ink-2) !important; }
+}
 
 .sidebar-pane { scrollbar-width: thin; }
 .sidebar-content { padding-top: 1.5rem !important; padding-inline: 1rem !important; }

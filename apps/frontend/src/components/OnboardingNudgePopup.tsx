@@ -51,7 +51,7 @@ export function OnboardingNudgePopup({ open, status, onResume, onDismiss }: Onbo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--paper)]/90 p-4">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] shadow-[3px_3px_0_var(--paper-shadow)]">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-card)]">
         <div className="border-b border-[var(--line)] px-5 py-4">
           <h2 id={titleId} className="text-lg font-semibold">Your first task is waiting</h2>
           <p id={descriptionId} className="mt-2 text-sm text-[var(--ink-2)]">Pick up where you left off. {status.remaining.length} setup steps remain.</p>
@@ -63,7 +63,7 @@ export function OnboardingNudgePopup({ open, status, onResume, onDismiss }: Onbo
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--line)] px-5 py-4">
           <button type="button" onClick={onDismiss} className="min-h-9 border border-[var(--line)] px-3 text-xs hover:bg-[var(--panel-2)]">Not now</button>
           {status.nextStep ? (
-            <button type="button" onClick={() => { if (status.nextStep) onResume(status.nextStep); }} className="min-h-9 border border-[var(--navy)] bg-[var(--navy)] px-3 font-mono text-xs font-semibold text-[var(--paper)] shadow-[2px_2px_0_var(--paper-shadow)] hover:bg-[var(--navy-2)] active:translate-y-px">
+            <button type="button" onClick={() => { if (status.nextStep) onResume(status.nextStep); }} className="min-h-9 border border-[var(--navy)] bg-[var(--navy)] px-3 font-mono text-xs font-semibold text-[var(--paper)] shadow-[var(--shadow-card)] hover:bg-[var(--navy-2)] active:translate-y-px">
               Continue setup
             </button>
           ) : null}

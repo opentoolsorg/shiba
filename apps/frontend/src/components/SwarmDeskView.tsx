@@ -234,7 +234,7 @@ export function SwarmDeskView({
                             </div>
 
                             {shareUrl ? (
-                              <div className="text-[11px] font-mono text-[var(--success)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border border-[color-mix(in_oklch,var(--success)_30%,transparent)] px-2 py-1 rounded-[var(--radius-button)] break-all select-all">
+                              <div className="text-[11px] font-mono text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border border-[color-mix(in_oklch,var(--success)_30%,transparent)] px-2 py-1 rounded-[var(--radius-button)] break-all select-all">
                                 {shareUrl}
                               </div>
                             ) : null}

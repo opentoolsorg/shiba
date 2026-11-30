@@ -213,7 +213,7 @@ function ScopedBrowserLoginVault({ workspaceId, workspaceName, canManage }: {
           <p className="border-b border-[var(--line)] bg-[var(--panel-2)] px-4 py-3 text-xs text-[var(--ink-2)] sm:px-5">
             {workspaceId ? "Copy the login ID, then use Browser in your private Chat and ask Shiba to sign in with it." : "In Chat, turn on Browser and ask Shiba to sign in with the login ID."} Every saved sign-in requires approval.
           </p>
-          {notice ? <p role="status" className="px-4 pt-3 text-xs text-[var(--success)] sm:px-5">{notice}</p> : null}
+          {notice ? <p role="status" className="px-4 pt-3 text-xs text-[var(--success-fg)] sm:px-5">{notice}</p> : null}
           {actionError ? <p role="alert" className="px-4 pt-3 text-xs text-[var(--destructive-fg)] sm:px-5">{actionError}</p> : null}
           {loadError ? <div className="flex flex-wrap items-center gap-3 p-4 sm:px-5">
             <p role="alert" className="text-sm text-[var(--destructive-fg)]">{loadError}</p>
