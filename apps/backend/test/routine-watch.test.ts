@@ -44,7 +44,17 @@ describe("routine watch contract", () => {
     expect(changed.state.outputHash).toBe("a");
     const repeated = applyRoutineWatchProbe(changed.state, await success("different"), 400);
     expect(repeated.action).toBe("changed");
-    const acknowledged = acknowledgeRoutineWatchState(changed.state, "b");
+    // If queueing is blocked and the feed reverts, the retained pending
+    // observation is still the wake evidence rather than being erased as
+    // "unchanged".
+    const revertedProbe = { ok: true as const, output: "same", bytes: 4, attempts: 1, outputHash: "a" };
+    const reverted = applyRoutineWatchProbe(repeated.state, revertedProbe, 450);
+    expect(reverted.action).toBe("changed");
+    if (reverted.action === "changed") {
+      expect(reverted.outputHash).toBe("b");
+      expect(reverted.output).toBe("different");
+    }
+    const acknowledged = acknowledgeRoutineWatchState(reverted.state, "b");
     expect(acknowledged.outputHash).toBe("b");
     expect(applyRoutineWatchProbe(acknowledged, await success("different"), 500).action).toBe("unchanged");
   });

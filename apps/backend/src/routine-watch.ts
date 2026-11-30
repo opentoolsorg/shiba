@@ -11,6 +11,10 @@ export type RoutineWatch = UrlRoutineWatch;
 
 export interface RoutineWatchState {
   outputHash?: string;
+  /** Latest observed change that has not yet reached the durable approval queue. */
+  pendingOutputHash?: string;
+  pendingOutput?: string;
+  pendingBytes?: number;
   lastCheckedAt?: number;
   lastChangedAt?: number;
   lastError?: string;
@@ -156,14 +160,38 @@ export function applyRoutineWatchProbe(
   if (previous?.outputHash === undefined) {
     return { action: "baseline", state: { ...base, outputHash: probe.outputHash, lastChangedAt: nowMs } };
   }
-  if (previous.outputHash === probe.outputHash) return { action: "unchanged", state: base };
-  // outputHash is the last hash whose wake was durably queued, not merely the
-  // latest observation. A changed probe therefore leaves the acknowledged hash
-  // in place; if queueing later fails, the next probe is still a change and
-  // the wake is retried instead of being permanently lost.
+  if (previous.outputHash === probe.outputHash) {
+    if (!previous.pendingOutputHash || previous.pendingOutputHash === probe.outputHash) {
+      const state = { ...base };
+      delete state.pendingOutputHash;
+      delete state.pendingOutput;
+      delete state.pendingBytes;
+      return { action: "unchanged", state };
+    }
+    if (previous.pendingOutput !== undefined) {
+      return {
+        action: "changed",
+        state: base,
+        output: previous.pendingOutput,
+        outputHash: previous.pendingOutputHash,
+        bytes: previous.pendingBytes ?? previous.pendingOutput.length,
+        attempts: probe.attempts,
+      };
+    }
+  }
+  // outputHash is the last hash whose wake was durably queued. The latest
+  // changed observation is retained separately until queueing acknowledges it;
+  // otherwise a transient revert to the acknowledged value could erase the
+  // only evidence that the watch ever changed.
   return {
     action: "changed",
-    state: { ...base, lastChangedAt: nowMs },
+    state: {
+      ...base,
+      lastChangedAt: nowMs,
+      pendingOutputHash: probe.outputHash,
+      pendingOutput: probe.output,
+      pendingBytes: probe.bytes,
+    },
     output: probe.output,
     outputHash: probe.outputHash,
     bytes: probe.bytes,
@@ -173,7 +201,12 @@ export function applyRoutineWatchProbe(
 
 /** Acknowledge that a changed output reached the durable approval queue. */
 export function acknowledgeRoutineWatchState(state: RoutineWatchState | undefined, outputHash: string): RoutineWatchState {
-  return { ...(state ?? {}), outputHash, consecutiveErrors: 0 };
+  if (state?.pendingOutputHash !== outputHash) return { ...(state ?? {}), consecutiveErrors: 0 };
+  const next = { ...state, outputHash, consecutiveErrors: 0 };
+  delete next.pendingOutputHash;
+  delete next.pendingOutput;
+  delete next.pendingBytes;
+  return next;
 }
 
 /** Public, non-secret display form for a configured watch URL. */
