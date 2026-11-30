@@ -51,7 +51,7 @@ export function normalizeBrowserProfileState(origin: string, cookies: CookiePara
 export async function loadBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, origin: string): Promise<BrowserProfileState | null> {
   if (!env.AGENT_AUDIT) return null;
   const row = await env.AGENT_AUDIT.prepare(
-    `SELECT state_ciphertext FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
+    `SELECT state_ciphertext FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ? AND revoked_at IS NULL`,
   ).bind(profile.orgId, profile.employeeId, origin).first<{ state_ciphertext: string }>();
   if (!row) return null;
   try {
@@ -64,14 +64,70 @@ export async function loadBrowserProfileState(env: ProfileEnv, profile: BrowserP
 
 export async function saveBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, state: BrowserProfileState): Promise<boolean> {
   if (!env.AGENT_AUDIT) return false;
+  const existing = await env.AGENT_AUDIT.prepare(
+    `SELECT revoked_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
+  ).bind(profile.orgId, profile.employeeId, state.origin).first<{ revoked_at: number | null }>();
+  if (existing?.revoked_at) return false;
   const ciphertext = await encryptSecret(JSON.stringify(state), env, purpose, aad(profile, state.origin));
-  const result = await env.AGENT_AUDIT.prepare(
-    `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at)
-     VALUES (?, ?, ?, ?, 1, ?)
-     ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
-       state_ciphertext = excluded.state_ciphertext,
-       revision = browser_profile_states.revision + 1,
-       updated_at = excluded.updated_at`,
-  ).bind(profile.orgId, profile.employeeId, state.origin, ciphertext, Date.now()).run();
+  const now = Date.now();
+  const result = existing
+    ? await env.AGENT_AUDIT.prepare(
+      `UPDATE browser_profile_states SET state_ciphertext = ?, revision = revision + 1, updated_at = ?
+       WHERE org_id = ? AND employee_id = ? AND origin = ? AND revoked_at IS NULL`,
+    ).bind(ciphertext, now, profile.orgId, profile.employeeId, state.origin).run()
+    : await env.AGENT_AUDIT.prepare(
+      `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at)
+       VALUES (?, ?, ?, ?, 1, ?)`,
+    ).bind(profile.orgId, profile.employeeId, state.origin, ciphertext, now).run();
   return Boolean(result.meta.changes);
+}
+
+export interface BrowserProfileMetadata {
+  origin: string;
+  revision: number;
+  updatedAt: number;
+}
+
+export async function listBrowserProfileStates(env: Pick<Env, "AGENT_AUDIT">, profile: BrowserProfileRef): Promise<BrowserProfileMetadata[]> {
+  if (!env.AGENT_AUDIT) return [];
+  const { results } = await env.AGENT_AUDIT.prepare(
+    `SELECT origin, revision, updated_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND revoked_at IS NULL ORDER BY updated_at DESC, origin`,
+  ).bind(profile.orgId, profile.employeeId).all<{ origin: string; revision: number; updated_at: number }>();
+  return results.map((row) => ({ origin: row.origin, revision: row.revision, updatedAt: row.updated_at }));
+}
+
+export async function bootstrapBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, origin: string): Promise<BrowserProfileMetadata> {
+  const state = normalizeBrowserProfileState(origin, []);
+  if (!state) throw new Error("Invalid browser profile origin.");
+  await env.AGENT_AUDIT!.prepare(`UPDATE browser_profile_states SET revoked_at = NULL WHERE org_id = ? AND employee_id = ? AND origin = ?`).bind(profile.orgId, profile.employeeId, origin).run();
+  await saveBrowserProfileState(env, profile, state);
+  const row = await env.AGENT_AUDIT!.prepare(
+    `SELECT revision, updated_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
+  ).bind(profile.orgId, profile.employeeId, origin).first<{ revision: number; updated_at: number }>();
+  return { origin, revision: row?.revision ?? 1, updatedAt: row?.updated_at ?? state.capturedAt };
+}
+
+export async function revokeBrowserProfileStates(env: Pick<Env, "AGENT_AUDIT">, profile: BrowserProfileRef, origin?: string): Promise<number> {
+  if (!env.AGENT_AUDIT) return 0;
+  const now = Date.now();
+  if (origin) {
+    const existing = await env.AGENT_AUDIT.prepare(
+      `SELECT 1 AS present FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
+    ).bind(profile.orgId, profile.employeeId, origin).first<{ present: number }>();
+    const result = existing
+      ? await env.AGENT_AUDIT.prepare(
+        `UPDATE browser_profile_states SET state_ciphertext = '', revoked_at = ?, updated_at = ?
+         WHERE org_id = ? AND employee_id = ? AND origin = ? AND revoked_at IS NULL`,
+      ).bind(now, now, profile.orgId, profile.employeeId, origin).run()
+      : await env.AGENT_AUDIT.prepare(
+        `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at, revoked_at)
+         VALUES (?, ?, ?, '', 1, ?, ?)`,
+      ).bind(profile.orgId, profile.employeeId, origin, now, now).run();
+    return Number(result.meta.changes ?? 0);
+  }
+  const result = await env.AGENT_AUDIT.prepare(
+    `UPDATE browser_profile_states SET state_ciphertext = '', revoked_at = ?, updated_at = ?
+     WHERE org_id = ? AND employee_id = ? AND revoked_at IS NULL`,
+  ).bind(now, now, profile.orgId, profile.employeeId).run();
+  return Number(result.meta.changes ?? 0);
 }

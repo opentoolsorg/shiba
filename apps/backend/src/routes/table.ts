@@ -50,7 +50,7 @@ export const ROUTES: readonly RouteEntry[] = [
   route("slackCoworkerResponse", "authenticated", "*", "^/api/slack/coworker(?:/|$)", "session", handlers.slackCoworkerResponse),
   route("sharedComputerResponse", "authenticated", "*", "^/api/shared-computers(?:/|$)", "session", handlers.sharedComputerResponse),
   route("workspaceIntegrationResponse", "authenticated", "*", "^/api/workspace-integrations(?:/|$)", "session", handlers.workspaceIntegrationResponse),
-  route("browserResponse", "authenticated", "*", "^/api/(?:sessions/browser|browser-logins(?:/[^/]+)?)$", "session", handlers.browserResponse),
+  route("browserResponse", "authenticated", "*", "^/api/(?:sessions/browser|browser-logins(?:/[^/]+)?|browser-secret-requests)$", "session", handlers.browserResponse),
   route("chromeBrowserResponse", "authenticated", "*", "^/api/chrome-browser/(?:pending|result|stop|start)$", "session", handlers.chromeBrowserResponse, "Dashboard-mediated Chrome extension bridge; the extension receives no backend credential."),
   route("personalExecutionResponse", "authenticated", "*", "^/api/personal-execution(?:/|$)", "session", handlers.personalExecutionResponse),
   route("teamModelResponse", "authenticated", "*", "^/api/team-model-sessions(?:/|$)", "session", handlers.teamModelResponse),

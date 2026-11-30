@@ -19,7 +19,11 @@ it sends named commands; the DO is the only owner of the `Page`.
 - `src/tools/browser-profiles.ts` — encrypted per-employee cookie profiles.
   Profile ciphertext is vault-bound by purpose, organization, employee, and
   exact origin; plaintext cookies never appear in tool output or audit args.
-- `src/tools/browser-routes.ts` — HTTP routes for dashboard panel operations.
+  Operators can bootstrap an exact-origin profile, list metadata, and revoke
+  one origin or all origins from Employee tool policy; employee deletion also
+  removes profile state.
+- `src/tools/browser-routes.ts` — HTTP routes for dashboard panel operations,
+  saved-login management, and sealed masked-secret submission/cancellation.
 - `src/tools/browser-url.ts` — `assertPublicBrowserUrl`, the SSRF guard: only
   public http(s) origins; private/link-local IPs are refused before any
   navigation *and* re-checked on every read of `page.url()` (`pageUrl`), so a
@@ -52,7 +56,10 @@ ephemeral refs (`r<revision>.e<n>`). `browser_snapshot` refreshes those refs;
 approval gate) or one fresh ref. Ref use is approval-gated in chat; the DO also
 rejects sensitive credential fields and unapproved submit-like targets using
 server-owned snapshot metadata. Refs are generation-scoped: after an action
-returns a new snapshot, old refs fail closed. Cookie-consent rejection is a
+returns a new snapshot, old refs fail closed. Before using a ref the DO
+re-inspects the structural selector in the page and requires the visible role,
+tag, label, sensitivity, and submit-like classification to match the captured
+snapshot metadata; changed or ambiguous elements fail closed. Cookie-consent rejection is a
 fixed server-owned helper that only clicks explicit reject/decline/necessary
 labels; ambiguous or accept-only banners are left alone. Bot-check markers are
 reported as takeover guidance and are never bypassed.
@@ -65,7 +72,37 @@ employee action dispatcher carry server-vouched employee identity outside tool
 arguments. Those sessions use the `browser_profile_states` table: same-origin
 cookies are captured after state-changing actions, encrypted at rest, restored
 before navigation for exactly the same organization/employee/origin, and are
-not shared with other employees or unprofiled browser sessions.
+not shared with other employees or unprofiled browser sessions. Operator
+bootstrap creates only the exact-origin binding and empty encrypted state;
+revocation replaces state with a tombstone for one origin or every stored
+origin, preventing a still-open session from writing the revoked profile back.
+It does not expose cookies. Active browser sessions are short-lived and may already hold cookies
+in memory, so revocation is a stored-profile cleanup boundary rather than
+remote logout; operators should use site sign-out or session close when a
+live session exists.
+
+## Masked secret fill
+
+`browser_request_secret` is the generalized secret path beyond saved-login
+sign-in. It is available only in signed-in private dashboard Chat. Before an
+approval is minted the backend verifies that the current page is on the exact
+HTTPS origin and that the requested fresh snapshot ref is still a sensitive
+password, code, card, or secret field. It also stages a separate short-lived
+secret-request Durable Object keyed by the tool call.
+
+The approval card is the only collection surface. A person types into its
+password input; chat text, model context, approvals, telemetry, and tool
+arguments never receive the value. The card posts it once to
+`/api/browser-secret-requests`, where it is encrypted with vault purpose
+`browser-secret` and additional authenticated data containing the actor, tool
+call, and exact origin. Rejecting cancels and deletes the request. After human
+approval the browser session takes the ciphertext exactly once, fills the
+staged sensitive ref only while the page remains on the same exact origin,
+deletes the request, and reports only metadata plus a redacted snapshot.
+Subsequent snapshots and reads decrypt only server-owned ciphertext for
+redaction matching; raw, URL-encoded, and base64/base64url forms are stripped.
+Batch browser steps and agent screenshots are disabled after credential use,
+and the one-shot request cannot be replayed.
 
 ## Teach by demonstration
 
@@ -135,7 +172,10 @@ credential or automation authority source for agents.
 ## Frontend
 
 `apps/frontend/src/components/BrowserPanel.tsx` renders the live frame and
-the take-over / release controls. It talks to `browser-routes.ts`, never to
+the take-over / release controls. `ApprovalCard.tsx` renders the masked secret
+card, and `EmployeeBrowserProfiles.tsx` renders exact-origin bootstrap and
+revocation metadata inside Employee tool policy using the shared dashboard
+tokens. It talks to `browser-routes.ts`, never to
 the agent's tool path — the human channel and the agent channel are separate.
 
 ## Rules for changes

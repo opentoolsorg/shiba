@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ApprovalCard } from "./ApprovalCard";
 
 afterEach(cleanup);
@@ -8,6 +8,27 @@ const approval = {
   approvalId: "approval-1", messageId: "message-1", toolCallId: "tool-1", tool: "runTask",
   input: { repoUrl: "https://github.com/acme/shop", baseBranch: "fix/receipt", task: "Fix receipts", route: "coding-model" },
 };
+
+describe("ApprovalCard masked browser secrets", () => {
+  it("seals the masked value through the secret endpoint before approving and never renders it", async () => {
+    const decide = vi.fn();
+    const secret = "approval-test-secret";
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const secretApproval = { ...approval, tool: "browser_request_secret", toolCallId: "tool-secret-1", input: { label: "Vendor password", origin: "https://vendor.example", kind: "password" } };
+    render(<ApprovalCard approval={secretApproval} decided={false} onDecideApproval={decide} />);
+    expect(screen.getByText("Enter masked secret")).toBeTruthy();
+    expect(screen.getByText(/not in Chat/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Masked secret/), { target: { value: secret } });
+    fireEvent.click(screen.getByRole("button", { name: "Seal and approve" }));
+    await waitFor(() => expect(decide).toHaveBeenCalledWith("approval-1", true));
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(String(url)).toBe("/api/browser-secret-requests");
+    expect(String(init.body)).toContain(secret);
+    expect(document.body.textContent).not.toContain(secret);
+    vi.unstubAllGlobals();
+  });
+});
 
 describe("ApprovalCard", () => {
   it("shows saved login metadata only and never describes sign-in as a sandbox action", () => {

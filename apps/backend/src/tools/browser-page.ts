@@ -28,6 +28,7 @@ export interface BrowserSnapshot {
 
 export interface BrowserRefTarget {
   selector: string;
+  tag: string;
   role: string;
   label: string;
   sensitive: boolean;
@@ -200,12 +201,42 @@ export async function rejectCookieBanner(page: Pick<Page, "evaluate">): Promise<
   }
 }
 
+function inspectRefTargetInPage(selector: string) {
+  const element = document.querySelector(selector);
+  if (!element) return null;
+  const html = element as HTMLElement;
+  const input = element as HTMLInputElement;
+  const style = getComputedStyle(element);
+  const rect = element.getBoundingClientRect();
+  const clean = (value: string) => value.replace(/\s+/g, " ").trim();
+  const label = clean(html.getAttribute("aria-label") ?? "") || clean(html.getAttribute("title") ?? "") || clean(input.placeholder ?? "") || clean(html.innerText ?? "") || clean(html.getAttribute("name") ?? "") || clean(html.getAttribute("type") ?? element.tagName.toLowerCase());
+  const tag = element.tagName.toLowerCase();
+  const inputType = (input.type ?? "").toLowerCase();
+  return {
+    visible: style.visibility !== "hidden" && style.display !== "none" && rect.width > 0 && rect.height > 0,
+    label: label.slice(0, 160), tag,
+    role: clean(html.getAttribute("role") ?? "") || (tag === "a" ? "link" : tag === "button" ? "button" : tag === "select" ? "combobox" : tag === "textarea" || inputType === "text" || inputType === "email" || inputType === "password" || inputType === "search" ? "textbox" : tag),
+    sensitive: inputType === "password" || /password|passcode|otp|one-time|secret|token|card|cvc|cvv/i.test(`${inputType} ${input.name ?? ""} ${input.autocomplete ?? ""} ${label}`),
+    submitLike: inputType === "submit" || inputType === "image" || (tag === "button" && (!(element as HTMLButtonElement).type || (element as HTMLButtonElement).type === "submit") && Boolean((element as HTMLButtonElement).form)),
+  };
+}
+
+export async function verifyBrowserRefTarget(page: Pick<Page, "evaluate">, target: BrowserRefTarget): Promise<boolean> {
+  try {
+    const actual = await page.evaluate(inspectRefTargetInPage, target.selector) as { visible: boolean; label: string; tag: string; role: string; sensitive: boolean; submitLike: boolean } | null;
+    return Boolean(actual?.visible && actual.label === target.label && actual.tag === target.tag && actual.role === target.role &&
+      actual.sensitive === target.sensitive && actual.submitLike === target.submitLike);
+  } catch {
+    return false;
+  }
+}
+
 export async function captureBrowserRefs(page: Pick<Page, "evaluate" | "title">, revision: number, redact: (text: string) => string = (text) => text): Promise<{ refs: BrowserRefMap; snapshot: Omit<BrowserSnapshot, "url" | "revision" | "settled" | "cookieBannerRejected" | "botCheck"> & { text: string; title: string } }> {
   const raw = await page.evaluate(snapshotInPage) as { title: string; text: string; elements: RawSnapshotElement[] };
   const targets: Record<string, BrowserRefTarget> = {};
   const elements = raw.elements.slice(0, 60).map((element) => {
     const ref = `r${revision}.${element.ref}`;
-    targets[ref] = { selector: element.selector, role: element.role, label: element.label, sensitive: Boolean((element as { sensitive?: boolean }).sensitive), submitLike: Boolean((element as { submitLike?: boolean }).submitLike) };
+    targets[ref] = { selector: element.selector, tag: element.tag, role: element.role, label: element.label, sensitive: Boolean((element as { sensitive?: boolean }).sensitive), submitLike: Boolean((element as { submitLike?: boolean }).submitLike) };
     return { ref, role: element.role, label: redact(element.label), tag: element.tag, disabled: element.disabled };
   });
   return {

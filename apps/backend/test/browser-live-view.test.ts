@@ -6,9 +6,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import { BrowserSession } from "../src/tools/browser-session-do.js";
-import { handleBrowserLogins, handleBrowserSession } from "../src/tools/browser-routes.js";
+import { handleBrowserLogins, handleBrowserSecretRequests, handleBrowserSession } from "../src/tools/browser-routes.js";
 import { browserLoginCode } from "../src/tools/browser-sign-in.js";
 import { browserStepsSchema, classifyBotCheck } from "../src/tools/browser-page.js";
+import { bootstrapBrowserProfileState, listBrowserProfileStates, loadBrowserProfileState, revokeBrowserProfileStates, saveBrowserProfileState } from "../src/tools/browser-profiles.js";
 import { browserCommand, chatBrowserKey, type BrowserCommand } from "../src/tools/browser-sessions.js";
 import { createChatAgentMediaTools } from "../src/tools/chat-agent-tools.js";
 import { registerAgentMediaMcpTools } from "../src/tools/register-mcp.js";
@@ -56,9 +57,19 @@ function fixture() {
     BROWSER: {}, BrowserSession: {
       idFromName: (id: string) => id,
       get: vi.fn((id: string) => ({
-        fetch: async (url: string, init: RequestInit) => id === browserKey
-          ? new BrowserSession({ storage } as never, env).fetch(new Request(url, init))
-          : Response.json({ state: "none" }),
+        fetch: async (url: string, init: RequestInit) => {
+          if (id === browserKey) return new BrowserSession({ storage } as never, env).fetch(new Request(url, init));
+          if (typeof id === "string" && id.includes("secret-request")) {
+            const secretStorage = (env as unknown as { __secretStorage?: unknown }).__secretStorage ??= {
+              get: async (key: string) => structuredClone((env as unknown as { __secretTable?: Map<string, unknown> }).__secretTable?.get(key)),
+              put: async (key: string, value: unknown) => { ((env as unknown as { __secretTable?: Map<string, unknown> }).__secretTable ??= new Map()).set(key, structuredClone(value)); },
+              delete: async (key: string) => ((env as unknown as { __secretTable?: Map<string, unknown> }).__secretTable ??= new Map()).delete(key),
+              setAlarm: vi.fn(),
+            };
+            return new BrowserSession({ storage: secretStorage } as never, env).fetch(new Request(url, init));
+          }
+          return Response.json({ state: "none" });
+        },
       })),
     },
   } as unknown as Env;
@@ -137,8 +148,14 @@ function rendering(initialUrl = site) {
     url: () => address, setUrl: (next: string) => { address = next; },
     goto: vi.fn(async () => {}), setViewport: vi.fn(async () => {}),
     title: () => echoed || "Vendor login",
-    evaluate: vi.fn(async (fn: (...args: unknown[]) => unknown) => {
+    evaluate: vi.fn(async (fn: (...args: unknown[]) => unknown, ...args: unknown[]) => {
       const source = fn.toString();
+      if (source.includes("inspectRefTargetInPage")) {
+        const passwordField = args[0] === "main>input:nth-of-type(1)";
+        return passwordField
+          ? { visible: true, label: "Password", tag: "input", role: "textbox", sensitive: true, submitLike: false }
+          : { visible: true, label: "Continue", tag: "button", role: "button", sensitive: false, submitLike: false };
+      }
       if (source.includes("interactive") && source.includes("elementPath")) {
         return { title: echoed || "Vendor login", text: echoed || "Vendor sign in", elements: [{ ref: "e1", role: "button", label: "Continue", tag: "button", disabled: false, sensitive: false, submitLike: false, selector: "main>button:nth-of-type(1)" }, { ref: "e2", role: "textbox", label: "Password", tag: "input", disabled: false, sensitive: true, submitLike: false, selector: "main>input:nth-of-type(1)" }] };
       }
@@ -524,6 +541,54 @@ describe("browser profiles, snapshots, steps, and teach recording", () => {
     expect(skill.enabled).toBe(0);
     expect(skill.instructions).not.toContain(password);
     expect(JSON.stringify([...f.table.values()])).not.toContain(password);
+  });
+});
+
+describe("masked browser secret requests", () => {
+  it("seals a masked secret in the DO, fills one sensitive ref once, redacts it, and blocks automation afterwards", async () => {
+    const f = fixture();
+    const { page } = rendering();
+    const toolCallId = "secret_tool_call_1";
+    const secret = `mask-${crypto.randomUUID()}`;
+    await f.command({ kind: "open", runId: owner, url: site });
+    await f.command({ kind: "validate-secret-target", origin: site, ref: "r1.e2" });
+    await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+      kind: "secret-prepare", actor: owner, browserKey: browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+    });
+    const bad = await handleBrowserSecretRequests(request("/api/browser-secret-requests", { actor: outsider, method: "POST", body: { toolCallId, secret } }), f.env);
+    expect(bad.status).toBe(409);
+    const submitted = await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    expect(submitted.status).toBe(200);
+    expect(await submitted.text()).not.toContain(secret);
+    const result = await f.command<{ filled: boolean; snapshot: { elements: unknown[] } }>({ kind: "fill-secret", actor: owner, browserKey, toolCallId });
+    expect(result.filled).toBe(true);
+    expect(page.type).toHaveBeenCalledWith("main>input:nth-of-type(1)", secret);
+    const retained = JSON.stringify([result, [...f.table.values()], f.db.prepare("SELECT * FROM audit_log").all()]);
+    expect(retained.includes(secret) || retained.includes(encodeURIComponent(secret)) || retained.includes(btoa(secret))).toBe(false);
+    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toThrow(/Browser action failed|not supplied|expired/);
+    await expect(f.command({ kind: "steps", steps: [{ kind: "click", ref: "r2.e1" }] })).rejects.toThrow(/disabled after credential use|stale/);
+    await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(/disabled after credential use/);
+  });
+});
+
+describe("employee browser profile lifecycle", () => {
+  it("bootstraps exact HTTPS origins, lists metadata only, and revokes one or all origins", async () => {
+    const f = fixture();
+    const profile = { orgId: "org-1", employeeId: "employee-lifecycle" };
+    const first = await bootstrapBrowserProfileState(f.env, profile, "https://one.example");
+    const second = await bootstrapBrowserProfileState(f.env, profile, "https://two.example");
+    expect([first.revision, second.revision]).toEqual([1, 1]);
+    const listed = await listBrowserProfileStates(f.env, profile);
+    expect(listed.map((item) => item.origin).sort()).toEqual(["https://one.example", "https://two.example"]);
+    expect(JSON.stringify(listed)).not.toMatch(/cookie|secret|ciphertext/i);
+    expect(await revokeBrowserProfileStates(f.env, profile, "https://one.example")).toBe(1);
+    expect((await listBrowserProfileStates(f.env, profile)).map((item) => item.origin)).toEqual(["https://two.example"]);
+    expect(await loadBrowserProfileState(f.env, profile, "https://one.example")).toBeFalsy();
+    expect(await saveBrowserProfileState(f.env, profile, { version: 1, origin: "https://one.example", cookies: [], capturedAt: Date.now() })).toBe(false);
+    expect(await revokeBrowserProfileStates(f.env, profile)).toBe(1);
+    expect(await listBrowserProfileStates(f.env, profile)).toEqual([]);
+    const rebooted = await bootstrapBrowserProfileState(f.env, profile, "https://one.example");
+    expect(rebooted.origin).toBe("https://one.example");
   });
 });
 

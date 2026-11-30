@@ -3,6 +3,7 @@ import { useSetupStatus } from "../live-status";
 import { ToolSetupList } from "./SetupCards";
 import { PageHeader, SkeletonLines, StatusNotice } from "./surface";
 import type { AgentPrincipal } from "../types";
+import { EmployeeBrowserProfiles } from "./EmployeeBrowserProfiles";
 import { integrationProviderConnectionsResponseSchema, type IntegrationProviderConnection } from "@shiba/shared";
 
 type Capability = "browser_open" | "browser_read" | "browser_snapshot" | "browser_click" | "browser_type" | "browser_run_steps" | "browser_close" | "gmail_read" | "run_status" | "queue_run" | "send_email" | "knowledge_search" | "knowledge_read" | "integrations.search_actions" | "integrations.execute";
@@ -293,6 +294,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
             <select className={FIELD} value={role} onChange={(event) => setRole(event.target.value as Role)}>{ROLES.map((value) => <option key={value}>{value}</option>)}</select>
           </label>
         </div>
+        {employeeId ? <EmployeeBrowserProfiles employeeId={employeeId} /> : null}
         <div className="space-y-5">{(["Discover", "Execute"] as const).map((group) => <section key={group} aria-label={group} className="space-y-3">
           <h4 className="border-b border-[var(--border-1)] pb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground-2)]">{group}</h4>
           {CAPABILITIES.filter((capability) => group === "Discover" ? capability.id === "integrations.search_actions" || capability.id === "gmail_read" || capability.id === "run_status" || capability.id === "knowledge_search" || capability.id === "knowledge_read" : capability.id !== "integrations.search_actions" && capability.id !== "gmail_read" && capability.id !== "run_status" && capability.id !== "knowledge_search" && capability.id !== "knowledge_read").map((capability) => <div key={capability.id} className="border border-[var(--border-1)] p-3">

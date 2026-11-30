@@ -17,6 +17,9 @@ import { recordEmployeeBundleProfileOwner } from "./employee-bundles-store.js";
 import { visibleEmployees } from "./governance/employee-access.js";
 import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
+import { bootstrapBrowserProfileState, listBrowserProfileStates, revokeBrowserProfileStates } from "./tools/browser-profiles.js";
+import { assertPublicBrowserUrl } from "./tools/browser-url.js";
+import { resolveEmployeeAccess } from "./governance/employee-access.js";
 
 function publicAgent(record: Awaited<ReturnType<typeof listCustomAgents>>[number]) {
   return {
@@ -54,6 +57,42 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
     if (request.method !== "DELETE") {
       const jsonBlock = rejectNonJsonMutation(request);
       if (jsonBlock) return jsonBlock;
+    }
+  }
+
+  const browserProfilesRoute = url.pathname.match(/^\/api\/custom-agents\/([^/]+)\/browser-profiles\/?$/);
+  if (browserProfilesRoute) {
+    let profileAgentId: string;
+    try { profileAgentId = decodeURIComponent(browserProfilesRoute[1]!); } catch { return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 }); }
+    if (/[/\\]/.test(profileAgentId)) return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
+    const agent = await getCustomAgentById(env, auth.orgId, profileAgentId, { includeArchived: true });
+    if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+    if (auth.workspace) {
+      const userId = auth.principal?.principal ?? auth.workspace.userId;
+      if (await resolveEmployeeAccess(env, auth.workspace.workspaceId, agent.id, userId) !== "manage") {
+        return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
+      }
+    }
+    const profile = { orgId: auth.orgId, employeeId: agent.id };
+    if (request.method === "GET") {
+      return Response.json({ ok: true, profiles: await listBrowserProfileStates(env, profile) }, { headers: { "cache-control": "no-store" } });
+    }
+    if (request.method === "DELETE") {
+      const origin = url.searchParams.get("origin") ?? undefined;
+      if (origin) {
+        try { assertPublicBrowserUrl(origin); } catch { return Response.json({ ok: false, error: "invalid_origin" }, { status: 400 }); }
+      }
+      return Response.json({ ok: true, revoked: await revokeBrowserProfileStates(env, profile, origin) }, { headers: { "cache-control": "no-store" } });
+    }
+    if (request.method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+    const body = await request.json().catch(() => null) as { origin?: unknown } | null;
+    try {
+      if (typeof body?.origin !== "string") throw new Error();
+      const origin = assertPublicBrowserUrl(body.origin);
+      if (origin.protocol !== "https:" || origin.pathname !== "/" || origin.search || origin.hash) throw new Error();
+      return Response.json({ ok: true, profile: await bootstrapBrowserProfileState(env, profile, origin.origin) }, { status: 201, headers: { "cache-control": "no-store" } });
+    } catch {
+      return Response.json({ ok: false, error: "Provide an exact public HTTPS origin without a path, query, or fragment." }, { status: 400 });
     }
   }
 
@@ -214,6 +253,7 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
   if (agentId && request.method === "DELETE") {
     try {
       await deleteCustomAgent(env, auth.orgId, agentId);
+      await revokeBrowserProfileStates(env, { orgId: auth.orgId, employeeId: agentId }).catch(() => 0);
       return Response.json({ ok: true });
     } catch {
       return Response.json({ ok: false, error: "not_found" }, { status: 404 });

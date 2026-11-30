@@ -6,13 +6,17 @@ import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
 import { browserLoginIntent, browserLoginWorkspace, decryptBrowserLogin, type BrowserLoginScope } from "./browser-logins.js";
 import { browserLoginCode, redactBrowserLoginOutput, submitBrowserLogin } from "./browser-sign-in.js";
 import { assertPublicBrowserUrl } from "./browser-url.js";
-import type { BrowserCommand, BrowserControlInput } from "./browser-sessions.js";
-import { activeFieldSensitivity, captureBrowserRefs, captureTeachTarget, classifyBotCheck, rejectCookieBanner, settleBrowserPage, teachSkillMarkdown, type BrowserRefMap, type BrowserSnapshot, type BrowserStep } from "./browser-page.js";
+import type { BrowserCommand, BrowserControlInput, BrowserSecretKind } from "./browser-sessions.js";
+import { browserCommand, secretRequestKey } from "./browser-sessions.js";
+import { activeFieldSensitivity, captureBrowserRefs, captureTeachTarget, classifyBotCheck, rejectCookieBanner, settleBrowserPage, teachSkillMarkdown, verifyBrowserRefTarget, type BrowserRefMap, type BrowserRefTarget, type BrowserSnapshot, type BrowserStep } from "./browser-page.js";
 import { loadBrowserProfileState, normalizeBrowserProfileState, saveBrowserProfileState, type BrowserProfileRef } from "./browser-profiles.js";
 import { createExtensionSkill } from "../extension-skills-store.js";
+import { decryptSecret as decryptVaultSecret, encryptSecret as encryptVaultSecret } from "../vault.js";
 
 const IDLE_MS = 3 * 60_000;
 const APPROVAL_MS = 2 * 60_000;
+const SECRET_REQUEST_MS = 2 * 60_000;
+const SECRET_PURPOSE = "browser-secret";
 const PAUSED = "Browser paused: a person is controlling the browser.";
 
 type SignInApproval = {
@@ -32,6 +36,7 @@ type Session = {
   controller?: string;
   approval?: SignInApproval;
   signedIn?: SignInApproval & { usedAt: number };
+  secretFills?: SecretFillRef[];
   profile?: BrowserProfileRef;
   profileStateDigest?: string;
   refs?: BrowserRefMap;
@@ -57,6 +62,26 @@ type ChromeRelayState = {
   stoppedAt?: number;
   usedReconnectNonces?: string[];
   commands: ChromeCommandState[];
+};
+
+type SecretRequest = {
+  actor: string;
+  browserKey: string;
+  toolCallId: string;
+  origin: string;
+  label: string;
+  ref: string;
+  secretKind: BrowserSecretKind;
+  status: "pending" | "supplied";
+  ciphertext?: string;
+  expiresAt: number;
+};
+
+type SecretFillRef = {
+  actor: string;
+  toolCallId: string;
+  origin: string;
+  ciphertext: string;
 };
 
 const CHROME_COMMAND_TTL_MS = 45_000;
@@ -91,6 +116,14 @@ async function cookieStateDigest(cookies: unknown): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function secretAad(actor: string, toolCallId: string, origin: string) {
+  return { aad: new TextEncoder().encode(JSON.stringify([SECRET_PURPOSE, actor, toolCallId, origin])) };
+}
+
+function validSecretRequestId(value: string): boolean {
+  return /^[A-Za-z0-9_-]{6,128}$/.test(value);
+}
+
 export class BrowserSession extends DurableObject<Env> {
   private pending: Promise<unknown> = Promise.resolve();
 
@@ -115,6 +148,8 @@ export class BrowserSession extends DurableObject<Env> {
 
   alarm(): Promise<void> {
     return this.serial(async () => {
+      const secret = await this.ctx.storage.get<SecretRequest>("secret-request");
+      if (secret && secret.expiresAt <= Date.now()) await this.ctx.storage.delete("secret-request");
       const session = await this.ctx.storage.get<Session>("session");
       if (!session) return;
       if (session.expiresAt > Date.now()) await this.ctx.storage.setAlarm(session.expiresAt);
@@ -159,8 +194,17 @@ export class BrowserSession extends DurableObject<Env> {
       : { state: "live", ...(session.recording ? { recording: true } : {}) };
   }
 
+  private async ephemeralSecrets(session: Session): Promise<string[]> {
+    const fills = session.secretFills ?? [];
+    const values: string[] = [];
+    for (const fill of fills.slice(-4)) {
+      values.push(await decryptVaultSecret(fill.ciphertext, this.env, SECRET_PURPOSE, secretAad(fill.actor, fill.toolCallId, fill.origin)));
+    }
+    return values;
+  }
+
   private async snapshot(session: Session, page: Page, settled: boolean): Promise<BrowserSnapshot> {
-    const secrets = session.signedIn ? await this.activeSecrets(session.signedIn) : [];
+    const secrets = [...(session.signedIn ? await this.activeSecrets(session.signedIn) : []), ...await this.ephemeralSecrets(session)];
     const redact = (text: string) => redactBrowserLoginOutput(text, secrets);
     const revision = (session.snapshotRevision ?? 0) + 1;
     const captured = await captureBrowserRefs(page, revision, redact);
@@ -203,7 +247,7 @@ export class BrowserSession extends DurableObject<Env> {
     session.profileStateDigest = await cookieStateDigest(state.cookies);
   }
 
-  private resolveRef(session: Session, ref: string | undefined, selector: string | undefined): { selector: string; sensitive: boolean; submitLike: boolean } {
+  private resolveRef(session: Session, ref: string | undefined, selector: string | undefined): BrowserRefTarget {
     if (ref) {
       const target = session.refs?.targets[ref];
       if (!target || session.refs?.revision !== session.snapshotRevision) {
@@ -212,7 +256,7 @@ export class BrowserSession extends DurableObject<Env> {
       return target;
     }
     if (!selector) throw new BrowserCommandError("Choose a CSS selector or a fresh browser snapshot element reference.");
-    return { selector, sensitive: false, submitLike: false };
+    return { selector, tag: "", role: "", label: "", sensitive: false, submitLike: false };
   }
 
   private assertRefAction(target: { sensitive: boolean; submitLike: boolean }, approved: boolean | undefined) {
@@ -220,8 +264,15 @@ export class BrowserSession extends DurableObject<Env> {
     if (target.submitLike && !approved) throw new BrowserCommandError("Submit-like browser actions require human approval.");
   }
 
+  private async assertFreshRef(page: Page, target: BrowserRefTarget) {
+    if (!await verifyBrowserRefTarget(page, target)) {
+      throw new BrowserCommandError("That browser element changed after the snapshot. Capture a fresh browser_snapshot.");
+    }
+  }
+
   private async actOnSteps(session: Session, page: Page, steps: BrowserStep[], approved?: boolean) {
     if (session.signedIn) throw new BrowserCommandError("Batch browser actions are disabled after saved sign-in.");
+        if (session.secretFills?.length) throw new BrowserCommandError("Batch browser actions are disabled after credential use.");
     const results: Array<Record<string, unknown>> = [];
     for (const step of steps) {
       if (step.kind === "wait") {
@@ -236,6 +287,7 @@ export class BrowserSession extends DurableObject<Env> {
       }
       const target = this.resolveRef(session, step.ref, undefined);
       this.assertRefAction(target, approved);
+      await this.assertFreshRef(page, target);
       if (step.kind === "click") await page.click(target.selector);
       else await page.type(target.selector, step.text);
       results.push({ kind: step.kind, ref: step.ref, ok: true });
@@ -368,7 +420,7 @@ export class BrowserSession extends DurableObject<Env> {
           return json({ ...this.state(session, command.actor), url: displayUrl(page, session), image, width: viewport.width, height: viewport.height });
         }
         case "read": {
-          const secrets = session.signedIn ? await this.activeSecrets(session.signedIn) : [];
+          const secrets = [...(session.signedIn ? await this.activeSecrets(session.signedIn) : []), ...await this.ephemeralSecrets(session)];
           const text = await page.evaluate(() =>
             ((document.querySelector("article") ?? document.querySelector("main") ?? document.body)?.textContent ?? "").slice(0, 24_000));
           const title = await page.title();
@@ -383,6 +435,34 @@ export class BrowserSession extends DurableObject<Env> {
           await this.save(session);
           return json({ snapshot });
         }
+        case "validate-secret-target": {
+          if (pageUrl(page).origin !== command.origin) throw new BrowserCommandError("The current page does not match the secret's exact HTTPS origin.");
+          const target = this.resolveRef(session, command.ref, undefined);
+          if (!target.sensitive) throw new BrowserCommandError("Choose a sensitive password, code, card, or secret field for a masked secret fill.");
+          return json({ ok: true });
+        }
+        case "fill-secret": {
+          const taken = await browserCommand<{ secret: string; fill: SecretFillRef & { ref: string; label: string } }>(this.env, secretRequestKey(command.toolCallId), {
+            kind: "secret-take", browserKey: command.browserKey, toolCallId: command.toolCallId,
+          });
+          if (taken.fill.actor !== command.actor) throw new BrowserCommandError("Secret request not found.");
+          if (pageUrl(page).origin !== taken.fill.origin) throw new BrowserCommandError("The current page does not match the secret's exact HTTPS origin.");
+          const target = this.resolveRef(session, taken.fill.ref, undefined);
+          if (!target.sensitive) throw new BrowserCommandError("The requested target is not a sensitive field.");
+          await this.assertFreshRef(page, target);
+          await page.type(target.selector, taken.secret);
+          if (pageUrl(page).origin !== taken.fill.origin) {
+            throw new BrowserCommandError("The browser left the approved origin during secret fill.");
+          }
+          session.secretFills = [...(session.secretFills ?? []), taken.fill].slice(-4);
+          session.snapshotRevision = 0;
+          session.refs = undefined;
+          const settled = await settleBrowserPage(page, 1000);
+          const snapshot = await this.snapshot(session, page, settled);
+          await this.persistProfileState(session, page);
+          await this.save(session);
+          return json({ filled: true, origin: taken.fill.origin, label: redactBrowserLoginOutput(taken.fill.label, [taken.secret]), snapshot });
+        }
         case "steps": {
           const results = await this.actOnSteps(session, page, command.steps, command.approved);
           const settled = await settleBrowserPage(page, 1500);
@@ -394,6 +474,7 @@ export class BrowserSession extends DurableObject<Env> {
         case "click": {
           const target = this.resolveRef(session, command.ref, command.selector);
           this.assertRefAction(target, command.approved);
+          if (command.ref) await this.assertFreshRef(page, target);
           const selector = target.selector;
           await page.click(selector);
           const settled = await settleBrowserPage(page, 1500);
@@ -405,6 +486,7 @@ export class BrowserSession extends DurableObject<Env> {
         case "type": {
           const target = this.resolveRef(session, command.ref, command.selector);
           this.assertRefAction(target, command.approved);
+          if (command.ref) await this.assertFreshRef(page, target);
           const selector = target.selector;
           await page.type(selector, command.text);
           const settled = await settleBrowserPage(page, 1000);
@@ -415,6 +497,7 @@ export class BrowserSession extends DurableObject<Env> {
         }
         case "screenshot": {
           if (session.signedIn) throw new BrowserCommandError("Agent screenshots are disabled after saved sign-in. Use the private Browser panel.");
+          if (session.secretFills?.length) throw new BrowserCommandError("Agent screenshots are disabled after credential use. Use the private Browser panel.");
           const bucket = this.env.FILES ?? this.env.ARTIFACTS;
           if (!bucket) throw new BrowserCommandError("Output storage is not configured.");
           const png = await page.screenshot({ type: "png" });
@@ -502,6 +585,46 @@ export class BrowserSession extends DurableObject<Env> {
     } finally {
       await browser.disconnect().catch(() => undefined);
     }
+  }
+
+  private async executeSecret(command: Extract<BrowserCommand, { kind: `secret-${string}` }>): Promise<Response> {
+    if (!validSecretRequestId(command.toolCallId)) throw new BrowserCommandError("Secret request not found.");
+    const now = Date.now();
+    let request = await this.ctx.storage.get<SecretRequest>("secret-request");
+    if (request && request.expiresAt <= now) {
+      await this.ctx.storage.delete("secret-request");
+      request = undefined;
+    }
+    if (command.kind === "secret-prepare") {
+      if (request) throw new BrowserCommandError("Secret request not found.");
+      const origin = assertPublicBrowserUrl(command.origin).origin;
+      if (new URL(origin).protocol !== "https:" || !command.label.trim() || command.label.length > 120) throw new BrowserCommandError("Invalid secret request.");
+      request = { actor: command.actor, browserKey: command.browserKey, toolCallId: command.toolCallId, origin,
+        label: command.label.trim(), ref: command.ref, secretKind: command.secretKind, status: "pending", expiresAt: now + SECRET_REQUEST_MS };
+      await this.ctx.storage.put("secret-request", request);
+      await this.ctx.storage.setAlarm(request.expiresAt);
+      return json({ ok: true });
+    }
+    if (!request || request.toolCallId !== command.toolCallId) throw new BrowserCommandError("Secret request not found or expired.");
+    if (command.kind === "secret-submit") {
+      if (request.actor !== command.actor) throw new BrowserCommandError("Secret request not found.");
+      if (!command.secret || command.secret.length > 4096) throw new BrowserCommandError("Enter the requested secret.");
+      const ciphertext = await encryptVaultSecret(command.secret, this.env, SECRET_PURPOSE, secretAad(request.actor, request.toolCallId, request.origin));
+      await this.ctx.storage.put("secret-request", { ...request, status: "supplied", ciphertext });
+      return json({ ok: true });
+    }
+    if (command.kind === "secret-cancel") {
+      if (request.actor !== command.actor) throw new BrowserCommandError("Secret request not found.");
+      await this.ctx.storage.delete("secret-request");
+      return json({ ok: true });
+    }
+    if (request.browserKey !== command.browserKey || request.status !== "supplied" || !request.ciphertext) {
+      throw new BrowserCommandError("The requested secret was not supplied or expired.");
+    }
+    const ciphertext = request.ciphertext;
+    const secret = await decryptVaultSecret(ciphertext, this.env, SECRET_PURPOSE, secretAad(request.actor, request.toolCallId, request.origin));
+    await this.ctx.storage.delete("secret-request");
+    return json({ secret, fill: { actor: request.actor, toolCallId: request.toolCallId, origin: request.origin, ref: request.ref, label: request.label, ciphertext } });
   }
 
   private async readChromeRelay(runId: string): Promise<ChromeRelayState> {
@@ -633,6 +756,7 @@ export class BrowserSession extends DurableObject<Env> {
   }
 
   private async execute(command: BrowserCommand): Promise<Response> {
+    if (command.kind.startsWith("secret-")) return this.executeSecret(command as Extract<BrowserCommand, { kind: `secret-${string}` }>);
     if (command.kind.startsWith("chrome-")) return this.executeChrome(command as Extract<BrowserCommand, { kind: `chrome-${string}` }>);
     let session = await this.ctx.storage.get<Session>("session");
     if (session && session.expiresAt <= Date.now()) {
