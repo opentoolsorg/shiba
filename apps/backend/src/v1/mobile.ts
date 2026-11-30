@@ -8,7 +8,7 @@ import { handleRuns } from "../runs-routes.js";
 import { deviceIdentityHeaders } from "../device-identity.js";
 import type { V1Context } from "./context.js";
 
-function rewritten(request: Request, path: string, body: unknown | undefined, identityHeaders: Record<string, string>): Request {
+async function rewritten(request: Request, path: string, body: unknown | undefined, identityHeaders: Record<string, string>): Promise<Request> {
   const current = new URL(request.url);
   const url = new URL(path + current.search, current);
   const headers = new Headers(request.headers);
@@ -17,12 +17,18 @@ function rewritten(request: Request, path: string, body: unknown | undefined, id
     headers.delete("authorization");
     for (const [name, value] of Object.entries(identityHeaders)) headers.set(name, value);
   }
-  if (body !== undefined) headers.set("content-type", "application/json");
-  return new Request(url, {
-    method: body !== undefined ? "POST" : request.method,
-    headers,
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
+  const method = body !== undefined ? "POST" : request.method;
+  let payload: BodyInit | undefined;
+  if (body !== undefined) {
+    headers.set("content-type", "application/json");
+    payload = JSON.stringify(body);
+  } else if (method !== "GET" && method !== "HEAD" && request.body !== null) {
+    // Pass-through forwards (employee mutations, deliverable writes) keep their
+    // original bytes — a rewritten Request never inherits the source body.
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength > 0) payload = bytes;
+  }
+  return new Request(url, { method, headers, ...(payload !== undefined ? { body: payload } : {}) });
 }
 
 function badMethod(): Response {
@@ -51,7 +57,7 @@ export async function handleMobileV1(ctx: V1Context): Promise<Response | null> {
 
   if (path === "/api/v1/approvals") {
     if (ctx.request.method !== "GET") return badMethod();
-    return handleApprovals(rewritten(ctx.request, "/api/approvals", undefined, identityHeaders), ctx.env);
+    return handleApprovals(await rewritten(ctx.request, "/api/approvals", undefined, identityHeaders), ctx.env);
   }
   const decision = path.match(/^\/api\/v1\/approvals\/([^/]+)\/decision$/);
   if (decision) {
@@ -63,7 +69,7 @@ export async function handleMobileV1(ctx: V1Context): Promise<Response | null> {
     const raw = await readJsonObject(ctx.request);
     const parsed = v1ApprovalDecisionRequestSchema.safeParse(raw);
     if (!parsed.success) return Response.json({ ok: false, error: "invalid_body" }, { status: 400 });
-    return handleApprovals(rewritten(ctx.request, "/api/approvals", {
+    return handleApprovals(await rewritten(ctx.request, "/api/approvals", {
       ...parsed.data,
       approvalId,
     }, identityHeaders), ctx.env);
@@ -71,24 +77,24 @@ export async function handleMobileV1(ctx: V1Context): Promise<Response | null> {
 
   if (path === "/api/v1/employees" || path.startsWith("/api/v1/employees/")) {
     const rewrittenPath = path.replace(/^\/api\/v1\/employees/, "/api/custom-agents");
-    return handleCustomAgents(rewritten(ctx.request, rewrittenPath, undefined, identityHeaders), ctx.env,
+    return handleCustomAgents(await rewritten(ctx.request, rewrittenPath, undefined, identityHeaders), ctx.env,
       ctx.principal.apiKey ? { orgId: ctx.principal.orgId, principal: ctx.principal } : undefined);
   }
 
   if (path === "/api/v1/rooms" || /^\/api\/v1\/rooms\/[^/]+$/.test(path)) {
     if (ctx.request.method !== "GET") return badMethod();
     const rewrittenPath = path.replace(/^\/api\/v1\/rooms/, "/api/collaboration/rooms");
-    return handleCollaboration(rewritten(ctx.request, rewrittenPath, undefined, identityHeaders), ctx.env);
+    return handleCollaboration(await rewritten(ctx.request, rewrittenPath, undefined, identityHeaders), ctx.env);
   }
 
   if (path === "/api/v1/connections") {
     if (ctx.request.method !== "GET") return badMethod();
-    return handleWorkspaceIntegrations(rewritten(ctx.request, "/api/workspace-integrations/connections", undefined, identityHeaders), ctx.env);
+    return handleWorkspaceIntegrations(await rewritten(ctx.request, "/api/workspace-integrations/connections", undefined, identityHeaders), ctx.env);
   }
 
   if (path === "/api/v1/computers") {
     if (ctx.request.method !== "GET") return badMethod();
-    return handleComputers(rewritten(ctx.request, "/api/computers", undefined, identityHeaders), ctx.env);
+    return handleComputers(await rewritten(ctx.request, "/api/computers", undefined, identityHeaders), ctx.env);
   }
   const revokeComputer = path.match(/^\/api\/v1\/computers\/([^/]+)\/revoke$/);
   if (revokeComputer) {
@@ -98,7 +104,7 @@ export async function handleMobileV1(ctx: V1Context): Promise<Response | null> {
       return Response.json({ ok: false, error: "invalid_machine_id" }, { status: 400 });
     }
     if (!machineId) return Response.json({ ok: false, error: "invalid_machine_id" }, { status: 400 });
-    return handleComputers(rewritten(ctx.request, "/api/computers/revoke", { machineId }, identityHeaders), ctx.env);
+    return handleComputers(await rewritten(ctx.request, "/api/computers/revoke", { machineId }, identityHeaders), ctx.env);
   }
 
   const artifacts = path.match(/^\/api\/v1\/threads\/([^/]+)\/artifacts(?:\/([^/]+)(?:\/(content))?)?$/);
@@ -115,7 +121,7 @@ export async function handleMobileV1(ctx: V1Context): Promise<Response | null> {
     if (artifacts[2] && artifacts[3] !== "content") return null;
     if (rawIndex !== undefined) {
       if (!/^(0|[1-7])$/.test(rawIndex)) return Response.json({ ok: false, error: "invalid_artifact_index" }, { status: 400 });
-      return handleRuns(rewritten(ctx.request, `/api/runs/${encodeURIComponent(threadId)}/deliverables/${rawIndex}`, undefined, identityHeaders), ctx.env);
+      return handleRuns(await rewritten(ctx.request, `/api/runs/${encodeURIComponent(threadId)}/deliverables/${rawIndex}`, undefined, identityHeaders), ctx.env);
     }
     const response = await ctx.forward("GET", `/api/runs/${encodeURIComponent(threadId)}`);
     if (!response.ok) return response;
