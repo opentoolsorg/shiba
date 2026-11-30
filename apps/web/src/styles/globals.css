@@ -1,4 +1,5 @@
 @import url("/fonts/fonts.css");
+@import "@shiba/theme/tokens.css";
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
@@ -26,57 +27,56 @@
 	color-scheme: light;
 
 	/* Surfaces (paired with foregrounds for contrast) */
-	--nb-background: #f6f4ed;
-	--nb-foreground: #222320;
+	--nb-background: var(--background);
+	--nb-foreground: var(--foreground);
 
-	--nb-card: #fffef8;
+	--nb-card: var(--surface-elevated);
 	--nb-card-foreground: var(--nb-foreground);
 
-	--nb-muted: oklch(0.98 0 0);
+	--nb-muted: var(--surface-muted);
 	/* 4.5:1 or better on every light surface, inline code included. */
-	--nb-muted-foreground: oklch(0.52 0 0);
+	--nb-muted-foreground: var(--muted);
 
-	--nb-accent: oklch(0.967 0 0);
+	--nb-accent: var(--surface-subtle);
 	--nb-accent-foreground: var(--nb-foreground);
 
 	/* Primary action / brand */
-	--nb-primary: #0000a8;
-	--nb-primary-foreground: oklch(0.97 0 0);
-	--nb-primary-hover: oklch(0.371 0 0);
+	--nb-primary: var(--accent);
+	--nb-primary-foreground: var(--accent-contrast);
+	--nb-primary-hover: var(--accent-hover);
 
-	/* Brand — Nimbus steel, the accent of the Chrome palette: a grey with a
-	   trace of blue, so it reads apart from the pure-neutral ink. Used only
-	   for wayfinding: where you are (current page, section, tab) and what you
-	   can act on (focus, link hover). */
-	--nb-brand: #0000a8;
+	/* Brand — Shiba navy. Used only for wayfinding: where you are
+	   (current page, section, tab) and what you can act on (focus, links,
+	   primary marketing actions). */
+	--nb-brand: var(--accent);
 	/* The current page's fill: a light wash of the brand. */
 	--nb-brand-wash: color-mix(in oklch, var(--nb-brand) 7%, transparent);
 
 	/* Borders / focus */
-	--nb-border: #e0ded5;
-	--nb-border-strong: oklch(0.87 0 0);
-	--nb-selected: oklch(0.92 0 0);
+	--nb-border: var(--border);
+	--nb-border-strong: var(--border-strong);
+	--nb-selected: var(--surface-muted);
 	/* Inline code's tint. */
 	--nb-code-tint: color-mix(in oklch, var(--nb-foreground) 4.5%, transparent);
-	--nb-ring: oklch(0.373 0.034 260.2 / 0.4);
+	--nb-ring: color-mix(in oklch, var(--accent) 40%, transparent);
 
 	/* Status colors — paired (saturated for text/border + muted for bg) */
-	--nb-info: oklch(0.424 0.199 265.638);
-	--nb-info-foreground: oklch(0.424 0.199 265.638);
-	--nb-info-muted: oklch(0.932 0.032 255.6 / 0.45);
+	--nb-info: var(--accent);
+	--nb-info-foreground: var(--accent);
+	--nb-info-muted: var(--accent-soft);
 
-	--nb-success: oklch(0.432 0.095 166.913);
-	--nb-success-foreground: oklch(0.432 0.095 166.913);
-	--nb-success-muted: oklch(0.962 0.043 156.7 / 0.57);
+	--nb-success: var(--success-fg);
+	--nb-success-foreground: var(--success-fg);
+	--nb-success-muted: var(--success-subtle);
 
-	--nb-warning: oklch(0.597 0.144 57.5);
+	--nb-warning: var(--warning-fg);
 	/* Darker than the line colour so text on the warning tint reads at 4.5:1. */
-	--nb-warning-foreground: oklch(0.55 0.144 57.5);
-	--nb-warning-muted: oklch(0.931 0.107 94.6 / 0.2);
+	--nb-warning-foreground: var(--warning-fg);
+	--nb-warning-muted: var(--warning-subtle);
 
-	--nb-danger: oklch(0.505 0.213 27.518);
-	--nb-danger-foreground: oklch(0.505 0.213 27.518);
-	--nb-danger-muted: oklch(0.936 0.032 17.7 / 0.42);
+	--nb-danger: var(--danger-fg);
+	--nb-danger-foreground: var(--danger-fg);
+	--nb-danger-muted: var(--destructive-soft);
 
 	/* API method palette — shared source of truth for the method chip across the
 	   sidebar, endpoint card, and code rail (api-sidebar / api-layout /
@@ -128,7 +128,7 @@
 	--nb-h1-tracking: -0.025em;
 	--nb-h2-size: 1.5rem;
 	--nb-h2-leading: 2rem;
-	--nb-h2-weight: 550;
+	--nb-h2-weight: 500;
 	--nb-h2-tracking: -0.018em;
 	--nb-h3-size: 1.25rem;
 	--nb-h3-leading: 1.75rem;
@@ -139,13 +139,13 @@
 	/* Corners: surfaces (cards, callouts, code blocks, buttons, sidebar rows)
 	   share one radius; small marks inside them (inline code, badges in a
 	   title bar) use the smaller one. Change these two to re-round the site. */
-	--nb-radius: 0;
-	--nb-radius-sm: 0;
+	--nb-radius: var(--radius-card-sm);
+	--nb-radius-sm: var(--radius-control);
 
 	/* Shadows */
-	--nb-shadow-sm: 0 1px 2px oklch(0 0 0 / 0.04);
-	--nb-shadow: 0 1px 3px oklch(0 0 0 / 0.06), 0 1px 2px oklch(0 0 0 / 0.04);
-	--nb-shadow-lg: 0 4px 12px oklch(0 0 0 / 0.08), 0 2px 4px oklch(0 0 0 / 0.04);
+	--nb-shadow-sm: var(--shadow-card);
+	--nb-shadow: var(--shadow-card);
+	--nb-shadow-lg: var(--shadow-overlay);
 }
 
 /* Wider content area on large displays (e.g. MacBook Pro 16″) */
@@ -159,46 +159,46 @@
 [data-mode="dark"] {
 	color-scheme: dark;
 
-	--nb-background: oklch(0.085 0 0);
-	--nb-foreground: oklch(0.97 0 0);
+	--nb-background: var(--background);
+	--nb-foreground: var(--foreground);
 
-	--nb-card: #0F0F0F;
+	--nb-card: var(--surface-elevated);
 	--nb-card-foreground: var(--nb-foreground);
 
-	--nb-muted: #060606;
-	--nb-muted-foreground: oklch(0.708 0 0);
+	--nb-muted: var(--surface-muted);
+	--nb-muted-foreground: var(--muted);
 
-	--nb-accent: oklch(0.269 0 0);
+	--nb-accent: var(--surface-subtle);
 	--nb-accent-foreground: var(--nb-foreground);
 
-	--nb-primary: oklch(0.9 0 0);
-	--nb-primary-foreground: oklch(0.085 0 0);
-	--nb-primary-hover: oklch(0.7 0 0);
+	--nb-primary: var(--accent);
+	--nb-primary-foreground: var(--accent-contrast);
+	--nb-primary-hover: var(--accent-hover);
 
-	--nb-brand: oklch(0.837 0.018 261.3);
+	--nb-brand: var(--accent);
 	--nb-brand-wash: color-mix(in oklch, var(--nb-brand) 10%, transparent);
 
-	--nb-border: oklch(0.269 0 0);
-	--nb-border-strong: oklch(0.371 0 0);
-	--nb-selected: oklch(0.371 0 0);
+	--nb-border: var(--border);
+	--nb-border-strong: var(--border-strong);
+	--nb-selected: var(--surface-muted);
 	--nb-code-tint: color-mix(in oklch, var(--nb-foreground) 6%, transparent);
-	--nb-ring: oklch(0.837 0.018 261.3 / 0.45);
+	--nb-ring: color-mix(in oklch, var(--accent) 45%, transparent);
 
-	--nb-info: oklch(0.707 0.165 254.624);
-	--nb-info-foreground: oklch(0.707 0.165 254.624);
-	--nb-info-muted: oklch(0.38 0.145 265.5 / 0.22);
+	--nb-info: var(--accent);
+	--nb-info-foreground: var(--accent);
+	--nb-info-muted: var(--accent-soft);
 
-	--nb-success: oklch(0.905 0.093 164.15);
-	--nb-success-foreground: oklch(0.905 0.093 164.15);
-	--nb-success-muted: oklch(0.393 0.096 152.3 / 0.2);
+	--nb-success: var(--success-fg);
+	--nb-success-foreground: var(--success-fg);
+	--nb-success-muted: var(--success-subtle);
 
-	--nb-warning: oklch(0.75 0.183 55.934);
-	--nb-warning-foreground: oklch(0.75 0.183 55.934);
-	--nb-warning-muted: oklch(0.353 0.079 65 / 0.37);
+	--nb-warning: var(--warning-fg);
+	--nb-warning-foreground: var(--warning-fg);
+	--nb-warning-muted: var(--warning-subtle);
 
-	--nb-danger: oklch(0.704 0.191 22.216);
-	--nb-danger-foreground: oklch(0.704 0.191 22.216);
-	--nb-danger-muted: oklch(0.429 0.176 28.7 / 0.17);
+	--nb-danger: var(--danger-fg);
+	--nb-danger-foreground: var(--danger-fg);
+	--nb-danger-muted: var(--destructive-soft);
 
 	/* API method palette — dark lines; text and tint follow the status tokens. */
 	--nb-m-get-line: oklch(0.765 0.177 163.223 / 0.25);
@@ -206,9 +206,9 @@
 	--nb-m-put-line: oklch(0.645 0.168 50 / 0.25);
 	--nb-m-delete-line: oklch(0.577 0.245 27.325 / 0.25);
 
-	--nb-shadow-sm: 0 1px 2px oklch(0 0 0 / 0.2);
-	--nb-shadow: 0 1px 3px oklch(0 0 0 / 0.3), 0 1px 2px oklch(0 0 0 / 0.2);
-	--nb-shadow-lg: 0 4px 12px oklch(0 0 0 / 0.4), 0 2px 4px oklch(0 0 0 / 0.2);
+	--nb-shadow-sm: var(--shadow-card);
+	--nb-shadow: var(--shadow-card);
+	--nb-shadow-lg: var(--shadow-overlay);
 }
 
 /* ---- Tailwind theme mapping ----
@@ -727,7 +727,7 @@ pre.astro-code .highlighted-word {
 	:is([data-nb-sidebar], [data-nb-api-nav], [data-nb-nav-results]) :is(li > a, details > summary) {
 		font-size: 0.875rem;
 		line-height: 1.25rem;
-		font-weight: 450;
+		font-weight: 400;
 	}
 	:is([data-nb-sidebar], [data-nb-api-nav], [data-nb-nav-results]) li > a[aria-current="page"] {
 		font-weight: 500;
@@ -795,34 +795,3 @@ body:not(:has([data-mobile-sidebar])) [data-menu-btn] {
 }
 
 :root { --nb-font-sans: "Geist", sans-serif; --nb-font-mono: "Geist Mono", monospace; }
-
-/* ---- Match the marketing site palette (src/layouts/MarketingPage.astro) ----
-   Docs and landing share one brand: warm paper, ink, periwinkle accent in dark. */
-:root {
-	--nb-background: #fbf8f1;
-	--nb-foreground: #111111;
-	--nb-card: #f3eee3;
-	--nb-muted: #eae4d6;
-	--nb-muted-foreground: #5f5a4d;
-	--nb-accent: #eae4d6;
-	--nb-border: rgba(17, 17, 17, 0.12);
-	--nb-border-strong: rgba(17, 17, 17, 0.2);
-	--nb-selected: #e3dccb;
-}
-
-[data-mode="dark"] {
-	--nb-background: #131209;
-	--nb-foreground: #f6f1e6;
-	--nb-card: #181818;
-	--nb-muted: #1f1f1f;
-	--nb-muted-foreground: #a9a291;
-	--nb-accent: #242424;
-	--nb-primary: #9cbce2;
-	--nb-primary-foreground: #111111;
-	--nb-primary-hover: #b8d0ee;
-	--nb-brand: #9cbce2;
-	--nb-border: rgba(246, 241, 230, 0.14);
-	--nb-border-strong: rgba(246, 241, 230, 0.22);
-	--nb-selected: #2a2a26;
-	--nb-ring: rgba(156, 188, 226, 0.45);
-}

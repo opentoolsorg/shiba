@@ -83,3 +83,56 @@ Not bugs — deliberate or inherited, recorded so they are not rediscovered:
 | what is planned and why | `docs/plans/plan.md` (§17 for parity roadmap, §4 for what was cut and why) |
 
 **Do not enable `SHIBA_SCOPED_DO` for personal desktop pairing yet.** Several LocalDispatch callers still resolve the default owner mailbox (`local-routes.ts`, `computers-routes.ts`, `provider-sign-in.ts`) while scoped personal dispatch resolves the account owner, so flag-on daemon routing needs its own review first.
+
+## Effect usage
+
+Effect 4.0.0 is pinned. Use it where it earns its place: retries, timeouts,
+cancellation, resource cleanup, and parallel fan-out. Do not use it for simple
+reads or pure functions — plain TypeScript stays the default.
+
+The single Promise boundary is `apps/backend/src/effect/runtime.ts`
+(`runWorkerEffect`, `tryRunPromise`, `effectWithSignal`). Hono routes, Durable
+Object methods, the frontend, `@shiba/sdk` and `packages/shared` stay
+Promise/plain-TS. No Effect type crosses those boundaries.
+
+`runWorkerEffect` converts all failures — tagged errors, defects and
+interruption — into `RunFailure` using the existing `RunErrorCode` vocabulary.
+
+The actual Effect seams are `effect/runtime.ts`, `sandbox/lifecycle.ts`
+(`acquireRelease` for containers), `harness/retry.ts` (`Schedule`-based
+backoff) and `run-errors.ts`. Two further seams use Effect Schema validation;
+see Schema libraries below.
+
+Every acquired resource (containers, browser/computer sessions, stream
+readers, permits) must use `acquireRelease` finalizers. Cancellation is not
+rollback: an interrupted write or remote mutation is `outcome_unknown`, never
+silently retried.
+
+Dependencies belong to the request/invocation, built from `env` via `Layer`.
+Never use a global `ManagedRuntime` that retains Worker request bindings, and
+do not introduce `Layer`/`Context.Service` into a module with no injection need.
+
+Suggested future seams: connector/MCP calls, computer-use and browser
+sessions, notification fan-out, and replacing hand-written `setTimeout`
+retries in `automations-do.ts`. `@effect/platform-*` was removed as unused;
+do not reintroduce it without a real `Platform` consumer.
+
+### Schema libraries
+
+The rule is "zod 4 + Effect Schema for our code". zod 4 is the default for all
+wire/shared contracts — HTTP routes, OpenAPI, `@shiba/sdk`, the frontend and
+`packages/shared`; about 221 source files already use it. Effect Schema is
+reserved for Worker-boundary validation seams where Effect pipelines consume
+decoded values: `apps/backend/src/custom-agents-schema.ts` and
+`local-fleet-schema.ts`. These two are deliberate (plan T52) — do not migrate
+them to zod.
+
+Never introduce valibot into source code. The pnpm override `valibot: ^1.4.2`
+is a security pin for a transitive `alchemy > @prisma/dev` dependency
+(GHSA-5qjj-4xww-7phc), not a source dependency; do not remove it.
+
+Alchemy is the deployment system (`alchemy.run.ts`, bootstrap/deploy scripts);
+schema cleanup does not replace it. valibot cannot be removed from the lockfile
+while alchemy pulls `@prisma/dev`: the pin fixes GHSA-5qjj-4xww-7phc. Alchemy
+2.0.0-beta.87 drops `@prisma/dev` and valibot, but also removes the
+`alchemy/Cloudflare` module and breaks typecheck — do not upgrade for this reason.

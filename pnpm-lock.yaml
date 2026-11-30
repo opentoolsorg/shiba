@@ -72,12 +72,6 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.14
         version: 2.5.14
-      '@effect/platform-bun':
-        specifier: 4.0.0
-        version: 4.0.0(effect@4.0.0)
-      '@effect/platform-node':
-        specifier: 4.0.0
-        version: 4.0.0(effect@4.0.0)(redis@6.2.1)
       '@types/node':
         specifier: ^24.13.6
         version: 24.13.6
@@ -282,6 +276,9 @@ importers:
       '@shiba/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@shiba/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       '@tanstack/react-router':
         specifier: ^1.170.44
         version: 1.170.44(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -433,6 +430,9 @@ importers:
       '@scalar/openapi-parser':
         specifier: 0.28.12
         version: 0.28.12
+      '@shiba/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       astro:
         specifier: ^7.4.13
         version: 7.4.13(@types/node@26.6.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -546,6 +546,8 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.0.5(@types/node@24.13.6)(happy-dom@21.0.4)(vite@8.3.8(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/theme: {}
 
 packages:
 
@@ -9524,6 +9526,7 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+    optional: true
 
   '@effect/platform-node-shared@4.0.0(effect@4.0.0)':
     dependencies:
@@ -9533,6 +9536,7 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+    optional: true
 
   '@effect/platform-node@4.0.0(effect@4.0.0)(redis@6.2.1)':
     dependencies:
@@ -9543,6 +9547,7 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+    optional: true
 
   '@effect/sql-d1@4.0.0(effect@4.0.0)':
     dependencies:
@@ -10882,22 +10887,27 @@ snapshots:
   '@redis/bloom@6.2.1(@redis/client@6.2.1)':
     dependencies:
       '@redis/client': 6.2.1
+    optional: true
 
   '@redis/client@6.2.1':
     dependencies:
       cluster-key-slot: 1.1.2
+    optional: true
 
   '@redis/json@6.2.1(@redis/client@6.2.1)':
     dependencies:
       '@redis/client': 6.2.1
+    optional: true
 
   '@redis/search@6.2.1(@redis/client@6.2.1)':
     dependencies:
       '@redis/client': 6.2.1
+    optional: true
 
   '@redis/time-series@6.2.1(@redis/client@6.2.1)':
     dependencies:
       '@redis/client': 6.2.1
+    optional: true
 
   '@redocly/ajv@8.11.2':
     dependencies:
@@ -12688,7 +12698,8 @@ snapshots:
 
   clsx@2.1.1: {}
 
-  cluster-key-slot@1.1.2: {}
+  cluster-key-slot@1.1.2:
+    optional: true
 
   cmdk@1.1.1(@types/react-dom@19.2.5(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
     dependencies:
@@ -15305,6 +15316,7 @@ snapshots:
     transitivePeerDependencies:
       - '@node-rs/xxhash'
       - '@opentelemetry/api'
+    optional: true
 
   regex-recursion@6.0.2:
     dependencies:

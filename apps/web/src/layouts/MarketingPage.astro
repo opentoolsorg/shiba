@@ -5,6 +5,7 @@ import '../styles/tailwind.css';
 // than per-page — a page-level import would compile but resolve to no tokens.
 import '../styles/blog.css';
 import GitHubStars from '../components/GitHubStars.astro';
+import { FEATURES, INDUSTRIES } from '../data/marketing-catalogs';
 
 interface Props {
   title: string;
@@ -83,8 +84,8 @@ const finalSchemas = schema
     <meta name="description" content={description} />
     <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
     <meta name="author" content="Prince Pal" />
-    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#131209" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f3f4f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#07070a" media="(prefers-color-scheme: dark)" />
 
     <!-- Open Graph -->
     <meta property="og:type" content={type} />
@@ -144,7 +145,7 @@ const finalSchemas = schema
           var theme = root.dataset.themePreference === 'system' ? (systemTheme.matches ? 'dark' : 'light') : stored;
           root.dataset.theme = theme;
           document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
-            meta.setAttribute('content', theme === 'dark' ? '#131209' : '#FFFFFF');
+            meta.setAttribute('content', theme === 'dark' ? '#07070a' : '#f3f4f8');
           });
           document.querySelectorAll('source[data-theme-source]').forEach(function(source) {
             source.media = theme === 'dark' ? 'all' : 'not all';
@@ -200,11 +201,52 @@ const finalSchemas = schema
         </a>
         <button type="button" id="nav-menu-btn" class="nav-menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation menu"><span class="nav-ico menu-ico" aria-hidden="true">≡</span><span class="nav-ico close-ico" aria-hidden="true">×</span></button>
         <nav aria-label="Main navigation" class="nav-links" id="site-nav">
-          <a href="/why-shiba/" class="nav-link" aria-current={path === '/why-shiba/' ? 'page' : undefined}>Why Shiba</a>
-          <a href="/about/" class="nav-link" aria-current={path === '/about/' ? 'page' : undefined}>About</a>
-          <a href="/#employees" class="nav-link">Employees</a>
+          <div class="nav-dropdown" data-nav-dropdown>
+            <button type="button" class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-controls="features-menu" aria-current={path.startsWith('/features/') ? 'page' : undefined}>Features <span aria-hidden="true">⌄</span></button>
+            <div class="nav-dropdown-panel nav-dropdown-grid" id="features-menu" hidden>
+              <a class="nav-dropdown-feature" href="/features/">
+                <span class="nav-dropdown-feature-kicker">Feature catalog</span>
+                <div class="nav-dropdown-art" aria-hidden="true">
+                  <img class="nav-dropdown-art-light" src="/assets/marketing/robot-crew.png" alt="" width="1416" height="480" loading="lazy" decoding="async" />
+                  <img class="nav-dropdown-art-dark" src="/assets/marketing/robot-crew-dark.png" alt="" width="1416" height="510" loading="lazy" decoding="async" />
+                </div>
+                <strong>Control every AI employee workflow</strong>
+                <small>Explore the approval, ownership, workspace, review, and integration system.</small>
+                <span class="nav-dropdown-feature-action">Browse features <span aria-hidden="true">↗</span></span>
+              </a>
+              {FEATURES.map((item) => <a href={`/features/${item.slug}/`} class="nav-dropdown-item"><strong>{item.name}</strong><small>{item.outcome}</small></a>)}
+            </div>
+          </div>
+          <a href="/employees/" class="nav-link" aria-current={path === '/employees/' ? 'page' : undefined}>Employees</a>
+          <div class="nav-dropdown" data-nav-dropdown>
+            <button type="button" class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-controls="industries-menu" aria-current={path.startsWith('/industries/') ? 'page' : undefined}>Industries <span aria-hidden="true">⌄</span></button>
+            <div class="nav-dropdown-panel nav-dropdown-grid" id="industries-menu" hidden>
+              <a class="nav-dropdown-feature" href="/industries/">
+                <span class="nav-dropdown-feature-kicker">Industry catalog</span>
+                <div class="nav-dropdown-art" aria-hidden="true">
+                  <img class="nav-dropdown-art-light" src="/assets/marketing/robot-crew.png" alt="" width="1416" height="480" loading="lazy" decoding="async" />
+                  <img class="nav-dropdown-art-dark" src="/assets/marketing/robot-crew-dark.png" alt="" width="1416" height="510" loading="lazy" decoding="async" />
+                </div>
+                <strong>AI employees for your team shape</strong>
+                <small>See how agencies, SaaS teams, startups, operators, and founders use controlled AI work.</small>
+                <span class="nav-dropdown-feature-action">Browse industries <span aria-hidden="true">↗</span></span>
+              </a>
+              {INDUSTRIES.map((item) => <a href={`/industries/${item.slug}/`} class="nav-dropdown-item"><strong>{item.name}</strong><small>{item.outcome}</small></a>)}
+            </div>
+          </div>
           <a href="/integrations/" class="nav-link" aria-current={path === '/integrations/' ? 'page' : undefined}>Integrations</a>
           <a href="/docs/overview/" class="nav-link" aria-current={path === '/docs/overview/' ? 'page' : undefined}>Docs</a>
+          <details class="nav-more">
+            <summary class="nav-link">More</summary>
+            <div class="nav-more-panel">
+              <a href="/research/" aria-current={path.startsWith('/research/') ? 'page' : undefined}>Research</a>
+              <a href="/blog/" aria-current={path.startsWith('/blog/') ? 'page' : undefined}>Blog</a>
+              <a href="/why-shiba/" aria-current={path === '/why-shiba/' ? 'page' : undefined}>Why Shiba</a>
+              <a href="/about/" aria-current={path === '/about/' ? 'page' : undefined}>About</a>
+              <a href="/network/" aria-current={path === '/network/' ? 'page' : undefined}>Network</a>
+              <a href="/waitlist/" aria-current={path === '/waitlist/' ? 'page' : undefined}>Waitlist</a>
+            </div>
+          </details>
         </nav>
         <div class="nav-actions">
           <button
@@ -230,7 +272,7 @@ const finalSchemas = schema
     <main id="main" tabindex="-1"><slot /></main>
     <footer class="border-t border-[var(--line)] bg-[var(--paper)] mt-24 pt-16 pb-12">
       <div class="shell">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-10 mb-12">
           <div class="md:col-span-2 space-y-4">
             <div class="flex items-center gap-2.5">
               <img src="/shiba-mark.svg" alt="" class="w-7 h-7 shrink-0" />
@@ -245,19 +287,28 @@ const finalSchemas = schema
             </div>
           </div>
           <div class="space-y-3 text-xs">
-            <div class="footer-h text-[var(--ink)]">Product &amp; Story</div>
+            <div class="footer-h text-[var(--ink)]">Product</div>
             <ul class="space-y-2 text-[var(--ink-2)]">
               <li><a href="/why-shiba/" class="hover:text-[var(--navy)] transition-colors">Why I'm building Shiba</a></li>
               <li><a href="/about/" class="hover:text-[var(--navy)] transition-colors">Goal &amp; milestones</a></li>
-              <li><a href="/blog/" class="hover:text-[var(--navy)] transition-colors">Journal</a></li>
-              <li><a href="/integrations/" class="hover:text-[var(--navy)] transition-colors">Integrations</a></li>
+              <li><a href="/blog/" class="hover:text-[var(--navy)] transition-colors">Blog</a></li>
               <li><a href="/network/" class="hover:text-[var(--navy)] transition-colors">Network</a></li>
-              <li><a href="/waitlist/" class="hover:text-[var(--navy)] transition-colors">Join Waitlist &amp; Contribute</a></li>
+              <li><a href="/waitlist/" class="hover:text-[var(--navy)] transition-colors">Waitlist</a></li>
               <li><a href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--navy)] transition-colors">GitHub Repository ↗</a></li>
             </ul>
           </div>
           <div class="space-y-3 text-xs">
-            <div class="footer-h text-[var(--ink)]">Help &amp; guides</div>
+            <div class="footer-h text-[var(--ink)]">Catalog</div>
+            <ul class="space-y-2 text-[var(--ink-2)]">
+              <li><a href="/features/" class="hover:text-[var(--navy)] transition-colors">Features</a></li>
+              <li><a href="/employees/" class="hover:text-[var(--navy)] transition-colors">Employees</a></li>
+              <li><a href="/industries/" class="hover:text-[var(--navy)] transition-colors">Industries</a></li>
+              <li><a href="/integrations/" class="hover:text-[var(--navy)] transition-colors">Integrations</a></li>
+              <li><a href="/research/" class="hover:text-[var(--navy)] transition-colors">Research</a></li>
+            </ul>
+          </div>
+          <div class="space-y-3 text-xs">
+            <div class="footer-h text-[var(--ink)]">Resources</div>
             <ul class="space-y-2 text-[var(--ink-2)]">
               <li><a href="/docs/overview/" class="hover:text-[var(--navy)] transition-colors">Overview</a></li>
               <li><a href="/docs/getting-started/" class="hover:text-[var(--navy)] transition-colors">Quickstart</a></li>
@@ -311,133 +362,77 @@ const finalSchemas = schema
         matchMedia('(max-width: 800px)').addEventListener('change', () => setMenu(false));
       }
 
+      const dropdowns = Array.from(document.querySelectorAll<HTMLElement>('[data-nav-dropdown]'));
+      const setDropdown = (dropdown: HTMLElement, open: boolean) => {
+        const trigger = dropdown.querySelector<HTMLButtonElement>('.nav-dropdown-trigger');
+        const panel = dropdown.querySelector<HTMLElement>('.nav-dropdown-panel');
+        if (!trigger || !panel) return;
+        trigger.setAttribute('aria-expanded', String(open));
+        panel.hidden = !open;
+      };
+      const closeTimers = new Map<HTMLElement, number>();
+      const cancelDropdownClose = (dropdown: HTMLElement) => {
+        const timer = closeTimers.get(dropdown);
+        if (timer !== undefined) window.clearTimeout(timer);
+        closeTimers.delete(dropdown);
+      };
+      const closeDropdowns = (except?: HTMLElement) => dropdowns.forEach((dropdown) => {
+        if (dropdown !== except) setDropdown(dropdown, false);
+      });
+      dropdowns.forEach((dropdown) => {
+        const trigger = dropdown.querySelector<HTMLButtonElement>('.nav-dropdown-trigger');
+        if (!trigger) return;
+        trigger.addEventListener('click', (event) => {
+          const desktopHover = matchMedia('(hover: hover) and (min-width: 801px)').matches;
+          const keyboardActivation = event.detail === 0;
+          const open = desktopHover && !keyboardActivation
+            ? true
+            : trigger.getAttribute('aria-expanded') !== 'true';
+          closeDropdowns(dropdown);
+          setDropdown(dropdown, open);
+        });
+        dropdown.addEventListener('pointerenter', () => {
+          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) {
+            cancelDropdownClose(dropdown);
+            closeDropdowns(dropdown);
+            setDropdown(dropdown, true);
+          }
+        });
+        dropdown.addEventListener('pointerleave', () => {
+          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) {
+            cancelDropdownClose(dropdown);
+            closeTimers.set(dropdown, window.setTimeout(() => {
+              setDropdown(dropdown, false);
+              closeTimers.delete(dropdown);
+            }, 180));
+          }
+        });
+        dropdown.addEventListener('focusout', () => {
+          requestAnimationFrame(() => {
+            if (!dropdown.contains(document.activeElement)) setDropdown(dropdown, false);
+          });
+        });
+      });
+      document.addEventListener('pointerdown', (event) => {
+        const target = event.target as Node;
+        if (!dropdowns.some((dropdown) => dropdown.contains(target))) closeDropdowns();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        const activeElement = document.activeElement;
+        const activeDropdown = activeElement
+          ? dropdowns.find((dropdown) => dropdown.contains(activeElement))
+          : undefined;
+        closeDropdowns();
+        activeDropdown?.querySelector<HTMLButtonElement>('.nav-dropdown-trigger')?.focus();
+      });
     </script>
   </body>
 </html>
 
 <style is:global>
-  /* marketing system in Shiba colors */
-  :root {
-    color-scheme: light;
-    --paper: #FFFFFF;
-    --card: #FFFFFF;
-    --panel-2: #F7F7F7;
-    --raised: #FFFFFF;
-    --ink: #0A0A0A;
-    --ink-2: #71717A;
-    --hairline: rgba(17, 17, 17, 0.12);
-    --line: rgba(17, 17, 17, 0.12);
-    --line-2: rgba(17, 17, 17, 0.2);
-    --input-line: #7d7e73;
-    --border: #111111;
-    --accent: #171717;
-    --accent-border: #171717;
-    --accent-hover: #404040;
-    --on-accent: #ffffff;
-    --shadow-hard: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
-    --shadow-accent: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
-    --navy: #171717;
-    --navy-2: #525252;
-    --paper-title: #171717;
-    --paper-title-fg: #ffffff;
-    --paper-shadow: #2527261c;
-    --paper-dot: #24272919;
-    --ok: #227146;
-    --pending: #8a5a00;
-    --danger: #b3261e;
-    --logo-paper: #ffffff;
-    --mask-opaque: #000000;
-    --window-button: #bdbdbd;
-    --window-edge: #444444;
-    --window-highlight: #f5f5f5;
-    --surface: var(--card);
-    --text: var(--ink);
-    --muted: var(--ink-2);
-    --teal: var(--navy);
-    --r-sm: 8px;
-    --r-md: 12px;
-    --r-lg: 18px;
-    --shadow-soft: 0 3px 6px #00000008, 0 14px 38px #00000014;
-    --dur-fast: 150ms;
-    --dur-med: 300ms;
-    --ease-out: cubic-bezier(.22, 1, .36, 1);
-  }
-
-  html[data-theme='dark'] {
-    color-scheme: dark;
-    --paper: #09090B;
-    --card: #18181B;
-    --panel-2: #1F1F1F;
-    --raised: #242424;
-    --ink: #FAFAFA;
-    --ink-2: #A1A1AA;
-    --hairline: rgba(246, 241, 230, 0.14);
-    --line: rgba(246, 241, 230, 0.14);
-    --line-2: rgba(246, 241, 230, 0.22);
-    --input-line: #85877b;
-    --border: #F6F1E6;
-    --accent: #FAFAFA;
-    --accent-border: #FAFAFA;
-    --accent-hover: #D4D4D8;
-    --on-accent: #111111;
-    --shadow-hard: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-    --shadow-accent: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-    --navy: #FAFAFA;
-    --navy-2: #D4D4D8;
-    --paper-title: #222320;
-    --paper-title-fg: #eae8e1;
-    --paper-shadow: rgba(0, 0, 0, 0.5);
-    --paper-dot: rgba(255, 255, 255, 0.08);
-    --ok: #8fbc6f;
-    --pending: #ebc04b;
-    --danger: #e26d5a;
-    --surface: var(--card);
-    --text: var(--ink);
-    --muted: var(--ink-2);
-    --teal: var(--navy);
-    --window-button: #4a4d46;
-    --window-edge: #1a1a18;
-    --window-highlight: #6c7066;
-  }
-
-  /* CSS fallback also honors the OS when scripts or storage are unavailable. */
+  /* Theme values come from @shiba/theme/tokens.css. */
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) {
-      color-scheme: dark;
-      --paper: #09090B;
-      --card: #18181B;
-      --panel-2: #1F1F1F;
-      --raised: #242424;
-      --ink: #FAFAFA;
-      --ink-2: #A1A1AA;
-      --hairline: rgba(246, 241, 230, 0.14);
-      --line: rgba(246, 241, 230, 0.14);
-      --line-2: rgba(246, 241, 230, 0.22);
-      --input-line: #85877b;
-      --border: #F6F1E6;
-      --accent: #FAFAFA;
-      --accent-border: #FAFAFA;
-      --accent-hover: #D4D4D8;
-      --on-accent: #111111;
-      --shadow-hard: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-      --shadow-accent: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-      --navy: #FAFAFA;
-      --navy-2: #D4D4D8;
-      --paper-title: #222320;
-      --paper-title-fg: #eae8e1;
-      --paper-shadow: rgba(0, 0, 0, 0.5);
-      --paper-dot: rgba(255, 255, 255, 0.08);
-      --ok: #8fbc6f;
-      --pending: #ebc04b;
-      --danger: #e26d5a;
-      --surface: var(--card);
-      --text: var(--ink);
-      --muted: var(--ink-2);
-      --teal: var(--navy);
-      --window-button: #4a4d46;
-      --window-edge: #1a1a18;
-      --window-highlight: #6c7066;
-    }
     :root:not([data-theme='light']) .icon-sun { display: block; }
     :root:not([data-theme='light']) .icon-moon { display: none; }
   }
@@ -499,10 +494,10 @@ const finalSchemas = schema
     width: min(1120px, calc(100% - 32px));
     margin-inline: auto;
     border: 1px solid var(--hairline);
-    border-radius: 12px;
+    border-radius: 999px;
     background: color-mix(in srgb, var(--card) 92%, transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(var(--overlay-blur));
+    -webkit-backdrop-filter: blur(var(--overlay-blur));
     box-shadow: 0 4px 20px color-mix(in srgb, var(--ink) 6%, transparent);
     transition: border-color 300ms var(--ease-out), box-shadow 300ms var(--ease-out);
   }
@@ -510,15 +505,53 @@ const finalSchemas = schema
   .wordmark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; white-space: nowrap; }
   .wordmark-name { font-family: 'Geist', system-ui, sans-serif; font-size: 20px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: var(--ink); }
   .nav-links { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; white-space: nowrap; }
-  .nav-link { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 8px 10px; font: 500 12px/1.5 'Geist Mono', monospace; text-decoration: none; color: var(--ink-2); border: 0; background: transparent; cursor: pointer; border-radius: 6px; transition: color 150ms var(--ease-out), background 150ms var(--ease-out); }
-  .nav-link[aria-current='page'], .nav-more-panel a[aria-current='page'] { color: var(--accent); font-weight: 600; }
+  .nav-link { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 8px 10px; font: 500 13px/1.4 'Geist', system-ui, sans-serif; text-decoration: none; color: var(--ink-2); border: 0; background: transparent; cursor: pointer; border-radius: 8px; transition: color 150ms var(--ease-out), background 150ms var(--ease-out); }
+  .nav-link[aria-current='page'], .nav-more-panel a[aria-current='page'] { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .nav-actions { display: flex; align-items: center; gap: 10px; }
   .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--hairline); border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer; transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out); }
-  .nav-theme-toggle:hover { color: var(--ink); border-color: var(--border); }
+  .nav-dropdown { position: relative; }
+  .nav-dropdown-trigger { border: 0; cursor: pointer; }
+  .nav-dropdown-trigger > span { display: inline-block; font-size: 13px; transition: transform 150ms var(--ease-out); }
+  .nav-dropdown-trigger[aria-expanded='true'] > span { transform: rotate(180deg); }
+  .nav-dropdown-panel {
+    position: fixed;
+    top: 78px;
+    left: 50%;
+    z-index: 70;
+    width: min(880px, calc(100vw - 32px));
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--card);
+    box-shadow: 0 16px 40px color-mix(in srgb, var(--ink) 12%, transparent);
+    transform: translateX(-50%);
+  }
+  .nav-dropdown-grid { display: grid; grid-template-columns: minmax(250px, 1.15fr) repeat(2, minmax(0, 1fr)); gap: 8px; white-space: normal; }
+  .nav-dropdown-feature,
+  .nav-dropdown-item { min-width: 0; color: inherit; text-decoration: none; border-radius: 12px; white-space: normal; transition: background 150ms var(--ease-out), transform 150ms var(--ease-out); }
+  .nav-dropdown-feature { grid-row: span 3; display: flex; flex-direction: column; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--line)); background: color-mix(in srgb, var(--accent) 4%, var(--panel-2)); }
+  .nav-dropdown-feature-kicker { color: var(--accent); font: 600 10px/1.4 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
+  .nav-dropdown-art { position: relative; display: block; width: 100%; aspect-ratio: 1416 / 480; margin: 12px 0 14px; overflow: hidden; border-radius: 12px; background: var(--panel-2); }
+  .nav-dropdown-art img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+  .nav-dropdown-art img.nav-dropdown-art-dark { display: none; }
+  html[data-theme='dark'] .nav-dropdown-art-light { visibility: hidden; }
+  html[data-theme='dark'] .nav-dropdown-art img.nav-dropdown-art-dark { display: block; }
+  .nav-dropdown-feature strong { margin: 0 0 8px; color: var(--ink); font-size: 20px; line-height: 1.18; letter-spacing: -.03em; }
+  .nav-dropdown-feature small { color: var(--ink-2); font-size: 12px; line-height: 1.5; }
+  .nav-dropdown-feature-action { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 14px; color: var(--accent); font-size: 11px; font-weight: 600; }
+  .nav-dropdown-feature-action span { font-size: 14px; }
+  .nav-dropdown-item { display: flex; flex-direction: column; justify-content: center; min-height: 82px; padding: 13px 14px; }
+  .nav-dropdown-item strong { color: var(--ink); font-size: 13px; line-height: 1.25; }
+  .nav-dropdown-item small { margin-top: 5px; color: var(--ink-2); font-size: 11px; line-height: 1.35; }
   .nav-more { position: relative; min-width: 58px; }
-  .nav-more-panel { position: absolute; right: 0; top: calc(100% + 10px); min-width: 190px; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); box-shadow: var(--shadow-soft); }
+  .nav-more summary { list-style: none; cursor: pointer; }
+  .nav-more summary::-webkit-details-marker { display: none; }
+  .nav-more-panel { display: none; position: absolute; right: 0; top: calc(100% + 10px); min-width: 190px; max-height: calc(100vh - 76px); overflow-y: auto; padding: 7px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow-soft); }
+  .nav-more[open] > .nav-more-panel { display: block; }
   .nav-more-panel a { display: flex; align-items: center; min-height: 44px; padding: 10px 14px; font: 500 12px/1.5 'Geist Mono', monospace; color: var(--ink-2); text-decoration: none; border-radius: 6px; }
-  .nav-more-panel a:hover, .nav-link:hover { background: var(--panel-2); color: var(--ink); }
   footer a { text-decoration: none; }
   .footer-h { font: 500 13px/1.6 'Geist', sans-serif; }
   .statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 18px; background: var(--card); box-shadow: var(--shadow-soft); }
@@ -576,12 +609,17 @@ const finalSchemas = schema
   .button:disabled { background: var(--panel-2); color: var(--ink-2); border-color: var(--input-line); cursor: progress; transform: none; }
   .button-outline { background: var(--card); color: var(--navy); border-color: var(--navy); }
   @media (hover: hover) and (pointer: fine) {
-    .nav-link:hover, .status-links a:hover { color: var(--navy); }
+    .nav-link:hover, .status-links a:hover { color: var(--accent); }
+    .nav-link:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+    .nav-dropdown-trigger[aria-expanded='true'] { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
     .nav-theme-toggle:hover { background: var(--panel-2); color: var(--navy); }
+      .nav-dropdown-feature:hover,
+      .nav-dropdown-item:hover { background: color-mix(in srgb, var(--accent) 7%, var(--panel-2)); transform: translateY(-1px); }
+    .nav-more-panel a:hover { background: var(--panel-2); color: var(--ink); }
     .button:not(:disabled):hover { background: var(--navy-2); border-color: var(--navy-2); }
     .button-outline:not(:disabled):hover { background: var(--panel-2); color: var(--navy); border-color: var(--navy-2); }
   }
-  @media (max-width: 1000px) { .header-inner { gap: 16px; } .nav-links { gap: 2px; } .nav-link { font-size: 11px; padding-inline: 6px; } }
+  @media (max-width: 1000px) { .header-inner { gap: 16px; } .nav-links { gap: 2px; } .nav-link { font-size: 12px; padding-inline: 7px; } }
   @media (max-width: 800px) {
     .site-header {
       top: 8px;
@@ -605,6 +643,7 @@ const finalSchemas = schema
       height: calc(100svh - 84px - env(safe-area-inset-bottom, 0px));
       overflow-y: auto;
       overscroll-behavior: contain;
+      flex-wrap: nowrap;
       flex-direction: column;
       align-items: stretch;
       gap: 6px;
@@ -616,16 +655,16 @@ const finalSchemas = schema
       z-index: 60;
     }
     .nav-js .nav-links.nav-open { display: flex; }
-    .nav-js .nav-links.nav-open .nav-link,
-    .nav-js .nav-links.nav-open .nav-more {
+    .nav-js .nav-links.nav-open > * {
       animation: nav-link-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    .nav-js .nav-links.nav-open .nav-link:nth-child(1) { animation-delay: 40ms; }
-    .nav-js .nav-links.nav-open .nav-link:nth-child(2) { animation-delay: 90ms; }
-    .nav-js .nav-links.nav-open .nav-link:nth-child(3) { animation-delay: 140ms; }
-    .nav-js .nav-links.nav-open .nav-link:nth-child(4) { animation-delay: 190ms; }
-    .nav-js .nav-links.nav-open .nav-link:nth-child(5) { animation-delay: 240ms; }
-    .nav-js .nav-links.nav-open .nav-more { animation-delay: 290ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(1) { animation-delay: 40ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(2) { animation-delay: 90ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(3) { animation-delay: 140ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(4) { animation-delay: 190ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(5) { animation-delay: 240ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(6) { animation-delay: 290ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(7) { animation-delay: 340ms; }
 
     @keyframes nav-link-enter {
       from {
@@ -638,6 +677,14 @@ const finalSchemas = schema
       }
     }
     .nav-link { font-size: 15px; justify-content: flex-start; padding: 10px 14px; border-radius: 8px; }
+    .nav-dropdown { width: 100%; }
+    .nav-dropdown-trigger { width: 100%; justify-content: space-between; }
+    .nav-dropdown-panel { position: static; width: 100%; max-height: none; overflow: visible; margin: 4px 0 8px; padding: 6px; border-radius: 12px; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transform: none; }
+    .nav-dropdown-grid { grid-template-columns: 1fr; gap: 2px; }
+    .nav-dropdown-feature { grid-row: auto; margin-bottom: 4px; }
+    .nav-dropdown-art { max-width: 360px; margin-block: 10px 12px; }
+    .nav-dropdown-feature-action { margin-top: 10px; }
+    .nav-dropdown-item { min-height: 0; padding: 10px 12px; }
     .nav-more { min-width: 0; }
     .nav-more-btn { width: 100%; }
     .nav-more-panel { position: static; margin: 4px 0 6px 14px; border: 0; border-left: 2px solid var(--line); border-radius: 0; box-shadow: none; background: transparent; padding: 0 0 0 12px; }

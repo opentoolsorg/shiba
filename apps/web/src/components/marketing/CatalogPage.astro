@@ -1,0 +1,107 @@
+---
+import '../../styles/landing.css';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import type { MarketingItem } from '../../data/marketing-catalogs';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  eyebrow: string;
+  headline: string;
+  lead: string;
+  items: MarketingItem[];
+  basePath: string;
+  breadcrumbs: Array<{ name: string; path: string }>;
+}
+const { title, description, path, eyebrow, headline, lead, items, basePath, breadcrumbs } = Astro.props;
+---
+<MarketingPage title={title} description={description} path={path} breadcrumbs={breadcrumbs}>
+  <div class="landing catalog-page">
+    <section class="catalog-hero" data-motion="hero">
+      <div class="lp-shell catalog-hero-inner">
+        <p class="lp-eyebrow">{eyebrow}</p>
+        <h1>{headline}</h1>
+        <p class="catalog-lead">{lead}</p>
+        <div class="catalog-metrics"><span>{items.length} guides</span><span>Shiba brand system</span><span>Approval-first</span></div>
+      </div>
+    </section>
+    <section class="lp-shell catalog-grid-section" aria-label={`${eyebrow} catalog`}>
+      <div class:list={['catalog-grid', items.length === 4 && 'catalog-grid-compact']}>
+        {items.map((item, index) => (
+          <a
+            class:list={[
+              'catalog-card',
+              'lp-card-lift',
+              index === 0 && 'catalog-card-lead',
+              (index === 1 || index === 2) && 'catalog-card-support',
+            ]}
+            data-motion="reveal"
+            style={`--lp-i:${index}`}
+            href={`${basePath}/${item.slug}/`}
+          >
+            <div class="catalog-card-top"><span>{item.eyebrow}</span><span>{String(index + 1).padStart(2, '0')}</span></div>
+            <h2>{item.name}</h2>
+            <p>{item.summary}</p>
+            <div class="catalog-card-meta"><span>{item.outcome}</span><span>{item.cadence}</span></div>
+          </a>
+        ))}
+      </div>
+    </section>
+  </div>
+</MarketingPage>
+<script>
+  import { initLandingMotion } from '../../lib/landing-motion';
+  initLandingMotion();
+</script>
+<style>
+  .catalog-hero { padding: 68px 0 44px; border-bottom: 1px solid var(--lp-line); }
+  .catalog-hero-inner { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(280px,.75fr); align-items: end; gap: 12px 48px; }
+  .catalog-hero .lp-eyebrow { grid-column: 1 / -1; margin-bottom: 0; }
+  .catalog-hero h1 { grid-column: 1; margin: 0; max-width: 760px; font-size: clamp(48px, 6.2vw, 76px); line-height: 1; letter-spacing: -.06em; font-weight: 500; text-wrap: balance; }
+  .catalog-lead { grid-column: 2; grid-row: 2; max-width: 540px; margin: 0 0 5px; color: var(--lp-ink2); font-size: 16px; line-height: 1.6; }
+  .catalog-metrics { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 14px; margin-top: 12px; }
+  .catalog-metrics span { padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--lp-ink2); font: 500 10px/1.5 var(--lp-font-mono); letter-spacing: .06em; text-transform: uppercase; }
+  .catalog-metrics span + span::before { content: '·'; margin-right: 14px; color: var(--lp-accent); }
+  .catalog-grid-section { padding-block: 48px 80px; }
+  .catalog-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+  .catalog-grid-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-card { grid-column: span 4; min-width: 0; display: flex; flex-direction: column; min-height: 240px; padding: 24px; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); color: inherit; text-decoration: none; }
+  .catalog-card-lead { grid-column: span 6; min-height: 280px; padding: 30px; border-color: color-mix(in srgb, var(--lp-accent) 22%, var(--lp-line)); background: color-mix(in srgb, var(--lp-accent) 7%, var(--lp-card)); }
+  .catalog-card-support { grid-column: span 3; }
+  .catalog-grid-compact .catalog-card { grid-column: span 1; }
+  .catalog-card-top { display: flex; justify-content: space-between; gap: 12px; color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .09em; text-transform: uppercase; }
+  .catalog-card-top span:first-child { padding: 4px 8px; border: 1px solid var(--lp-line2); border-radius: 999px; }
+  .catalog-card h2 { margin: 30px 0 10px; font-size: 24px; letter-spacing: -.035em; }
+  .catalog-card p { margin: 0; color: var(--lp-ink2); font-size: 14px; line-height: 1.6; }
+  .catalog-card-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 22px; }
+  .catalog-card-meta span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+  .catalog-card-meta span + span::before { content: '·'; margin-right: 8px; }
+  .catalog-card-lead h2 { max-width: 16ch; margin-top: 38px; color: var(--lp-ink); font-size: clamp(30px, 3vw, 38px); line-height: 1.08; }
+  .catalog-card-lead p, .catalog-card-lead .catalog-card-meta span { color: var(--lp-ink2); }
+  .catalog-card-lead .catalog-card-top { color: var(--lp-ink2); }
+  .catalog-card-lead .catalog-card-top span:first-child { color: var(--lp-accent); border-color: color-mix(in srgb, var(--lp-accent) 24%, var(--lp-line)); }
+  @media (max-width: 980px) {
+    .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .catalog-card, .catalog-card-support { grid-column: span 1; }
+    .catalog-card-lead { grid-column: span 2; }
+    .catalog-grid-compact .catalog-card-lead { grid-column: span 1; }
+    .catalog-hero-inner { grid-template-columns: minmax(0,1fr) minmax(240px,.8fr); gap: 12px 28px; }
+    .catalog-hero h1 { font-size: clamp(44px, 6.8vw, 64px); }
+  }
+  @media (max-width: 620px) {
+    .catalog-grid, .catalog-grid-compact { grid-template-columns: 1fr; }
+    .catalog-card, .catalog-card-lead, .catalog-card-support { grid-column: span 1; }
+    .catalog-hero { padding: 52px 0 32px; }
+    .catalog-hero-inner { grid-template-columns: 1fr; gap: 14px; }
+    .catalog-hero h1 { grid-column: 1; font-size: clamp(38px, 10.5vw, 48px); }
+    .catalog-lead { grid-column: 1; grid-row: auto; font-size: 15px; }
+    .catalog-metrics { grid-column: 1; gap: 8px; margin-top: 2px; }
+    .catalog-metrics span { font-size: 8px; }
+    .catalog-metrics span + span::before { margin-right: 8px; }
+    .catalog-grid-section { padding-block: 32px 56px; }
+    .catalog-card { min-height: 0; }
+    .catalog-card-lead { min-height: 220px; padding: 24px; }
+    .catalog-card-lead h2 { margin-top: 30px; font-size: 28px; }
+  }
+</style>

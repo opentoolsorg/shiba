@@ -97,13 +97,13 @@ export interface OnboardingJourneyProps {
 const BUTTON =
   "min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:opacity-40";
 const PRIMARY =
-  "min-h-11 rounded-[var(--radius-button)] bg-[var(--primary)] px-4 py-2 font-mono text-xs font-semibold text-[var(--primary-text)] shadow-[2px_2px_0_var(--sh-card)] hover:bg-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:opacity-40 active:translate-y-px";
+  "min-h-11 rounded-[var(--radius-button)] bg-[var(--primary)] px-4 py-2 font-mono text-xs font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] hover:bg-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:opacity-40 active:translate-y-px";
 const CARD = "rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-4";
 
 function StatusChip({ tone, children }: { tone: "ready" | "waiting" | "failed"; children: ReactNode }): JSX.Element {
   const toneClass =
     tone === "ready"
-      ? "border-[color-mix(in_oklch,var(--success)_35%,transparent)] text-[var(--success)]"
+      ? "border-[color-mix(in_oklch,var(--success)_35%,transparent)] text-[var(--success-fg)]"
       : tone === "failed"
         ? "border-[var(--destructive)] text-[var(--destructive)]"
         : "border-[color-mix(in_oklch,var(--warning-fg)_35%,transparent)] text-[var(--warning-fg)]";
@@ -507,7 +507,7 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
                   aria-hidden="true"
                   className={`grid size-5 shrink-0 place-items-center rounded-full border text-[10px] font-semibold ${
                     step.state === "done"
-                      ? "border-[var(--success)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success)]"
+                      ? "border-[var(--success)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
                       : current
                         ? "border-[var(--primary)] text-[var(--fg)]"
                         : "border-[var(--border-1)]"

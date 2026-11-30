@@ -1,0 +1,254 @@
+---
+import '../../styles/landing.css';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import type { MarketingItem } from '../../data/marketing-catalogs';
+
+interface Props {
+  item: MarketingItem;
+  items: MarketingItem[];
+  basePath: string;
+  sectionName: string;
+  breadcrumbs: Array<{ name: string; path: string }>;
+}
+const { item, items, basePath, sectionName, breadcrumbs } = Astro.props;
+const related = items.filter((entry) => entry.slug !== item.slug).slice(0, 3);
+const isFeature = sectionName === 'features';
+const pageTitle = isFeature
+  ? `${item.name} — AI employee feature | Shiba`
+  : `AI employees for ${item.name} — Shiba`;
+const pageDescription = `${item.summary} Learn how Shiba keeps this work scoped, reviewable, and approval-first.`;
+const pageUrl = `https://tryshiba.dev${basePath}/${item.slug}/`;
+const workflowLabels = ['Brief', 'Approve', 'Review'];
+const faqs = [
+  {
+    q: `What does ${item.name} help prepare?`,
+    a: `${item.summary} The first practical step is simple: ${item.points[0]}`,
+  },
+  {
+    q: 'Does it act without a human decision?',
+    a: `No. Shiba prepares work for review, and the boundary stays explicit: ${item.boundary}`,
+  },
+  {
+    q: 'What should a team review first?',
+    a: `${item.points[1] ?? item.points[0]} Then compare the returned artifact, checks, and remaining uncertainty before using it.`,
+  },
+];
+const schemas = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: pageTitle,
+    description: pageDescription,
+    url: pageUrl,
+    isPartOf: { '@type': 'WebSite', name: 'Shiba', url: 'https://tryshiba.dev/' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((faq) => ({
+      '@type': 'Question',
+      name: faq.q,
+      acceptedAnswer: { '@type': 'Answer', text: faq.a },
+    })),
+  },
+];
+---
+<MarketingPage title={pageTitle} description={pageDescription} path={`${basePath}/${item.slug}/`} breadcrumbs={breadcrumbs} schema={schemas}>
+  <div class="landing detail-page">
+    <section class="detail-hero" data-motion="hero">
+      <div class="lp-shell detail-hero-inner">
+        <p class="lp-eyebrow">{sectionName} / {item.eyebrow}</p>
+        <h1>{item.name}</h1>
+        <p class="detail-lead">{item.summary}</p>
+        <div class="detail-metrics"><span>{item.outcome}</span><span>{item.cadence}</span><span>Approval-first</span></div>
+        <div class="detail-flow" aria-label="Approval-first workflow">
+          {workflowLabels.map((label, index) => (
+            <div class="detail-flow-step">
+              <span>{String(index + 1).padStart(2, '0')}</span>
+              <strong>{label}</strong>
+              <small>{index === 0 ? 'Scope the output' : index === 1 ? 'Keep the decision' : 'Use the evidence'}</small>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="lp-shell detail-body" data-motion="reveal">
+      <div class="detail-copy">
+        <p class="lp-eyebrow">How it works</p>
+        <h2>Clear scope. Reviewable output. Human control.</h2>
+        <p class="detail-intro">
+          {isFeature
+            ? `${item.name} is designed as a controlled Shiba workflow, not a background automation. Use it when you need ${item.outcome.toLowerCase()} with a visible approval boundary.`
+            : `For ${item.name}, Shiba turns repeated team work into reviewable briefs and artifacts. Use it when you need ${item.outcome.toLowerCase()} without giving up ownership or the final decision.`}
+        </p>
+        <div class="detail-points">
+          {item.points.map((point, index) => (
+            <article>
+              <span>{String(index + 1).padStart(2, '0')}</span>
+              <div>
+                <h3>{index === 0 ? 'Set the working boundary' : index === 1 ? 'Keep execution reviewable' : 'Return evidence, not just output'}</h3>
+                <p>{point}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+      <aside class="boundary-card">
+        <span>Boundary</span>
+        <h2>What it does not do</h2>
+        <p>{item.boundary}</p>
+        <ul>
+          <li>Human approval before execution</li>
+          <li>Scoped workspace and repository access</li>
+          <li>Review before publishing or sending</li>
+        </ul>
+        <a class="lp-btn lp-btn-primary" href="/docs/overview/">Read the docs</a>
+      </aside>
+    </section>
+
+    <section class="lp-shell proof-section" aria-label={`${item.name} review surface`} data-motion="reveal">
+      <div class="section-head">
+        <p class="lp-eyebrow">Review surface</p>
+        <h2>Know what good output looks like before you approve it.</h2>
+      </div>
+      <div class="proof-grid">
+        <article>
+          <span>Expected outcome</span>
+          <h3>{item.outcome}</h3>
+          <p>Use the outcome as the acceptance shape for the brief, then inspect the returned artifact against it.</p>
+        </article>
+        <article>
+          <span>Operating rhythm</span>
+          <h3>{item.cadence}</h3>
+          <p>Repeat the workflow only where review cost stays lower than the value of the prepared work.</p>
+        </article>
+        <article>
+          <span>Control model</span>
+          <h3>Approval-first</h3>
+          <p>Every run starts as a proposal. External publishing, sending, deployment, and payment remain separate human decisions.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="lp-shell faq-section" aria-label={`${item.name} questions`} data-motion="reveal">
+      <div class="section-head">
+        <p class="lp-eyebrow">Questions</p>
+        <h2>Before you use {item.name}</h2>
+      </div>
+      <div class="faq-list">
+        {faqs.map((faq) => (
+          <details>
+            <summary>{faq.q}</summary>
+            <p>{faq.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="lp-shell detail-cta" data-motion="reveal">
+      <p class="lp-eyebrow">Start controlled</p>
+      <h2>Put {item.name} inside a workflow you own.</h2>
+      <p>Self-hosted AI employees for code, research, marketing, and operations — with approval before execution.</p>
+      <div class="detail-cta-actions">
+        <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open the app</a>
+        <a class="lp-btn lp-btn-secondary" href={`${basePath}/`}>Back to {sectionName}</a>
+      </div>
+    </section>
+
+    <section class="lp-shell related-section" aria-label={`Related ${sectionName}`}>
+      <div class="related-head"><p class="lp-eyebrow">Continue</p><h2>Related {sectionName}</h2></div>
+      <div class="related-grid">
+        {related.map((entry) => <a href={`${basePath}/${entry.slug}/`} class="related-card lp-card-lift"><span>{entry.eyebrow}</span><h3>{entry.name}</h3><p>{entry.summary}</p></a>)}
+      </div>
+    </section>
+  </div>
+</MarketingPage>
+<script>
+  import { initLandingMotion } from '../../lib/landing-motion';
+  initLandingMotion();
+</script>
+<style>
+  .detail-hero { padding: 68px 0 48px; border-bottom: 1px solid var(--lp-line); }
+  .detail-hero-inner { display: grid; grid-template-columns: minmax(0,1fr) minmax(320px,.78fr); align-items: center; gap: 14px 56px; }
+  .detail-hero .lp-eyebrow { grid-column: 1 / -1; margin: 0; }
+  .detail-hero h1 { grid-column: 1; grid-row: 2; margin: 0; max-width: 660px; font-size: clamp(54px, 6.2vw, 82px); line-height: 1; letter-spacing: -.06em; font-weight: 500; text-wrap: balance; }
+  .detail-lead { grid-column: 1; grid-row: 3; max-width: 640px; margin: 0; color: var(--lp-ink2); font-size: 17px; line-height: 1.6; text-wrap: pretty; }
+  .detail-metrics { grid-column: 1; grid-row: 4; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin-top: 8px; }
+  .detail-metrics span { color: var(--lp-ink2); font: 500 10px/1.5 var(--lp-font-mono); letter-spacing: .05em; text-transform: uppercase; }
+  .detail-metrics span + span::before { content: '·'; margin-right: 8px; color: var(--lp-accent); }
+  .detail-flow { grid-column: 2; grid-row: 2 / 5; display: grid; grid-template-columns: 1fr; width: 100%; margin: 0; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); overflow: hidden; }
+  .detail-flow-step { position: relative; display: grid; grid-template-columns: 32px minmax(0,1fr); align-items: start; gap: 2px 12px; min-height: 78px; padding: 15px 17px; text-align: left; }
+  .detail-flow-step + .detail-flow-step { border-top: 1px solid var(--lp-line); }
+  .detail-flow-step span { grid-row: 1 / span 2; }
+  .detail-flow-step span { color: var(--lp-accent); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .12em; }
+  .detail-flow-step strong { color: var(--lp-ink); font-size: 18px; letter-spacing: -.02em; }
+  .detail-flow-step small { color: var(--lp-ink2); font-size: 12px; line-height: 1.4; }
+  .detail-body { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 24px; padding-block: 64px 48px; }
+  .detail-copy h2, .section-head h2, .related-head h2, .detail-cta h2 { margin: 0; max-width: 760px; font-size: clamp(34px, 5vw, 56px); line-height: 1.02; letter-spacing: -.048em; }
+  .detail-intro { max-width: 760px; margin: 20px 0 0; color: var(--lp-ink2); font-size: 17px; line-height: 1.65; }
+  .detail-points { display: grid; gap: 12px; margin-top: 34px; }
+  .detail-points article { display: grid; grid-template-columns: 62px 1fr; gap: 18px; padding: 22px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); }
+  .detail-points article > span { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--lp-line2); border-radius: 999px; color: var(--lp-accent); font: 600 11px/1.5 var(--lp-font-mono); }
+  .detail-points h3 { margin: 0 0 7px; font-size: 18px; letter-spacing: -.02em; }
+  .detail-points p { margin: 0; color: var(--lp-ink2); font-size: 15px; line-height: 1.62; }
+  .boundary-card { position: sticky; top: 96px; align-self: start; padding: 26px; border: 1px solid color-mix(in srgb, var(--lp-accent) 16%, var(--lp-line)); border-radius: 18px; background: color-mix(in srgb, var(--lp-accent) 4%, var(--lp-card)); }
+  .boundary-card > span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
+  .boundary-card h2 { margin: 18px 0 10px; font-size: 28px; letter-spacing: -.03em; }
+  .boundary-card p { margin: 0 0 18px; color: var(--lp-ink2); font-size: 14px; line-height: 1.65; }
+  .boundary-card ul { display: grid; gap: 10px; margin: 0 0 24px; padding: 0; list-style: none; }
+  .boundary-card li { position: relative; padding-left: 20px; color: var(--lp-ink); font-size: 13px; line-height: 1.45; }
+  .boundary-card li::before { content: '✓'; position: absolute; left: 0; color: var(--lp-accent); font-weight: 600; }
+  .proof-section, .faq-section { padding-block: 20px 64px; }
+  .section-head { margin-bottom: 28px; }
+  .proof-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .proof-grid article { min-height: 190px; padding: 24px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); }
+  .proof-grid article > span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
+  .proof-grid h3 { margin: 34px 0 10px; font-size: 22px; letter-spacing: -.03em; }
+  .proof-grid p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.6; }
+  .faq-list { display: grid; gap: 10px; max-width: 900px; }
+  .faq-list details { border: 1px solid var(--lp-line); border-radius: 14px; background: var(--lp-card); transition: border-color 150ms var(--lp-motion-ease); }
+  .faq-list summary { cursor: pointer; padding: 18px 20px; color: var(--lp-ink); font-weight: 600; list-style-position: inside; }
+  .faq-list details p { margin: 0; padding: 0 20px 18px; color: var(--lp-ink2); font-size: 14px; line-height: 1.65; }
+  .detail-cta { margin-block: 8px 72px; padding: 44px; border: 1px solid var(--lp-line); border-radius: 20px; background: var(--lp-panel); text-align: center; box-shadow: var(--lp-shadow); }
+  .detail-cta h2 { margin-inline: auto; }
+  .detail-cta p:not(.lp-eyebrow) { max-width: 620px; margin: 18px auto 0; color: var(--lp-ink2); font-size: 16px; line-height: 1.6; }
+  .detail-cta-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
+  .related-section { padding-block: 0 88px; }
+  .related-head { margin-bottom: 28px; }
+  .related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .related-card { min-height: 180px; padding: 22px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); color: inherit; text-decoration: none; }
+  .related-card span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .1em; text-transform: uppercase; }
+  .related-card h3 { margin: 32px 0 8px; font-size: 21px; letter-spacing: -.025em; }
+  .related-card p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.55; }
+  @media (max-width: 900px) {
+    .detail-hero-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+    .detail-hero h1, .detail-lead, .detail-metrics { width: 100%; }
+    .detail-metrics { justify-content: center; }
+    .detail-flow { grid-template-columns: repeat(3,minmax(0,1fr)); width: min(720px,100%); margin-top: 14px; }
+    .detail-flow-step { display: flex; flex-direction: column; min-height: 96px; padding: 16px; }
+    .detail-flow-step + .detail-flow-step { border-top: 0; border-left: 1px solid var(--lp-line); }
+    .detail-flow-step span { grid-row: auto; }
+    .detail-body { grid-template-columns: 1fr; }
+    .boundary-card { position: static; }
+    .proof-grid, .related-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 620px) {
+    .detail-hero { padding: 50px 0 34px; }
+    .detail-hero-inner { align-items: flex-start; text-align: left; gap: 14px; }
+    .detail-hero h1 { font-size: clamp(40px, 10.5vw, 50px); }
+    .detail-lead { font-size: 15px; }
+    .detail-metrics { justify-content: flex-start; gap: 6px; margin-top: 2px; }
+    .detail-metrics span { font-size: 8px; }
+    .detail-metrics span + span::before { margin-right: 6px; }
+    .detail-flow { grid-template-columns: 1fr; margin-top: 8px; }
+    .detail-flow-step { display: grid; grid-template-columns: 24px 1fr; min-height: 66px; padding: 12px 14px; }
+    .detail-flow-step + .detail-flow-step { border-left: 0; border-top: 1px solid var(--lp-line); }
+    .detail-flow-step span { grid-row: 1 / span 2; }
+    .detail-flow-step strong { font-size: 15px; }
+    .detail-flow-step small { font-size: 10px; }
+    .detail-points article { grid-template-columns: 1fr; gap: 12px; }
+    .detail-cta { padding: 30px 20px; }
+    .proof-grid, .related-grid { grid-template-columns: 1fr; }
+  }
+</style>

@@ -1,7 +1,8 @@
-/* Neutral theme tokens — design tokens for Shiba app shell.
-   Page bg #fafafa, text #0a0a0a, muted #71717a, border zinc-200 (#e4e4e7),
-   card white, secondary/hover grays (#f4f4f5/#e4e4e7), radii (6/8/12px), Geist font. */
+/* Shiba dashboard styles. Canonical color, shape, elevation, and motion tokens
+   come from @shiba/theme/tokens.css; this file keeps app-specific data-viz,
+   diff, and component rules. */
 @import url("/fonts/fonts.css");
+@import "@shiba/theme/tokens.css";
 @layer ui-sdk;
 @tailwind base;
 @tailwind components;
@@ -9,78 +10,17 @@
 
 :root {
   color-scheme: light;
-  /* Light theme: clean neutral palette */
-  --paper: #fafafa;
-  --ink: #0a0a0a;
-  --ink-2: #71717a;
-  --line: #e4e4e7;
-  --navy: #0a0a0a;
-  --paper-dot: transparent;
-  --paper-shadow: transparent;
-  --bg: var(--paper);
-  --chrome: var(--bg);
-  --panel: #fafafa;
-  --card: #ffffff;
-  --card-hover: #f4f4f5;
-  --popover: #ffffff;
-  --popover-hover: #f4f4f5;
-  --input: #ffffff;
-  --button: #ffffff;
-  --button-hover: #f4f4f5;
-  --inverse: var(--fg);
-  --inverse-hover: color-mix(in oklch, var(--fg) 88%, var(--bg));
-  --inverse-text: var(--bg);
-  --secondary: #f4f4f5;
-  --secondary-hover: #e4e4e7;
-  --section: #f4f4f5;
-  --muted: #f4f4f5;
-  --overlay: rgba(0, 0, 0, 0.4);
-  --overlay-media: rgba(0, 0, 0, 0.92);
-  --overlay-fg: #ffffff;
-  --fg: var(--ink);
-  --text: var(--fg);
-  --muted-foreground-1: #52525b;
-  --muted-foreground-2: var(--ink-2);
-  --muted-foreground-3: #a1a1aa;
-  --icon-muted: #71717a;
-  --knowledge-muted: #71717a;
-  --muted-light: #a1a1aa;
-  --surface-subtle: #f0f0f0;
-  --sidebar-surface: #f5f5f5;
-  --text-link: var(--primary);
-  --border-1: var(--line);
-  --border-2: #e4e4e7;
-  --border-3: #d4d4d8;
-  --primary: var(--navy);
   --shader-ink: var(--navy);
-  --primary-soft: rgba(10, 10, 10, 0.06);
-  --primary-soft-hover: rgba(10, 10, 10, 0.1);
-  --primary-text: #ffffff;
-  --ring: #0a0a0a;
-  --destructive: #b91c1c;
-  --destructive-fg: #b91c1c;
-  --destructive-soft: rgba(239, 68, 68, 0.1);
-  --destructive-soft-hover: rgba(239, 68, 68, 0.16);
-  --destructive-text: #ffffff;
-  --warning: #f59e0b;
-  --warning-fg: #b45309;
-  --warning-subtle: rgba(245, 158, 11, 0.1);
-  --success: #047857;
-  --success-fg: #047857;
-  --info: var(--navy);
-  --complete: #8b5cf6;
-  --attention: #b45309;
-  --progress: #f59e0b;
   --purple: oklch(60% .21 292);
   --pink: oklch(63% .2 355);
   --orange: oklch(65% .17 55);
   --lime: oklch(63% .18 128);
-  --diff-add: #10b981;
-  --diff-del: #ef4444;
+  --diff-add: var(--success-fg);
+  --diff-del: var(--danger-fg);
   --diff-add-wash: #f0fdf4;
   --diff-del-wash: #fef2f2;
-  --diff-add-emphasis: rgba(16, 185, 129, 0.15);
-  --diff-del-emphasis: rgba(239, 68, 68, 0.15);
+  --diff-add-emphasis: color-mix(in oklch, var(--diff-add) 15%, transparent);
+  --diff-del-emphasis: color-mix(in oklch, var(--diff-del) 15%, transparent);
   --chart-1: oklch(63% .12 187);
   --chart-2: oklch(63% .16 20);
   --chart-3: oklch(60% .14 245);
@@ -93,102 +33,19 @@
   --sh-plate: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --highlight-top: transparent;
   --card-hairline: transparent;
-  --sh-card: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
-  --sh-overlay: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
-  --sh-composer: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-  --sh-sheet: 0 20px 25px -5px rgba(0, 0, 0, 0.08);
   --gradient-panel-air: none;
 
-  /* Radii tokens: 6/8/12px */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius: 8px;
-  --radius-inner: 6px;
-  --radius-button: 8px;
-  --radius-kbd: 4px;
-  --radius-card: 12px;
-  --radius-overlay: 12px;
-  --radius-panel: 12px;
-
-  /* Typography & fonts */
-  --font-sans: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
-  --font-display: "Geist", system-ui, sans-serif;
-  --font-body: var(--font-sans);
-
-  /* Focus & motion */
-  --focus: 2px solid var(--ring);
-  --ease-out: cubic-bezier(0, 0, .2, 1);
-  --dur-fast: 150ms;
-  --dur-med: 320ms;
 }
 
 .dark, html.dark {
   color-scheme: dark;
-  /* Dark theme: sensible zinc dark values */
-  --paper: #09090b;
-  --ink: #fafafa;
-  --ink-2: #a1a1aa;
-  --line: #27272a;
-  --navy: #fafafa;
-  --paper-dot: transparent;
-  --paper-shadow: transparent;
-  --chrome: var(--bg);
-  --panel: #18181b;
-  --card: #18181b;
-  --card-hover: #27272a;
-  --popover: #18181b;
-  --popover-hover: #27272a;
-  --input: #18181b;
-  --button: #27272a;
-  --button-hover: #3f3f46;
-  --inverse: var(--fg);
-  --inverse-hover: color-mix(in oklch, var(--fg) 88%, var(--bg));
-  --inverse-text: var(--bg);
-  --secondary: #27272a;
-  --secondary-hover: #3f3f46;
-  --section: #18181b;
-  --muted: #27272a;
-  --overlay: rgba(0, 0, 0, 0.7);
-  --overlay-media: rgba(0, 0, 0, 0.95);
-  --overlay-fg: #fafafa;
-  --text: var(--fg);
-  --muted-foreground-1: #d4d4d8;
-  --muted-foreground-2: var(--ink-2);
-  --muted-foreground-3: #71717a;
-  --icon-muted: #a1a1aa;
-  --text-link: var(--navy);
-  --border-1: var(--line);
-  --border-2: #3f3f46;
-  --border-3: #52525b;
   --shader-ink: var(--navy);
-  --primary: var(--navy);
-  --primary-soft: rgba(250, 250, 250, 0.12);
-  --primary-soft-hover: rgba(250, 250, 250, 0.18);
-  --primary-text: #09090b;
-  --ring: #d4d4d8;
-  --destructive: #f87171;
-  --destructive-fg: #fca5a5;
-  --destructive-soft: rgba(248, 113, 113, 0.16);
-  --destructive-soft-hover: rgba(248, 113, 113, 0.24);
-  --destructive-text: #09090b;
-  --warning: #fbbf24;
-  --warning-fg: #fbbf24;
-  --warning-subtle: rgba(251, 191, 36, 0.12);
-  --success: #34d399;
-  --success-fg: #6ee7b7;
-  --info: var(--navy);
-  --complete: #a78bfa;
-  --attention: #fbbf24;
-  --progress: #fbbf24;
   --purple: oklch(60% .21 292);
   --pink: oklch(63% .2 355);
   --orange: oklch(65% .17 55);
   --lime: oklch(63% .18 128);
-  --diff-add: #34d399;
-  --diff-del: #f87171;
+  --diff-add: var(--success-fg);
+  --diff-del: var(--danger-fg);
   --diff-add-wash: color-mix(in lab, var(--card) 90%, var(--diff-add));
   --diff-del-wash: color-mix(in lab, var(--card) 90%, var(--diff-del));
   --diff-add-emphasis: color-mix(in oklch, var(--diff-add) 32%, transparent);
@@ -203,15 +60,10 @@
   --chart-8: oklch(66.5% .12 220);
   --chart-other: var(--muted-foreground-3);
   --sh-plate: none;
-  --sh-card: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
-  --sh-overlay: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
-  --sh-composer: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
-  --sh-sheet: 0 20px 25px -5px rgba(0, 0, 0, 0.6);
   --highlight-top: transparent;
   --card-hairline: transparent;
   --gradient-panel-air: none;
 }
-
 * {
   box-sizing: border-box;
 }
@@ -301,7 +153,7 @@ select:focus-visible,
   background: linear-gradient(
     90deg,
     var(--section) 0%,
-    var(--muted) 50%,
+    var(--surface-muted) 50%,
     var(--section) 100%
   );
   background-size: 200% 100%;
@@ -486,8 +338,8 @@ select:focus-visible,
   --shiba-context-w: 265px;
   --shiba-detail-w: 510px;
   --shiba-shell-gap: 8px;
-  --shiba-card-radius: 14px;
-  --shiba-shell-bg: #f3f3f4;
+  --shiba-card-radius: var(--radius-card-sm);
+  --shiba-shell-bg: var(--background);
 
   --shiba-space-1: 4px;
   --shiba-space-2: 8px;
@@ -499,36 +351,23 @@ select:focus-visible,
   --shiba-space-10: 40px;
   --shiba-space-12: 48px;
 
-  --shiba-elev-1: 0 1px 2px rgb(15 15 20 / 0.04), 0 1px 1px rgb(15 15 20 / 0.02);
-  --shiba-elev-2: 0 8px 18px -8px rgb(15 15 20 / 0.14), 0 2px 4px -2px rgb(15 15 20 / 0.06);
-  --shiba-elev-3: 0 28px 56px -16px rgb(15 15 20 / 0.24), 0 8px 16px -8px rgb(15 15 20 / 0.1);
+  --shiba-elev-1: var(--shadow-card);
+  --shiba-elev-2: var(--shadow-overlay);
+  --shiba-elev-3: var(--shadow-overlay);
 
-  --shiba-status-backlog: #a1a1aa;
-  --shiba-status-todo: #71717a;
-  --shiba-status-progress: #e8730c;
-  --shiba-status-review: #7c3aed;
-  --shiba-status-done: #16a34a;
-  --shiba-today: #e5484d;
+  --shiba-status-backlog: var(--muted-light);
+  --shiba-status-todo: var(--muted);
+  --shiba-status-progress: var(--warning-fg);
+  --shiba-status-review: var(--accent);
+  --shiba-status-done: var(--success-fg);
+  --shiba-today: var(--danger-fg);
   --shiba-hover: color-mix(in oklch, var(--fg) 4%, transparent);
   --shiba-selected: color-mix(in oklch, var(--fg) 7%, transparent);
 
-  --shiba-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --shiba-dur-1: 140ms;
-  --shiba-dur-2: 220ms;
-  --shiba-dur-3: 300ms;
-}
-
-.dark, html.dark {
-  --shiba-shell-bg: #09090b;
-  --shiba-elev-1: 0 1px 2px rgb(0 0 0 / 0.5);
-  --shiba-elev-2: 0 10px 22px -10px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
-  --shiba-elev-3: 0 30px 60px -14px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.06);
-  --shiba-status-backlog: #71717a;
-  --shiba-status-todo: #a1a1aa;
-  --shiba-status-progress: #fb923c;
-  --shiba-status-review: #a78bfa;
-  --shiba-status-done: #4ade80;
-  --shiba-today: #ff6369;
+  --shiba-ease: var(--ease-out);
+  --shiba-dur-1: var(--dur-fast);
+  --shiba-dur-2: var(--dur-med);
+  --shiba-dur-3: var(--dur-med);
 }
 
 /* Shell + columns */
@@ -1141,7 +980,7 @@ select:focus-visible,
 .shiba-destination-panel { width: var(--shiba-context-w); min-width: var(--shiba-context-w); background: var(--panel); border-right: 1px solid var(--border-1); border-radius: 0; }
 .shiba-app-rail { background: var(--panel); }
 .shiba-content-card { border: 1px solid var(--border-1); border-radius: var(--shiba-card-radius); background: var(--card); box-shadow: var(--shiba-elev-1); }
-.shiba-app-shell { --shiba-context-w: 272px; --shiba-shell-gap: 12px; --shiba-card-radius: 12px; }
+.shiba-app-shell { --shiba-context-w: 272px; --shiba-shell-gap: 12px; }
 .shiba-app-shell .shiba-context-panel { background: var(--panel); box-shadow: none; }
 .shiba-app-shell .shiba-nav-item { min-height: 40px; }
 .shiba-app-shell .shiba-context-panel > div:first-child { min-height: 32px; }
@@ -1183,7 +1022,7 @@ select:focus-visible,
 .shiba-overview-run-icon { width: 32px; height: 32px; background: var(--panel); border: 0; }
 .shiba-overview-run-meta { display: flex; align-items: flex-end; flex-direction: column; gap: 7px; flex-shrink: 0; }
 .shiba-overview-panel-footer { display: flex; min-height: 44px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 20px; border-top: 1px solid var(--border-1); font-size: 11px; color: var(--muted-foreground-2); }
-.shiba-overview-clear-icon { display: grid; width: 32px; height: 32px; flex-shrink: 0; place-items: center; border-radius: 50%; color: var(--success); background: color-mix(in srgb, var(--success) 8%, transparent); }
+.shiba-overview-clear-icon { display: grid; width: 32px; height: 32px; flex-shrink: 0; place-items: center; border-radius: 50%; color: var(--success-fg); background: color-mix(in srgb, var(--success) 8%, transparent); }
 .shiba-overview-approval-list > li { min-width: 0; padding: 14px 20px; font-size: 13px; }
 .shiba-overview-agent-list > li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 20px; font-size: 12px; }
 .shiba-overview-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -1253,7 +1092,7 @@ select:focus-visible,
 .shiba-destination-panel { overflow-y: auto; }
 .shiba-destination-panel > div:last-child { flex-shrink: 0; }
 .shiba-navigation-sheet { display: flex; flex-direction: column; height: 100dvh; width: min(340px, calc(100vw - 1rem)); padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: var(--panel); color: var(--fg); border-right: 1px solid var(--border-1); }
-.shiba-account-menu { position: absolute; z-index: 60; left: 100%; bottom: 0; margin-left: 8px; width: 240px; max-height: min(600px, 85dvh); overflow-y: auto; background: var(--popover); border: 1px solid var(--border-1); box-shadow: 3px 3px 0 var(--paper-shadow); }
+.shiba-account-menu { position: absolute; z-index: 60; left: 100%; bottom: 0; margin-left: 8px; width: 240px; max-height: min(600px, 85dvh); overflow-y: auto; background: var(--popover); border: 1px solid var(--border-1); box-shadow: var(--shadow-overlay); }
 .shiba-account-menu-sheet { left: auto; right: 0; bottom: 100%; margin: 0 0 8px; }
 :is(.shiba-area-button, .shiba-area-heading, .shiba-area-link, .shiba-area-disclosure, .shiba-shell-icon):focus-visible { outline: 1px solid var(--ring); outline-offset: -1px; }
 @media (hover: hover) {
@@ -1328,7 +1167,7 @@ select:focus-visible,
 .note-writing-surface table { width: 100%; max-width: 100%; margin: 0.75em 0; border-collapse: collapse; font-size: 0.92em; table-layout: fixed; }
 .note-writing-surface th, .note-writing-surface td { border: 1px solid var(--border-1); padding: 6px 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .note-writing-surface th { background: var(--surface-subtle); font-weight: 600; }
-.note-writing-surface h1 { font-size: 2em; font-weight: 700; }
+.note-writing-surface h1 { font-size: 2em; font-weight: 600; }
 .note-writing-surface h2 { font-size: 1.5em; font-weight: 600; }
 .note-writing-surface h3 { font-size: 1.25em; font-weight: 600; }
 .note-writing-surface ul { list-style: disc; padding-left: 1.5em; }
@@ -1362,4 +1201,3 @@ select:focus-visible,
 .note-writing-surface blockquote { border-left: 3px solid var(--border-1); padding-left: 1em; }
 .note-writing-surface pre { background: var(--panel); border-radius: 12px; padding: 1em; overflow-x: auto; }
 .note-writing-surface .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted-light); }
-.dark { --knowledge-muted: #a1a1aa; --muted-light: #71717a; --surface-subtle: #27272a; --sidebar-surface: #18181b; }

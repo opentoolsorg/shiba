@@ -52,7 +52,7 @@ function WizardShell({
         role="dialog"
         aria-modal="true"
         aria-label="Welcome setup"
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-[var(--radius-overlay)] border border-[var(--border-1)] bg-[var(--card)] shadow-[4px_4px_0_var(--sh-card)]"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-[var(--radius-overlay)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-overlay)]"
       >
         <div className="shrink-0 border-b border-[var(--border-1)] px-5 py-4">
           <div className="flex items-center justify-between gap-3">
@@ -128,7 +128,7 @@ function Footer({
           type="button"
           onClick={() => (last ? void onFinish() : setStep(step + 1))}
           disabled={saving}
-          className="rounded-[var(--radius-button)] bg-[var(--primary)] px-4 py-1.5 font-mono text-[11px] font-semibold text-[var(--primary-text)] shadow-[2px_2px_0_var(--sh-card)] transition-colors hover:bg-[var(--primary)] active:translate-y-px"
+          className="rounded-[var(--radius-button)] bg-[var(--primary)] px-4 py-1.5 font-mono text-[11px] font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition-colors hover:bg-[var(--primary)] active:translate-y-px"
         >
           {last ? (activated ? "Finish" : "Close for now") : "Next"}
         </button>

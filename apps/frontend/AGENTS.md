@@ -13,9 +13,9 @@ so no credential reaches this bundle.
 - `src/icons.tsx` — the icon shim: every `lucide-react` import is aliased
   here via `resolve.alias` in `vite.config.ts`; glyphs are Hugeicons. Add a
   mapping here, never a new icon library.
-- `src/styles.css` — canonical color tokens (`--paper`, `--card`, `--ink`,
-  `--navy`). Read `design.md` before adding any color; never invent a third
-  name for an existing one.
+- `src/styles.css` — app-specific visual rules layered over the canonical
+  tokens in `design.md` and `@shiba/theme/tokens.css`. Read `design.md` before
+  adding any color; never invent a third name for an existing one.
 - `BrowserPanel.tsx` / computer panel components — human take-over and live
   frames; the human channel (`browser-routes.ts`) is separate from the
   agent's tool path. See `docs/architecture/browser.md`.

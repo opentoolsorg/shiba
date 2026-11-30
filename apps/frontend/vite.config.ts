@@ -7,8 +7,9 @@ import { defineConfig } from "vite";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 
-// PWA shell files live in public/app/ but must land in <outDir>/app/; the
-// single publicDir (../web/public) can't cover both.
+// PWA shell files live in public/app/ and the pre-paint theme bootstrap lives
+// in public/assets/; both must land in the client bundle, while the single
+// publicDir (../web/public) cannot cover frontend-owned files.
 const PWA_SHELL_FILES = [
   "manifest.webmanifest",
   "apple-touch-icon.png",
@@ -85,6 +86,11 @@ export default defineConfig({
       name: "pwa-shell",
       applyToEnvironment: (env) => env.name === "client",
       generateBundle() {
+        this.emitFile({
+          type: "asset",
+          fileName: "assets/theme-bootstrap.js",
+          source: readFileSync(resolve(rootDir, "public", "assets", "theme-bootstrap.js")),
+        });
         for (const name of PWA_SHELL_FILES) {
           this.emitFile({
             type: "asset",
@@ -97,6 +103,10 @@ export default defineConfig({
       // so /app/* 404s locally without this. Matched against the known list so
       // the dev URL is never used to build a path.
       configureServer(server) {
+        server.middlewares.use("/assets/theme-bootstrap.js", (_req, res) => {
+          res.writeHead(200, { "content-type": "text/javascript" });
+          res.end(readFileSync(resolve(rootDir, "public", "assets", "theme-bootstrap.js")));
+        });
         server.middlewares.use("/app", (req, res, next) => {
           const name = (req.url ?? "/").split("?")[0];
           const file = PWA_SHELL_FILES.find((f) => `/${f}` === name);
