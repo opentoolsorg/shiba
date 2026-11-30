@@ -113,3 +113,6 @@ export * from "./discord-installations.js";
 export * from "./agent-host.js";
 
 export * from "./v1-api.js";
+export * from "./device-auth.js";
+export * from "./deep-links.js";
+export * from "./notification-channels.js";

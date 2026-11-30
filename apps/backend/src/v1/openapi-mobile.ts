@@ -11,6 +11,15 @@ import {
   v1OpenAIChatCompletionResponseSchema,
   v1OpenAIModelListResponseSchema,
   v1RoomListResponseSchema,
+  deviceListResponseSchema,
+  devicePairingCreateRequestSchema,
+  devicePairingCreateResponseSchema,
+  devicePairingRedeemRequestSchema,
+  devicePairingRedeemResponseSchema,
+  deviceRefreshRequestSchema,
+  deviceRefreshResponseSchema,
+  notificationEndpointInputSchema,
+  notificationPreferenceSchema,
 } from "@shiba/shared";
 
 function schema(name: string, value: z.ZodType): Record<string, unknown> {
@@ -129,6 +138,99 @@ export const v1MobileOpenApiAddition = {
         },
       },
     },
+    "/devices/pairing-codes": {
+      post: {
+        operationId: "createDevicePairingCode",
+        tags: ["devices"],
+        summary: "Create a short-lived single-use device pairing code and QR payload",
+        security: [{ cookieAuth: [] }],
+        requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/DevicePairingCreateRequest" } } } },
+        responses: { "200": json("DevicePairingCreateResponse"), "401": jsonError("Unauthorized"), "403": jsonError("Dashboard session required") },
+      },
+    },
+    "/devices/pair": {
+      post: {
+        operationId: "redeemDevicePairingCode",
+        tags: ["devices"],
+        summary: "Redeem a single-use pairing code for device credentials",
+        security: [],
+        requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/DevicePairingRedeemRequest" } } } },
+        responses: { "200": json("DevicePairingRedeemResponse"), "401": jsonError("Invalid, expired, or used code") },
+      },
+    },
+    "/devices/refresh": {
+      post: {
+        operationId: "refreshDeviceCredentials",
+        tags: ["devices"],
+        summary: "Rotate a device refresh token and mint a short-lived access JWT",
+        security: [],
+        requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/DeviceRefreshRequest" } } } },
+        responses: { "200": json("DeviceRefreshResponse"), "401": jsonError("Invalid, expired, rotated, or replayed token") },
+      },
+    },
+    "/devices": {
+      get: {
+        operationId: "listDevices",
+        tags: ["devices"],
+        summary: "List the caller's paired devices",
+        security,
+        responses: { "200": json("DeviceList"), "401": jsonError("Unauthorized") },
+      },
+    },
+    "/devices/{deviceId}/revoke": {
+      post: {
+        operationId: "revokeDevice",
+        tags: ["devices"],
+        summary: "Revoke a paired device and all refresh tokens",
+        security,
+        parameters: [itemParam("deviceId", "Device identifier")],
+        responses: { "200": { description: "Device revoked" }, "401": jsonError("Unauthorized"), "404": jsonError("Device not found") },
+      },
+    },
+    "/threads/{threadId}/stream-tickets": {
+      post: {
+        operationId: "createThreadStreamTicket",
+        tags: ["threads"],
+        summary: "Mint a short-lived single-thread stream URL capability",
+        security,
+        parameters: [itemParam("threadId", "Thread identifier")],
+        responses: { "200": { description: "Stream ticket" }, "401": jsonError("Unauthorized") },
+      },
+    },
+    "/notifications/endpoints": {
+      get: {
+        operationId: "listNotificationEndpoints",
+        tags: ["notifications"],
+        summary: "List redacted notification delivery endpoints",
+        security,
+        responses: { "200": { description: "Endpoint list" }, "401": jsonError("Unauthorized") },
+      },
+      post: {
+        operationId: "registerNotificationEndpoint",
+        tags: ["notifications"],
+        summary: "Register an encrypted webpush, Slack, or email endpoint",
+        security,
+        requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/NotificationEndpointInput" } } } },
+        responses: { "200": { description: "Endpoint registered" }, "400": jsonError("Invalid body"), "401": jsonError("Unauthorized") },
+      },
+    },
+    "/notifications/preferences": {
+      get: {
+        operationId: "getNotificationPreferences",
+        tags: ["notifications"],
+        summary: "Read notification event/channel preferences",
+        security,
+        responses: { "200": json("NotificationPreference"), "401": jsonError("Unauthorized") },
+      },
+      put: {
+        operationId: "putNotificationPreferences",
+        tags: ["notifications"],
+        summary: "Replace notification event/channel preferences",
+        security,
+        requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/NotificationPreference" } } } },
+        responses: { "200": json("NotificationPreference"), "401": jsonError("Unauthorized") },
+      },
+    },
     "/models": {
       get: {
         operationId: "listOpenAiModels",
@@ -161,5 +263,14 @@ export const v1MobileOpenApiAddition = {
     ...schema("V1OpenAIModelList", v1OpenAIModelListResponseSchema),
     ...schema("V1OpenAIChatCompletionRequest", v1OpenAIChatCompletionRequestSchema),
     ...schema("V1OpenAIChatCompletion", v1OpenAIChatCompletionResponseSchema),
+    ...schema("DevicePairingCreateRequest", devicePairingCreateRequestSchema),
+    ...schema("DevicePairingCreateResponse", devicePairingCreateResponseSchema),
+    ...schema("DevicePairingRedeemRequest", devicePairingRedeemRequestSchema),
+    ...schema("DevicePairingRedeemResponse", devicePairingRedeemResponseSchema),
+    ...schema("DeviceRefreshRequest", deviceRefreshRequestSchema),
+    ...schema("DeviceRefreshResponse", deviceRefreshResponseSchema),
+    ...schema("DeviceList", deviceListResponseSchema),
+    ...schema("NotificationEndpointInput", notificationEndpointInputSchema),
+    ...schema("NotificationPreference", notificationPreferenceSchema),
   },
 };

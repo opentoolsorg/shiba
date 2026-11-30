@@ -82,6 +82,10 @@ export function isMcpPath(pathname: string): boolean {
   return pathname === "/mcp" || pathname.startsWith("/mcp/");
 }
 
+export function isV1ApiPath(pathname: string): boolean {
+  return pathname === "/api/v1" || pathname.startsWith("/api/v1/");
+}
+
 // OAuth discovery/metadata/registration/token endpoints are anonymous by
 // protocol — a client cannot hold an Access identity before these run.
 export function isOAuthPath(pathname: string): boolean {
@@ -101,6 +105,10 @@ export function isAuthenticated(request: Request, env: Env): boolean {
   // `/mcp` runs on bearer tokens, not Access identity — the handler itself
   // verifies before any MCP traffic is served.
   if (isMcpPath(pathname)) return true;
+  // `/api/v1` is the machine/mobile API surface. Like `/mcp`, its handler
+  // verifies dashboard sessions, scoped API keys, OAuth tokens, or paired-device
+  // JWTs in-Worker before any route runs; Cloudflare Access cannot host these clients.
+  if (isV1ApiPath(pathname)) return true;
   if (isOAuthPath(pathname)) return true;
   // `/api/local` self-authenticates with a bearer token — same shape as
   // /mcp, exempt from the Access gate.

@@ -333,6 +333,9 @@ export interface Env {
   SLACK_APPROVERS?: string;
   /** Optional. Worker-only bot token for verified Slack replies, cards and opt-in session status. */
   SLACK_BOT_TOKEN?: string;
+  WEBPUSH_VAPID_PUBLIC_KEY?: string;
+  WEBPUSH_VAPID_PRIVATE_KEY?: string;
+  WEBPUSH_VAPID_SUBJECT?: string;
   /** Set to "0" to disable automatically attaching outputs to source chat threads. */
   SHIBA_CHANNEL_OUTPUT_DELIVERY?: string;
   /** Managed installations are opt-in; credentials stay in encrypted Worker storage. */
@@ -467,6 +470,8 @@ export interface Env {
   STRIPE_PORTAL_CONFIGURATION_ID?: string;
   /** Worker-only root for purpose-derived internal signatures. */
   INTERNAL_SIGNING_KEY?: string;
+  /** Optional dedicated HS256 secret for paired-device access JWTs; falls back to BETTER_AUTH_SECRET or INTERNAL_SIGNING_KEY in self-hosted single-worker deployments. */
+  DEVICE_TOKEN_SECRET?: string;
   /** One-release grace: defaults to "1"; set "0" to reject legacy signatures. */
   SHIBA_LEGACY_SIGNING_FALLBACK?: string;
   /**

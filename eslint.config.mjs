@@ -64,7 +64,8 @@ export default tseslint.config(
             },
             {
               regex: "^(?!.*(?:^|/)reads/index(?:\\.js)?$).*(?:^|/)reads/.*$",
-              message: "Import founder read-grant APIs from founder/reads/index.js, not engine internals.",
+              message:
+                "Import founder read-grant APIs from founder/reads/index.js, not engine internals.",
             },
           ],
         },
@@ -74,7 +75,55 @@ export default tseslint.config(
         "error",
         {
           selector: "ImportExpression[source.value=/(^|\\/)reads\\/(?!index(\\.js)?$)/]",
-          message: "Import founder read-grant APIs from founder/reads/index.js, not engine internals.",
+          message:
+            "Import founder read-grant APIs from founder/reads/index.js, not engine internals.",
+        },
+      ],
+    },
+  },
+  // Browser/native portable packages must stay Worker- and DOM-free. This is
+  // the boundary future mobile/native clients rely on; tests may provide DOMs.
+  {
+    files: [
+      "packages/shared/src/**/*.{ts,tsx}",
+      "packages/sdk/src/**/*.{ts,tsx}",
+      "packages/app-core/src/**/*.{ts,tsx}",
+    ],
+    languageOptions: { parser: tseslint.parser },
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "cloudflare:workers",
+              message: "Portable client contracts must not import Cloudflare runtime modules.",
+            },
+            {
+              name: "cloudflare:email",
+              message: "Portable client contracts must not import Cloudflare runtime modules.",
+            },
+            {
+              name: "cloudflare:sockets",
+              message: "Portable client contracts must not import Cloudflare runtime modules.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportDeclaration[source.value=/^cloudflare:/]",
+          message: "Portable client contracts must not import Cloudflare runtime modules.",
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        { name: "document", message: "Portable packages must not use DOM document." },
+        { name: "window", message: "Portable packages must not use DOM window." },
+        {
+          name: "localStorage",
+          message: "Portable packages must not use DOM storage; inject persistence.",
         },
       ],
     },

@@ -35,7 +35,10 @@ import { handleSystem } from "./v1/system.js";
 import { handleOrgAgents } from "./v1/org-agents.js";
 import { handleExtensionSkills } from "./v1/extension-skills.js";
 import { handleExtensionConnectors } from "./extensions/connectors-routes.js";
+import { handleDevicesV1, handlePublicDeviceV1 } from "./v1/devices.js";
+import { handleStreamTicketsV1, principalForStreamTicket } from "./v1/stream-tickets.js";
 import { handleMobileV1 } from "./v1/mobile.js";
+import { handleNotificationEndpointsV1 } from "./v1/notification-endpoints.js";
 import { handleOpenAiCompatible } from "./v1/openai-compatible.js";
 import { handleThreads } from "./v1/threads.js";
 import { publicRunMessage, runTimedOut } from "./public-error.js";
@@ -78,12 +81,17 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
       { headers: { "cache-control": "no-store" } },
     );
   }
+  const publicDevice = await handlePublicDeviceV1(request, env);
+  if (publicDevice) return publicDevice;
   const dashboardScopes = ["api:read", "api:write", "api:keys:admin"] as V1Principal["scopes"];
-  const principal = deps.authorize
+  const ticketPrincipal = deps.authorize ? null : await principalForStreamTicket(request, env);
+  const principal = ticketPrincipal ?? (deps.authorize
     ? await deps.authorize(request, env)
-    : deps.isAuthorized && (await deps.isAuthorized(request, env))
-      ? { principal: "test", orgId: "self-hosted", scopes: dashboardScopes }
-      : await authorizeV1Request(request, env);
+    : deps.isAuthorized
+      ? (await deps.isAuthorized(request, env))
+        ? { principal: "test", orgId: "self-hosted", scopes: dashboardScopes }
+        : null
+      : await authorizeV1Request(request, env));
   if (!principal) {
     return v1Unauthorized();
   }

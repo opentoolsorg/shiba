@@ -12,6 +12,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { COLLAB_TENANT_ID, getCollaborationMembership, humanActorId, isCollaborationSlackRoomAudienceAuthorized } from "../collaboration-store.js";
 import type { Env } from "../env.js";
+import { fanoutWorkspaceNotification } from "../notifications/channel-fanout.js";
 import { isTeamWorkspaceMember } from "../team-workspaces-store.js";
 
 export const VERIFIED_SUBSCRIBER_HEADER = "x-shiba-verified-user";
@@ -173,7 +174,7 @@ export function workspaceEventsName(workspaceId: string): string {
 }
 
 export async function publishWorkspaceEvent(
-  env: Pick<Env, "WorkspaceEvents">,
+  env: Pick<Env, "WorkspaceEvents" | "AGENT_AUDIT" | "MODEL_CREDENTIAL_KEY" | "VAULT_KEYRING" | "VAULT_WRITE_V2" | "SLACK_BOT_TOKEN" | "SEND_EMAIL" | "WEBPUSH_VAPID_PUBLIC_KEY" | "WEBPUSH_VAPID_PRIVATE_KEY" | "WEBPUSH_VAPID_SUBJECT">,
   workspaceId: string,
   event: PublishWorkspaceEventInput,
 ): Promise<void> {
@@ -193,6 +194,18 @@ export async function publishWorkspaceEvent(
       }),
     }),
   );
+  if ("kind" in event) {
+    // Push/email/Slack delivery is a subscriber of the durable workspace event,
+    // not an authorization or execution path. Delivery failures must not undo
+    // the authoritative workspace event, so fanout is best-effort here.
+    await fanoutWorkspaceNotification(env, {
+      workspaceId: name,
+      kind: event.kind,
+      entityId: event.entityId,
+      payload: event.payload ?? {},
+      userIds: event.audience?.userIds ?? [],
+    }).catch(() => undefined);
+  }
 }
 
 export class WorkspaceEvents extends DurableObject<Env> {

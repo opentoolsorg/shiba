@@ -110,3 +110,7 @@ pnpm -C packages/sdk check:types   # CI sync check
 ## Examples
 
 Runnable samples live under `packages/sdk/examples/` in the repository.
+
+## Mobile-ready seams
+
+Paired devices use `/api/v1/devices/pairing-codes` from a dashboard session, then redeem the single-use code at `/devices/pair` for a short-lived access JWT and rotating refresh token. `@shiba/app-core` provides DOM-free React hooks (`useThread`, `useApprovals`, `useEmployees`, `useRunStream`) over this SDK for web and future native shells. `streamTicket` mints a 60-second exact-thread stream URL for embedded run views; deep links are credential-free `shiba://` or `/links/...` identifiers. Notification endpoints can be registered for webpush, Slack, or email; APNs/FCM/Expo are reserved channel identifiers, not yet implemented adapters.

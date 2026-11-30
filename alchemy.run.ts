@@ -128,6 +128,9 @@ export const ACCESS_BYPASS_PATHS = [
   "/api/billing/stripe/webhook",
   "/mcp",
   "/mcp/*",
+  // Native/mobile and CLI callers use the versioned Worker-verified bearer surface.
+  "/api/v1",
+  "/api/v1/*",
   "/api/local/*",
   "/api/automations/*/trigger",
   "/api/hooks/*",
@@ -474,6 +477,10 @@ export const Worker = Cloudflare.Worker("Worker", {
       // Edge vouched-header signing (optional; unset = header-trust fallback).
       "INTERNAL_SIGNING_KEY",
       "ARTIFACT_SIGNING_KEY",
+      // Mobile pairing/device credential signing and optional Web Push VAPID keys.
+      "DEVICE_TOKEN_SECRET",
+      "WEBPUSH_VAPID_PUBLIC_KEY",
+      "WEBPUSH_VAPID_PRIVATE_KEY",
       // Automation trigger lane (`/api/trigger`).
       "TRIGGER_TOKEN",
     ]),

@@ -225,3 +225,7 @@ wrangler applies only the entries after it.
 - Operator guide: `apps/web/src/content/docs/docs/self-hosting.md`
 - Alchemy review notes: `docs/audits/ALCHEMY-REVIEW.md`
 - Architecture: `ARCHITECTURE.md`
+
+## Mobile API secrets
+
+Mobile pairing uses `DEVICE_TOKEN_SECRET` when configured and falls back to the existing single-worker signing secrets. Web Push wake delivery uses optional `WEBPUSH_VAPID_PUBLIC_KEY`/`WEBPUSH_VAPID_PRIVATE_KEY`; `/api/v1` bypasses Cloudflare Access only because the Worker independently verifies its bearer/session credentials.
