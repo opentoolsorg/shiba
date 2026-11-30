@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CURATED_MCP_VENDORS, INTEGRATION_CATALOG } from "@shiba/shared";
+import { describe, expect, it } from "vitest";
 import { SKILL_LIBRARY } from "../src/skill-library/index.js";
 
 // These read apps/web's *built* output — they only have meaning after
@@ -10,13 +10,51 @@ import { SKILL_LIBRARY } from "../src/skill-library/index.js";
 // locally instead of failing on a stale or absent build.
 const root = join(import.meta.dirname, "..", "..", "web", "dist");
 // Only `pnpm test:built` sets this; the normal unit-test shard must not race the self-building landing test.
-const built = process.env.SHIBA_TEST_BUILT_MARKETING === "1" && existsSync(join(root, "waitlist", "index.html"));
+const built =
+  process.env.SHIBA_TEST_BUILT_MARKETING === "1" &&
+  existsSync(join(root, "waitlist", "index.html"));
 
 describe.skipIf(!built)("new marketing pages", () => {
   const page = (path: string) => readFileSync(join(root, path), "utf8");
 
+  it("renders grouped mega navigation with disclosure metadata", () => {
+    const html = page("index.html");
+    const header = html.split("<header")[1]?.split("</header>")[0] ?? "";
+    for (const id of ["features", "employees", "industries", "integrations", "resources"]) {
+      expect(header).toContain(`aria-controls="${id}-menu"`);
+      expect(header).toContain(`id="${id}-menu"`);
+      expect(header).toContain(`aria-labelledby="${id}-trigger"`);
+    }
+    expect(header).toContain("Approval gates");
+    expect(header).toContain("App catalog");
+    expect(header).toContain("Preview of the Shiba approval queue");
+    expect(header.match(/data-nav-dropdown/g) ?? []).toHaveLength(5);
+  });
+
+  it("resolves every mega-navigation destination and fragment", () => {
+    const source = readFileSync(join(import.meta.dirname, "..", "..", "web", "src", "data", "marketing-navigation.ts"), "utf8");
+    const hrefs = [...new Set([...source.matchAll(/href: '([^']+)'/g)].map((match) => match[1]).filter((href): href is string => Boolean(href)))];
+    expect(hrefs.length).toBeGreaterThan(40);
+    for (const href of hrefs) {
+      const [path = "", fragment] = href.split("#");
+      const route = path === "/" ? "index.html" : join(path.replace(/^\/+/, ""), "index.html");
+      const file = join(root, route);
+      if (!existsSync(file)) throw new Error("Missing mega-nav route " + href);
+      if (fragment) {
+        const html = readFileSync(file, "utf8");
+        if (!html.includes('id="' + fragment + '"')) throw new Error("Missing mega-nav fragment " + href);
+      }
+    }
+  });
+
   it("replaces the shared header self-host CTA with the canonical GitHub stars link", () => {
-    for (const route of ["index.html", "why-shiba/index.html", "integrations/index.html", "waitlist/index.html", "blog/index.html"]) {
+    for (const route of [
+      "index.html",
+      "why-shiba/index.html",
+      "integrations/index.html",
+      "waitlist/index.html",
+      "blog/index.html",
+    ]) {
       const html = page(route);
       const header = html.split("<header")[1]?.split("</header>")[0] ?? "";
       expect(header).toContain("data-github-stars");

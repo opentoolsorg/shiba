@@ -1,0 +1,116 @@
+---
+import type { IconSvgObject } from '../../data/marketing-navigation';
+import { MARKETING_NAV_MENUS, type MarketingNavMenu } from '../../data/marketing-navigation';
+import GitHubStars from '../GitHubStars.astro';
+
+interface Props {
+	path: string;
+}
+
+const { path } = Astro.props;
+
+const escapeHtml = (value: string | number) =>
+	String(value)
+		.replace(/&/g, '&amp;')
+		.replace(/"/g, '&quot;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;');
+
+const attributeName = (name: string) =>
+	name.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase());
+
+const renderIcon = (icon: IconSvgObject) => {
+	const children = icon
+		.map(([tag, attrs]) => {
+			const serialized = Object.entries(attrs)
+				.filter(([name]) => name !== 'key')
+				.map(([name, value]) => attributeName(name) + '="' + escapeHtml(value) + '"')
+				.join(' ');
+			return '<' + tag + ' ' + serialized + '></' + tag + '>';
+		})
+		.join('');
+	return (
+		'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">' +
+		children +
+		'</svg>'
+	);
+};
+
+const isActive = (menu: MarketingNavMenu) =>
+	menu.activePrefixes.some((prefix) => path.startsWith(prefix));
+---
+
+<header class="site-header">
+  <div class="shell header-inner">
+    <a class="wordmark" href="/" aria-label="Shiba home">
+      <img src="/shiba-mark.svg" alt="" class="w-7 h-7 shrink-0" />
+      <span class="wordmark-name">Shiba</span>
+    </a>
+    <button type="button" id="nav-menu-btn" class="nav-menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation menu">
+      <span class="nav-ico menu-ico" aria-hidden="true">≡</span>
+      <span class="nav-ico close-ico" aria-hidden="true">×</span>
+    </button>
+    <nav aria-label="Main navigation" class="nav-links" id="site-nav">
+      {MARKETING_NAV_MENUS.map((menu) => (
+        <details class="nav-dropdown" data-nav-dropdown>
+          <summary class="nav-link nav-dropdown-trigger" aria-expanded="false" id={menu.id + '-trigger'} aria-controls={menu.id + '-menu'} data-active={isActive(menu) ? 'true' : undefined}>
+            <span class="nav-roll"><span>{menu.label}</span></span>
+            <svg class="nav-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+          </summary>
+          <div class={'nav-dropdown-panel nav-cols-' + menu.groups.length + (menu.stage ? ' nav-panel-stage' : '')} id={menu.id + '-menu'} aria-labelledby={menu.id + '-trigger'}>
+            <div class="nav-menu-grid">
+              {menu.groups.map((group) => (
+                <div class="nav-menu-group">
+                  <p class="nav-menu-heading">{group.title}</p>
+                  {group.items.map((item) => (
+                    <a href={item.href} class="nav-menu-item" aria-current={path === item.href ? 'page' : undefined}>
+                      <span class="nav-menu-icon" set:html={renderIcon(item.icon)} />
+                      <span class="nav-menu-copy">
+                        <strong>{item.title}</strong>
+                        <small>{item.description}</small>
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              ))}
+              {menu.stage && (
+                <div class="nav-stage" role="img" aria-label="Preview of the Shiba approval queue with three runs waiting for review">
+                  <div class="nav-stage-window">
+                    <div class="nav-stage-chrome" aria-hidden="true"><span></span><span></span><span></span><em>shiba.app/tasks</em></div>
+                    <div class="nav-stage-body" aria-hidden="true">
+                      <div class="nav-stage-rail"><i></i><i></i><i></i></div>
+                      <div class="nav-stage-main">
+                        <div class="nav-stage-title"><strong>Approval queue</strong><span>3 waiting</span></div>
+                        <div class="nav-stage-row"><b></b><div><strong>Homepage refresh</strong><small>Engineering · diff ready</small></div><em>Review</em></div>
+                        <div class="nav-stage-row"><b></b><div><strong>Launch brief</strong><small>Marketing · evidence attached</small></div><em>Review</em></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </details>
+      ))}
+      <div class="nav-mobile-actions">
+        <a href="https://app.tryshiba.dev/tasks/">Open app</a>
+      </div>
+    </nav>
+    <div class="nav-actions">
+      <a class="nav-app-link" href="https://app.tryshiba.dev/tasks/">Open app</a>
+      <GitHubStars />
+      <button
+        type="button"
+        id="theme-toggle-btn"
+        hidden
+        aria-label="Theme: system. Switch to light theme"
+        title="Theme: system. Switch to light theme"
+        class="nav-theme-toggle"
+      >
+        <svg class="icon-system size-3.5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8m-4-4v4" /></svg>
+        <svg class="icon-sun size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+        <svg class="icon-moon size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
+      </button>
+    </div>
+  </div>
+</header>
