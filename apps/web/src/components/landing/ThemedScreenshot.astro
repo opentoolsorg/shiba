@@ -2,10 +2,102 @@
 import RobotAvatar from '../RobotAvatar.astro';
 interface Props { class?: string }
 const { class: className } = Astro.props;
+
+const surfaces = [
+  {
+    id: 'slack',
+    label: 'Slack',
+    initial: 'S',
+    accent: '#4A154B',
+    sidebar: '#3F0E40',
+    sidebarText: '#F4EAF4',
+    sidebarMuted: '#C7A9C8',
+    workspace: 'OpenTools workspace',
+    channels: ['eng-updates', 'launch-room', 'shiba-runs'],
+    title: '# eng-updates',
+    presence: 'Shiba app connected',
+    user: 'Prince Pal',
+    time: '9:41 AM',
+    prompt: '@shiba improve first-run setup and open a PR',
+    employee: 'Engineering employee',
+    command: 'plan created · repository scoped to opentoolsorg/shiba',
+    task: 'Improve first-run setup',
+    detail: 'Clarify the setup checklist, fill empty states, and validate the install path.',
+    scope: ['apps/web', 'docs/self-hosting', 'one branch'],
+    approval: 'Approval request created in Shiba',
+    guardrail: 'No sandbox starts until you approve in the Shiba app.',
+    execution: 'Approved in Shiba · sandbox running checks',
+    result: 'PR returned for human review · publish stays manual',
+    input: 'Message #eng-updates',
+  },
+  {
+    id: 'discord',
+    label: 'Discord',
+    initial: 'D',
+    accent: '#5865F2',
+    sidebar: '#1E1F22',
+    sidebarText: '#F2F3F5',
+    sidebarMuted: '#949BA4',
+    workspace: 'Founder HQ',
+    channels: ['product', 'marketing', 'agent-logs'],
+    title: '# product',
+    presence: 'Shiba bot online',
+    user: 'princepal',
+    time: 'Today at 9:41',
+    prompt: '/shiba brief the onboarding audit',
+    employee: 'Research employee',
+    command: 'brief accepted · private workspace selected',
+    task: 'Onboarding audit brief',
+    detail: 'Compare the first-run journey, collect friction points, and return a concise brief.',
+    scope: ['private workspace', 'read-only research', 'no publish'],
+    approval: 'Review request waiting in Shiba',
+    guardrail: 'The bot can prepare work. Only your approval starts execution.',
+    execution: 'Approved in Shiba · research run started',
+    result: 'Brief returned with evidence and open questions',
+    input: 'Message #product',
+  },
+  {
+    id: 'teams',
+    label: 'Teams',
+    initial: 'T',
+    accent: '#6264A7',
+    sidebar: '#252338',
+    sidebarText: '#EFEDFA',
+    sidebarMuted: '#A9A5C7',
+    workspace: 'Marketing team',
+    channels: ['General', 'Launch', 'Approvals'],
+    title: 'Marketing · General',
+    presence: 'Shiba app connected',
+    user: 'Prince Pal',
+    time: '9:41 AM',
+    prompt: '@shiba prepare the Tuesday launch update',
+    employee: 'Marketing employee',
+    command: 'draft prepared · approval gate locked',
+    task: 'Tuesday launch update',
+    detail: 'Summarize shipped work, draft the announcement, and keep publishing manual.',
+    scope: ['campaign draft', 'no external send', 'human publish'],
+    approval: 'Approval card delivered to Shiba',
+    guardrail: 'Teams shows the work card. Approval and execution stay inside Shiba.',
+    execution: 'Approved in Shiba · draft generated',
+    result: 'Ready for review · nothing was sent',
+    input: 'Type a new message',
+  },
+];
 ---
 
-<figure class:list={['lp-shot', className]}>
-  <div class="lp-shot-frame" role="img" aria-label="Example Shiba workspace with an approval request waiting for review; no task has started">
+<figure class:list={['lp-shot', className]} data-preview-root>
+  <div class="lp-shot-frame" aria-label="Interactive example product preview">
+    <div class="preview-tabbar" role="tablist" aria-label="Choose a product surface">
+      <button class="preview-tab is-active" type="button" role="tab" id="surface-tab-dashboard" aria-controls="surface-panel-dashboard" aria-selected="true" data-surface-tab="dashboard">
+        <span class="preview-tab-mark preview-tab-shiba"><RobotAvatar character="shiba" size="mark" /></span><span>Dashboard</span>
+      </button>
+      {surfaces.map((surface) => (
+        <button class="preview-tab" type="button" role="tab" id={`surface-tab-${surface.id}`} aria-controls={`surface-panel-${surface.id}`} aria-selected="false" data-surface-tab={surface.id}>
+          <span class="preview-tab-mark" style={`background:${surface.accent}`}>{surface.initial}</span><span>{surface.label}</span>
+        </button>
+      ))}
+    </div>
+    <div class="preview-surface is-playing" data-surface-panel="dashboard" id="surface-panel-dashboard" role="tabpanel" aria-labelledby="surface-tab-dashboard">
     <div class="mock-window">
       <div class="mock-top">
         <div class="mock-top-brand"><span class="mock-brand-avatar"><RobotAvatar character="shiba" size="mark" /></span><strong>Shiba</strong></div>
@@ -78,13 +170,186 @@ const { class: className } = Astro.props;
         </main>
       </div>
     </div>
+    </div>
+    {surfaces.map((surface) => (
+      <div class="chat-surface" data-surface-panel={surface.id} id={`surface-panel-${surface.id}`} role="tabpanel" aria-labelledby={`surface-tab-${surface.id}`} hidden style={`--chat-accent:${surface.accent}; --chat-side:${surface.sidebar}; --chat-side-text:${surface.sidebarText}; --chat-side-muted:${surface.sidebarMuted};`}>
+        <aside class="chat-rail" aria-hidden="true">
+          <span class="chat-rail-mark">{surface.initial}</span>
+          <span class="chat-rail-dot is-online"></span>
+          <span class="chat-rail-dot"></span>
+          <span class="chat-rail-dot"></span>
+        </aside>
+        <aside class="chat-sidebar" aria-hidden="true">
+          <div class="chat-workspace"><span>{surface.initial}</span><strong>{surface.workspace}</strong></div>
+          <div class="chat-channel-list">
+            {surface.channels.map((channel, index) => (
+              <span class:list={["chat-channel", index === 0 && "is-active"]}>{surface.id === 'teams' ? channel : `# ${channel}`}</span>
+            ))}
+          </div>
+          <div class="chat-connection"><span></span>{surface.presence}</div>
+        </aside>
+        <main class="chat-main">
+          <header class="chat-header">
+            <div><strong>{surface.title}</strong><small>Illustrative workflow · approval stays in Shiba</small></div>
+            <span class="chat-open-app">Open Shiba</span>
+          </header>
+          <div class="chat-scroll">
+            <section class="chat-step chat-user" style="--step-delay:.12s">
+              <span class="chat-avatar">{surface.user.slice(0, 1)}</span>
+              <div><header><strong>{surface.user}</strong><time>{surface.time}</time></header><p>{surface.prompt}</p></div>
+            </section>
+            <section class="chat-step chat-shiba" style="--step-delay:.78s">
+              <span class="chat-avatar chat-avatar-shiba"><RobotAvatar character="shiba" size="mark" /></span>
+              <div>
+                <header><strong>Shiba</strong><span>{surface.employee}</span></header>
+                <div class="chat-command">{surface.command}</div>
+                <article class="chat-task-card">
+                  <small>PROPOSED TASK</small>
+                  <h3>{surface.task}</h3>
+                  <p>{surface.detail}</p>
+                  <div class="chat-scope">{surface.scope.map((item) => <span>{item}</span>)}</div>
+                </article>
+              </div>
+            </section>
+            <section class="chat-step chat-approval" style="--step-delay:1.46s">
+              <span class="chat-step-icon">⏸</span>
+              <div><strong>{surface.approval}</strong><p>{surface.guardrail}</p></div>
+              <span class="chat-review-pill">Review in Shiba</span>
+            </section>
+            <section class="chat-step chat-execution" style="--step-delay:2.1s">
+              <span class="chat-step-icon">▶</span>
+              <div><strong>{surface.execution}</strong><span class="chat-progress"><i></i></span></div>
+            </section>
+            <section class="chat-step chat-result" style="--step-delay:2.78s">
+              <span class="chat-step-icon">✓</span>
+              <div><strong>{surface.result}</strong><p>Human review remains the final step.</p></div>
+            </section>
+          </div>
+          <footer class="chat-input"><span>{surface.input}</span><b>＋</b></footer>
+        </main>
+      </div>
+    ))}
   </div>
-  <figcaption>Shiba app · workspace overview · approval queue</figcaption>
+  <figcaption data-preview-caption>Shiba app · workspace overview · approval queue</figcaption>
 </figure>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-preview-root]').forEach((root) => {
+    const tabs = Array.from(root.querySelectorAll<HTMLElement>('[data-surface-tab]'));
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-surface-panel]'));
+    const caption = root.querySelector<HTMLElement>('[data-preview-caption]');
+    const labels: Record<string, string> = {
+      dashboard: 'Shiba app · workspace overview · approval queue',
+      slack: 'Slack surface · Shiba approval-first workflow preview',
+      discord: 'Discord surface · Shiba approval-first workflow preview',
+      teams: 'Teams surface · Shiba approval-first workflow preview',
+    };
+    const activate = (id: string | undefined, focusTab = false) => {
+      tabs.forEach((tab) => {
+        const active = tab.dataset.surfaceTab === id;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        if (active && focusTab) tab.focus();
+      });
+      panels.forEach((panel) => {
+        const active = panel.dataset.surfacePanel === id;
+        panel.hidden = !active;
+        panel.classList.remove('is-playing');
+        if (active) {
+          void panel.offsetWidth;
+          panel.classList.add('is-playing');
+        }
+      });
+      if (caption) caption.textContent = labels[id ?? 'dashboard'] || labels.dashboard;
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => activate(tab.dataset.surfaceTab));
+      tab.addEventListener('keydown', (event) => {
+        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        activate(tabs[next].dataset.surfaceTab, true);
+      });
+    });
+  });
+</script>
 
 <style>
   .lp-shot { max-width: 1120px; margin: 0 auto; }
   .lp-shot-frame { overflow: hidden; background: var(--lp-card); border: 1px solid var(--lp-line); border-radius: 16px; box-shadow: 0 24px 56px -42px color-mix(in srgb, var(--lp-ink) 35%, transparent); }
+  .preview-tabbar { display: flex; gap: 6px; overflow-x: auto; padding: 10px; border-bottom: 1px solid var(--lp-line); background: color-mix(in srgb, var(--lp-card) 82%, var(--lp-paper)); scrollbar-width: none; }
+  .preview-tabbar::-webkit-scrollbar { display: none; }
+  .preview-tab { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 7px; min-height: 38px; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--lp-ink2); cursor: pointer; font: 500 12px/1 Geist, system-ui, sans-serif; transition: background .18s ease, border-color .18s ease, color .18s ease; }
+  .preview-tab:hover { background: color-mix(in srgb, var(--lp-accent) 5%, var(--lp-card)); color: var(--lp-ink); }
+  .preview-tab:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
+  .preview-tab.is-active { border-color: color-mix(in srgb, var(--lp-ink) 12%, transparent); background: var(--lp-paper); color: var(--lp-ink); font-weight: 650; }
+  .preview-tab-mark { display: grid; place-items: center; width: 20px; height: 20px; overflow: hidden; border-radius: 6px; color: white; font: 700 9px/1 Geist Mono, monospace; }
+  .preview-tab-shiba { background: color-mix(in srgb, var(--lp-accent) 8%, var(--lp-card)); }
+  .preview-tab-shiba svg { width: 17px; height: 17px; }
+  .preview-surface[hidden], .chat-surface[hidden] { display: none !important; }
+  .is-playing .mock-heading-row { animation: preview-rise .55s cubic-bezier(.16,1,.3,1) .08s both; }
+  .is-playing .mock-metrics article { animation: preview-rise .55s cubic-bezier(.16,1,.3,1) both; }
+  .is-playing .mock-metrics article:nth-child(1) { animation-delay: .28s; }
+  .is-playing .mock-metrics article:nth-child(2) { animation-delay: .38s; }
+  .is-playing .mock-metrics article:nth-child(3) { animation-delay: .48s; }
+  .is-playing .mock-request { animation: preview-rise .6s cubic-bezier(.16,1,.3,1) .68s both; }
+  .is-playing .mock-activity { animation: preview-rise .6s cubic-bezier(.16,1,.3,1) .86s both; }
+  .chat-surface { display: grid; grid-template-columns: 56px 190px minmax(0,1fr); height: 612px; overflow: hidden; background: var(--lp-paper); color: var(--lp-ink); font-family: Geist, system-ui, sans-serif; }
+  .chat-rail { display: flex; align-items: center; flex-direction: column; gap: 10px; padding: 13px 0; background: color-mix(in srgb, var(--chat-side) 88%, black); }
+  .chat-rail-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--chat-accent); color: white; font: 800 12px/1 Geist Mono, monospace; }
+  .chat-rail-dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--chat-side-text) 32%, transparent); }
+  .chat-rail-dot.is-online { background: #2fbf71; box-shadow: 0 0 0 4px color-mix(in srgb, #2fbf71 14%, transparent); }
+  .chat-sidebar { display: flex; flex-direction: column; min-width: 0; padding: 14px 10px; background: var(--chat-side); color: var(--chat-side-text); }
+  .chat-workspace { display: flex; align-items: center; gap: 8px; padding: 0 4px 14px; border-bottom: 1px solid color-mix(in srgb, var(--chat-side-text) 14%, transparent); }
+  .chat-workspace > span { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; background: var(--chat-accent); color: white; font: 800 10px/1 Geist Mono, monospace; }
+  .chat-workspace strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-channel-list { display: grid; gap: 4px; padding-top: 13px; }
+  .chat-channel { overflow: hidden; padding: 7px 8px; border-radius: 7px; color: var(--chat-side-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-channel.is-active { background: color-mix(in srgb, var(--chat-accent) 72%, transparent); color: white; font-weight: 650; }
+  .chat-connection { display: flex; align-items: center; gap: 7px; margin-top: auto; padding: 10px 4px 0; border-top: 1px solid color-mix(in srgb, var(--chat-side-text) 14%, transparent); color: var(--chat-side-muted); font-size: 9px; }
+  .chat-connection span { width: 7px; height: 7px; border-radius: 50%; background: #2fbf71; }
+  .chat-main { display: grid; grid-template-rows: auto minmax(0,1fr) auto; min-width: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--lp-card) 70%, var(--lp-paper)), var(--lp-paper)); }
+  .chat-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 0 16px; border-bottom: 1px solid var(--lp-line); }
+  .chat-header > div { display: grid; gap: 3px; }
+  .chat-header strong { font-size: 12px; }
+  .chat-header small { color: var(--lp-ink2); font-size: 9px; }
+  .chat-open-app { padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--chat-accent) 34%, var(--lp-line)); border-radius: 999px; color: var(--chat-accent); font-size: 9px; font-weight: 650; }
+  .chat-scroll { min-height: 0; padding: 20px 18px 12px; overflow: hidden; }
+  .chat-step { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 15px; opacity: 0; }
+  .is-playing .chat-step { animation: preview-rise .48s cubic-bezier(.16,1,.3,1) var(--step-delay) both; }
+  .chat-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; overflow: hidden; border-radius: 9px; background: color-mix(in srgb, var(--chat-accent) 12%, var(--lp-card)); color: var(--chat-accent); font: 750 10px/1 Geist Mono, monospace; }
+  .chat-avatar-shiba { background: color-mix(in srgb, var(--lp-accent) 7%, var(--lp-card)); }
+  .chat-avatar-shiba svg { width: 25px; height: 25px; }
+  .chat-step > div { min-width: 0; }
+  .chat-step header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .chat-step header strong { color: var(--lp-ink); font-size: 10px; }
+  .chat-step header time, .chat-step header span { color: var(--lp-ink2); font-size: 8px; }
+  .chat-step p { margin: 0; color: var(--lp-ink); font-size: 10px; line-height: 1.48; }
+  .chat-command { display: inline-flex; margin: 2px 0 8px; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--chat-accent) 28%, var(--lp-line)); border-radius: 7px; background: color-mix(in srgb, var(--chat-accent) 6%, var(--lp-card)); color: var(--chat-accent); font: 600 8px/1.35 Geist Mono, monospace; }
+  .chat-task-card { max-width: 470px; padding: 12px; border: 1px solid var(--lp-line); border-left: 3px solid var(--chat-accent); border-radius: 10px; background: var(--lp-card); box-shadow: 0 12px 28px -24px color-mix(in srgb, var(--lp-ink) 42%, transparent); }
+  .chat-task-card small { color: var(--lp-ink2); font: 700 8px/1.4 Geist Mono, monospace; letter-spacing: .08em; }
+  .chat-task-card h3 { margin: 4px 0 5px; color: var(--lp-ink); font-size: 13px; letter-spacing: -.025em; }
+  .chat-task-card p { color: var(--lp-ink2); font-size: 9px; }
+  .chat-scope { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+  .chat-scope span { padding: 4px 6px; border: 1px solid var(--lp-line); border-radius: 999px; color: var(--lp-ink2); font: 600 8px/1 Geist Mono, monospace; }
+  .chat-approval, .chat-execution, .chat-result { align-items: center; max-width: 520px; padding: 10px 11px; border: 1px solid var(--lp-line); border-radius: 10px; background: color-mix(in srgb, var(--lp-card) 78%, var(--lp-paper)); }
+  .chat-step-icon { display: grid; place-items: center; width: 25px; height: 25px; flex: 0 0 auto; border-radius: 50%; background: color-mix(in srgb, var(--chat-accent) 10%, var(--lp-card)); color: var(--chat-accent); font-size: 10px; font-weight: 700; }
+  .chat-approval strong, .chat-execution strong, .chat-result strong { display: block; color: var(--lp-ink); font-size: 10px; }
+  .chat-approval p, .chat-result p { margin-top: 3px; color: var(--lp-ink2); font-size: 8px; }
+  .chat-review-pill { margin-left: auto; padding: 7px 9px; border-radius: 7px; background: var(--chat-accent); color: white; font-size: 8px; font-weight: 700; white-space: nowrap; }
+  .chat-progress { display: block; width: min(270px,32vw); height: 5px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--lp-ink) 10%, transparent); }
+  .chat-progress i { display: block; width: 68%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--chat-accent), color-mix(in srgb, var(--chat-accent) 62%, white)); animation: chat-progress 1.5s ease-in-out 2.2s infinite alternate; }
+  .chat-result { border-color: color-mix(in srgb, #2fbf71 30%, var(--lp-line)); }
+  .chat-result .chat-step-icon { background: color-mix(in srgb, #2fbf71 12%, var(--lp-card)); color: #148f54; }
+  .chat-input { display: flex; align-items: center; justify-content: space-between; margin: 0 16px 14px; padding: 11px 12px; border: 1px solid var(--lp-line); border-radius: 10px; background: var(--lp-card); color: var(--lp-ink2); font-size: 10px; }
+  .chat-input b { color: var(--chat-accent); font-size: 13px; }
+  @keyframes preview-rise { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes chat-progress { from { width: 28%; } to { width: 84%; } }
+  @media (prefers-reduced-motion: reduce) {
+    .is-playing .mock-heading-row, .is-playing .mock-metrics article, .is-playing .mock-request, .is-playing .mock-activity, .is-playing .chat-step, .chat-progress i { animation: none !important; }
+    .chat-step { opacity: 1; }
+  }
   .mock-window {
     --mw-page: var(--lp-paper);
     --mw-panel: var(--lp-card);
@@ -184,6 +449,8 @@ const { class: className } = Astro.props;
     .mock-main { padding: 18px; }
     .mock-lower { grid-template-columns: 1fr; }
     .mock-activity { display: none; }
+    .chat-surface { grid-template-columns: 48px 150px minmax(0,1fr); }
+    .chat-scroll { padding-inline: 14px; }
   }
   @media (max-width: 700px) {
     .mock-top { gap: 9px; padding-inline: 12px; }
@@ -195,6 +462,12 @@ const { class: className } = Astro.props;
     .mock-agent { justify-content: center; width: 38px; padding: 3px 0; }
     .mock-nav-bottom { justify-content: center; width: 100%; padding-inline: 0; }
     .mock-main { padding: 15px; }
+    .chat-surface { grid-template-columns: minmax(0,1fr); height: 560px; }
+    .chat-rail, .chat-sidebar { display: none; }
+    .chat-header { padding-inline: 12px; }
+    .chat-scroll { padding: 16px 11px 8px; }
+    .chat-approval, .chat-execution, .chat-result { max-width: none; }
+    .chat-review-pill { display: none; }
   }
   @media (max-width: 480px) {
     .lp-shot-frame { border-radius: 12px; }
