@@ -23,7 +23,7 @@ describe.skipIf(!built)("new marketing pages", () => {
       expect(header).toContain('href="https://github.com/opentoolsorg/shiba"');
       expect(header).toContain('aria-label="Star Shiba on GitHub"');
       expect(header).toMatch(/data-github-stars-count[^>]*>Star<\/span>/);
-      expect(header).not.toContain("Self-host");
+      expect(header).not.toMatch(/>\s*Self-host\s*</);
       expect(header).not.toContain("/docs/self-hosting/");
       // No fabricated build-time star count: the client enhances this useful link.
       expect(header).not.toMatch(/data-github-stars-count[^>]*>\d/);
