@@ -58,6 +58,10 @@ export function buildAutomationTask(automation: Automation, event: AutomationMat
       if (prefix.length + suffix.length >= available) {
         const omitted = `\n\nWatched output changed for ${displayUrl}; evidence omitted because the approval task budget is exhausted.`;
         if (omitted.length <= available) task += omitted;
+        else {
+          const marker = "\n\nWatched output changed; evidence omitted.";
+          task = task.slice(0, Math.max(0, taskBudget - marker.length)) + marker;
+        }
       } else {
         const room = available - prefix.length - suffix.length;
         const bounded = escaped.length <= room
@@ -425,7 +429,7 @@ async function commitAutomationFire(
       ? (await deps.resolveCustomAgentPin?.(automation.customAgentPin))?.instructions
       : undefined;
     const task = buildAutomationTask(automation, event, {
-      reserveChars: customAgentInstructions ? customAgentInstructions.length + "\n\n---\n\n".length : 0,
+      reserveChars: customAgentInstructions && !automation.prompt.startsWith(`${customAgentInstructions}\n\n---\n\n`) ? customAgentInstructions.length + "\n\n---\n\n".length : 0,
     });
     const queueInput: QueueAutomationRunInput = {
       routineRun: { automationId: automation.id, test: event.kind === "manual" },
