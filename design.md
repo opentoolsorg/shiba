@@ -221,7 +221,11 @@ rounded keyword panel, a floating pill navigation shell, provider chips, a
 visible product or employee catalog in the first viewport, subtle geometric
 workspace motifs, rounded catalog cards, and finite staggered entrance motion.
 Marketing catalogs use reusable data-driven index and detail pages for features,
-industries, research, and employee templates. The marketing theme uses Shiba
+industries, research, and employee templates. Feature and industry navigation
+may use centered mega-dropdown panels with a featured catalog link and concise
+detail-page shortcuts. Detail pages pair editorial heroes with workflow proof,
+visible FAQs, internal links, and indexable metadata rather than thin landing
+copy. The marketing theme uses Shiba
 navy (`#0000a8` light) and periwinkle (`#9cbce2` dark) over warm paper and dark
 paper surfaces. Docs use the same brand with rounded, low-shadow reading
 surfaces while keeping long-form content quiet. Do not import another product's

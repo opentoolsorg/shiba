@@ -5,6 +5,7 @@ import '../styles/tailwind.css';
 // than per-page — a page-level import would compile but resolve to no tokens.
 import '../styles/blog.css';
 import GitHubStars from '../components/GitHubStars.astro';
+import { FEATURES, INDUSTRIES } from '../data/marketing-catalogs';
 
 interface Props {
   title: string;
@@ -200,9 +201,21 @@ const finalSchemas = schema
         </a>
         <button type="button" id="nav-menu-btn" class="nav-menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation menu"><span class="nav-ico menu-ico" aria-hidden="true">≡</span><span class="nav-ico close-ico" aria-hidden="true">×</span></button>
         <nav aria-label="Main navigation" class="nav-links" id="site-nav">
-          <a href="/features/" class="nav-link" aria-current={path.startsWith('/features/') ? 'page' : undefined}>Features</a>
+          <div class="nav-dropdown" data-nav-dropdown>
+            <button type="button" class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-controls="features-menu" aria-current={path.startsWith('/features/') ? 'page' : undefined}>Features <span aria-hidden="true">⌄</span></button>
+            <div class="nav-dropdown-panel nav-dropdown-grid" id="features-menu" hidden>
+              <a class="nav-dropdown-feature" href="/features/"><span>Feature catalog</span><strong>Control every AI employee workflow</strong><small>Explore the approval, ownership, workspace, review, and integration system.</small></a>
+              {FEATURES.map((item) => <a href={`/features/${item.slug}/`} class="nav-dropdown-item"><strong>{item.name}</strong><small>{item.outcome}</small></a>)}
+            </div>
+          </div>
           <a href="/employees/" class="nav-link" aria-current={path === '/employees/' ? 'page' : undefined}>Employees</a>
-          <a href="/industries/" class="nav-link" aria-current={path.startsWith('/industries/') ? 'page' : undefined}>Industries</a>
+          <div class="nav-dropdown" data-nav-dropdown>
+            <button type="button" class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-controls="industries-menu" aria-current={path.startsWith('/industries/') ? 'page' : undefined}>Industries <span aria-hidden="true">⌄</span></button>
+            <div class="nav-dropdown-panel nav-dropdown-grid" id="industries-menu" hidden>
+              <a class="nav-dropdown-feature" href="/industries/"><span>Industry catalog</span><strong>AI employees for your team shape</strong><small>See how agencies, SaaS teams, startups, operators, and founders use controlled AI work.</small></a>
+              {INDUSTRIES.map((item) => <a href={`/industries/${item.slug}/`} class="nav-dropdown-item"><strong>{item.name}</strong><small>{item.outcome}</small></a>)}
+            </div>
+          </div>
           <a href="/integrations/" class="nav-link" aria-current={path === '/integrations/' ? 'page' : undefined}>Integrations</a>
           <a href="/docs/overview/" class="nav-link" aria-current={path === '/docs/overview/' ? 'page' : undefined}>Docs</a>
           <details class="nav-more">
@@ -331,6 +344,48 @@ const finalSchemas = schema
         matchMedia('(max-width: 800px)').addEventListener('change', () => setMenu(false));
       }
 
+      const dropdowns = Array.from(document.querySelectorAll<HTMLElement>('[data-nav-dropdown]'));
+      const setDropdown = (dropdown: HTMLElement, open: boolean) => {
+        const trigger = dropdown.querySelector<HTMLButtonElement>('.nav-dropdown-trigger');
+        const panel = dropdown.querySelector<HTMLElement>('.nav-dropdown-panel');
+        if (!trigger || !panel) return;
+        trigger.setAttribute('aria-expanded', String(open));
+        panel.hidden = !open;
+      };
+      const closeDropdowns = (except?: HTMLElement) => dropdowns.forEach((dropdown) => {
+        if (dropdown !== except) setDropdown(dropdown, false);
+      });
+      dropdowns.forEach((dropdown) => {
+        const trigger = dropdown.querySelector<HTMLButtonElement>('.nav-dropdown-trigger');
+        if (!trigger) return;
+        trigger.addEventListener('click', () => {
+          const desktopHover = matchMedia('(hover: hover) and (min-width: 801px)').matches;
+          const open = desktopHover ? true : trigger.getAttribute('aria-expanded') !== 'true';
+          closeDropdowns(dropdown);
+          setDropdown(dropdown, open);
+        });
+        dropdown.addEventListener('pointerenter', () => {
+          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) {
+            closeDropdowns(dropdown);
+            setDropdown(dropdown, true);
+          }
+        });
+        dropdown.addEventListener('pointerleave', () => {
+          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) setDropdown(dropdown, false);
+        });
+        dropdown.addEventListener('focusout', () => {
+          requestAnimationFrame(() => {
+            if (!dropdown.contains(document.activeElement)) setDropdown(dropdown, false);
+          });
+        });
+      });
+      document.addEventListener('pointerdown', (event) => {
+        const target = event.target as Node;
+        if (!dropdowns.some((dropdown) => dropdown.contains(target))) closeDropdowns();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeDropdowns();
+      });
     </script>
   </body>
 </html>
@@ -542,6 +597,39 @@ const finalSchemas = schema
   .nav-actions { display: flex; align-items: center; gap: 10px; }
   .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--hairline); border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer; transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out); }
   .nav-theme-toggle:hover { color: var(--ink); border-color: var(--border); }
+  .nav-dropdown { position: relative; }
+  .nav-dropdown-trigger { border: 0; cursor: pointer; }
+  .nav-dropdown-trigger > span { display: inline-block; font-size: 13px; transition: transform 150ms var(--ease-out); }
+  .nav-dropdown-trigger[aria-expanded='true'] > span { transform: rotate(180deg); }
+  .nav-dropdown-panel {
+    position: fixed;
+    top: 78px;
+    left: 50%;
+    z-index: 70;
+    width: min(760px, calc(100vw - 32px));
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--card) 98%, transparent);
+    box-shadow: 0 18px 60px color-mix(in srgb, var(--ink) 16%, transparent);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    transform: translateX(-50%);
+  }
+  .nav-dropdown-grid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 6px; white-space: normal; }
+  .nav-dropdown-feature,
+  .nav-dropdown-item { min-width: 0; color: inherit; text-decoration: none; border-radius: 14px; white-space: normal; transition: background 150ms var(--ease-out), transform 150ms var(--ease-out); }
+  .nav-dropdown-feature { grid-row: span 3; display: flex; flex-direction: column; padding: 20px; background: color-mix(in srgb, var(--accent) 8%, var(--panel-2)); }
+  .nav-dropdown-feature span { color: var(--accent); font: 700 10px/1.4 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
+  .nav-dropdown-feature strong { margin: 44px 0 10px; color: var(--ink); font-size: 21px; line-height: 1.15; letter-spacing: -.03em; }
+  .nav-dropdown-feature small { color: var(--ink-2); font-size: 12px; line-height: 1.5; }
+  .nav-dropdown-item { display: flex; flex-direction: column; justify-content: center; min-height: 82px; padding: 13px 14px; }
+  .nav-dropdown-item strong { color: var(--ink); font-size: 13px; line-height: 1.25; }
+  .nav-dropdown-item small { margin-top: 5px; color: var(--ink-2); font-size: 11px; line-height: 1.35; }
+  .nav-dropdown-feature:hover,
+  .nav-dropdown-item:hover { background: var(--panel-2); }
   .nav-more { position: relative; min-width: 58px; }
   .nav-more summary { list-style: none; cursor: pointer; }
   .nav-more summary::-webkit-details-marker { display: none; }
@@ -645,16 +733,16 @@ const finalSchemas = schema
       z-index: 60;
     }
     .nav-js .nav-links.nav-open { display: flex; }
-    .nav-js .nav-links.nav-open .nav-link,
-    .nav-js .nav-links.nav-open .nav-more {
+    .nav-js .nav-links.nav-open > * {
       animation: nav-link-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    .nav-js .nav-links.nav-open .nav-link:nth-child(1) { animation-delay: 40ms; }
-    .nav-js .nav-links.nav-open .nav-link:nth-child(2) { animation-delay: 90ms; }
-    .nav-js .nav-links.nav-open .nav-link:nth-child(3) { animation-delay: 140ms; }
-    .nav-js .nav-links.nav-open .nav-link:nth-child(4) { animation-delay: 190ms; }
-    .nav-js .nav-links.nav-open .nav-link:nth-child(5) { animation-delay: 240ms; }
-    .nav-js .nav-links.nav-open .nav-more { animation-delay: 290ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(1) { animation-delay: 40ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(2) { animation-delay: 90ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(3) { animation-delay: 140ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(4) { animation-delay: 190ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(5) { animation-delay: 240ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(6) { animation-delay: 290ms; }
+    .nav-js .nav-links.nav-open > *:nth-child(7) { animation-delay: 340ms; }
 
     @keyframes nav-link-enter {
       from {
@@ -667,6 +755,13 @@ const finalSchemas = schema
       }
     }
     .nav-link { font-size: 15px; justify-content: flex-start; padding: 10px 14px; border-radius: 8px; }
+    .nav-dropdown { width: 100%; }
+    .nav-dropdown-trigger { width: 100%; justify-content: space-between; }
+    .nav-dropdown-panel { position: static; width: 100%; max-height: none; margin: 4px 0 8px; padding: 6px; border-radius: 12px; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transform: none; }
+    .nav-dropdown-grid { grid-template-columns: 1fr; gap: 2px; }
+    .nav-dropdown-feature { grid-row: auto; margin-bottom: 4px; }
+    .nav-dropdown-feature strong { margin-top: 18px; }
+    .nav-dropdown-item { min-height: 0; padding: 10px 12px; }
     .nav-more { min-width: 0; }
     .nav-more-btn { width: 100%; }
     .nav-more-panel { position: static; margin: 4px 0 6px 14px; border: 0; border-left: 2px solid var(--line); border-radius: 0; box-shadow: none; background: transparent; padding: 0 0 0 12px; }
