@@ -261,6 +261,19 @@ export async function refreshDeviceToken(env: StoreEnv, refreshToken: string, no
   return tokenResponse(env, { ...device, lastSeenAt: now }, device.userId, now);
 }
 
+/** Live-check a device revocation state for long-lived streams; fails closed on storage errors. */
+export async function isDeviceActive(
+  env: StoreEnv,
+  deviceId: string,
+): Promise<boolean> {
+  try {
+    const device = await getDevice(env, deviceId);
+    return device !== null && device.revokedAt === null;
+  } catch {
+    return false;
+  }
+}
+
 export async function verifyDeviceAccessToken(
   env: StoreEnv,
   token: string,
