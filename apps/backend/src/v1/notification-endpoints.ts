@@ -4,6 +4,7 @@ import {
   registerNotificationEndpoint,
   revokeNotificationEndpoint,
 } from "../notifications/channel-fanout.js";
+import { verifySlackDestinationAuthority } from "../notifications/slack-destination.js";
 import type { V1Context } from "./context.js";
 
 async function json(request: Request): Promise<unknown> {
@@ -32,6 +33,23 @@ export async function handleNotificationEndpointsV1(ctx: V1Context): Promise<Res
       const parsed = notificationEndpointInputSchema.safeParse(await json(ctx.request));
       if (!parsed.success)
         return Response.json({ ok: false, error: "invalid_body" }, { status: 400 });
+      if (parsed.data.channel === "slack") {
+        // Slack delivery posts with deployment-bot authority; registration is
+        // refused unless the principal's email identity verifiably belongs in
+        // the target channel. Fail closed: storage of an unverified Slack
+        // destination is never attempted.
+        const verification = await verifySlackDestinationAuthority(
+          ctx.env,
+          ctx.principal.principal,
+          parsed.data.endpoint,
+        );
+        if (!verification.ok) {
+          return Response.json(
+            { ok: false, error: verification.error },
+            { status: 403 },
+          );
+        }
+      }
       try {
         return Response.json(
           {

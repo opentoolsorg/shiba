@@ -158,6 +158,8 @@ All declared infrastructure bindings must be available for deployment even when 
 | Deployment subscription lanes | `CLAUDE_SUBSCRIPTION_TOKEN`, `CODEX_SUBSCRIPTION_AUTH_JSON`, `CURSOR_SUBSCRIPTION_TOKEN` |
 | Local runtime/pairing/internal identity | `LOCAL_ADAPTER_TOKEN`, `PAIRING_SECRET`, `INTERNAL_SIGNING_KEY` |
 | Slack | `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN`, `SLACK_APPROVERS`, `SLACK_CHANNEL_REPOS` |
+
+Slack notification endpoints (`/api/v1/notifications/endpoints`) post through the deployment bot, so registration verifies the registrant's Slack membership first: the bot token needs `users:read.email` (resolve the registrant's email), `channels:read` and `groups:read` (channel membership), `im:read` (DM ownership), and `chat:write` (delivery). Registration fails closed when any scope is missing.
 | Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` |
 | Discord guild installation | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `DISCORD_APPROVERS`, `DASHBOARD_APPROVERS`; optional `DISCORD_CHANNEL_REPOS`, `DISCORD_AGENT_HARNESS`, `DISCORD_OAUTH_REDIRECT_URI` |
 | Linear | `LINEAR_WEBHOOK_SECRET`, `LINEAR_API_KEY`, `LINEAR_OAUTH_ACCESS_TOKEN`, `LINEAR_DEFAULT_REPO_URL` |
