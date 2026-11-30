@@ -135,6 +135,36 @@ describe("AgentTemplatesCatalog", () => {
     expect(body.config.instructions).toContain("approval must precede sandbox work");
   });
 
+
+  it("translates a pasted static package manifest into the reviewed bundle flow", async () => {
+    const recipe = {
+      format: "shiba.employee-bundle.v2", audience: "personal",
+      profile: { name: "Research assistant", instructions: "Research carefully.", expectedDeliverables: [], provenance: { kind: "catalog", id: "plugin.json", revision: "1" } },
+      skills: [], requirements: [], routines: [],
+    };
+    const request = vi.fn(async (_url: string, init?: RequestInit) => Response.json({
+      recipe, previewId: "ebp-preview", digest: "d".repeat(64), expiresAt: Date.now() + 60_000,
+      translation: { sourceFormat: "chatgpt", remoteMcp: [{ name: "crm", transport: "streamable-http", url: "https://mcp.example.com/mcp", configurationRequired: ["Connect and review"] }], warnings: ["Import is static and declarative."], unsupported: [] },
+    }));
+    vi.stubGlobal("fetch", request);
+    render(<AgentTemplatesCatalog onUse={vi.fn()} workspaceId="team-one" />);
+    fireEvent.click(screen.getByText("Import agent package manifest"));
+    fireEvent.change(screen.getByLabelText("Agent package manifest JSON"), { target: { value: JSON.stringify({ name: "Research assistant", instructions: "Research carefully." }) } });
+    fireEvent.change(screen.getByLabelText("Optional remote MCP JSON"), { target: { value: JSON.stringify({ mcpServers: { crm: { type: "streamable-http", url: "https://mcp.example.com/mcp" } } }) } });
+    fireEvent.click(screen.getByRole("button", { name: "Review translated bundle" }));
+    await screen.findByText(/Review digest:/);
+    expect(screen.getByLabelText("Manifest translation report").textContent).toContain("1 remote MCP requirement");
+    const [url, init] = request.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/employee-bundles/manifest-preview");
+    expect(new Headers(init.headers).get("X-Shiba-Workspace")).toBe("team-one");
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      manifestPath: "plugin.json",
+      manifest: { name: "Research assistant" },
+      mcp: { mcpServers: { crm: { url: "https://mcp.example.com/mcp" } } },
+    });
+    expect((screen.getByRole("button", { name: "Import archived bot and draft skills" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("uses a catalog template by creating a custom bot", async () => {
     const onUse = vi.fn().mockResolvedValue(undefined);
     render(<AgentTemplatesCatalog onUse={onUse} />);

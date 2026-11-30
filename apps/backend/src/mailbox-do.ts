@@ -278,6 +278,7 @@ export class Mailbox {
           address: requiredString(body.address, "address"),
           label: optString(body.label),
           agent: body.agent === null ? null : body.agent === undefined ? undefined : requiredString(body.agent, "agent"),
+          source: body.source === null ? null : body.source === undefined ? undefined : requiredString(body.source, "source"),
         });
         return json({ mailbox }, { status: 201 });
       }
