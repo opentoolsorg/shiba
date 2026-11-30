@@ -1,7 +1,7 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import MarketingPage from '../../../layouts/MarketingPage.astro';
-import { CATEGORY_LABEL, PATTERN_LABEL, getPublishedPosts, readingTime } from '../../../lib/journal';
+import { CATEGORY_LABEL, getPublishedPosts, readingTime } from '../../../lib/journal';
 
 export const getStaticPaths = (async () => {
 	const posts = await getPublishedPosts();
@@ -19,29 +19,47 @@ interface Props {
 
 const { category, posts } = Astro.props;
 const label = CATEGORY_LABEL[category];
-const path = `/blog/category/${category}/`;
+const path = '/blog/category/' + category + '/';
+const categoryCopy = {
+	guide: {
+		title: 'AI coding guides | Shiba Blog',
+		description: 'Step-by-step guides to AI coding tasks, approval workflows, and reviewing agent changes.',
+		heading: 'Guides',
+	},
+	journal: {
+		title: 'Shiba engineering notes | Shiba Blog',
+		description: "Engineering notes on Shiba's approval flow, security boundaries, and verification limits.",
+		heading: 'Engineering notes',
+	},
+	note: {
+		title: 'Self-hosted AI coding perspectives | Shiba Blog',
+		description: 'Practical perspectives on self-hosting AI coding tools, account ownership, and verification.',
+		heading: 'Perspectives',
+	},
+} satisfies Record<Props['category'], { title: string; description: string; heading: string }>;
+const copy = categoryCopy[category];
 
 const fmt = (d: Date) =>
 	d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 ---
 
 <MarketingPage
-	title={`${label} articles — Shiba Journal`}
-	description={`Read ${label.toLowerCase()} articles on AI employee workflows, approvals, and self-hosting from the Shiba Journal.`}
+	title={copy.title}
+	description={copy.description}
 	path={path}
 	noindex={posts.length < 2}
 	breadcrumbs={[
 		{ name: 'Home', path: '/' },
-		{ name: 'Journal', path: '/blog/' },
+		{ name: 'Blog', path: '/blog/' },
 		{ name: label, path },
 	]}
 >
 	<div class="shell">
 		<header class="blog-index-hero">
-			<div class="micro">Journal / {label}</div>
-			<h1>{label}</h1>
+			<div class="micro">Blog / {label}</div>
+			<h1>{copy.heading}</h1>
 			<p class="blog-lede">
-				{posts.length} {posts.length === 1 ? 'post' : 'posts'} in this category.{' '}
+				{copy.description} {posts.length} {posts.length === 1 ? 'post' : 'posts'} in this topic.{' '}
 				<a href="/blog/">Back to all posts</a>.
 			</p>
 		</header>
@@ -55,6 +73,9 @@ const fmt = (d: Date) =>
 								<time datetime={post.data.pubDate.toISOString().slice(0, 10)}>
 									{fmt(post.data.pubDate)}
 								</time>
+								{post.data.updatedDate && (
+									<span>Updated {fmt(post.data.updatedDate)}</span>
+								)}
 							</span>
 							<span class="post-card-read">{readingTime(post.body)} min read</span>
 						</span>
@@ -63,7 +84,6 @@ const fmt = (d: Date) =>
 							<span class="post-card-summary">{post.data.summary}</span>
 							<span class="post-card-tags">
 								<span class="chip chip-accent">{CATEGORY_LABEL[post.data.category]}</span>
-								<span class="chip">{PATTERN_LABEL[post.data.pattern]}</span>
 							</span>
 							<span class="post-card-more">
 								<span>Read</span>

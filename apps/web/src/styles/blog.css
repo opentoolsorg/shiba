@@ -1,4 +1,4 @@
-/* Journal shares the marketing layout's rounded surfaces and soft elevation. */
+/* Blog shares the marketing layout's rounded surfaces and soft elevation. */
 .blog-filter, .chip, .prose code { border-radius: var(--r-sm); }
 .blog-hero-window, .blog-hero-side, .article-hero, .prose pre, .callout, .blog-empty { border-radius: var(--r-md); overflow: hidden; }
 .prose pre { overflow-x: auto; }
@@ -190,8 +190,7 @@ html[data-theme='dark'] .blog-filter[aria-current='true'] {
 	margin-top: 14px;
 }
 
-/* Category chip. The category is the one navigational fact, so it carries the
-   accent; the pattern chip stays neutral because it is metadata, not a filter. */
+/* Category chip. */
 .chip {
 	display: inline-flex;
 	align-items: center;

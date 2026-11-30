@@ -2,7 +2,6 @@
 import MarketingPage from './MarketingPage.astro';
 import {
 	CATEGORY_LABEL,
-	PATTERN_LABEL,
 	type JournalPost,
 	type RenderedPost,
 } from '../lib/journal';
@@ -20,9 +19,8 @@ const data = post.post.data;
 const { title, description, pubDate, updatedDate } = data;
 // Destructuring the union-narrowed literal fields directly widens to `any`
 // under Astro's template type-checker; binding them through the entry type
-// keeps the index signatures on CATEGORY_LABEL/PATTERN_LABEL precise.
+// keeps the index signature on CATEGORY_LABEL precise.
 const category: JournalPost['data']['category'] = data.category;
-const pattern: JournalPost['data']['pattern'] = data.pattern;
 const path = post.path;
 // Convention: every post's body opens with a hero image. Lift it into the
 // header (the inline copy in .prose is hidden in blog.css).
@@ -37,25 +35,35 @@ const fmt = (d: Date) =>
 
 const articleSchema = {
 	'@context': 'https://schema.org',
-	'@type': 'TechArticle',
+	'@type': 'BlogPosting',
 	headline: title,
 	description,
-	author: { '@type': 'Person', name: 'Prince Pal' },
+	author: {
+		'@type': 'Person',
+		name: 'Prince Pal',
+		url: 'https://github.com/princepal9120',
+	},
 	publisher: {
 		'@type': 'Organization',
 		name: 'Shiba',
-		logo: { '@type': 'ImageObject', url: 'https://tryshiba.dev/shiba-mark.svg' },
+		logo: {
+			'@type': 'ImageObject',
+			url: 'https://tryshiba.dev/shiba-mark.svg',
+		},
 	},
 	datePublished: pubDate.toISOString(),
-	...(updatedDate ? { dateModified: updatedDate.toISOString() } : {}),
-	mainEntityOfPage: 'https://tryshiba.dev' + path,
+	dateModified: (updatedDate ?? pubDate).toISOString(),
+	mainEntityOfPage: { '@type': 'WebPage', '@id': new URL(path, 'https://tryshiba.dev').href },
+	isPartOf: { '@type': 'Blog', '@id': 'https://tryshiba.dev/blog/#blog', name: 'Shiba Blog' },
 	image: { '@type': 'ImageObject', url: articleImage, caption: articleImageAlt },
 	articleSection: CATEGORY_LABEL[category],
+	timeRequired: 'PT' + minutes + 'M',
+	inLanguage: 'en-US',
 };
 ---
 
 <MarketingPage
-	title={`${title} — Shiba`}
+	title={title + ' | Shiba Blog'}
 	description={description}
 	path={path}
 	type="article"
@@ -66,7 +74,7 @@ const articleSchema = {
 	schema={articleSchema}
 	breadcrumbs={[
 		{ name: 'Home', path: '/' },
-		{ name: 'Journal', path: '/blog/' },
+		{ name: 'Blog', path: '/blog/' },
 		{ name: title, path },
 	]}
 >
@@ -76,7 +84,6 @@ const articleSchema = {
 			<header class="article-head">
 				<div class="article-kicker">
 					<span class="chip chip-accent">{CATEGORY_LABEL[category]}</span>
-					<span class="chip" title="The narrative structure this post uses">{PATTERN_LABEL[pattern]}</span>
 				</div>
 				<h1 class="article-title">{title}</h1>
 				<p class="article-dek">{description}</p>
@@ -146,10 +153,9 @@ const articleSchema = {
 					</a>
 				</div>
 				<p class="article-foot-note">
-					Shiba is a local prototype. Typecheck, lint, tests, and build pass
-					locally; no live end-to-end cloud run is recorded yet. See {' '}
-					<a href="/docs/readiness/">Readiness</a> for the acceptance bar and {' '}
-					<a href="/docs/architecture/">Architecture</a> for how a run is gated.
+					Product behavior and verification change over time. Check the dated {' '}
+					<a href="/docs/readiness/">Readiness</a> records before relying on a provider or deployment path;{' '}
+					<a href="/docs/architecture/">the architecture guide</a> explains how workspace runs are gated.
 				</p>
 			</footer>
 

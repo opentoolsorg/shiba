@@ -1,6 +1,6 @@
 ---
 import MarketingPage from '../../layouts/MarketingPage.astro';
-import { CATEGORY_LABEL, PATTERN_LABEL, getPublishedPosts, readingTime } from '../../lib/journal';
+import { CATEGORY_LABEL, getPublishedPosts, readingTime } from '../../lib/journal';
 
 const posts = await getPublishedPosts();
 const latest = posts[0] ?? null;
@@ -13,53 +13,60 @@ const latestImage = latestHero?.src || '/assets/marketing/robot-crew.png';
 const latestDarkImage = latestImage.replace(/(\.[^./]+)$/, '-dark$1');
 const latestAlt = latestHero?.alt.trim() || 'Four illustrated Shiba robots';
 
-// Only surface categories that have at least one post. A filter chip that
-// leads to an empty page is a dead link, and the build's link check would
-// (correctly) fail on it.
+// Hide single-post topic filters because their archives are noindexed.
 const CATEGORIES = (['guide', 'journal', 'note'] as const).filter((c) =>
-	posts.some((p) => p.data.category === c),
+	posts.filter((p) => p.data.category === c).length >= 2,
 );
+const CATEGORY_FILTER_LABEL = {
+	guide: 'Guides',
+	journal: 'Engineering notes',
+	note: 'Perspectives',
+} as const;
 
 const fmt = (d: Date) =>
 	d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-const journalDescription =
-	'Engineering notes and practical guides on AI workflows, review boundaries, self-hosting, and what the current implementation does and does not prove.';
+const blogDescription =
+	'Practical guides to AI coding agents, human approval, self-hosting, and reviewable work. Each article links to current product docs and marks what remains unverified.';
 
 const collectionSchema = {
 	'@context': 'https://schema.org',
 	'@type': 'Blog',
-	name: 'Shiba Journal',
-	description: journalDescription,
+	'@id': 'https://tryshiba.dev/blog/#blog',
+	name: 'Shiba Blog',
+	description: blogDescription,
 	url: 'https://tryshiba.dev/blog/',
+	publisher: { '@type': 'Organization', name: 'Shiba', url: 'https://tryshiba.dev/' },
 	blogPost: posts.map((p) => ({
 		'@type': 'BlogPosting',
 		headline: p.data.title,
+		description: p.data.summary,
 		url: 'https://tryshiba.dev/blog/' + p.id + '/',
 		datePublished: p.data.pubDate.toISOString(),
+		dateModified: (p.data.updatedDate ?? p.data.pubDate).toISOString(),
 	})),
 };
 ---
 
 <MarketingPage
-	title="Journal — Shiba"
-	description={journalDescription}
+	title="AI coding, approvals and self-hosting guides | Shiba Blog"
+	description={blogDescription}
 	path="/blog/"
 	schema={collectionSchema}
 	breadcrumbs={[
 		{ name: 'Home', path: '/' },
-		{ name: 'Journal', path: '/blog/' },
+		{ name: 'Blog', path: '/blog/' },
 	]}
 >
 	<div class="shell blog-index-page">
 		<header class="blog-index-hero">
 			<div class="blog-index-copy">
-				<div class="micro">Shiba Journal</div>
-				<h1>Building an AI team,<br />one useful task at a time</h1>
+				<div class="micro">Shiba Blog</div>
+				<h1>Practical guides to AI coding and human review</h1>
 				<p class="blog-lede">
-					Engineering notes, product decisions, and practical guides on AI work.
-					We separate what the code proves from what still needs to be verified.
-					Older articles reflect the product at the time they were written.
+					Learn how to scope coding tasks, review approval requests, and check AI-run results.
+					Each article links to current product documentation and separates implemented behavior
+					from what still needs live verification.
 				</p>
 			</div>
 			<figure class="blog-hero-media">
@@ -67,10 +74,10 @@ const collectionSchema = {
 					<img class="blog-hero-art-light" src="/assets/marketing/robot-crew.png" alt="" width="1416" height="480" fetchpriority="high" />
 					<img class="blog-hero-art-dark" src="/assets/marketing/robot-crew-dark.png" alt="" width="1416" height="510" fetchpriority="high" />
 				</div>
-				<figcaption>Product notes, engineering decisions, and practical guides.</figcaption>
+				<figcaption>Guides to approvals, self-hosting, and reviewable AI work.</figcaption>
 			</figure>
 			<div class="blog-index-filters">
-				<span class="blog-filter-label">Browse by</span>
+				<span class="blog-filter-label">Browse by topic</span>
 				<ul class="blog-filters">
 					<li>
 						<a class="blog-filter" href="/blog/" aria-current="true">
@@ -81,7 +88,7 @@ const collectionSchema = {
 					{CATEGORIES.map((c) => (
 						<li>
 							<a class="blog-filter" href={`/blog/category/${c}/`}>
-								<span>{CATEGORY_LABEL[c]}</span>
+								<span>{CATEGORY_FILTER_LABEL[c]}</span>
 								<span class="blog-filter-count">
 									{posts.filter((p) => p.data.category === c).length}
 								</span>
@@ -121,7 +128,14 @@ const collectionSchema = {
 							<div class="blog-latest-meta">
 								<span>Latest article</span>
 								<span aria-hidden="true">·</span>
-								<time datetime={latest.data.pubDate.toISOString().slice(0, 10)}>{fmt(latest.data.pubDate)}</time>
+								{latest.data.updatedDate ? (
+									<>
+										<span>Updated</span>
+										<time datetime={latest.data.updatedDate.toISOString().slice(0, 10)}>{fmt(latest.data.updatedDate)}</time>
+									</>
+								) : (
+									<time datetime={latest.data.pubDate.toISOString().slice(0, 10)}>{fmt(latest.data.pubDate)}</time>
+								)}
 								<span aria-hidden="true">·</span>
 								<span>{readingTime(latest.body)} min read</span>
 							</div>
@@ -129,7 +143,6 @@ const collectionSchema = {
 							<p>{latest.data.summary}</p>
 							<div class="post-card-tags">
 								<span class="chip chip-accent">{CATEGORY_LABEL[latest.data.category]}</span>
-								<span class="chip">{PATTERN_LABEL[latest.data.pattern]}</span>
 							</div>
 							<a class="blog-latest-link" href={`/blog/${latest.id}/`}>
 								<span>Read the article</span><span aria-hidden="true">→</span>
@@ -143,7 +156,7 @@ const collectionSchema = {
 						<div class="blog-archive-heading">
 							<div>
 								<div class="micro">The archive</div>
-								<h2 id="blog-archive-title">More from the journal</h2>
+								<h2 id="blog-archive-title">More from the blog</h2>
 							</div>
 							<span>{archive.length} articles</span>
 						</div>
@@ -154,6 +167,9 @@ const collectionSchema = {
 										<span class="post-card-rail">
 											<span class="post-card-date">
 												<time datetime={post.data.pubDate.toISOString().slice(0, 10)}>{fmt(post.data.pubDate)}</time>
+												{post.data.updatedDate && (
+													<span>Updated {fmt(post.data.updatedDate)}</span>
+												)}
 											</span>
 											<span class="post-card-read">{readingTime(post.body)} min read</span>
 										</span>
@@ -162,7 +178,6 @@ const collectionSchema = {
 											<span class="post-card-summary">{post.data.summary}</span>
 											<span class="post-card-tags">
 												<span class="chip chip-accent">{CATEGORY_LABEL[post.data.category]}</span>
-												<span class="chip">{PATTERN_LABEL[post.data.pattern]}</span>
 											</span>
 											<span class="post-card-more">
 												<span>Read</span><span aria-hidden="true">→</span>

@@ -1,38 +1,41 @@
 ---
-title: A draft is not permission to publish
-description: Separate content creation, execution, and publication, then verify the destination after an authorized human action.
+title: "AI content approval: a draft is not permission to publish"
+description: Separate AI-assisted drafting, human review, and publication so a saved draft cannot trigger an unapproved external change.
 pubDate: 2026-11-30
 category: guide
-pattern: situation-complication-resolution
-summary: A draft can be ready for review without being ready to send, post, or publish.
+summary: Treat content creation, review, and publication as separate decisions tied to the final text and destination.
 ---
 
 ![Chat bubbles converging into a single approval card](/blog/approvals-in-slack-not-another-dashboard.png)
 
-A system can prepare text without having the authority to send it. That distinction matters because a publication leaves the workspace. It can reach customers, change a public page, or create a duplicate that is hard to retract.
+An AI-generated draft can be useful before it is ready to publish. Saving or completing the draft should not send an email, post to a public account, or update a live page.
 
-The safe design separates three permissions: create a draft, execute the approved work, and publish to a destination. One permission should not silently imply the next.
+Keep drafting, execution, and publication as separate capabilities. Each step has a different effect and needs its own review boundary.
 
 ## A draft is a proposal
 
-A draft gives a person something to inspect. The reviewer can check the facts, audience, tone, links, and requested action. If a claim has no supplied source, the draft should leave it out or ask for the missing information.
+A draft is content for a person to inspect. It may contain unsupported claims, missing context, or wording that does not fit the audience. A successful generation step only means text was produced. It does not mean the text is accurate or approved.
 
-The draft should also show its destination and intended format. Copy written for an internal brief is not automatically suitable for a public post or a customer email.
+Keep the draft editable. Record which product facts it uses and flag missing information rather than filling gaps with guesses.
 
-## Publication needs its own decision
+## Review the final version
 
-Before a system publishes, make the destination, content version, and authorized person explicit. Confirm that the reviewer saw the exact version that will be sent. Define what happens after a timeout so a retry cannot create a duplicate.
+Review the exact text that will leave the workspace. Edits made after review can change the meaning, add a claim, or remove a required caveat. If the final content changes, review that version again.
 
-After the action, read back the destination and record the result. A local success message does not prove that the intended page or audience received the right content.
+Check the audience, channel, links, and any claims about current product behavior. The [Readiness page](/docs/readiness/) lists dated verification; source code and unit tests do not prove that a live provider or publication path works.
 
-## Keep the product state honest
+## Bind publication approval to the action
 
-Shiba's product contract separates draft creation, task execution, and publication authority. It says a draft-only workflow must not send posts or emails. The current Marketing employee path is partial. Its tests do not establish live model execution, general business-role execution, or publishing to an external destination.
+A publication decision should name the final content, destination, account, and operation. “Publish the campaign” is not enough if it leaves unclear which version goes where.
 
-That limit is useful information, not a footnote. A workflow can have a clear approval gate and still lack the permission model, destination read-back, or evidence needed for safe publication. The [readiness page](/docs/readiness/) records those gaps.
+The approval should be separate from permission to create the draft. If the destination or content changes, ask for a new decision.
 
-## Keep the receipt with the action
+## Verify what happened
 
-For any future publishing step, retain the destination, the content version, the approving person, and a read-back from the destination. If the action fails or its result is unknown, stop and inspect before retrying.
+After an authorized publication, read back the destination and record the result. A timeout or a success message alone does not establish whether a post or email was created. The workflow should be able to detect and handle retries without sending duplicates.
 
-The rule is simple: a draft can be complete while publication remains unapproved. Keep that boundary visible in the interface, the task brief, and the run record.
+## Does an approved draft publish automatically?
+
+No. A draft approval and a publication approval authorize different actions. Shiba's current Marketing employee workflow is documented as partial; this article describes the safety boundary, not a claim that Shiba can publish to external destinations.
+
+See [permissions and roles](/docs/permissions/) for action authority, and [files and revisions](/docs/artifacts/) for reviewable deliverables. The [approval guide](/blog/approval-gate/) covers the separate decision before a coding run starts.

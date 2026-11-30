@@ -1,59 +1,55 @@
 ---
-title: A task brief needs a finish line
-description: A useful coding brief names the result, scope, checks, and stop conditions before anyone approves execution.
+title: How to write a clear brief for an AI coding agent
+description: Write an AI coding task brief with a concrete outcome, repository scope, verification plan, and stop conditions before approving a run.
 pubDate: 2026-11-30
 category: guide
-pattern: what-is-what-could-be
-summary: Define the requested result, working context, verification, and stop conditions before an AI coding run begins.
+summary: Define the result, repository boundaries, checks, and stop point before an AI coding run begins.
 ---
 
 ![Four illustrated Shiba robots arranged as a team](/assets/marketing/robot-crew.png)
 
-A role is not a task. “Fix onboarding” names a topic, but it leaves open what should change, where the work belongs, and how you will decide that it is done.
+A clear brief for an AI coding agent names the change, the repository, the constraints, and the evidence a reviewer should inspect. It gives the person approving the work a concrete request to compare with the result.
 
-A useful brief gives you a finish line before execution starts. It does not need to predict every line of code. It does need to make the result and its limits clear enough for a person to review.
+A role description is not a task. “Act like a senior engineer” says how an agent should behave, but not what it should change. “Remove the duplicate confirmation prompt from the signup form and add a regression test” names an observable result.
 
-## Start with the result
+## 1. State the result a reviewer can observe
 
-Describe the output, not the personality of the employee. “Act like a senior engineer” does not say what to deliver. “Remove the duplicate confirmation prompt from the signup form and add a regression test” does.
+Describe the behavior or artifact you expect. Name the relevant screen, API, file, or test when you know it. Avoid asking for broad improvement without saying what should change.
 
-Write down how you will recognize the result. A visible behavior, a file, or a test can make a better acceptance condition than a general request to improve quality.
+A useful outcome can be checked after the run. “Add an empty state to run history and cover it with a component test” gives the reviewer something to verify.
 
-## Name the workspace and boundaries
+## 2. Name the repository and boundaries
 
-Say which repository or files are in scope. Add the constraints that matter: keep the public API unchanged, follow the existing design tokens, or do not touch generated files.
+Specify the repository and branch. Add the constraints that affect the solution, such as keeping an API stable or using existing design tokens.
 
-Keep the boundary short. A list of unrelated prohibitions can hide the one constraint that matters. If the agent needs information you have not supplied, ask it to stop and ask rather than guess.
+Keep the scope focused. If the agent needs information you have not supplied, ask it to stop and ask rather than guess.
 
-## Choose the evidence
+## 3. Choose verification before work starts
 
-Tell the agent what it must run or return so you can review the result. A focused test, a route check, or a diff summary can help. Ask it to report a check it could not run instead of describing it as passed.
+Name the checks that fit the change. A UI change may need a focused test and a rendered-page check. A data change may need a migration test and a read-back.
 
-Verification should fit the change. A copy edit may need a rendered-page check. A state change may need a regression test. A passing test suite still does not prove that a live model or external service behaved correctly.
+Ask for the actual result of each check. A skipped test is not a pass, and a unit test does not prove a live provider or external service worked.
 
-## Say when to stop
+## 4. Set a stop condition
 
-Make the edge of the task visible. Ask the agent to stop if the fix needs a schema change, a new permission, or a change to an external system. State whether a pull request, deployment, or publication is out of scope.
+State which change needs another decision. Examples include a schema change, broader access, an external write, or a deployment.
 
-This gives the reviewer a useful choice. They can approve a bounded request or ask for a different plan before work begins.
+Also state what is out of scope. A request to prepare a patch does not grant permission to merge, deploy, or publish it.
 
-## Example: narrow the request
+## Example: turn a vague request into a reviewable brief
 
-Instead of “Fix the signup flow,” write:
+> Outcome: Remove the duplicate confirmation prompt from the signup form.
+>
+> Scope: Change the form and its focused tests. Keep API behavior unchanged.
+>
+> Checks: Run the form tests and route checks. Report any check that cannot run.
+>
+> Stop: Ask before changing an API, schema, or external integration. Do not merge or deploy.
 
-```text
-Outcome: Remove the duplicate confirmation prompt from the signup form.
-Scope: Change the form and its focused tests. Keep API behavior unchanged.
-Checks: Run the form tests and the route checks. Report any check that cannot run.
-Stop: Ask before changing an API, schema, or external integration. Do not merge or deploy.
-```
+This brief does not predict the implementation. It gives the reviewer a result, boundary, and check to compare with the proposal and final diff.
 
-The example does not guarantee a correct implementation. It gives the reviewer a concrete request to compare with the proposed plan and the eventual diff.
+## Can a clear brief guarantee a correct patch?
 
-## Approval cannot replace a finish line
+No. A brief makes the request reviewable; it cannot establish that the code is correct. In Shiba's coding workflow, human approval comes before sandbox execution, but the reviewer still needs to inspect the diff and test results afterward.
 
-Shiba's coding workflow puts human approval before sandbox execution. The approved request freezes the repository, task, configuration, and required paths. If a required file is missing, the run fails instead of exposing a partial bundle.
-
-That boundary keeps the approved request stable. It cannot make an ambiguous task precise. Review the brief and the proposed plan before you approve. Then compare the result with the finish line you wrote down.
-
-The [architecture guide](/docs/architecture/) explains the approval boundary. The [readiness page](/docs/readiness/) records what has and has not been verified.
+The [task settings guide](/docs/task-settings/) explains what a run can receive. The [approval guide](/docs/approval-gates/) describes the decision before execution. For a review sequence, see [five checks before approving an AI coding run](/blog/five-checks-before-approving-a-coding-run/).
