@@ -132,6 +132,9 @@ export const ACCESS_BYPASS_PATHS = [
   // Native/mobile and CLI callers use the versioned Worker-verified bearer surface.
   "/api/v1",
   "/api/v1/*",
+  // Paired local daemons sign each call with their device credential
+  // (agent-host-routes.ts) and cannot complete an Access login either.
+  "/api/agent-host/*",
   "/api/local/*",
   "/api/automations/*/trigger",
   "/api/hooks/*",

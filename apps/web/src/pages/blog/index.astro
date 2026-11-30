@@ -191,5 +191,30 @@ const collectionSchema = {
 				)}
 			</>
 		)}
+
+		<section class="blog-system" aria-labelledby="blog-system-title">
+			<div class="blog-system-copy">
+				<div class="micro">Continue reading</div>
+				<h2 id="blog-system-title">Go from the essay to the operating model.</h2>
+				<p>Each article is part of a larger path: understand the boundary, choose the feature, then apply it to your team shape.</p>
+			</div>
+			<div class="blog-system-grid">
+				<a class="blog-system-card" href="/research/approval-first-ai/"><span>Research</span><strong>Approval-first AI operations</strong><small>The control model behind Shiba's drafting and execution split.</small></a>
+				<a class="blog-system-card" href="/features/approval-gates/"><span>Feature</span><strong>Approval gates</strong><small>See how a proposed run becomes a scoped human decision.</small></a>
+				<a class="blog-system-card" href="/industries/solo-founders/"><span>Use case</span><strong>AI employees for solo founders</strong><small>Apply the model to product, marketing, research, and operations.</small></a>
+			</div>
+		</section>
 	</div>
 </MarketingPage>
+<style>
+	.blog-system { display: grid; grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); gap: 34px; margin-top: 72px; padding-top: 44px; border-top: 1px solid var(--lp-line); }
+	.blog-system-copy h2 { margin: 10px 0 0; font-size: clamp(30px, 4vw, 46px); line-height: 1.04; letter-spacing: -.045em; }
+	.blog-system-copy p { max-width: 500px; margin: 14px 0 0; color: var(--lp-ink2); font-size: 14px; line-height: 1.65; }
+	.blog-system-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+	.blog-system-card { display: flex; flex-direction: column; min-height: 190px; padding: 20px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); color: inherit; text-decoration: none; }
+	.blog-system-card:hover { border-color: color-mix(in srgb, var(--lp-accent) 30%, var(--lp-line)); transform: translateY(-2px); }
+	.blog-system-card span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .1em; text-transform: uppercase; }
+	.blog-system-card strong { margin: 30px 0 8px; font-size: 19px; letter-spacing: -.02em; }
+	.blog-system-card small { color: var(--lp-ink2); font-size: 12px; line-height: 1.55; }
+	@media (max-width: 880px) { .blog-system, .blog-system-grid { grid-template-columns: 1fr; } .blog-system-card { min-height: 0; } }
+</style>
