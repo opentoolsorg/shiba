@@ -1,5 +1,5 @@
 import { activeSlackInstallationForTeam, readSlackInstallationCredential, slackOAuthConfiguration, type SlackInstallationEnv } from "./slack-installations-store.js";
-import { findMappedMessage, linkById, recordMappedMessage, updateChannelLink, upsertSyncIdentity, connectionForWorkspace } from "./sync-store.js";
+import { findMappedMessage, linkById, recordMappedMessage, updateChannelLink, upsertSyncIdentity, syncIdentityMap, connectionForWorkspace } from "./sync-store.js";
 import { slackMrkdwnToCollaboration, slackTsMillis, syncedSlackMessageId } from "./slack-sync.js";
 import { attachMessageV2Metadata } from "./collaboration-mentions.js";
 import type { Env } from "./env.js";
@@ -41,11 +41,13 @@ export async function slackHistoryPage(token: string, channel: string, cursor: s
   }
   return { messages, hasMore: value.has_more === true, cursor: value.response_metadata?.next_cursor || null };
 }
-async function insertHistorical(env: Env, tenantId: string, workspaceId: string, linkId: string, message: SlackHistoryMessage) {
+export async function insertHistoricalSlackMessage(env: Env, tenantId: string, workspaceId: string, linkId: string, message: SlackHistoryMessage) {
   const link = await linkById(env, tenantId, workspaceId, linkId); if (!link) return;
   if (!message.ts || message.bot_id || !message.user || typeof message.text !== "string" || message.subtype && message.subtype !== "thread_broadcast") return;
   if (await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, message.ts)) return;
-  const slackUserId = `slack:${link.connectionId}:${message.user}`, actorId = `slack:${link.linkId}:${message.user}`, now = Date.now();
+  const connection = await connectionForWorkspace(env, tenantId, workspaceId);
+  if (!connection) return;
+  const slackUserId = `slack:${connection.externalWorkspaceId}:${message.user}`, actorId = `slack:${link.linkId}:${message.user}`, now = Date.now();
   await env.AGENT_AUDIT.prepare(`INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,created_at)
     VALUES (?,?,?,?,?,?, 'human','member','active','["room.read"]',?) ON CONFLICT(tenant_id,workspace_id,room_id,actor_id) DO NOTHING`)
     .bind(tenantId, workspaceId, link.roomId, slackUserId, `Slack user ${message.user}`, actorId, now).run();
@@ -53,8 +55,9 @@ async function insertHistorical(env: Env, tenantId: string, workspaceId: string,
   const threadTs = message.thread_ts && message.thread_ts !== message.ts ? message.thread_ts : null;
   if (threadTs) { const root = await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, threadTs); threadRootMessageId = root ? String(root.message_id) : null; }
   const messageId = await syncedSlackMessageId(tenantId, workspaceId, link.externalChannelId, message.ts);
+  const identities = await syncIdentityMap(env, tenantId, workspaceId, link.connectionId);
   await env.AGENT_AUDIT.prepare(`INSERT OR IGNORE INTO collaboration_messages (tenant_id,workspace_id,room_id,message_id,sender_user_id,sender_actor_id,sender_kind,body,created_at)
-    VALUES (?,?,?,?,?,?, 'human',?,?)`).bind(tenantId, workspaceId, link.roomId, messageId, slackUserId, actorId, slackMrkdwnToCollaboration(message.text, new Map()), slackTsMillis(message.ts)).run();
+    VALUES (?,?,?,?,?,?, 'human',?,?)`).bind(tenantId, workspaceId, link.roomId, messageId, slackUserId, actorId, slackMrkdwnToCollaboration(message.text, identities), slackTsMillis(message.ts)).run();
   await attachMessageV2Metadata(env, { tenantId, workspaceId, userId: slackUserId }, { roomId: link.roomId, messageId, threadRootMessageId }).catch(() => {});
   await recordMappedMessage(env, { tenantId, workspaceId, connectionId: link.connectionId, linkId, channelId: link.externalChannelId, externalTs: message.ts, threadTs, externalUserId: message.user, roomId: link.roomId, messageId, direction: "inbound", now });
   await upsertSyncIdentity(env, { tenantId, workspaceId, connectionId: link.connectionId, externalUserId: message.user, displayName: null, now });
@@ -77,7 +80,7 @@ export async function runSlackBackfill(env: Env, tenantId: string, workspaceId: 
     let cursor = cursorRow?.history_cursor ?? null;
     for (let pageNumber = 0; pageNumber < 20; pageNumber++) {
       const page = await (deps.historyPage ?? slackHistoryPage)(token, link.externalChannelId, cursor);
-      for (const message of page.messages) { const before = await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, message.ts); await insertHistorical(env, tenantId, workspaceId, linkId, message); if (!before && message.ts) totalImported++; }
+      for (const message of page.messages) { const before = await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, message.ts); await insertHistoricalSlackMessage(env, tenantId, workspaceId, linkId, message); if (!before && message.ts) totalImported++; }
       const complete = !page.hasMore || !page.cursor;
       cursor = page.cursor;
       await updateChannelLink(env, tenantId, workspaceId, linkId, {

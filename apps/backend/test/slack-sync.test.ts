@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { slackMrkdwnToCollaboration, handleSlackSyncEvents, processSlackInboundEvent, retrySlackSyncWork } from "../src/slack-sync.js";
-import { createChannelLink, connectWorkspaceSlackInstallation, disconnectMemberAccount, recordInboundEvent } from "../src/sync-store.js";
+import { createChannelLink, connectWorkspaceSlackInstallation, disconnectMemberAccount, recordInboundEvent, upsertSyncIdentity } from "../src/sync-store.js";
 import { recordSlackInstallationRevocation } from "../src/slack-installations-store.js";
 import { handleMultiInstallationSlackCallback } from "../src/slack-installations-routing.js";
-import { slackHistoryPage } from "../src/slack-sync-backfill.js";
+import { insertHistoricalSlackMessage, slackHistoryPage } from "../src/slack-sync-backfill.js";
 import type { Env } from "../src/env.js";
 
 const tenantId = "shiba";
@@ -75,6 +75,20 @@ describe("slack sync channel ingest", () => {
     sqlite.prepare("UPDATE sync_inbound_events SET status='received' WHERE event_id='Ev2'").run();
     await processSlackInboundEvent(env, "slack", "T123", "Ev2");
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages WHERE room_id='room1'").get()!.count).toBe(1);
+  });
+  it("uses the same team-scoped author identity for live ingestion and history backfill", async () => {
+    const { env, sqlite } = envWithD1();
+    const link = await seedLink(env);
+    const livePayload = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvIdentityLive", event: { type: "message", channel: "C123", user: "U1", text: "live", ts: "1700000003.0001" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvIdentityLive", connectionId: null, tenantId, workspaceId, payloadJson: livePayload, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvIdentityLive");
+    await upsertSyncIdentity(env, { tenantId, workspaceId, connectionId: link.connectionId, externalUserId: "U2", shibaUserId: "ana@example.com", displayName: "Ana", now });
+    await insertHistoricalSlackMessage(env, tenantId, workspaceId, link.linkId, { ts: "1700000002.0001", user: "U1", text: "history <@U2>" });
+    const rows = sqlite.prepare("SELECT sender_user_id,sender_actor_id,body FROM collaboration_messages ORDER BY created_at").all()!;
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((row) => row.sender_user_id))).toEqual(new Set(["slack:T123:U1"]));
+    expect(new Set(rows.map((row) => row.sender_actor_id)).size).toBe(1);
+    expect(rows.map((row) => row.body).join("\n")).toContain("@user:ana@example.com");
   });
   it("ignores unknown channels unless auto-link is enabled", async () => {
     const { env, sqlite } = envWithD1();
