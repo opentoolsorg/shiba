@@ -169,10 +169,6 @@ export function initMarketingNav(): void {
       if (desktopPointer()) closeDropdown(parts);
     });
 
-    item.addEventListener('focusin', () => {
-      if (desktopMedia.matches) openDropdown(parts, openItem !== null);
-    });
-
     item.addEventListener('focusout', () => {
       window.requestAnimationFrame(() => {
         if (!item.contains(document.activeElement)) closeDropdown(parts);
@@ -238,6 +234,8 @@ export function initMarketingNav(): void {
     const button = group.querySelector<HTMLButtonElement>('[data-mobile-accordion-trigger]');
     if (!button) return;
     button.setAttribute('aria-expanded', String(open));
+    const entries = group.querySelector<HTMLElement>('.mkt-mobile-entries');
+    entries?.toggleAttribute('inert', !open);
     if (open) group.dataset.open = '';
     else delete group.dataset.open;
   };

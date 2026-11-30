@@ -461,6 +461,28 @@
   white-space: nowrap;
 }
 
+.mkt-noscript-nav {
+  position: fixed;
+  top: 64px;
+  inset-inline: 0;
+  z-index: 65;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.mkt-noscript-nav a {
+  flex: none;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--ink-2);
+  font: 500 13px/1.5 var(--font-sans);
+  text-decoration: none;
+}
+
 .mkt-actions {
   justify-self: end;
   display: flex;
@@ -912,10 +934,6 @@ html[data-theme='dark'] .mkt-mobile-primary {
 @media (max-width: 520px) {
   .mkt-wordmark-name {
     font-size: 18px;
-  }
-
-  .mkt-theme-toggle {
-    display: none;
   }
 
   .mkt-mobile-overlay {
