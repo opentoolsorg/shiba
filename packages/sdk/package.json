@@ -22,7 +22,7 @@
   "scripts": {
     "generate:types": "node scripts/generate-types.mjs",
     "check:types": "node scripts/check-types.mjs",
-    "typecheck": "pnpm run generate:types && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.build.json --noEmit",
+    "typecheck": "pnpm run generate:types && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.build.json",
     "build": "pnpm run generate:types && tsc -p tsconfig.build.json && node scripts/report-size.mjs",
     "test": "vitest run"
   },
