@@ -6,7 +6,7 @@ import { isLoopbackRequest, resolveRequestIdentity } from "../request-auth.js";
 import { isRestrictedTeamMember } from "../team-member-auth.js";
 import { buildSessionAgentName, DEFAULT_SESSION_ID, isValidSessionId, validateSessionRecordIntegrity, type WebSessionRecord } from "../web-sessions.js";
 import { browserCommand, BrowserSessionError, chromeBrowserKey } from "./browser-sessions.js";
-import { executeChromeBrowserCommand } from "./chrome-browser.js";
+import { ChromeBrowserToolError, executeChromeBrowserCommand } from "./chrome-browser.js";
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -85,6 +85,7 @@ export async function handleChromeBrowserBridge(request: Request, env: Env): Pro
     }
     return json(await browserCommand(env, key, { kind: "chrome-stop", actor: thread.actor, runId: thread.name }));
   } catch (error) {
+    if (error instanceof ChromeBrowserToolError) return json({ error: error.message }, 400);
     return json({ error: error instanceof BrowserSessionError ? error.message : "Chrome browser bridge is unavailable." }, 409);
   }
 }

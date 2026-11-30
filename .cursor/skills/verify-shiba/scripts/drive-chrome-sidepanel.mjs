@@ -153,9 +153,8 @@ try {
   check("typed value reached the page", (await fixturePage.locator("#ordinary").inputValue()) === "human-approved text" ? true : "typed value mismatch");
 
   const password = await sendCommand({ action: "type", selector: "input[type=password]", text: "do-not-type" });
-  const passwordRefused = (password.status === 409 && /unavailable/i.test(password.body.error ?? "")) ||
-    (password.body.result?.ok === false && /never automated|sensitive|password/i.test(password.body.result?.error ?? ""));
-  check("password field automation refused end-to-end", passwordRefused ? true : JSON.stringify(password.body).slice(0, 300));
+  const passwordRefused = password.status === 400 && /never interacts with password/i.test(password.body.error ?? "");
+  check("password field automation refused before transport", passwordRefused ? true : JSON.stringify({ status: password.status, body: password.body }).slice(0, 300));
 
   const revocationPanel = await context.newPage();
   await revocationPanel.goto(`chrome-extension://${extensionId}/panel.html`);
@@ -176,6 +175,24 @@ try {
   const denied = await deniedPromise;
   check("denial completes the original command as denied", denied.body.result?.ok === false && denied.body.result.approval === "denied" ? true : JSON.stringify(denied.body).slice(0, 300));
   check("approval tab closes after denial", context.pages().some((page) => page.url().startsWith(`chrome-extension://${extensionId}/approval.html`)) ? "approval tab remained open" : true);
+
+  const stoppedPromise = sendCommand({ action: "open", url: targetUrl });
+  const stopApprovalDeadline = Date.now() + 15_000;
+  let stopApprovalPage;
+  while (Date.now() < stopApprovalDeadline && !stopApprovalPage) {
+    stopApprovalPage = context.pages().find((page) => page.url().startsWith(`chrome-extension://${extensionId}/approval.html`));
+    if (!stopApprovalPage) await dashboard.waitForTimeout(100);
+  }
+  check("fresh approval opens before stop cancellation", stopApprovalPage ? true : "no approval tab appeared");
+  const stopPanel = await context.newPage();
+  await stopPanel.goto(`chrome-extension://${extensionId}/panel.html`);
+  await stopPanel.getByRole("button", { name: "Stop now" }).click();
+  const stopped = await stoppedPromise;
+  const stoppedBody = JSON.stringify(stopped.body);
+  check("stop cancels the pending approval command", /stopped|Stopped by the person/i.test(stoppedBody) ? true : stoppedBody.slice(0, 300));
+  await dashboard.waitForTimeout(500);
+  check("stop closes the approval prompt", context.pages().some((page) => page.url().startsWith(`chrome-extension://${extensionId}/approval.html`)) ? "approval tab remained open" : true);
+  await stopPanel.close();
 
   evidence.fixtureOrigin = fixtureOrigin;
   evidence.commandIds = { opened: opened.body.result, password: password.body.result };

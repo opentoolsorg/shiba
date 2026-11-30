@@ -38,6 +38,32 @@ describe("chrome_browser tool policy", () => {
     }
   });
 
+  it("scopes queued commands to their thread and rejects results for the wrong action", async () => {
+    const stored = new Map<string, unknown>();
+    const storage = {
+      get: async (key: string) => structuredClone(stored.get(key)),
+      put: async (key: string, value: unknown) => { stored.set(key, structuredClone(value)); },
+      delete: async (key: string) => stored.delete(key),
+      setAlarm: () => undefined,
+    };
+    const command = (input: BrowserCommand) => new BrowserSession({ storage } as never, {} as never).fetch(
+      new Request("https://browser-session.internal/command", { method: "POST", body: JSON.stringify(input) }),
+    );
+    const base = { actor: "owner@example.test", runId: "thread-one" } as const;
+    const enqueued = await (await command({ kind: "chrome-enqueue", ...base, input: { action: "click", selector: "#save" } })).json() as { commandId: string };
+    const pending = await (await command({ kind: "chrome-poll", ...base })).json() as { commands: Array<{ id: string; session?: string }> };
+    expect(pending.commands[0]).toMatchObject({ id: enqueued.commandId, session: "thread-one" });
+    const wrongAction = await command({ kind: "chrome-result", ...base, commandId: enqueued.commandId, result: { ok: true, action: "open", url: "https://example.com/" } });
+    expect(wrongAction.status).toBe(409);
+    const matching = await command({ kind: "chrome-result", ...base, commandId: enqueued.commandId, result: { ok: true, action: "click", url: "https://example.com/" } });
+    expect(matching.status).toBe(200);
+  });
+
+  it("rejects contradictory success and error result shapes", () => {
+    expect(chromeBrowserResultPostSchema.safeParse({ version: 1, commandId: "a".repeat(32), result: { ok: true, action: "click", error: "contradiction" } }).success).toBe(false);
+    expect(chromeBrowserResultPostSchema.safeParse({ version: 1, commandId: "a".repeat(32), result: { ok: false, action: "click", error: "failed", clicked: true } }).success).toBe(false);
+  });
+
   it("requires and consumes a reconnect nonce before clearing a stopped relay", async () => {
     const stored = new Map<string, unknown>();
     const storage = {

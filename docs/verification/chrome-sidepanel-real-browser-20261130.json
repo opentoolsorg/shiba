@@ -85,7 +85,7 @@
       "detail": true
     },
     {
-      "name": "password field automation refused end-to-end",
+      "name": "password field automation refused before transport",
       "passed": true,
       "detail": true
     },
@@ -101,6 +101,21 @@
     },
     {
       "name": "approval tab closes after denial",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "fresh approval opens before stop cancellation",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "stop cancels the pending approval command",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "stop closes the approval prompt",
       "passed": true,
       "detail": true
     },
@@ -124,14 +139,14 @@
     },
     "lastError": null
   },
-  "fixtureOrigin": "http://127.0.0.1:38303",
+  "fixtureOrigin": "http://127.0.0.1:40041",
   "commandIds": {
     "opened": {
       "ok": true,
       "action": "open",
-      "url": "http://127.0.0.1:38303/?run=b3c290fb-4ed9-49f9-9d03-d40e09289dca",
+      "url": "http://127.0.0.1:40041/?run=20a93fb5-ecff-487b-b81d-71f30a4770bd",
       "title": "",
-      "tabId": 187896314
+      "tabId": 1211964205
     }
   }
 }

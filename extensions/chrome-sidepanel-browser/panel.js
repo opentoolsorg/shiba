@@ -12,7 +12,6 @@ function connectPanel() {
     if (panelPort === port) panelPort = null;
     setTimeout(connectPanel, 1000);
   });
-  port.postMessage({ type: "shiba.panel.reconnect", nonce: crypto.randomUUID() });
 }
 connectPanel();
 async function render() {
@@ -39,6 +38,7 @@ connectActive.addEventListener("click", async () => {
   try {
     const url = new URL(tab.url);
     if ((url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) || url.username || url.password) return;
+    panelPort?.postMessage({ type: "shiba.panel.reconnect", nonce: crypto.randomUUID() });
     await chrome.runtime.sendMessage({ type: "shiba.panel.configure", origin: url.origin });
     void render();
   } catch {}
