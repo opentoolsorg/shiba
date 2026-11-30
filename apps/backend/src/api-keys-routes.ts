@@ -15,10 +15,21 @@ import {
   requireV1Scope,
   v1Forbidden,
   v1Unauthorized,
+  v1TooManyRequests,
+  V1RateLimitError,
 } from "./v1-auth.js";
 import { orchestratorFor } from "./platform/do-resolver.js";
 import { isAuthorizedRequest } from "./request-auth.js";
 import { InputError } from "./security.js";
+
+async function authorizeApiKeyRequest(request: Request, env: Env) {
+  try {
+    return await authorizeV1Request(request, env);
+  } catch (error) {
+    if (error instanceof V1RateLimitError) return v1TooManyRequests();
+    throw error;
+  }
+}
 
 function publicKeyRow(record: TokenRecord) {
   const prefix = record.keyId ? `${record.keyId.slice(0, 12)}…` : "";
@@ -39,7 +50,9 @@ function publicKeyRow(record: TokenRecord) {
 async function handleV1RunsApiKey(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== "/api/v1/runs") return null;
-  const principal = await authorizeV1Request(request, env);
+  const principalOrResponse = await authorizeApiKeyRequest(request, env);
+  if (principalOrResponse instanceof Response) return principalOrResponse;
+  const principal = principalOrResponse;
   if (!principal?.apiKey) return null;
   if (!apiKeyAllowsHttpMethod(principal, request.method)) return v1Forbidden();
   if (request.method === "POST") {
@@ -65,7 +78,9 @@ export async function handleApiKeys(request: Request, env: Env): Promise<Respons
   const url = new URL(request.url);
   if (url.pathname !== "/api/api-keys") return null;
   const dashboard = !request.headers.has("authorization") && await isAuthorizedRequest(request, env);
-  const v1 = dashboard ? null : await authorizeV1Request(request, env);
+  const v1OrResponse = dashboard ? null : await authorizeApiKeyRequest(request, env);
+  if (v1OrResponse instanceof Response) return v1OrResponse;
+  const v1 = v1OrResponse;
   if (!dashboard) {
     if (!v1) return v1Unauthorized();
     if (!requireV1Scope(v1, "api:keys:admin")) return v1Forbidden();

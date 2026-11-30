@@ -49,6 +49,9 @@ const jobRunners = {
     }));
   },
   "discord.gateway": async (env: Env) => (await import("./discord-gateway-do.js")).ensureDiscordGateway(env),
+  "notifications.fanout": async (env: Env) => {
+    await (await import("./notifications/channel-fanout.js")).processNotificationOutbox(env);
+  },
   "audit.prune": async (env: Env, scheduledAt: number) => {
     if (env.AGENT_AUDIT === undefined) return;
     const cutoff = scheduledAt - AUDIT_RETENTION_MS;

@@ -75,6 +75,20 @@ describe("employee runtime routes", () => {
     expect(forwarded.toolActorId).toBe("owner@example.test");
   });
 
+
+  it("marks inference-only runtime turns and withholds automatic tool actor authority", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const env = runtimeEnv(calls);
+    const agent = await createCustomAgent(env, "self-hosted", "inference-scout", { name: "Scout", instructions: "Answer carefully." });
+    const response = await handleCustomAgents(post(`/${agent.id}/runtime/chat`, {
+      conversationId: "default", message: "hello", inferenceOnly: true,
+    }), env);
+    expect(response?.status).toBe(200);
+    const forwarded = JSON.parse(String(calls[0]?.init?.body)) as Record<string, unknown>;
+    expect(forwarded.inferenceOnly).toBe(true);
+    expect(forwarded.toolActorId).toBeUndefined();
+  });
+
   it("does not give write-only API keys employee connector tool authority", async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const env = runtimeEnv(calls);

@@ -36,6 +36,8 @@ import {
   automationsEnabled,
   collectDueSchedules,
   createAutomation,
+  matchAutomationEvent,
+  recordSkip,
   isValidAutomationTimeZone,
   recordTrigger,
   parseAutomationWebhookPath,
@@ -49,6 +51,13 @@ import {
 } from "./automations.js";
 import type { Env } from "./env.js";
 import { InputError } from "./security.js";
+import {
+  ROUTINE_WATCH_LEASE_MS,
+  acknowledgeRoutineWatchState,
+  applyRoutineWatchProbe,
+  probeRoutineWatch,
+  type RoutineWatchChange,
+} from "./routine-watch.js";
 import { orchestratorFor } from "./platform/do-resolver.js";
 import { AutomationsScope } from "./platform/automations-scope.js";
 import { readPrOwner } from "./pr-owner-index.js";
@@ -280,6 +289,116 @@ export class Automations {
     }
   }
 
+
+  /** Lease and evaluate watched schedules before they can wake a model. */
+  private async gateWatchedSchedules(
+    due: Automation[],
+    nowMs: number,
+  ): Promise<{ automations: Automation[]; watches: NonNullable<Extract<AutomationMatchEvent, { kind: "schedule" }>["watches"]> }> {
+    const automations: Automation[] = [];
+    const watches: NonNullable<Extract<AutomationMatchEvent, { kind: "schedule" }>["watches"]> = {};
+    for (const automation of due) {
+      const matched = matchAutomationEvent(automation, { kind: "schedule", nowMs });
+      const triggerIndex = matched?.triggerIndex ?? -1;
+      const trigger = triggerIndex >= 0 ? automation.triggers[triggerIndex] : undefined;
+      if (trigger?.kind !== "schedule" || !trigger.watch) {
+        automations.push(automation);
+        continue;
+      }
+      const stateKey = `t${triggerIndex}`;
+      const leaseKey = `watch-lease:${automation.id}:${stateKey}`;
+      const token = crypto.randomUUID();
+      const claimed = await this.ctx.storage.transaction(async (transaction) => {
+        const existing = await transaction.get<{ token: string; expiresAt: number }>(leaseKey);
+        if (existing && existing.expiresAt > nowMs) return false;
+        await transaction.put(leaseKey, { token, expiresAt: nowMs + ROUTINE_WATCH_LEASE_MS });
+        return true;
+      });
+      if (!claimed) {
+        await this.recordWatchGateSkip(automation, "Watch check already in progress.", nowMs);
+        continue;
+      }
+      const watch = trigger.watch;
+      const probe = await probeRoutineWatch(watch);
+      const folded = await this.ctx.storage.transaction(async (transaction) => {
+        const lease = await transaction.get<{ token: string; expiresAt: number }>(leaseKey);
+        if (lease?.token !== token) return null;
+        const state = await transaction.get<AutomationsState>("state") ?? { items: [] };
+        const latest = state.items.find((item) => item.id === automation.id);
+        const latestTrigger = latest?.triggers[triggerIndex];
+        if (!latest || latestTrigger?.kind !== "schedule" || latestTrigger.watch?.url !== watch.url) {
+          await transaction.delete(leaseKey);
+          return null;
+        }
+        const change = applyRoutineWatchProbe(latest.watchStates?.[stateKey], probe, nowMs);
+        let updated: Automation = {
+          ...latest,
+          watchStates: { ...(latest.watchStates ?? {}), [stateKey]: change.state },
+        };
+        if (change.action === "baseline") updated = recordSkip(updated, "Watch baseline recorded; the first observation does not wake the model.", nowMs);
+        if (change.action === "unchanged") updated = recordSkip(updated, "Watched output unchanged; model was not woken.", nowMs);
+        if (change.action === "error") updated = recordSkip(updated, change.state.lastError ?? "Watch check failed.", nowMs);
+        await transaction.put("state", {
+          items: state.items.map((item) => item.id === automation.id ? updated : item),
+        } satisfies AutomationsState);
+        await transaction.delete(leaseKey);
+        return { automation: updated, change };
+      });
+      if (!folded) continue;
+      if (folded.change.action === "changed") {
+        watches[automation.id] = {
+          kind: "url",
+          url: watch.url,
+          output: folded.change.output,
+          outputHash: folded.change.outputHash,
+          bytes: folded.change.bytes,
+          attempts: folded.change.attempts,
+        };
+        automations.push(folded.automation);
+      }
+    }
+    return { automations, watches };
+  }
+
+  /** Promote a changed hash only after its wake is durably queued. */
+  private async acknowledgeWatchedWakes(
+    results: Array<{ fired: boolean; automation: Automation }>,
+    event: Extract<AutomationMatchEvent, { kind: "schedule" }>,
+  ): Promise<void> {
+    if (!event.watches) return;
+    for (const result of results) {
+      if (!result.fired) continue;
+      const watch = event.watches[result.automation.id];
+      if (!watch) continue;
+      const triggerIndex = result.automation.triggers.findIndex((trigger) =>
+        trigger.kind === "schedule" && trigger.watch?.kind === "url" && trigger.watch.url === watch.url
+      );
+      if (triggerIndex < 0) continue;
+      const stateKey = `t${triggerIndex}`;
+      await this.ctx.storage.transaction(async (transaction) => {
+        const state = await transaction.get<AutomationsState>("state") ?? { items: [] };
+        await transaction.put("state", {
+          items: state.items.map((item) => item.id !== result.automation.id ? item : {
+            ...item,
+            watchStates: {
+              ...(item.watchStates ?? {}),
+              [stateKey]: acknowledgeRoutineWatchState(item.watchStates?.[stateKey], watch.outputHash),
+            },
+          }),
+        } satisfies AutomationsState);
+      });
+    }
+  }
+
+  private async recordWatchGateSkip(automation: Automation, reason: string, nowMs: number): Promise<void> {
+    await this.ctx.storage.transaction(async (transaction) => {
+      const state = await transaction.get<AutomationsState>("state") ?? { items: [] };
+      await transaction.put("state", {
+        items: state.items.map((item) => item.id === automation.id ? recordSkip(item, reason, nowMs) : item),
+      } satisfies AutomationsState);
+    });
+  }
+
   private fireDeps(orchestrator: OrchestratorStub, nowMs: number): FireAutomationDeps {
     return {
       ai: this.env.AI,
@@ -336,12 +455,18 @@ export class Automations {
     const store = await this.load();
     const due = collectDueSchedules(store.list(), nowMs);
     if (due.length === 0) return { fired };
-    const event: AutomationMatchEvent = { kind: "schedule", nowMs };
+    const gated = await this.gateWatchedSchedules(due, nowMs);
+    if (gated.automations.length === 0) return { fired };
+    const gatedIds = new Set(gated.automations.map((automation) => automation.id));
+    const candidates = store.list().map((automation) => gated.automations.find((item) => item.id === automation.id) ?? automation)
+      .filter((automation) => !due.some((item) => item.id === automation.id) || gatedIds.has(automation.id));
+    const event: AutomationMatchEvent = { kind: "schedule", nowMs, watches: gated.watches };
     const { results, automations } = await fireMatchingAutomations(
-      store.list(),
+      candidates,
       event,
       this.fireDeps(orchestrator, nowMs),
     );
+    await this.acknowledgeWatchedWakes(results, event);
     await this.mergeFireState(store.list(), automations);
     return { fired: fired + results.filter((r) => r.fired).length };
   }

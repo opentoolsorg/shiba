@@ -1396,6 +1396,7 @@ describe("app Work and Threads routing", () => {
       const path = String(url);
       if (/^\/api\/employee-tools\/[^/]+\/policy$/.test(path)) return Response.json({ grants: [], toolScopes: [] });
       if (path === "/api/sessions" && options?.method === "POST") return Response.json({ session: { id: "scout-thread", name: scout.config.name, agentName: "scout-agent", updatedAt: 1, metadata: { customAgentId: scout.id } } });
+      if (path === "/api/v1/employees") return Response.json({ agents: hired ? [builder, scout] : [builder] });
       if (path !== "/api/custom-agents") return originalFetch(url, options);
       if (options?.method === "POST") {
         hired = true;

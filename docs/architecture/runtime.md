@@ -152,7 +152,35 @@ repository. It does not prove that connected-app mutations are production-ready.
 Mutations still need action-specific approval, adapter support, receipts, and
 idempotency behavior.
 
-## 6. Harness architecture
+## 6. Watched routine requests
+
+A schedule trigger may carry one declarative public HTTPS URL watch. The
+`Automations` Durable Object reads at most 16 KiB before dispatch, with a
+five-second timeout and exactly one immediate retry. The first successful read
+only records a SHA-256 baseline. Later ticks compare that baseline with the
+last hash whose wake was durably queued: unchanged output and failures record
+`lastSkip` and never queue work. Changed output is escaped, secret-scrubbed,
+truncated to the remaining approval-task budget, and embedded as untrusted
+external data in the approval task. The hash advances only after queueing, so
+a failed or skipped wake is retried on a later tick instead of being lost.
+A durable one-minute lease prevents overlapping ticks from probing or waking
+the same routine twice. This pre-dispatch watch is observation only. It does
+not start a sandbox, bypass `runWhen`, budgets, overlap policy, or exact human
+approval. Command and local script watches are not implemented, and the reason
+is structural rather than incidental: a watch must evaluate inside the Worker
+before any model wake, a Worker cannot execute shell commands, and running
+probes inside a sandbox before approval would violate the approval-first
+invariant. A command watch therefore needs a different host — for example a
+paired local daemon — with its own trust design before it can exist at all.
+
+## 7. Editable draft approvals
+
+The dashboard can edit an email draft while it remains in `draft` state. Once a
+draft is queued for approval, it is immutable and the approval freezes the exact
+recipient, subject, and body. Rejection or a pre-transmission failure returns it
+to editable draft state.
+
+## 8. Harness architecture
 
 The harness seam is the execution transport inside a lane, not the product
 center.
@@ -174,7 +202,7 @@ The old statement “OpenCode is the coding harness” is no longer architectura
 sufficient. OpenCode is one harness lane. `OpenCodeAgent` is the legacy name of
 the sandbox execution child that can coordinate multiple harness lanes.
 
-## 7. Model and credential routing
+## 9. Model and credential routing
 
 Model routing is frozen before approval. Depending on the lane, the route can
 come from a role pin, an employee/custom agent default, a user connection, an
@@ -191,7 +219,7 @@ Credential rules remain load-bearing:
 - a stored secret or successful callback is not proof that a provider works.
   Capability probing and run evidence are required.
 
-## 8. Auth surfaces
+## 10. Auth surfaces
 
 Every ingress surface authenticates independently:
 
@@ -200,6 +228,7 @@ Every ingress surface authenticates independently:
 - Slack, Discord, Telegram, GitHub, email, and webhook signature or secret
   checks;
 - MCP bearer/OAuth behavior;
+- `/api/v1` session, scoped API key, OAuth token, stream-ticket, or paired-device JWT verification;
 - local daemon bearer/pairing;
 - internal Worker-to-Durable-Object signing.
 
@@ -207,7 +236,7 @@ Do not inherit trust across surfaces. A valid Slack message is not dashboard
 authority. A valid MCP token is not local-daemon authority. A paired machine is
 not a workspace admin.
 
-## 9. Monorepo ownership
+## 11. Monorepo ownership
 
 | Area | Owner |
 |---|---|
@@ -223,7 +252,7 @@ Boundary types that cross Worker, dashboard, sandbox, MCP, or daemon belong in
 `packages/shared`. Keep that package free of Worker bindings, provider clients,
 DOM dependencies, and credentials.
 
-## 10. Current structural risks
+## 12. Current structural risks
 
 1. `apps/backend/src/agents/orchestrator.ts` is 8,057 lines. It owns too much:
    conversation, employee policy, intake, approval, dispatch, recovery,
@@ -240,7 +269,7 @@ DOM dependencies, and credentials.
    release risk. Bindings, secrets, vars, migrations, queues, workflows, and
    container settings need parity checks.
 
-## 11. What to improve first
+## 13. What to improve first
 
 1. Split orchestrator responsibilities into owned modules before adding more
    employee-platform behavior.

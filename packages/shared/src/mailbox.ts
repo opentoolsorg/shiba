@@ -69,6 +69,8 @@ export interface MailboxRecord {
   address: string;
   label: string | null;
   agent: string | null;
+  /** Internal provisioning provenance; absent on operator-managed legacy mailboxes. */
+  source?: string | null;
   created_at: number;
 }
 

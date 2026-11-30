@@ -673,6 +673,7 @@ const literalsIn = (text, name) => {
 const bypassPaths = literalsIn(alchemyText, "ACCESS_BYPASS_PATHS");
 const signaturePaths = new Set(literalsIn(indexText, "SIGNATURE_AUTHENTICATED"));
 const hasMcpRule = /isMcpPath\s*\(/.test(indexText);
+const hasV1Rule = /isV1ApiPath\s*\(/.test(indexText);
 const hasLocalRuntimeRule = /isLocalRuntimePath\s*\(/.test(indexText);
 const hasAutomationRule = /parseAutomationWebhookPath\s*\(/.test(indexText);
 const hasPublicWaitlistRule = /isPublicRequest\s*\(/.test(indexText);
@@ -680,6 +681,7 @@ const hasArtifactDownloadRule = /handleArtifactDownload\s*\(request,\s*env\)/.te
 for (const path of bypassPaths) {
   if (signaturePaths.has(path)) continue;
   if ((path === "/mcp" || path === "/mcp/*") && hasMcpRule) continue;
+  if ((path === "/api/v1" || path === "/api/v1/*") && hasV1Rule) continue;
   if ((path === "/api/local" || path === "/api/local/*") && hasLocalRuntimeRule) continue;
   if (path === "/api/artifacts/download" && hasArtifactDownloadRule) continue;
   if (path === "/api/automations/*/trigger" && hasAutomationRule) continue;

@@ -249,7 +249,7 @@ export async function handleEmployeeRuntimeRequest(
     const storageId = await scopedConversationId(actorIdentity, parsed.data.conversationId);
     const streamed = await stub.fetch(internal, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...parsed.data, conversationId: storageId, profile, ...(toolActorId ? { toolActorId } : {}) }),
+      body: JSON.stringify({ ...parsed.data, conversationId: storageId, profile, ...(toolActorId && parsed.data.inferenceOnly !== true ? { toolActorId } : {}) }),
     });
     return action === "chat-stream" ? forwardStreamConversations(streamed) : forwardConversation(streamed);
   }

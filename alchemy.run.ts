@@ -53,6 +53,7 @@ import { deploymentConfig } from "./deploy-config.js";
 import type { CodingOrchestrator } from "./apps/backend/src/agents/orchestrator.js";
 import type { OpenCodeAgent } from "./apps/backend/src/agents/opencode-agent.js";
 import type { Mailbox } from "./apps/backend/src/mailbox-do.js";
+import type { EmailDirectory } from "./apps/backend/src/email-directory-do.js";
 import type { Memory } from "./apps/backend/src/memory-do.js";
 import type { Sandbox } from "./apps/backend/src/sandbox.js";
 import type { Waitlist } from "./apps/backend/src/waitlist-do.js";
@@ -128,6 +129,9 @@ export const ACCESS_BYPASS_PATHS = [
   "/api/billing/stripe/webhook",
   "/mcp",
   "/mcp/*",
+  // Native/mobile and CLI callers use the versioned Worker-verified bearer surface.
+  "/api/v1",
+  "/api/v1/*",
   "/api/local/*",
   "/api/automations/*/trigger",
   "/api/hooks/*",
@@ -270,6 +274,9 @@ export const Worker = Cloudflare.Worker("Worker", {
     }),
     Mailbox: Cloudflare.DurableObject<Mailbox>("Mailbox", {
       className: "Mailbox",
+    }),
+    EmailDirectory: Cloudflare.DurableObject<EmailDirectory>("EmailDirectory", {
+      className: "EmailDirectory",
     }),
     Memory: Cloudflare.DurableObject<Memory>("Memory", {
       className: "Memory",
@@ -478,6 +485,10 @@ export const Worker = Cloudflare.Worker("Worker", {
       // Edge vouched-header signing (optional; unset = header-trust fallback).
       "INTERNAL_SIGNING_KEY",
       "ARTIFACT_SIGNING_KEY",
+      // Mobile pairing/device credential signing and optional Web Push VAPID keys.
+      "DEVICE_TOKEN_SECRET",
+      "WEBPUSH_VAPID_PUBLIC_KEY",
+      "WEBPUSH_VAPID_PRIVATE_KEY",
       // Automation trigger lane (`/api/trigger`).
       "TRIGGER_TOKEN",
     ]),
@@ -487,6 +498,9 @@ export const Worker = Cloudflare.Worker("Worker", {
       : {}),
     // Upstream MCP egress is deny-by-default; operators add exact public hosts explicitly.
     MCP_TRUSTED_HOSTS: "",
+    // Empty means per-employee email routing is unavailable; operators set the
+    // Email Routing catch-all domain through the deploy environment.
+    EMPLOYEE_EMAIL_DOMAIN: "",
     // T56 (PLAN.md §20): the shipped role pin, as a LITERAL env member — the
     // drift guard compares declared vars by value (scripts/check-alchemy-drift.mjs),
     // so a configVars() spread would read as an absent var.
@@ -582,6 +596,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "EMAIL_TASK_SENDERS",
       "EMAIL_TASK_EMPLOYEES",
       "EMAIL_TASK_REPOS",
+      "EMPLOYEE_EMAIL_DOMAIN",
       "DISCORD_APPROVERS",
       "DISCORD_CHANNEL_REPOS",
       "DISCORD_AGENT_HARNESS",

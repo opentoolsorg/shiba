@@ -1,4 +1,5 @@
 import type { AuditEnv } from "./audit.js";
+import { sha256Hex } from "./agent-tokens.js";
 
 /**
  * Per-employee Ask / Auto / Off levels for the Worker-side employee actions.
@@ -33,13 +34,24 @@ export function effectiveEmployeeToolLevel(toolName: string, risk: "read" | "ext
   return stored;
 }
 
-export interface EmployeeToolLevelRecord { capabilityId: string; level: EmployeeToolLevel; setBy: string; updatedAt: number }
+export interface EmployeeToolLevelRecord { capabilityId: string; level: EmployeeToolLevel; setBy: string; updatedAt: number; previousLevel?: EmployeeToolLevel; undoExpiresAt?: number }
+
+export class EmployeeToolLevelWriteConflictError extends Error {
+  constructor() { super("employee_tool_level_changed"); this.name = "EmployeeToolLevelWriteConflictError"; }
+}
+export interface EmployeeToolLevelReceipt {
+  id: string; capabilityId: string; level: EmployeeToolLevel; previousLevel: EmployeeToolLevel;
+  setBy: string; createdAt: number; undoExpiresAt: number; undoToken: string;
+}
+export const EMPLOYEE_TOOL_LEVEL_UNDO_WINDOW_MS = 10 * 60_000;
 
 export async function listEmployeeToolLevels(env: AuditEnv, input: { orgId: string; employeeId: string }): Promise<EmployeeToolLevelRecord[]> {
-  const rows = await env.AGENT_AUDIT.prepare(`SELECT capability_id, level, set_by, updated_at FROM employee_tool_levels
+  const rows = await env.AGENT_AUDIT.prepare(`SELECT capability_id, level, set_by, updated_at, previous_level, undo_expires_at FROM employee_tool_levels
     WHERE org_id = ? AND employee_id = ? ORDER BY capability_id`).bind(input.orgId, input.employeeId).all<Record<string, unknown>>();
   return (rows.results ?? []).flatMap((row) => isEmployeeToolLevel(row.level) ? [{
     capabilityId: String(row.capability_id), level: row.level, setBy: String(row.set_by), updatedAt: Number(row.updated_at),
+    ...(isEmployeeToolLevel(row.previous_level) ? { previousLevel: row.previous_level } : {}),
+    ...(typeof row.undo_expires_at === "number" ? { undoExpiresAt: row.undo_expires_at } : {}),
   }] : []);
 }
 
@@ -51,11 +63,47 @@ export async function getStoredEmployeeToolLevel(env: AuditEnv, input: { orgId: 
 
 export async function setEmployeeToolLevel(env: AuditEnv, input: {
   orgId: string; employeeId: string; capabilityId: string; level: EmployeeToolLevel; setBy: string; now?: number;
-}): Promise<void> {
-  await env.AGENT_AUDIT.prepare(`INSERT INTO employee_tool_levels (org_id, employee_id, capability_id, level, set_by, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(org_id, employee_id, capability_id) DO UPDATE SET level = excluded.level, set_by = excluded.set_by, updated_at = excluded.updated_at`)
-    .bind(input.orgId, input.employeeId, input.capabilityId, input.level, input.setBy, input.now ?? Date.now()).run();
+  previousLevel?: EmployeeToolLevel;
+}): Promise<EmployeeToolLevelReceipt> {
+  const now = input.now ?? Date.now();
+  const storedLevel = input.previousLevel === undefined
+    ? await getStoredEmployeeToolLevel(env, { orgId: input.orgId, employeeId: input.employeeId, capabilityId: input.capabilityId })
+    : undefined;
+  const previousLevel = input.previousLevel ?? (isEmployeeToolLevel(storedLevel) ? storedLevel : input.level);
+  const undoToken = crypto.randomUUID();
+  const undoTokenHash = await sha256Hex(undoToken);
+  const undoExpiresAt = now + EMPLOYEE_TOOL_LEVEL_UNDO_WINDOW_MS;
+  const result = await env.AGENT_AUDIT.prepare(`INSERT INTO employee_tool_levels (org_id, employee_id, capability_id, level, set_by, updated_at, previous_level, undo_token, undo_expires_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(org_id, employee_id, capability_id) DO UPDATE SET level = excluded.level, set_by = excluded.set_by, updated_at = excluded.updated_at,
+      previous_level = CASE WHEN employee_tool_levels.level IN ('ask', 'auto', 'off') THEN employee_tool_levels.level ELSE 'ask' END,
+      undo_token = excluded.undo_token, undo_expires_at = excluded.undo_expires_at
+    WHERE employee_tool_levels.level = ?`)
+    .bind(input.orgId, input.employeeId, input.capabilityId, input.level, input.setBy, now, previousLevel, undoTokenHash, undoExpiresAt, previousLevel).run();
+  if (Number(result.meta?.changes ?? 0) !== 1) throw new EmployeeToolLevelWriteConflictError();
+  return {
+    id: `employee-tool-level:${input.employeeId}:${input.capabilityId}:${now}`,
+    capabilityId: input.capabilityId, level: input.level, previousLevel, setBy: input.setBy,
+    createdAt: now, undoExpiresAt, undoToken,
+  };
+}
+
+/** Single-use bearer undo. The UPDATE predicate clears the token atomically, so a retry cannot undo twice. */
+export async function undoEmployeeToolLevel(env: AuditEnv, input: {
+  orgId: string; employeeId: string; capabilityId: string; undoToken: string; setBy: string; now?: number;
+}): Promise<{ ok: true; level: EmployeeToolLevel } | { ok: false; reason: "not_found" | "expired" | "token_mismatch" }> {
+  const now = input.now ?? Date.now();
+  const row = await env.AGENT_AUDIT.prepare(`SELECT level, previous_level, undo_token, undo_expires_at FROM employee_tool_levels
+    WHERE org_id = ? AND employee_id = ? AND capability_id = ?`).bind(input.orgId, input.employeeId, input.capabilityId)
+    .first<{ level: string; previous_level: string | null; undo_token: string | null; undo_expires_at: number | null }>();
+  if (!row || !isEmployeeToolLevel(row.previous_level) || !row.undo_token || row.undo_expires_at === null) return { ok: false, reason: "not_found" };
+  if (row.undo_expires_at <= now) return { ok: false, reason: "expired" };
+  const undoTokenHash = await sha256Hex(input.undoToken);
+  if (row.undo_token !== undoTokenHash) return { ok: false, reason: "token_mismatch" };
+  const result = await env.AGENT_AUDIT.prepare(`UPDATE employee_tool_levels SET level = ?, set_by = ?, updated_at = ?, previous_level = NULL, undo_token = NULL, undo_expires_at = NULL
+    WHERE org_id = ? AND employee_id = ? AND capability_id = ? AND undo_token = ?`)
+    .bind(row.previous_level, input.setBy, now, input.orgId, input.employeeId, input.capabilityId, undoTokenHash).run();
+  return Number(result.meta?.changes ?? 0) === 1 ? { ok: true, level: row.previous_level } : { ok: false, reason: "token_mismatch" };
 }
 
 /** Capabilities approved one call at a time at least twice in the last 14 days. */

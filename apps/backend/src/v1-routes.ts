@@ -9,6 +9,8 @@ import {
   requireV1Write,
   v1Forbidden,
   v1Unauthorized,
+  v1TooManyRequests,
+  V1RateLimitError,
   type V1Principal,
 } from "./v1-auth.js";
 import {
@@ -35,8 +37,14 @@ import { handleSystem } from "./v1/system.js";
 import { handleOrgAgents } from "./v1/org-agents.js";
 import { handleExtensionSkills } from "./v1/extension-skills.js";
 import { handleExtensionConnectors } from "./extensions/connectors-routes.js";
+import { handleDevicesV1, handlePublicDeviceV1 } from "./v1/devices.js";
+import { handleStreamTicketsV1, principalForStreamTicket } from "./v1/stream-tickets.js";
+import { handleMobileV1 } from "./v1/mobile.js";
+import { handleNotificationEndpointsV1 } from "./v1/notification-endpoints.js";
+import { handleOpenAiCompatible } from "./v1/openai-compatible.js";
 import { handleThreads } from "./v1/threads.js";
 import { publicRunMessage, runTimedOut } from "./public-error.js";
+import { rejectCrossSiteDashboardMutation } from "./request-auth.js";
 import { reviewerTask } from "./review/prompt.js";
 import { v1RunQueueBody } from "./v1/run-intake.js";
 
@@ -69,19 +77,35 @@ export function v1Tasks(run: DelegatedRun) {
 
 export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {}): Promise<Response | null> {
   const url = new URL(request.url);
-  if (!url.pathname.startsWith("/api/v1/")) return null;
+  if (url.pathname !== "/api/v1" && !url.pathname.startsWith("/api/v1/")) return null;
   if (url.pathname === "/api/v1/openapi.json" && request.method === "GET") {
     return Response.json(
       (await import("./v1/openapi.json", { with: { type: "json" } })).default,
       { headers: { "cache-control": "no-store" } },
     );
   }
+  const crossSite = rejectCrossSiteDashboardMutation(request);
+  if (crossSite) return crossSite;
+  const publicDevice = await handlePublicDeviceV1(request, env);
+  if (publicDevice) return publicDevice;
+  if (url.pathname === "/api/v1") {
+    return Response.json({ ok: true, version: "v1", openapi: "/api/v1/openapi.json" }, { headers: { "cache-control": "no-store" } });
+  }
   const dashboardScopes = ["api:read", "api:write", "api:keys:admin"] as V1Principal["scopes"];
-  const principal = deps.authorize
-    ? await deps.authorize(request, env)
-    : deps.isAuthorized && (await deps.isAuthorized(request, env))
-      ? { principal: "test", orgId: "self-hosted", scopes: dashboardScopes }
-      : await authorizeV1Request(request, env);
+  const ticketPrincipal = deps.authorize ? null : await principalForStreamTicket(request, env);
+  let principal: V1Principal | null;
+  try {
+    principal = ticketPrincipal ?? (deps.authorize
+      ? await deps.authorize(request, env)
+      : deps.isAuthorized
+        ? (await deps.isAuthorized(request, env))
+          ? { principal: "test", orgId: "self-hosted", scopes: dashboardScopes }
+          : null
+        : await authorizeV1Request(request, env));
+  } catch (error) {
+    if (error instanceof V1RateLimitError) return v1TooManyRequests();
+    throw error;
+  }
   if (!principal) {
     return v1Unauthorized();
   }
@@ -99,7 +123,9 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
   const bearerSafePath = url.pathname === "/api/v1/capabilities"
     || url.pathname === "/api/v1/model-providers"
     || url.pathname === "/api/v1/org-agents" || url.pathname.startsWith("/api/v1/org-agents/")
-    || url.pathname === "/api/v1/extensions/skills" || url.pathname.startsWith("/api/v1/extensions/skills/");
+    || url.pathname === "/api/v1/extensions/skills" || url.pathname.startsWith("/api/v1/extensions/skills/")
+    || url.pathname === "/api/v1/models" || url.pathname === "/api/v1/chat/completions"
+    || url.pathname === "/api/v1/employees" || url.pathname.startsWith("/api/v1/employees/");
   if (principal.apiKey && !bearerSafePath) {
     return Response.json({
       ok: false,
@@ -127,6 +153,11 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
   } };
   for (const group of [
     handleOpenApi,
+    handleOpenAiCompatible,
+    handleDevicesV1,
+    handleStreamTicketsV1,
+    handleNotificationEndpointsV1,
+    handleMobileV1,
     handleSendMessage,
     handleQueuedMessagesList,
     handleSubagents,

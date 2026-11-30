@@ -23,6 +23,7 @@ export const employeeRuntimeChatRequestSchema = z.object({
   conversationId: z.string().trim().min(1).max(128).default("default"),
   message: z.string().trim().min(1).max(EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH),
   mode: z.enum(EMPLOYEE_RUNTIME_MODES).default("chat"),
+  inferenceOnly: z.literal(true).optional(),
 });
 export type EmployeeRuntimeChatRequest = z.infer<typeof employeeRuntimeChatRequestSchema>;
 
