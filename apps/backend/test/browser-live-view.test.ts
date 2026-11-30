@@ -191,7 +191,17 @@ function rendering(initialUrl = site) {
   const cookies: Array<Record<string, unknown>> = [];
   const secretFills: string[] = [];
   const secretWrites: string[] = [];
-  const fillEvents: Array<{ type: string; key?: string; data?: string; inputType?: string }> = [];
+  const fillEvents: Array<{
+    type: string;
+    key?: string;
+    keyCode?: number;
+    charCode?: number;
+    which?: number;
+    data?: string;
+    inputType?: string;
+  }> = [];
+  let fillInitialValue = "";
+  let fillSelectionThrows = false;
   let secretFillError: Error | null = null;
   let secretValidationHook: (() => void) | null = null;
   let fillEventHook: ((input: { value: string }, event: { type: string }) => void) | null = null;
@@ -260,7 +270,7 @@ function rendering(initialUrl = site) {
             }
           }
           class FillInput {
-            private storedValue = "";
+            private storedValue = fillInitialValue;
             type = "password";
             name = "password";
             autocomplete = "current-password";
@@ -285,11 +295,16 @@ function rendering(initialUrl = site) {
               return this.storedValue.length;
             }
             focus() {}
-            setSelectionRange() {}
+            setSelectionRange() {
+              if (fillSelectionThrows) throw new Error("input type does not support selection");
+            }
             dispatchEvent(event: FillKeyboardEvent | FillInputEvent | FillEvent) {
               fillEvents.push({
                 type: event.type,
                 key: "key" in event ? event.key : undefined,
+                keyCode: "keyCode" in event ? (event.keyCode as number) : undefined,
+                charCode: "charCode" in event ? (event.charCode as number) : undefined,
+                which: "which" in event ? (event.which as number) : undefined,
                 data: "data" in event ? event.data : undefined,
                 inputType: "inputType" in event ? event.inputType : undefined,
               });
@@ -509,6 +524,10 @@ function rendering(initialUrl = site) {
     fillEvents,
     setCapturedLabel: (value: string) => {
       capturedLabel = value;
+    },
+    setFillInputState: (value: string, selectionThrows: boolean) => {
+      fillInitialValue = value;
+      fillSelectionThrows = selectionThrows;
     },
     setSecretFillFailure: (error: Error) => {
       secretFillError = error;
@@ -1352,7 +1371,7 @@ describe("masked browser secret requests", () => {
 
   it("reports fill success when verification clears an accepted one-time code", async () => {
     const f = fixture();
-    const { secretFills, secretWrites, setFillEventHook } = rendering();
+    const { secretFills, secretWrites, fillEvents, setFillEventHook } = rendering();
     const toolCallId = "secret_tool_call_otp";
     const secret = "928471";
     setFillEventHook((input, event) => {
@@ -1381,6 +1400,44 @@ describe("masked browser secret requests", () => {
     });
     expect(result.filled).toBe(true);
     expect(secretWrites).toContain(secret);
+    expect(secretFills).toEqual([secret]);
+    const firstPress = fillEvents.find((event) => event.type === "keypress");
+    expect(firstPress).toMatchObject({ key: "9", keyCode: 57, charCode: 57, which: 57 });
+    const firstUp = fillEvents.find((event) => event.type === "keyup");
+    expect(firstUp).toMatchObject({ key: "9", keyCode: 57, charCode: 0, which: 57 });
+  });
+
+  it("replaces a pre-filled password even when selection writes throw", async () => {
+    const f = fixture();
+    const { secretFills, secretWrites, setFillInputState } = rendering();
+    const toolCallId = "secret_tool_call_replace";
+    const secret = `replace-${crypto.randomUUID()}`;
+    setFillInputState("old-password", true);
+    await f.command({ kind: "open", runId: owner, url: site });
+    await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+      kind: "secret-prepare",
+      actor: owner,
+      browserKey,
+      toolCallId,
+      origin: site,
+      label: "Vendor password",
+      ref: "r1.e2",
+      secretKind: "password",
+    });
+    await handleBrowserSecretRequests(
+      request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }),
+      f.env,
+    );
+    const result = await f.command<{ filled: boolean }>({
+      kind: "fill-secret",
+      actor: owner,
+      browserKey,
+      toolCallId,
+    });
+    expect(result.filled).toBe(true);
+    expect(secretWrites[0]).toBe("");
+    expect(secretWrites.at(-1)).toBe(secret);
+    expect(secretWrites.every((value) => !value.includes("old-password"))).toBe(true);
     expect(secretFills).toEqual([secret]);
   });
 

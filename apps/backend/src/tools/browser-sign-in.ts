@@ -202,10 +202,39 @@ function fillSameOriginSecretTarget(
   if (input.disabled || input.readOnly) return false;
 
   const keyboardEvent = (type: string, key: string) => {
-    if (typeof KeyboardEvent === "function")
-      return new KeyboardEvent(type, { key, bubbles: true, cancelable: true });
-    const event = new Event(type, { bubbles: true, cancelable: true });
+    const keyCode =
+      key === "Enter"
+        ? 13
+        : key === "Tab"
+          ? 9
+          : Array.from(key).length === 1
+            ? (key.toUpperCase().codePointAt(0) ?? 0)
+            : 0;
+    const charCode =
+      type === "keypress"
+        ? Array.from(key).length === 1
+          ? (key.codePointAt(0) ?? keyCode)
+          : keyCode
+        : 0;
+    const which = type === "keypress" ? charCode : keyCode;
+    const init = {
+      key,
+      bubbles: true,
+      cancelable: true,
+      keyCode,
+      charCode,
+      which,
+    } as KeyboardEventInit & {
+      keyCode: number;
+      charCode: number;
+      which: number;
+    };
+    const event =
+      typeof KeyboardEvent === "function" ? new KeyboardEvent(type, init) : new Event(type, init);
     Object.defineProperty(event, "key", { value: key });
+    Object.defineProperty(event, "keyCode", { value: keyCode });
+    Object.defineProperty(event, "charCode", { value: charCode });
+    Object.defineProperty(event, "which", { value: which });
     return event;
   };
   const inputEvent = (
@@ -238,6 +267,7 @@ function fillSameOriginSecretTarget(
   };
 
   input.focus();
+  if (input.value) writeValue("");
   for (const character of Array.from(payload.secret)) {
     if (!input.isConnected) return false;
     const key = character === "\n" ? "Enter" : character === "\t" ? "Tab" : character;
@@ -248,8 +278,13 @@ function fillSameOriginSecretTarget(
     const { start, end } = selection();
     const next = input.value.slice(0, start) + character + input.value.slice(end);
     writeValue(next);
-    if (typeof input.setSelectionRange === "function")
-      input.setSelectionRange(start + character.length, start + character.length);
+    if (typeof input.setSelectionRange === "function") {
+      try {
+        input.setSelectionRange(start + character.length, start + character.length);
+      } catch {
+        // Numeric and other constrained inputs expose but reject selection writes.
+      }
+    }
     input.dispatchEvent(inputEvent("input", character, inputType, false));
     input.dispatchEvent(keyboardEvent("keyup", key));
   }
