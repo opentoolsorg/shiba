@@ -102,10 +102,16 @@ async function probeOnce(watch: UrlRoutineWatch, fetchImpl: typeof fetch): Promi
   try {
     const response = await fetchImpl(watch.url, {
       method: "GET",
-      redirect: "error",
+      // workerd does not implement redirect:"error" — it only accepts "follow"
+      // and "manual". "manual" plus the explicit redirect rejection below gives
+      // the same never-follow guarantee on both workerd and undici.
+      redirect: "manual",
       signal: AbortSignal.timeout(ROUTINE_WATCH_TIMEOUT_MS),
       headers: { accept: "text/plain, text/html, application/json;q=0.9, */*;q=0.1" },
     });
+    if (response.type === "opaqueredirect" || response.status === 0 || (response.status >= 300 && response.status < 400)) {
+      return { ok: false, error: `Watch fetch was redirected (${response.status || "redirect"}); redirects are not followed.`, attempts: 1 };
+    }
     if (!response.ok) return { ok: false, error: `Watch fetch failed (${response.status}).`, attempts: 1 };
     const body = await boundedText(response);
     if (!body) return { ok: false, error: `Watch output exceeded ${ROUTINE_WATCH_MAX_BYTES} bytes.`, attempts: 1 };

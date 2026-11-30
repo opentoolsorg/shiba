@@ -64,6 +64,23 @@ describe("routine watch contract", () => {
     expect(task).not.toContain("token=secret");
   });
 
+  it("never follows redirects and passes manual redirect mode for workerd compatibility", async () => {
+    const calls: RequestInit[] = [];
+    const redirecting = vi.fn(async (_input: unknown, init?: RequestInit) => {
+      if (init) calls.push(init);
+      return new Response(null, { status: 302, headers: { location: "https://evil.example.com/" } });
+    });
+    const result = await probeRoutineWatch({ kind: "url", url: "https://status.example.com" }, redirecting as typeof fetch);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/redirect/);
+    // workerd rejects redirect:"error" at runtime; the probe must rely on
+    // "manual" plus an explicit 3xx rejection instead. Locked after the live
+    // workerd probe failed with "Invalid redirect value".
+    expect(calls[0]?.redirect).toBe("manual");
+    const opaqued = await probeRoutineWatch({ kind: "url", url: "https://status.example.com" }, vi.fn(async () => new Response(null, { status: 0 })) as typeof fetch);
+    expect(opaqued.ok).toBe(false);
+  });
+
   it("rejects oversized responses without retaining them", async () => {
     const big = "x".repeat(16_385);
     const result = await probeRoutineWatch({ kind: "url", url: "https://status.example.com" }, vi.fn(async () => stream(big)) as typeof fetch);
