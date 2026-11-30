@@ -71,12 +71,24 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
     }
   };
 
-  const reject = () => {
-    if (secretRequest) {
-      void fetch(`/api/browser-secret-requests?toolCallId=${encodeURIComponent(approval.toolCallId)}`, { method: "DELETE", credentials: "same-origin", cache: "no-store" }).catch(() => undefined);
-      setSecretValue("");
+  const reject = async () => {
+    if (!secretRequest) {
+      onDecideApproval(approval.approvalId, false);
+      return;
     }
-    onDecideApproval(approval.approvalId, false);
+    if (secretBusy) return;
+    setSecretBusy(true);
+    setSecretError(null);
+    try {
+      const response = await fetch(`/api/browser-secret-requests?toolCallId=${encodeURIComponent(approval.toolCallId)}`, { method: "DELETE", credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error("The secret request could not be discarded. Try again.");
+      setSecretValue("");
+      onDecideApproval(approval.approvalId, false);
+    } catch (error) {
+      setSecretError(error instanceof Error ? error.message : "The secret request could not be discarded. Try again.");
+    } finally {
+      setSecretBusy(false);
+    }
   };
 
   return (
@@ -193,7 +205,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
             type="button"
             className="bg-[var(--secondary)] hover:bg-[var(--secondary-hover)] text-[var(--fg)] font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             disabled={decided || secretBusy}
-            onClick={reject}
+            onClick={() => void reject()}
           >
             <Ban aria-hidden="true" className="w-4 h-4" strokeWidth={2.5} />
             <span>{decided && decision === false ? "Rejected" : "Reject"}</span>

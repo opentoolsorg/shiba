@@ -97,10 +97,22 @@ export async function listBrowserProfileStates(env: Pick<Env, "AGENT_AUDIT">, pr
 }
 
 export async function bootstrapBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, origin: string): Promise<BrowserProfileMetadata> {
+  const existing = await env.AGENT_AUDIT!.prepare(`SELECT revision, updated_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ? AND revoked_at IS NULL`).bind(profile.orgId, profile.employeeId, origin).first<{ revision: number; updated_at: number }>();
+  if (existing) return { origin, revision: existing.revision, updatedAt: existing.updated_at };
   const state = normalizeBrowserProfileState(origin, []);
   if (!state) throw new Error("Invalid browser profile origin.");
-  await env.AGENT_AUDIT!.prepare(`UPDATE browser_profile_states SET revoked_at = NULL WHERE org_id = ? AND employee_id = ? AND origin = ?`).bind(profile.orgId, profile.employeeId, origin).run();
-  await saveBrowserProfileState(env, profile, state);
+  const ciphertext = await encryptSecret(JSON.stringify(state), env, purpose, aad(profile, origin));
+  const now = Date.now();
+  await env.AGENT_AUDIT!.prepare(
+    `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at)
+     VALUES (?, ?, ?, ?, 1, ?)
+     ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
+       state_ciphertext = excluded.state_ciphertext,
+       revision = browser_profile_states.revision + 1,
+       updated_at = excluded.updated_at,
+       revoked_at = NULL
+     WHERE browser_profile_states.revoked_at IS NOT NULL`,
+  ).bind(profile.orgId, profile.employeeId, origin, ciphertext, now).run();
   const row = await env.AGENT_AUDIT!.prepare(
     `SELECT revision, updated_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
   ).bind(profile.orgId, profile.employeeId, origin).first<{ revision: number; updated_at: number }>();

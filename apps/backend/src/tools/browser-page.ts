@@ -221,11 +221,11 @@ function inspectRefTargetInPage(selector: string) {
   };
 }
 
-export async function verifyBrowserRefTarget(page: Pick<Page, "evaluate">, target: BrowserRefTarget): Promise<boolean> {
+export async function verifyBrowserRefTarget(page: Pick<Page, "evaluate">, target: BrowserRefTarget, redact: (text: string) => string = (text) => text): Promise<boolean> {
   try {
     const actual = await page.evaluate(inspectRefTargetInPage, target.selector) as { visible: boolean; label: string; tag: string; role: string; sensitive: boolean; submitLike: boolean } | null;
-    return Boolean(actual?.visible && actual.label === target.label && actual.tag === target.tag && actual.role === target.role &&
-      actual.sensitive === target.sensitive && actual.submitLike === target.submitLike);
+    return Boolean(actual?.visible && actual.tag === target.tag && actual.role === target.role &&
+      actual.sensitive === target.sensitive && actual.submitLike === target.submitLike && redact(actual.label) === target.label);
   } catch {
     return false;
   }
@@ -236,7 +236,7 @@ export async function captureBrowserRefs(page: Pick<Page, "evaluate" | "title">,
   const targets: Record<string, BrowserRefTarget> = {};
   const elements = raw.elements.slice(0, 60).map((element) => {
     const ref = `r${revision}.${element.ref}`;
-    targets[ref] = { selector: element.selector, tag: element.tag, role: element.role, label: element.label, sensitive: Boolean((element as { sensitive?: boolean }).sensitive), submitLike: Boolean((element as { submitLike?: boolean }).submitLike) };
+    targets[ref] = { selector: element.selector, tag: element.tag, role: element.role, label: redact(element.label), sensitive: Boolean((element as { sensitive?: boolean }).sensitive), submitLike: Boolean((element as { submitLike?: boolean }).submitLike) };
     return { ref, role: element.role, label: redact(element.label), tag: element.tag, disabled: element.disabled };
   });
   return {

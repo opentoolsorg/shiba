@@ -78,9 +78,13 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
       return Response.json({ ok: true, profiles: await listBrowserProfileStates(env, profile) }, { headers: { "cache-control": "no-store" } });
     }
     if (request.method === "DELETE") {
-      const origin = url.searchParams.get("origin") ?? undefined;
+      let origin = url.searchParams.get("origin") ?? undefined;
       if (origin) {
-        try { assertPublicBrowserUrl(origin); } catch { return Response.json({ ok: false, error: "invalid_origin" }, { status: 400 }); }
+        try {
+          const parsed = assertPublicBrowserUrl(origin);
+          if (parsed.protocol !== "https:" || parsed.pathname !== "/" || parsed.search || parsed.hash) throw new Error();
+          origin = parsed.origin;
+        } catch { return Response.json({ ok: false, error: "invalid_origin" }, { status: 400 }); }
       }
       return Response.json({ ok: true, revoked: await revokeBrowserProfileStates(env, profile, origin) }, { headers: { "cache-control": "no-store" } });
     }

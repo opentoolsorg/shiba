@@ -93,7 +93,7 @@ export async function handleBrowserSecretRequests(request: Request, env: Env) {
   if (selectedWorkspace(request, new URL(request.url)) !== null || await isRestrictedTeamMember(request, env)) {
     return json({ error: "Masked browser secrets require a private dashboard thread." }, 403);
   }
-  const refusal = rejectCrossOriginMutation(request) ?? rejectNonJsonMutation(request);
+  const refusal = rejectCrossOriginMutation(request) ?? (request.method === "POST" ? rejectNonJsonMutation(request) : null);
   if (refusal) return refusal;
   try {
     if (request.method === "POST") {

@@ -37,7 +37,7 @@ export type BrowserCommand =
   | { kind: "secret-prepare"; actor: string; browserKey: string; toolCallId: string; origin: string; label: string; ref: string; secretKind: BrowserSecretKind }
   | { kind: "secret-submit"; actor: string; toolCallId: string; secret: string }
   | { kind: "secret-cancel"; actor: string; toolCallId: string }
-  | { kind: "secret-take"; browserKey: string; toolCallId: string }
+  | { kind: "secret-describe" | "secret-take"; browserKey: string; toolCallId: string }
   | { kind: "chrome-enqueue"; actor: string; runId: string; input: ChromeBrowserInput }
   | { kind: "chrome-status"; actor: string; runId: string; commandId: string }
   | { kind: "chrome-poll"; actor: string; runId: string }

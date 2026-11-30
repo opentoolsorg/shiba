@@ -10,6 +10,21 @@ const approval = {
 };
 
 describe("ApprovalCard masked browser secrets", () => {
+  it("issues a bodyless DELETE cancellation when a masked secret is rejected", async () => {
+    const decide = vi.fn();
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const secretApproval = { ...approval, tool: "browser_request_secret", toolCallId: "tool-secret-1", input: { label: "Vendor password", origin: "https://vendor.example", kind: "password" } };
+    render(<ApprovalCard approval={secretApproval} decided={false} onDecideApproval={decide} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    await waitFor(() => expect(decide).toHaveBeenCalledWith("approval-1", false));
+    const [cancelUrl, cancelInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(String(cancelUrl)).toBe("/api/browser-secret-requests?toolCallId=tool-secret-1");
+    expect(cancelInit.method).toBe("DELETE");
+    expect(cancelInit.body).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
   it("seals the masked value through the secret endpoint before approving and never renders it", async () => {
     const decide = vi.fn();
     const secret = "approval-test-secret";

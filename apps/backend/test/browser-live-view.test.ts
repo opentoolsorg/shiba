@@ -101,6 +101,7 @@ async function createLogin(env: Env) {
 function rendering(initialUrl = site) {
   let address = initialUrl;
   let echoed = "";
+  let capturedLabel = "Password";
   const cookies: Array<Record<string, unknown>> = [];
   const submit = vi.fn<(fields: string[]) => void>();
   const cdp = {
@@ -153,11 +154,11 @@ function rendering(initialUrl = site) {
       if (source.includes("inspectRefTargetInPage")) {
         const passwordField = args[0] === "main>input:nth-of-type(1)";
         return passwordField
-          ? { visible: true, label: "Password", tag: "input", role: "textbox", sensitive: true, submitLike: false }
+          ? { visible: true, label: capturedLabel, tag: "input", role: "textbox", sensitive: true, submitLike: false }
           : { visible: true, label: "Continue", tag: "button", role: "button", sensitive: false, submitLike: false };
       }
       if (source.includes("interactive") && source.includes("elementPath")) {
-        return { title: echoed || "Vendor login", text: echoed || "Vendor sign in", elements: [{ ref: "e1", role: "button", label: "Continue", tag: "button", disabled: false, sensitive: false, submitLike: false, selector: "main>button:nth-of-type(1)" }, { ref: "e2", role: "textbox", label: "Password", tag: "input", disabled: false, sensitive: true, submitLike: false, selector: "main>input:nth-of-type(1)" }] };
+        return { title: echoed || "Vendor login", text: echoed || "Vendor sign in", elements: [{ ref: "e1", role: "button", label: "Continue", tag: "button", disabled: false, sensitive: false, submitLike: false, selector: "main>button:nth-of-type(1)" }, { ref: "e2", role: "textbox", label: capturedLabel, tag: "input", disabled: false, sensitive: true, submitLike: false, selector: "main>input:nth-of-type(1)" }] };
       }
       if (source.includes("reject all") || source.includes("elementFromPoint")) return source.includes("reject all") ? false : null;
       if (source.includes("activeElement")) return { sensitive: true, label: "Password" };
@@ -183,7 +184,7 @@ function rendering(initialUrl = site) {
   const browser = { pages: vi.fn(async () => [page]), targets: vi.fn(() => [original]), disconnect: vi.fn(async () => {}), close: vi.fn(async () => {}) };
   acquire.mockImplementation(async () => ({ sessionId: "remote-browser-only" }));
   connect.mockResolvedValue(browser);
-  return { browser, page, cdp, submit, original, asTarget, cookies };
+  return { browser, page, cdp, submit, original, asTarget, cookies, setCapturedLabel: (value: string) => { capturedLabel = value; } };
 }
 
 describe("dashboard browser access", () => {
@@ -565,9 +566,82 @@ describe("masked browser secret requests", () => {
     expect(page.type).toHaveBeenCalledWith("main>input:nth-of-type(1)", secret);
     const retained = JSON.stringify([result, [...f.table.values()], f.db.prepare("SELECT * FROM audit_log").all()]);
     expect(retained.includes(secret) || retained.includes(encodeURIComponent(secret)) || retained.includes(btoa(secret))).toBe(false);
+    const storedSession = [...f.table.values()].find((value) => typeof value === "object" && value !== null && "secretFills" in value) as { secretFills?: Array<Record<string, unknown>> } | undefined;
+    expect(Object.keys(storedSession?.secretFills?.[0] ?? {}).sort()).toEqual(["actor", "ciphertext", "origin", "toolCallId"]);
     await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toThrow(/Browser action failed|not supplied|expired/);
     await expect(f.command({ kind: "steps", steps: [{ kind: "click", ref: "r2.e1" }] })).rejects.toThrow(/disabled after credential use|stale/);
     await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(/disabled after credential use/);
+  });
+
+  it("masks reflected URL paths and never stores echoed raw ref labels", async () => {
+    const f = fixture();
+    const { page, setCapturedLabel } = rendering();
+    const toolCallId = "secret_tool_call_url";
+    const secret = `reflect-${crypto.randomUUID()}`;
+    await f.command({ kind: "open", runId: owner, url: site });
+    await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+    });
+    await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    const result = await f.command<{ snapshot: { url: string } }>({ kind: "fill-secret", actor: owner, browserKey, toolCallId });
+    expect(result.snapshot.url).toBe(site);
+    page.setUrl(`${site}/callback/${encodeURIComponent(secret)}?code=${encodeURIComponent(secret)}`);
+    const read = await f.command<{ url: string }>({ kind: "read" });
+    expect(read.url).toBe(site);
+    expect(JSON.stringify(read)).not.toContain(secret);
+    setCapturedLabel(`Password ${secret}`);
+    const snapshot = await f.command<{ snapshot: { revision: number } }>({ kind: "snapshot" });
+    expect(snapshot.snapshot.revision).toBeGreaterThan(0);
+    const stored = JSON.stringify([...f.table.values()]);
+    expect(stored).not.toContain(secret);
+    expect(stored).toContain("[redacted]");
+  });
+
+  it("does not consume the one-shot secret when pre-fill validation fails", async () => {
+    const f = fixture();
+    const { setCapturedLabel } = rendering();
+    const toolCallId = "secret_tool_call_stale";
+    const secret = `stale-${crypto.randomUUID()}`;
+    await f.command({ kind: "open", runId: owner, url: site });
+    await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+    });
+    await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    setCapturedLabel("Password changed");
+    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toThrow(/Browser action failed|changed after the snapshot/);
+    setCapturedLabel("Password");
+    const retried = await f.command<{ filled: boolean }>({ kind: "fill-secret", actor: owner, browserKey, toolCallId });
+    expect(retried.filled).toBe(true);
+  });
+
+  it("fences credential use before a failing fill can abandon the browser", async () => {
+    const f = fixture();
+    const { page } = rendering();
+    const toolCallId = "secret_tool_call_fail";
+    const secret = `fail-${crypto.randomUUID()}`;
+    await f.command({ kind: "open", runId: owner, url: site });
+    await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+    });
+    await handleBrowserSecretRequests(request("/api/browser-secret-requests", { method: "POST", body: { toolCallId, secret } }), f.env);
+    page.type.mockRejectedValueOnce(new Error(`type detached after ${secret}`));
+    await expect(f.command({ kind: "fill-secret", actor: owner, browserKey, toolCallId })).rejects.toSatisfy((error) => error instanceof Error && error.message.includes("Browser action failed") && !error.message.includes(secret));
+    await expect(f.command({ kind: "screenshot", runId: owner })).rejects.toThrow(/disabled after credential use/);
+    expect(JSON.stringify([...f.table.values()])).not.toContain(secret);
+  });
+
+  it("accepts a bodyless DELETE rejection and deletes the pending secret request", async () => {
+    const f = fixture();
+    rendering();
+    const toolCallId = "secret_tool_call_reject";
+    await f.command({ kind: "open", runId: owner, url: site });
+    await browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), {
+      kind: "secret-prepare", actor: owner, browserKey, toolCallId, origin: site, label: "Vendor password", ref: "r1.e2", secretKind: "password",
+    });
+    const headers = new Headers({ origin: app, "Cf-Access-Authenticated-User-Email": owner });
+    const rejected = await handleBrowserSecretRequests(new Request(`${app}/api/browser-secret-requests?toolCallId=${toolCallId}`, { method: "DELETE", headers }), f.env);
+    expect(rejected.status).toBe(200);
+    await expect(browserCommand(f.env, JSON.stringify(["secret-request", toolCallId]), { kind: "secret-take", browserKey, toolCallId })).rejects.toThrow();
   });
 });
 
@@ -581,6 +655,11 @@ describe("employee browser profile lifecycle", () => {
     const listed = await listBrowserProfileStates(f.env, profile);
     expect(listed.map((item) => item.origin).sort()).toEqual(["https://one.example", "https://two.example"]);
     expect(JSON.stringify(listed)).not.toMatch(/cookie|secret|ciphertext/i);
+    const cookieState = { version: 1 as const, origin: "https://one.example", cookies: [{ name: "session", value: "saved" }], capturedAt: Date.now() };
+    expect(await saveBrowserProfileState(f.env, profile, cookieState)).toBe(true);
+    const repeat = await bootstrapBrowserProfileState(f.env, profile, "https://one.example");
+    expect(repeat.revision).toBe(2);
+    expect((await loadBrowserProfileState(f.env, profile, "https://one.example"))?.cookies).toEqual(cookieState.cookies);
     expect(await revokeBrowserProfileStates(f.env, profile, "https://one.example")).toBe(1);
     expect((await listBrowserProfileStates(f.env, profile)).map((item) => item.origin)).toEqual(["https://two.example"]);
     expect(await loadBrowserProfileState(f.env, profile, "https://one.example")).toBeFalsy();
@@ -589,6 +668,7 @@ describe("employee browser profile lifecycle", () => {
     expect(await listBrowserProfileStates(f.env, profile)).toEqual([]);
     const rebooted = await bootstrapBrowserProfileState(f.env, profile, "https://one.example");
     expect(rebooted.origin).toBe("https://one.example");
+    expect((await loadBrowserProfileState(f.env, profile, "https://one.example"))?.cookies).toEqual([]);
   });
 });
 

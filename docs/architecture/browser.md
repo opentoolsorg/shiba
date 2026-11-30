@@ -55,9 +55,10 @@ ephemeral refs (`r<revision>.e<n>`). `browser_snapshot` refreshes those refs;
 `browser_click` and `browser_type` accept either a selector (with the existing
 approval gate) or one fresh ref. Ref use is approval-gated in chat; the DO also
 rejects sensitive credential fields and unapproved submit-like targets using
-server-owned snapshot metadata. Refs are generation-scoped: after an action
-returns a new snapshot, old refs fail closed. Before using a ref the DO
-re-inspects the structural selector in the page and requires the visible role,
+server-owned snapshot metadata. Ref targets persist only the redacted label
+copy shown in the snapshot, never a raw echoed credential. Refs are
+generation-scoped: after an action returns a new snapshot, old refs fail
+closed. Before using a ref the DO re-inspects the structural selector in the page and requires the visible role,
 tag, label, sensitivity, and submit-like classification to match the captured
 snapshot metadata; changed or ambiguous elements fail closed. Cookie-consent rejection is a
 fixed server-owned helper that only clicks explicit reject/decline/necessary
@@ -73,11 +74,13 @@ arguments. Those sessions use the `browser_profile_states` table: same-origin
 cookies are captured after state-changing actions, encrypted at rest, restored
 before navigation for exactly the same organization/employee/origin, and are
 not shared with other employees or unprofiled browser sessions. Operator
-bootstrap creates only the exact-origin binding and empty encrypted state;
-revocation replaces state with a tombstone for one origin or every stored
-origin, preventing a still-open session from writing the revoked profile back.
-It does not expose cookies. Active browser sessions are short-lived and may already hold cookies
-in memory, so revocation is a stored-profile cleanup boundary rather than
+bootstrap is idempotent and additive: the first use creates an exact-origin
+binding with empty encrypted state, while repeat bootstrap preserves cookies
+already captured for that origin. Reviving a tombstoned origin is a single
+conditional upsert so revocation cannot be half-cleared. Revocation replaces state with a tombstone
+for one origin or every stored origin, preventing a still-open session from writing the revoked profile back.
+It does not expose cookies. Active browser sessions are short-lived and may
+already hold cookies in memory, so revocation is a stored-profile cleanup boundary rather than
 remote logout; operators should use site sign-out or session close when a
 live session exists.
 
@@ -95,14 +98,21 @@ password input; chat text, model context, approvals, telemetry, and tool
 arguments never receive the value. The card posts it once to
 `/api/browser-secret-requests`, where it is encrypted with vault purpose
 `browser-secret` and additional authenticated data containing the actor, tool
-call, and exact origin. Rejecting cancels and deletes the request. After human
+call, and exact origin. Rejecting awaits an idempotent cancellation and deletes
+the request when present. After human
 approval the browser session takes the ciphertext exactly once, fills the
 staged sensitive ref only while the page remains on the same exact origin,
-deletes the request, and reports only metadata plus a redacted snapshot.
-Subsequent snapshots and reads decrypt only server-owned ciphertext for
-redaction matching; raw, URL-encoded, and base64/base64url forms are stripped.
-Batch browser steps and agent screenshots are disabled after credential use,
-and the one-shot request cannot be replayed.
+deletes the request, and reports only metadata plus a redacted snapshot. The
+session validates origin, target sensitivity, and ref freshness before
+consuming the one-shot request, then records sealed credential use before
+typing. Typing or navigation failure cannot leave an unfenced browser or
+reusable request. Subsequent snapshots and reads decrypt only server-owned
+ciphertext retained for the life of the browser session for redaction
+matching; raw, URL-encoded, and base64/base64url forms are stripped. After
+credential use the displayed URL is reduced to origin so reflected paths
+cannot echo the value; before credential use path output is redacted and query
+strings remain hidden. Batch browser steps and agent screenshots are disabled
+after credential use, and the one-shot request cannot be replayed.
 
 ## Teach by demonstration
 
