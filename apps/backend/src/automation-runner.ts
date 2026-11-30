@@ -59,7 +59,9 @@ export function buildAutomationTask(automation: Automation, event: AutomationMat
         const omitted = `\n\nWatched output changed for ${displayUrl}; evidence omitted because the approval task budget is exhausted.`;
         if (omitted.length <= available) task += omitted;
         else {
-          throw new Error("Watched output changed, but the pinned routine instructions leave no approval-task room even for the change notice. Shorten the routine or employee instructions before dispatch.");
+          const error = new Error("Watched output changed, but the pinned routine instructions leave no approval-task room even for the change notice. Shorten the routine or employee instructions before dispatch.") as Error & { retryable: boolean };
+          error.retryable = false;
+          throw error;
         }
       } else {
         const room = available - prefix.length - suffix.length;
