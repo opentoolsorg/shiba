@@ -52,8 +52,9 @@ export async function resolveRunStoreTarget(
   request: Request,
   env: Env,
   url: URL,
+  userIdHint?: string,
 ): Promise<{ agentName: string; userId: string } | { error: Response }> {
-  const userId = await resolveUserId(request, env);
+  const userId = userIdHint ?? await resolveUserId(request, env);
   const localAnonymous =
     userId === null &&
     !isAccessConfigured(env) &&

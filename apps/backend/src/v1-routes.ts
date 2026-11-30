@@ -136,7 +136,7 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
   // Public API groups first; each returns null when the path is not theirs.
   if (request.method === "POST") url.pathname = url.pathname.replace(/^(\/api\/v1\/threads\/[^/]+)\/messages$/, "$1/message");
   const ctx: V1Context = { request, env, url, principal, forward: async (method, path, input) => {
-    const resolved = await (deps.resolveTarget ?? resolveRunStoreTarget)(request, env, url);
+    const resolved = await (deps.resolveTarget ?? resolveRunStoreTarget)(request, env, url, principal.principal);
     if ("error" in resolved) return resolved.error;
     const stub = await (deps.getStub ?? (async (bindings, name) => getAgentByName(bindings.CodingOrchestrator, name)))(env, resolved.agentName);
     const headers = new Headers(request.headers);
@@ -206,7 +206,7 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
     if (typeof body.session !== "string") return Response.json({ error: "Invalid session id." }, { status: 400 });
     if (!url.searchParams.has("session")) url.searchParams.set("session", body.session);
   }
-  const resolved = await (deps.resolveTarget ?? resolveRunStoreTarget)(request, env, url);
+  const resolved = await (deps.resolveTarget ?? resolveRunStoreTarget)(request, env, url, principal.principal);
   if ("error" in resolved) return resolved.error;
   const stub = await (deps.getStub ?? (async (bindings, name) => getAgentByName(bindings.CodingOrchestrator, name)))(env, resolved.agentName);
   const forward = async (method: string, path: string, input?: Record<string, unknown>) => {
