@@ -364,8 +364,12 @@ const finalSchemas = schema
       dropdowns.forEach((dropdown) => {
         const trigger = dropdown.querySelector<HTMLButtonElement>('.nav-dropdown-trigger');
         if (!trigger) return;
-        trigger.addEventListener('click', () => {
-          const open = trigger.getAttribute('aria-expanded') !== 'true';
+        trigger.addEventListener('click', (event) => {
+          const desktopHover = matchMedia('(hover: hover) and (min-width: 801px)').matches;
+          const keyboardActivation = event.detail === 0;
+          const open = desktopHover && !keyboardActivation
+            ? true
+            : trigger.getAttribute('aria-expanded') !== 'true';
           closeDropdowns(dropdown);
           setDropdown(dropdown, open);
         });
