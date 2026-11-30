@@ -44,6 +44,10 @@ import { GITHUB_REPOSITORY_URL } from '../lib/github-stars';
   @media (hover: hover) and (pointer: fine) {
     .github-stars:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
   }
+  @media (max-width: 920px) {
+    .github-stars { gap: 0; padding-inline: 11px; }
+    .github-stars-meta { display: none; }
+  }
   @media (max-width: 400px) {
     .github-stars { gap: 6px; padding-inline: 7px; }
     .github-stars-meta { padding-left: 6px; }
