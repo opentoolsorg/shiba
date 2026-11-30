@@ -140,7 +140,7 @@ describe("custom agent frozen-input approval boundary", () => {
     expect(bodies[0]?.approvalId).toBe(bodies[1]?.approvalId);
     expect(bodies.filter((body) => body.deduped)).toHaveLength(1);
     expect(f.instance.state.pendingApprovals).toHaveLength(1);
-    expect(Object.values(f.instance.state.commandReceipts ?? {}).filter((receipt) => receipt.commandId === "queue:same-request")).toHaveLength(1);
+    expect(Object.values(f.instance.state.commandReceipts ?? {}).filter((receipt) => receipt.commandId === "queue:operator:same-request")).toHaveLength(1);
     expect(f.instance.state.runs).toEqual([]);
     expect(mocks.execute).not.toHaveBeenCalled();
   });
