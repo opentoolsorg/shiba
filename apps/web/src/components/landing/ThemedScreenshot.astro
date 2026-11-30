@@ -97,7 +97,7 @@ const surfaces = [
         </button>
       ))}
     </div>
-    <div class="preview-surface is-playing" data-surface-panel="dashboard" id="surface-panel-dashboard" role="tabpanel" aria-labelledby="surface-tab-dashboard">
+    <div class="preview-surface is-playing" data-surface-panel="dashboard" id="surface-panel-dashboard" role="tabpanel" tabindex="0" aria-labelledby="surface-tab-dashboard">
     <div class="mock-window">
       <div class="mock-top">
         <div class="mock-top-brand"><span class="mock-brand-avatar"><RobotAvatar character="shiba" size="mark" /></span><strong>Shiba</strong></div>
@@ -121,7 +121,7 @@ const surfaces = [
           <div class="mock-agent"><span class="mock-agent-avatar"><RobotAvatar character="operations" size="mark" /></span><span>Operations</span><i></i></div>
           <div class="mock-nav-bottom"><span class="mock-user">PP</span><span>Prince Pal</span><span class="mock-chevron">⌄</span></div>
         </aside>
-        <main class="mock-main">
+        <div class="mock-main">
           <div class="mock-main-top">
             <div class="mock-crumbs">WORKSPACE <span>/</span> WORK</div>
             <span class="mock-new-task">＋ New task</span>
@@ -167,12 +167,12 @@ const surfaces = [
               <p class="mock-activity-note">Every proposed run waits for your decision.</p>
             </section>
           </div>
-        </main>
+        </div>
       </div>
     </div>
     </div>
     {surfaces.map((surface) => (
-      <div class="chat-surface" data-surface-panel={surface.id} id={`surface-panel-${surface.id}`} role="tabpanel" aria-labelledby={`surface-tab-${surface.id}`} hidden style={`--chat-accent:${surface.accent}; --chat-side:${surface.sidebar}; --chat-side-text:${surface.sidebarText}; --chat-side-muted:${surface.sidebarMuted};`}>
+      <div class="chat-surface" data-surface-panel={surface.id} id={`surface-panel-${surface.id}`} role="tabpanel" aria-labelledby={`surface-tab-${surface.id}`} tabindex="0" hidden style={`--chat-accent:${surface.accent}; --chat-side:${surface.sidebar}; --chat-side-text:${surface.sidebarText}; --chat-side-muted:${surface.sidebarMuted};`}>
         <aside class="chat-rail" aria-hidden="true">
           <span class="chat-rail-mark">{surface.initial}</span>
           <span class="chat-rail-dot is-online"></span>
@@ -188,7 +188,7 @@ const surfaces = [
           </div>
           <div class="chat-connection"><span></span>{surface.presence}</div>
         </aside>
-        <main class="chat-main">
+        <div class="chat-main">
           <header class="chat-header">
             <div><strong>{surface.title}</strong><small>Illustrative workflow · approval stays in Shiba</small></div>
             <span class="chat-open-app">Open Shiba</span>
@@ -226,7 +226,7 @@ const surfaces = [
             </section>
           </div>
           <footer class="chat-input"><span>{surface.input}</span><b>＋</b></footer>
-        </main>
+        </div>
       </div>
     ))}
   </div>
@@ -288,6 +288,7 @@ const surfaces = [
   .preview-tab-shiba { background: color-mix(in srgb, var(--lp-accent) 8%, var(--lp-card)); }
   .preview-tab-shiba svg { width: 17px; height: 17px; }
   .preview-surface[hidden], .chat-surface[hidden] { display: none !important; }
+  .preview-surface:focus-visible, .chat-surface:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: -2px; }
   .is-playing .mock-heading-row { animation: preview-rise .55s cubic-bezier(.16,1,.3,1) .08s both; }
   .is-playing .mock-metrics article { animation: preview-rise .55s cubic-bezier(.16,1,.3,1) both; }
   .is-playing .mock-metrics article:nth-child(1) { animation-delay: .28s; }
@@ -326,7 +327,7 @@ const surfaces = [
   .chat-step header strong { color: var(--lp-ink); font-size: 10px; }
   .chat-step header time, .chat-step header span { color: var(--lp-ink2); font-size: 8px; }
   .chat-step p { margin: 0; color: var(--lp-ink); font-size: 10px; line-height: 1.48; }
-  .chat-command { display: inline-flex; margin: 2px 0 8px; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--chat-accent) 28%, var(--lp-line)); border-radius: 7px; background: color-mix(in srgb, var(--chat-accent) 6%, var(--lp-card)); color: var(--chat-accent); font: 600 8px/1.35 Geist Mono, monospace; }
+  .chat-command { display: inline-flex; margin: 2px 0 8px; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--chat-accent) 28%, var(--lp-line)); border-radius: 7px; background: color-mix(in srgb, var(--chat-accent) 6%, var(--lp-card)); color: color-mix(in srgb, var(--chat-accent) 42%, var(--lp-ink)); font: 600 8px/1.35 Geist Mono, monospace; }
   .chat-task-card { max-width: 470px; padding: 12px; border: 1px solid var(--lp-line); border-left: 3px solid var(--chat-accent); border-radius: 10px; background: var(--lp-card); box-shadow: 0 12px 28px -24px color-mix(in srgb, var(--lp-ink) 42%, transparent); }
   .chat-task-card small { color: var(--lp-ink2); font: 700 8px/1.4 Geist Mono, monospace; letter-spacing: .08em; }
   .chat-task-card h3 { margin: 4px 0 5px; color: var(--lp-ink); font-size: 13px; letter-spacing: -.025em; }
