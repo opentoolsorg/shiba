@@ -44,6 +44,23 @@ PALETTES = {
         [156, 188, 226],
         [234, 232, 225],
     ], dtype=np.float32),
+    # Marketing landing tokens (apps/web/src/styles/landing.css), light mode:
+    # --lp-paper --lp-card --lp-line --lp-accent --lp-ink
+    "violet-light": np.array([
+        [243, 244, 248],
+        [255, 255, 255],
+        [207, 207, 212],
+        [90, 67, 245],
+        [5, 6, 12],
+    ], dtype=np.float32),
+    # Marketing landing tokens, dark mode:
+    "violet-dark": np.array([
+        [5, 6, 12],
+        [23, 23, 29],
+        [60, 60, 72],
+        [177, 166, 255],
+        [250, 250, 250],
+    ], dtype=np.float32),
 }
 
 # 4x4 Bayer matrix for ordered dithering

@@ -52,6 +52,21 @@ const controls = [
   { t: 'You choose where work happens', d: 'Coding tasks use a GitHub repository. File work can use a private workspace when artifact storage is configured.' },
   { t: 'Auditable source', d: 'AGPL-3.0. Read exactly what the agent can do.' },
 ];
+
+const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?: boolean; img?: boolean }> = [
+  {
+    span: 'bento-lead',
+    eyebrow: 'The gate',
+    t: 'Nothing runs until you say so.',
+    d: 'Every proposed run arrives as a reviewable request: the task, the workspace, and the exact actions it wants to take. Approve it or reject it — that decision is always yours.',
+    mock: true,
+  },
+  { span: 'bento-half', eyebrow: 'Ownership', t: 'Runs on your servers', d: 'Self-hosted on Cloudflare or anywhere you deploy. Credentials, artifacts, and workspace state stay in your installation.' },
+  { span: 'bento-half', eyebrow: 'Team system', t: 'A workforce, not a chatbot', d: 'Built-in engineering, marketing, research and operations employees — each a brief you can inspect and shape.', img: true },
+  { span: 'bento-third', eyebrow: 'Context', t: 'Work in the right place', d: 'Repositories for code. Private workspaces for file deliverables.' },
+  { span: 'bento-third', eyebrow: 'Audit trail', t: 'Evidence, not vibes', d: 'Every run reports what changed, which checks ran, and what still needs your eyes.' },
+  { span: 'bento-third', eyebrow: 'Source', t: 'Open by license', d: 'AGPL-3.0. Read what the agent can do before you trust it — or fork it.' },
+];
 ---
 <MarketingPage title={title} description={description} path="/" schema={schema}>
   <div class="landing">
@@ -88,13 +103,45 @@ const controls = [
 
     <EmployeeCast />
 
+    <section id="capabilities" class="lp-section lp-band" aria-labelledby="capabilities-title">
+      <div class="lp-shell">
+        <p class="lp-eyebrow">Capabilities</p>
+        <h2 id="capabilities-title" class="lp-h2 section-title">One loop for every kind of work.</h2>
+        <div class="bento">
+          {bento.map((tile, index) => (
+            <article class={`bento-tile ${tile.span} lp-card-lift`} data-motion="reveal" style={`--lp-i:${index}`}>
+              <p class="bento-eyebrow">{tile.eyebrow}</p>
+              <h3>{tile.t}</h3>
+              <p>{tile.d}</p>
+              {tile.img && (
+                <div class="bento-illustration" aria-hidden="true">
+                  <img class="dithered-light" src="/assets/marketing/robot-crew.png" alt="" width="708" height="240" loading="lazy" decoding="async" />
+                  <img class="dithered-dark" src="/assets/marketing/robot-crew-dark.png" alt="" width="708" height="240" loading="lazy" decoding="async" />
+                </div>
+              )}
+              {tile.mock && (
+                <div class="bento-mock" aria-hidden="true">
+                  <div class="bento-mock-card">
+                    <div class="bento-mock-head"><RobotAvatar character="engineering" size="mark" /><span>engineering · proposed run</span></div>
+                    <div class="bento-mock-line"></div>
+                    <div class="bento-mock-line short"></div>
+                    <div class="bento-mock-actions"><span class="bento-mock-approve">Approve</span><span class="bento-mock-reject">Reject</span></div>
+                  </div>
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
     <section id="approve" class="lp-section" aria-labelledby="approve-title">
       <div class="lp-shell">
         <p class="lp-eyebrow">The approval gate</p>
         <h2 id="approve-title" class="lp-h2 section-title">Autonomous,<br />not unsupervised.</h2>
         <ol class="steps">
-          {steps.map((s) => (
-            <li class="step lp-card-lift" data-motion="reveal">
+          {steps.map((s, i) => (
+            <li class="step lp-card-lift" data-motion="reveal" style={`--lp-i:${i}`}>
               <span class="step-num" aria-hidden="true">{s.n}</span>
               <h3>{s.t}</h3>
               <p>{s.d}</p>
@@ -277,6 +324,98 @@ const controls = [
   .section-title { max-width: 720px; margin: 0 0 40px; }
   .compare-title { max-width: 760px; }
 
+  /* Bento capability grid */
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .bento-tile {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 28px;
+    border: 1px solid var(--lp-line);
+    border-radius: 22px;
+    background: var(--lp-card);
+  }
+  .bento-lead { grid-column: span 3; grid-row: span 2; }
+  .bento-half { grid-column: span 3; }
+  .bento-third { grid-column: span 2; }
+  .bento-eyebrow {
+    margin: 0 0 14px;
+    color: var(--lp-accent);
+    font: 500 11px/1.5 var(--lp-font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .bento-tile h3 {
+    margin: 0 0 10px;
+    color: var(--lp-ink);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .bento-lead h3 { font-size: 30px; }
+  .bento-tile > p:not(.bento-eyebrow) {
+    margin: 0;
+    color: var(--lp-ink2);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .bento-mock {
+    margin-top: auto;
+    padding-top: 26px;
+  }
+  .bento-illustration {
+    position: relative;
+    margin-top: auto;
+    padding-top: 18px;
+  }
+  .bento-illustration img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 12px;
+    image-rendering: pixelated;
+  }
+  .bento-illustration .dithered-dark { display: none; }
+  :root[data-theme='dark'] .bento-illustration .dithered-dark { position: absolute; inset: 18px 0 0; display: block; }
+  :root[data-theme='dark'] .bento-illustration .dithered-light { visibility: hidden; }
+  .bento-mock-card {
+    padding: 16px;
+    border: 1px solid var(--lp-line2);
+    border-radius: 14px;
+    background: var(--lp-panel);
+    box-shadow: var(--lp-shadow);
+  }
+  .bento-mock-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--lp-ink);
+    font: 600 11px/1.4 var(--lp-font-mono);
+    letter-spacing: 0.06em;
+  }
+  .bento-mock-head svg { width: 22px; height: 22px; }
+  .bento-mock-line {
+    height: 8px;
+    margin-top: 12px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--lp-ink) 10%, transparent);
+  }
+  .bento-mock-line.short { width: 62%; }
+  .bento-mock-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .bento-mock-actions span {
+    padding: 7px 14px;
+    border-radius: 9px;
+    font: 600 12px/1 var(--lp-font-sans);
+  }
+  .bento-mock-approve { background: var(--lp-accent); color: var(--lp-onaccent); }
+  .bento-mock-reject { border: 1px solid var(--lp-line); color: var(--lp-ink2); }
+
   /* Approval gate */
   .steps {
     display: grid;
@@ -451,6 +590,9 @@ const controls = [
     .hero-title { font-size: 44px; }
     .hero-lead { font-size: 17px; }
     .dashboard { padding: 24px 0 56px; }
+    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bento-lead, .bento-half, .bento-third { grid-column: span 2; grid-row: auto; }
+    .bento-lead h3 { font-size: 26px; }
     .steps { grid-template-columns: 1fr; }
     .trust { grid-template-columns: 1fr; gap: 32px; }
     .cta { padding: 72px 0; }

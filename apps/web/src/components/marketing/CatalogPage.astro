@@ -29,7 +29,7 @@ const { title, description, path, eyebrow, headline, lead, items, basePath, brea
     <section class="lp-shell catalog-grid-section" aria-label={`${eyebrow} catalog`}>
       <div class="catalog-grid">
         {items.map((item, index) => (
-          <a class="catalog-card lp-card-lift" data-motion="reveal" href={`${basePath}/${item.slug}/`}>
+          <a class="catalog-card lp-card-lift" data-motion="reveal" style={`--lp-i:${index}`} href={`${basePath}/${item.slug}/`}>
             <div class="catalog-card-top"><span>{item.eyebrow}</span><span>{String(index + 1).padStart(2, '0')}</span></div>
             <h2>{item.name}</h2>
             <p>{item.summary}</p>

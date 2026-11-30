@@ -210,6 +210,8 @@ html[data-theme='dark'] .landing {
 
   .landing [data-motion='reveal'].lp-enter {
     animation: lp-enter var(--lp-motion-duration) var(--lp-motion-ease) backwards;
+    /* Sibling cards stagger through --lp-i; unset or 0 keeps the base timing. */
+    animation-delay: calc(var(--lp-i, 0) * 70ms);
   }
 
   .landing [data-motion='hero']:not([data-motion-done]) > :nth-child(2) { animation-delay: 60ms; }

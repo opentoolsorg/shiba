@@ -33,7 +33,7 @@ const roles = [
     <section class="lp-shell employees-grid-section" aria-label="Employee template catalog">
       <div class="employees-grid">
         {roles.map((role, index) => (
-          <article class="employee-card lp-card-lift" data-motion="reveal">
+          <article class="employee-card lp-card-lift" data-motion="reveal" style={`--lp-i:${index}`}>
             <div class="employee-card-top">
               <span>{role.kind}</span>
               <span>{String(index + 1).padStart(2, '0')}</span>
