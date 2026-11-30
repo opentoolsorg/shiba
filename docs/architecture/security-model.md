@@ -62,7 +62,7 @@ delivered through a retryable outbox. Endpoint revocation removes later delivery
 authority. Web Push uses VAPID authorization plus RFC 8291 `aes128gcm` payload
 encryption when the browser subscription supplies `auth` and `p256dh` keys;
 legacy keyless subscriptions remain wake-only and clients must fetch details
-authenticated. Push redirects are not followed with VAPID authority. Web Push
+authenticated. Push redirects are not followed with VAPID authority. The dashboard exposes only the public VAPID key for subscription; endpoint URLs and browser encryption keys are posted directly to encrypted endpoint storage and are never rendered back. The service worker receives browser-decrypted notification payloads and uses generic wake content for legacy keyless subscriptions. Web Push
 endpoint validation rejects loopback/private/local and IP-literal hosts, but URL
 validation cannot pin DNS answers; strict anti-rebinding control belongs in an
 operator egress policy if a deployment needs it. APNs/FCM/Expo remain reserved

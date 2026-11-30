@@ -198,6 +198,29 @@ export const v1MobileOpenApiAddition = {
         responses: { "200": { description: "Stream ticket" }, "401": jsonError("Unauthorized") },
       },
     },
+    "/notifications/webpush-key": {
+      get: {
+        operationId: "getWebPushPublicKey",
+        tags: ["notifications"],
+        summary: "Get the deployment Web Push VAPID public key",
+        security: machineSecurity,
+        responses: {
+          "200": {
+            description: "Success",
+            content: { "application/json": { schema: {
+              type: "object",
+              required: ["ok", "publicKey"],
+              properties: {
+                ok: { type: "boolean" },
+                publicKey: { type: "string", description: "Base64url uncompressed P-256 VAPID public key. Public by design; never a private key." },
+              },
+            } } },
+          },
+          "401": jsonError("Unauthorized"),
+          "503": jsonError("Web Push is not configured"),
+        },
+      },
+    },
     "/notifications/endpoints": {
       get: {
         operationId: "listNotificationEndpoints",

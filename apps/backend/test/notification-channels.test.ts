@@ -136,3 +136,26 @@ describe("webpush endpoint admission", () => {
     ).toBe(false);
   });
 });
+
+describe("webpush public key discovery", () => {
+  it("returns only the configured public VAPID key and fails closed when absent", async () => {
+    const { handleNotificationEndpointsV1 } = await import("../src/v1/notification-endpoints.js");
+    const makeCtx = (env: Partial<Env>) => {
+      const request = new Request("https://worker.test/api/v1/notifications/webpush-key");
+      return {
+        request,
+        url: new URL(request.url),
+        env: env as Env,
+        forward: vi.fn(),
+        principal: { principal: "owner@example.test", orgId: "self-hosted", scopes: ["api:read"] },
+      } as never;
+    };
+    const configured = await handleNotificationEndpointsV1(makeCtx({ WEBPUSH_VAPID_PUBLIC_KEY: "public-only" }));
+    expect(configured?.status).toBe(200);
+    const body = await configured?.json();
+    expect(body).toEqual({ ok: true, publicKey: "public-only" });
+    expect(JSON.stringify(body)).not.toContain("private");
+    const missing = await handleNotificationEndpointsV1(makeCtx({}));
+    expect(missing?.status).toBe(503);
+  });
+});
