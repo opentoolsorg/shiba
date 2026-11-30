@@ -132,6 +132,17 @@ import json, os
 batch = json.loads(os.environ['BATCH'])
 assert batch['ok'] is True and batch['steps'] == 3 and batch['screenshotBase64'].startswith('iVBORw0KGgo')
 PY
+timeout 8 "$C" stream > /tmp/stream-jsonl || test "$?" -eq 124
+/usr/bin/python3 - <<'PYINNER'
+import json
+from pathlib import Path
+lines = Path('/tmp/stream-jsonl').read_text().splitlines()
+assert lines, 'stream emitted no frames'
+first = json.loads(lines[0])
+assert first['type'] == 'frame' and first['width'] == 1280 and first['height'] == 800
+assert first['jpegBase64'].startswith('/9j/') and len(first['jpegBase64']) <= 240000
+assert json.loads(lines[-1])['type'] in ('frame', 'end')
+PYINNER
 "$C" recording | base64 -d >/tmp/recording.mp4
 /usr/bin/python3 - <<'PY'
 from pathlib import Path
