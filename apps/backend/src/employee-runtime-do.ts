@@ -1172,12 +1172,8 @@ ${transcript}` }],
   private async undoMemory(request: Request): Promise<Response> {
     const raw = await bodyObject(request);
     const parsed = internalMemoryUndoSchema.parse(raw);
-    const candidate = this.store.listMemoryJournal({ conversationId: parsed.conversationId, limit: 200 })
-      .find((entry) => entry.undoneAt === undefined && (entry.actor === "manual" || entry.actor === "automatic"));
-    if (candidate?.scope === "employee" && raw.manager !== true) {
-      return json({ error: "Employee memory requires manage authority." }, { status: 403 });
-    }
-    const result = this.store.undoLatestMemoryChange({ conversationId: parsed.conversationId });
+    const result = this.store.undoLatestMemoryChange({ conversationId: parsed.conversationId, allowEmployee: parsed.manager === true });
+    if (result.status === "forbidden") return json({ error: result.error ?? "Employee memory requires manage authority." }, { status: 403 });
     if (result.status === "none") return json({ undone: false, error: "No memory change is available to undo." }, { status: 404 });
     if (result.status === "conflict") return json({ undone: false, error: result.error ?? "Memory changed after the journaled edit." }, { status: 409 });
     return json({

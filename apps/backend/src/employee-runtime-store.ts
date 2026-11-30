@@ -96,6 +96,7 @@ export const EMPLOYEE_RUNTIME_SCHEMA = [
     actor TEXT NOT NULL CHECK(actor IN ('manual','automatic','undo')),
     created_at INTEGER NOT NULL,
     undone_at INTEGER,
+    retired_at INTEGER,
     undo_of TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS employee_runtime_memory_journal_visibility
@@ -173,6 +174,7 @@ export interface EmployeeRuntimeMemoryJournalEntry {
   actor: "manual" | "automatic" | "undo";
   createdAt: number;
   undoneAt?: number;
+  retiredAt?: number;
   undoOf?: string;
 }
 
@@ -193,6 +195,7 @@ function rowToMemoryJournal(row: SqlRow): EmployeeRuntimeMemoryJournalEntry {
     actor: row.actor as EmployeeRuntimeMemoryJournalEntry["actor"],
     createdAt: Number(row.created_at),
     ...(row.undone_at != null ? { undoneAt: Number(row.undone_at) } : {}),
+    ...(row.retired_at != null ? { retiredAt: Number(row.retired_at) } : {}),
     ...(row.undo_of != null ? { undoOf: String(row.undo_of) } : {}),
   };
 }
@@ -214,6 +217,8 @@ export class EmployeeRuntimeStore {
     const memoryColumns = this.exec(`PRAGMA table_info(employee_runtime_memories)`).map((row) => String(row.name));
     if (!memoryColumns.includes("origin")) this.exec(`ALTER TABLE employee_runtime_memories ADD COLUMN origin TEXT NOT NULL DEFAULT 'manual'`);
     if (!memoryColumns.includes("topic")) this.exec(`ALTER TABLE employee_runtime_memories ADD COLUMN topic TEXT`);
+    const journalColumns = this.exec(`PRAGMA table_info(employee_runtime_memory_journal)`).map((row) => String(row.name));
+    if (!journalColumns.includes("retired_at")) this.exec(`ALTER TABLE employee_runtime_memory_journal ADD COLUMN retired_at INTEGER`);
   }
 
   pinProfile(conversationId: string, profile: EmployeeRuntimeProfile, now = Date.now()): void {
@@ -292,9 +297,12 @@ export class EmployeeRuntimeStore {
     this.exec(`DELETE FROM employee_runtime_profiles WHERE conversation_id=?`, clean);
     this.exec(`DELETE FROM employee_runtime_delegations WHERE conversation_id=?`, clean);
     const automatic = this.exec(`SELECT id FROM employee_runtime_memories WHERE conversation_id=? AND origin='automatic'`, clean);
+    const now = Date.now();
     for (const row of automatic) {
-      this.exec(`DELETE FROM employee_runtime_memories WHERE id=?`, String(row.id));
-      this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, String(row.id));
+      const memoryId = String(row.id);
+      this.exec(`DELETE FROM employee_runtime_memories WHERE id=?`, memoryId);
+      this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memoryId);
+      this.exec(`UPDATE employee_runtime_memory_journal SET retired_at=? WHERE memory_id=? AND retired_at IS NULL`, now, memoryId);
     }
   }
 
@@ -483,19 +491,22 @@ export class EmployeeRuntimeStore {
     )[0]?.n ?? 0);
   }
 
-  undoLatestMemoryChange(input: { conversationId: string; now?: number }): {
-    status: "undone" | "none" | "conflict";
+  undoLatestMemoryChange(input: { conversationId: string; now?: number; allowEmployee?: boolean }): {
+    status: "undone" | "none" | "conflict" | "forbidden";
     journal?: EmployeeRuntimeMemoryJournalEntry;
     error?: string;
   } {
     const now = input.now ?? Date.now();
     const candidate = this.exec(
       `SELECT * FROM employee_runtime_memory_journal
-       WHERE actor IN ('manual','automatic') AND undone_at IS NULL AND (scope='employee' OR conversation_id=?)
+       WHERE actor IN ('manual','automatic') AND undone_at IS NULL AND retired_at IS NULL AND (scope='employee' OR conversation_id=?)
        ORDER BY created_at DESC,rowid DESC LIMIT 1`,
       cleanId(input.conversationId, "conversationId"),
     ).map(rowToMemoryJournal)[0];
     if (!candidate) return { status: "none" };
+    if (candidate.scope === "employee" && input.allowEmployee !== true) {
+      return { status: "forbidden", journal: candidate, error: "Employee memory requires manage authority." };
+    }
     const before = candidate.before;
     const after = candidate.after;
     const subjectId = candidate.memoryId;

@@ -119,6 +119,7 @@ export function renderInspectableMemoryFiles(input: {
       actor: entry.actor,
       createdAt: entry.createdAt,
       ...(entry.undoneAt ? { undoneAt: entry.undoneAt } : {}),
+      ...(entry.retiredAt ? { retiredAt: entry.retiredAt } : {}),
       ...(entry.undoOf ? { undoOf: entry.undoOf } : {}),
     }));
   const undo = file("undo.jsonl", `${undoLines.join("\n")}${undoLines.length ? "\n" : ""}`, INSPECTABLE_MEMORY_UNDO_MAX_BYTES, now);

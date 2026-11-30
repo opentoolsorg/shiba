@@ -431,6 +431,35 @@ describe("EmployeeRuntime Durable Object", () => {
     expect(await undo.json()).toMatchObject({ undone: true, action: "create" });
   });
 
+  it("authorizes the exact employee-memory undo candidate even after two hundred ineligible rows", async () => {
+    const { runtime } = fixture();
+    const employee = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope: "employee", kind: "fact", content: "Shared fact", manager: true }),
+    }));
+    expect(employee.status).toBe(201);
+    for (let index = 0; index < 101; index += 1) {
+      const write = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ scope: "thread", kind: "fact", conversationId: "default", content: `Noise ${index}` }),
+      }));
+      expect(write.status).toBe(201);
+      const undo = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/undo", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId: "default" }),
+      }));
+      expect(undo.status).toBe(200);
+    }
+    const denied = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/undo", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId: "default" }),
+    }));
+    expect(denied.status).toBe(403);
+    const allowed = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/undo", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId: "default", manager: true }),
+    }));
+    expect(allowed.status).toBe(200);
+    expect(await allowed.json()).toMatchObject({ undone: true, action: "create" });
+  });
+
   it("replays only the conversation prefix that existed at the interrupted prompt", async () => {
     const { runtime, db } = fixture({ SHIBA_VERIFY_STANDIN: "0", AI: {} as Env["AI"] });
     db.prepare(`INSERT INTO employee_runtime_profiles(conversation_id,profile_json,updated_at) VALUES('default',?,1)`).run(JSON.stringify(profile));
