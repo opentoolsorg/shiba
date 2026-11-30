@@ -4,8 +4,7 @@ import '../styles/tailwind.css';
 // scoped <style>, so descendants need the shared sheet imported here rather
 // than per-page — a page-level import would compile but resolve to no tokens.
 import '../styles/blog.css';
-import GitHubStars from '../components/GitHubStars.astro';
-import { FEATURES, INDUSTRIES } from '../data/marketing-catalogs';
+import MarketingHeader from '../components/marketing/MarketingHeader.astro';
 
 interface Props {
   title: string;
@@ -193,157 +192,7 @@ const finalSchemas = schema
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
-    <header class="site-header">
-      <div class="shell header-inner">
-        <a class="wordmark" href="/" aria-label="Shiba home">
-          <img src="/shiba-mark.svg" alt="" class="w-7 h-7 shrink-0" />
-          <span class="wordmark-name">Shiba</span>
-        </a>
-        <button type="button" id="nav-menu-btn" class="nav-menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation menu"><span class="nav-ico menu-ico" aria-hidden="true">≡</span><span class="nav-ico close-ico" aria-hidden="true">×</span></button>
-        <nav aria-label="Main navigation" class="nav-links" id="site-nav">
-          <div class="nav-dropdown" data-nav-dropdown>
-            <button type="button" class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-controls="features-menu" aria-current={path.startsWith('/features/') ? 'page' : undefined}>Features <span aria-hidden="true">⌄</span></button>
-            <div class="nav-dropdown-panel nav-mega" id="features-menu" hidden>
-              <div class="nav-mega-col nav-mega-colspan">
-                <a class="nav-dropdown-feature" href="/features/">
-                  <span class="nav-dropdown-feature-kicker">Feature catalog</span>
-                  <div class="nav-dropdown-art" aria-hidden="true">
-                    <img class="nav-dropdown-art-light" src="/assets/marketing/robot-crew.png" alt="" width="1416" height="480" loading="lazy" decoding="async" />
-                    <img class="nav-dropdown-art-dark" src="/assets/marketing/robot-crew-dark.png" alt="" width="1416" height="510" loading="lazy" decoding="async" />
-                  </div>
-                  <strong>Control every AI employee workflow</strong>
-                  <small>Explore the approval, ownership, workspace, review, and integration system.</small>
-                  <span class="nav-dropdown-feature-action">Browse features <span aria-hidden="true">↗</span></span>
-                </a>
-              </div>
-              <div class="nav-mega-col">
-                <span class="nav-mega-heading">Control</span>
-                {FEATURES.filter((item) => ['approval-gates', 'reviewable-runs'].includes(item.slug)).map((item) => (
-                  <a href={`/features/${item.slug}/`} class="nav-mega-item">
-                    <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{item.slug === 'approval-gates' ? <><path d="M20 6 9 17l-5-5"/></> : <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></>}</svg></span>
-                    <span class="nav-mega-text"><strong>{item.name}</strong><small>{item.outcome}</small></span>
-                  </a>
-                ))}
-              </div>
-              <div class="nav-mega-col">
-                <span class="nav-mega-heading">Ownership</span>
-                {FEATURES.filter((item) => ['self-hosted-control', 'private-workspaces'].includes(item.slug)).map((item) => (
-                  <a href={`/features/${item.slug}/`} class="nav-mega-item">
-                    <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{item.slug === 'self-hosted-control' ? <><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></> : <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>}</svg></span>
-                    <span class="nav-mega-text"><strong>{item.name}</strong><small>{item.outcome}</small></span>
-                  </a>
-                ))}
-              </div>
-              <div class="nav-mega-col">
-                <span class="nav-mega-heading">Team &amp; tools</span>
-                {FEATURES.filter((item) => ['employee-templates', 'integration-catalog'].includes(item.slug)).map((item) => (
-                  <a href={`/features/${item.slug}/`} class="nav-mega-item">
-                    <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{item.slug === 'employee-templates' ? <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></> : <><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></>}</svg></span>
-                    <span class="nav-mega-text"><strong>{item.name}</strong><small>{item.outcome}</small></span>
-                  </a>
-                ))}
-              </div>
-            </div>
-          </div>
-          <a href="/employees/" class="nav-link" aria-current={path === '/employees/' ? 'page' : undefined}>Employees</a>
-          <div class="nav-dropdown" data-nav-dropdown>
-            <button type="button" class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-controls="industries-menu" aria-current={path.startsWith('/industries/') ? 'page' : undefined}>Industries <span aria-hidden="true">⌄</span></button>
-            <div class="nav-dropdown-panel nav-mega" id="industries-menu" hidden>
-              <div class="nav-mega-col nav-mega-colspan">
-                <a class="nav-dropdown-feature" href="/industries/">
-                  <span class="nav-dropdown-feature-kicker">Industry catalog</span>
-                  <div class="nav-dropdown-art" aria-hidden="true">
-                    <img class="nav-dropdown-art-light" src="/assets/marketing/robot-crew.png" alt="" width="1416" height="480" loading="lazy" decoding="async" />
-                    <img class="nav-dropdown-art-dark" src="/assets/marketing/robot-crew-dark.png" alt="" width="1416" height="510" loading="lazy" decoding="async" />
-                  </div>
-                  <strong>AI employees for your team shape</strong>
-                  <small>See how agencies, SaaS teams, startups, operators, and founders use controlled AI work.</small>
-                  <span class="nav-dropdown-feature-action">Browse industries <span aria-hidden="true">↗</span></span>
-                </a>
-              </div>
-              <div class="nav-mega-col">
-                <span class="nav-mega-heading">Teams</span>
-                {INDUSTRIES.slice(0, Math.ceil(INDUSTRIES.length / 2)).map((item) => (
-                  <a href={`/industries/${item.slug}/`} class="nav-mega-item">
-                    <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span>
-                    <span class="nav-mega-text"><strong>{item.name}</strong><small>{item.outcome}</small></span>
-                  </a>
-                ))}
-              </div>
-              <div class="nav-mega-col">
-                <span class="nav-mega-heading">Operators</span>
-                {INDUSTRIES.slice(Math.ceil(INDUSTRIES.length / 2)).map((item) => (
-                  <a href={`/industries/${item.slug}/`} class="nav-mega-item">
-                    <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>
-                    <span class="nav-mega-text"><strong>{item.name}</strong><small>{item.outcome}</small></span>
-                  </a>
-                ))}
-              </div>
-            </div>
-          </div>
-          <a href="/integrations/" class="nav-link" aria-current={path === '/integrations/' ? 'page' : undefined}>Integrations</a>
-          <a href="/docs/overview/" class="nav-link" aria-current={path === '/docs/overview/' ? 'page' : undefined}>Docs</a>
-          <div class="nav-dropdown" data-nav-dropdown>
-            <button type="button" class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-controls="resources-menu">Resources <span aria-hidden="true">⌄</span></button>
-            <div class="nav-dropdown-panel nav-mega nav-mega-slim" id="resources-menu" hidden>
-              <div class="nav-mega-col">
-                <span class="nav-mega-heading">Learn</span>
-                <a href="/blog/" class="nav-mega-item" aria-current={path.startsWith('/blog/') ? 'page' : undefined}>
-                  <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
-                  <span class="nav-mega-text"><strong>Blog</strong><small>Build notes and launches</small></span>
-                </a>
-                <a href="/research/" class="nav-mega-item" aria-current={path.startsWith('/research/') ? 'page' : undefined}>
-                  <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-                  <span class="nav-mega-text"><strong>Research</strong><small>Evidence behind the design</small></span>
-                </a>
-                <a href="/docs/overview/" class="nav-mega-item">
-                  <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span>
-                  <span class="nav-mega-text"><strong>Docs</strong><small>Install and operate</small></span>
-                </a>
-              </div>
-              <div class="nav-mega-col">
-                <span class="nav-mega-heading">Project</span>
-                <a href="/why-shiba/" class="nav-mega-item" aria-current={path === '/why-shiba/' ? 'page' : undefined}>
-                  <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg></span>
-                  <span class="nav-mega-text"><strong>Why Shiba</strong><small>The approval-first case</small></span>
-                </a>
-                <a href="/about/" class="nav-mega-item" aria-current={path === '/about/' ? 'page' : undefined}>
-                  <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>
-                  <span class="nav-mega-text"><strong>About</strong><small>Who builds this</small></span>
-                </a>
-                <a href="/network/" class="nav-mega-item" aria-current={path === '/network/' ? 'page' : undefined}>
-                  <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="m6.5 10.5 4-4M13.5 6.5l4 4M6.5 13.5l4 4M13.5 17.5l4-4"/></svg></span>
-                  <span class="nav-mega-text"><strong>Network</strong><small>Ecosystem and friends</small></span>
-                </a>
-                <a href="/waitlist/" class="nav-mega-item" aria-current={path === '/waitlist/' ? 'page' : undefined}>
-                  <span class="nav-mega-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z"/></svg></span>
-                  <span class="nav-mega-text"><strong>Waitlist</strong><small>Hosted access when it opens</small></span>
-                </a>
-              </div>
-            </div>
-          </div>
-        </nav>
-        <div class="nav-actions">
-          <button
-            type="button"
-            id="theme-toggle-btn"
-            hidden
-            aria-label="Theme: system. Switch to light theme"
-            title="Theme: system. Switch to light theme"
-            class="nav-theme-toggle"
-          >
-            <svg class="icon-system size-3.5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8m-4-4v4" /></svg>
-            <svg class="icon-sun size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-            </svg>
-            <svg class="icon-moon size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-            </svg>
-          </button>
-          <GitHubStars />
-        </div>
-      </div>
-    </header>
+    <MarketingHeader path={path} />
     <main id="main" tabindex="-1"><slot /></main>
     <footer class="border-t border-[var(--line)] bg-[var(--paper)] mt-24 pt-16 pb-12">
       <div class="shell">
@@ -411,99 +260,6 @@ const finalSchemas = schema
       </div>
     </footer>
 
-    <script>
-      const menuBtn = document.getElementById('nav-menu-btn');
-      const siteNav = document.getElementById('site-nav');
-      if (menuBtn && siteNav) {
-        const setMenu = (open: boolean) => {
-          menuBtn.setAttribute('aria-expanded', String(open));
-          menuBtn.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
-          siteNav.classList.toggle('nav-open', open);
-        };
-        menuBtn.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
-        document.addEventListener('keydown', event => {
-          if (event.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') { setMenu(false); menuBtn.focus(); }
-        });
-        siteNav.addEventListener('click', event => {
-          if ((event.target as HTMLElement).closest('a')) setMenu(false);
-        });
-        document.addEventListener('pointerdown', event => {
-          const target = event.target as Node;
-          if (!siteNav.contains(target) && !menuBtn.contains(target)) setMenu(false);
-        });
-        siteNav.addEventListener('focusout', () => {
-          requestAnimationFrame(() => {
-            if (!siteNav.contains(document.activeElement) && document.activeElement !== menuBtn) setMenu(false);
-          });
-        });
-        matchMedia('(max-width: 800px)').addEventListener('change', () => setMenu(false));
-      }
-
-      const dropdowns = Array.from(document.querySelectorAll<HTMLElement>('[data-nav-dropdown]'));
-      const setDropdown = (dropdown: HTMLElement, open: boolean) => {
-        const trigger = dropdown.querySelector<HTMLButtonElement>('.nav-dropdown-trigger');
-        const panel = dropdown.querySelector<HTMLElement>('.nav-dropdown-panel');
-        if (!trigger || !panel) return;
-        trigger.setAttribute('aria-expanded', String(open));
-        panel.hidden = !open;
-      };
-      const closeTimers = new Map<HTMLElement, number>();
-      const cancelDropdownClose = (dropdown: HTMLElement) => {
-        const timer = closeTimers.get(dropdown);
-        if (timer !== undefined) window.clearTimeout(timer);
-        closeTimers.delete(dropdown);
-      };
-      const closeDropdowns = (except?: HTMLElement) => dropdowns.forEach((dropdown) => {
-        if (dropdown !== except) setDropdown(dropdown, false);
-      });
-      dropdowns.forEach((dropdown) => {
-        const trigger = dropdown.querySelector<HTMLButtonElement>('.nav-dropdown-trigger');
-        if (!trigger) return;
-        trigger.addEventListener('click', (event) => {
-          const desktopHover = matchMedia('(hover: hover) and (min-width: 801px)').matches;
-          const keyboardActivation = event.detail === 0;
-          const open = desktopHover && !keyboardActivation
-            ? true
-            : trigger.getAttribute('aria-expanded') !== 'true';
-          closeDropdowns(dropdown);
-          setDropdown(dropdown, open);
-        });
-        dropdown.addEventListener('pointerenter', () => {
-          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) {
-            cancelDropdownClose(dropdown);
-            closeDropdowns(dropdown);
-            setDropdown(dropdown, true);
-          }
-        });
-        dropdown.addEventListener('pointerleave', () => {
-          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) {
-            cancelDropdownClose(dropdown);
-            closeTimers.set(dropdown, window.setTimeout(() => {
-              setDropdown(dropdown, false);
-              closeTimers.delete(dropdown);
-            }, 180));
-          }
-        });
-        dropdown.addEventListener('focusout', () => {
-          requestAnimationFrame(() => {
-            if (!dropdown.contains(document.activeElement)) setDropdown(dropdown, false);
-          });
-        });
-      });
-      document.addEventListener('pointerdown', (event) => {
-        const target = event.target as Node;
-        if (!dropdowns.some((dropdown) => dropdown.contains(target))) closeDropdowns();
-      });
-      document.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        const activeElement = document.activeElement;
-        const activeDropdown = activeElement
-          ? dropdowns.find((dropdown) => dropdown.contains(activeElement))
-          : undefined;
-        closeDropdowns();
-        activeDropdown?.querySelector<HTMLButtonElement>('.nav-dropdown-trigger')?.focus();
-      });
-    </script>
   </body>
 </html>
 
@@ -513,23 +269,6 @@ const finalSchemas = schema
     :root:not([data-theme='light']) .icon-sun { display: block; }
     :root:not([data-theme='light']) .icon-moon { display: none; }
   }
-
-  /* theme toggle icon swap (tailwind dark: is media-mode; use attr) */
-  .icon-system { display: none; }
-  html[data-theme-preference='system'] #theme-toggle-btn :is(.icon-sun, .icon-moon) { display: none; }
-  html[data-theme-preference='system'] #theme-toggle-btn .icon-system { display: block; }
-  .icon-sun { display: none; }
-  .icon-moon { display: block; }
-  html[data-theme='dark'] .icon-sun { display: block; }
-  html[data-theme='dark'] .icon-moon { display: none; }
-
-  /* Mobile menu button and icon transitions (B7) */
-  .nav-menu-toggle { display: none; position: relative; }
-  .nav-ico { font-family: 'Geist Mono', monospace; font-size: 16px; line-height: 1; transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms cubic-bezier(0.22, 1, 0.36, 1); }
-  .close-ico { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; opacity: 0; transform: rotate(-90deg) scale(0.8); }
-  .menu-ico { opacity: 1; transform: rotate(0) scale(1); }
-  .nav-menu-toggle[aria-expanded='true'] .menu-ico { opacity: 0; transform: rotate(90deg) scale(0.8); }
-  .nav-menu-toggle[aria-expanded='true'] .close-ico { opacity: 1; transform: rotate(0) scale(1); }
 
   .footer-ok-dot { background: var(--ok); }
   .status-ok { color: var(--ok); }
@@ -563,85 +302,6 @@ const finalSchemas = schema
   .skip-link { position: fixed; top: 8px; left: 20px; z-index: 100; padding: 10px 16px; background: var(--card); color: var(--navy); transform: translateY(-160%); }
   .skip-link:focus { transform: translateY(0); }
 
-  /* Compact floating navigation */
-  .site-header {
-    position: sticky;
-    top: 12px;
-    z-index: 50;
-    width: min(1120px, calc(100% - 32px));
-    margin-inline: auto;
-    border: 1px solid var(--hairline);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--card) 92%, transparent);
-    backdrop-filter: blur(var(--overlay-blur));
-    -webkit-backdrop-filter: blur(var(--overlay-blur));
-    box-shadow: 0 4px 20px color-mix(in srgb, var(--ink) 6%, transparent);
-    transition: border-color 300ms var(--ease-out), box-shadow 300ms var(--ease-out);
-  }
-  .header-inner { min-height: 56px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px; padding-inline: 16px; }
-  .wordmark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; white-space: nowrap; }
-  .wordmark-name { font-family: 'Geist', system-ui, sans-serif; font-size: 20px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: var(--ink); }
-  .nav-links { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; white-space: nowrap; }
-  .nav-link { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 8px 10px; font: 500 13px/1.4 'Geist', system-ui, sans-serif; text-decoration: none; color: var(--ink-2); border: 0; background: transparent; cursor: pointer; border-radius: 8px; transition: color 150ms var(--ease-out), background 150ms var(--ease-out); }
-  .nav-link[aria-current='page'], .nav-more-panel a[aria-current='page'] { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 7%, transparent); }
-  .nav-actions { display: flex; align-items: center; gap: 10px; }
-  .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--hairline); border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer; transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out); }
-  .nav-dropdown { position: relative; }
-  .nav-dropdown-trigger { border: 0; cursor: pointer; }
-  .nav-dropdown-trigger > span { display: inline-block; font-size: 13px; transition: transform 150ms var(--ease-out); }
-  .nav-dropdown-trigger[aria-expanded='true'] > span { transform: rotate(180deg); }
-  .nav-dropdown-panel {
-    position: fixed;
-    top: 78px;
-    left: 50%;
-    z-index: 70;
-    width: min(880px, calc(100vw - 32px));
-    max-height: calc(100vh - 96px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 10px;
-    border: 1px solid var(--line);
-    border-radius: 22px;
-    background: var(--card);
-    box-shadow: 0 16px 40px color-mix(in srgb, var(--ink) 12%, transparent);
-    transform: translateX(-50%);
-  }
-  .nav-dropdown-grid { display: grid; grid-template-columns: minmax(250px, 1.15fr) repeat(2, minmax(0, 1fr)); gap: 8px; white-space: normal; }
-  .nav-dropdown-feature,
-  .nav-dropdown-item { min-width: 0; color: inherit; text-decoration: none; border-radius: 12px; white-space: normal; transition: background 150ms var(--ease-out), transform 150ms var(--ease-out); }
-  .nav-dropdown-feature { grid-row: span 3; display: flex; flex-direction: column; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--line)); background: color-mix(in srgb, var(--accent) 4%, var(--panel-2)); }
-  .nav-dropdown-feature-kicker { color: var(--accent); font: 600 10px/1.4 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
-  .nav-dropdown-art { position: relative; display: block; width: 100%; aspect-ratio: 1416 / 480; margin: 12px 0 14px; overflow: hidden; border-radius: 12px; background: var(--panel-2); }
-  .nav-dropdown-art img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
-  .nav-dropdown-art img.nav-dropdown-art-dark { display: none; }
-  html[data-theme='dark'] .nav-dropdown-art-light { visibility: hidden; }
-  html[data-theme='dark'] .nav-dropdown-art img.nav-dropdown-art-dark { display: block; }
-  .nav-dropdown-feature strong { margin: 0 0 8px; color: var(--ink); font-size: 20px; line-height: 1.18; letter-spacing: -.03em; }
-  .nav-dropdown-feature small { color: var(--ink-2); font-size: 12px; line-height: 1.5; }
-  .nav-dropdown-feature-action { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 14px; color: var(--accent); font-size: 11px; font-weight: 600; }
-  .nav-dropdown-feature-action span { font-size: 14px; }
-  .nav-mega { display: grid; gap: 10px; white-space: normal; }
-  #features-menu.nav-mega { grid-template-columns: minmax(250px, 1.1fr) repeat(3, minmax(0, 1fr)); width: min(1020px, calc(100vw - 32px)); }
-  #industries-menu.nav-mega { grid-template-columns: minmax(250px, 1.2fr) repeat(2, minmax(0, 1fr)); }
-  .nav-mega-slim { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(600px, calc(100vw - 32px)); }
-  .nav-mega-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .nav-mega-colspan { min-width: 0; }
-  .nav-mega-heading { padding: 8px 10px 2px; font: 600 10px/1.4 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
-  .nav-mega-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 12px; color: inherit; text-decoration: none; white-space: normal; transition: background 150ms var(--ease-out), transform 150ms var(--ease-out); }
-  .nav-mega-ico { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, var(--panel-2)); color: var(--accent); }
-  .nav-mega-ico svg { width: 16px; height: 16px; }
-  .nav-mega-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .nav-mega-text strong { color: var(--ink); font-size: 13px; line-height: 1.25; }
-  .nav-mega-text small { color: var(--ink-2); font-size: 11px; line-height: 1.35; }
-  .nav-dropdown-item { display: flex; flex-direction: column; justify-content: center; min-height: 82px; padding: 13px 14px; }
-  .nav-dropdown-item strong { color: var(--ink); font-size: 13px; line-height: 1.25; }
-  .nav-dropdown-item small { margin-top: 5px; color: var(--ink-2); font-size: 11px; line-height: 1.35; }
-  .nav-more { position: relative; min-width: 58px; }
-  .nav-more summary { list-style: none; cursor: pointer; }
-  .nav-more summary::-webkit-details-marker { display: none; }
-  .nav-more-panel { display: none; position: absolute; right: 0; top: calc(100% + 10px); min-width: 190px; max-height: calc(100vh - 76px); overflow-y: auto; padding: 7px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow-soft); }
-  .nav-more[open] > .nav-more-panel { display: block; }
-  .nav-more-panel a { display: flex; align-items: center; min-height: 44px; padding: 10px 14px; font: 500 12px/1.5 'Geist Mono', monospace; color: var(--ink-2); text-decoration: none; border-radius: 6px; }
   footer a { text-decoration: none; }
   .footer-h { font: 500 13px/1.6 'Geist', sans-serif; }
   .statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 18px; background: var(--card); box-shadow: var(--shadow-soft); }
@@ -699,96 +359,14 @@ const finalSchemas = schema
   .button:disabled { background: var(--panel-2); color: var(--ink-2); border-color: var(--input-line); cursor: progress; transform: none; }
   .button-outline { background: var(--card); color: var(--navy); border-color: var(--navy); }
   @media (hover: hover) and (pointer: fine) {
-    .nav-link:hover, .status-links a:hover { color: var(--accent); }
-    .nav-link:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
-    .nav-dropdown-trigger[aria-expanded='true'] { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
-    .nav-theme-toggle:hover { background: var(--panel-2); color: var(--navy); }
-      .nav-dropdown-feature:hover,
-      .nav-dropdown-item:hover { background: color-mix(in srgb, var(--accent) 7%, var(--panel-2)); transform: translateY(-1px); }
-    .nav-mega-item:hover { background: color-mix(in srgb, var(--accent) 7%, var(--panel-2)); transform: translateY(-1px); }
-    .nav-more-panel a:hover { background: var(--panel-2); color: var(--ink); }
+    .status-links a:hover { color: var(--accent); }
     .button:not(:disabled):hover { background: var(--navy-2); border-color: var(--navy-2); }
     .button-outline:not(:disabled):hover { background: var(--panel-2); color: var(--navy); border-color: var(--navy-2); }
-  }
-  @media (max-width: 1000px) { .header-inner { gap: 16px; } .nav-links { gap: 2px; } .nav-link { font-size: 12px; padding-inline: 7px; } }
-  @media (max-width: 800px) {
-    .site-header {
-      top: 8px;
-      width: calc(100% - 16px);
-      border-radius: 14px;
-    }
-    .header-inner { width: 100%; grid-template-columns: minmax(0, 1fr) auto auto; min-height: 52px; gap: 4px; padding-inline: 12px; }
-    .wordmark { grid-column: 1; grid-row: 1; }
-    .nav-menu-toggle { grid-column: 2; grid-row: 1; }
-    .nav-actions { grid-column: 3; grid-row: 1; gap: 4px; }
-    .nav-js .nav-menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer; }
-    .nav-links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; padding-block: 10px; justify-content: flex-start; }
-    /* Full-height mobile panel with backdrop blur, overscroll containment and staggered link entrance (B7) */
-    .nav-js .nav-links {
-      position: fixed;
-      top: 68px;
-      left: 8px;
-      right: 8px;
-      bottom: 8px;
-      display: none;
-      height: calc(100svh - 84px - env(safe-area-inset-bottom, 0px));
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      flex-wrap: nowrap;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 6px;
-      padding: 24px 20px;
-      background: var(--paper);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      box-shadow: 0 16px 32px color-mix(in srgb, var(--ink) 12%, transparent);
-      z-index: 60;
-    }
-    .nav-js .nav-links.nav-open { display: flex; }
-    .nav-js .nav-links.nav-open > * {
-      animation: nav-link-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    .nav-js .nav-links.nav-open > *:nth-child(1) { animation-delay: 40ms; }
-    .nav-js .nav-links.nav-open > *:nth-child(2) { animation-delay: 90ms; }
-    .nav-js .nav-links.nav-open > *:nth-child(3) { animation-delay: 140ms; }
-    .nav-js .nav-links.nav-open > *:nth-child(4) { animation-delay: 190ms; }
-    .nav-js .nav-links.nav-open > *:nth-child(5) { animation-delay: 240ms; }
-    .nav-js .nav-links.nav-open > *:nth-child(6) { animation-delay: 290ms; }
-    .nav-js .nav-links.nav-open > *:nth-child(7) { animation-delay: 340ms; }
-
-    @keyframes nav-link-enter {
-      from {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-    .nav-link { font-size: 15px; justify-content: flex-start; padding: 10px 14px; border-radius: 8px; }
-    .nav-dropdown { width: 100%; }
-    .nav-dropdown-trigger { width: 100%; justify-content: space-between; }
-    .nav-dropdown-panel { position: static; width: 100%; max-height: none; overflow: visible; margin: 4px 0 8px; padding: 6px; border-radius: 12px; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transform: none; }
-    .nav-dropdown-grid { grid-template-columns: 1fr; gap: 2px; }
-    .nav-mega, #features-menu.nav-mega, #industries-menu.nav-mega, .nav-mega-slim { grid-template-columns: 1fr; width: 100%; gap: 2px; }
-    .nav-mega-item { padding: 8px 10px; }
-    .nav-dropdown-feature { grid-row: auto; margin-bottom: 4px; }
-    .nav-dropdown-art { max-width: 360px; margin-block: 10px 12px; }
-    .nav-dropdown-feature-action { margin-top: 10px; }
-    .nav-dropdown-item { min-height: 0; padding: 10px 12px; }
-    .nav-more { min-width: 0; }
-    .nav-more-btn { width: 100%; }
-    .nav-more-panel { position: static; margin: 4px 0 6px 14px; border: 0; border-left: 2px solid var(--line); border-radius: 0; box-shadow: none; background: transparent; padding: 0 0 0 12px; }
-    .nav-more-panel a { font-size: 14px; padding: 8px 12px; }
   }
   @media (max-width: 600px) {
     .statusbar { align-items: stretch; flex-direction: column; gap: 0; padding: 10px 14px; }
     .status-links { width: 100%; margin-left: 0; gap: 0 12px; }
   }
-  /* Keep menu, theme and GitHub targets usable on narrow phones. The logo retains its accessible name. */
-  @media (max-width: 360px) { .wordmark .wordmark-name { display: none; } }
   .button, footer li a, .status-links a, .watch-link { min-height: 44px; }
   footer li a, .status-links a { display: inline-flex; align-items: center; }
   footer a[aria-current='page'] { color: var(--navy); font-weight: 600; }
