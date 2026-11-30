@@ -211,10 +211,12 @@ raising these rows again.
 
 The first operation-layer draft exposed the internal queue `threadKey` field in
 the external MCP/Code Mode schema even though MCP intake always overwrites
-that routing key. Removing the dead field is payload reduction, not a ceiling
-change: `slack-work-warm` tools moved from 30835 to 30639 bytes against the
-unchanged 30800-byte ceiling, and broad MCP discovery moved from 40914 to
-40804 bytes against the unchanged 42400-byte ceiling. The remaining headroom
-is intentionally small because this is a stress fixture; future operation
-exposure should prefer lazy/discovery payloads or remove dead schema surface
-before asking to raise these rows.
+that routing key. The external schema now omits that dead field, while the
+separate trusted Worker/ACP intake schema retains it for operator-owned thread
+routing. This is payload reduction, not a ceiling change: `slack-work-warm`
+tools moved from 30835 to 30639 bytes against the unchanged 30800-byte
+ceiling, and broad MCP discovery moved from 40914 to 40804 bytes against the
+unchanged 42400-byte ceiling. The remaining headroom is intentionally small
+because this is a stress fixture; future operation exposure should prefer
+lazy/discovery payloads or remove dead schema surface before asking to raise
+these rows.

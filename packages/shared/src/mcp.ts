@@ -69,6 +69,11 @@ export const queueRunInputSchema = z.object({
 
 export type QueueRunInput = z.infer<typeof queueRunInputSchema>;
 
+/** Trusted Worker/ACP intake may route an approval to a caller-selected thread; external MCP clients cannot. */
+export const queueRunIntakeSchema = queueRunInputSchema.extend({
+  threadKey: z.string().optional(),
+});
+
 export const runStatusInputSchema = z.object({
   runId: z.string().min(1).describe("Run id, e.g. agent-tool:<approvalId>."),
 });

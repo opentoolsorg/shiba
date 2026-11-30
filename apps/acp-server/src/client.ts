@@ -9,7 +9,7 @@
  * treats the caller as the operator principal (full run visibility,
  * approval decisions allowed — agent principals can never decide).
  */
-import { queueRunInputSchema, spineEventSchema, type SpineEvent } from "@shiba/shared";
+import { queueRunIntakeSchema, spineEventSchema, type SpineEvent } from "@shiba/shared";
 
 export class ShibaApiError extends Error {
   constructor(
@@ -105,7 +105,7 @@ export class ShibaClient {
     commandId?: string;
     threadKey?: string;
   }): Promise<QueuedApproval> {
-    const parsed = queueRunInputSchema.safeParse(input);
+    const parsed = queueRunIntakeSchema.safeParse(input);
     if (!parsed.success) {
       throw new ShibaApiError(0, `queueRun input failed validation: ${parsed.error.message}`);
     }
