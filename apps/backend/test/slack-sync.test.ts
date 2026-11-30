@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { slackMrkdwnToCollaboration, handleSlackSyncEvents, processSlackInboundEvent } from "../src/slack-sync.js";
-import { createChannelLink, connectWorkspaceSlackInstallation, recordInboundEvent } from "../src/sync-store.js";
+import { createChannelLink, connectWorkspaceSlackInstallation, disconnectMemberAccount, recordInboundEvent } from "../src/sync-store.js";
+import { recordSlackInstallationRevocation } from "../src/slack-installations-store.js";
+import { handleMultiInstallationSlackCallback } from "../src/slack-installations-routing.js";
+import { slackHistoryPage } from "../src/slack-sync-backfill.js";
 import type { Env } from "../src/env.js";
 
 const tenantId = "shiba";
@@ -12,6 +15,9 @@ function envWithD1() {
   sqlite.prepare("INSERT INTO team_workspaces (tenant_id,workspace_id,name,version,created_at) VALUES (?,?,?,?,?)").run(tenantId, workspaceId, "Team", 1, now);
   sqlite.prepare("INSERT INTO collaboration_rooms (room_id,tenant_id,workspace_id,title,visibility,created_by_user_id,created_at,kind,is_private) VALUES (?,?,?,?,?,?,?,?,0)")
     .run("room1", tenantId, workspaceId, "General", "shared", "owner@example.com", now, "channel");
+  sqlite.prepare(`INSERT INTO slack_installations (id,workspace_id,owner_id,owner_account_id,owner_member_json,app_id,team_id,bot_user_id,bot_id,installer_slack_user_id,scopes_json,generation,version,token_revision,state,digest,token_key_id,token_cipher,token_expires_at,activation_expires_at,created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run("sin_test", workspaceId, "owner@example.com", "acct_owner", JSON.stringify({ workspaceId, userId: "owner@example.com", role: "owner", version: 1, joinedAt: 0, accountId: "acct_owner" }), "A123", "T123", "UBOT", "B123", "UOWNER", JSON.stringify(["chat:write", "channels:history", "channels:read"]), 1, 1, 1, "active", "digest", "key", "cipher", null, now + 100000, now);
   return { env: { AGENT_AUDIT: database, SLACK_SIGNING_SECRET: "secret" } as Env, sqlite };
 }
 async function seedLink(env: Env) {
@@ -78,5 +84,119 @@ describe("slack sync channel ingest", () => {
     await processSlackInboundEvent(env, "slack", "T123", "Ev3");
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages").get()!.count).toBe(0);
     expect(sqlite.prepare("SELECT status FROM sync_inbound_events WHERE event_id='Ev3'").get()!.status).toBe("ignored");
+  });
+});
+
+
+describe("slack sync authority and topology", () => {
+  it("stores sync events from the single Slack Events ingress before coworker dispatch", async () => {
+    const { env, sqlite } = envWithD1();
+    env.SLACK_INSTALLATIONS_ENABLED = "true";
+    env.SLACK_OAUTH_APP_ID = "A123";
+    const body = JSON.stringify({ type: "event_callback", api_app_id: "A123", team_id: "T123", event_id: "EvIngress", event: { type: "message", channel: "C123", user: "U1", text: "hi", ts: "1700000001.0001" } });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const request = new Request("https://shiba.test/api/slack/events", { method: "POST", body, headers: { "x-slack-request-timestamp": timestamp, "x-slack-signature": await sign("secret", timestamp, body), "content-type": "application/json" } });
+    const response = await handleMultiInstallationSlackCallback(request, env);
+    expect(response?.status).toBe(200);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM sync_inbound_events WHERE event_id='EvIngress'").get()!.count).toBe(1);
+  });
+  it("ignores channel ingest when the owning Slack installation is blocked", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    sqlite.prepare("UPDATE slack_installations SET state='blocked'").run();
+    const payload = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvBlocked", event: { type: "message", channel: "C123", user: "U1", text: "hi", ts: "1700000001.0002" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvBlocked", connectionId: null, tenantId, workspaceId, payloadJson: payload, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvBlocked");
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages").get()!.count).toBe(0);
+    expect(sqlite.prepare("SELECT status FROM sync_inbound_events WHERE event_id='EvBlocked'").get()!.status).toBe("ignored");
+  });
+  it("does not auto-link private or ambiguous Slack channels", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    sqlite.prepare("UPDATE sync_connections SET auto_link=1").run();
+    const payload = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvPrivate", event: { type: "message", channel: "G123", channel_type: "group", user: "U1", text: "secret", ts: "1700000001.0003" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvPrivate", connectionId: null, tenantId, workspaceId, payloadJson: payload, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvPrivate");
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM sync_channel_links").get()!.count).toBe(1);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages").get()!.count).toBe(0);
+  });
+});
+
+describe("slack sync outbound identity and revocation", () => {
+  async function seedMemberAndOutbound(env: Env, userId: string, externalUserId: string, outboundId: string, status = "pending") {
+    const row = await env.AGENT_AUDIT.prepare("SELECT connection_id, link_id FROM sync_channel_links").first<{ connection_id: string; link_id: string }>();
+    const memberId = `smem_${userId.replace(/[^a-z0-9]/gi, "")}`;
+    await env.AGENT_AUDIT.prepare(`INSERT INTO sync_member_accounts (member_account_id,tenant_id,workspace_id,provider,connection_id,external_workspace_id,user_id,native_account_id,external_user_id,scopes_json,status,token_key_id,token_cipher,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(memberId, tenantId, workspaceId, "slack", row!.connection_id, "T123", userId, `acct_${memberId}`, externalUserId, '["chat:write"]', "active", "key", "cipher", now, now).run();
+    await env.AGENT_AUDIT.prepare(`INSERT INTO sync_outbound_messages (outbound_id,tenant_id,workspace_id,provider,connection_id,link_id,room_id,message_id,member_account_id,external_channel_id,body,status,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(outboundId, tenantId, workspaceId, "slack", row!.connection_id, row!.link_id, "room1", `native_${outboundId}`, memberId, "C123", "reply", status, now, now).run();
+    return memberId;
+  }
+  it("suppresses a webhook-first echo using the durable outbound id", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    const outboundId = "sout_0123456789abcdef01234567";
+    await seedMemberAndOutbound(env, "ana@example.com", "UANA", outboundId, "sending");
+    const payload = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvEcho", event: { type: "message", channel: "C123", user: "UANA", text: "reply", ts: "1700000002.0001", client_msg_id: outboundId, metadata: { event_type: "shiba_sync_outbound", event_payload: { outbound_id: outboundId } } } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvEcho", connectionId: null, tenantId, workspaceId, payloadJson: payload, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvEcho");
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages").get()!.count).toBe(0);
+    expect(sqlite.prepare("SELECT status FROM sync_outbound_messages WHERE outbound_id=?").get(outboundId)!.status).toBe("sent");
+    const map = sqlite.prepare("SELECT direction,message_id FROM sync_message_map WHERE external_message_id='1700000002.0001'").get()!;
+    expect(map.direction).toBe("outbound");
+    expect(map.message_id).toBe(`native_${outboundId}`);
+  });
+  it("disconnects only the disconnecting member's outbound rows", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    await seedMemberAndOutbound(env, "ana@example.com", "UANA", "sout_111111111111111111111111");
+    await seedMemberAndOutbound(env, "bo@example.com", "UBO", "sout_222222222222222222222222");
+    await disconnectMemberAccount(env, tenantId, workspaceId, "ana@example.com", now + 1);
+    expect(sqlite.prepare("SELECT status FROM sync_outbound_messages WHERE outbound_id='sout_111111111111111111111111'").get()!.status).toBe("blocked");
+    expect(sqlite.prepare("SELECT status FROM sync_outbound_messages WHERE outbound_id='sout_222222222222222222222222'").get()!.status).toBe("pending");
+  });
+  it("bot revocation revokes workspace sync authority and clears member tokens", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    await seedMemberAndOutbound(env, "ana@example.com", "UANA", "sout_333333333333333333333333");
+    await recordSlackInstallationRevocation(env, "A123", "T123", "EvRevoke", null);
+    expect(sqlite.prepare("SELECT status FROM sync_connections").get()!.status).toBe("revoked");
+    expect(sqlite.prepare("SELECT state FROM sync_channel_links").get()!.state).toBe("paused");
+    expect(sqlite.prepare("SELECT status,token_cipher FROM sync_member_accounts").get()!).toMatchObject({ status: "revoked", token_cipher: null });
+    expect(sqlite.prepare("SELECT status FROM sync_outbound_messages").get()!.status).toBe("blocked");
+  });
+});
+
+describe("slack sync history pagination", () => {
+  it("expands every thread reply page beside the newest-first channel page", async () => {
+    const replyBodies: URLSearchParams[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/conversations.history")) {
+        return Response.json({ ok: true, has_more: false, messages: [{ ts: "1700000001.0001", user: "U1", text: "root", reply_count: 2 }] });
+      }
+      if (url.endsWith("/conversations.replies")) {
+        const body = new URLSearchParams(String(init?.body));
+        replyBodies.push(body);
+        if (!body.get("cursor")) {
+          return Response.json({ ok: true, has_more: true, response_metadata: { next_cursor: "replies-2" }, messages: [
+            { ts: "1700000001.0001", user: "U1", text: "root" },
+            { ts: "1700000001.0002", user: "U2", text: "first", thread_ts: "1700000001.0001" },
+          ] });
+        }
+        return Response.json({ ok: true, has_more: false, messages: [
+          { ts: "1700000001.0003", user: "U3", text: "second", thread_ts: "1700000001.0001" },
+        ] });
+      }
+      return Response.json({ ok: false, error: "unexpected" }, { status: 500 });
+    }));
+    try {
+      const page = await slackHistoryPage("token", "C123", null);
+      expect(page.messages.map((message) => message.ts)).toEqual(["1700000001.0001", "1700000001.0002", "1700000001.0003"]);
+      expect(replyBodies).toHaveLength(2);
+      expect(replyBodies[1]?.get("cursor")).toBe("replies-2");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

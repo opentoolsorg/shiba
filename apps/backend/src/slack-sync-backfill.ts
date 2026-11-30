@@ -1,10 +1,10 @@
 import { activeSlackInstallationForTeam, readSlackInstallationCredential, slackOAuthConfiguration, type SlackInstallationEnv } from "./slack-installations-store.js";
 import { findMappedMessage, linkById, recordMappedMessage, updateChannelLink, upsertSyncIdentity, connectionForWorkspace } from "./sync-store.js";
-import { slackMrkdwnToCollaboration, slackTsMillis } from "./slack-sync.js";
+import { slackMrkdwnToCollaboration, slackTsMillis, syncedSlackMessageId } from "./slack-sync.js";
 import { attachMessageV2Metadata } from "./collaboration-mentions.js";
 import type { Env } from "./env.js";
 
-export interface SlackHistoryMessage { ts: string; user?: string; text?: string; thread_ts?: string; bot_id?: string; subtype?: string }
+export interface SlackHistoryMessage { ts: string; user?: string; text?: string; thread_ts?: string; bot_id?: string; subtype?: string; reply_count?: number }
 export interface SlackHistoryPage { messages: SlackHistoryMessage[]; hasMore: boolean; cursor: string | null; oldestTs?: string }
 export interface SlackBackfillDeps {
   now?: () => number;
@@ -13,14 +13,33 @@ export interface SlackBackfillDeps {
 }
 export class SlackRateLimited extends Error { constructor(readonly retryAfterMs: number) { super("Slack rate limited."); } }
 
-async function slackHistoryPage(token: string, channel: string, cursor: string | null): Promise<SlackHistoryPage> {
+export async function slackHistoryPage(token: string, channel: string, cursor: string | null): Promise<SlackHistoryPage> {
   const body = new URLSearchParams({ channel, limit: "100" });
   if (cursor) body.set("cursor", cursor);
   const response = await fetch("https://slack.com/api/conversations.history", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString(), signal: AbortSignal.timeout(10_000) });
   const value = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; messages?: SlackHistoryMessage[]; has_more?: boolean; response_metadata?: { next_cursor?: string } };
   if (response.status === 429 || value.error === "ratelimited") throw new SlackRateLimited(Number(response.headers.get("retry-after") ?? 60) * 1000);
   if (!response.ok || value.ok !== true || !Array.isArray(value.messages)) throw new Error(typeof value.error === "string" ? value.error : "Slack history unavailable.");
-  return { messages: value.messages, hasMore: value.has_more === true, cursor: value.response_metadata?.next_cursor || null };
+  const messages = [...value.messages];
+  // conversations.history returns thread roots but not their replies. Pull each
+  // visible thread immediately after its root so backfill and live ingestion share
+  // the same deterministic message identity and thread repair behavior.
+  for (const root of value.messages) {
+    if (!root.ts || !root.reply_count || root.reply_count < 1) continue;
+    let replyCursor: string | null = null;
+    for (let pageNumber = 0; pageNumber < 10; pageNumber++) {
+      const replyBody = new URLSearchParams({ channel, ts: root.ts, limit: "200" });
+      if (replyCursor) replyBody.set("cursor", replyCursor);
+      const replyResponse = await fetch("https://slack.com/api/conversations.replies", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" }, body: replyBody.toString(), signal: AbortSignal.timeout(10_000) });
+      const replies = await replyResponse.json().catch(() => ({})) as { ok?: boolean; error?: string; messages?: SlackHistoryMessage[]; has_more?: boolean; response_metadata?: { next_cursor?: string } };
+      if (replyResponse.status === 429 || replies.error === "ratelimited") throw new SlackRateLimited(Number(replyResponse.headers.get("retry-after") ?? 60) * 1000);
+      if (!replyResponse.ok || replies.ok !== true || !Array.isArray(replies.messages)) throw new Error(typeof replies.error === "string" ? replies.error : "Slack thread history unavailable.");
+      messages.push(...replies.messages.filter((message) => message.ts !== root.ts));
+      replyCursor = replies.response_metadata?.next_cursor || null;
+      if (!replies.has_more || !replyCursor) break;
+    }
+  }
+  return { messages, hasMore: value.has_more === true, cursor: value.response_metadata?.next_cursor || null };
 }
 async function insertHistorical(env: Env, tenantId: string, workspaceId: string, linkId: string, message: SlackHistoryMessage) {
   const link = await linkById(env, tenantId, workspaceId, linkId); if (!link) return;
@@ -33,7 +52,7 @@ async function insertHistorical(env: Env, tenantId: string, workspaceId: string,
   let threadRootMessageId: string | null = null;
   const threadTs = message.thread_ts && message.thread_ts !== message.ts ? message.thread_ts : null;
   if (threadTs) { const root = await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, threadTs); threadRootMessageId = root ? String(root.message_id) : null; }
-  const messageId = `smsg_hist_${message.ts.replace(/[^0-9]/g, "")}_${link.linkId.slice(-8)}`;
+  const messageId = await syncedSlackMessageId(tenantId, workspaceId, link.externalChannelId, message.ts);
   await env.AGENT_AUDIT.prepare(`INSERT OR IGNORE INTO collaboration_messages (tenant_id,workspace_id,room_id,message_id,sender_user_id,sender_actor_id,sender_kind,body,created_at)
     VALUES (?,?,?,?,?,?, 'human',?,?)`).bind(tenantId, workspaceId, link.roomId, messageId, slackUserId, actorId, slackMrkdwnToCollaboration(message.text, new Map()), slackTsMillis(message.ts)).run();
   await attachMessageV2Metadata(env, { tenantId, workspaceId, userId: slackUserId }, { roomId: link.roomId, messageId, threadRootMessageId }).catch(() => {});

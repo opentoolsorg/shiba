@@ -4,7 +4,7 @@ import { openSlackSecret } from "./slack-installations-crypto.js";
 import {
   activeLinkForChannel, connectionForExternalWorkspace, createChannelLink, findMappedMessage, inboundEvent, markInboundEvent,
   markMappedMessageDeleted, recordInboundEvent, recordMappedMessage, syncIdentityMap, updateChannelLink, upsertSyncIdentity,
-  claimOutbound, finishOutbound, outboundById,
+  claimOutbound, finishOutbound, outboundById, claimInboundEvent, pendingOutbound, retryableInboundEvents, revokeSyncForExternalWorkspace, revokeSyncMemberExternalUsers, syncConnectionInstallationActive,
 } from "./sync-store.js";
 import { createChannel, ensureCollabV2Migrated } from "./collaboration-v2-store.js";
 import { attachMessageV2Metadata } from "./collaboration-mentions.js";
@@ -25,7 +25,8 @@ export interface SlackSyncDeps {
 interface SlackMessageEvent {
   type?: string; subtype?: string; channel?: string; user?: string; bot_id?: string; text?: string; ts?: string; thread_ts?: string;
   event_ts?: string; message?: { user?: string; text?: string; ts?: string; thread_ts?: string; edited?: unknown };
-  previous_message?: { ts?: string }; item?: { type?: string; channel?: string; ts?: string }; reaction?: string;
+  previous_message?: { ts?: string }; item?: { type?: string; channel?: string; ts?: string }; reaction?: string; channel_type?: string; client_msg_id?: string;
+  metadata?: { event_type?: string; event_payload?: { outbound_id?: unknown } }; tokens?: { bot?: unknown; oauth?: unknown };
 }
 async function sha(value: string): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
@@ -57,17 +58,17 @@ async function ensureSlackAuthor(env: Db, scope: { tenantId: string; workspaceId
   ).bind(scope.tenantId, scope.workspaceId, roomId, slackUserId, displayName ?? `Slack user ${externalUser}`, actorId, now).run();
   return { userId: slackUserId, actorId, displayName: displayName ?? `Slack user ${externalUser}` };
 }
+export async function syncedSlackMessageId(tenantId: string, workspaceId: string, channelId: string, ts: string): Promise<string> {
+  return `smsg_${await sha(`${tenantId}:${workspaceId}:slack:${channelId}:${ts}`)}`;
+}
 async function insertSyncedMessage(env: Db, input: {
-  tenantId: string; workspaceId: string; roomId: string; senderUserId: string; senderActorId: string; body: string; createdAt: number; threadRootMessageId: string | null;
+  tenantId: string; workspaceId: string; roomId: string; channelId: string; externalTs: string; senderUserId: string; senderActorId: string; body: string; createdAt: number; threadRootMessageId: string | null;
 }): Promise<string> {
-  const messageId = `smsg_${await sha(`${input.workspaceId}:${input.roomId}:${input.senderActorId}:${input.createdAt}:${input.body}`)}`;
-  const existing = await env.AGENT_AUDIT.prepare("SELECT message_id FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND message_id=?").bind(input.tenantId, input.workspaceId, messageId).first();
-  if (!existing) {
-    await env.AGENT_AUDIT.prepare(
-      `INSERT INTO collaboration_messages (tenant_id,workspace_id,room_id,message_id,sender_user_id,sender_actor_id,sender_kind,body,created_at)
-       VALUES (?,?,?,?,?,?, 'human',?,?)`,
-    ).bind(input.tenantId, input.workspaceId, input.roomId, messageId, input.senderUserId, input.senderActorId, input.body, input.createdAt).run();
-  }
+  const messageId = await syncedSlackMessageId(input.tenantId, input.workspaceId, input.channelId, input.externalTs);
+  await env.AGENT_AUDIT.prepare(
+    `INSERT OR IGNORE INTO collaboration_messages (tenant_id,workspace_id,room_id,message_id,sender_user_id,sender_actor_id,sender_kind,body,created_at)
+     VALUES (?,?,?,?,?,?, 'human',?,?)`,
+  ).bind(input.tenantId, input.workspaceId, input.roomId, messageId, input.senderUserId, input.senderActorId, input.body, input.createdAt).run();
   await attachMessageV2Metadata(env, { tenantId: input.tenantId, workspaceId: input.workspaceId, userId: input.senderUserId }, { roomId: input.roomId, messageId, threadRootMessageId: input.threadRootMessageId }).catch(() => {});
   return messageId;
 }
@@ -88,9 +89,16 @@ export async function handleSlackSyncEvents(request: Request, env: Env, executio
   const raw = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(0, used));
   if (!env.SLACK_SIGNING_SECRET || !await verifySlackRequest(raw, request.headers, env.SLACK_SIGNING_SECRET, deps.now?.() ?? Date.now()))
     return json({ error: "slack_signature_invalid" }, 401);
-  let body: { type?: string; challenge?: string; team_id?: string; event_id?: string; event?: { type?: string } };
+  let body: { type?: string; challenge?: string };
   try { body = JSON.parse(raw); } catch { return json({ error: "request_invalid" }, 400); }
   if (body.type === "url_verification" && typeof body.challenge === "string" && body.challenge.length <= 4096) return json({ challenge: body.challenge });
+  return ingestVerifiedSlackSyncEvent(env, raw, execution, deps);
+}
+
+/** Store and schedule one already signature-verified Slack Events API payload. */
+export async function ingestVerifiedSlackSyncEvent(env: Env, raw: string, execution: SlackSyncExecutionContext | undefined, deps: SlackSyncDeps = {}): Promise<Response> {
+  let body: { type?: string; team_id?: string; event_id?: string };
+  try { body = JSON.parse(raw); } catch { return json({ error: "request_invalid" }, 400); }
   if (body.type !== "event_callback" || typeof body.team_id !== "string" || typeof body.event_id !== "string" || body.team_id.length > 128 || body.event_id.length > 128)
     return json({ error: "slack_event_invalid" }, 400);
   const now = deps.now?.() ?? Date.now();
@@ -115,13 +123,26 @@ async function roomForAutoLink(env: Env, scope: { tenantId: string; workspaceId:
 export async function processSlackInboundEvent(env: Env, provider: string, teamId: string, eventId: string): Promise<void> {
   if (provider !== "slack") return;
   const stored = await inboundEvent(env, provider, teamId, eventId);
-  if (!stored || stored.status === "processed" || stored.status === "ignored") return;
-  await markInboundEvent(env, provider, teamId, eventId, "processing");
+  if (!stored || stored.status === "processed" || stored.status === "ignored" || stored.status === "dead") return;
+  const claimAt = Date.now();
+  if (!await claimInboundEvent(env, provider, teamId, eventId, claimAt)) return;
+  const attempts = Number(stored.attempts ?? 0) + 1;
   try {
     const envelope = JSON.parse(String(stored.payload_json)) as { team_id?: string; event?: SlackMessageEvent; type?: string };
     const event = envelope.event;
+    if (event && ["app_uninstalled", "tokens_revoked"].includes(String(event.type))) {
+      if (event.type === "app_uninstalled") await revokeSyncForExternalWorkspace(env, teamId, Date.now(), "revoked", "Slack installation revoked.");
+      else {
+        const botUsers = Array.isArray(event.tokens?.bot) ? event.tokens.bot.filter((item): item is string => typeof item === "string") : [];
+        const oauthUsers = Array.isArray(event.tokens?.oauth) ? event.tokens.oauth.filter((item): item is string => typeof item === "string") : [];
+        if (botUsers.length > 0) await revokeSyncForExternalWorkspace(env, teamId, Date.now(), "revoked", "Slack installation revoked.");
+        if (oauthUsers.length > 0) await revokeSyncMemberExternalUsers(env, teamId, oauthUsers, Date.now());
+      }
+      await markInboundEvent(env, provider, teamId, eventId, "processed");
+      return;
+    }
     const found = await connectionForExternalWorkspace(env, "slack", teamId);
-    if (!found || found.connection.status !== "connected" || !event) {
+    if (!found || found.connection.status !== "connected" || !event || !await syncConnectionInstallationActive(env, found.connection.connectionId)) {
       await markInboundEvent(env, provider, teamId, eventId, "ignored");
       return;
     }
@@ -139,7 +160,7 @@ export async function processSlackInboundEvent(env: Env, provider: string, teamI
       return;
     }
     let link = await activeLinkForChannel(env, scope.tenantId, scope.workspaceId, found.connection.connectionId, event.channel);
-    if (!link && found.connection.autoLink && event.type === "message") {
+    if (!link && found.connection.autoLink && event.type === "message" && event.channel_type === "channel") {
       try {
         const roomId = await roomForAutoLink(env, { ...scope, userId: found.connection.connectedByUserId }, event.channel, now);
         link = await createChannelLink(env, { ...scope, connectionId: found.connection.connectionId, channelId: event.channel, channelName: null, roomId, userId: found.connection.connectedByUserId, autoLinked: true, history: false, now });
@@ -158,11 +179,27 @@ export async function processSlackInboundEvent(env: Env, provider: string, teamI
     await updateChannelLink(env, scope.tenantId, scope.workspaceId, link.linkId, { state: link.historyComplete ? "syncing" : link.state, lastEventAt: now, lastError: null, now });
     await markInboundEvent(env, provider, teamId, eventId, "processed");
   } catch (error) {
-    await markInboundEvent(env, provider, teamId, eventId, "failed", error instanceof Error ? error.message.slice(0, 400) : "unknown");
+    await markInboundEvent(env, provider, teamId, eventId, attempts >= 8 ? "dead" : "failed", error instanceof Error ? error.message.slice(0, 400) : "unknown");
     throw error;
   }
 }
 
+/** Durable retry consumer used by the five-minute scheduler. */
+export async function retrySlackSyncWork(env: Env, limit = 10): Promise<void> {
+  const now = Date.now();
+  for (const row of await retryableInboundEvents(env, now, limit)) {
+    await processSlackInboundEvent(env, String(row.provider), String(row.external_workspace_id), String(row.event_id)).catch(() => {});
+  }
+  for (const row of await pendingOutbound(env, limit)) {
+    await processSlackOutbound(env, String(row.outbound_id)).catch(() => {});
+  }
+}
+
+function outboundEchoId(event: SlackMessageEvent): string | null {
+  const metadataId = event.metadata?.event_type === "shiba_sync_outbound" ? event.metadata.event_payload?.outbound_id : null;
+  if (typeof metadataId === "string" && /^sout_[a-f0-9]{24}$/.test(metadataId)) return metadataId;
+  return typeof event.client_msg_id === "string" && /^sout_[a-f0-9]{24}$/.test(event.client_msg_id) ? event.client_msg_id : null;
+}
 async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId: string, teamId: string, connectionId: string, link: { linkId: string; roomId: string; externalChannelId: string }, event: SlackMessageEvent) {
   const now = Date.now();
   if (event.bot_id || event.user === "USLACKBOT") return;
@@ -187,12 +224,26 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
   if (typeof event.ts !== "string" || typeof event.user !== "string" || typeof event.text !== "string") return;
   const existing = await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, event.ts);
   if (existing) return;
-  // A member-authored outbound echo is suppressed by external message id only.
+  // Exact outbound echoes carry a durable id in Slack message metadata/client_msg_id.
+  // This closes the race where Slack delivers the echo before chat.postMessage returns its ts.
+  const echoId = outboundEchoId(event);
+  if (echoId) {
+    const outbound = await env.AGENT_AUDIT.prepare(
+      `SELECT o.*, a.external_user_id AS account_external_user_id FROM sync_outbound_messages o
+       JOIN sync_member_accounts a ON a.tenant_id=o.tenant_id AND a.workspace_id=o.workspace_id AND a.member_account_id=o.member_account_id
+       WHERE o.tenant_id=? AND o.workspace_id=? AND o.outbound_id=? AND o.external_channel_id=?`,
+    ).bind(tenantId, workspaceId, echoId, link.externalChannelId).first<Record<string, unknown>>();
+    if (outbound) {
+      await finishOutbound(env, echoId, { status: "sent", externalTs: event.ts, now });
+      await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: link.externalChannelId, externalTs: event.ts, threadTs: event.thread_ts ?? null, externalUserId: String(outbound.account_external_user_id), roomId: link.roomId, messageId: String(outbound.message_id), direction: "outbound", now });
+      return;
+    }
+  }
   const outboundEcho = await env.AGENT_AUDIT.prepare(
-    "SELECT 1 FROM sync_outbound_messages WHERE tenant_id=? AND workspace_id=? AND external_channel_id=? AND external_message_id=? AND status='sent'",
-  ).bind(tenantId, workspaceId, link.externalChannelId, event.ts).first();
+    "SELECT * FROM sync_outbound_messages WHERE tenant_id=? AND workspace_id=? AND external_channel_id=? AND external_message_id=? AND status='sent'",
+  ).bind(tenantId, workspaceId, link.externalChannelId, event.ts).first<Record<string, unknown>>();
   if (outboundEcho) {
-    await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: link.externalChannelId, externalTs: event.ts, threadTs: event.thread_ts ?? null, externalUserId: event.user, roomId: link.roomId, messageId: "", direction: "outbound", now });
+    await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: link.externalChannelId, externalTs: event.ts, threadTs: event.thread_ts ?? null, externalUserId: event.user ?? null, roomId: link.roomId, messageId: String(outboundEcho.message_id), direction: "outbound", now });
     return;
   }
   const identities = await syncIdentityMap(env, tenantId, workspaceId, connectionId);
@@ -206,7 +257,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
   }
   const body = slackMrkdwnToCollaboration(event.text, identities);
   const createdAt = slackTsMillis(event.ts);
-  const messageId = await insertSyncedMessage(env, { tenantId, workspaceId, roomId: link.roomId, senderUserId: author.userId, senderActorId: author.actorId, body, createdAt, threadRootMessageId });
+  const messageId = await insertSyncedMessage(env, { tenantId, workspaceId, roomId: link.roomId, channelId: link.externalChannelId, externalTs: event.ts, senderUserId: author.userId, senderActorId: author.actorId, body, createdAt, threadRootMessageId });
   await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: link.externalChannelId, externalTs: event.ts, threadTs, externalUserId: event.user, roomId: link.roomId, messageId, direction: "inbound", now });
   await upsertSyncIdentity(env, { tenantId, workspaceId, connectionId, externalUserId: event.user, displayName: identity?.displayName ?? null, now });
 }
@@ -232,7 +283,7 @@ export async function queueSlackOutboundForMessage(env: Env, input: {
   if (input.senderKind !== "human" || input.senderActorId !== humanActorId(input.senderUserId) || input.senderActorId.startsWith("slack:") || input.body.length > 3900) return;
   const link = await env.AGENT_AUDIT.prepare("SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND room_id=? AND active=1 AND state IN ('syncing','history','catching-up')")
     .bind(input.tenantId, input.workspaceId, input.roomId).first<Record<string, unknown>>();
-  if (!link) return;
+  if (!link || !await syncConnectionInstallationActive(env, String(link.connection_id))) return;
   const account = await env.AGENT_AUDIT.prepare("SELECT * FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND user_id=? AND status='active' AND connection_id=?")
     .bind(input.tenantId, input.workspaceId, input.senderUserId, String(link.connection_id)).first<Record<string, unknown>>();
   if (!account) return;
@@ -263,8 +314,8 @@ export async function processSlackOutbound(env: Env, outboundId: string, fetchIm
   try {
     const account = await env.AGENT_AUDIT.prepare("SELECT * FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND member_account_id=? AND status='active'")
       .bind(outbound.tenant_id, outbound.workspace_id, outbound.member_account_id).first<Record<string, unknown>>();
-    if (!account?.token_cipher || !account.token_key_id) {
-      await finishOutbound(env, outboundId, { status: "blocked", error: "Slack account disconnected.", now });
+    if (!account?.token_cipher || !account.token_key_id || !await syncConnectionInstallationActive(env, String(outbound.connection_id))) {
+      await finishOutbound(env, outboundId, { status: "blocked", error: "Slack installation or account disconnected.", now });
       return;
     }
     let threadTs: string | undefined;
@@ -274,9 +325,13 @@ export async function processSlackOutbound(env: Env, outboundId: string, fetchIm
       threadTs = root?.external_message_id;
     }
     const token = await memberToken(env, account);
-    // Slack does not expose a durable client-side id on the receipt. The only exact
-    // echo key is the platform ts, so persist it before another event can be processed.
-    const receipt = await postSlackMessageWithReceipt(token, { channel: String(outbound.external_channel_id), ...(threadTs ? { threadTs } : {}), text: String(outbound.body), persona: false }, fetchImpl);
+    // The durable outbound id rides in Slack metadata/client_msg_id; the returned
+    // platform ts is still persisted before normal echo processing.
+    const receipt = await postSlackMessageWithReceipt(token, {
+      channel: String(outbound.external_channel_id), ...(threadTs ? { threadTs } : {}), text: String(outbound.body), persona: false,
+      clientMsgId: outboundId,
+      native: { metadata: { event_type: "shiba_sync_outbound", event_payload: { outbound_id: outboundId } } },
+    }, fetchImpl);
     await finishOutbound(env, outboundId, { status: "sent", externalTs: receipt.ts, now });
     await recordMappedMessage(env, { tenantId: String(outbound.tenant_id), workspaceId: String(outbound.workspace_id), connectionId: String(outbound.connection_id), linkId: String(outbound.link_id), channelId: String(outbound.external_channel_id), externalTs: receipt.ts, threadTs: threadTs ?? null, externalUserId: String(account.external_user_id), roomId: String(outbound.room_id), messageId: String(outbound.message_id), direction: "outbound", now });
   } catch (error) {

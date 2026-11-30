@@ -5,6 +5,7 @@ import { channelOutputsEnabled } from "./channel-output-delivery.js";
 import { isApprover, parseApproverAllowlist, type ExecutionContextLike } from "./slack-approval.js";
 import { confirmSlackVideo, isSlackMediaCommand, requestSlackMedia, SLACK_VIDEO_APPROVE_ACTION } from "./slack-media-output.js";
 import { buildSlackThreadName } from "./slack-thread.js";
+import { ingestVerifiedSlackSyncEvent } from "./slack-sync.js";
 
 const paths = new Set(["/api/slack/events", "/api/slack/command", "/api/slack/interact"]);
 const slackId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -65,6 +66,12 @@ export async function handleMultiInstallationSlackCallback(request: Request, env
   const authorizations = payload.authorizations;
   if (payload.enterprise_id != null || payload.enterprise != null || payload.is_enterprise_install === true ||
     Array.isArray(authorizations) && authorizations.some((item) => item?.is_enterprise_install === true || item?.enterprise_id != null)) return json({ error: "slack_enterprise_installation_unavailable" }, 403);
+  if (path === "/api/slack/events" && payload.type === "event_callback") {
+    // Slack permits one Events API URL per app. This verified ingress is the
+    // single transport; sync is an internal durable lane beside coworker/revocation handling.
+    const syncResponse = await ingestVerifiedSlackSyncEvent(env, raw, ctx);
+    if (syncResponse.status >= 500) return syncResponse;
+  }
   if (path === "/api/slack/events" && payload.type === "event_callback" && slackId(payload.event_id) && ["app_uninstalled", "tokens_revoked"].includes(String(event?.type))) {
     const bots = event?.type === "tokens_revoked" ? event.tokens?.bot : null;
     if (bots === null || Array.isArray(bots) && bots.length <= 128 && bots.every(slackId)) {

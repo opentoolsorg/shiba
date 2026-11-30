@@ -7,6 +7,15 @@ function request(workspaceId: string, path: string, init?: RequestInit) {
 }
 const rid = () => crypto.randomUUID().replaceAll("-", "").slice(0, 24);
 
+function outboundGuidance(status: string): string {
+  if (status === "pending") return "Queued for the next durable sync retry.";
+  if (status === "sending") return "Delivery is in progress; do not send another copy.";
+  if (status === "unknown") return "Slack did not confirm the outcome. Shiba does not automatically repeat it because that could duplicate the reply.";
+  if (status === "blocked") return "Reconnect the Slack installation or member account before this reply can send.";
+  if (status === "failed") return "Slack rejected this reply. Correct the channel or account state before sending another reply.";
+  return "Waiting for sync.";
+}
+
 export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.Element {
   const [state, setState] = useState<SlackSyncState | null>(null);
   const [rooms, setRooms] = useState<Array<{ roomId: string; title: string }>>([]);
@@ -70,7 +79,16 @@ export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.
           <div><div className="text-xs font-medium text-[var(--fg)]">Reply as yourself</div><div className="text-xs text-[var(--muted-foreground-2)]">{state?.memberAccount?.status === "active" ? `Connected as Slack user ${state.memberAccount.externalUserId}` : "Connect your Slack account so room replies are sent as you."}</div></div>
           {state?.memberAccount?.status === "active" ? <button type="button" disabled={busy} onClick={() => void post("/api/slack/sync/member/disconnect", { requestId: rid(), action: "disconnect", consent: true })} className="rounded-md border border-[var(--border-2)] px-3 py-2 text-xs text-[var(--fg)]">Disconnect account</button> : <button type="button" disabled={busy} onClick={() => void post("/api/slack/sync/member/begin", { requestId: rid(), consent: true })} className="rounded-md bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--primary-foreground)] disabled:opacity-50">Connect Slack account</button>}
         </div>
-        {(state?.outbound ?? []).filter((item) => item.status !== "sent").slice(0, 3).map((item) => <div key={item.outboundId} className="text-[11px] text-[var(--muted-foreground-2)]">Outbound message {item.messageId}: {item.status}{item.error ? ` · ${item.error}` : ""}</div>)}
+        {(state?.outbound ?? []).filter((item) => item.status !== "sent").length > 0 ? <section className="space-y-2" aria-label="Pending outbound replies">
+          <div className="text-xs font-medium text-[var(--fg)]">Pending outbound replies</div>
+          {(state?.outbound ?? []).filter((item) => item.status !== "sent").slice(0, 3).map((item) => <div key={item.outboundId} className="rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium text-[var(--fg)]">Room reply {item.messageId}</div>
+              <span className="rounded-full border border-[var(--border-2)] px-2 py-0.5 text-[11px] capitalize text-[var(--muted-foreground-2)]">{item.status}</span>
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">{outboundGuidance(item.status)}{item.error ? ` Last error: ${item.error}` : ""}</p>
+          </div>)}
+        </section> : null}
       </> : null}
     </div>
   </Card>;

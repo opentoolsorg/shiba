@@ -133,10 +133,6 @@ export async function activeLinkForChannel(env: Db, tenantId: string, workspaceI
   const row = await one(env, "SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND connection_id=? AND external_channel_id=? AND active=1", [tenantId, workspaceId, connectionId, channelId]);
   return row ? linkRow(row) : null;
 }
-export async function activeLinkForRoom(env: Db, tenantId: string, workspaceId: string, roomId: string) {
-  const row = await one(env, "SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND room_id=? AND active=1", [tenantId, workspaceId, roomId]);
-  return row ? linkRow(row) : null;
-}
 export async function listChannelLinks(env: Db, tenantId: string, workspaceId: string, connectionId?: string) {
   const rows = connectionId
     ? await all(env, "SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND connection_id=? ORDER BY created_at", [tenantId, workspaceId, connectionId])
@@ -197,10 +193,57 @@ export async function recordInboundEvent(env: Db, input: {
 export async function inboundEvent(env: Db, provider: string, externalWorkspaceId: string, eventId: string) {
   return await one(env, "SELECT * FROM sync_inbound_events WHERE provider=? AND external_workspace_id=? AND event_id=?", [provider, externalWorkspaceId, eventId]);
 }
-export async function markInboundEvent(env: Db, provider: string, externalWorkspaceId: string, eventId: string, status: "processing" | "processed" | "ignored" | "failed", error: string | null = null) {
+/** Atomically claim one retryable delivery. A crashed processor becomes eligible after its lease. */
+export async function claimInboundEvent(env: Db, provider: string, externalWorkspaceId: string, eventId: string, now: number, leaseMs = 60_000): Promise<boolean> {
+  const result = await env.AGENT_AUDIT.prepare(
+    `UPDATE sync_inbound_events SET status='processing', attempts=attempts+1, processing_at=?, error=NULL
+     WHERE provider=? AND external_workspace_id=? AND event_id=? AND attempts<8 AND
+       (status IN ('received','failed') OR (status='processing' AND COALESCE(processing_at,0)< ?))`,
+  ).bind(now, provider, externalWorkspaceId, eventId, now - leaseMs).run();
+  return Number(result.meta?.changes ?? 0) === 1;
+}
+export async function markInboundEvent(env: Db, provider: string, externalWorkspaceId: string, eventId: string, status: "processed" | "ignored" | "failed" | "dead", error: string | null = null) {
   await env.AGENT_AUDIT.prepare(
-    "UPDATE sync_inbound_events SET status=?, attempts=attempts+1, error=?, processed_at=CASE WHEN ? IN ('processed','ignored') THEN ? ELSE processed_at END WHERE provider=? AND external_workspace_id=? AND event_id=?",
+    "UPDATE sync_inbound_events SET status=?, error=?, processing_at=NULL, processed_at=CASE WHEN ? IN ('processed','ignored') THEN ? ELSE processed_at END WHERE provider=? AND external_workspace_id=? AND event_id=?",
   ).bind(status, error, status, Date.now(), provider, externalWorkspaceId, eventId).run();
+}
+export async function retryableInboundEvents(env: Db, now: number, limit = 10) {
+  return await all(env,
+    `SELECT provider,external_workspace_id,event_id FROM sync_inbound_events
+     WHERE attempts<8 AND (status IN ('received','failed') OR (status='processing' AND COALESCE(processing_at,0)< ?))
+     ORDER BY received_at LIMIT ?`, [now - 60_000, limit]);
+}
+export async function revokeSyncForExternalWorkspace(env: Db, externalWorkspaceId: string, now: number, status: "revoked" | "paused" = "revoked", error = "Slack installation revoked.") {
+  const rows = await all(env, "SELECT connection_id,tenant_id,workspace_id FROM sync_connections WHERE provider='slack' AND external_workspace_id=?", [externalWorkspaceId]);
+  for (const row of rows) {
+    const connectionId = String(row.connection_id);
+    await env.AGENT_AUDIT.batch([
+      env.AGENT_AUDIT.prepare("UPDATE sync_connections SET status=?, last_error=?, updated_at=?, disconnected_at=? WHERE connection_id=?").bind(status, error, now, now, connectionId),
+      env.AGENT_AUDIT.prepare("UPDATE sync_channel_links SET state='paused', last_error=?, updated_at=? WHERE connection_id=? AND active=1 AND state<>'unlinked'").bind(error, now, connectionId),
+      env.AGENT_AUDIT.prepare("UPDATE sync_member_accounts SET status='revoked', token_cipher=NULL, token_key_id=NULL, revoked_at=?, updated_at=? WHERE connection_id=? AND status='active'").bind(now, now, connectionId),
+      env.AGENT_AUDIT.prepare("UPDATE sync_outbound_messages SET status='blocked', error=?, updated_at=? WHERE connection_id=? AND status IN ('pending','sending')").bind(error, now, connectionId),
+    ]);
+  }
+}
+export async function revokeSyncMemberExternalUsers(env: Db, externalWorkspaceId: string, externalUserIds: readonly string[], now: number): Promise<number> {
+  if (externalUserIds.length === 0) return 0;
+  const rows = await all(env,
+    `SELECT member_account_id,tenant_id,workspace_id FROM sync_member_accounts
+     WHERE provider='slack' AND external_workspace_id=? AND status='active' AND external_user_id IN (SELECT value FROM json_each(?))`,
+    [externalWorkspaceId, JSON.stringify(externalUserIds)]);
+  for (const row of rows) {
+    await env.AGENT_AUDIT.batch([
+      env.AGENT_AUDIT.prepare("UPDATE sync_member_accounts SET status='revoked', token_cipher=NULL, token_key_id=NULL, revoked_at=?, updated_at=? WHERE member_account_id=?").bind(now, now, String(row.member_account_id)),
+      env.AGENT_AUDIT.prepare("UPDATE sync_outbound_messages SET status='blocked', error='Slack member token revoked.', updated_at=? WHERE member_account_id=? AND status IN ('pending','sending')").bind(now, String(row.member_account_id)),
+    ]);
+  }
+  return rows.length;
+}
+export async function syncConnectionInstallationActive(env: Db, connectionId: string): Promise<boolean> {
+  const row = await one(env,
+    `SELECT 1 AS active FROM sync_connections c JOIN slack_installations i ON i.id=c.installation_id
+     WHERE c.connection_id=? AND c.status='connected' AND i.state='active' AND i.token_cipher IS NOT NULL`, [connectionId]);
+  return row !== null;
 }
 
 export async function findMappedMessage(env: Db, tenantId: string, workspaceId: string, channelId: string, externalTs: string) {
@@ -216,6 +259,14 @@ export async function recordMappedMessage(env: Db, input: {
      ON CONFLICT(tenant_id,workspace_id,provider,external_channel_id,external_message_id) DO UPDATE SET updated_at=excluded.updated_at`,
   ).bind(input.tenantId, input.workspaceId, "slack", input.connectionId, input.linkId, input.channelId, input.externalTs, input.threadTs,
     input.externalUserId, input.roomId, input.messageId, input.direction, input.now, input.now).run();
+  if (!input.threadTs && input.direction === "inbound") {
+    await env.AGENT_AUDIT.prepare(
+      `UPDATE collaboration_messages SET thread_root_id=?
+       WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id IN
+         (SELECT message_id FROM sync_message_map WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND external_channel_id=? AND external_thread_ts=? AND message_id<>'')
+         AND (thread_root_id IS NULL OR thread_root_id<>?)`,
+    ).bind(input.messageId, input.tenantId, input.workspaceId, input.roomId, input.tenantId, input.workspaceId, input.channelId, input.externalTs, input.messageId).run();
+  }
 }
 export async function markMappedMessageDeleted(env: Db, tenantId: string, workspaceId: string, channelId: string, externalTs: string, now: number) {
   await env.AGENT_AUDIT.prepare(
@@ -226,9 +277,6 @@ export async function markMappedMessageDeleted(env: Db, tenantId: string, worksp
 export async function memberAccountForUser(env: Db, tenantId: string, workspaceId: string, userId: string) {
   const row = await one(env, "SELECT * FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND user_id=?", [tenantId, workspaceId, userId]);
   return row ? memberRow(row) : null;
-}
-export async function activeMemberCredential(env: Db, tenantId: string, workspaceId: string, userId: string) {
-  return await one(env, "SELECT * FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND user_id=? AND status='active'", [tenantId, workspaceId, userId]);
 }
 export async function upsertMemberAccount(env: Db, input: {
   memberAccountId: string; tenantId: string; workspaceId: string; connectionId: string; externalWorkspaceId: string; userId: string; nativeAccountId: string;
@@ -247,8 +295,10 @@ export async function disconnectMemberAccount(env: Db, tenantId: string, workspa
     "UPDATE sync_member_accounts SET status='disconnected', token_cipher=NULL, token_key_id=NULL, revoked_at=?, updated_at=? WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND user_id=? AND status='active'",
   ).bind(now, now, tenantId, workspaceId, userId).run();
   await env.AGENT_AUDIT.prepare(
-    "UPDATE sync_outbound_messages SET status='blocked', error='Slack account disconnected.', updated_at=? WHERE tenant_id=? AND workspace_id=? AND status IN ('pending','sending')",
-  ).bind(now, tenantId, workspaceId).run();
+    `UPDATE sync_outbound_messages SET status='blocked', error='Slack account disconnected.', updated_at=?
+     WHERE tenant_id=? AND workspace_id=? AND status IN ('pending','sending') AND member_account_id IN
+       (SELECT member_account_id FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND user_id=?)`,
+  ).bind(now, tenantId, workspaceId, tenantId, workspaceId, userId).run();
 }
 
 export async function createOutboundMessage(env: Db, input: {

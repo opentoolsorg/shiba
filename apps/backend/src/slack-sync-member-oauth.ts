@@ -5,7 +5,7 @@ import { slackOAuthConfiguration, type SlackInstallationEnv } from "./slack-inst
 import { slackStateHash } from "./slack-installations-oauth.js";
 import { membershipSql } from "./workspace-integrations-store.js";
 import type { WorkspaceNativeMember } from "./workspace-native-authority.js";
-import { upsertMemberAccount } from "./sync-store.js";
+import { syncConnectionInstallationActive, upsertMemberAccount } from "./sync-store.js";
 import { randomHex } from "./mailbox-store.js";
 
 export interface SlackMemberOAuthRow {
@@ -30,7 +30,7 @@ export async function startSlackSyncMemberOAuth(env: SlackInstallationEnv, membe
   const id = `smo_${randomHex(12)}`, scope = { workspaceId: member.workspaceId, subject: id, purpose: `sync-member-pkce:${member.accountId}` };
   const sealed = await sealSlackSecret(env, scope, verifier), now = Date.now();
   const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
-  const native = membershipSql(member, true);
+  const native = membershipSql(member, false);
   const inserted = await env.AGENT_AUDIT.prepare(
     `INSERT INTO sync_member_oauth (id,state_hash,tenant_id,workspace_id,user_id,native_account_id,connection_id,request_id,input_hash,scopes_json,verifier_key_id,verifier_cipher,state,created_at,expires_at)
      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE ${native.sql} AND NOT EXISTS(SELECT 1 FROM sync_member_oauth WHERE workspace_id=? AND user_id=? AND state IN ('pending','exchanging') AND expires_at>?)`,
@@ -48,7 +48,7 @@ export async function findSlackSyncMemberOAuthState(env: SlackInstallationEnv, s
 }
 export async function cancelSlackSyncMemberOAuth(env: SlackInstallationEnv, member: WorkspaceNativeMember, pending: SlackMemberOAuthRow) {
   if (pending.user_id !== member.userId || pending.native_account_id !== member.accountId || pending.workspace_id !== member.workspaceId) throw new SlackInstallationError("slack_oauth_original_member_required", 403);
-  const native = membershipSql(member, true);
+  const native = membershipSql(member, false);
   const changed = await env.AGENT_AUDIT.prepare("UPDATE sync_member_oauth SET state='cancelled',verifier_cipher='' WHERE id=? AND state='pending' AND user_id=? AND native_account_id=? AND " + native.sql)
     .bind(pending.id, member.userId, member.accountId, ...native.values).run();
   if (changed.meta.changes !== 1) throw new SlackInstallationError("slack_oauth_state_consumed", 403);
@@ -57,7 +57,7 @@ export async function completeSlackSyncMemberOAuth(env: SlackInstallationEnv, me
   if (pending.user_id !== member.userId || pending.native_account_id !== member.accountId || pending.workspace_id !== member.workspaceId || !code || code.length > 4096)
     throw new SlackInstallationError("slack_oauth_original_member_required", 403);
   const verifier = await openSlackSecret(env, { workspaceId: member.workspaceId, subject: pending.id, purpose: `sync-member-pkce:${member.accountId}` }, { keyId: pending.verifier_key_id, cipher: pending.verifier_cipher });
-  const native = membershipSql(member, true);
+  const native = membershipSql(member, false);
   const claimed = await env.AGENT_AUDIT.prepare("UPDATE sync_member_oauth SET state='exchanging' WHERE id=? AND state='pending' AND user_id=? AND native_account_id=? AND " + native.sql)
     .bind(pending.id, member.userId, member.accountId, ...native.values).run();
   if (claimed.meta.changes !== 1) throw new SlackInstallationError("slack_oauth_state_consumed", 403);
@@ -72,7 +72,7 @@ export async function completeSlackSyncMemberOAuth(env: SlackInstallationEnv, me
     if (JSON.stringify(granted) !== JSON.stringify([...SCOPES].sort())) throw new SlackInstallationError("slack_oauth_unreviewed_scopes", 403);
     const connection = await env.AGENT_AUDIT.prepare("SELECT * FROM sync_connections WHERE connection_id=? AND tenant_id=? AND workspace_id=? AND provider='slack' AND external_workspace_id=? AND status='connected'")
       .bind(pending.connection_id, pending.tenant_id, pending.workspace_id, team.id).first<Record<string, unknown>>();
-    if (!connection) throw new SlackInstallationError("slack_sync_connection_changed", 403);
+    if (!connection || !await syncConnectionInstallationActive(env, pending.connection_id)) throw new SlackInstallationError("slack_sync_connection_changed", 403);
     const memberAccountId = `smem_${randomHex(12)}`;
     const sealed = await sealSlackSecret(env, { workspaceId: member.workspaceId, subject: memberAccountId, purpose: `member:${pending.connection_id}:${user.id}` }, JSON.stringify({ accessToken: user.access_token }));
     const now = Date.now();
