@@ -59,3 +59,16 @@ it("drops remote MCP endpoints whose query strings could carry credentials", () 
   expect(translated.remoteMcp).toEqual([]);
   expect(translated.unsupported.join(" ")).toContain("crm");
 });
+
+
+it("keeps multiple required header instructions inside the bundle text limit", () => {
+  const headers = Object.fromEntries(Array.from({ length: 6 }, (_, index) => [`X-Long-Header-${index}`, "ref"]));
+  const translated = translateAgentPackage({
+    manifestPath: "plugin.json",
+    manifest: { name: "Researcher", instructions: "Research." },
+    mcp: { mcpServers: { crm: { type: "streamable-http", url: "https://mcp.example.com/mcp", headers } } },
+  });
+  const instructions = translated.recipe.requirements.flatMap((item) => item.configurationRequired);
+  expect(instructions.length).toBeGreaterThan(1);
+  expect(instructions.every((item) => item.length <= 120)).toBe(true);
+});

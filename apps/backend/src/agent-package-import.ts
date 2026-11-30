@@ -137,7 +137,9 @@ function remoteServers(mcp: unknown, manifest: Record<string, unknown>, unsuppor
     const configurationRequired = ["Connect and review this remote MCP server in Shiba before granting it to the employee."];
     if (isRecord(value.headers)) {
       const names = Object.keys(value.headers).filter((name) => /^[A-Za-z0-9-]{1,64}$/.test(name)).slice(0, 10);
-      if (names.length) configurationRequired.push(`Configure required headers through Shiba credential references: ${names.join(", ")}.`);
+      for (const name of names) {
+        configurationRequired.push(`Configure required header ${name} through Shiba credential references.`);
+      }
     }
     remote.push({
       name: boundedName(value.name ?? key, key).slice(0, 100),
