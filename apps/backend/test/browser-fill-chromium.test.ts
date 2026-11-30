@@ -39,7 +39,7 @@ beforeAll(async () => {
   });
   closeBrowser = () => browser.close();
   newPage = () => browser.newPage() as unknown as Promise<import("@cloudflare/puppeteer").Page>;
-});
+}, 60_000);
 
 afterAll(async () => {
   await closeBrowser?.();
