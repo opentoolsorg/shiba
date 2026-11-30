@@ -426,7 +426,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     border-radius: 22px;
     background: var(--lp-card);
   }
-  .bento-lead { grid-column: span 3; grid-row: span 2; }
+  .bento-lead { grid-column: span 3; grid-row: span 2; border-color: transparent; background: var(--lp-accent); }
   .bento-half { grid-column: span 3; }
   .bento-third { grid-column: span 2; }
   .bento-eyebrow {
@@ -452,6 +452,11 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     font-size: 14px;
     line-height: 1.6;
   }
+  .bento-lead .bento-eyebrow,
+  .bento-lead h3,
+  .bento-lead > p:not(.bento-eyebrow) { color: var(--lp-onaccent); }
+  .bento-lead .bento-eyebrow,
+  .bento-lead > p:not(.bento-eyebrow) { opacity: .84; }
   .bento-mock {
     margin-top: auto;
     padding-top: 26px;
@@ -478,6 +483,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     background: var(--lp-panel);
     box-shadow: var(--lp-shadow);
   }
+  .bento-lead .bento-mock-card { box-shadow: 0 1px 2px rgba(9,9,11,.05), 0 12px 26px -18px rgba(9,9,11,.24); }
   .bento-mock-head {
     display: flex;
     align-items: center;

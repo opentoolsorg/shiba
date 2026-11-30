@@ -618,7 +618,6 @@ const finalSchemas = schema
   .nav-link[aria-current='page'], .nav-more-panel a[aria-current='page'] { color: var(--accent); font-weight: 600; }
   .nav-actions { display: flex; align-items: center; gap: 10px; }
   .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--hairline); border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer; transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out); }
-  .nav-theme-toggle:hover { color: var(--ink); border-color: var(--border); }
   .nav-dropdown { position: relative; }
   .nav-dropdown-trigger { border: 0; cursor: pointer; }
   .nav-dropdown-trigger > span { display: inline-block; font-size: 13px; transition: transform 150ms var(--ease-out); }
@@ -631,13 +630,12 @@ const finalSchemas = schema
     width: min(760px, calc(100vw - 32px));
     max-height: calc(100vh - 96px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 10px;
     border: 1px solid var(--line);
     border-radius: 20px;
-    background: color-mix(in srgb, var(--card) 98%, transparent);
-    box-shadow: 0 18px 60px color-mix(in srgb, var(--ink) 16%, transparent);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    background: var(--card);
+    box-shadow: 0 16px 44px color-mix(in srgb, var(--ink) 14%, transparent);
     transform: translateX(-50%);
   }
   .nav-dropdown-grid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 6px; white-space: normal; }
@@ -650,14 +648,11 @@ const finalSchemas = schema
   .nav-dropdown-item { display: flex; flex-direction: column; justify-content: center; min-height: 82px; padding: 13px 14px; }
   .nav-dropdown-item strong { color: var(--ink); font-size: 13px; line-height: 1.25; }
   .nav-dropdown-item small { margin-top: 5px; color: var(--ink-2); font-size: 11px; line-height: 1.35; }
-  .nav-dropdown-feature:hover,
-  .nav-dropdown-item:hover { background: var(--panel-2); }
   .nav-more { position: relative; min-width: 58px; }
   .nav-more summary { list-style: none; cursor: pointer; }
   .nav-more summary::-webkit-details-marker { display: none; }
   .nav-more-panel { position: absolute; right: 0; top: calc(100% + 10px); min-width: 190px; max-height: calc(100vh - 76px); overflow-y: auto; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); box-shadow: var(--shadow-soft); }
   .nav-more-panel a { display: flex; align-items: center; min-height: 44px; padding: 10px 14px; font: 500 12px/1.5 'Geist Mono', monospace; color: var(--ink-2); text-decoration: none; border-radius: 6px; }
-  .nav-more-panel a:hover, .nav-link:hover { background: var(--panel-2); color: var(--ink); }
   footer a { text-decoration: none; }
   .footer-h { font: 500 13px/1.6 'Geist', sans-serif; }
   .statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 18px; background: var(--card); box-shadow: var(--shadow-soft); }
@@ -717,6 +712,9 @@ const finalSchemas = schema
   @media (hover: hover) and (pointer: fine) {
     .nav-link:hover, .status-links a:hover { color: var(--navy); }
     .nav-theme-toggle:hover { background: var(--panel-2); color: var(--navy); }
+    .nav-dropdown-feature:hover,
+    .nav-dropdown-item:hover { background: var(--panel-2); transform: translateY(-1px); }
+    .nav-more-panel a:hover { background: var(--panel-2); color: var(--ink); }
     .button:not(:disabled):hover { background: var(--navy-2); border-color: var(--navy-2); }
     .button-outline:not(:disabled):hover { background: var(--panel-2); color: var(--navy); border-color: var(--navy-2); }
   }

@@ -159,7 +159,7 @@ html[data-theme='dark'] .landing {
   .lp-card-lift:hover {
     transform: translateY(-4px);
     border-color: color-mix(in srgb, var(--lp-ink) 26%, var(--lp-line));
-    box-shadow: var(--lp-shadow);
+    box-shadow: 0 12px 28px -16px color-mix(in srgb, var(--lp-ink) 28%, transparent);
   }
 }
 

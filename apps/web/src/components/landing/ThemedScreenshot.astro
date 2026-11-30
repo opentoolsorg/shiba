@@ -40,7 +40,8 @@ const { class: className } = Astro.props;
 
 <style>
   .lp-shot { max-width: 1120px; margin: 0 auto; }
-  .lp-shot-frame { overflow: hidden; background: var(--lp-raised); border: 1px solid var(--lp-line); border-radius: 22px; box-shadow: 0 24px 80px rgba(10,10,10,.10); }
+  .lp-shot-frame { overflow: hidden; background: var(--lp-raised); border: 1px solid var(--lp-line); border-radius: 22px; box-shadow: 0 1px 2px rgba(9,9,11,.05), 0 28px 64px -36px rgba(9,9,11,.32); }
+  :global(html[data-theme='dark']) .lp-shot-frame { box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 28px 64px -32px rgba(0,0,0,.64); }
   .mock-window {
     --mw-page: #fafafa;
     --mw-panel: #fff;

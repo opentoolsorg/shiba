@@ -221,7 +221,7 @@ const schemas = [
   @media (max-width: 900px) {
     .detail-body { grid-template-columns: 1fr; }
     .boundary-card { position: static; }
-    .proof-grid, .related-grid { grid-template-columns: 1fr; }
+    .proof-grid, .related-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 620px) {
     .detail-hero { padding-top: 64px; }
@@ -230,5 +230,6 @@ const schemas = [
     .detail-flow-step + .detail-flow-step { border-left: 0; border-top: 1px solid var(--lp-line); }
     .detail-points article { grid-template-columns: 1fr; gap: 12px; }
     .detail-cta { padding: 30px 20px; }
+    .proof-grid, .related-grid { grid-template-columns: 1fr; }
   }
 </style>
