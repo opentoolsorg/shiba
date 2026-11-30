@@ -328,3 +328,17 @@ test("workflow stays undiscoverable, takes no PR inputs and only allows the prot
   assert.doesNotMatch(workflow, /actions\/cache|docker pull|wrangler deploy/);
   assert.ok(workflow.indexOf("actions/upload-artifact") < workflow.indexOf("SHIBA_CANARY_ISSUES_TOKEN"));
 });
+
+test("release canary is scheduled, secret-free, and records dated newest-release evidence", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/harness-release-canary.yml", import.meta.url), "utf8");
+  assert.match(workflow, /cron: "23 \*\/6 \* \* \*"/);
+  assert.match(workflow, /contents: read/);
+  assert.doesNotMatch(workflow, /secrets\./);
+  assert.match(workflow, /harness-release-smoke\.mjs/);
+  assert.match(workflow, /actions\/upload-artifact/);
+  const smoke = readFileSync(new URL("./harness-release-smoke.mjs", import.meta.url), "utf8");
+  for (const pkg of ["opencode-ai", "@anthropic-ai/claude-code", "@openai/codex"]) assert.ok(smoke.includes(pkg));
+  assert.match(smoke, /checkedAt: new Date\(\)\.toISOString\(\)/);
+  assert.match(smoke, /credentialUse: "none"/);
+  assert.doesNotMatch(smoke, /process\.env\.[A-Z_]*(?:KEY|TOKEN|SECRET)/);
+});

@@ -68,6 +68,28 @@ error inside the container. Grok runs its verified headless print mode
 `cursor`/`antigravity` remain registered-but-unrunnable (no sandbox
 `supportedRuntimes` entry) until their runnability is proven.
 
+
+## Release canary evidence
+
+`.github/workflows/harness-release-canary.yml` runs every six hours (and on
+manual dispatch) with `contents: read` and no secrets. It resolves the newest
+npm releases for the three primary API-key harness packages (`opencode-ai`,
+`@anthropic-ai/claude-code`, and `@openai/codex`), installs each exact release
+in a throwaway directory, starts its CLI with
+`--version` using a scrubbed child environment, and uploads a dated JSON
+artifact comparing the latest release with the image pin. This is live release
+evidence, not proof of provider acceptance: authenticated model execution,
+subscription entitlement, and the isolated image/model probes in
+`harness-canary.yml.disabled` still require their separate credential and
+runner isolation approvals.
+
+Vendor and model names belong in harness/model/provider adapters. The operation,
+MCP gateway/catalog, employee policy, runtime-store, and delegation cores are
+kept vendor-neutral by `scripts/check-vendor-boundaries.mjs`, wired into
+`pnpm lint:imports`. That check is a ratchet for the migrated core seams; broad
+legacy orchestrator and routing modules still require inventory and migration
+before a repository-wide vendor-name ban would be honest.
+
 **Caveat carried from `docs/plans/plan.md` §2.0:** only OpenCode has completed a live run.
 The other lanes are unit-tested against their documented stream formats;
 the ACP lanes additionally need the sandbox image rebuilt with their

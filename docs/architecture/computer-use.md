@@ -132,3 +132,23 @@ previews keep working behind the proxy.
 - Retire/retake paths run through `shared-computer-store.ts`
   (`assertComputerCurrent`, generation checks) so a stale D1 row cannot
   reattach someone else's container.
+
+
+## `@cloudflare/computer` Workspace evaluation
+
+`@cloudflare/computer` (MIT) is a Durable Object SQLite-backed workspace with
+file tools and optional JavaScript/container execution backends. It is a
+possible fit for non-GUI employee draft/artifact working files where a
+model-facing filesystem is the desired primitive. It is not a fit for Shiba's
+repository execution lane: that lane needs Linux CLIs, git, harness-specific
+processes, repository egress policy, cancellation, sandbox lifecycle, and the
+existing approval fence. Cloudflare's container backend is documented as
+experimental and unsuitable for production, while the codemode backend runs
+JavaScript rather than shell/native harnesses.
+
+The current decision is therefore **do not adopt it for run execution or GUI
+computer use**. Reconsider it only for a bounded non-GUI artifact/draft slice
+after comparing migration cost with the existing employee draft/artifact
+stores; adopting it would require a Worker Loader binding, deployment alignment,
+explicit approval/effect metadata, and proof that model-readable file results
+cannot become instructions or leak private workspace context.

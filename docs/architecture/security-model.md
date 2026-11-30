@@ -55,6 +55,14 @@ tests.
 | Publication approval | Send, post, merge, publish, purchase, invite, delete | Controls external effects after review. |
 | Observation/evidence | Read-only connector reads, screenshots, logs, receipts | Provides proof. It must not become hidden mutation authority. |
 
+Run/approval operations in the room/coding orchestrator declare their authority
+level, effect, caller surfaces, and hard ceilings in
+`apps/backend/src/agents/orchestrator-operations.ts`. That declaration is a
+routing and exposure contract, not authorization by itself: the existing
+per-surface authentication, vouched-principal scoping, frozen approval hash,
+and human-decision checks still execute in the handler path. Human approval
+resolution is deliberately not projected into MCP or employee tools.
+
 ## Sandbox lane guarantees
 
 - The sandbox starts only after approval.
