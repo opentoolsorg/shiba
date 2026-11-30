@@ -16,6 +16,7 @@ import {
   employeeRuntimeChatRequestSchema,
   employeeRuntimeMemoryDeleteSchema,
   employeeRuntimeMemoryUndoSchema,
+  employeeRuntimeMemoryPromoteSchema,
   employeeRuntimeMemoryUpdateSchema,
   employeeRuntimeMemoryWriteSchema,
   employeeRuntimeProfileSchema,
@@ -31,6 +32,7 @@ import {
   type EmployeeRuntimeRoutine,
   type EmployeeRuntimeState,
   type EmployeeRuntimeStreamEvent,
+  type EmployeeRuntimeDelegationLineage,
 } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { DEFAULT_ORCHESTRATOR_MODEL } from "./session-distill.js";
@@ -49,7 +51,6 @@ import {
   delegableEmployees,
   delegatedTaskMessage,
   delegationEnvelopeIsCurrent,
-  delegationId as mintDelegationId,
   employeeDelegateInputSchema,
   employeeDelegationEnvelopeSchema,
   ensureBlockedReplyLines,
@@ -70,9 +71,15 @@ const internalMemoryWriteSchema = employeeRuntimeMemoryWriteSchema.safeExtend({ 
 const internalMemoryUpdateSchema = employeeRuntimeMemoryUpdateSchema.safeExtend({ conversationId: internalConversationIdSchema });
 const internalMemoryDeleteSchema = employeeRuntimeMemoryDeleteSchema.safeExtend({ conversationId: internalConversationIdSchema });
 const internalMemoryUndoSchema = employeeRuntimeMemoryUndoSchema.safeExtend({ conversationId: z.string().trim().min(1).max(600).default("default"), manager: z.boolean().optional() });
+const internalMemoryPromoteSchema = employeeRuntimeMemoryPromoteSchema.safeExtend({ conversationId: z.string().trim().min(1).max(600), manager: z.boolean().optional() });
 const internalConversationRequestSchema = z.object({ conversationId: z.string().trim().min(1).max(600) }).strict();
 const internalRoutineWriteSchema = employeeRuntimeRoutineWriteSchema.safeExtend({ conversationId: z.string().trim().min(1).max(600) });
 const internalRoutineDeleteSchema = employeeRuntimeRoutineDeleteSchema.safeExtend({ conversationId: z.string().trim().min(1).max(600) });
+const internalDelegationCancelSchema = z.object({
+  conversationId: z.string().trim().min(1).max(600),
+  rootDelegationId: z.string().trim().min(1).max(128).optional(),
+  reason: z.string().trim().min(1).max(500).default("Parent delegation tree was cancelled."),
+}).strict();
 const routinePayloadSchema = z.object({
   conversationId: z.string().trim().min(1).max(600),
   name: z.string().trim().min(1).max(100),
@@ -221,6 +228,7 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       if (url.pathname === `${PREFIX}/memory` && request.method === "POST") return await this.writeMemory(request);
       if (url.pathname === `${PREFIX}/memory/update` && request.method === "POST") return await this.updateMemory(request);
       if (url.pathname === `${PREFIX}/memory/delete` && request.method === "POST") return await this.deleteMemory(request);
+      if (url.pathname === `${PREFIX}/memory/promote` && request.method === "POST") return await this.promoteMemory(request);
       if (url.pathname === `${PREFIX}/memory/undo` && request.method === "POST") return await this.undoMemory(request);
       if (url.pathname === `${PREFIX}/memory/search` && request.method === "GET") return this.searchMemory(url);
       if (url.pathname === `${PREFIX}/routines` && request.method === "GET") return await this.listRoutines(url);
@@ -228,6 +236,7 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       if (url.pathname === `${PREFIX}/routines/delete` && request.method === "POST") return await this.deleteRoutine(request);
       if (url.pathname === `${PREFIX}/routines/clear` && request.method === "POST") return await this.clearRoutines();
       if (url.pathname === `${PREFIX}/cancel` && request.method === "POST") return await this.cancel(request);
+      if (url.pathname === `${PREFIX}/delegation/cancel` && request.method === "POST") return await this.cancelDelegationTree(request);
       if (url.pathname === `${PREFIX}/recover` && request.method === "POST") return this.recover(request);
       return json({ error: "Not found." }, { status: 404 });
     } catch (error) {
@@ -765,7 +774,34 @@ ${input.prompt}`, mode: "chat" };
     const ceiling = [...new Set(parsed.permissions ?? inherited.capabilities)].slice(0, 64);
     const resourceCeiling = Object.fromEntries(ceiling.flatMap((capability) => inherited.resources[capability] ? [[capability, inherited.resources[capability]]] : []));
     const levelCeiling = Object.fromEntries(ceiling.flatMap((capability) => inherited.levels[capability] ? [[capability, inherited.levels[capability]]] : []));
-    const id = mintDelegationId();
+    // The admission key is deterministic for one exact delegation request in
+    // one parent execution. Recovery or a duplicate tool retry can observe the
+    // existing receipt instead of admitting a second child tree.
+    const id = `del_${(await sha256Hex(JSON.stringify({
+      version: 1, parentExecutionId: executionId, parentDelegationId: body.delegation?.delegationId ?? null,
+      targetEmployeeId: target.id, targetProfileVersion: target.version, task: parsed.task,
+      context: parsed.context ?? "", permissions: ceiling, resourceCeiling, levelCeiling,
+    }))).slice(0, 24)}`;
+    const existing = this.store.getDelegation(id);
+    if (existing) {
+      const reply = existing.result ?? existing.error ?? "Delegation already admitted.";
+      if (existing.status === "completed" || existing.status === "blocked") {
+        return {
+          ok: existing.status === "completed", status: existing.status, delegationId: id, deduped: true,
+          child: { id: target.id, name: target.config.name, profileVersion: target.version },
+          ...(existing.childExecutionId ? { childExecutionId: existing.childExecutionId } : {}),
+          reply, lineage: existing.lineage, permissionCeiling: existing.permissionCeiling,
+        };
+      }
+      if (existing.status === "cancelled") return { ok: false, status: "cancelled", delegationId: id, deduped: true, reply: existing.cancellationReason ?? reply, lineage: existing.lineage };
+      return this.delegationBlocked({
+        delegationId: id, parentExecutionId: executionId,
+        result: "This exact delegation is already admitted; a duplicate child was not started.",
+        evidence: `delegation ${id} is ${existing.status}; child conversation ${existing.childConversationId}`,
+        unblock: existing.status === "pending" ? "Wait for the admitted child or cancel the parent tree before retrying." : "Inspect the recorded failure before starting a new delegation.",
+        lineage: existing.lineage as EmployeeDelegationEnvelope,
+      });
+    }
     const rootDelegationId = body.delegation?.rootDelegationId ?? id;
     const lineage: EmployeeDelegationEnvelope = {
       delegationId: id,
@@ -822,17 +858,35 @@ ${input.prompt}`, mode: "chat" };
           evidence,
           unblock: "Inspect the child runtime status, then retry once the employee is available or choose another specialist.",
         });
-        this.store.updateDelegation(id, { status: "blocked", ...(childExecutionId ? { childExecutionId } : {}), result: reply, error: typeof payload.error === "string" ? payload.error : `HTTP ${response.status}` });
+        const updated = this.store.updateDelegationIfPending(id, {
+          status: "blocked", ...(childExecutionId ? { childExecutionId } : {}), result: reply,
+          error: typeof payload.error === "string" ? payload.error : `HTTP ${response.status}`,
+          receipt: { outcome: "blocked", ...(childExecutionId ? { childExecutionId } : {}), answerHash: await sha256Hex(reply), recordedAt: Date.now() },
+        });
+        if (updated?.status === "cancelled") return { ok: false, status: "cancelled", delegationId: id, child: { id: target.id, name: target.config.name }, reply: updated.cancellationReason ?? "Delegation cancelled.", lineage };
         return { ok: false, status: "blocked", delegationId: id, child: { id: target.id, name: target.config.name }, reply, lineage };
       }
       const evidence = `child ${target.id} v${target.version}; execution ${childExecutionId ?? "unknown"}; hop ${hop}/${EMPLOYEE_DELEGATION_MAX_HOPS}`;
       const reply = ensureBlockedReplyLines(payload.answer.trim(), evidence, "Provide the missing input or authority to the parent; the child cannot self-approve or widen access.");
       const blocked = /^\s*Status:\s*blocked\b/im.test(reply);
-      this.store.updateDelegation(id, {
+      const updated = this.store.updateDelegationIfPending(id, {
         status: blocked ? "blocked" : "completed",
         ...(childExecutionId ? { childExecutionId } : {}),
         result: reply,
+        receipt: { outcome: blocked ? "blocked" : "completed", ...(childExecutionId ? { childExecutionId } : {}), answerHash: await sha256Hex(reply), recordedAt: Date.now() },
       });
+      if (updated?.status === "cancelled") {
+        return {
+          ok: false,
+          status: "cancelled",
+          delegationId: id,
+          child: { id: target.id, name: target.config.name, profileVersion: target.version },
+          ...(childExecutionId ? { childExecutionId } : {}),
+          reply: updated.cancellationReason ?? "Delegation cancelled.",
+          lineage,
+          permissionCeiling: ceiling,
+        };
+      }
       return {
         ok: !blocked,
         status: blocked ? "blocked" : "completed",
@@ -850,7 +904,11 @@ ${input.prompt}`, mode: "chat" };
         evidence: `child ${target.id}; ${message}`,
         unblock: "Check the EmployeeRuntime binding and employee status before retrying.",
       });
-      this.store.updateDelegation(id, { status: "failed", result: reply, error: message });
+      const updated = this.store.updateDelegationIfPending(id, {
+        status: "failed", result: reply, error: message,
+        receipt: { outcome: "failed", answerHash: await sha256Hex(reply), recordedAt: Date.now() },
+      });
+      if (updated?.status === "cancelled") return { ok: false, status: "cancelled", delegationId: id, child: { id: target.id, name: target.config.name }, reply: updated.cancellationReason ?? "Delegation cancelled.", lineage };
       return { ok: false, status: "blocked", delegationId: id, child: { id: target.id, name: target.config.name }, reply, lineage };
     }
   }
@@ -1177,6 +1235,18 @@ ${transcript}` }],
     return json({ deleted: true, memoryId: parsed.memoryId });
   }
 
+  private async promoteMemory(request: Request): Promise<Response> {
+    const raw = await bodyObject(request);
+    const parsed = internalMemoryPromoteSchema.parse(raw);
+    if (raw.manager !== true) return json({ error: "Employee memory promotion requires manage authority." }, { status: 403 });
+    const source = this.store.getMemory(parsed.memoryId);
+    if (!source || !this.memoryAllowed(source.conversationId, parsed.conversationId)) return json({ error: "Memory not found." }, { status: 404 });
+    if (source.scope !== "thread") return json({ error: "Only a thread memory can be promoted; workspace memory cannot move back into a personal scope." }, { status: 409 });
+    const memory = this.store.promoteThreadMemory(parsed.memoryId, parsed.conversationId);
+    if (!memory) return json({ error: "Memory not found." }, { status: 404 });
+    return json({ memory, promoted: true, oneWay: true }, { status: 201 });
+  }
+
   private async undoMemory(request: Request): Promise<Response> {
     const raw = await bodyObject(request);
     const parsed = internalMemoryUndoSchema.parse(raw);
@@ -1199,14 +1269,75 @@ ${transcript}` }],
     return json({ memories: this.store.searchMemories(query, conversationId ? { conversationId } : {}) });
   }
 
+  private async cancelChildDelegationTree(body: ChatBody["profile"] | EmployeeRuntimeProfile, delegation: { childEmployeeId: string; childConversationId: string; lineage: EmployeeRuntimeDelegationLineage }, reason: string): Promise<boolean> {
+    try {
+      const response = await employeeRuntimeStub(this.env, body.orgId, delegation.childEmployeeId).fetch("https://internal/internal/employee-runtime/delegation/cancel", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          conversationId: delegation.childConversationId,
+          rootDelegationId: delegation.lineage.rootDelegationId,
+          reason,
+        }),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
   private async cancel(request: Request): Promise<Response> {
     const parsed = employeeRuntimeCancelSchema.parse(await bodyObject(request));
     const execution = this.store.getExecution(parsed.executionId);
     if (!execution || execution.conversationId !== parsed.conversationId) return json({ error: "Execution not found." }, { status: 404 });
     if (execution.status !== "running") return json({ execution, cancelled: false });
     this.active.get(execution.id)?.abort();
+    const reason = "Execution cancelled by an authorized parent or operator.";
     const updated = this.store.updateExecution(execution.id, { status: "cancelled", checkpoint: "cancelled", error: "Execution cancelled." });
-    return json({ execution: updated ?? execution, cancelled: true });
+    const delegated = this.store.cancelPendingDelegationsForExecution(execution.id, reason);
+    let delegationPropagationFailures = 0;
+    const profile = this.store.profile(execution.conversationId);
+    if (profile) {
+      for (const delegation of delegated) {
+        if (!await this.cancelChildDelegationTree(profile, delegation, reason)) delegationPropagationFailures += 1;
+      }
+    } else if (delegated.length) {
+      delegationPropagationFailures = delegated.length;
+    }
+    return json({
+      execution: updated ?? execution,
+      cancelled: true,
+      delegatedTreesCancelled: delegated.length,
+      ...(delegationPropagationFailures ? { delegationPropagationFailures } : {}),
+    });
+  }
+
+  private async cancelDelegationTree(request: Request): Promise<Response> {
+    const parsed = internalDelegationCancelSchema.parse(await bodyObject(request));
+    let executionsCancelled = 0;
+    for (const execution of this.store.listExecutions(parsed.conversationId, 500)) {
+      if (execution.status !== "running") continue;
+      this.active.get(execution.id)?.abort();
+      this.store.updateExecution(execution.id, { status: "cancelled", checkpoint: "cancelled", error: parsed.reason });
+      executionsCancelled += 1;
+    }
+    const delegated = this.store.cancelPendingDelegationsForConversation(parsed.conversationId, parsed.reason)
+      .filter((delegation) => !parsed.rootDelegationId || delegation.lineage.rootDelegationId === parsed.rootDelegationId);
+    const profile = this.store.profile(parsed.conversationId);
+    let propagationFailures = 0;
+    if (profile) {
+      for (const delegation of delegated) {
+        if (!await this.cancelChildDelegationTree(profile, delegation, parsed.reason)) propagationFailures += 1;
+      }
+    } else if (delegated.length) {
+      propagationFailures = delegated.length;
+    }
+    return json({
+      cancelled: true,
+      executionsCancelled,
+      delegatedTreesCancelled: delegated.length,
+      ...(propagationFailures ? { propagationFailures } : {}),
+    });
   }
 
   private async recover(request: Request): Promise<Response> {

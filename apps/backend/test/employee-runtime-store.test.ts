@@ -25,6 +25,37 @@ const profile = {
 };
 
 describe("EmployeeRuntimeStore", () => {
+
+  it("migrates legacy delegation rows into the cancellation/receipt schema", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec(`CREATE TABLE employee_runtime_delegations(
+      id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL,parent_execution_id TEXT NOT NULL,child_employee_id TEXT NOT NULL,
+      child_conversation_id TEXT NOT NULL,child_execution_id TEXT,status TEXT NOT NULL CHECK(status IN ('pending','completed','blocked','failed')),
+      task TEXT NOT NULL,lineage_json TEXT NOT NULL,permission_ceiling_json TEXT NOT NULL,result TEXT,error TEXT,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL
+    )`);
+    db.prepare(`INSERT INTO employee_runtime_delegations VALUES('del_legacy','default','run_parent','emp-child','delegation:child',NULL,'completed','task','{}','[]','done','',1,2)`).run();
+    const exec: SqlExec = (sql, ...params) => {
+      const sqliteParams = params.map((value) => typeof value === "boolean" ? Number(value) : value);
+      const statement = db.prepare(sql);
+      if (statement.columns().length) return statement.all(...sqliteParams) as SqlRow[];
+      statement.run(...sqliteParams);
+      return [];
+    };
+    const store = new EmployeeRuntimeStore(exec);
+    store.init();
+    expect(store.getDelegation("del_legacy")).toMatchObject({ status: "completed", result: "done" });
+    const pending = store.createDelegation({
+      id: "del_new", conversationId: "default", parentExecutionId: "run_parent", childEmployeeId: "emp-child",
+      childConversationId: "delegation:new", task: "new task",
+      lineage: { delegationId: "del_new", rootDelegationId: "del_new", parentDelegationId: null, hop: 1, employeePath: [] },
+      permissionCeiling: [],
+    });
+    const cancelled = store.cancelPendingDelegationsForExecution("run_parent", "cancelled", 10).map((row) => row.id);
+    expect(cancelled).toEqual([pending.id]);
+    expect(store.getDelegation(pending.id)).toMatchObject({ status: "cancelled", cancelledAt: 10 });
+  });
+
+
   it("persists conversation messages and pinned employee profiles in order", () => {
     const store = makeStore();
     store.pinProfile("default", profile, 10);
