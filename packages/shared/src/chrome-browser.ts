@@ -27,6 +27,7 @@ export const chromeBrowserQueuedCommandSchema = z.strictObject({
   id: z.string().regex(/^[a-f0-9]{32}$/),
   createdAt: z.number().int().positive(),
   expiresAt: z.number().int().positive(),
+  session: z.string().min(1).max(300),
   input: chromeBrowserInputSchema,
 });
 export type ChromeBrowserQueuedCommand = z.output<typeof chromeBrowserQueuedCommandSchema>;
@@ -36,13 +37,20 @@ export const chromeBrowserResultSchema = z.strictObject({
   action: z.enum(["open", "read", "click", "type", "stop"]),
   url: z.string().max(2048).optional(),
   title: z.string().max(500).optional(),
+  tabId: z.number().int().positive().optional(),
   text: z.string().max(12_000).optional(),
+  truncated: z.boolean().optional(),
   trust: z.literal("untrusted").optional(),
   clicked: z.literal(true).optional(),
   typed: z.literal(true).optional(),
   stopped: z.literal(true).optional(),
   error: z.string().max(1000).optional(),
   approval: z.enum(["approved", "denied", "required"]).optional(),
+}).superRefine((result, ctx) => {
+  if (result.ok && result.error) ctx.addIssue({ code: "custom", message: "Successful results cannot carry an error." });
+  if (!result.ok && (result.clicked || result.typed || result.stopped || result.tabId || result.text)) {
+    ctx.addIssue({ code: "custom", message: "Failed results cannot carry success fields." });
+  }
 });
 export type ChromeBrowserResult = z.output<typeof chromeBrowserResultSchema>;
 

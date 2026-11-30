@@ -71,6 +71,10 @@ fi
     if [ "$STANDIN" = 1 ]; then
       node -e 'process.stdout.write(`INTERNAL_SIGNING_KEY=${require("node:crypto").randomBytes(32).toString("hex")}\n`)'
       printf 'MEMORY_ENABLED=0\nTYPESAFE_API_KEY=\n'
+      if [ "${VERIFY_BETTER_AUTH:-0}" = 1 ]; then
+        node -e 'process.stdout.write(`BETTER_AUTH_SECRET=${require("node:crypto").randomBytes(32).toString("hex")}\n`)'
+        printf 'BETTER_AUTH_URL=http://127.0.0.1:%s\n' "$PORT"
+      fi
     fi
     printf 'SHIBA_VERIFY_STANDIN=%s\n' "$STANDIN"
   } > "$RUN_ENV_TMP"
@@ -149,7 +153,7 @@ rm -f "$VERIFY_DIR/setup-status.body" "$VERIFY_DIR/app.body"
 for _ in $(seq 1 "$READY_ATTEMPTS"); do
   status=$(curl -sS -o "$VERIFY_DIR/setup-status.body" -w "%{http_code}" "http://127.0.0.1:$PORT/api/setup/status" || true)
   app=$(curl -sS -o "$VERIFY_DIR/app.body" -w "%{http_code}" "http://127.0.0.1:$PORT/app/" || true)
-  if [ "$status" = 200 ] && grep -q '{' "$VERIFY_DIR/setup-status.body" && [ "$app" = 200 ] && grep -qi '<html' "$VERIFY_DIR/app.body"; then
+  if { [ "$status" = 200 ] || [ "$status" = 401 ]; } && [ "$app" = 200 ] && grep -qi '<html' "$VERIFY_DIR/app.body"; then
     if grep -qE 'Ready on http://|Ready on https://' "$VERIFY_DIR/wrangler.log" 2>/dev/null; then
       ready=1
       break

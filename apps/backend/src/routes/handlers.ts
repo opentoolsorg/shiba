@@ -140,6 +140,16 @@ export const handlers = {
     const { request, env } = context;
     return handleDevOAuthLoopback(request, env);
   },
+  async deepLink(context: RequestContext): Promise<Response | null> {
+    const { request, env, url } = context;
+    if (request.method !== "GET" && request.method !== "HEAD") return null;
+    const valid = /^\/links\/(?:approvals|threads|computers)\/[^/]+\/?$/.test(url.pathname);
+    if (!valid) return Response.json({ error: "Unknown deep link." }, { status: 404 });
+    // Native apps are expected to intercept these universal links before the
+    // network load. Browser fallback deliberately serves only the public shell;
+    // the link carries identifiers, never credentials.
+    return env.ASSETS.fetch(new Request(new URL("/app/", url), request));
+  },
   async shell(context: RequestContext): Promise<Response | null> {
     const { request, env, url } = context;
     if (request.method === "GET" || request.method === "HEAD") {

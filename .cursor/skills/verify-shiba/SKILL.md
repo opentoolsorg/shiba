@@ -102,6 +102,7 @@ For actual local-daemon execution, `drive-local-runtime.mjs` uses an isolated lo
 
 - Mock boundary mode (default when SHIBA_TEST_REPO is unset): start a local GitHub stub and point the Worker at it. Evidence is not live proof.
 - Playwright is installed on demand via `npx playwright` under `.cursor/skills/verify-shiba/`.
+- **Chrome extension:** `pnpm verify:chrome-sidepanel` launches the same isolated loopback stack, loads the unpacked MV3 extension in real Chrome through `scripts/drive-chrome-sidepanel.mjs`, and writes HAR/trace/screenshots under `.verify/chrome-sidepanel/`. Stand-in mode now mints a disposable Better Auth secret/loopback URL so the authenticated dashboard bridge is exercised; fixture accounts remain local.
 - **CI:** `scripts/run-ci.sh` with `VERIFY_GITHUB=mock`, `VERIFY_SKIP_INSTALL=1`, and `VERIFY_SKIP_BUILD=1` after `pnpm build`. Wrangler runs with `--local --enable-containers=false` (no Cloudflare token). Playwright fills the composer, then queues through `POST /api/runs` (`VERIFY_USE_RUNS_API=1`) because the chat orchestrator needs the remote AI binding. Ports default to `8788` (wrangler) and `8799` (GitHub stub). Set `PLAYWRIGHT_BROWSERS_PATH` to cache browsers. GitHub Actions job `verify-shiba` in `.github/workflows/ci.yml` uploads `.verify/evidence/` and `.verify/drive/` artifacts.
 
 ## Features

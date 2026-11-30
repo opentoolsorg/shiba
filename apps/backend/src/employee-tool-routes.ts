@@ -57,8 +57,10 @@ import {
   getStoredEmployeeToolLevel,
   isEmployeeToolLevel,
   listEmployeeToolLevels,
+  EmployeeToolLevelWriteConflictError,
   setEmployeeToolLevel,
   type EmployeeToolLevel,
+  undoEmployeeToolLevel,
 } from "./employee-tool-levels.js";
 
 const MAX_TOOLS = 50;
@@ -238,8 +240,39 @@ async function configureLevel(request: Request, env: Env, employeeId: string): P
   if (!allowedEmployeeToolLevels(toolName).includes(body.level)) return jsonError("employee_tool_level_not_allowed", 400);
   const profile = await getCustomAgentById(env, auth.orgId, employeeId);
   if (!profile) return jsonError("not_found", 404);
-  await setEmployeeToolLevel(env, { orgId: auth.orgId, employeeId, capabilityId: capabilityId(toolName), level: body.level, setBy: userId });
-  return Response.json({ ok: true, employeeId, levels: await describeEmployeeToolLevels(env, auth.orgId, employeeId) }, { headers: { "cache-control": "no-store" } });
+  const id = capabilityId(toolName);
+  const storedLevel = await getStoredEmployeeToolLevel(env, { orgId: auth.orgId, employeeId, capabilityId: id });
+  const previousLevel = effectiveEmployeeToolLevel(toolName, EMPLOYEE_TOOL_ACTIONS[toolName].risk, storedLevel);
+  try {
+    const receipt = await setEmployeeToolLevel(env, { orgId: auth.orgId, employeeId, capabilityId: id, level: body.level, setBy: userId, previousLevel });
+    return Response.json({ ok: true, employeeId, receipt, levels: await describeEmployeeToolLevels(env, auth.orgId, employeeId) }, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    if (error instanceof EmployeeToolLevelWriteConflictError) return jsonError("employee_tool_level_changed", 409);
+    throw error;
+  }
+}
+
+async function undoLevel(request: Request, env: Env, employeeId: string): Promise<Response> {
+  if (!env.AGENT_AUDIT) return jsonError("employee_policy_storage_unavailable", 503);
+  const auth = await resolveOrgForApiRequest(request, env, { allowMemberWrite: true });
+  if (auth instanceof Response) return auth;
+  if (auth.principal) return v1Forbidden();
+  const userId = await resolveUserId(request, env);
+  if (!humanDecisionIdentity(userId)) return jsonError("authenticated_human_required", 401);
+  if (auth.workspace) {
+    const denied = employeeAccessDenial(await resolveEmployeeAccess(env, auth.workspace.workspaceId, employeeId, userId), "manage");
+    if (denied) return denied;
+  }
+  const body = await parseObject(request);
+  const toolName = body && typeof body.capabilityId === "string" ? nativeToolName(body.capabilityId) : null;
+  if (!body || !toolName || typeof body.undoToken !== "string" || body.undoToken.length < 16 || body.undoToken.length > 128) {
+    return jsonError("invalid_employee_tool_level_undo", 400);
+  }
+  const result = await undoEmployeeToolLevel(env, {
+    orgId: auth.orgId, employeeId, capabilityId: capabilityId(toolName), undoToken: body.undoToken, setBy: userId,
+  });
+  if (!result.ok) return jsonError(`employee_tool_level_undo_${result.reason}`, result.reason === "expired" ? 410 : result.reason === "token_mismatch" ? 403 : 404);
+  return Response.json({ ok: true, employeeId, level: result.level, levels: await describeEmployeeToolLevels(env, auth.orgId, employeeId) }, { headers: { "cache-control": "no-store" } });
 }
 
 function employeeClaimFailure(reason: string): EmployeeToolResult {
@@ -848,7 +881,7 @@ export async function handleEmployeeTools(request: Request, env: Env): Promise<R
     if (request.method === "GET" && !approvalId || request.method === "POST" && approvalId) return handleApprovals(request, env, approvalId);
     return jsonError("method_not_allowed", 405);
   }
-  const match = url.pathname.match(/^\/api\/employee-tools\/([^/]+)\/(policy|call|levels)\/?$/);
+  const match = url.pathname.match(/^\/api\/employee-tools\/([^/]+)\/(policy|call|levels|levels\/undo)\/?$/);
   if (!match) {
     const auth = await resolveOrgForApiRequest(request, env);
     if (auth instanceof Response) return auth;
@@ -861,5 +894,6 @@ export async function handleEmployeeTools(request: Request, env: Env): Promise<R
   if (match[2] === "policy" && request.method === "PUT") return configurePolicy(request, env, employeeId);
   if (match[2] === "call" && request.method === "POST") return callEmployeeTool(request, env, employeeId);
   if (match[2] === "levels" && request.method === "PUT") return configureLevel(request, env, employeeId);
+  if (match[2] === "levels/undo" && request.method === "POST") return undoLevel(request, env, employeeId);
   return jsonError("method_not_allowed", 405);
 }

@@ -23,6 +23,8 @@ The card records the exact request. Approve it only if it matches your intent. I
 
 Choosing **Approve** allows the request shown. It is not permission for every future task in the conversation. Choosing **Reject** prevents that proposed run from starting.
 
+Pending task approvals age visibly: after four hours the review copy says a reminder is due, and after 24 hours the request is expired and cannot be used as fresh consent. An expired request must be created again rather than silently revived. Separate connected-tool, Slack, email, or other specialized approvals keep their own documented deadlines.
+
 If your team uses Slack approvals, an authorized teammate can decide from the Slack card. Your administrator controls who can approve there.
 
 ## Publishing is a separate decision
@@ -51,7 +53,7 @@ In **Tool policy**, each employee tool has an approval level:
 
 Coding run requests, connected-app execution and sending email allow **Ask** or **Off** only. Queueing a coding run still produces a separate approval before the sandbox starts.
 
-When you approve the same tool twice within 14 days, **Tool policy** suggests switching it to **Auto**. On an approval card, **Approve and always allow** approves that call and switches the tool to **Auto** in one step. Both need permission to manage the employee.
+When you approve the same tool twice within 14 days, **Tool policy** suggests switching it to **Auto**. On an approval card, **Approve and always allow** approves that call and switches the tool to **Auto** in one step. Both need permission to manage the employee. Directly changing a level returns a receipt with a time-limited **Undo level change** action. Undo restores the previous level for up to ten minutes; it does not recall work that already ran or reverse an external effect.
 
 A connected-app search that needs approval stops and asks you to approve it; once approved, the employee repeats the same search and gets the results.
 

@@ -46,6 +46,8 @@ Register the connector with URL `https://<worker-host>/mcp` and header `Authoriz
 
 Pair `sandbox:exec` with `runs:read` on tokens that both queue and poll. Run visibility is per-principal (`scout` only sees runs it queued). Revoke by deleting the KV entry (`tok_<sha256>`) as in section 4 below.
 
+OAuth connected apps use access categories rather than a permanent scope label. Every fresh consent, including consent to the same category, rotates that client's authorization family and resets refresh rotation. Access and refresh records minted before the new consent stop working even when the older family was broader; reauthorizing `read` after `everything` therefore downgrades the live grant, while reauthorizing a broader category raises the displayed Connected Apps category only with the new family. Already revoked tokens stay revoked. Clients should refresh or retry authorization once after a family rotation. The lineage migration intentionally invalidates pre-lineage credentials because older deployments cannot prove whether a narrower reauthorization had already occurred.
+
 Before minting, confirm `npx wrangler whoami` shows the Cloudflare account that owns your Worker host and that `--namespace-id` targets the live `shiba-agent-tokens` namespace.
 
 ## 3. Tools and scopes
@@ -132,6 +134,22 @@ The gateway has no approve tool. This MCP tool accepts repository/task/branch/pu
 Run visibility is per-principal: `run_status`, `list_runs`, `list_approvals`, `cancel_run`, and `archive_run` only see or affect records the calling token's principal queued (`queuedBy` is stamped at intake). Dashboard run reads resolve the verified user's own session; shared operator runs additionally require the configured approver authority. Slack and shared-room views enforce their own source and audience checks. A dashboard login does not grant access to every user's runs. Pair `sandbox:exec` with `runs:read` on tokens that queue and poll runs.
 
 
+## OAuth access tiers
+
+OAuth clients may request one product tier instead of spelling granular scopes: `read`, `read-write`, or `everything`. The consent screen still shows the exact granular expansion before an owner approves it.
+
+- `read` expands only to read scopes for runs, memory, email, knowledge, and integration metadata.
+- `read-write` adds Shiba-owned draft/memory writes (`email:draft`, `memory:write`); it does not send email, delete mail, execute sandboxes, or call external MCP tools.
+- `everything` adds the existing high-impact operational scopes such as send/delete, sandbox execution, external MCP use, and integration execution. It still excludes administration and public API-key scopes, and it never creates approval authority.
+
+A tier cannot be mixed with another tier or granular scopes in one authorization request. Refresh tokens keep the scopes approved at consent time; lowering access requires revoking the connected app and authorizing again. Static `shb_…` tokens continue to use granular scopes directly.
+
+## MCP Registry search and publisher verification
+
+The dashboard API can search the official preview MCP Registry and use a concrete `streamable-http` remote as connection prefill. Shiba reports whether the remote host is the reverse-DNS publisher domain or one of its subdomains. This is a risk signal, not proof of ownership: registry publication verifies the publisher namespace, not control of every remote URL, and several registry entries may point at one endpoint. GitHub account namespaces are not treated as DNS proof. Results with templated remote URLs are shown without a connectable endpoint.
+
+A registry result never widens `MCP_TRUSTED_HOSTS`, enables a server, or grants it to employees. The normal owner flow still applies: trusted host configuration, exact endpoint pinning, discovery, review, enablement, and per-employee grants.
+
 ## 4. How `/mcp` is authenticated
 
 `/mcp` and `/mcp/*` are **bypassed in Cloudflare Access**, because an MCP client cannot complete an Access login. The Worker authenticates these requests itself with the bearer token:
@@ -140,7 +158,7 @@ Run visibility is per-principal: `run_status`, `list_runs`, `list_approvals`, `c
 - The verified record reaches the gateway in a Worker-set header. Client copies of that header are stripped.
 - Every tool call is checked against the token's scopes and writes a row to the audit log (`GET /api/audit`). The row holds the principal, the tool, a hash of the arguments and the outcome, never the arguments themselves.
 
-For clients using OAuth instead of a minted static token, Shiba also implements authorization-server and protected-resource metadata, public-client registration, owner consent, authorization code with PKCE, rotating refresh tokens and revocation. These authenticate the incoming MCP client; they are separate from the curated vendors' outgoing OAuth connections above. OAuth clients still receive scoped principals and cannot approve their own actions. Client and deployment compatibility require their own live check.
+For clients using OAuth instead of a minted static token, Shiba also implements authorization-server and protected-resource metadata, public-client registration, owner consent, authorization code with PKCE, rotating refresh tokens and revocation. These authenticate the incoming MCP client; they are separate from the curated vendors' outgoing OAuth connections above. OAuth clients still receive scoped principals and cannot approve their own actions. The access tiers above are aliases over those granular scopes. Client and deployment compatibility require their own live check.
 
 See [Security](/docs/security/) for the Access bypass policy and [Approval Gates](/docs/approval-gates/) for how a human resolves a queued run.
 

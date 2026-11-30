@@ -3,7 +3,7 @@
   "info": {
     "title": "Shiba public API",
     "version": "1.0.0",
-    "description": "Self-hosted /api/v1 surface with stable, predictable resource names. Authentication uses org-scoped API keys (Bearer shk_\u2026) minted in the dashboard."
+    "description": "Self-hosted /api/v1 surface with stable, predictable resource names. Authentication uses org-scoped API keys (Bearer shk_…) minted in the dashboard."
   },
   "servers": [
     {
@@ -21,6 +21,12 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "API key"
+      },
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "better-auth.session_token",
+        "description": "Dashboard same-origin session; org API keys remain the machine-client contract."
       }
     },
     "schemas": {
@@ -162,31 +168,64 @@
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": ["skillId", "version", "name"],
+                  "required": [
+                    "skillId",
+                    "version",
+                    "name"
+                  ],
                   "properties": {
-                    "skillId": { "type": "string" },
-                    "version": { "type": "integer", "minimum": 1 },
-                    "name": { "type": "string" }
+                    "skillId": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "name": {
+                      "type": "string"
+                    }
                   }
                 }
               },
               "customAgent": {
                 "type": "object",
-                "required": ["id", "version"],
+                "required": [
+                  "id",
+                  "version"
+                ],
                 "properties": {
-                  "id": { "type": "string" },
-                  "version": { "type": "integer", "minimum": 1 }
+                  "id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
                 }
               }
             }
           },
           "review": {
             "type": "object",
-            "required": ["status"],
+            "required": [
+              "status"
+            ],
             "properties": {
-              "status": { "type": "string", "enum": ["pending_review", "approved", "changes_requested"] },
-              "updatedAt": { "type": "integer" },
-              "note": { "type": "string", "maxLength": 500 }
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending_review",
+                  "approved",
+                  "changes_requested"
+                ]
+              },
+              "updatedAt": {
+                "type": "integer"
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 500
+              }
             }
           }
         }
@@ -281,18 +320,73 @@
           },
           "mascotPreset": {
             "type": "string",
-            "enum": ["hero", "climbing", "riding", "sleeping", "sunglasses"]
+            "enum": [
+              "hero",
+              "climbing",
+              "riding",
+              "sleeping",
+              "sunglasses"
+            ]
           },
           "look": {
             "type": "object",
             "description": "Visor mascot parts. When present, this wins over mascotPreset.",
             "additionalProperties": false,
-            "required": ["shape", "color", "eyes", "acc"],
+            "required": [
+              "shape",
+              "color",
+              "eyes",
+              "acc"
+            ],
             "properties": {
-              "shape": { "type": "string", "enum": ["round", "bean", "pointed", "cloud", "hex", "squircle", "pebble", "egg", "capsule"] },
-              "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-              "eyes": { "type": "string", "enum": ["pill", "big", "happy", "wink", "surprised", "squint", "sleepy", "heart", "star", "code"] },
-              "acc": { "type": "string", "enum": ["none", "pen", "wrench", "coffee", "loupe", "megaphone", "clipboard", "compass", "headset", "chart"] }
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "round",
+                  "bean",
+                  "pointed",
+                  "cloud",
+                  "hex",
+                  "squircle",
+                  "pebble",
+                  "egg",
+                  "capsule"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "eyes": {
+                "type": "string",
+                "enum": [
+                  "pill",
+                  "big",
+                  "happy",
+                  "wink",
+                  "surprised",
+                  "squint",
+                  "sleepy",
+                  "heart",
+                  "star",
+                  "code"
+                ]
+              },
+              "acc": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "pen",
+                  "wrench",
+                  "coffee",
+                  "loupe",
+                  "megaphone",
+                  "clipboard",
+                  "compass",
+                  "headset",
+                  "chart"
+                ]
+              }
             }
           },
           "instructions": {
@@ -427,6 +521,1004 @@
             "minimum": 1
           }
         }
+      },
+      "V1Error": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "V1ApprovalDecisionRequest": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "approved": {
+            "type": "boolean"
+          },
+          "claimAction": {
+            "type": "string",
+            "enum": [
+              "queue",
+              "new_branch",
+              "cancel"
+            ]
+          }
+        },
+        "required": [
+          "threadKey",
+          "approved"
+        ],
+        "additionalProperties": false
+      },
+      "V1ApprovalList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "approvals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "approvalId": {
+                  "type": "string"
+                },
+                "threadKey": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "number"
+                },
+                "decidedAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "approvalId"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "decided": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "approvalId": {
+                  "type": "string"
+                },
+                "threadKey": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "number"
+                },
+                "decidedAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "approvalId"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "approvals",
+          "decided"
+        ],
+        "additionalProperties": false
+      },
+      "V1ArtifactList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "threadId": {
+            "type": "string"
+          },
+          "artifacts": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "mediaType": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "bytes": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "artifactId": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "version": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sourceRunId": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "index",
+                "path",
+                "mediaType",
+                "bytes",
+                "sha256"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "threadId",
+          "artifacts"
+        ],
+        "additionalProperties": false
+      },
+      "V1ComputerList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "computers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "machineId": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "connectedAt": {
+                  "type": "number"
+                },
+                "lastSeenAt": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "computers"
+        ],
+        "additionalProperties": false
+      },
+      "V1ConnectionList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string"
+                },
+                "workspaceId": {
+                  "type": "string"
+                },
+                "providerKey": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "generation": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "state": {
+                  "type": "string"
+                },
+                "identityLabel": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "readiness": {
+                  "type": "string"
+                },
+                "grantCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "uncertainExecution": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "providerKey",
+                "state"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "connections"
+        ],
+        "additionalProperties": false
+      },
+      "V1EmployeeList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "orgId": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "config": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "createdAt": {
+                  "type": "number"
+                },
+                "updatedAt": {
+                  "type": "number"
+                },
+                "archivedAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "orgId",
+                "slug",
+                "version",
+                "config",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "agents"
+        ],
+        "additionalProperties": false
+      },
+      "V1RoomList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "roomId": {
+                  "type": "string"
+                },
+                "tenantId": {
+                  "type": "string"
+                },
+                "workspaceId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "type": "string",
+                  "enum": [
+                    "private",
+                    "shared"
+                  ]
+                },
+                "createdAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "roomId",
+                "title"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "rooms"
+        ],
+        "additionalProperties": false
+      },
+      "V1OpenAIModelList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "object": {
+                  "type": "string",
+                  "const": "model"
+                },
+                "created": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "owned_by": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "object",
+                "created",
+                "owned_by"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "object",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "V1OpenAIChatCompletionRequest": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "messages": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "system",
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 12000
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "stream": {
+            "type": "boolean"
+          },
+          "user": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "conversationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "model",
+          "messages"
+        ],
+        "additionalProperties": {}
+      },
+      "V1OpenAIChatCompletion": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "object": {
+            "type": "string",
+            "const": "chat.completion"
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "model": {
+            "type": "string"
+          },
+          "choices": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "message": {
+                  "type": "object",
+                  "properties": {
+                    "role": {
+                      "type": "string",
+                      "const": "assistant"
+                    },
+                    "content": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "role",
+                    "content"
+                  ],
+                  "additionalProperties": false
+                },
+                "finish_reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "stop",
+                        "length",
+                        "content_filter"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "index",
+                "message",
+                "finish_reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "created",
+          "model",
+          "choices"
+        ],
+        "additionalProperties": false
+      },
+      "DevicePairingCreateRequest": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deviceName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "platform": {
+            "default": "unknown",
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "web",
+              "desktop",
+              "unknown"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "DevicePairingCreateResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "pairingId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "qrPayload": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ok",
+          "pairingId",
+          "code",
+          "qrPayload",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "DevicePairingRedeemRequest": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64
+          },
+          "deviceName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "platform": {
+            "default": "unknown",
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "web",
+              "desktop",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "deviceName"
+        ],
+        "additionalProperties": false
+      },
+      "DevicePairingRedeemResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "device": {
+            "type": "object",
+            "properties": {
+              "deviceId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "platform": {
+                "type": "string",
+                "enum": [
+                  "ios",
+                  "android",
+                  "web",
+                  "desktop",
+                  "unknown"
+                ]
+              },
+              "createdAt": {
+                "type": "number"
+              },
+              "lastSeenAt": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "revokedAt": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "deviceId",
+              "name",
+              "platform",
+              "createdAt",
+              "lastSeenAt",
+              "revokedAt"
+            ],
+            "additionalProperties": false
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "accessTokenExpiresAt": {
+            "type": "number"
+          },
+          "refreshTokenExpiresAt": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ok",
+          "device",
+          "refreshToken",
+          "accessToken",
+          "accessTokenExpiresAt",
+          "refreshTokenExpiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "DeviceRefreshRequest": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "minLength": 24,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "refreshToken"
+        ],
+        "additionalProperties": false
+      },
+      "DeviceRefreshResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "device": {
+            "type": "object",
+            "properties": {
+              "deviceId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "platform": {
+                "type": "string",
+                "enum": [
+                  "ios",
+                  "android",
+                  "web",
+                  "desktop",
+                  "unknown"
+                ]
+              },
+              "createdAt": {
+                "type": "number"
+              },
+              "lastSeenAt": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "revokedAt": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "deviceId",
+              "name",
+              "platform",
+              "createdAt",
+              "lastSeenAt",
+              "revokedAt"
+            ],
+            "additionalProperties": false
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "accessTokenExpiresAt": {
+            "type": "number"
+          },
+          "refreshTokenExpiresAt": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ok",
+          "device",
+          "refreshToken",
+          "accessToken",
+          "accessTokenExpiresAt",
+          "refreshTokenExpiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "DeviceList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "deviceId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "platform": {
+                  "type": "string",
+                  "enum": [
+                    "ios",
+                    "android",
+                    "web",
+                    "desktop",
+                    "unknown"
+                  ]
+                },
+                "createdAt": {
+                  "type": "number"
+                },
+                "lastSeenAt": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "revokedAt": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "deviceId",
+                "name",
+                "platform",
+                "createdAt",
+                "lastSeenAt",
+                "revokedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "devices"
+        ],
+        "additionalProperties": false
+      },
+      "NotificationEndpointInput": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "webpush",
+              "slack",
+              "email"
+            ]
+          },
+          "endpoint": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 4096
+          },
+          "keys": {
+            "type": "object",
+            "properties": {
+              "auth": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 512
+              },
+              "p256dh": {
+                "type": "string",
+                "minLength": 16,
+                "maxLength": 1024
+              }
+            },
+            "required": [
+              "auth",
+              "p256dh"
+            ],
+            "additionalProperties": false
+          },
+          "metadata": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "channel",
+          "endpoint"
+        ],
+        "additionalProperties": false
+      },
+      "NotificationPreference": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "events": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "approval-needed",
+                "run-finished",
+                "question"
+              ]
+            },
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "channels": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "webpush",
+                "slack",
+                "email",
+                "apns",
+                "fcm",
+                "expo"
+              ]
+            },
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          }
+        },
+        "additionalProperties": false
       }
     }
   },
@@ -877,6 +1969,987 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/approvals": {
+      "get": {
+        "operationId": "listApprovals",
+        "tags": [
+          "approvals"
+        ],
+        "summary": "List pending and decided approvals",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ApprovalList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/approvals/{approvalId}/decision": {
+      "post": {
+        "operationId": "decideApproval",
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Approve or reject an approval",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "approvalId",
+            "in": "path",
+            "required": true,
+            "description": "Approval identifier",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ApprovalDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decision recorded"
+          },
+          "400": {
+            "description": "Invalid body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Approval not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/employees": {
+      "get": {
+        "operationId": "listEmployees",
+        "tags": [
+          "employees"
+        ],
+        "summary": "List employee definitions visible to the caller",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1EmployeeList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms": {
+      "get": {
+        "operationId": "listRooms",
+        "tags": [
+          "rooms"
+        ],
+        "summary": "List collaboration rooms",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1RoomList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connections": {
+      "get": {
+        "operationId": "listConnections",
+        "tags": [
+          "connections"
+        ],
+        "summary": "List workspace integration connections",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-shiba-workspace",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ConnectionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Workspace selector required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/computers": {
+      "get": {
+        "operationId": "listComputers",
+        "tags": [
+          "computers"
+        ],
+        "summary": "List shared computers for the caller workspace",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ComputerList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/computers/{machineId}/revoke": {
+      "post": {
+        "operationId": "revokeComputer",
+        "tags": [
+          "computers"
+        ],
+        "summary": "Revoke a shared computer",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "machineId",
+            "in": "path",
+            "required": true,
+            "description": "Machine identifier",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Computer revoked"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/artifacts": {
+      "get": {
+        "operationId": "listThreadArtifacts",
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "List artifact metadata for a thread run",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "description": "Thread or run identifier",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ArtifactList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/artifacts/{index}/content": {
+      "get": {
+        "operationId": "getThreadArtifactContent",
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Download a verified artifact",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "description": "Thread or run identifier",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "description": "Artifact index",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artifact bytes",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid artifact identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Artifact not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/models": {
+      "get": {
+        "operationId": "listOpenAiModels",
+        "tags": [
+          "openai-compatible"
+        ],
+        "summary": "List employees as OpenAI-compatible model IDs",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1OpenAIModelList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/completions": {
+      "post": {
+        "operationId": "createOpenAiChatCompletion",
+        "tags": [
+          "openai-compatible"
+        ],
+        "summary": "Run inference-only employee chat through an OpenAI-compatible shape",
+        "description": "With `stream: true`, the successful response is `text/event-stream` containing OpenAI chat completion chunks followed by `[DONE]`; without streaming it is the JSON chat completion schema below.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1OpenAIChatCompletionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1OpenAIChatCompletion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Employee model not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/pairing-codes": {
+      "post": {
+        "operationId": "createDevicePairingCode",
+        "tags": [
+          "devices"
+        ],
+        "summary": "Create a short-lived single-use device pairing code and QR payload",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicePairingCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevicePairingCreateResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Dashboard session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/pair": {
+      "post": {
+        "operationId": "redeemDevicePairingCode",
+        "tags": [
+          "devices"
+        ],
+        "summary": "Redeem a single-use pairing code for device credentials",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicePairingRedeemRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevicePairingRedeemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, expired, or used code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/refresh": {
+      "post": {
+        "operationId": "refreshDeviceCredentials",
+        "tags": [
+          "devices"
+        ],
+        "summary": "Rotate a device refresh token and mint a short-lived access JWT",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRefreshResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, expired, rotated, or replayed token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices": {
+      "get": {
+        "operationId": "listDevices",
+        "tags": [
+          "devices"
+        ],
+        "summary": "List the caller's paired devices",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/{deviceId}/revoke": {
+      "post": {
+        "operationId": "revokeDevice",
+        "tags": [
+          "devices"
+        ],
+        "summary": "Revoke a paired device and all refresh tokens",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "path",
+            "required": true,
+            "description": "Device identifier",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Device revoked"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Device not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/stream-tickets": {
+      "post": {
+        "operationId": "createThreadStreamTicket",
+        "tags": [
+          "threads"
+        ],
+        "summary": "Mint a short-lived single-thread stream URL capability",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "description": "Thread identifier",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stream ticket"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/endpoints": {
+      "get": {
+        "operationId": "listNotificationEndpoints",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "List redacted notification delivery endpoints",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Endpoint list"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "registerNotificationEndpoint",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Register an encrypted webpush, Slack, or email endpoint",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationEndpointInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Endpoint registered"
+          },
+          "400": {
+            "description": "Invalid body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/preferences": {
+      "get": {
+        "operationId": "getNotificationPreferences",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Read notification event/channel preferences",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreference"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putNotificationPreferences",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Replace notification event/channel preferences",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPreference"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreference"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
                 }
               }
             }

@@ -111,6 +111,29 @@ and accepts the result only for that lease. A lost or expired lease is
 cancelled rather than redelivered. The host validates that its configured run
 root is inside an approved folder root before it polls or executes.
 
+The daemon can additionally confine non-personal API-key runs in per-command
+Docker containers with `SHIBA_LOCAL_EXECUTOR=docker`. This is an executor
+backend on the already paired host, not a second control plane or runtime lane:
+approval, machine pinning, leasing, cancellation, and result evidence remain in
+`LocalDispatch`. The host still clones the repository and collects diff/file
+evidence outside the container. Only allowlisted setup commands, harness argv,
+native harness sessions, and test commands run in the configured image
+(`SHIBA_RUNNER_IMAGE`, defaulting to the same `shiba-sandbox:local` image built
+from `apps/backend/Dockerfile`). Containers use an internal per-run Docker
+network, drop all Linux capabilities, disallow privilege escalation, run as the
+operator's host uid/gid where the platform exposes one, and mount only the
+per-run root. The daemon binds a reverse proxy on
+the network gateway, gives the harness a dummy provider key plus the proxy base
+URL, strips container-supplied credential headers and credential query keys,
+requires a per-run opaque capability path, allows only the pinned inference API
+path prefixes, and attaches the operator's real OpenAI/Anthropic key only in
+that host-side proxy. Personal subscription execution, subscription harnesses, OpenCode, and
+other non-API-key harnesses are refused in this slice rather than falling back
+to host execution. This Linux-only slice is narrower than Cloudflare Sandbox egress: the
+internal network has no internet route, but Docker does not by itself promise
+the same Worker-mediated host/path policy or isolation from host-local services. Do not describe it
+as Cloudflare sandbox equivalence.
+
 ## 5. Employee app-tool flow
 
 Not every employee action uses the sandbox lane. A turn pinned to a custom
@@ -129,7 +152,35 @@ repository. It does not prove that connected-app mutations are production-ready.
 Mutations still need action-specific approval, adapter support, receipts, and
 idempotency behavior.
 
-## 6. Harness architecture
+## 6. Watched routine requests
+
+A schedule trigger may carry one declarative public HTTPS URL watch. The
+`Automations` Durable Object reads at most 16 KiB before dispatch, with a
+five-second timeout and exactly one immediate retry. The first successful read
+only records a SHA-256 baseline. Later ticks compare that baseline with the
+last hash whose wake was durably queued: unchanged output and failures record
+`lastSkip` and never queue work. Changed output is escaped, secret-scrubbed,
+truncated to the remaining approval-task budget, and embedded as untrusted
+external data in the approval task. The hash advances only after queueing, so
+a failed or skipped wake is retried on a later tick instead of being lost.
+A durable one-minute lease prevents overlapping ticks from probing or waking
+the same routine twice. This pre-dispatch watch is observation only. It does
+not start a sandbox, bypass `runWhen`, budgets, overlap policy, or exact human
+approval. Command and local script watches are not implemented, and the reason
+is structural rather than incidental: a watch must evaluate inside the Worker
+before any model wake, a Worker cannot execute shell commands, and running
+probes inside a sandbox before approval would violate the approval-first
+invariant. A command watch therefore needs a different host — for example a
+paired local daemon — with its own trust design before it can exist at all.
+
+## 7. Editable draft approvals
+
+The dashboard can edit an email draft while it remains in `draft` state. Once a
+draft is queued for approval, it is immutable and the approval freezes the exact
+recipient, subject, and body. Rejection or a pre-transmission failure returns it
+to editable draft state.
+
+## 8. Harness architecture
 
 The harness seam is the execution transport inside a lane, not the product
 center.
@@ -151,7 +202,7 @@ The old statement “OpenCode is the coding harness” is no longer architectura
 sufficient. OpenCode is one harness lane. `OpenCodeAgent` is the legacy name of
 the sandbox execution child that can coordinate multiple harness lanes.
 
-## 7. Model and credential routing
+## 9. Model and credential routing
 
 Model routing is frozen before approval. Depending on the lane, the route can
 come from a role pin, an employee/custom agent default, a user connection, an
@@ -168,7 +219,7 @@ Credential rules remain load-bearing:
 - a stored secret or successful callback is not proof that a provider works.
   Capability probing and run evidence are required.
 
-## 8. Auth surfaces
+## 10. Auth surfaces
 
 Every ingress surface authenticates independently:
 
@@ -177,6 +228,7 @@ Every ingress surface authenticates independently:
 - Slack, Discord, Telegram, GitHub, email, and webhook signature or secret
   checks;
 - MCP bearer/OAuth behavior;
+- `/api/v1` session, scoped API key, OAuth token, stream-ticket, or paired-device JWT verification;
 - local daemon bearer/pairing;
 - internal Worker-to-Durable-Object signing.
 
@@ -184,7 +236,7 @@ Do not inherit trust across surfaces. A valid Slack message is not dashboard
 authority. A valid MCP token is not local-daemon authority. A paired machine is
 not a workspace admin.
 
-## 9. Monorepo ownership
+## 11. Monorepo ownership
 
 | Area | Owner |
 |---|---|
@@ -200,7 +252,7 @@ Boundary types that cross Worker, dashboard, sandbox, MCP, or daemon belong in
 `packages/shared`. Keep that package free of Worker bindings, provider clients,
 DOM dependencies, and credentials.
 
-## 10. Current structural risks
+## 12. Current structural risks
 
 1. `apps/backend/src/agents/orchestrator.ts` is 8,057 lines. It owns too much:
    conversation, employee policy, intake, approval, dispatch, recovery,
@@ -217,7 +269,7 @@ DOM dependencies, and credentials.
    release risk. Bindings, secrets, vars, migrations, queues, workflows, and
    container settings need parity checks.
 
-## 11. What to improve first
+## 13. What to improve first
 
 1. Split orchestrator responsibilities into owned modules before adding more
    employee-platform behavior.

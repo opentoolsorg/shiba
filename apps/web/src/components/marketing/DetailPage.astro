@@ -11,12 +11,12 @@ interface Props {
   breadcrumbs: Array<{ name: string; path: string }>;
 }
 const { item, items, basePath, sectionName, breadcrumbs } = Astro.props;
-const related = items.filter((entry) => entry.slug !== item.slug).slice(0, 3);
+const related = (item.relatedSlugs?.map((slug) => items.find((entry) => entry.slug === slug)).filter((entry): entry is MarketingItem => Boolean(entry)) ?? items.filter((entry) => entry.slug !== item.slug)).slice(0, 3);
 const isFeature = sectionName === 'features';
-const pageTitle = isFeature
+const pageTitle = item.seoTitle ?? (isFeature
   ? `${item.name} — AI employee feature | Shiba`
-  : `AI employees for ${item.name} — Shiba`;
-const pageDescription = `${item.summary} Learn how Shiba keeps this work scoped, reviewable, and approval-first.`;
+  : `AI employees for ${item.name} — Shiba`);
+const pageDescription = item.seoDescription ?? `${item.summary} Learn how Shiba keeps this work scoped, reviewable, and approval-first.`;
 const pageUrl = `https://tryshiba.dev${basePath}/${item.slug}/`;
 const workflowLabels = ['Brief', 'Approve', 'Review'];
 const faqs = [
@@ -58,7 +58,7 @@ const schemas = [
     <section class="detail-hero" data-motion="hero">
       <div class="lp-shell detail-hero-inner">
         <p class="lp-eyebrow">{sectionName} / {item.eyebrow}</p>
-        <h1>{item.name}</h1>
+        <h1>{item.headline ?? item.name}</h1>
         <p class="detail-lead">{item.summary}</p>
         <div class="detail-metrics"><span>{item.outcome}</span><span>{item.cadence}</span><span>Approval-first</span></div>
         <div class="detail-flow" aria-label="Approval-first workflow">
@@ -78,9 +78,9 @@ const schemas = [
         <p class="lp-eyebrow">How it works</p>
         <h2>Clear scope. Reviewable output. Human control.</h2>
         <p class="detail-intro">
-          {isFeature
+          {item.useCase ?? (isFeature
             ? `${item.name} is designed as a controlled Shiba workflow, not a background automation. Use it when you need ${item.outcome.toLowerCase()} with a visible approval boundary.`
-            : `For ${item.name}, Shiba turns repeated team work into reviewable briefs and artifacts. Use it when you need ${item.outcome.toLowerCase()} without giving up ownership or the final decision.`}
+            : `For ${item.name}, Shiba turns repeated team work into reviewable briefs and artifacts. Use it when you need ${item.outcome.toLowerCase()} without giving up ownership or the final decision.`)}
         </p>
         <div class="detail-points">
           {item.points.map((point, index) => (
@@ -103,8 +103,31 @@ const schemas = [
           <li>Scoped workspace and repository access</li>
           <li>Review before publishing or sending</li>
         </ul>
-        <a class="lp-btn lp-btn-primary" href="/docs/overview/">Read the docs</a>
+        {item.prerequisites && (
+          <div class="boundary-prereqs">
+            <span>Before starting</span>
+            <ul>{item.prerequisites.map((prerequisite) => <li>{prerequisite}</li>)}</ul>
+          </div>
+        )}
+        <a class="lp-btn lp-btn-primary" href={item.docsPath ?? '/docs/overview/'}>Read the docs</a>
       </aside>
+    </section>
+
+    <section class="lp-shell example-section" aria-labelledby="example-brief-title" data-motion="reveal">
+      <div class="example-copy">
+        <p class="lp-eyebrow">Example brief</p>
+        <h2 id="example-brief-title">Start narrow enough to verify.</h2>
+        <p>A useful first run names one artifact, the exact context it may use, and the decision a human still owns. For {item.name}, that means asking for {item.outcome.toLowerCase()} while keeping the boundary explicit: {item.boundary}</p>
+      </div>
+      <div class="example-console" aria-label="Illustrative employee brief">
+        <div class="example-console-head"><span></span><span></span><span></span><strong>Shiba task brief</strong></div>
+        <ol>
+          <li><b>Artifact</b><span>{item.example ?? item.outcome}</span></li>
+          <li><b>Context</b><span>{isFeature ? 'Approved workspace, repository, and instructions' : 'Supplied team context and one clearly named responsibility'}</span></li>
+          <li><b>Review</b><span>{item.points[1] ?? item.points[0]}</span></li>
+          <li><b>Boundary</b><span>{item.boundary}</span></li>
+        </ol>
+      </div>
     </section>
 
     <section class="lp-shell proof-section" aria-label={`${item.name} review surface`} data-motion="reveal">
@@ -114,12 +137,12 @@ const schemas = [
       </div>
       <div class="proof-grid">
         <article>
-          <span>Expected outcome</span>
+          <span>Example deliverable</span>
           <h3>{item.outcome}</h3>
           <p>Use the outcome as the acceptance shape for the brief, then inspect the returned artifact against it.</p>
         </article>
         <article>
-          <span>Operating rhythm</span>
+          <span>Example task rhythm</span>
           <h3>{item.cadence}</h3>
           <p>Repeat the workflow only where review cost stays lower than the value of the prepared work.</p>
         </article>
@@ -151,7 +174,7 @@ const schemas = [
       <h2>Put {item.name} inside a workflow you own.</h2>
       <p>Self-hosted AI employees for code, research, marketing, and operations — with approval before execution.</p>
       <div class="detail-cta-actions">
-        <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open the app</a>
+        <a class="lp-btn lp-btn-primary" href={item.ctaHref ?? 'https://app.tryshiba.dev/tasks/'}>{item.ctaLabel ?? 'Open the app'}</a>
         <a class="lp-btn lp-btn-secondary" href={`${basePath}/`}>Back to {sectionName}</a>
       </div>
     </section>
@@ -197,8 +220,23 @@ const schemas = [
   .boundary-card h2 { margin: 18px 0 10px; font-size: 28px; letter-spacing: -.03em; }
   .boundary-card p { margin: 0 0 18px; color: var(--lp-ink2); font-size: 14px; line-height: 1.65; }
   .boundary-card ul { display: grid; gap: 10px; margin: 0 0 24px; padding: 0; list-style: none; }
+  .boundary-prereqs { margin-top: -6px; margin-bottom: 24px; padding-top: 16px; border-top: 1px solid var(--lp-line); }
+  .boundary-prereqs > span { display: block; margin-bottom: 10px; color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .11em; text-transform: uppercase; }
+  .boundary-prereqs ul { margin-bottom: 0; }
   .boundary-card li { position: relative; padding-left: 20px; color: var(--lp-ink); font-size: 13px; line-height: 1.45; }
   .boundary-card li::before { content: '✓'; position: absolute; left: 0; color: var(--lp-accent); font-weight: 600; }
+  .example-section { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: 28px; padding-block: 8px 56px; }
+  .example-copy h2 { margin: 0; font-size: clamp(32px, 4.8vw, 52px); line-height: 1.02; letter-spacing: -.048em; }
+  .example-copy p:not(.lp-eyebrow) { margin: 18px 0 0; color: var(--lp-ink2); font-size: 15px; line-height: 1.65; }
+  .example-console { align-self: center; overflow: hidden; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); box-shadow: var(--lp-shadow); }
+  .example-console-head { display: flex; align-items: center; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--lp-line); background: var(--lp-panel); }
+  .example-console-head span { width: 8px; height: 8px; border-radius: 999px; background: var(--lp-line2); }
+  .example-console-head strong { margin-left: 7px; color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .1em; text-transform: uppercase; }
+  .example-console ol { display: grid; margin: 0; padding: 0; list-style: none; }
+  .example-console li { display: grid; grid-template-columns: 92px 1fr; gap: 14px; padding: 15px 18px; }
+  .example-console li + li { border-top: 1px solid var(--lp-line); }
+  .example-console b { color: var(--lp-accent); font: 600 10px/1.5 var(--lp-font-mono); letter-spacing: .09em; text-transform: uppercase; }
+  .example-console li span { color: var(--lp-ink2); font-size: 13px; line-height: 1.5; }
   .proof-section, .faq-section { padding-block: 20px 64px; }
   .section-head { margin-bottom: 28px; }
   .proof-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -231,6 +269,7 @@ const schemas = [
     .detail-flow-step span { grid-row: auto; }
     .detail-body { grid-template-columns: 1fr; }
     .boundary-card { position: static; }
+    .example-section { grid-template-columns: 1fr; }
     .proof-grid, .related-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 620px) {
@@ -248,6 +287,7 @@ const schemas = [
     .detail-flow-step strong { font-size: 15px; }
     .detail-flow-step small { font-size: 10px; }
     .detail-points article { grid-template-columns: 1fr; gap: 12px; }
+    .example-console li { grid-template-columns: 1fr; gap: 4px; }
     .detail-cta { padding: 30px 20px; }
     .proof-grid, .related-grid { grid-template-columns: 1fr; }
   }

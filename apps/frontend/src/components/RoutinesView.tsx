@@ -164,6 +164,8 @@ export function RoutinesList({ routines, error, onChanged }: { routines: Routine
           <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">{routine.schedule ? `Repeats ${routineCadence(routine.schedule, routine.timezone).replace(/^Every /, "every ")}` : "Webhook routine"}</p>
           <p className="mt-1 text-xs">{record.enabled ? `Next run: ${routine.nextRunAt ? new Date(routine.nextRunAt).toLocaleString(undefined, { timeZone: routine.timezone }) : "Unavailable"}` : "Paused"}</p>
           <p className="mt-1 text-xs">Last run: {routineOutcome(record.occurrences?.at(-1)?.outcome, Boolean(record.lastTriggeredAt))}</p>
+          {record.lastSkip ? <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Last skip: {record.lastSkip.reason}</p> : null}
+          {record.triggers.find((trigger) => trigger.watch)?.watch?.url ? <p className="mt-1 break-all text-xs text-[var(--muted-foreground-2)]">Watches {record.triggers.find((trigger) => trigger.watch)?.watch?.url}</p> : null}
           {record.triggers.some((trigger) => trigger.kind === "webhook") ? <div className="mt-2 flex flex-wrap items-center gap-2">
             <code className="break-all">{`${window.location.origin}/api/hooks/${encodeURIComponent(record.id)}`}</code>
             <button type="button" className={control} disabled={busy === record.id} onClick={() => void changeSecret(record.id, "POST")}>Rotate secret</button>
@@ -202,6 +204,7 @@ export function RepeatRoutineDialog({ source, employees, onClose, onCreated }: {
   const [weekday, setWeekday] = useState(1);
   const [day, setDay] = useState(1);
   const [custom, setCustom] = useState("0 9 * * 1");
+  const [watchUrl, setWatchUrl] = useState("");
   const [employee, setEmployee] = useState(source.customAgentId ?? "");
   const [skip, setSkip] = useState(true);
   const [enabled, setEnabled] = useState(true);
@@ -212,7 +215,7 @@ export function RepeatRoutineDialog({ source, employees, onClose, onCreated }: {
     try {
       Intl.DateTimeFormat(undefined, { timeZone: timezone });
       const cron = routineCron(preset, time, weekday, day, custom);
-      const response = await fetch("/api/automations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...source, name: name.trim(), enabled, skipWhilePending: skip, customAgentId: employee || undefined, triggers: [{ kind: "schedule", cron, timezone }] }) });
+      const response = await fetch("/api/automations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...source, name: name.trim(), enabled, skipWhilePending: skip, customAgentId: employee || undefined, triggers: [{ kind: "schedule", cron, timezone, ...(watchUrl.trim() ? { watch: { kind: "url", url: watchUrl.trim() } } : {}) }] }) });
       const body = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(body.error || "Could not create routine.");
       onCreated(); onClose();
@@ -229,6 +232,7 @@ export function RepeatRoutineDialog({ source, employees, onClose, onCreated }: {
       {preset === "monthly" ? <label className="flex flex-col gap-1 text-sm">Date of month<input className={control} type="number" min={1} max={31} value={day} onChange={(event) => setDay(Number(event.target.value))} /></label> : null}
       {preset === "custom" ? <label className="flex flex-col gap-1 text-sm">Cron expression<input required className={control} value={custom} onChange={(event) => setCustom(event.target.value)} /><span>Five fields; at most one run every five minutes.</span></label> : <label className="flex flex-col gap-1 text-sm">Time<input required className={control} type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>}
       <label className="flex flex-col gap-1 text-sm">Timezone<input required className={control} value={timezone} onChange={(event) => setTimezone(event.target.value)} /></label>
+      <label className="flex flex-col gap-1 text-sm">Watch URL (optional)<input className={control} type="url" inputMode="url" placeholder="https://status.example.com/feed" value={watchUrl} onChange={(event) => setWatchUrl(event.target.value)} /><span className="text-xs text-[var(--muted-foreground-2)]">The first read records a baseline. Later ticks wake the model only when the bounded response changes.</span></label>
       <label className="flex flex-col gap-1 text-sm">Employee<select className={control} value={employee} onChange={(event) => setEmployee(event.target.value)}><option value="">Workspace default</option>{employees.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={skip} onChange={(event) => setSkip(event.target.checked)} />Skip while the previous run is waiting for approval</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />Enabled</label>

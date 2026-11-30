@@ -48,6 +48,7 @@ import { assertPersonalConfigurationSafe, assertPersonalEnvelope, personalGitArg
 import { captureExpectedDeliverables, validateExpectedDeliverables } from "./local-deliverables.mjs";
 import { collectLocalRepositorySnapshot } from "./local-repository-snapshot.mjs";
 import { connectReasonNetworkStdio, createReasonNetworkCompanion } from "./reason-network-companion.mjs";
+import { DockerRunner, advertisedDockerHarnesses, dockerRunnerConfig, dockerRunnerRequested, providerForDockerEnvelope, reapDockerRunnerResources } from "./docker-runner.mjs";
 
 const LOCAL_RUN_ROOT_TOKEN = "${SHIBA_LOCAL_RUN_ROOT}";
 const MAX_STDERR_TAIL_CHARS = 8_000;
@@ -178,6 +179,8 @@ let agentHostMode = false;
 let agentHost = null;
 let deviceSigningKey = null;
 let activeAgentCommand = null;
+let dockerRunnerEnabled = false;
+let activeDockerRunner = null;
 
 const AGENT_HOST_POLL_WAIT_MS = 25_000;
 const AGENT_HOST_WORDS = [
@@ -756,7 +759,7 @@ function childEnvironment(harness) {
 function runProcess(argv, opts = {}) {
   const execution = opts.execution;
   if (execution && Date.now() >= execution.deadlineAt) execution.stop("Local run deadline exceeded.");
-  if (stopping || terminationFailure || execution?.signal.aborted || execution?.finished()) {
+  if (!opts.cleanup && (stopping || terminationFailure || execution?.signal.aborted || execution?.finished())) {
     return Promise.resolve({ stdout: "", stderr: "Local execution was stopped before spawning a command.", exitCode: -2, timedOut: true });
   }
   return new Promise((resolve) => {
@@ -814,7 +817,11 @@ async function scopedLocalExec(argv, allowlist, opts = {}) {
     return { stdout: "", stderr: "", exitCode: -1, refused: true };
   }
   const started = Date.now();
-  const result = await runProcess(argv, opts);
+  const dockerRunner = opts.dockerRunner;
+  const launch = dockerRunner ? dockerRunner.launchArgv(argv, { cwd: opts.cwd, env: opts.env ?? {} }) : argv;
+  const runOpts = { ...opts, cwd: dockerRunner ? undefined : opts.cwd, env: dockerRunner ? childEnvironment() : opts.env };
+  delete runOpts.dockerRunner;
+  const result = await runProcess(launch, runOpts);
   milestone(
     "exec.settled",
     result.exitCode < -1
@@ -886,6 +893,8 @@ async function execute(envelope, claimToken) {
     env[key] = substitute(value, root);
   }
   env.HOME = homeDir;
+  let executionEnv = env;
+  let dockerRunner = null;
 
   const deadline = envelope.deadlineAt - startedAt;
   const remaining = () => Math.max(1, deadline - (Date.now() - startedAt));
@@ -999,19 +1008,41 @@ async function execute(envelope, claimToken) {
       if (base.exitCode !== 0 || !/^[a-f0-9]{40}$/.test(baseRevision)) return errorResult("Could not freeze the repository base revision.");
     }
 
+    if (dockerRunnerEnabled) {
+      try {
+        const provider = providerForDockerEnvelope(envelope);
+        const config = dockerRunnerConfig(process.env);
+        dockerRunner = new DockerRunner({
+          ...config,
+          root,
+          sandboxId: envelope.sandboxId,
+          provider,
+          credential: process.env[provider.keyEnv],
+          hostRun: (argv, opts) => runProcess(argv, { ...opts, cleanup: true }),
+        });
+        await dockerRunner.start();
+        activeDockerRunner = dockerRunner;
+        executionEnv = dockerRunner.prepareSessionEnv(env);
+      } catch (error) {
+        return errorResult(`Docker runner setup failed before execution: ${error.message}`);
+      }
+    }
+
     // 2. setup ops — the same prefix allowlist the sandbox adapter applies.
     await fs.mkdir(homeDir, { recursive: true });
     // Subscription CLIs read auth from the run HOME. Copy those files
     // read-only. Never symlink the operator's ~/.claude or ~/.codex.
-    if (!personalBinding) await copyOperatorAuth(homeDir, process.env.HOME);
+    // Docker runner mode never copies operator credentials into a container.
+    if (!personalBinding && !dockerRunnerEnabled) await copyOperatorAuth(homeDir, process.env.HOME);
     for (const argv of envelope.setupCommands) {
       if (stopReason) return errorResult(stopReason);
       const resolved = argv.map((part) => substitute(part, root));
       const result = await scopedLocalExec(resolved, envelope.setupAllowlist, {
         cwd: cloneDir,
         timeoutMs: 60_000,
-        env,
+        env: executionEnv,
         execution,
+        dockerRunner,
       });
       if (result.refused || result.exitCode !== 0) {
         return errorResult(
@@ -1055,12 +1086,13 @@ async function execute(envelope, claimToken) {
         model: session.model,
         ...(session.reasoningEffort ? { reasoningEffort: session.reasoningEffort } : {}),
         permissionMode: session.permissionMode,
-        cwd: cloneDir,
+        cwd: dockerRunner ? dockerRunner.containerPath(cloneDir) : cloneDir,
+        ...(dockerRunner ? { spawnCwd: cloneDir, spawnEnv: childEnvironment() } : {}),
         // Session JSONL stays under the run home. The worktree diff must not
         // pick up the log as a changed file.
         logDir: homeDir,
         prompt: envelope.task,
-        env,
+        env: executionEnv,
         ...(personalBinding ? personalSessionOptions(envelope.harness) : {}),
         ...(personalBinding ? { exactApprovalReview: true,
           validateApprovalReview: detail => isSafePersonalApprovalReview(detail, process.env.HOME, envelope.harness) } : {}),
@@ -1071,8 +1103,13 @@ async function execute(envelope, claimToken) {
         // Session close, abort and deadlines share one bounded group cleanup.
         // Await the owned child before collection or another run can start.
         terminateChild: terminateOwnedChild,
-        ...(session.bin ? { bin: substitute(session.bin, root) } : {}),
-        ...(session.binArgs
+        ...(dockerRunner?.provider.harness === "codex" ? { launchArgs: [`openai_base_url=${JSON.stringify(dockerRunner.brokerBaseUrl())}`] } : {}),
+        ...(dockerRunner
+          ? dockerRunner.sessionLaunch(cloneDir)
+          : session.bin
+            ? { bin: substitute(session.bin, root) }
+            : {}),
+        ...(!dockerRunner && session.binArgs
           ? { binArgs: session.binArgs.map((part) => substitute(part, root)) }
           : {}),
         ...(session.resumeThreadId ? { resumeThreadId: session.resumeThreadId } : {}),
@@ -1151,9 +1188,12 @@ async function execute(envelope, claimToken) {
       };
     } else {
       const argv = envelope.argv.map((part) => substitute(part, root));
-      run = await runProcess(argv, {
-        cwd: cloneDir,
-        env,
+      const launch = dockerRunner
+        ? dockerRunner.launchArgv(argv, { cwd: cloneDir, env: executionEnv })
+        : argv;
+      run = await runProcess(launch, {
+        cwd: dockerRunner ? undefined : cloneDir,
+        env: dockerRunner ? childEnvironment() : executionEnv,
         timeoutMs: remaining(),
         execution,
         onChild: (child) => {
@@ -1218,9 +1258,10 @@ async function execute(envelope, claimToken) {
       const testArgv = envelope.testCommand.map((part) => substitute(part, root));
       const testRun = await scopedLocalExec(testArgv, envelope.execAllowlist, {
         cwd: cloneDir,
-        env,
+        env: executionEnv,
         timeoutMs: Math.min(remaining(), 5 * 60 * 1000),
         execution,
+        dockerRunner,
       });
       if (stopped()) return errorResult(stopReason, testRun.exitCode || -1);
       if (!testRun.refused) {
@@ -1240,6 +1281,8 @@ async function execute(envelope, claimToken) {
     clearInterval(controlTimer);
     clearTimeout(deadlineTimer);
     await Promise.all([...ownedChildren].map(terminateOwnedChild));
+    if (dockerRunner) await dockerRunner.close().catch((error) => console.error(`shiba-local: docker cleanup failed: ${error.message}`));
+    if (activeDockerRunner === dockerRunner) activeDockerRunner = null;
     stopActiveExecution = undefined;
     await releaseLease(envelope.sandboxId);
     if (personalBinding && !terminationFailure) await fs.rm(root, { recursive: true, force: true });
@@ -1415,6 +1458,8 @@ async function postResult(body) {
 // ── Loop ────────────────────────────────────────────────────────────────
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  try { dockerRunnerEnabled = dockerRunnerRequested(process.env); }
+  catch (error) { fail(error.message, EXIT_USAGE); }
   if (args.inspectPersonal) {
     console.log(JSON.stringify(await probePersonalAccount({ harness: args.inspectPersonal })));
     return;
@@ -1424,7 +1469,13 @@ async function main() {
   const initialConfig = await readConfig();
   const personalBoot = Boolean(args.personalSelection || initialConfig.personalExecution);
   if (personalBoot && process.env.SHIBA_REASON_NETWORK_COMPANION === "1") fail("Personal execution cannot use the companion lane.", EXIT_USAGE);
-  harnesses = personalBoot ? [args.personalSelection?.harness ?? initialConfig.personalSelection?.harness].filter(Boolean) : probeHarnesses();
+  harnesses = personalBoot ? [args.personalSelection?.harness ?? initialConfig.personalSelection?.harness].filter(Boolean) : dockerRunnerEnabled ? advertisedDockerHarnesses(process.env) : probeHarnesses();
+  if (dockerRunnerEnabled && process.platform !== "linux") fail("Docker runner mode is currently Linux-only; unset SHIBA_LOCAL_EXECUTOR or use host execution on this platform.", EXIT_USAGE);
+  if (dockerRunnerEnabled && harnesses.length === 0) fail("Docker runner mode requires OPENAI_API_KEY or ANTHROPIC_API_KEY on the operator host; keys never enter containers.", EXIT_USAGE);
+  if (dockerRunnerEnabled) {
+    const config = dockerRunnerConfig(process.env);
+    await reapDockerRunnerResources({ ...config, root: runRoot, hostRun: (argv, opts) => runProcess(argv, { ...opts, cleanup: true }) });
+  }
   if (!personalBoot) await refreshReasonNetworkCapability({ strict: process.env.SHIBA_REASON_NETWORK_COMPANION === "1" });
   agentHostMode = process.env.SHIBA_AGENT_HOST === "1" || Boolean(initialConfig.agentHost);
   if (agentHostMode && (personalBoot || reasonNetworkEnabled)) fail("Agent host mode cannot use personal or companion execution lanes.", EXIT_USAGE);
@@ -1622,6 +1673,7 @@ async function gracefulStop(code) {
   const held = heldClaim;
   if (held === undefined) process.exit(code);
   await Promise.all([...ownedChildren].map(terminateOwnedChild));
+  if (activeDockerRunner) await activeDockerRunner.close().catch(() => {});
   try {
     await Promise.race([
       post("result", {

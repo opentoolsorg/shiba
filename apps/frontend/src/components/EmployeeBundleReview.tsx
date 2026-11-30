@@ -4,6 +4,7 @@ import {
   type EmployeeBundle,
   type EmployeeBundleImportResult,
   type EmployeeBundlePreview,
+  type AgentPackageTranslationNotice,
 } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 
@@ -19,8 +20,9 @@ async function post<T>(path: string, body: unknown, workspaceId?: string): Promi
 }
 
 /** Recipes contain prose only; preview and import never install code or activate permissions. */
-export function EmployeeBundleReview({ recipe, onClose, onImported, workspaceId }: {
+export function EmployeeBundleReview({ recipe, onClose, onImported, workspaceId, translationNotice }: {
   recipe: EmployeeBundle; onClose: () => void; onImported: (result: EmployeeBundleImportResult) => void; workspaceId?: string;
+  translationNotice?: AgentPackageTranslationNotice | null;
 }): JSX.Element {
   const [selected, setSelected] = useState(() => recipe.skills.map(() => true));
   const [preview, setPreview] = useState<EmployeeBundlePreview | null>(null);
@@ -51,6 +53,11 @@ export function EmployeeBundleReview({ recipe, onClose, onImported, workspaceId 
   return <section aria-label="Review employee bundle" className="mt-4 min-w-0 border border-[var(--border-1)] bg-[var(--card)] p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Review {recipe.profile.name}</h3><button type="button" className={button} disabled={busy} onClick={onClose}>Close review</button></div>
     <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">Creates a workspace-visible archived bot and personal draft skills. Restore the bot and activate selected skills only after review. No accounts are connected, permissions granted, or skills activated. Conversation history and private memory are not copied automatically. Review all included prose for private information.</p>
+    {translationNotice ? <div className="mt-3 border border-[var(--border-1)] bg-[var(--bg)] p-3 text-xs" role="note" aria-label="Manifest translation report">
+      <p><span className="font-semibold">Static translation:</span> {translationNotice.sourceFormat}; {translationNotice.remoteMcp.length} remote MCP requirement{translationNotice.remoteMcp.length === 1 ? "" : "s"}.</p>
+      {translationNotice.warnings.map((warning) => <p key={warning} className="mt-1 text-[var(--muted-foreground-2)]">{warning}</p>)}
+      {translationNotice.unsupported.length ? <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 font-semibold">Unsupported package features not imported</summary><ul className="list-disc pl-5">{translationNotice.unsupported.map((item) => <li key={item}>{item}</li>)}</ul></details> : null}
+    </div> : null}
     <dl className="mt-3 grid gap-1 text-xs"><div><dt className="inline font-semibold">Role: </dt><dd className="inline">{recipe.profile.roleTemplateId ?? "Custom"}</dd></div><div><dt className="inline font-semibold">Requested tool: </dt><dd className="inline">{recipe.profile.harness}{recipe.profile.codingModel ? ` · ${recipe.profile.codingModel}` : ""} · configure your own provider before running</dd></div><div><dt className="inline font-semibold">Outputs: </dt><dd className="inline">{recipe.profile.expectedDeliverables.join(", ") || "Choose when creating a task"}</dd></div></dl>
     <details className="mt-3"><summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">Instructions and provenance</summary><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words border border-[var(--border-1)] p-2 text-xs">{recipe.profile.instructions}</pre>{recipe.profile.provenance ? <p className="mt-2 break-words font-mono text-xs">{recipe.profile.provenance.kind}: {recipe.profile.provenance.id}@{recipe.profile.provenance.revision}</p> : null}</details>
     <fieldset className="mt-3"><legend className="text-xs font-semibold">Copy selected skills as drafts</legend>{recipe.skills.length ? recipe.skills.map((skill, index) => <div key={index} className="py-2 text-xs"><label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={busy} checked={selected[index] ?? false} onChange={(event) => setSelected((old) => old.map((value, i) => i === index ? event.target.checked : value))}/><span>{skill.name}{skill.provenance ? ` · ${skill.provenance.id}@${skill.provenance.revision}` : ""}</span></label><details><summary className="cursor-pointer py-2">Read skill instructions</summary><pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words">{skill.instructions}</pre></details></div>) : <p className="mt-2 text-xs">No skill bodies included.</p>}</fieldset>

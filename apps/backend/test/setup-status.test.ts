@@ -240,7 +240,7 @@ describe("readSetupStatus channel setup truthfulness", () => {
 
 describe("GET /api/setup/status subscription diagnostics", () => {
   it("offers the provider fix on a fresh workspace without a gateway", async () => {
-    const response = await handleMeta(new Request("https://app.test/api/setup/status", {
+    const response = await handleMeta(new Request("http://localhost/api/setup/status", {
       headers: { "CF-Access-Authenticated-User-Email": "new@example.com" },
     }), setupStatusEnv());
     expect(response?.status).toBe(200);
@@ -259,11 +259,11 @@ describe("GET /api/setup/status subscription diagnostics", () => {
         get: (id: string) => ({ fetch: async () => Response.json({ connected: id === "ada@example.com", planUsageEnabled: true }) }),
       },
     } as unknown as Partial<Env>);
-    const connectedResponse = await handleMeta(new Request("https://app.test/api/setup/status", {
+    const connectedResponse = await handleMeta(new Request("http://localhost/api/setup/status", {
       headers: { "CF-Access-Authenticated-User-Email": "ada@example.com" },
     }), env);
     const connectedStatus = await connectedResponse?.json() as Awaited<ReturnType<typeof readSetupStatus>>;
-    const missingResponse = await handleMeta(new Request("https://app.test/api/setup/status", {
+    const missingResponse = await handleMeta(new Request("http://localhost/api/setup/status", {
       headers: { "CF-Access-Authenticated-User-Email": "grace@example.com" },
     }), env);
     const missingStatus = await missingResponse?.json() as Awaited<ReturnType<typeof readSetupStatus>>;

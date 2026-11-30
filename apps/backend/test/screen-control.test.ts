@@ -456,6 +456,47 @@ describe("POST /api/runs/<id>/screen", () => {
     expect(await res.json()).not.toHaveProperty("screenshotBase64");
   });
 
+
+  it("streams bounded JPEG frames over the authenticated read-only SSE lane", async () => {
+    const frame = { type: "frame", sequence: 1, at: 1_000, width: 1280, height: 800, jpegBase64: "/9j/4AAQSkZJRg==" };
+    const end = { type: "end", reason: "duration", sequence: 1 };
+    okExec.mockImplementation(async (_cmd: string, opts?: Parameters<SandboxOps["exec"]>[1]): Promise<ExecResult> => {
+      opts?.onOutput?.("stdout", `${JSON.stringify(frame)}\n${JSON.stringify(end)}\n`);
+      return { stdout: "", stderr: "", exitCode: 0 };
+    });
+    const instance = agent();
+    seedRun(instance, "running");
+    const res = await sendWorkerRequest(instance, new Request("https://internal/api/runs/run-1/screen/stream", {
+      method: "GET", headers: { [LOCAL_INTAKE_HEADER]: "screen:user-alpha" },
+    }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    const body = await res.text();
+    expect(body).toContain("event: ready");
+    expect(body).toContain("event: frame");
+    expect(body).toContain(frame.jpegBase64);
+    expect(body).toContain("event: control");
+    expect(body).toContain("event: end");
+    expect(tokenizeCommand(okExec.mock.calls[0]![0] ?? "")?.slice(0, 2)).toEqual(["shiba-run-computer", "stream"]);
+    expect(okExec.mock.calls.some(([cmd]) => tokenizeCommand(cmd)?.slice(0, 3).join(" ") === "shiba-run-computer control take")).toBe(false);
+  });
+
+  it("refuses a second concurrent stream for the same run generation", async () => {
+    let release: (value: ExecResult) => void = () => {};
+    okExec.mockImplementation(async () => new Promise<ExecResult>((resolve) => { release = resolve; }));
+    const instance = agent();
+    seedRun(instance, "running");
+    const make = () => sendWorkerRequest(instance, new Request("https://internal/api/runs/run-1/screen/stream", {
+      method: "GET", headers: { [LOCAL_INTAKE_HEADER]: "screen:user-alpha" },
+    }));
+    const first = await make();
+    expect(first.status).toBe(200);
+    const second = await make();
+    expect(second.status).toBe(429);
+    release({ stdout: "", stderr: "", exitCode: 69 });
+    await first.body?.cancel().catch(() => undefined);
+  });
+
   it("405s non-POST", async () => {
     const instance = agent();
     seedRun(instance, "running");

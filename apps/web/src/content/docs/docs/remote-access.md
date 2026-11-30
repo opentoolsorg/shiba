@@ -22,7 +22,7 @@ The connect command works once and expires after 15 minutes. If it expires, gene
 3. Choose an online computer with a compatible agent.
 4. Send the task, then review and approve the **exact request** before work starts.
 
-Connecting a computer does not approve work on it. Review the returned changes in the thread, just as you would for a cloud task.
+Connecting a computer does not approve work on it. Review the returned changes in the thread, just as you would for a cloud task. Operators can optionally confine supported non-personal local harness commands in Docker; that executor is narrower than cloud sandbox isolation and does not change the approval requirement.
 
 ## Understand the status
 

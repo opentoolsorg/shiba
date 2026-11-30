@@ -61,6 +61,15 @@ export interface CustomAgentChannelIdentities {
   email?: string;
 }
 
+/** Explicit per-employee inbound email routing state. Absent or disabled means off. */
+export interface CustomAgentEmailRouting {
+  enabled: boolean;
+  /** Full lowercase address managed through the EmailDirectory routing index. */
+  address: string;
+  /** Exact sender addresses allowed to create approval requests from mail. */
+  allowedSenders?: readonly string[];
+}
+
 import type { AgentMascotLook, CustomAgentMascotPreset } from "./agent-mascot.js";
 import type { AgentAvatarChoice } from "./agent-avatar.js";
 
@@ -119,6 +128,8 @@ export interface CustomAgentConfig {
   reportsTo?: CustomAgentReportsTo;
   /** Per-channel identities the employee answers as (slack handle, discord handle, email address). */
   channelIdentities?: CustomAgentChannelIdentities;
+  /** Inbound employee email routing; managed only through the employee email route. */
+  emailRouting?: CustomAgentEmailRouting;
   /** Persistent computer bound to this employee instead of per-run sandboxes. */
   primaryComputerId?: string;
   emoji?: string;

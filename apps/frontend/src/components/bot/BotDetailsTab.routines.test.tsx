@@ -34,6 +34,30 @@ function renderDetails() {
   );
 }
 
+describe("BotDetailsTab memory", () => {
+  it("posts undo to the runtime memory undo route", async () => {
+    const posts: Array<{ path: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path.includes("/runtime/state?")) return Response.json({
+        memories: [],
+        memoryFiles: [{ path: "memory/thread.md", content: "# Memory", bytes: 9, updatedAt: 1 }],
+      });
+      if (path.endsWith("/runtime/memory/undo") && init?.method === "POST") {
+        posts.push({ path, body: JSON.parse(String(init.body)) as Record<string, unknown> });
+        return Response.json({ undone: true, action: "create" });
+      }
+      throw new Error(`unexpected fetch ${path}`);
+    }));
+
+    renderDetails();
+    fireEvent.click(screen.getByRole("button", { name: /Memory/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo latest change" }));
+    expect(await screen.findByText("Latest memory change undone.")).toBeTruthy();
+    expect(posts).toEqual([{ path: "/api/custom-agents/agent-1/runtime/memory/undo", body: { conversationId: "thread-1" } }]);
+  });
+});
+
 describe("BotDetailsTab routines", () => {
   it("lists, schedules, and cancels runtime routines for the selected thread", async () => {
     const workspaceId = `ws_${"a".repeat(24)}`;

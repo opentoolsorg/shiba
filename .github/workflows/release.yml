@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: release
@@ -30,6 +31,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
       - name: Validate inputs and plan the release
         env:
           RELEASE_VERSION: ${{ inputs.version }}
@@ -76,3 +81,48 @@ jobs:
             --title "$RELEASE_TITLE" \
             --notes-file /tmp/notes.md \
             "${release_flags[@]}"
+      - name: Build and attach the verified source artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          node scripts/build-source-release.mjs "$RELEASE_VERSION" "$RUNNER_TEMP/release-dist" | tee "$RUNNER_TEMP/source-artifact"
+          artifact_sha=$(sed -n 's/^sha256=//p' "$RUNNER_TEMP/source-artifact")
+          test -n "$artifact_sha"
+          artifact="$RUNNER_TEMP/release-dist/shiba-source-v$RELEASE_VERSION.tar.gz"
+          test -f "$artifact"
+          (cd "$RUNNER_TEMP/release-dist" && sha256sum --check "shiba-source-v$RELEASE_VERSION.tar.gz.sha256")
+          gh release upload "$RELEASE_TAG" "$artifact" "$artifact.sha256"
+          printf 'ARTIFACT_SHA256=%s\n' "$artifact_sha" >> "$GITHUB_ENV"
+      - name: Publish the scoped self-host installer package
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          cd packages/selfhost
+          node --input-type=module - <<'EOF'
+          import { writeFileSync } from "node:fs";
+          const version = process.env.RELEASE_VERSION;
+          const manifest = {
+            schema: "shiba-selfhost-release/v1",
+            version,
+            channel: process.env.RELEASE_CHANNEL,
+            url: `https://github.com/opentoolsorg/shiba/releases/download/v${version}/shiba-source-v${version}.tar.gz`,
+            sha256: process.env.ARTIFACT_SHA256,
+          };
+          writeFileSync("lib/release-manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
+          EOF
+          test "$(node -p "require('./package.json').version")" = "$RELEASE_VERSION"
+          npm pack --dry-run --json > "$RUNNER_TEMP/selfhost-pack.json"
+          node --input-type=module - <<'EOF'
+          import { readFileSync } from "node:fs";
+          const pack = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/selfhost-pack.json", "utf8"))[0];
+          const bad = pack.files.map((entry) => entry.path).filter((path) =>
+            !/^(bin|lib)\//.test(path) && !["README.md", "LICENSE", "package.json"].includes(path));
+          if (bad.length) throw new Error(`unexpected files in npm pack: ${bad.join(", ")}`);
+          EOF
+          npm_tag=latest
+          if [ "$RELEASE_CHANNEL" = "edge" ]; then npm_tag=edge; fi
+          npm publish --access public --provenance --tag "$npm_tag"
+          rm lib/release-manifest.json

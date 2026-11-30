@@ -31,6 +31,11 @@ export const CustomAgentConfigSchema = Schema.Struct({
     discord: Schema.optional(Bounded(120)),
     email: Schema.optional(Bounded(320)),
   })),
+  emailRouting: Schema.optional(Schema.Struct({
+    enabled: Schema.Boolean,
+    address: Bounded(320),
+    allowedSenders: Schema.optional(Schema.Array(Bounded(320)).check(Schema.isMaxLength(50))),
+  })),
   primaryComputerId: Schema.optional(Bounded(120)),
   emoji: Schema.optional(Bounded(16)),
   mascotPreset: Schema.optional(Schema.Literals(CUSTOM_AGENT_MASCOT_PRESETS)),

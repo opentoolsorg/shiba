@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { Check, ExternalLink } from "lucide-react";
 import { BotNotice, Disclosure, FIELD_CLASS, QUIET_BUTTON } from "./BotPanel";
 import { BOT_TOOL_STATE_LABEL, type BotToolRow } from "../../bot-tools";
-import type { EmployeeRuntimeMemory, EmployeeRuntimeRoutine, EmployeeRuntimeState } from "@shiba/shared";
+import type { EmployeeRuntimeMemory, EmployeeRuntimeMemoryFile, EmployeeRuntimeRoutine, EmployeeRuntimeState } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { BotRuntimeChat } from "./BotRuntimeChat";
 
@@ -98,6 +98,7 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
   canEdit: boolean;
 }) {
   const [memories, setMemories] = useState<EmployeeRuntimeMemory[]>([]);
+  const [memoryFiles, setMemoryFiles] = useState<EmployeeRuntimeMemoryFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [olderLoading, setOlderLoading] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
@@ -124,6 +125,7 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
       if (!response.ok || !Array.isArray(body.memories)) throw new Error(body.error ?? `Memory could not be loaded (${response.status}).`);
       if (request === loadRequest.current) {
         setMemories(body.memories);
+        setMemoryFiles(Array.isArray(body.memoryFiles) ? body.memoryFiles : []);
         setHasOlder(body.memories.length === 100);
       }
     } catch (cause) {
@@ -135,6 +137,7 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
 
   useEffect(() => {
     setMemories([]);
+    setMemoryFiles([]);
     setEditingId(null);
     setNotice(null);
     setHasOlder(false);
@@ -216,6 +219,10 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
     }, "Memory deleted.");
   };
 
+  const undoMemory = async () => {
+    await mutate("/memory/undo", { conversationId }, "Latest memory change undone.");
+  };
+
   if (loading && memories.length === 0) return <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading this bot's memory…</p>;
   return (
     <div className="flex flex-col gap-3">
@@ -224,6 +231,27 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
       </p>
       {error ? <p role="alert" className="text-[11px] text-[var(--destructive)]">{error}</p> : null}
       {notice ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">{notice}</p> : null}
+      {memoryFiles.length ? (
+        <section aria-label="Inspectable memory files" className="rounded-md border border-[var(--border-1)] bg-[var(--card)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-1)] px-3 py-2">
+            <div>
+              <h4 className="text-xs font-medium text-[var(--fg)]">Inspectable memory files</h4>
+              <p className="text-[10px] text-[var(--muted-foreground-2)]">SQLite owns the memory; these Markdown and JSONL views are read-only projections.</p>
+            </div>
+            {canEdit ? <button type="button" disabled={busy} className={`${QUIET_BUTTON} px-2 text-[11px]`} onClick={() => void undoMemory()}>Undo latest change</button> : null}
+          </div>
+          <div className="divide-y divide-[var(--border-1)]">
+            {memoryFiles.map((file) => (
+              <details key={file.path} className="px-3 py-2">
+                <summary className="min-h-11 cursor-pointer text-xs font-medium text-[var(--fg)]">
+                  <span className="font-mono">{file.path}</span> <span className="text-[10px] text-[var(--muted-foreground-2)]">{file.bytes} bytes</span>
+                </summary>
+                <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--secondary)] p-2 font-mono text-[10px] leading-relaxed text-[var(--fg)]">{file.content}</pre>
+              </details>
+            ))}
+          </div>
+        </section>
+      ) : null}
       {memories.length === 0 ? (
         <p className="border border-dashed border-[var(--border-1)] px-3 py-4 text-[11px] text-[var(--muted-foreground-2)]">No runtime memories yet.</p>
       ) : (

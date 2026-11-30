@@ -35,6 +35,15 @@ export default defineConfig({
 		'/welcome': '/docs/overview/',
 	},
 	integrations: [
-        nimbus(nimbusConfig, { markdown: { hastPlugins: [tableScroll()] } }),
+        nimbus(nimbusConfig, {
+			markdown: { hastPlugins: [tableScroll()] },
+			sitemap: {
+				serialize: (item) => {
+					const pathname = new URL(item.url).pathname;
+					if (pathname === '/mascot-preview/' || pathname.startsWith('/blog/category/') || (pathname.startsWith('/reference/api/') && pathname !== '/reference/api/')) return undefined;
+					return item;
+				},
+			},
+		}),
 	],
 });

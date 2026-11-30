@@ -22,7 +22,7 @@ export interface RoutineRecord extends RoutineSource {
   lastTriggeredAt?: number;
   lastSkip?: { at: number; reason: string };
   occurrences?: { runId?: string; approvalId?: string; outcome: string }[];
-  triggers: { kind: string; cron?: string; timezone?: string; runWhen?: string }[];
+  triggers: { kind: string; cron?: string; timezone?: string; runWhen?: string; watch?: { kind: "url"; url: string } }[];
   /** Set by GET /api/automations/:id: recent test runs and what each refused. */
   testRuns?: RoutineTestRun[];
 }

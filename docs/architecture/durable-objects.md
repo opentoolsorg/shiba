@@ -17,6 +17,7 @@ Current Durable Object bindings in `apps/backend/wrangler.jsonc`:
 | `Sandbox` | Container lifecycle for one sandbox run. |
 | `Automations` | Automation definitions and scheduled trigger coordination. |
 | `Mailbox` | Serialized user-facing control mailbox and delivery state. |
+| `EmailDirectory` | Global atomic routing index for explicitly enabled per-employee inbound email addresses. It stores only enabled claims; the custom-agent D1 configuration remains the behavior source of truth. It is intentionally separate from the legacy `Mailbox.__directory__` mailbox registry, which still owns registered mailbox rows. |
 | `Memory` | Conversation/user memory coordination and gated recall. |
 | `Waitlist` | Waitlist signup and access state. |
 | `ModelConfig` | Per-user provider/model/runtime configuration. |
@@ -26,7 +27,7 @@ Current Durable Object bindings in `apps/backend/wrangler.jsonc`:
 | `Spaces` | Shared workspace/space presence and coordination. |
 | `ConversationRoom` | Room-scoped chat/session state. |
 | `WorkspaceEvents` | Workspace event distribution and realtime coordination. |
-| **Employee Runtime** (`EmployeeRuntime` in current code and binding) | Per-employee live actor-private conversation coordination, execution checkpoints, durable stream cursors, cancellation, recovery, routines, and private working memory. |
+| **Employee Runtime** (`EmployeeRuntime` in current code and binding) | Per-employee live actor-private conversation coordination, execution checkpoints, durable stream cursors, cancellation, recovery, routines, private working memory, memory-review state, the memory undo journal, and deterministic inspectable memory-file projections. The Markdown/JSONL projections are read-only views; DO SQLite remains the mutable owner. |
 | `DiscordGateway` | Discord gateway connection state. |
 | `BrowserSession` | Browser control/session state. |
 | `ComputerSession` where configured | Dedicated computer allocation, evidence, control, and release. |

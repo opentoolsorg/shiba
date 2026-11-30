@@ -44,6 +44,24 @@ tests.
     opens only for approved destinations. Other lanes use explicit provider or
     connector credentials and audited action paths.
 
+## Mobile and versioned API access
+
+`/api/v1` is not an Access trust inheritance path. The Worker verifies a
+dashboard session, scoped API key, OAuth token, exact-thread stream ticket, or
+paired-device JWT before dispatch. Device pairing codes are single-use and
+short-lived; refresh tokens rotate, carry a brief network-retry grace, and
+post-grace reuse revokes the device. Device JWTs are short-lived and receive
+only `api:read`/`api:write`; they never receive API-key administration scope.
+The mobile facade forwards an already verified device principal into owning
+dashboard handlers only as a signed, 60-second internal propagation header. The
+header family is stripped at public ingress, so clients cannot mint or replay it
+as an external credential.
+
+Notification endpoints are encrypted at rest, redacted in API responses, and
+delivered through a retryable outbox. Endpoint revocation removes later delivery
+authority; webpush is currently wake-only and does not claim encrypted RFC 8291
+payload delivery.
+
 ## Authority planes
 
 | Plane | Examples | Rule |
@@ -89,8 +107,34 @@ AI employees broaden the security model beyond the coding sandbox:
 - local machine execution must remain tied to the paired user/machine lane;
 - outbound agent-host enrollment must bind the operator-approved owner, device key fingerprint, verification phrase, and selected folder roots; revocation must be authoritative for later polls and credential renewal;
 - host folder grants are control-plane approval scope and daemon run-root placement checks, not an OS filesystem sandbox around the harness process;
+- the optional Docker executor for non-personal local runs keeps model keys on the host-side egress proxy and gives containers only dummy keys, but its internal Docker network is a narrower boundary than Worker-mediated sandbox egress; it is not a claim of Cloudflare sandbox equivalence or LAN isolation;
 - employee-to-employee execution remains disabled until the coordination gates
   in `docs/team-employee-coordination.md` pass.
+
+## Self-configuration receipts and undo
+
+Employee tool levels still cannot weaken sandbox, publication, or external-write
+approval requirements. A dashboard level change is itself a self-configuration
+action: the backend returns a durable receipt containing the previous and new
+level and a short-lived single-use undo token. Only the token hash is stored.
+Undo restores exactly the previous level for up to ten minutes and requires the
+same authenticated human employee-management authority as the original change.
+It is a convenience for low-risk tool policy correction, not a way to recall an
+action that already ran or to reverse an external effect.
+
+## Routine URL watch boundary
+
+URL watches are unauthenticated Worker-side reads of configured public HTTPS
+URLs. Userinfo credentials, fragments, localhost and IP-literal hosts, `.local`
+and `.internal` names, redirects, and common credential-bearing query parameter
+names are rejected. Response reads are bounded, redirected output is not
+followed, and query strings are redacted before the URL enters model-visible
+task text. Response bodies remain untrusted external data: they are escaped,
+secret-scrubbed, and cannot alter tools, approval requirements, or execution
+settings. The current guard validates URL syntax and blocked host forms; it is
+not a DNS-resolution or egress firewall control. Command and script watches are
+not implemented because arbitrary shell execution would need a separate
+approval and sandbox design.
 
 ## Practical test
 

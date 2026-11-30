@@ -68,6 +68,30 @@ const comments = await shiba.pullRequests.comments(threadId);
 const review = await shiba.pullRequests.review(threadId);
 ```
 
+## Same-origin dashboard use
+
+`apiKey` is optional. Omitting it sends no Bearer token, which lets the dashboard use its existing same-origin session cookie. The frontend wires `@shiba/sdk` to source during monorepo development; published consumers use the built `dist` package.
+
+## Mobile-ready control-plane facade
+
+Versioned v1 resources now expose a coherent mobile slice: approvals, employees, rooms, workspace connections, shared computers, and thread artifact metadata/content. These routes re-enter the owning authenticated domain handlers rather than copying authorization rules. Employee routes and the OpenAI-compatible inference lane accept scoped org API keys where the owning D1/org boundary supports them. Approvals, rooms, workspace connections, shared computers, and thread artifacts remain session-only because their owning routes require verified human, workspace-membership, or private runtime-store identity; the generated OpenAPI security metadata marks that distinction.
+
+```ts
+const approvals = await shiba.approvals.list();
+const employees = await shiba.employees.list(workspaceId);
+const artifacts = await shiba.artifacts.list(threadId);
+```
+
+## OpenAI-compatible employee chat
+
+`shiba.openai.models()` lists employees as model IDs and `shiba.openai.chat()` calls `POST /api/v1/chat/completions`. The facade is an explicit inference-only employee runtime lane: no model-visible tools, connected-app actions, external MCP actions, delegation, repository, sandbox, credential, or external-effect authority is available. Runtime-owned transcript/checkpoint state may still persist for the selected conversation. `stream: true` is supported through `shiba.openai.chatStream()`; the Worker translates durable employee stream events into OpenAI chat completion chunks and `[DONE]`. Employee list/chat access follows workspace employee grants: model listing requires view access and chat requires chat access.
+
+The operator CLI exposes the same surface as:
+
+```bash
+SHIBA_API_KEY=shk_... pnpm shiba chat --model <employee-id> "Summarize this"
+```
+
 ## Errors and retries
 
 Failed responses throw `ShibaApiError` with `status` and a **redacted** `body` (API keys and bearer tokens are stripped). Idempotent requests (`GET`, thread `create` with `requestId`, and `send` with `clientKey`) retry on `408`, `429`, and `5xx` with exponential backoff.
@@ -84,3 +108,7 @@ pnpm -C packages/sdk check:types   # CI sync check
 ## Examples
 
 Runnable samples live under `packages/sdk/examples/` in the repository.
+
+## Mobile-ready seams
+
+Paired devices use `/api/v1/devices/pairing-codes` from a dashboard session, then redeem the single-use code at `/devices/pair` for a short-lived access JWT and rotating refresh token. `@shiba/app-core` provides DOM-free React hooks (`useThread`, `useApprovals`, `useEmployees`, `useRunStream`) over this SDK for web and future native shells. `streamTicket` mints a 60-second exact-thread stream URL for embedded run views; deep links are credential-free `shiba://` or `/links/...` identifiers. Notification endpoints can be registered for webpush, Slack, or email; APNs/FCM/Expo are reserved channel identifiers, not yet implemented adapters.

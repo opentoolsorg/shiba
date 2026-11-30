@@ -48,16 +48,30 @@ the display:
   view-only screenshot polling does not. Expiry automatically returns the
   screen to the agent. `Done` is the explicit handoff after the manual step
   and writes a receipt/progress event; `release` remains the compatibility
-  handoff. The dashboard live view is bounded screenshot polling, not a
-  WebRTC/noVNC stream. Because the approved coding agent can execute code in
-  the same sandbox and share the display, this lease is a cooperative control
-  protocol, not an isolation boundary against sandbox code.
+  handoff. Because the approved coding agent can execute code in the same
+  sandbox and share the display, this lease is a cooperative control protocol,
+  not an isolation boundary against sandbox code.
 - ffmpeg records the X display for the run with `-draw_mouse 1`; successful
   agent clicks also stamp a high-contrast cursor marker into PNG evidence.
   At settlement the worker finalizes a best-effort MP4 (≤ 8 MB) with chapter
   marks for each recorded agent/human action and saves it through
   `run-computer-output.ts` as private output evidence. Recording failure never
   fails an otherwise verified run.
+
+The dashboard live view uses the authenticated, read-only SSE lane
+`GET /api/runs/:id/screen/stream`. The Worker applies the same dashboard
+session ownership checks as the input POST and forwards only server-vouched
+`screen:<user>` authority. The orchestrator starts one bounded
+`shiba-run-computer stream` exec per run generation; the in-container driver
+uses ffmpeg `x11grab` to emit at most 125 JPEG frames over 25 seconds as
+newline-delimited JSON, which `src/screen-stream.ts` validates against
+`SCREEN_STREAM_LIMITS` before forwarding SSE `ready`, `frame`, `control`, and
+`end` events. The lane is view-only: it honors no input payload, never renews
+the takeover lease, closes on generation/status change, and permits one active
+stream per run generation. Browser `EventSource` reconnects after each bounded
+segment; if streaming is unavailable, the panel falls back to the original
+bounded screenshot polling. Input remains on the serialized POST lane so lease,
+receipt, confirmation, and human precedence semantics are unchanged.
 
 The sandbox image must actually contain `shiba-run-computer` — deployments
 pin an image tag in `wrangler.jsonc` / `wrangler.dogfood.jsonc`, and an image

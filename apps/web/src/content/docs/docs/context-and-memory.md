@@ -57,6 +57,16 @@ A deletion does not remove copies already downloaded or context already copied i
 
 If an upload is marked unresolved, it has no committed new version. Refresh to check its state. Ask the operator to reconcile an interrupted upload rather than treating it as ready or assuming it was deleted.
 
+## Inspect employee working memory
+
+An employee's **Memory** view can also show runtime memory created by the employee runtime. SQLite in that employee's Durable Object is the mutable system of record. The displayed `MEMORY.md`, `topics/*.md`, `daily/*.md`, and `undo.jsonl` entries are deterministic read-only projections, not separately editable files.
+
+`MEMORY.md` is capped at 8 KiB. Topic and daily projections have smaller byte caps, so inspect the runtime memory rows or undo journal when a projection says it was truncated. Topic labels organize memory but do not widen access.
+
+Use **Undo latest change** to reverse the newest visible create, update, or delete. Undo is conflict-checked: if the memory changed again after the journal entry, Shiba refuses rather than overwriting newer work. Employee-scope memory still requires employee-management authority; thread memory remains scoped to its exact actor conversation. Clearing a conversation removes automatic thread memory and retires only those entries from undo, so older manual memory changes remain undoable.
+
+After every five completed turns, a low-cost configured review model can maintain thread memory with bounded add, update, or forget operations and can retain skill suggestions. Transcript text is untrusted input and redacted before review. These suggestions are memory records for a person to inspect, not automatic skill installation or new tool authority.
+
 ## Share deliberately
 
 Owner-private sources, shared room messages, employee instructions, and workspace skills have different audiences. When you intentionally use private context in shared work, review the resulting brief and output for information that audience should not receive. Room membership does not grant access to the original private library.

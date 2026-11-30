@@ -9,6 +9,7 @@ from pathlib import Path
 import pwd
 import re
 import secrets
+import select
 import signal
 import stat
 import struct
@@ -30,6 +31,9 @@ DEFAULT_WIDTH, DEFAULT_HEIGHT = DISPLAY_SIZES["1280x800"]
 WIDTH, HEIGHT = DEFAULT_WIDTH, DEFAULT_HEIGHT
 MAX_PNG_BYTES = 375_000
 MAX_MP4_BYTES = 8_000_000
+STREAM_MAX_FRAME_BYTES = 180_000
+STREAM_MAX_FRAMES = 125
+STREAM_DURATION_SECONDS = 25
 MAX_STEPS = 12
 MAX_LEASE_MS = 600_000
 X_DISPLAY = ":0"
@@ -880,6 +884,79 @@ def finish_recording():
         sys.stdout.buffer.write(base64.b64encode(data))
 
 
+def stream_frames():
+    """Emit bounded newline-delimited JSON JPEG frames from the approved display.
+
+    The outer Worker authenticates and authorizes the stream. This helper is a
+    read-only encoder: it accepts no input payload and never writes to X.
+    """
+    if not desktop_ready():
+        raise ComputerError(69, UNAVAILABLE)
+    width, height = display_size()
+    ffmpeg = subprocess.Popen(
+        [
+            FFMPEG, "-hide_banner", "-loglevel", "error",
+            "-f", "x11grab", "-draw_mouse", "1", "-video_size", f"{width}x{height}",
+            "-framerate", "5", "-i", X_DISPLAY, "-an", "-c:v", "mjpeg", "-q:v", "6",
+            "-f", "mjpeg", "pipe:1",
+        ],
+        cwd=ROOT, env=x_env(), stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    deadline = time.monotonic() + STREAM_DURATION_SECONDS
+    sequence = 0
+    buffered = b""
+    try:
+        while sequence < STREAM_MAX_FRAMES and time.monotonic() < deadline:
+            if ffmpeg.poll() is not None and not buffered:
+                break
+            ready, _, _ = select.select([ffmpeg.stdout], [], [], 0.25) if ffmpeg.stdout else ([], [], [])
+            if ready:
+                chunk = os.read(ffmpeg.stdout.fileno(), 65_536)
+                if chunk:
+                    buffered += chunk
+                elif ffmpeg.poll() is not None:
+                    break
+            while True:
+                start = buffered.find(b"\xff\xd8")
+                if start < 0:
+                    buffered = buffered[-2:]
+                    break
+                end = buffered.find(b"\xff\xd9", start + 2)
+                if end < 0:
+                    buffered = buffered[start:]
+                    if len(buffered) > STREAM_MAX_FRAME_BYTES * 2:
+                        raise ComputerError(69, UNAVAILABLE)
+                    break
+                frame = buffered[start:end + 2]
+                buffered = buffered[end + 2:]
+                if len(frame) > STREAM_MAX_FRAME_BYTES:
+                    raise ComputerError(69, UNAVAILABLE)
+                sequence += 1
+                print(json.dumps({
+                    "type": "frame", "sequence": sequence, "at": now_ms(),
+                    "width": width, "height": height,
+                    "jpegBase64": base64.b64encode(frame).decode("ascii"),
+                }, separators=(",", ":")), flush=True)
+                if sequence >= STREAM_MAX_FRAMES:
+                    break
+        print(json.dumps({"type": "end", "reason": "duration", "sequence": sequence}, separators=(",", ":")), flush=True)
+    finally:
+        if ffmpeg.poll() is None:
+            try:
+                os.killpg(ffmpeg.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                ffmpeg.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(ffmpeg.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+
 def parse_display_args(args):
     if len(args) == 1:
         return DEFAULT_WIDTH, DEFAULT_HEIGHT
@@ -907,6 +984,9 @@ def main(args):
         return
     if args == ["recording"]:
         finish_recording()
+        return
+    if args == ["stream"]:
+        stream_frames()
         return
     require(len(args) == 3)
     command, verb, payload = args
