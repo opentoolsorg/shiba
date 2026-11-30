@@ -68,7 +68,7 @@ export const queueRunInputSchema = z.object({
   threadKey: z
     .string()
     .optional()
-    .describe("Approval routing key; dashboard intake overwrites unless ACP-bound."),
+    .describe("Internal approval routing key; MCP intake always overwrites it."),
 });
 
 export type QueueRunInput = z.infer<typeof queueRunInputSchema>;

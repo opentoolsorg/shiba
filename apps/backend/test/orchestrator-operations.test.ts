@@ -34,6 +34,9 @@ describe("orchestrator operation layer", () => {
     }
     expect(operationForMcpTool("approve_run")).toBeUndefined();
     expect(operationCatalog().find((operation) => operation.id === "approval.resolve")?.mcp).toBeUndefined();
+    for (const operation of ORCHESTRATOR_OPERATIONS.filter((item) => item.mcp)) {
+      expect(operation.callers).toContain("agent-tool");
+    }
   });
 
   it("selects same-path operations by method instead of hiding registry clear behind list", async () => {
@@ -63,6 +66,12 @@ describe("orchestrator operation layer", () => {
       new URL("https://internal/api/runs/run-1/screen"), null, { signed: true }, operations,
     );
     expect(unmatched).toBeNull();
+    for (const malformed of ["https://internal/api/runs/", "https://internal/api//runs"]) {
+      expect(await handleOrchestratorOperation(
+        new Request(malformed, { method: "DELETE" }), new URL(malformed), null, { signed: true }, operations,
+      )).toBeNull();
+    }
+    expect(operations.clearRuns).not.toHaveBeenCalled();
   });
 
   it("builds MCP paths from the same operation definitions with the list hard ceiling", () => {

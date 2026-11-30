@@ -110,6 +110,7 @@ describe("registerRunTools", () => {
         baseBranch: "dev",
         publishPullRequest: true,
         testCommand: ["pnpm", "test"],
+        commandId: "mcp-queue-1",
         kind: "email_send", // must not reach the orchestrator
       },
       agent,
@@ -133,9 +134,19 @@ describe("registerRunTools", () => {
     expect(orchestrator.state.pendingApprovals?.[0]?.kind ?? "run").toBe("run");
     expect(route.names).toEqual(["default"]);
 
+    const replayed = await registry.invoke(
+      "queue_run",
+      { repoUrl: "https://github.com/o/r", task: "fix the flaky test", baseBranch: "dev", publishPullRequest: true, testCommand: ["pnpm", "test"], commandId: "mcp-queue-1" },
+      agent,
+    );
+    expect(data(replayed).approvalId).toBe(approvalId);
+    expect(data(replayed).deduped).toBe(true);
+    expect(route.names).toEqual(["default", "default"]);
+    expect(orchestrator.state.pendingApprovals).toHaveLength(1);
+
     const listed = await registry.invoke("list_approvals", {}, agent);
     expect((data(listed).approvals as Array<{ approvalId: string }>).map((a) => a.approvalId)).toEqual([approvalId]);
-    expect(outcomes()).toEqual(["queue_run:pending_approval", "list_approvals:ok"]);
+    expect(outcomes()).toEqual(["queue_run:pending_approval", "queue_run:pending_approval", "list_approvals:ok"]);
   });
 
   it("refuses a token without sandbox:exec before reaching the orchestrator", async () => {
@@ -185,6 +196,10 @@ describe("registerRunTools", () => {
         { threadKey: "default", approvalId: "e1", repoUrl: "a@x.dev", task: "send", kind: "email_send", payload: { body_text: "secret" }, status: "pending", createdAt: Date.now() },
       ],
     });
+    const activeArchive = await registry.invoke("archive_run", { runId: "r1" }, agent);
+    expect(activeArchive.isError).toBe(true);
+    expect((activeArchive.content[0] as { text: string }).text).toContain("Only a terminal run can be archived");
+
     const listed = await registry.invoke("list_runs", { limit: 2 }, agent);
     expect((data(listed).runs as Array<{ runId: string }>).map((r) => r.runId)).toEqual(["r3", "r2"]);
     const one = await registry.invoke("run_status", { runId: "r2" }, agent);

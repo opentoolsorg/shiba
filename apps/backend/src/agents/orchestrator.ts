@@ -5628,7 +5628,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (run.collaborationHandoffId) this.holdOpen(notifyCollaborationHandoffChange(this.env, run.collaborationHandoffId));
   }
 
-  /** Cancel a retained run and destroy its sandbox. Returns null when unknown. */
+  /** Archive a terminal retained run. Returns null when unknown. */
   async archiveRun(runId: string): Promise<DelegatedRun | null> {
     const archived = await this.store.archiveRun(runId);
     if (archived) this.dispatchLearning(archived, "closed");
@@ -6755,7 +6755,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
           .map(project),
       });
     }
-    return Response.json({ runs: visible.map(project) });
+    return Response.json({
+      runs: visible.slice(-RUN_LIST_HARD_LIMIT).map(project),
+      ...(visible.length > RUN_LIST_HARD_LIMIT ? { truncated: true } : {}),
+    });
   }
 
   private async readRunOperation(runId: string, agentPrincipal: string | null): Promise<Response> {
@@ -6782,6 +6785,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const existing = this.store.get(runId);
     if (!existing || (agentPrincipal !== null && existing.queuedBy !== agentPrincipal)) {
       return Response.json({ error: "Run not found." }, { status: 404 });
+    }
+    if (existing.archivedAt === undefined && !isTerminalStatus(existing.status)) {
+      return Response.json({ error: "Only a terminal run can be archived. Cancel the run first." }, { status: 409 });
     }
     const run = await this.archiveRun(runId);
     return run ? Response.json({ run: this.serializeRun(run) })
@@ -7634,17 +7640,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
           /^\/api\/tasks\/[^/]+\/cancel$/.test(url.pathname) || url.pathname === "/internal/collaboration-handoff-cancel"));
       if (!allowed) return Response.json({ error: "Personal execution does not authorize this operation." }, { status: 403 });
     }
-    const operationResponse = await handleOrchestratorOperation(request, url, agentPrincipal, verification, {
-      queueRun: (operationRequest, principal, operationVerification) => this.queueRunOperation(operationRequest, principal, operationVerification),
-      listRuns: (operationUrl, principal) => this.listRunsOperation(operationUrl, principal),
-      clearRuns: (principal) => this.clearRunRegistryOperation(principal),
-      readRun: (runId, principal) => this.readRunOperation(runId, principal),
-      cancelRun: (runId, principal) => this.cancelRunOperation(runId, principal),
-      archiveRun: (runId, principal) => this.archiveRunOperation(runId, principal),
-      listApprovals: (principal) => this.listApprovals(principal),
-      resolveApproval: (operationRequest, principal) => this.resolveApprovalOperation(operationRequest, principal),
-    });
-    if (operationResponse) return operationResponse;
     // Cron backstop for the poll-driven stale-draft sweep — in a quiet
     // system no approvals fetch or DO restart ever calls it, so a human
     // who stops polling would leave `sending`-locked drafts held forever.
@@ -7760,6 +7755,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (this.sessionDeleted) {
       return Response.json({ error: "Session deleted." }, { status: 410 });
     }
+    const operationResponse = await handleOrchestratorOperation(request, url, agentPrincipal, verification, {
+      queueRun: (operationRequest, principal, operationVerification) => this.queueRunOperation(operationRequest, principal, operationVerification),
+      listRuns: (operationUrl, principal) => this.listRunsOperation(operationUrl, principal),
+      clearRuns: (principal) => this.clearRunRegistryOperation(principal),
+      readRun: (runId, principal) => this.readRunOperation(runId, principal),
+      cancelRun: (runId, principal) => this.cancelRunOperation(runId, principal),
+      archiveRun: (runId, principal) => this.archiveRunOperation(runId, principal),
+      listApprovals: (principal) => this.listApprovals(principal),
+      resolveApproval: (operationRequest, principal) => this.resolveApprovalOperation(operationRequest, principal),
+    });
+    if (operationResponse) return operationResponse;
     if (url.pathname === "/internal/chat-suggestion-quota" && request.method === "POST") {
       return Response.json({ allowed: await this.reserveChatSuggestion() }, { headers: { "Cache-Control": "no-store" } });
     }

@@ -52,12 +52,12 @@ Before minting, confirm `npx wrangler whoami` shows the Cloudflare account that 
 
 | Tool | Scope | What it does |
 | --- | --- | --- |
-| `queue_run` | `sandbox:exec` | Queues `{repoUrl, task, baseBranch?, publishPullRequest?, testCommand?}` as a pending approval on the shared `default` orchestrator, the same route as `POST /api/runs`. Returns `approvalId` and `runId` (`agent-tool:<approvalId>`). It never starts a run. |
+| `queue_run` | `sandbox:exec` | Queues `{repoUrl, task, baseBranch?, publishPullRequest?, testCommand?, commandId?}` as a pending approval on the shared `default` orchestrator, the same route as `POST /api/runs`. Returns `approvalId` and `runId` (`agent-tool:<approvalId>`). It never starts a run. |
 | `run_status` | `runs:read` | Returns one run record by `runId`. |
 | `list_runs` | `runs:read` | Lists run records, newest first (`limit`, default 20). |
 | `list_approvals` | `runs:read` | Lists pending and recently decided run approvals. Email approvals are left out. |
 | `cancel_run` | `sandbox:exec` | Cancels one visible run by `runId`. The calling principal can cancel only a run it queued. |
-| `archive_run` | `sandbox:exec` | Archives one visible retained run by `runId` under the same per-principal ownership rule. |
+| `archive_run` | `sandbox:exec` | Archives one visible terminal run by `runId` under the same per-principal ownership rule. Active runs must be cancelled first. |
 | `list_mailboxes`, `list_emails`, `get_email`, `get_thread`, `search_emails`, `mark_email_read`, `extract_otp`, `latest_verification` | `email:read` | Mailbox reads. |
 | `create_draft`, `update_draft`, `draft_reply`, `move_email` | `email:draft` | Draft and organize. |
 | `send_email`, `send_reply` | `email:send` | Queue an email send for human approval. |
