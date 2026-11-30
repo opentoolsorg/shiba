@@ -38,6 +38,10 @@
       "entry": ["astro.config.mjs", "src/content.config.ts", "src/content/**/*.{md,mdx}", "src/pages/**/*", "postcss.config.js"],
       "project": ["src/**/*.{ts,tsx,astro,mjs}"]
     },
+    "apps/installer": {
+      "entry": ["src/index.ts", "test/**/*.test.ts", "test/helpers.ts", "public/**/*"],
+      "project": ["src/**/*.ts", "test/**/*.ts", "public/**/*.js"]
+    },
     "packages/shared": {
       "entry": ["src/index.ts"],
       "project": ["src/**/*.ts"]
@@ -45,6 +49,10 @@
     "packages/sdk": {
       "entry": ["src/index.ts", "scripts/*.mjs", "vitest.config.ts", "examples/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts"]
+    },
+    "packages/selfhost": {
+      "entry": ["bin/shiba.js", "test/**/*.test.mjs"],
+      "project": ["bin/**/*.js", "lib/**/*.js", "test/**/*.mjs"]
     }
   }
 }

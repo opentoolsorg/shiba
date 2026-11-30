@@ -5,6 +5,8 @@ app-public/
 !apps/web/public/**
 !apps/frontend/public/
 !apps/frontend/public/**
+!apps/installer/public/
+!apps/installer/public/**
 dist/
 release/
 .verify/

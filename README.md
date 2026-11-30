@@ -113,7 +113,7 @@ The roadmap adds a Viktor-style plan layer on top of that ledger: starter credit
 
 ## Local quickstart
 
-Requirements: Node.js **22.13.0+**, pnpm **10.0.0+**, and a running Docker engine for sandbox containers.
+Requirements: Node.js **22.23.4+**, pnpm **10.0.0+**, and a running Docker engine for sandbox containers.
 
 ```sh
 pnpm install
@@ -143,12 +143,21 @@ The Pages site does not serve the Worker API. `_redirects` sends `/app*` and `/d
 
 ### Worker backend
 
-One command provisions the Worker, Durable Objects, Containers, KV, R2, D1, Vectorize, Queues, Workflows, and Cloudflare Access with [Alchemy](https://alchemy.run):
+Tagged releases include a scoped npm installer that downloads the exact source artifact, verifies its SHA-256, installs the pinned toolchain, runs the same lock-first bootstrap, applies D1 migrations, and checks `/internal/health`:
+
+```sh
+npx --yes @shiba/selfhost@latest --plan
+npx --yes @shiba/selfhost@latest --dir ./shiba
+```
+
+The unscoped npm package `shiba` is an unrelated markdown-preview project. Do not run `npx shiba` unless the project explicitly announces ownership of that name. The scoped package is published by the release workflow; before the first release that includes it, or when developing from source, use a checkout:
 
 ```sh
 pnpm install
 pnpm run bootstrap
 ```
+
+Both paths provision the Worker, Durable Objects, Containers, KV, R2, D1, Vectorize, Queues, Workflows, and Cloudflare Access with [Alchemy](https://alchemy.run). Self-hosted bootstrap also lets Alchemy apply the append-only D1 migration history with the same Cloudflare credential that provisioned the database.
 
 Re-deploy with `pnpm run deploy:alchemy`; preview with `pnpm deploy:preview`; tear down with `pnpm deploy:destroy`. To let Claude Code, Codex, or a similar agent perform the install on your machine, paste a prompt from [`SETUP_PROMPT.md`](SETUP_PROMPT.md). Release channels and tags are documented in [`docs/RELEASES.md`](docs/RELEASES.md).
 

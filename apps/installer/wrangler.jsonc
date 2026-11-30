@@ -1,0 +1,39 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/configuration-schema.json",
+  "name": "shiba-installer",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "public",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  // The installer itself must be reachable for local first-run setup. Preview
+  // URLs stay off; session state is bound to the canonical worker host.
+  "preview_urls": false,
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "INSTALLER_SESSIONS", "class_name": "InstallerSession" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["InstallerSession"] }],
+  "vars": {
+    // CLOUDFLARE_OAUTH_CLIENT_ID is intentionally blank in git. Create your own
+    // Cloudflare OAuth client and set the id before connecting.
+    "CLOUDFLARE_OAUTH_CLIENT_ID": "",
+    "CLOUDFLARE_OAUTH_AUTHORIZE_URL": "https://dash.cloudflare.com/oauth2/auth",
+    "CLOUDFLARE_OAUTH_TOKEN_URL": "https://dash.cloudflare.com/oauth2/token",
+    "CLOUDFLARE_OAUTH_REVOKE_URL": "https://dash.cloudflare.com/oauth2/revoke",
+    "CLOUDFLARE_OAUTH_JWKS_URL": "https://dash.cloudflare.com/.well-known/jwks.json",
+    "CLOUDFLARE_OAUTH_ISSUER": "https://dash.cloudflare.com",
+    // Verify these self-managed OAuth catalog ids against /client/v4/oauth/scopes
+    // before registering the client; do not replace them with Wrangler shorthand.
+    "CLOUDFLARE_OAUTH_SCOPES": "offline_access user-details.read account-settings.read workers-scripts.write workers-kv-storage.write workers-r2.write workers-routes.write d1.write vectorize.write queues.write aig.write access-app.write access-policy.write zone.read",
+    "CLOUDFLARE_API_BASE_URL": "https://api.cloudflare.com/client/v4",
+    // HTTPS digest-pinned artifact manifest. Empty = the provider boundary is
+    // absent and installation fails closed before any cloud mutation.
+    "INSTALLER_ARTIFACT_MANIFEST_URL": "",
+    "INSTALLER_ARTIFACT_URL_ALLOWLIST": "",
+    "INSTALLER_SESSION_TTL_SECONDS": "43200"
+  }
+}
