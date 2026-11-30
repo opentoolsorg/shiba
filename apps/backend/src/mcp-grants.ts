@@ -170,9 +170,14 @@ export async function detectMcpGrantRefreshReplay(
     `SELECT id, user_id FROM mcp_grants WHERE rotated_refresh_hash = ? AND revoked_at IS NULL`,
   ).bind(input.refreshHash).first<{ id: string; user_id: string }>();
   if (!row) return false;
-  await env.AGENT_AUDIT.prepare(
-    `UPDATE mcp_grants SET revoked_at = ?, updated_at = ? WHERE id = ?`,
-  ).bind(Date.now(), Date.now(), row.id).run();
+  // Reauthorization rotates the same grant row into a replacement family and
+  // clears the rotated hash. A replay check that selected the row just before
+  // that rotation must not revoke the fresh consent afterwards, so the revoke
+  // is conditional on the exact hash still being current.
+  const revoked = await env.AGENT_AUDIT.prepare(
+    `UPDATE mcp_grants SET revoked_at = ?, updated_at = ? WHERE id = ? AND rotated_refresh_hash = ? AND revoked_at IS NULL`,
+  ).bind(Date.now(), Date.now(), row.id, input.refreshHash).run();
+  if (revoked.meta?.changes !== 1) return false;
   await audit(env, {
     principal: row.user_id,
     tool: "mcp.grant.refresh_replay",
