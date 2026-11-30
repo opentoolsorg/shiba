@@ -1,11 +1,12 @@
-import { chromeBrowserResultPostSchema, chromeBrowserStartPostSchema } from "@shiba/shared";
+import { chromeBrowserInputSchema, chromeBrowserResultPostSchema, chromeBrowserStartPostSchema, verifyStandinEnabled } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import type { Env } from "../env.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "../dashboard-mutation.js";
-import { resolveRequestIdentity } from "../request-auth.js";
+import { isLoopbackRequest, resolveRequestIdentity } from "../request-auth.js";
 import { isRestrictedTeamMember } from "../team-member-auth.js";
 import { buildSessionAgentName, DEFAULT_SESSION_ID, isValidSessionId, validateSessionRecordIntegrity, type WebSessionRecord } from "../web-sessions.js";
 import { browserCommand, BrowserSessionError, chromeBrowserKey } from "./browser-sessions.js";
+import { executeChromeBrowserCommand } from "./chrome-browser.js";
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -49,7 +50,8 @@ async function privateThread(request: Request, env: Env): Promise<{ actor: strin
  */
 export async function handleChromeBrowserBridge(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname !== "/api/chrome-browser/pending" && url.pathname !== "/api/chrome-browser/result" && url.pathname !== "/api/chrome-browser/stop" && url.pathname !== "/api/chrome-browser/start") return null;
+  if (url.pathname !== "/api/chrome-browser/pending" && url.pathname !== "/api/chrome-browser/result" && url.pathname !== "/api/chrome-browser/stop" && url.pathname !== "/api/chrome-browser/start" && url.pathname !== "/api/chrome-browser/verify-command") return null;
+  if (url.pathname === "/api/chrome-browser/verify-command" && (!verifyStandinEnabled(env) || !isLoopbackRequest(request))) return json({ error: "Not found." }, 404);
   const thread = await privateThread(request, env);
   if (thread instanceof Response) return thread;
   const key = chromeBrowserKey(thread.name);
@@ -74,6 +76,12 @@ export async function handleChromeBrowserBridge(request: Request, env: Env): Pro
       const parsed = chromeBrowserStartPostSchema.safeParse(await request.json().catch(() => null));
       if (!parsed.success) return json({ error: "A one-time extension reconnect nonce is required." }, 400);
       return json(await browserCommand(env, key, { kind: "chrome-start", actor: thread.actor, runId: thread.name, reconnectNonce: parsed.data.reconnectNonce }));
+    }
+    if (url.pathname.endsWith("/verify-command")) {
+      const body = await request.json().catch(() => null) as { input?: unknown } | null;
+      const parsed = chromeBrowserInputSchema.safeParse(body?.input);
+      if (!parsed.success) return json({ error: "Invalid Chrome browser verification command." }, 400);
+      return json({ result: await executeChromeBrowserCommand(env, thread.name, thread.actor, parsed.data) });
     }
     return json(await browserCommand(env, key, { kind: "chrome-stop", actor: thread.actor, runId: thread.name }));
   } catch (error) {

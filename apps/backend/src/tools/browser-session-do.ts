@@ -59,7 +59,7 @@ type ChromeRelayState = {
   commands: ChromeCommandState[];
 };
 
-const CHROME_COMMAND_TTL_MS = 45_000;
+const CHROME_COMMAND_TTL_MS = 120_000;
 const CHROME_RESULT_TTL_MS = 2 * 60_000;
 
 function json(data: unknown, status = 200) {

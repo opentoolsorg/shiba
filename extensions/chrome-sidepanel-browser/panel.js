@@ -20,7 +20,8 @@ async function render() {
   connection.textContent = response?.origin ? `Connected bridge: ${response.origin}` : "Not connected. Open Shiba in this Chrome profile and use browser lookup in Chat.";
   stateText.textContent = response?.stoppedAt ? `Stopped at ${new Date(response.stoppedAt).toLocaleTimeString()}.` : "Ready. The agent cannot act without your Shiba Chat request.";
   approvals.textContent = "";
-  const entries = (response?.hostApprovals ?? []).map((key) => key.split(":").pop()).filter(Boolean).sort();
+  const prefix = response?.origin ? `host:${response.origin}:` : "";
+  const entries = (response?.hostApprovals ?? []).filter((key) => prefix && key.startsWith(prefix)).map((key) => key.slice(prefix.length)).sort();
   if (!entries.length) {
     const li = document.createElement("li"); li.textContent = "No hosts approved."; approvals.append(li);
   }

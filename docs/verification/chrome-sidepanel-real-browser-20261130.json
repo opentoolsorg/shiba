@@ -1,0 +1,137 @@
+{
+  "feature": "chrome-sidepanel-real-browser",
+  "base": "http://127.0.0.1:8788",
+  "extensionId": "eecjplbifigckmpebicobbcfafkodikc",
+  "executablePath": "/opt/.devin/chrome/chrome/linux-137.0.7118.2/chrome-linux64/chrome",
+  "checks": [
+    {
+      "name": "disposable better-auth operator authenticated in the real dashboard",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "dashboard API accepts the authenticated operator",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "dashboard sees externally connectable Chrome runtime",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "extension dashboard origin pinned for loopback verification",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "dashboard connect probe reaches extension",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "exact-host approval tab opened",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "original command continued after approval without retry",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "approved command opened the exact fixture URL",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "real Chrome tab loaded the fixture",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "fixture tab is in the Shiba agent tab group",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "read result is labeled untrusted",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "read result contains fixture text",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "click action succeeded",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "clicked fixture button in real Chrome",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "type action succeeded",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "typed value reached the page",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "password field automation refused end-to-end",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "revocation requires a fresh exact-host decision",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "denial completes the original command as denied",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "approval tab closes after denial",
+      "passed": true,
+      "detail": true
+    },
+    {
+      "name": "real-Chrome side-panel journey completed",
+      "passed": true,
+      "detail": true
+    }
+  ],
+  "screenshots": [
+    "/home/ubuntu/repos/shiba-lanes/chrome-e2e-completion/.verify/chrome-sidepanel/01-authenticated-dashboard.png",
+    "/home/ubuntu/repos/shiba-lanes/chrome-e2e-completion/.verify/chrome-sidepanel/02-exact-host-approval.png",
+    "/home/ubuntu/repos/shiba-lanes/chrome-e2e-completion/.verify/chrome-sidepanel/03-owned-fixture-tab.png",
+    "/home/ubuntu/repos/shiba-lanes/chrome-e2e-completion/.verify/chrome-sidepanel/04-panel-before-revoke.png"
+  ],
+  "limitations": [],
+  "connectProbe": {
+    "response": {
+      "ok": true,
+      "connected": true
+    },
+    "lastError": null
+  },
+  "fixtureOrigin": "http://127.0.0.1:38303",
+  "commandIds": {
+    "opened": {
+      "ok": true,
+      "action": "open",
+      "url": "http://127.0.0.1:38303/?run=b3c290fb-4ed9-49f9-9d03-d40e09289dca",
+      "title": "",
+      "tabId": 187896314
+    }
+  }
+}

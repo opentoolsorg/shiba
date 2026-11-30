@@ -1,1 +1,54 @@
-:root{color-scheme:light dark;font-family:system-ui,sans-serif}body{margin:0}main{max-width:32rem;margin:auto;padding:1rem}.card{border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:.75rem;margin:1rem 0;padding:1rem}button{border:1px solid #777;border-radius:.5rem;padding:.55rem .8rem;background:Canvas;color:CanvasText}.stop{background:#9f1239;color:white;font-weight:700}.host{font-family:ui-monospace,monospace;font-weight:700;overflow-wrap:anywhere}.row{display:flex;gap:.75rem}li{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.45rem 0}.lede{color:color-mix(in srgb,currentColor 72%,transparent)}
+:root {
+  color-scheme: light dark;
+  --paper: #fafafa;
+  --ink: #0a0a0a;
+  --ink-2: #71717a;
+  --muted-foreground-1: #52525b;
+  --line: #e4e4e7;
+  --navy: #0a0a0a;
+  --card: #ffffff;
+  --button: #ffffff;
+  --button-hover: #f4f4f5;
+  --primary-text: #ffffff;
+  --destructive: #b91c1c;
+  --destructive-text: #ffffff;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --sh-card: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+  font-family: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #09090b;
+    --ink: #fafafa;
+    --ink-2: #a1a1aa;
+    --muted-foreground-1: #d4d4d8;
+    --line: #27272a;
+    --navy: #fafafa;
+    --card: #18181b;
+    --button: #27272a;
+    --button-hover: #3f3f46;
+    --primary-text: #09090b;
+    --destructive: #f87171;
+    --destructive-text: #09090b;
+    --sh-card: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-size: 14px; line-height: 1.5; }
+main { max-width: 34rem; margin: auto; padding: 20px 16px; }
+h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.15; letter-spacing: -0.03em; }
+h2 { margin: 0 0 10px; font-size: 14px; letter-spacing: -0.01em; }
+p { margin: 8px 0; }
+.card { border: 1px solid var(--line); border-radius: var(--radius-lg); margin: 12px 0; padding: 16px; background: var(--card); box-shadow: var(--sh-card); }
+button { min-height: 40px; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 12px; background: var(--button); color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--button-hover); }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+#approve, #connect-active { border-color: var(--navy); background: var(--navy); color: var(--primary-text); }
+.stop { border-color: var(--destructive); background: var(--destructive); color: var(--destructive-text); font-weight: 700; }
+.host { font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; overflow-wrap: anywhere; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+ul { margin: 8px 0 0; padding-left: 18px; }
+li { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
+li button { min-height: 32px; padding: 5px 9px; }
+.lede, #state, #count { color: var(--muted-foreground-1); font-size: 12px; }

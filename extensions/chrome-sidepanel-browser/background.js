@@ -1,6 +1,6 @@
 import { GROUP_TITLE, PROTOCOL_VERSION, approvalKey, exactHost, parsePageUrl, senderUrlAllowed, validCommand } from "./policy.js";
 
-const state = { dashboardOrigin: null, hostApprovals: {}, groupId: null, tabIds: new Set(), stoppedAt: 0, reconnectNonce: null, activeReconnectNonce: null, processing: false };
+const state = { dashboardOrigin: null, hostApprovals: {}, hostDenials: {}, groupId: null, tabIds: new Set(), stoppedAt: 0, reconnectNonce: null, activeReconnectNonce: null, processing: false };
 const DASHBOARD_ORIGIN = "dashboardOrigin";
 const HOST_APPROVALS = "hostApprovals";
 const STOPPED_AT = "stoppedAt";
@@ -39,7 +39,7 @@ async function saveStoppedAt() {
   else await chrome.storage.local.remove(STOPPED_AT);
 }
 async function saveHostApprovals() { await chrome.storage.local.set({ [HOST_APPROVALS]: state.hostApprovals }); }
-await load();
+const loaded = load();
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
@@ -50,6 +50,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes[HOST_APPROVALS]) state.hostApprovals = changes[HOST_APPROVALS].newValue ?? {};
   if (changes[STOPPED_AT]) state.stoppedAt = changes[STOPPED_AT].newValue ?? 0;
 });
+
+function approvalSender(senderUrl) {
+  try {
+    const approval = new URL(chrome.runtime.getURL("approval.html"));
+    const sender = new URL(senderUrl ?? "");
+    return sender.origin === approval.origin && sender.pathname === approval.pathname;
+  } catch { return false; }
+}
 
 function sendStatus(status) { chrome.runtime.sendMessage({ type: "shiba.status", ...status }).catch(() => undefined); }
 function commandError(command, error) {
@@ -84,19 +92,38 @@ async function openTab(url) {
 }
 function hostApproved(url) {
   const host = exactHost(url);
-  const approval = state.hostApprovals[approvalKey(state.dashboardOrigin, host)];
-  if (approval === true) return true;
-  delete state.hostApprovals[approvalKey(state.dashboardOrigin, host)];
-  void saveHostApprovals();
+  const key = approvalKey(state.dashboardOrigin, host);
+  if (state.hostApprovals[key] === true) return true;
+  if (key in state.hostApprovals) {
+    delete state.hostApprovals[key];
+    void saveHostApprovals();
+  }
   return false;
 }
-async function waitApproval(url) {
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitApproval(url, expiresAt) {
   const host = exactHost(url);
-  if (!hostApproved(url)) {
-    await chrome.tabs.create({ url: chrome.runtime.getURL(`approval.html?host=${encodeURIComponent(host)}`) });
+  if (hostApproved(url)) return {};
+  const key = approvalKey(state.dashboardOrigin, host);
+  const askedAt = Date.now();
+  const approvalTab = await chrome.tabs.create({ url: chrome.runtime.getURL(`approval.html?host=${encodeURIComponent(host)}`) });
+  try {
+    const deadline = Math.min(expiresAt ?? Number.POSITIVE_INFINITY, askedAt + 120_000);
+    while (Date.now() < deadline) {
+      if (hostApproved(url)) return {};
+      if ((state.hostDenials[key] ?? 0) >= askedAt) {
+        delete state.hostDenials[key];
+        return { approval: "denied" };
+      }
+      await sleep(200);
+    }
     return { approval: "required" };
+  } finally {
+    if (approvalTab?.id !== undefined) await chrome.tabs.remove(approvalTab.id).catch(() => undefined);
   }
-  return {};
 }
 async function executeInTab(tabId, input) {
   const [result] = await chrome.scripting.executeScript({
@@ -149,9 +176,12 @@ async function execute(command) {
     }
     const url = input.action === "open" ? parsePageUrl(input.url) : null;
     if (input.action === "open" && !url) return { ok: false, action: input.action, error: "Unsupported page URL." };
+    if (command.expiresAt <= Date.now()) return { ok: false, action: input.action, error: "The command expired before Chrome could run it." };
     if (url) {
-      const approval = await waitApproval(url);
+      const approval = await waitApproval(url, command.expiresAt);
+      if (approval.approval === "denied") return { ok: false, action: input.action, approval: "denied", error: `Exact host approval was denied for ${exactHost(url)}.` };
       if (approval.approval) return { ok: false, action: input.action, approval: "required", error: `Exact host approval is required for ${exactHost(url)}.` };
+      if (command.expiresAt <= Date.now()) return { ok: false, action: input.action, error: "The command expired before Chrome could run it." };
       const created = await openTab(url.href);
       return { ok: true, action: input.action, url: url.href, tabId: created.id, title: created.title ?? "" };
     }
@@ -164,7 +194,12 @@ async function execute(command) {
     if (!target) return { ok: false, action: input.action, error: "The agent owns no browser tab. Open a URL first." };
     const current = parsePageUrl(target.url ?? "");
     if (!current) return { ok: false, action: input.action, error: "The active owned tab is not on a supported HTTP or HTTPS page." };
-    if (!hostApproved(current)) return { ok: false, action: input.action, approval: "required", error: `Exact host approval is required for ${exactHost(current)}.` };
+    if (!hostApproved(current)) {
+      const approval = await waitApproval(current, command.expiresAt);
+      if (approval.approval === "denied") return { ok: false, action: input.action, approval: "denied", error: `Exact host approval was denied for ${exactHost(current)}.` };
+      if (approval.approval) return { ok: false, action: input.action, approval: "required", error: `Exact host approval is required for ${exactHost(current)}.` };
+    }
+    if (command.expiresAt <= Date.now()) return { ok: false, action: input.action, error: "The command expired before Chrome could run it." };
     return await executeInTab(target.id, input);
   } catch (error) {
     return { ok: false, action: input.action, error: error instanceof Error ? error.message : "Chrome browser action failed." };
@@ -173,6 +208,7 @@ async function execute(command) {
 
 chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
   void (async () => {
+    await loaded;
     if (!senderUrlAllowed(sender.url, state.dashboardOrigin) || typeof message !== "object" || message === null || message.version !== PROTOCOL_VERSION) {
       sendResponse({ ok: false, error: "Sender is not an allowed Shiba dashboard page." });
       return;
@@ -220,10 +256,17 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || typeof message !== "object" || message === null) return false;
   void (async () => {
+    await loaded;
     if (message.type === "shiba.host.approve") {
-      if (!state.dashboardOrigin || !sender.url?.startsWith(chrome.runtime.getURL("approval.html"))) throw new Error("Invalid approval sender.");
+      if (!state.dashboardOrigin || !approvalSender(sender.url)) throw new Error("Invalid approval sender.");
       state.hostApprovals[approvalKey(state.dashboardOrigin, message.host)] = true;
       await saveHostApprovals();
+      sendResponse({ ok: true });
+      return;
+    }
+    if (message.type === "shiba.host.deny") {
+      if (!state.dashboardOrigin || !approvalSender(sender.url)) throw new Error("Invalid approval sender.");
+      state.hostDenials[approvalKey(state.dashboardOrigin, message.host)] = Date.now();
       sendResponse({ ok: true });
       return;
     }

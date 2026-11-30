@@ -62,7 +62,9 @@
     "routes:generate": "node scripts/generate-routes.mjs",
     "routes:check": "node scripts/generate-routes.mjs --check",
     "slack:check": "node scripts/check-slack-setup.mjs",
-    "test:slack-setup": "node --test scripts/check-slack-setup.test.mjs"
+    "test:slack-setup": "node --test scripts/check-slack-setup.test.mjs",
+    "package:chrome-extension": "node scripts/package-chrome-extension.mjs",
+    "verify:chrome-sidepanel": "bash .cursor/skills/verify-shiba/scripts/run-chrome-sidepanel.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",
