@@ -67,6 +67,7 @@ test("applyRemoteD1Migrations resolves the account id, invokes apply, and remove
       runner: () =>
         JSON.stringify([{ name: "shiba-audit", uuid: "cccccccc-cccc-cccc-cccc-cccccccccccc" }]),
       applyRunner: (cmd, args, options) => calls.push({ cmd, args, env: options.env }),
+      env: {},
     });
     assert.equal(result.databaseId, "cccccccc-cccc-cccc-cccc-cccccccccccc");
     assert.equal(calls.length, 1);
