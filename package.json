@@ -64,6 +64,8 @@
     "slack:check": "node scripts/check-slack-setup.mjs",
     "test:slack-setup": "node --test scripts/check-slack-setup.test.mjs",
     "test:docker-runner": "node --test scripts/docker-runner.test.mjs",
+    "package:chrome-extension": "node scripts/package-chrome-extension.mjs",
+    "verify:chrome-sidepanel": "bash .cursor/skills/verify-shiba/scripts/run-chrome-sidepanel.sh",
     "theme:generate": "node scripts/generate-theme-tokens.mjs",
     "theme:check": "node scripts/generate-theme-tokens.mjs --check"
   },

@@ -43,16 +43,17 @@ export function sensitiveSelector(selector) {
 
 export function validCommand(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const { version, id, input, createdAt, expiresAt } = value;
+  const { version, id, input, createdAt, expiresAt, session } = value;
   if (version !== PROTOCOL_VERSION || typeof id !== "string" || !/^[a-f0-9]{32}$/.test(id) ||
       typeof createdAt !== "number" || typeof expiresAt !== "number" || expiresAt <= createdAt ||
+      typeof session !== "string" || session.length < 1 || session.length > 300 ||
       typeof input !== "object" || input === null) return null;
   const action = input.action;
-  if (action === "open") return parsePageUrl(input.url) ? { version, id, input, createdAt, expiresAt } : null;
-  if (action === "read" || action === "stop") return { version, id, input, createdAt, expiresAt };
+  if (action === "open") return parsePageUrl(input.url) ? { version, id, input, createdAt, expiresAt, session } : null;
+  if (action === "read" || action === "stop") return { version, id, input, createdAt, expiresAt, session };
   if ((action === "click" || action === "type") && typeof input.selector === "string" && input.selector.length > 0 && input.selector.length <= 500 &&
       !sensitiveSelector(input.selector) && (action === "click" || typeof input.text === "string")) {
-    return { version, id, input, createdAt, expiresAt };
+    return { version, id, input, createdAt, expiresAt, session };
   }
   return null;
 }
