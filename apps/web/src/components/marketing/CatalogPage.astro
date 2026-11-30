@@ -120,9 +120,10 @@ const guides = basePath === '/features'
   .catalog-editorial-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
   .catalog-editorial-card { min-height: 210px; padding: 22px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); color: inherit; text-decoration: none; }
   .catalog-editorial-card span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .1em; text-transform: uppercase; }
-  .catalog-editorial-card h3 { margin: 34px 0 8px; font-size: 20px; letter-spacing: -.025em; }
+  .catalog-editorial-card h3 { margin: 34px 0 8px; font-size: 20px; letter-spacing: -.025em; overflow-wrap: break-word; }
   .catalog-editorial-card p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.58; }
   @media (max-width: 980px) {
+    .catalog-editorial { grid-template-columns: 1fr; }
     .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .catalog-card, .catalog-card-support { grid-column: span 1; }
     .catalog-card-lead { grid-column: span 2; }
