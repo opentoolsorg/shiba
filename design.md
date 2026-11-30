@@ -18,10 +18,10 @@ colors:
     button-primary-text: "#27272a"
     input-background: "#ffffff"
     input-border: "#e4e4e7"
-    accent: "#5a43f5"
-    accent-hover: "#4f3bdd"
+    accent: "#0000a8"
+    accent-hover: "#000078"
     accent-contrast: "#ffffff"
-    accent-soft: "rgba(90, 67, 245, 0.12)"
+    accent-soft: "rgba(0, 0, 168, 0.1)"
     success: "#10b981"
     warning: "#f59e0b"
     danger: "#ef4444"
@@ -40,10 +40,10 @@ colors:
     button-primary-text: "#ededf0"
     input-background: "#111113"
     input-border: "#27272a"
-    accent: "#b1a6ff"
-    accent-hover: "#cfc6ff"
-    accent-contrast: "#05060c"
-    accent-soft: "rgba(177, 166, 255, 0.14)"
+    accent: "#9cbce2"
+    accent-hover: "#b8d0ee"
+    accent-contrast: "#111111"
+    accent-soft: "rgba(156, 188, 226, 0.14)"
     success: "#34d399"
     warning: "#fbbf24"
     danger: "#f87171"
@@ -135,7 +135,7 @@ status:
 | Surface | Status |
 | --- | --- |
 | `apps/frontend` | Closest to this direction because it already uses neutral workspace tokens, rounded radii, and soft elevation. |
-| `apps/web` | Marketing uses the neutral Shiba palette with editorial catalog composition: large centered heroes, visible product or employee catalog in the first viewport, rounded cards, workspace grids, and finite entrance motion. Docs may still carry migration debt. |
+| `apps/web` | Marketing uses the warm-paper/navy Shiba palette with editorial catalog composition: large centered heroes, visible product or employee catalog in the first viewport, rounded cards, workspace grids, and finite entrance motion. Docs may still carry migration debt. |
 
 ## Colors
 
@@ -151,11 +151,12 @@ values, not token names.
 - `border` is reserved for inputs, the composer, and rare separation that fill
   cannot communicate.
 - Dashboard primary buttons remain neutral filled controls. Marketing primary calls to action may use `accent`; secondary actions stay neutral.
-- `accent` is the one brand accent: violet for links, active states, key marketing emphasis, and marketing primary calls to action. `accent-contrast` is text or iconography directly on that accent, and `accent-soft` is its low-emphasis wash.
+- `accent` is the one brand accent: Shiba navy in light theme and periwinkle in dark theme for links, active states, key marketing emphasis, and marketing primary calls to action. `accent-contrast` is text or iconography directly on that accent, and `accent-soft` is its low-emphasis wash.
 - `success`, `warning`, and `danger` carry status only.
 
-Do not reintroduce the paper-OS navy accent, dot-grid canvas, window titlebars,
-hard offset shadows, or pixelated chrome as the default product language.
+Do not reintroduce hard offset shadows or pixelated chrome as the default
+product language. Marketing may use the established warm-paper/navy Shiba brand
+and subtle workspace-grid backgrounds when they serve the editorial composition.
 
 ## Typography
 
@@ -215,17 +216,18 @@ submit or stop state. Tool and approval rows stay compact and text-first.
 ## Marketing composition
 
 Marketing pages may use stronger editorial composition than the dashboard while
-keeping Shiba's neutral brand: oversized centered headlines, a floating compact
-navigation shell, a visible product or employee catalog in the first viewport,
-workspace-grid backgrounds, rounded catalog cards, and finite staggered entrance
-motion. Marketing catalogs use reusable data-driven index and detail pages for
-features, industries, research, and employee templates. The marketing theme uses
-the violet accent family (`#5a43f5` light, `#b1a6ff` dark) over
-Shiba robot/copy assets, with deep ink surfaces and soft neutral cards. Docs use the same neutral
-brand with rounded, low-shadow reading surfaces while keeping long-form content
-quiet. Do not import another product's accent palette, brand assets, glassy
-color treatment, or continuous decorative animation. Robot mascots, approval
-boundaries, and self-hosting copy remain the Shiba identity.
+keeping Shiba's warm-paper/navy brand: oversized centered headlines with one
+rounded keyword panel, a floating pill navigation shell, provider chips, a
+visible product or employee catalog in the first viewport, subtle geometric
+workspace motifs, rounded catalog cards, and finite staggered entrance motion.
+Marketing catalogs use reusable data-driven index and detail pages for features,
+industries, research, and employee templates. The marketing theme uses Shiba
+navy (`#0000a8` light) and periwinkle (`#9cbce2` dark) over warm paper and dark
+paper surfaces. Docs use the same brand with rounded, low-shadow reading
+surfaces while keeping long-form content quiet. Do not import another product's
+accent palette, brand assets, glassy color treatment, or continuous decorative
+animation. Robot mascots, approval boundaries, and self-hosting copy remain the
+Shiba identity.
 
 ## Do's and Don'ts
 

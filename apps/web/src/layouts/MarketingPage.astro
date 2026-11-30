@@ -83,7 +83,7 @@ const finalSchemas = schema
     <meta name="description" content={description} />
     <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
     <meta name="author" content="Prince Pal" />
-    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#FBF8F1" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#131209" media="(prefers-color-scheme: dark)" />
 
     <!-- Open Graph -->
@@ -144,7 +144,7 @@ const finalSchemas = schema
           var theme = root.dataset.themePreference === 'system' ? (systemTheme.matches ? 'dark' : 'light') : stored;
           root.dataset.theme = theme;
           document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
-            meta.setAttribute('content', theme === 'dark' ? '#131209' : '#FFFFFF');
+            meta.setAttribute('content', theme === 'dark' ? '#131209' : '#FBF8F1');
           });
           document.querySelectorAll('source[data-theme-source]').forEach(function(source) {
             source.media = theme === 'dark' ? 'all' : 'not all';
@@ -339,25 +339,25 @@ const finalSchemas = schema
   /* marketing system in Shiba colors */
   :root {
     color-scheme: light;
-    --paper: #F3F4F8;
-    --card: #FFFFFF;
-    --panel-2: #ECECEE;
-    --raised: #FFFFFF;
-    --ink: #05060C;
-    --ink-2: #4A4D60;
+    --paper: #FBF8F1;
+    --card: #FFFEF8;
+    --panel-2: #EAE4D6;
+    --raised: #FFFEF8;
+    --ink: #111111;
+    --ink-2: #5F5A4D;
     --hairline: rgba(17, 17, 17, 0.12);
     --line: rgba(17, 17, 17, 0.12);
     --line-2: rgba(17, 17, 17, 0.2);
     --input-line: #7d7e73;
     --border: #111111;
-    --accent: #5A43F5;
-    --accent-border: #5A43F5;
-    --accent-hover: #2A1AA8;
+    --accent: #0000A8;
+    --accent-border: #0000A8;
+    --accent-hover: #000078;
     --on-accent: #ffffff;
     --shadow-hard: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
     --shadow-accent: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
-    --navy: #5A43F5;
-    --navy-2: #2A1AA8;
+    --navy: #0000A8;
+    --navy-2: #000078;
     --paper-title: #171717;
     --paper-title-fg: #ffffff;
     --paper-shadow: #2527261c;
@@ -392,25 +392,25 @@ const finalSchemas = schema
 
   html[data-theme='dark'] {
     color-scheme: dark;
-    --paper: #05060C;
-    --card: #17171D;
-    --panel-2: #24263A;
-    --raised: #24263A;
-    --ink: #FAFAFA;
-    --ink-2: #A1A1AA;
+    --paper: #131209;
+    --card: #181818;
+    --panel-2: #1F1F1F;
+    --raised: #242424;
+    --ink: #F6F1E6;
+    --ink-2: #A9A291;
     --hairline: rgba(246, 241, 230, 0.14);
     --line: rgba(246, 241, 230, 0.14);
     --line-2: rgba(246, 241, 230, 0.22);
     --input-line: #85877b;
     --border: #F6F1E6;
-    --accent: #B1A6FF;
-    --accent-border: #B1A6FF;
-    --accent-hover: #CFC6FF;
-    --on-accent: #05060C;
+    --accent: #9CBCE2;
+    --accent-border: #9CBCE2;
+    --accent-hover: #B8D0EE;
+    --on-accent: #111111;
     --shadow-hard: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
     --shadow-accent: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-    --navy: #B1A6FF;
-    --navy-2: #CFC6FF;
+    --navy: #9CBCE2;
+    --navy-2: #B8D0EE;
     --paper-title: #222320;
     --paper-title-fg: #eae8e1;
     --paper-shadow: rgba(0, 0, 0, 0.5);
@@ -431,25 +431,25 @@ const finalSchemas = schema
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) {
       color-scheme: dark;
-      --paper: #05060C;
-      --card: #17171D;
-      --panel-2: #24263A;
-      --raised: #24263A;
-      --ink: #FAFAFA;
-      --ink-2: #A1A1AA;
+      --paper: #131209;
+      --card: #181818;
+      --panel-2: #1F1F1F;
+      --raised: #242424;
+      --ink: #F6F1E6;
+      --ink-2: #A9A291;
       --hairline: rgba(246, 241, 230, 0.14);
       --line: rgba(246, 241, 230, 0.14);
       --line-2: rgba(246, 241, 230, 0.22);
       --input-line: #85877b;
       --border: #F6F1E6;
-      --accent: #B1A6FF;
-      --accent-border: #B1A6FF;
-      --accent-hover: #CFC6FF;
-      --on-accent: #05060C;
+      --accent: #9CBCE2;
+      --accent-border: #9CBCE2;
+      --accent-hover: #B8D0EE;
+      --on-accent: #111111;
       --shadow-hard: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
       --shadow-accent: 0 1px 2px rgba(0,0,0,.28), 0 8px 24px -12px rgba(0,0,0,.42);
-      --navy: #B1A6FF;
-      --navy-2: #CFC6FF;
+      --navy: #9CBCE2;
+      --navy-2: #B8D0EE;
       --paper-title: #222320;
       --paper-title-fg: #eae8e1;
       --paper-shadow: rgba(0, 0, 0, 0.5);
@@ -526,7 +526,7 @@ const finalSchemas = schema
     width: min(1120px, calc(100% - 32px));
     margin-inline: auto;
     border: 1px solid var(--hairline);
-    border-radius: 12px;
+    border-radius: 999px;
     background: color-mix(in srgb, var(--card) 92%, transparent);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);

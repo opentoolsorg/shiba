@@ -1,5 +1,5 @@
 /* Shiba workspace design system — Starlight theme tokens.
-   See design.md at repo root. Neutral workspace surfaces, violet accent,
+   See design.md at repo root. Warm paper surfaces, navy accent,
    rounded panels, soft elevation, Geist / Geist Mono / Geist. */
 
 @import url('/fonts/fonts.css');
@@ -11,18 +11,18 @@
   --ease-out: cubic-bezier(.22, 1, .36, 1);
 
   /* Canonical semantic tokens from design.md */
-  --background: #fafafa;
-  --foreground: #0a0a0a;
-  --muted: #71717a;
-  --muted-light: #a1a1aa;
-  --border: #e4e4e7;
-  --surface-elevated: #ffffff;
-  --surface-muted: #f5f5f5;
-  --surface-subtle: #f0f0f0;
-  --accent: #5a43f5;
-  --accent-hover: #4f3bdd;
+  --background: #fbf8f1;
+  --foreground: #111111;
+  --muted: #5f5a4d;
+  --muted-light: #85827a;
+  --border: #e0ded5;
+  --surface-elevated: #fffef8;
+  --surface-muted: #eae4d6;
+  --surface-subtle: #f3eee3;
+  --accent: #0000a8;
+  --accent-hover: #000078;
   --accent-contrast: #ffffff;
-  --accent-soft: rgba(90, 67, 245, 0.12);
+  --accent-soft: rgba(0, 0, 168, 0.1);
   --success: #10b981;
   --warning: #f59e0b;
   --danger: #ef4444;
@@ -100,18 +100,18 @@
 /* Shiba dark workspace scheme (Starlight theme switcher) */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --background: #09090b;
-  --foreground: #f5f5f5;
-  --muted: #a1a1aa;
-  --muted-light: #71717a;
-  --border: #27272a;
-  --surface-elevated: #111113;
-  --surface-muted: #151518;
-  --surface-subtle: #1c1c20;
-  --accent: #b1a6ff;
-  --accent-hover: #cfc6ff;
-  --accent-contrast: #05060c;
-  --accent-soft: rgba(177, 166, 255, 0.14);
+  --background: #131209;
+  --foreground: #f6f1e6;
+  --muted: #a9a291;
+  --muted-light: #85877b;
+  --border: #2a2a26;
+  --surface-elevated: #181818;
+  --surface-muted: #1f1f1f;
+  --surface-subtle: #242424;
+  --accent: #9cbce2;
+  --accent-hover: #b8d0ee;
+  --accent-contrast: #111111;
+  --accent-soft: rgba(156, 188, 226, 0.14);
   --success: #34d399;
   --warning: #fbbf24;
   --danger: #f87171;

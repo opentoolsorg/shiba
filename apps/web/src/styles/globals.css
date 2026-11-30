@@ -26,38 +26,38 @@
 	color-scheme: light;
 
 	/* Surfaces (paired with foregrounds for contrast) */
-	--nb-background: #fafafa;
-	--nb-foreground: #0a0a0a;
+	--nb-background: #f6f4ed;
+	--nb-foreground: #222320;
 
-	--nb-card: #ffffff;
+	--nb-card: #fffef8;
 	--nb-card-foreground: var(--nb-foreground);
 
-	--nb-muted: #f5f5f5;
+	--nb-muted: oklch(0.98 0 0);
 	/* 4.5:1 or better on every light surface, inline code included. */
-	--nb-muted-foreground: #71717a;
+	--nb-muted-foreground: oklch(0.52 0 0);
 
-	--nb-accent: #f0f0f0;
+	--nb-accent: oklch(0.967 0 0);
 	--nb-accent-foreground: var(--nb-foreground);
 
 	/* Primary action / brand */
-	--nb-primary: #5a43f5;
-	--nb-primary-foreground: #ffffff;
-	--nb-primary-hover: #4f3bdd;
+	--nb-primary: #0000a8;
+	--nb-primary-foreground: oklch(0.97 0 0);
+	--nb-primary-hover: #000078;
 
-	/* Brand — Shiba violet. Used only for wayfinding: where you are
+	/* Brand — Shiba navy. Used only for wayfinding: where you are
 	   (current page, section, tab) and what you can act on (focus, links,
 	   primary marketing actions). */
-	--nb-brand: #5a43f5;
+	--nb-brand: #0000a8;
 	/* The current page's fill: a light wash of the brand. */
 	--nb-brand-wash: color-mix(in oklch, var(--nb-brand) 7%, transparent);
 
 	/* Borders / focus */
-	--nb-border: #e4e4e7;
-	--nb-border-strong: #d4d4d8;
-	--nb-selected: color-mix(in srgb, var(--nb-brand) 10%, var(--nb-background));
+	--nb-border: #e0ded5;
+	--nb-border-strong: oklch(0.87 0 0);
+	--nb-selected: oklch(0.92 0 0);
 	/* Inline code's tint. */
 	--nb-code-tint: color-mix(in oklch, var(--nb-foreground) 4.5%, transparent);
-	--nb-ring: rgba(90, 67, 245, 0.42);
+	--nb-ring: oklch(0.373 0.034 260.2 / 0.4);
 
 	/* Status colors — paired (saturated for text/border + muted for bg) */
 	--nb-info: oklch(0.424 0.199 265.638);
@@ -170,18 +170,18 @@
 	--nb-accent: #1c1c20;
 	--nb-accent-foreground: var(--nb-foreground);
 
-	--nb-primary: #b1a6ff;
-	--nb-primary-foreground: #05060c;
-	--nb-primary-hover: #cfc6ff;
+	--nb-primary: oklch(0.9 0 0);
+	--nb-primary-foreground: oklch(0.085 0 0);
+	--nb-primary-hover: oklch(0.7 0 0);
 
-	--nb-brand: #b1a6ff;
+	--nb-brand: oklch(0.837 0.018 261.3);
 	--nb-brand-wash: color-mix(in oklch, var(--nb-brand) 10%, transparent);
 
 	--nb-border: #27272a;
 	--nb-border-strong: #3f3f46;
 	--nb-selected: #1c1c20;
 	--nb-code-tint: color-mix(in oklch, var(--nb-foreground) 6%, transparent);
-	--nb-ring: rgba(177, 166, 255, 0.45);
+	--nb-ring: oklch(0.837 0.018 261.3 / 0.45);
 
 	--nb-info: oklch(0.707 0.165 254.624);
 	--nb-info-foreground: oklch(0.707 0.165 254.624);
@@ -796,32 +796,32 @@ body:not(:has([data-mobile-sidebar])) [data-menu-btn] {
 :root { --nb-font-sans: "Geist", sans-serif; --nb-font-mono: "Geist Mono", monospace; }
 
 /* ---- Match the marketing site palette (src/layouts/MarketingPage.astro) ----
-   Docs and landing share one brand: deep ink surfaces, light neutral cards, violet accent. */
+   Docs and landing share one brand: warm paper, ink, periwinkle accent in dark. */
 :root {
-	--nb-background: #f3f4f8;
-	--nb-foreground: #05060c;
-	--nb-card: #ffffff;
-	--nb-muted: #ececee;
-	--nb-muted-foreground: #4a4d60;
-	--nb-accent: #ececee;
+	--nb-background: #fbf8f1;
+	--nb-foreground: #111111;
+	--nb-card: #f3eee3;
+	--nb-muted: #eae4d6;
+	--nb-muted-foreground: #5f5a4d;
+	--nb-accent: #eae4d6;
 	--nb-border: rgba(17, 17, 17, 0.12);
 	--nb-border-strong: rgba(17, 17, 17, 0.2);
-	--nb-selected: color-mix(in srgb, #5a43f5 9%, #f3f4f8);
+	--nb-selected: #e3dccb;
 }
 
 [data-mode="dark"] {
-	--nb-background: #05060c;
-	--nb-foreground: #f3f4f8;
-	--nb-card: #17171d;
-	--nb-muted: #24263a;
-	--nb-muted-foreground: #b3b9c9;
-	--nb-accent: #24263a;
-	--nb-primary: #b1a6ff;
+	--nb-background: #131209;
+	--nb-foreground: #f6f1e6;
+	--nb-card: #181818;
+	--nb-muted: #1f1f1f;
+	--nb-muted-foreground: #a9a291;
+	--nb-accent: #242424;
+	--nb-primary: #9cbce2;
 	--nb-primary-foreground: #111111;
-	--nb-primary-hover: #cfc6ff;
-	--nb-brand: #b1a6ff;
+	--nb-primary-hover: #b8d0ee;
+	--nb-brand: #9cbce2;
 	--nb-border: rgba(246, 241, 230, 0.14);
 	--nb-border-strong: rgba(246, 241, 230, 0.22);
-	--nb-selected: #24263a;
-	--nb-ring: rgba(177, 166, 255, 0.45);
+	--nb-selected: #2a2a26;
+	--nb-ring: rgba(156, 188, 226, 0.45);
 }

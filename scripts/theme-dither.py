@@ -46,20 +46,20 @@ PALETTES = {
     ], dtype=np.float32),
     # Marketing landing tokens (apps/web/src/styles/landing.css), light mode:
     # --lp-paper --lp-card --lp-line --lp-accent --lp-ink
-    "violet-light": np.array([
-        [243, 244, 248],
-        [255, 255, 255],
-        [207, 207, 212],
-        [90, 67, 245],
-        [5, 6, 12],
+    "shiba-marketing-light": np.array([
+        [251, 248, 241],
+        [255, 254, 248],
+        [224, 222, 213],
+        [0, 0, 168],
+        [17, 17, 17],
     ], dtype=np.float32),
     # Marketing landing tokens, dark mode:
-    "violet-dark": np.array([
-        [5, 6, 12],
-        [23, 23, 29],
-        [60, 60, 72],
-        [177, 166, 255],
-        [250, 250, 250],
+    "shiba-marketing-dark": np.array([
+        [19, 18, 9],
+        [24, 24, 24],
+        [42, 42, 38],
+        [156, 188, 226],
+        [246, 241, 230],
     ], dtype=np.float32),
 }
 
