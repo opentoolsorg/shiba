@@ -143,7 +143,12 @@ a failed or skipped wake is retried on a later tick instead of being lost.
 A durable one-minute lease prevents overlapping ticks from probing or waking
 the same routine twice. This pre-dispatch watch is observation only. It does
 not start a sandbox, bypass `runWhen`, budgets, overlap policy, or exact human
-approval. Command and local script watches are not implemented.
+approval. Command and local script watches are not implemented, and the reason
+is structural rather than incidental: a watch must evaluate inside the Worker
+before any model wake, a Worker cannot execute shell commands, and running
+probes inside a sandbox before approval would violate the approval-first
+invariant. A command watch therefore needs a different host — for example a
+paired local daemon — with its own trust design before it can exist at all.
 
 ## 7. Editable draft approvals
 
