@@ -201,12 +201,21 @@ const finalSchemas = schema
         <button type="button" id="nav-menu-btn" class="nav-menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation menu"><span class="nav-ico menu-ico" aria-hidden="true">≡</span><span class="nav-ico close-ico" aria-hidden="true">×</span></button>
         <nav aria-label="Main navigation" class="nav-links" id="site-nav">
           <a href="/features/" class="nav-link" aria-current={path.startsWith('/features/') ? 'page' : undefined}>Features</a>
-          <a href="/why-shiba/" class="nav-link" aria-current={path === '/why-shiba/' ? 'page' : undefined}>Why Shiba</a>
-          <a href="/about/" class="nav-link" aria-current={path === '/about/' ? 'page' : undefined}>About</a>
           <a href="/employees/" class="nav-link" aria-current={path === '/employees/' ? 'page' : undefined}>Employees</a>
-          <a href="/integrations/" class="nav-link" aria-current={path === '/integrations/' ? 'page' : undefined}>Integrations</a>
           <a href="/industries/" class="nav-link" aria-current={path.startsWith('/industries/') ? 'page' : undefined}>Industries</a>
+          <a href="/integrations/" class="nav-link" aria-current={path === '/integrations/' ? 'page' : undefined}>Integrations</a>
           <a href="/docs/overview/" class="nav-link" aria-current={path === '/docs/overview/' ? 'page' : undefined}>Docs</a>
+          <details class="nav-more">
+            <summary class="nav-link">More</summary>
+            <div class="nav-more-panel">
+              <a href="/research/" aria-current={path.startsWith('/research/') ? 'page' : undefined}>Research</a>
+              <a href="/blog/" aria-current={path.startsWith('/blog/') ? 'page' : undefined}>Journal</a>
+              <a href="/why-shiba/" aria-current={path === '/why-shiba/' ? 'page' : undefined}>Why Shiba</a>
+              <a href="/about/" aria-current={path === '/about/' ? 'page' : undefined}>About</a>
+              <a href="/network/" aria-current={path === '/network/' ? 'page' : undefined}>Network</a>
+              <a href="/waitlist/" aria-current={path === '/waitlist/' ? 'page' : undefined}>Waitlist</a>
+            </div>
+          </details>
         </nav>
         <div class="nav-actions">
           <button
@@ -534,6 +543,8 @@ const finalSchemas = schema
   .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--hairline); border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer; transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out); }
   .nav-theme-toggle:hover { color: var(--ink); border-color: var(--border); }
   .nav-more { position: relative; min-width: 58px; }
+  .nav-more summary { list-style: none; cursor: pointer; }
+  .nav-more summary::-webkit-details-marker { display: none; }
   .nav-more-panel { position: absolute; right: 0; top: calc(100% + 10px); min-width: 190px; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); box-shadow: var(--shadow-soft); }
   .nav-more-panel a { display: flex; align-items: center; min-height: 44px; padding: 10px 14px; font: 500 12px/1.5 'Geist Mono', monospace; color: var(--ink-2); text-decoration: none; border-radius: 6px; }
   .nav-more-panel a:hover, .nav-link:hover { background: var(--panel-2); color: var(--ink); }
