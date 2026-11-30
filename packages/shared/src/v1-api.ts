@@ -118,7 +118,7 @@ export const v1OpenAIChatMessageSchema = z.object({
 export const v1OpenAIChatCompletionRequestSchema = z.object({
   model: z.string().trim().min(1).max(200),
   messages: z.array(v1OpenAIChatMessageSchema).min(1).max(100),
-  stream: z.literal(false).optional(),
+  stream: z.boolean().optional(),
   user: z.string().trim().min(1).max(200).optional(),
   conversationId: z.string().trim().min(1).max(128).optional(),
 }).catchall(z.unknown());

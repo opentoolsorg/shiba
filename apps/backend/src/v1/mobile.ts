@@ -63,7 +63,8 @@ export async function handleMobileV1(ctx: V1Context): Promise<Response | null> {
 
   if (path === "/api/v1/employees" || path.startsWith("/api/v1/employees/")) {
     const rewrittenPath = path.replace(/^\/api\/v1\/employees/, "/api/custom-agents");
-    return handleCustomAgents(rewritten(ctx.request, rewrittenPath), ctx.env);
+    return handleCustomAgents(rewritten(ctx.request, rewrittenPath), ctx.env,
+      ctx.principal.apiKey ? { orgId: ctx.principal.orgId, principal: ctx.principal } : undefined);
   }
 
   if (path === "/api/v1/rooms" || /^\/api\/v1\/rooms\/[^/]+$/.test(path)) {

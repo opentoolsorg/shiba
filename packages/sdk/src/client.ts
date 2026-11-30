@@ -11,6 +11,16 @@ import type {
   ThreadListResponse,
 } from "./types.js";
 
+export interface OpenAIChatMessage { role: "system" | "user" | "assistant"; content: string }
+export interface OpenAIChatRequest { model: string; messages: OpenAIChatMessage[]; user?: string; conversationId?: string }
+export interface OpenAIChatChunk {
+  id: string;
+  object: "chat.completion.chunk";
+  created: number;
+  model: string;
+  choices: Array<{ index: number; delta: { role?: string; content?: string }; finish_reason: string | null }>;
+}
+
 export interface ShibaOptions {
   /** Worker origin, e.g. `https://shiba.example.com` (no trailing `/api/v1`). */
   baseUrl: string;
@@ -136,8 +146,24 @@ export class Shiba {
 
   readonly openai = {
     models: async (): Promise<{ object: "list"; data: unknown[] }> => this.#http.request("/models"),
-    chat: async (body: { model: string; messages: Array<{ role: "system" | "user" | "assistant"; content: string }>; user?: string; conversationId?: string }): Promise<unknown> =>
+    chat: async (body: OpenAIChatRequest): Promise<unknown> =>
       this.#http.request("/chat/completions", { method: "POST", body, idempotent: false }),
+
+    chatStream: async function* (this: Shiba, body: OpenAIChatRequest, options?: { signal?: AbortSignal }): AsyncGenerator<OpenAIChatChunk> {
+      const stream = streamSse<OpenAIChatChunk | string>({
+        url: this.#http.url("/chat/completions"),
+        method: "POST",
+        body: JSON.stringify({ ...body, stream: true }),
+        fetch: this.#http.fetchImpl,
+        headers: this.#http.authHeaders({ accept: "text/event-stream", "content-type": "application/json" }),
+        signal: options?.signal,
+        reconnect: false,
+      });
+      for await (const event of stream) {
+        if (event === "[DONE]") return;
+        if (typeof event === "object" && event !== null) yield event;
+      }
+    },
   };
 
   readonly orgAgents = {

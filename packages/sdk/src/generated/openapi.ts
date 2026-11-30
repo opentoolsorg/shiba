@@ -1111,8 +1111,7 @@ export type components = {
                 role: "system" | "user" | "assistant";
                 content: string;
             }[];
-            /** @constant */
-            stream?: false;
+            stream?: boolean;
             user?: string;
             conversationId?: string;
         } & {

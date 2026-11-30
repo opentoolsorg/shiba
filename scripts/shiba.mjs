@@ -548,35 +548,6 @@ async function cmdChat() {
   else console.log(result?.choices?.[0]?.message?.content ?? "");
 }
 
-async function cmdTask() {
-  const action = args[1];
-  if (action === "create") {
-    const rest = args.slice(2).filter((arg) => !arg.startsWith("--"));
-    const title = await positionalOrStdin(0, "task title/prompt");
-    const repoUrl = opt("repo", "");
-    if (!repoUrl) fail("--repo=https://github.com/owner/repo is required; approval-gated task creation cannot guess a repository");
-    const receipt = await apiJson("/api/v1/threads", { method: "POST", body: { repoUrl, task: title } });
-    console.log(flag("json") ? JSON.stringify(receipt, null, 2) : `approval=${receipt?.approvalId ?? "pending"}\nstatus=waiting_for_approval`);
-    return;
-  }
-  if (action === "wait") {
-    const threadId = args.slice(2).find((arg) => !arg.startsWith("--"));
-    if (!threadId) fail("usage: pnpm shiba task wait <threadId> [--timeout=<seconds>]");
-    const timeoutMs = Number(opt("timeout", "120")) * 1000;
-    const deadline = Date.now() + timeoutMs;
-    let last = null;
-    while (Date.now() < deadline) {
-      last = await apiJson(`/api/v1/threads/${encodeURIComponent(threadId)}/run-state`);
-      const state = String(last?.state ?? last?.run?.state ?? last?.status ?? last?.run?.status ?? "unknown");
-      if (["completed", "failed", "cancelled", "canceled", "needs_approval", "awaiting_approval"].includes(state)) break;
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 2000));
-    }
-    console.log(flag("json") ? JSON.stringify(last, null, 2) : String(last?.state ?? last?.run?.state ?? last?.status ?? last?.run?.status ?? "unknown"));
-    return;
-  }
-  fail("usage: pnpm shiba task <create|wait>");
-}
-
 function printHelp() {
   console.log(`Usage: pnpm shiba <command> [options]
 
@@ -585,7 +556,6 @@ Commands:
   setup    GitHub, model, sandbox, and test-repo wizard (every step skippable)
   doctor   Local checks + live /api/setup/status from a running Worker
   chat     OpenAI-compatible employee chat (SHIBA_API_KEY required)
-  task     Create or wait for a v1 task thread (SHIBA_API_KEY required)
 
 Dev options:
   --dry-run           Print the planned commands without running them
@@ -631,8 +601,6 @@ if (sub === "dev") {
   await cmdDoctor();
 } else if (sub === "chat") {
   await cmdChat();
-} else if (sub === "task") {
-  await cmdTask();
 } else {
   fail(`unknown command "${sub}" — run pnpm shiba --help`);
 }
