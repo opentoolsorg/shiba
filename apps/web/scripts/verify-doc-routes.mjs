@@ -30,10 +30,10 @@ await access(join(dist, 'blog/index.html'));
 await access(join(dist, 'blog/approval-gate/index.html'));
 await access(join(dist, 'blog/rss.xml'));
 const blog = await readFile(join(dist, 'blog/index.html'), 'utf8');
-if (!blog.includes('<title>AI coding, approvals and self-hosting guides | Shiba Blog</title>')) {
+if (!blog.includes('<title>Approvals, self-hosting and AI employee guides | Shiba Blog</title>')) {
   throw new Error('Blog index is missing its distinct SEO title');
 }
-if (!blog.includes('Practical guides to AI coding and human review')) {
+if (!blog.includes('Inside Shiba’s approval-first AI workforce')) {
   throw new Error('Blog index is missing its reader-facing heading');
 }
 if (!blog.includes('>Blog</a>') || blog.includes('>Journal</a>')) {

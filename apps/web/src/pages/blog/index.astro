@@ -27,7 +27,7 @@ const fmt = (d: Date) =>
 	d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 const blogDescription =
-	'Practical guides to AI coding agents, human approval, self-hosting, and reviewable work. Each article links to current product docs and marks what remains unverified.';
+	'Inside Shiba: human approval, credential boundaries, self-hosting, model choices, and reviewable AI work. Each article links to current product docs and marks what remains unverified.';
 
 const collectionSchema = {
 	'@context': 'https://schema.org',
@@ -49,7 +49,7 @@ const collectionSchema = {
 ---
 
 <MarketingPage
-	title="AI coding, approvals and self-hosting guides | Shiba Blog"
+	title="Approvals, self-hosting and AI employee guides | Shiba Blog"
 	description={blogDescription}
 	path="/blog/"
 	schema={collectionSchema}
@@ -62,11 +62,11 @@ const collectionSchema = {
 		<header class="blog-index-hero">
 			<div class="blog-index-copy">
 				<div class="micro">Shiba Blog</div>
-				<h1>Practical guides to AI coding and human review</h1>
+				<h1>Inside Shiba’s approval-first AI workforce</h1>
 				<p class="blog-lede">
-					Learn how to scope coding tasks, review approval requests, and check AI-run results.
-					Each article links to current product documentation and separates implemented behavior
-					from what still needs live verification.
+					Read the product notes behind approval gates, credential boundaries, self-hosting,
+					model choices, and failed-run review. Each article links to current documentation
+					and separates implemented behavior from what still needs live verification.
 				</p>
 			</div>
 			<figure class="blog-hero-media">
