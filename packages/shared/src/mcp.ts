@@ -65,10 +65,6 @@ export const queueRunInputSchema = z.object({
     .string()
     .optional()
     .describe("Idempotency key for this queue request."),
-  threadKey: z
-    .string()
-    .optional()
-    .describe("Internal approval routing key; MCP intake always overwrites it."),
 });
 
 export type QueueRunInput = z.infer<typeof queueRunInputSchema>;
