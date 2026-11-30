@@ -26,39 +26,38 @@
 	color-scheme: light;
 
 	/* Surfaces (paired with foregrounds for contrast) */
-	--nb-background: #f6f4ed;
-	--nb-foreground: #222320;
+	--nb-background: #fafafa;
+	--nb-foreground: #0a0a0a;
 
-	--nb-card: #fffef8;
+	--nb-card: #ffffff;
 	--nb-card-foreground: var(--nb-foreground);
 
-	--nb-muted: oklch(0.98 0 0);
+	--nb-muted: #f5f5f5;
 	/* 4.5:1 or better on every light surface, inline code included. */
-	--nb-muted-foreground: oklch(0.52 0 0);
+	--nb-muted-foreground: #71717a;
 
-	--nb-accent: oklch(0.967 0 0);
+	--nb-accent: #f0f0f0;
 	--nb-accent-foreground: var(--nb-foreground);
 
 	/* Primary action / brand */
-	--nb-primary: #0000a8;
-	--nb-primary-foreground: oklch(0.97 0 0);
-	--nb-primary-hover: oklch(0.371 0 0);
+	--nb-primary: #5a43f5;
+	--nb-primary-foreground: #ffffff;
+	--nb-primary-hover: #4f3bdd;
 
-	/* Brand — Nimbus steel, the accent of the Chrome palette: a grey with a
-	   trace of blue, so it reads apart from the pure-neutral ink. Used only
-	   for wayfinding: where you are (current page, section, tab) and what you
-	   can act on (focus, link hover). */
-	--nb-brand: #0000a8;
+	/* Brand — Shiba violet. Used only for wayfinding: where you are
+	   (current page, section, tab) and what you can act on (focus, links,
+	   primary marketing actions). */
+	--nb-brand: #5a43f5;
 	/* The current page's fill: a light wash of the brand. */
 	--nb-brand-wash: color-mix(in oklch, var(--nb-brand) 7%, transparent);
 
 	/* Borders / focus */
-	--nb-border: #e0ded5;
-	--nb-border-strong: oklch(0.87 0 0);
-	--nb-selected: oklch(0.92 0 0);
+	--nb-border: #e4e4e7;
+	--nb-border-strong: #d4d4d8;
+	--nb-selected: color-mix(in srgb, var(--nb-brand) 10%, var(--nb-background));
 	/* Inline code's tint. */
 	--nb-code-tint: color-mix(in oklch, var(--nb-foreground) 4.5%, transparent);
-	--nb-ring: oklch(0.373 0.034 260.2 / 0.4);
+	--nb-ring: rgba(90, 67, 245, 0.42);
 
 	/* Status colors — paired (saturated for text/border + muted for bg) */
 	--nb-info: oklch(0.424 0.199 265.638);
@@ -139,8 +138,8 @@
 	/* Corners: surfaces (cards, callouts, code blocks, buttons, sidebar rows)
 	   share one radius; small marks inside them (inline code, badges in a
 	   title bar) use the smaller one. Change these two to re-round the site. */
-	--nb-radius: 0;
-	--nb-radius-sm: 0;
+	--nb-radius: 0.75rem;
+	--nb-radius-sm: 0.375rem;
 
 	/* Shadows */
 	--nb-shadow-sm: 0 1px 2px oklch(0 0 0 / 0.04);
@@ -159,30 +158,30 @@
 [data-mode="dark"] {
 	color-scheme: dark;
 
-	--nb-background: oklch(0.085 0 0);
-	--nb-foreground: oklch(0.97 0 0);
+	--nb-background: #09090b;
+	--nb-foreground: #f5f5f5;
 
-	--nb-card: #0F0F0F;
+	--nb-card: #111113;
 	--nb-card-foreground: var(--nb-foreground);
 
-	--nb-muted: #060606;
-	--nb-muted-foreground: oklch(0.708 0 0);
+	--nb-muted: #151518;
+	--nb-muted-foreground: #a1a1aa;
 
-	--nb-accent: oklch(0.269 0 0);
+	--nb-accent: #1c1c20;
 	--nb-accent-foreground: var(--nb-foreground);
 
-	--nb-primary: oklch(0.9 0 0);
-	--nb-primary-foreground: oklch(0.085 0 0);
-	--nb-primary-hover: oklch(0.7 0 0);
+	--nb-primary: #b1a6ff;
+	--nb-primary-foreground: #05060c;
+	--nb-primary-hover: #cfc6ff;
 
-	--nb-brand: oklch(0.837 0.018 261.3);
+	--nb-brand: #b1a6ff;
 	--nb-brand-wash: color-mix(in oklch, var(--nb-brand) 10%, transparent);
 
-	--nb-border: oklch(0.269 0 0);
-	--nb-border-strong: oklch(0.371 0 0);
-	--nb-selected: oklch(0.371 0 0);
+	--nb-border: #27272a;
+	--nb-border-strong: #3f3f46;
+	--nb-selected: #1c1c20;
 	--nb-code-tint: color-mix(in oklch, var(--nb-foreground) 6%, transparent);
-	--nb-ring: oklch(0.837 0.018 261.3 / 0.45);
+	--nb-ring: rgba(177, 166, 255, 0.45);
 
 	--nb-info: oklch(0.707 0.165 254.624);
 	--nb-info-foreground: oklch(0.707 0.165 254.624);

@@ -6,21 +6,21 @@
  */
 
 .landing {
-  --lp-paper: #f3f4f8;
-  --lp-card: #ffffff;
-  --lp-panel: #ececee;
-  --lp-raised: #ffffff;
-  --lp-ink: #05060c;
-  --lp-ink2: #4a4d60;
-  --lp-line: #cfcfd4;
-  --lp-line2: #e2e2e2;
-  --lp-dot: rgba(23, 23, 23, 0.14);
-  --lp-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 2px 6px #00000008, 0 24px 70px #00000014;
-  --lp-accent: #5a43f5;
-  --lp-onaccent: #ffffff;
-  --lp-ctabg: #5a43f5;
-  --lp-ctafg: #fafafa;
-  --lp-logowell: #f7f7f7;
+  --lp-paper: var(--background);
+  --lp-card: var(--surface-elevated);
+  --lp-panel: var(--surface-muted);
+  --lp-raised: var(--surface-elevated);
+  --lp-ink: var(--foreground);
+  --lp-ink2: var(--muted);
+  --lp-line: var(--border);
+  --lp-line2: var(--line-2);
+  --lp-dot: rgba(10, 10, 10, 0.07);
+  --lp-shadow: 0 1px 2px rgba(9,9,11,.06), 0 24px 70px rgba(9,9,11,.10);
+  --lp-accent: var(--accent);
+  --lp-onaccent: var(--accent-contrast);
+  --lp-ctabg: var(--accent);
+  --lp-ctafg: var(--accent-contrast);
+  --lp-logowell: var(--surface-subtle);
 
   --lp-font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --lp-font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -37,40 +37,18 @@
 }
 
 html[data-theme='dark'] .landing {
-  --lp-paper: #05060c;
-  --lp-card: #17171d;
-  --lp-panel: #24263a;
-  --lp-raised: #24263a;
-  --lp-ink: #fafafa;
-  --lp-ink2: #a1a1aa;
-  --lp-line: rgba(250, 250, 250, 0.14);
-  --lp-line2: rgba(250, 250, 250, 0.2);
-  --lp-dot: rgba(250, 250, 250, 0.22);
+  --lp-line2: var(--line-2);
+  --lp-dot: rgba(245, 245, 245, 0.12);
   --lp-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 70px #00000066;
-  --lp-accent: #b1a6ff;
-  --lp-onaccent: #05060c;
-  --lp-ctabg: #b1a6ff;
-  --lp-ctafg: #05060c;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   html:not([data-theme='light']) .landing {
-    --lp-paper: #05060c;
-    --lp-card: #17171d;
-    --lp-panel: #24263a;
-    --lp-raised: #24263a;
-    --lp-ink: #fafafa;
-    --lp-ink2: #a1a1aa;
-    --lp-line: rgba(250, 250, 250, 0.14);
-    --lp-line2: rgba(250, 250, 250, 0.2);
-    --lp-dot: rgba(250, 250, 250, 0.22);
-    --lp-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 70px #00000066;
-    --lp-accent: #b1a6ff;
-    --lp-onaccent: #05060c;
-    --lp-ctabg: #b1a6ff;
-    --lp-ctafg: #05060c;
-    color-scheme: dark;
+  --lp-line2: var(--line-2);
+  --lp-dot: rgba(245, 245, 245, 0.12);
+  --lp-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 70px #00000066;
+  color-scheme: dark;
   }
 }
 

@@ -1,6 +1,6 @@
-/* bezalel.sh paper-OS design system — Starlight theme tokens.
-   See design.md at repo root. Cream paper, navy #0000a8 accent,
-   rounded panels, soft layered shadows, Geist / Geist Mono / Geist. */
+/* Shiba workspace design system — Starlight theme tokens.
+   See design.md at repo root. Neutral workspace surfaces, violet accent,
+   rounded panels, soft elevation, Geist / Geist Mono / Geist. */
 
 @import url('/fonts/fonts.css');
 
@@ -9,65 +9,82 @@
   --dur-fast: 150ms;
   --dur-med: 300ms;
   --ease-out: cubic-bezier(.22, 1, .36, 1);
-  /* bezalel canonical light tokens */
-  --paper: #f6f4ed;
-  --card: #fffef8;
-  --panel-2: #f1efe6;
-  --ink: #222320;
-  --ink-2: #6a6f63;
-  --line: #e0ded5;
-  --line-2: #d3d2c8;
-  --input-line: #a5a69b;
-  --navy: #0000a8;
-  --navy-2: #1c1cc8;
-  --paper-title: #0000a8;
-  --paper-title-fg: #ffffff;
-  --paper-shadow: #2527261c;
-  --paper-dot: #24272919;
-  --ok: #227146;
-  --pending: #976400;
-  --pending-bg: #f99c00;
-  --danger: #b52b2b;
-  --danger-fg: #fb2c36;
+
+  /* Canonical semantic tokens from design.md */
+  --background: #fafafa;
+  --foreground: #0a0a0a;
+  --muted: #71717a;
+  --muted-light: #a1a1aa;
+  --border: #e4e4e7;
+  --surface-elevated: #ffffff;
+  --surface-muted: #f5f5f5;
+  --surface-subtle: #f0f0f0;
+  --accent: #5a43f5;
+  --accent-hover: #4f3bdd;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(90, 67, 245, 0.12);
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+
+  /* Compatibility aliases used by existing docs components */
+  --paper: var(--background);
+  --card: var(--surface-elevated);
+  --panel-2: var(--surface-muted);
+  --ink: var(--foreground);
+  --ink-2: var(--muted);
+  --line: var(--border);
+  --line-2: #d4d4d8;
+  --input-line: var(--muted-light);
+  --navy: var(--accent);
+  --navy-2: var(--accent-hover);
+  --paper-title: var(--accent);
+  --paper-title-fg: var(--accent-contrast);
+  --paper-shadow: rgba(9, 9, 11, 0.12);
+  --paper-dot: rgba(10, 10, 10, 0.07);
+  --ok: var(--success);
+  --pending: #b45309;
+  --pending-bg: var(--warning);
+  --danger-fg: var(--danger);
 
   /* Aliases used by docs custom components */
   --card-bg: var(--card);
   --card-border: var(--line-2);
-  --card-border-hover: var(--navy);
-  --surface-1: var(--panel-2);
-  --surface-2: var(--line);
-  --surface-hover: var(--line);
-  --inline-code-bg: rgba(0, 0, 168, 0.07);
-  --inline-code-fg: var(--navy);
-  --border-subtle: var(--line);
+  --card-border-hover: var(--accent);
+  --surface-1: var(--surface-muted);
+  --surface-2: var(--surface-subtle);
+  --surface-hover: var(--surface-subtle);
+  --inline-code-bg: var(--accent-soft);
+  --inline-code-fg: var(--accent);
+  --border-subtle: var(--border);
   --border-strong: var(--line-2);
-  --text-heading: var(--ink);
-  --text-body-strong: var(--ink);
-  --text-muted: var(--ink-2);
-  --accent-text: var(--navy);
-  --shadow-lift: 2px 2px 0 var(--paper-shadow);
-  --shadow-frame: 3px 3px 0 var(--paper-shadow);
-  --arch-bg: var(--paper);
+  --text-heading: var(--foreground);
+  --text-body-strong: var(--foreground);
+  --text-muted: var(--muted);
+  --accent-text: var(--accent);
+  --shadow-lift: 0 1px 2px rgba(9, 9, 11, 0.08);
+  --shadow-frame: 0 10px 30px rgba(9, 9, 11, 0.10);
+  --arch-bg: var(--background);
   --connector-label-bg: var(--card);
 
   /* Starlight tokens — light (default) */
-  --sl-color-accent-low: rgba(0, 0, 168, 0.14);
-  --sl-color-accent: #0000a8;
-  --sl-color-accent-high: #1c1cc8;
-  --sl-color-white: #222320;
-  --sl-color-gray-1: #222320;
-  --sl-color-gray-2: #454840;
-  --sl-color-gray-3: #6a6f63;
-  --sl-color-gray-4: #a5a69b;
-  --sl-color-gray-5: #d3d2c8;
-  --sl-color-gray-6: #f1efe6;
-  --sl-color-black: #fffef8;
+  --sl-color-accent-low: var(--accent-soft);
+  --sl-color-accent: var(--accent);
+  --sl-color-accent-high: var(--accent-hover);
+  --sl-color-white: var(--foreground);
+  --sl-color-gray-1: var(--foreground);
+  --sl-color-gray-2: #3f3f46;
+  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-4: var(--muted-light);
+  --sl-color-gray-5: #d4d4d8;
+  --sl-color-gray-6: var(--surface-muted);
+  --sl-color-black: var(--surface-elevated);
 
-  --sl-color-bg: #f6f4ed;
-  --sl-color-bg-nav: #f6f4ed;
-  --sl-color-bg-sidebar: #f6f4ed;
-  --sl-color-hairline: #e0ded5;
-  --sl-color-hairline-light: #d3d2c8;
+  --sl-color-bg: var(--background);
+  --sl-color-bg-nav: var(--background);
+  --sl-color-bg-sidebar: var(--surface-muted);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-light: var(--line-2);
 
   /* Typography */
   --sl-font-system: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -80,61 +97,54 @@
   --sl-sidebar-width: 18rem;
 }
 
-/* bezalel dark paper scheme (Starlight theme switcher) */
+/* Shiba dark workspace scheme (Starlight theme switcher) */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --paper: #191a18;
-  --card: #222320;
-  --panel-2: #272824;
-  --ink: #eae8e1;
-  --ink-2: #aaa99f;
-  --line: #3b3d36;
-  --line-2: #3b3d36;
-  --input-line: #707368;
-  --navy: #9cbce2;
-  --navy-2: #dceafa;
-  --paper-title: #222320;
-  --paper-title-fg: #eae8e1;
-  --paper-shadow: #00000035;
-  --paper-dot: #eae8e119;
-  --ok: #95c4a0;
-  --pending: #d9be80;
-  --danger: #ee9690;
+  --background: #09090b;
+  --foreground: #f5f5f5;
+  --muted: #a1a1aa;
+  --muted-light: #71717a;
+  --border: #27272a;
+  --surface-elevated: #111113;
+  --surface-muted: #151518;
+  --surface-subtle: #1c1c20;
+  --accent: #b1a6ff;
+  --accent-hover: #cfc6ff;
+  --accent-contrast: #05060c;
+  --accent-soft: rgba(177, 166, 255, 0.14);
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
 
-  --card-bg: var(--card);
-  --card-border: var(--line-2);
-  --card-border-hover: var(--navy);
-  --surface-1: var(--panel-2);
-  --surface-2: var(--line);
-  --surface-hover: #272824;
-  --inline-code-bg: rgba(156, 188, 226, 0.12);
-  --inline-code-fg: #9cbce2;
-  --border-subtle: var(--line);
-  --border-strong: var(--line-2);
-  --text-heading: var(--ink);
-  --text-body-strong: var(--ink);
-  --text-muted: var(--ink-2);
-  --accent-text: #9cbce2;
-  --arch-bg: var(--paper);
-  --connector-label-bg: var(--card);
+  --line-2: #3f3f46;
+  --input-line: var(--muted-light);
+  --paper-shadow: rgba(0, 0, 0, 0.35);
+  --paper-dot: rgba(245, 245, 245, 0.12);
+  --pending: var(--warning);
 
-  --sl-color-accent-low: rgba(156, 188, 226, 0.16);
-  --sl-color-accent: #9cbce2;
-  --sl-color-accent-high: #dceafa;
-  --sl-color-white: #eae8e1;
-  --sl-color-gray-1: #eae8e1;
-  --sl-color-gray-2: #c8c6bb;
-  --sl-color-gray-3: #aaa99f;
-  --sl-color-gray-4: #707368;
-  --sl-color-gray-5: #3b3d36;
-  --sl-color-gray-6: #272824;
-  --sl-color-black: #222320;
+  --card-border-hover: var(--accent);
+  --surface-hover: var(--surface-subtle);
+  --inline-code-bg: var(--accent-soft);
+  --inline-code-fg: var(--accent);
+  --accent-text: var(--accent);
 
-  --sl-color-bg: #191a18;
-  --sl-color-bg-nav: #191a18;
-  --sl-color-bg-sidebar: #191a18;
-  --sl-color-hairline: #3b3d36;
-  --sl-color-hairline-light: #3b3d36;
+  --sl-color-accent-low: var(--accent-soft);
+  --sl-color-accent: var(--accent);
+  --sl-color-accent-high: var(--accent-hover);
+  --sl-color-white: var(--foreground);
+  --sl-color-gray-1: var(--foreground);
+  --sl-color-gray-2: #d4d4d8;
+  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-4: var(--muted-light);
+  --sl-color-gray-5: #3f3f46;
+  --sl-color-gray-6: var(--surface-muted);
+  --sl-color-black: var(--surface-elevated);
+
+  --sl-color-bg: var(--background);
+  --sl-color-bg-nav: var(--background);
+  --sl-color-bg-sidebar: var(--surface-muted);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-light: var(--line-2);
 }
 
 :root[data-theme='light'] {

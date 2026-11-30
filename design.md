@@ -18,6 +18,10 @@ colors:
     button-primary-text: "#27272a"
     input-background: "#ffffff"
     input-border: "#e4e4e7"
+    accent: "#5a43f5"
+    accent-hover: "#4f3bdd"
+    accent-contrast: "#ffffff"
+    accent-soft: "rgba(90, 67, 245, 0.12)"
     success: "#10b981"
     warning: "#f59e0b"
     danger: "#ef4444"
@@ -36,6 +40,10 @@ colors:
     button-primary-text: "#ededf0"
     input-background: "#111113"
     input-border: "#27272a"
+    accent: "#b1a6ff"
+    accent-hover: "#cfc6ff"
+    accent-contrast: "#05060c"
+    accent-soft: "rgba(177, 166, 255, 0.14)"
     success: "#34d399"
     warning: "#fbbf24"
     danger: "#f87171"
@@ -142,7 +150,8 @@ values, not token names.
 - `foreground` is primary text. `muted` and `muted-light` are secondary text.
 - `border` is reserved for inputs, the composer, and rare separation that fill
   cannot communicate.
-- Primary buttons are neutral filled controls, not bright brand buttons.
+- Dashboard primary buttons remain neutral filled controls. Marketing primary calls to action may use `accent`; secondary actions stay neutral.
+- `accent` is the one brand accent: violet for links, active states, key marketing emphasis, and marketing primary calls to action. `accent-contrast` is text or iconography directly on that accent, and `accent-soft` is its low-emphasis wash.
 - `success`, `warning`, and `danger` carry status only.
 
 Do not reintroduce the paper-OS navy accent, dot-grid canvas, window titlebars,
