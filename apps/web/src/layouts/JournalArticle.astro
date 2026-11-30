@@ -28,6 +28,7 @@ const path = post.path;
 // header (the inline copy in .prose is hidden in blog.css).
 const heroMatch = (post.post.body ?? '').match(/!\[([^\]]*)\]\(([^)\s]+)\)/);
 const hero = heroMatch ? { alt: heroMatch[1] ?? '', src: heroMatch[2] ?? '' } : null;
+const darkHeroSrc = hero?.src.replace(/(\.[^./]+)$/, '-dark$1') ?? '';
 const articleImage = new URL(hero?.src || '/assets/og/shiba-og.png', 'https://tryshiba.dev' + path).href;
 const articleImageAlt = hero ? hero.alt.trim() || title : 'Shiba';
 
@@ -99,7 +100,8 @@ const articleSchema = {
 				</div>
 				{hero && (
 					<figure class="article-hero">
-						<img src={hero.src} alt={articleImageAlt} loading="eager" />
+						<img class="article-hero-light" src={hero.src} alt={articleImageAlt} loading="eager" />
+						<img class="article-hero-dark" src={darkHeroSrc} alt={articleImageAlt} loading="eager" />
 					</figure>
 				)}
 			</header>
