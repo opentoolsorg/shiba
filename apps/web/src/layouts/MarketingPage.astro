@@ -379,6 +379,7 @@ const finalSchemas = schema
             syncDropdown(dropdown);
             return;
           }
+          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) return;
           closeDropdown(dropdown);
         });
         trigger.addEventListener('keydown', (event) => {
