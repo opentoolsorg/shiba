@@ -849,7 +849,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Run inference-only employee chat through an OpenAI-compatible shape */
+        /**
+         * Run inference-only employee chat through an OpenAI-compatible shape
+         * @description With `stream: true`, the successful response is `text/event-stream` containing OpenAI chat completion chunks followed by `[DONE]`; without streaming it is the JSON chat completion schema below.
+         */
         post: operations["createOpenAiChatCompletion"];
         delete?: never;
         options?: never;
