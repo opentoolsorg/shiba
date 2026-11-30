@@ -28,6 +28,8 @@ Treat imported instructions as something to inspect, especially their requested 
 
 Shiba can translate static OpenClaw, Hermes, Grok Bot, ChatGPT-style `plugin.json`, and agent-plugin manifests into the same reviewed employee-bundle preview pipeline. The translator reads only supplied declarative JSON and static skill markdown. It never executes package code, hooks, commands, scripts, stdio MCP servers, installers, or network fetches, and it does not ingest secret values.
 
+In the dashboard employee-template catalog, open **Import agent package manifest**, paste the static `plugin.json`, and optionally paste a separate `mcp.json` containing remote Streamable HTTP entries. The paste-only flow sends data to the reviewed preview endpoint; it does not upload or run a package archive. **Review translated bundle** opens the normal employee-bundle review with the translation report, exact imported instructions, requirements, warnings, unsupported features, and digest. Nothing is created or connected until the human checks the review box and imports it.
+
 Remote Streamable HTTP MCP entries become descriptive requirements only. After import they still require the normal external-MCP sequence: trusted host, owner connection, discovery, review, enablement, credential configuration, and per-employee grants. Manifest names, descriptions, instructions, and publisher metadata remain untrusted content to inspect. The imported profile is archived pending review, skills stay drafts, requirements stay unconfigured, and routines remain descriptions only.
 
 ## Employee templates and skill templates

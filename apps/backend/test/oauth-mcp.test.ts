@@ -479,9 +479,8 @@ describe("worker wiring", () => {
 });
 
 
-async function grantWithScope(env: Env, scope: string) {
-  const { body } = await register(env);
-  const clientId = body.client_id as string;
+async function grantWithScope(env: Env, scope: string, existingClientId?: string) {
+  const clientId = existingClientId ?? (await register(env)).body.client_id as string;
   const verifier = "v".repeat(64);
   const params = new URLSearchParams({
     response_type: "code", client_id: clientId, redirect_uri: REDIRECT,
@@ -566,5 +565,71 @@ describe("product scope tiers", () => {
       expect(response!.status).toBe(400);
       expect(((await response!.json()) as { error: string }).error).toBe("invalid_scope");
     }
+  });
+});
+
+
+describe("reauthorized grant families", () => {
+  it("invalidates broader access and refresh material after a narrower reauthorization", async () => {
+    const { env, sqlite } = makeEnv();
+    const first = await grantWithScope(env, "everything");
+    expect(typeof first.token?.access_token).toBe("string");
+    const second = await grantWithScope(env, "read", first.clientId);
+    expect(String(second.token?.scope)).not.toContain("sandbox:exec");
+    const grant = sqlite.prepare("SELECT access, family_version, refresh_version FROM mcp_grants").get() as { access: string; family_version: number; refresh_version: number };
+    expect(grant).toEqual({ access: "read", family_version: 1, refresh_version: 0 });
+
+    const ctx = { waitUntil: (p: Promise<unknown>) => p } as unknown as ExecutionContext;
+    const oldMcp = await worker.fetch(new Request(`${ORIGIN}/mcp`, {
+      method: "POST", headers: { authorization: `Bearer ${first.token?.access_token}`, "content-type": "application/json" },
+    }), env, ctx);
+    expect(oldMcp.status).toBe(401);
+    const newMcp = await worker.fetch(new Request(`${ORIGIN}/mcp`, {
+      method: "POST", headers: { authorization: `Bearer ${second.token?.access_token}`, "content-type": "application/json" },
+    }), env, ctx);
+    expect(newMcp.status).toBe(200);
+
+    const oldRefresh = await handleOAuth(new Request(`${ORIGIN}/oauth/token`, {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: first.token?.refresh_token as string }).toString(),
+    }), env, null);
+    expect(oldRefresh!.status).toBe(400);
+    expect(((await oldRefresh!.json()) as { error_description?: string }).error_description).toContain("superseded");
+  });
+
+  it("a newer narrow consent invalidates an older broad unredeemed authorization code", async () => {
+    const { env, sqlite } = makeEnv();
+    const first = await grantWithScope(env, "everything");
+    const verifier = "v".repeat(64);
+    const paramsFor = (scope: string) => new URLSearchParams({
+      response_type: "code", client_id: first.clientId, redirect_uri: REDIRECT,
+      code_challenge: "", code_challenge_method: "S256", scope, state: "stale",
+    });
+    // Reuse distinct challenges while keeping the helper's exact consent binding.
+    const broadParams = paramsFor("everything");
+    broadParams.set("code_challenge", await shaB64(`${verifier}b`));
+    const broadConsent = (await consentToken(env, broadParams)).consent;
+    const broadAuth = await handleOAuth(new Request(`${ORIGIN}/oauth/authorize?${broadParams}`, {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ confirm: "yes", ...(broadConsent ? { consent: broadConsent } : {}) }).toString(),
+    }), env, OWNER);
+    const broadCode = new URL(broadAuth!.headers.get("location")!).searchParams.get("code")!;
+    const narrow = await grantWithScope(env, "read", first.clientId);
+    expect(narrow.token?.access_token).toBeTypeOf("string");
+    const stale = await exchange(env, first.clientId, broadCode, `${verifier}b`);
+    expect(stale!.status).toBe(400);
+    expect(((await stale!.json()) as { error_description?: string }).error_description).toContain("superseded consent");
+    expect(sqlite.prepare("SELECT access, family_version FROM mcp_grants").get()).toEqual({ access: "read", family_version: 2 });
+  });
+
+  it("a same-tier reauthorization also rotates the family and updates display authority on upgrade", async () => {
+    const { env, sqlite } = makeEnv();
+    const first = await grantWithScope(env, "read");
+    const second = await grantWithScope(env, "everything", first.clientId);
+    expect(String(second.token?.scope)).toContain("sandbox:exec");
+    expect(sqlite.prepare("SELECT access, family_version FROM mcp_grants").get()).toEqual({ access: "full", family_version: 1 });
+    const third = await grantWithScope(env, "everything", first.clientId);
+    expect(typeof third.token?.access_token).toBe("string");
+    expect(sqlite.prepare("SELECT access, family_version FROM mcp_grants").get()).toEqual({ access: "full", family_version: 2 });
   });
 });

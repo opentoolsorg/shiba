@@ -46,6 +46,8 @@ Register the connector with URL `https://<worker-host>/mcp` and header `Authoriz
 
 Pair `sandbox:exec` with `runs:read` on tokens that both queue and poll. Run visibility is per-principal (`scout` only sees runs it queued). Revoke by deleting the KV entry (`tok_<sha256>`) as in section 4 below.
 
+OAuth connected apps use access categories rather than a permanent scope label. Every fresh consent, including consent to the same category, rotates that client's authorization family and resets refresh rotation. Access and refresh records minted before the new consent stop working even when the older family was broader; reauthorizing `read` after `everything` therefore downgrades the live grant, while reauthorizing a broader category raises the displayed Connected Apps category only with the new family. Already revoked tokens stay revoked. Clients should refresh or retry authorization once after a family rotation. The lineage migration intentionally invalidates pre-lineage credentials because older deployments cannot prove whether a narrower reauthorization had already occurred.
+
 Before minting, confirm `npx wrangler whoami` shows the Cloudflare account that owns your Worker host and that `--namespace-id` targets the live `shiba-agent-tokens` namespace.
 
 ## 3. Tools and scopes

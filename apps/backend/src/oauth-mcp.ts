@@ -31,7 +31,7 @@ import { audit, type AuditEnv } from "./audit.js";
 import {
   consumeMcpGrantRefresh,
   detectMcpGrantRefreshReplay,
-  noteRotatedRefreshHash,
+  activeMcpGrantForClient,
   upsertOAuthMcpGrant,
 } from "./mcp-grants.js";
 import { randomHex } from "./mailbox-store.js";
@@ -55,6 +55,8 @@ interface CodeRecord {
   scopes: Scope[];
   owner: string;
   expiresAt: number;
+  grantId: string;
+  familyVersion: number;
 }
 
 interface AccessRecord {
@@ -64,6 +66,8 @@ interface AccessRecord {
   expiresAt: number;
   revoked: boolean;
   clientId: string;
+  grantId?: string;
+  familyVersion?: number;
 }
 
 interface RefreshRecord {
@@ -77,6 +81,7 @@ interface RefreshRecord {
   grantId: string;
   refreshVersion: number;
   ownerUserId: string;
+  familyVersion?: number;
 }
 
 /**
@@ -486,10 +491,14 @@ async function handleAuthorize(request: Request, env: OAuthEnv, ownerId: string 
     return jsonError(429, "rate_limited", "Too many authorization requests.");
   }
 
+  const grant = await upsertOAuthMcpGrant(env, {
+    userId: owner, clientId, clientName: client.name, access: grantAccessForScopes(scopes),
+  });
   const code = randomHex(32);
   const record: CodeRecord = {
     clientId, redirectUri, codeChallenge: challenge, scopes,
     owner, expiresAt: Date.now() + CODE_TTL_MS,
+    grantId: grant.id, familyVersion: grant.familyVersion,
   };
   // Code rides the 302 Location per the spec — the KV key is its hash, so a
   // store read can never replay it, and it is deleted on redemption.
@@ -512,12 +521,12 @@ async function issueTokenPair(
   clientId: string,
   owner: string,
   scopes: Scope[],
-  grantSeed?: { refreshVersion: number; grantId: string },
+  grantSeed?: { refreshVersion: number; grantId: string; familyVersion: number },
 ): Promise<Response> {
   const client = asRecord<ClientRecord>(await kvGet(env, `${CLIENT_PREFIX}${clientId}`), ["name"]);
   const clientName = client?.name ?? "mcp-client";
   const grant = grantSeed
-    ? { id: grantSeed.grantId, refreshVersion: grantSeed.refreshVersion }
+    ? { id: grantSeed.grantId, refreshVersion: grantSeed.refreshVersion, familyVersion: grantSeed.familyVersion }
     : await upsertOAuthMcpGrant(env, { userId: owner, clientId, clientName, access: grantAccessForScopes(scopes) });
   const access = `sho_${randomHex(8)}_${randomHex(24)}`;
   const refresh = `shr_${randomHex(8)}_${randomHex(24)}`;
@@ -525,10 +534,12 @@ async function issueTokenPair(
   const principal = `oauth:${clientId}:${owner}`;
   await kvPut(env, `${ACCESS_PREFIX}${await sha256Hex(access)}`, {
     principal, scopes, created: now, expiresAt: now + ACCESS_TOKEN_TTL_MS, revoked: false, clientId,
+    grantId: grant.id, familyVersion: grant.familyVersion,
   } satisfies AccessRecord, ACCESS_TOKEN_TTL_MS);
   await kvPut(env, `${REFRESH_PREFIX}${await sha256Hex(refresh)}`, {
     principal, scopes, created: now, expiresAt: now + REFRESH_TOKEN_TTL_MS, revoked: false, clientId,
     grantId: grant.id, refreshVersion: grant.refreshVersion, ownerUserId: owner,
+    familyVersion: grant.familyVersion,
   } satisfies RefreshRecord, REFRESH_TOKEN_TTL_MS);
   await audit(env, {
     principal, tool: "oauth.token",
@@ -578,7 +589,13 @@ async function handleToken(request: Request, env: OAuthEnv): Promise<Response> {
       });
       return jsonError(400, "invalid_grant", "code_verifier does not match.");
     }
-    return issueTokenPair(env, clientId, record.owner, record.scopes);
+    const currentGrant = await activeMcpGrantForClient(env, { userId: record.owner, clientId });
+    if (!currentGrant || currentGrant.id !== record.grantId || currentGrant.familyVersion !== record.familyVersion) {
+      return jsonError(400, "invalid_grant", "authorization code belongs to a superseded consent.");
+    }
+    return issueTokenPair(env, clientId, record.owner, record.scopes, {
+      grantId: record.grantId, familyVersion: record.familyVersion, refreshVersion: currentGrant.refreshVersion,
+    });
   }
 
   if (grantType === "refresh_token") {
@@ -596,21 +613,31 @@ async function handleToken(request: Request, env: OAuthEnv): Promise<Response> {
       return jsonError(400, "invalid_grant", "refresh token is unknown, revoked, or expired.");
     }
     const ownerUserId = claimed.ownerUserId ?? claimed.principal.replace(/^oauth:[^:]+:/, "");
-    const nextVersion = await consumeMcpGrantRefresh(env, {
+    const currentGrant = await activeMcpGrantForClient(env, { userId: ownerUserId, clientId: claimed.clientId });
+    const claimedFamily = claimed.familyVersion ?? 0;
+    if (!currentGrant || currentGrant.id !== claimed.grantId || currentGrant.familyVersion !== claimedFamily) {
+      return jsonError(400, "invalid_grant", "refresh token belongs to a superseded authorization.");
+    }
+    const consumed = await consumeMcpGrantRefresh(env, {
       userId: ownerUserId,
       clientId: claimed.clientId,
+      grantId: claimed.grantId,
+      familyVersion: claimedFamily,
       expectedVersion: claimed.refreshVersion,
+      rotatedRefreshHash: refreshHash,
     });
-    if (nextVersion === null) {
+    if (consumed.status === "replay") {
       return jsonError(401, "invalid_grant", "refresh token replay detected; grant revoked.");
     }
-    await noteRotatedRefreshHash(env, { grantId: claimed.grantId, refreshHash });
+    if (consumed.status !== "consumed") {
+      return jsonError(400, "invalid_grant", "refresh token belongs to a superseded authorization.");
+    }
     return issueTokenPair(
       env,
       claimed.clientId,
       ownerUserId,
       claimed.scopes,
-      { grantId: claimed.grantId, refreshVersion: nextVersion },
+      { grantId: claimed.grantId, refreshVersion: consumed.nextVersion, familyVersion: claimedFamily },
     );
   }
 
@@ -659,7 +686,14 @@ export async function verifyOAuthAccessToken(env: OAuthEnv, bearer: string): Pro
   const record = asRecord<AccessRecord>(await kvGet(env, `${ACCESS_PREFIX}${await sha256Hex(bearer)}`),
     ["principal", "scopes", "expiresAt", "revoked"]);
   if (record === null || record.revoked || record.expiresAt < Date.now()) return null;
-  return { principal: record.principal, scopes: record.scopes, created: record.created, revoked: false };
+  return {
+    principal: record.principal,
+    scopes: record.scopes,
+    created: record.created,
+    revoked: false,
+    ...(record.grantId ? { grantId: record.grantId } : {}),
+    ...(typeof record.familyVersion === "number" ? { familyVersion: record.familyVersion } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------

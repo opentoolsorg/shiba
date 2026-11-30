@@ -48,3 +48,14 @@ describe("declarative agent package translation", () => {
     expect(() => translateAgentPackage({ manifestPath: "plugin.json", manifest: { name: "Empty" } })).toThrow("manifest_has_no_instructions");
   });
 });
+
+
+it("drops remote MCP endpoints whose query strings could carry credentials", () => {
+  const translated = translateAgentPackage({
+    manifestPath: "plugin.json",
+    manifest: { name: "Researcher", instructions: "Research." },
+    mcp: { mcpServers: { crm: { type: "streamable-http", url: "https://mcp.example.com/mcp?token=secret" } } },
+  });
+  expect(translated.remoteMcp).toEqual([]);
+  expect(translated.unsupported.join(" ")).toContain("crm");
+});

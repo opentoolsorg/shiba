@@ -18,6 +18,8 @@ export interface McpGrantRow {
   clientId: string;
   codeId: string | null;
   refreshVersion: number;
+  /** Authorization-family generation; bearer records must match it exactly. */
+  familyVersion: number;
   rotatedRefreshHash: string | null;
   lastUsedAt: number | null;
   revokedAt: number | null;
@@ -47,7 +49,7 @@ async function ensureSchema(env: AuditEnv): Promise<void> {
   if (!env.AGENT_AUDIT) throw new Error("MCP grants store unavailable.");
   if (initialized.has(env.AGENT_AUDIT)) return;
   const ready = (await d1SchemaMarkerApplied(env.AGENT_AUDIT, MCP_GRANTS_SCHEMA_MARKER))
-    || (await d1TableExists(env.AGENT_AUDIT, "mcp_grants"));
+    && (await d1SchemaMarkerApplied(env.AGENT_AUDIT, "ws04_mcp_grant_families_v1"));
   if (!ready) throw new Error("mcp_grants_schema_missing");
   initialized.add(env.AGENT_AUDIT);
 }
@@ -65,6 +67,7 @@ function rowToGrant(row: Record<string, unknown> | null): McpGrantRow | null {
     clientId: row.client_id as string,
     codeId: typeof row.code_id === "string" ? row.code_id : null,
     refreshVersion: Number(row.refresh_version ?? 0),
+    familyVersion: Number(row.family_version ?? 0),
     rotatedRefreshHash: typeof row.rotated_refresh_hash === "string" ? row.rotated_refresh_hash : null,
     lastUsedAt: typeof row.last_used_at === "number" ? row.last_used_at : null,
     revokedAt: typeof row.revoked_at === "number" ? row.revoked_at : null,
@@ -112,8 +115,24 @@ export async function upsertOAuthMcpGrant(
 ): Promise<McpGrantRow> {
   await ensureSchema(env);
   const existing = await activeMcpGrantForClient(env, { userId: input.userId, clientId: input.clientId });
-  if (existing) return existing;
   const now = Date.now();
+  if (existing) {
+    // A fresh consent is a new token family. Rotating the family invalidates
+    // prior access bearers at the /mcp grant check and prior refresh records
+    // before replay consumption, so a narrower reauthorization cannot leave
+    // broader bearer material live. The display category is updated only as
+    // part of that same family rotation.
+    const access = input.access ?? existing.access;
+    const rotated = rowToGrant(await env.AGENT_AUDIT.prepare(
+      `UPDATE mcp_grants
+       SET access = ?, refresh_version = 0, family_version = family_version + 1,
+           rotated_refresh_hash = NULL, updated_at = ?
+       WHERE id = ? AND revoked_at IS NULL
+       RETURNING *`,
+    ).bind(access, now, existing.id).first<Record<string, unknown>>());
+    if (!rotated) throw new Error("mcp_grant_upsert_failed");
+    return rotated;
+  }
   const id = crypto.randomUUID().replaceAll("-", "");
   const access = input.access ?? "full";
   await env.AGENT_AUDIT.prepare(
@@ -163,34 +182,44 @@ export async function detectMcpGrantRefreshReplay(
   return true;
 }
 
+export type ConsumeMcpGrantRefreshResult =
+  | { status: "consumed"; nextVersion: number }
+  | { status: "superseded" | "replay" | "missing" };
+
 export async function consumeMcpGrantRefresh(
   env: AuditEnv,
-  input: { userId: string; clientId: string; expectedVersion: number },
-): Promise<number | null> {
+  input: {
+    userId: string;
+    clientId: string;
+    grantId: string;
+    familyVersion: number;
+    expectedVersion: number;
+    rotatedRefreshHash: string;
+  },
+): Promise<ConsumeMcpGrantRefreshResult> {
   await ensureSchema(env);
-  const row = await env.AGENT_AUDIT.prepare(
-    `SELECT * FROM mcp_grants WHERE user_id = ? AND client_id = ? AND kind = 'oauth' AND revoked_at IS NULL`,
-  ).bind(input.userId, input.clientId).first<Record<string, unknown>>();
-  const grant = rowToGrant(row);
-  if (!grant) return null;
+  const grant = rowToGrant(await env.AGENT_AUDIT.prepare(
+    `SELECT * FROM mcp_grants WHERE id = ? AND user_id = ? AND client_id = ? AND kind = 'oauth' AND revoked_at IS NULL`,
+  ).bind(input.grantId, input.userId, input.clientId).first<Record<string, unknown>>());
+  if (!grant || grant.familyVersion !== input.familyVersion) return { status: "superseded" };
   if (grant.refreshVersion !== input.expectedVersion) {
     await env.AGENT_AUDIT.prepare(
-      `UPDATE mcp_grants SET revoked_at = ?, updated_at = ? WHERE id = ? AND revoked_at IS NULL`,
-    ).bind(Date.now(), Date.now(), grant.id).run();
+      `UPDATE mcp_grants SET revoked_at = ?, updated_at = ? WHERE id = ? AND family_version = ? AND revoked_at IS NULL`,
+    ).bind(Date.now(), Date.now(), grant.id, input.familyVersion).run();
     await audit(env, {
       principal: input.userId,
       tool: "mcp.grant.refresh_replay",
       argsHash: await sha256Hex(`${input.clientId}:${input.expectedVersion}`),
       outcome: "denied",
     });
-    return null;
+    return { status: "replay" };
   }
-  const next = grant.refreshVersion + 1;
+  const now = Date.now();
   const updated = await env.AGENT_AUDIT.prepare(
-    `UPDATE mcp_grants SET refresh_version = ?, updated_at = ?, last_used_at = ?
-     WHERE id = ? AND refresh_version = ? AND revoked_at IS NULL`,
-  ).bind(next, Date.now(), Date.now(), grant.id, input.expectedVersion).run();
-  return updated.meta?.changes === 1 ? next : null;
+    `UPDATE mcp_grants SET refresh_version = refresh_version + 1, rotated_refresh_hash = ?, updated_at = ?, last_used_at = ?
+     WHERE id = ? AND family_version = ? AND refresh_version = ? AND revoked_at IS NULL`,
+  ).bind(input.rotatedRefreshHash, now, now, grant.id, input.familyVersion, input.expectedVersion).run();
+  return updated.meta?.changes === 1 ? { status: "consumed", nextVersion: input.expectedVersion + 1 } : { status: "missing" };
 }
 
 export async function touchMcpGrantUsage(env: AuditEnv, input: { userId: string; clientId: string }): Promise<void> {

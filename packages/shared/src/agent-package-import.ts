@@ -19,3 +19,11 @@ export interface AgentPackageTranslation {
   warnings: string[];
   unsupported: string[];
 }
+
+/** Browser-safe translation metadata returned beside an employee-bundle preview. */
+export interface AgentPackageTranslationNotice {
+  sourceFormat: AgentPackageSourceFormat;
+  remoteMcp: AgentPackageRemoteMcp[];
+  warnings: string[];
+  unsupported: string[];
+}

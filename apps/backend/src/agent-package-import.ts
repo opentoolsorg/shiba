@@ -85,7 +85,7 @@ function validatePublicRemoteUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== "https:" || url.username || url.password || url.hash) return null;
+    if (url.protocol !== "https:" || url.username || url.password || url.hash || url.search) return null;
     const host = url.hostname.toLowerCase();
     if (!host.includes(".") || /^(localhost|.*\.(?:localhost|test|invalid|example))$/.test(host) || /^\d+\.\d+\.\d+\.\d+$/.test(host)) return null;
     return url.toString();
