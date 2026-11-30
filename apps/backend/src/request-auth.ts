@@ -135,6 +135,19 @@ export function isAuthenticated(request: Request, env: Env): boolean {
   return false;
 }
 
+
+/** Dashboard human/session identity only: unlike surface self-auth exemptions,
+ * this never treats `/api/v1`, `/mcp`, callback, or OAuth protocol paths as
+ * authenticated merely because their handlers perform their own bearer checks.
+ */
+export async function isDashboardSessionAuthorized(request: Request, env: Env): Promise<boolean> {
+  if (!isAccessConfigured(env) && !isBetterAuthConfigured(env)) {
+    return isLoopbackRequest(request);
+  }
+  if (isAccessConfigured(env) && getUserId(request) !== null) return true;
+  return (await resolveBetterAuthUserId(request, env)) !== null;
+}
+
 /**
  * Full async gate: the synchronous {@link isAuthenticated} check plus the
  * better-auth cookie-session verification when the lane is configured.
@@ -196,7 +209,7 @@ export async function resolveUserId(
   if (isBetterAuthConfigured(env)) {
     return resolveBetterAuthUserId(request, env);
   }
-  return getUserId(request);
+  return isLoopbackRequest(request) ? getUserId(request) : null;
 }
 
 /** Resolve the route gate and dashboard owner from the same session result. */

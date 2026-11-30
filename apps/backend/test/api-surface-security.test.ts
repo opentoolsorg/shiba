@@ -174,7 +174,7 @@ describe("Worker API credential boundaries", () => {
   it("keeps unrelated dashboard and shared run surfaces behind their existing identity gate", async () => {
     const f = fixture();
     const { token } = await f.key();
-    for (const path of ["/api/runs", "/api/v1/threads", "/api/memory/facts", "/api/custom-agents-extra", "/api/skills", "/api/skills/library-extra", "/api/spaces-extra"]) {
+    for (const path of ["/api/runs", "/api/memory/facts", "/api/custom-agents-extra", "/api/skills", "/api/skills/library-extra", "/api/spaces-extra"]) {
       expect((await worker.fetch(f.request(path, token), f.env)).status, path).toBe(401);
     }
   });

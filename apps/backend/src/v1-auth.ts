@@ -13,7 +13,7 @@ import {
 import type { Env } from "./env.js";
 import { verifyDeviceAccessToken } from "./device-auth.js";
 import { verifyOAuthAccessToken } from "./oauth-mcp.js";
-import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
+import { isDashboardSessionAuthorized, resolveUserId } from "./request-auth.js";
 
 export class V1RateLimitError extends Error {
   constructor() {
@@ -86,7 +86,7 @@ export async function authorizeV1Request(request: Request, env: Env): Promise<V1
       apiKey: record,
     };
   }
-  if (!(await isAuthorizedRequest(request, env))) {
+  if (!(await isDashboardSessionAuthorized(request, env))) {
     return null;
   }
   return {
