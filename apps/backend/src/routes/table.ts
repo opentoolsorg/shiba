@@ -122,7 +122,7 @@ export const ROUTES: readonly RouteEntry[] = [
   route("runsResponse", "model", "*", "^/api/(?:runs|spine|tasks|employee-drafts)", "session", handlers.runsResponse),
   route("swarmResponse", "model", "*", "^/api/swarm/", "session", handlers.swarmResponse),
   route("v1-schema", "model", "*", "^/api/v1/openapi\\.json$", "public", handlers.v1Response, "Published API schema; ingress permits GET only."),
-  route("v1", "model", "*", "^/api/v1(?:/(?!openapi\\.json$))?$", "bearer", handlers.v1Response, "In-Worker verification of dashboard sessions, scoped API keys, OAuth tokens, stream tickets, or paired-device JWTs."),
+  route("v1", "model", "*", "^/api/v1(?:/(?!openapi\\.json$).*)?$", "bearer", handlers.v1Response, "In-Worker verification of dashboard sessions, scoped API keys, OAuth tokens, stream tickets, or paired-device JWTs."),
   route("usageResponse", "model", "*", "^/api/usage$", "session", handlers.usageResponse),
   route("billingWebhook", "model", "*", "^/api/billing/stripe/webhook$", "signature", handlers.billingResponse, "Stripe-Signature HMAC verified inside handler."),
   route("billing", "model", "*", "^/api/billing(?:$|/(?:checkout|portal)$)", "session", handlers.billingResponse),
