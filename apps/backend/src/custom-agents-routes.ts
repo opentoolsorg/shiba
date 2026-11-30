@@ -1,7 +1,4 @@
-import type { Env } from "./env.js";
-import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
-import { resolveOrgForApiRequest, type ResolvedOrgAuth } from "./org-request-auth.js";
-import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
+import { decodeCreateCustomAgent, decodeUpdateCustomAgent } from "./custom-agents-schema.js";
 import {
   createCustomAgent,
   deleteCustomAgent,
@@ -10,27 +7,29 @@ import {
   setCustomAgentArchived,
   updateCustomAgent,
 } from "./custom-agents-store.js";
-import { decodeCreateCustomAgent, decodeUpdateCustomAgent } from "./custom-agents-schema.js";
-import { resolveHarness } from "./harness/index.js";
-import { resolveUserId } from "./request-auth.js";
+import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
+import { lookupEmployeeEmail } from "./email-directory-do.js";
 import { recordEmployeeBundleProfileOwner } from "./employee-bundles-store.js";
-import { visibleEmployees } from "./governance/employee-access.js";
-import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
+import {
+  disableEmployeeEmail,
+  EmployeeEmailError,
+  enableEmployeeEmail,
+  retireDeletedEmployeeEmail,
+} from "./employee-email.js";
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
+import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
+import type { Env } from "./env.js";
+import { resolveEmployeeAccess, visibleEmployees } from "./governance/employee-access.js";
+import { resolveHarness } from "./harness/index.js";
+import { type ResolvedOrgAuth, resolveOrgForApiRequest } from "./org-request-auth.js";
+import { resolveUserId } from "./request-auth.js";
 import {
   bootstrapBrowserProfileState,
   listBrowserProfileStates,
   revokeBrowserProfileStates,
 } from "./tools/browser-profiles.js";
 import { assertPublicBrowserUrl } from "./tools/browser-url.js";
-import { resolveEmployeeAccess } from "./governance/employee-access.js";
-import {
-  disableEmployeeEmail,
-  enableEmployeeEmail,
-  EmployeeEmailError,
-  retireDeletedEmployeeEmail,
-} from "./employee-email.js";
-import { lookupEmployeeEmail } from "./email-directory-do.js";
+import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 
 function publicAgent(record: Awaited<ReturnType<typeof listCustomAgents>>[number]) {
   return {

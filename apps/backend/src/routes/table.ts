@@ -1,5 +1,5 @@
-import { handlers } from "./handlers.js";
 import type { RequestContext } from "./context.js";
+import { handlers } from "./handlers.js";
 
 export type AuthMode = "session" | "access" | "signature" | "bearer" | "public" | "internal";
 export type RoutePhase = "capability" | "ingress" | "authenticated" | "model";
