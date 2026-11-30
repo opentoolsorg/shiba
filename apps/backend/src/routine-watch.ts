@@ -189,7 +189,7 @@ export function applyRoutineWatchProbe(
       ...base,
       lastChangedAt: nowMs,
       pendingOutputHash: probe.outputHash,
-      pendingOutput: probe.output,
+      pendingOutput: redactSecrets(probe.output),
       pendingBytes: probe.bytes,
     },
     output: probe.output,
