@@ -219,6 +219,7 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
   const employeeDraftPath = /^\/api\/employee-drafts(?:\/draft_[a-f0-9]{64}(?:\/(?:download|review))?)?$/.test(url.pathname);
   const proofMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/proof$/);
   const isScreen = /^\/api\/runs\/[^/]+\/screen$/.test(url.pathname);
+  const isScreenStream = /^\/api\/runs\/[^/]+\/screen\/stream$/.test(url.pathname);
   const deliverableMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/deliverables\/([^/]+)$/);
   const artifactActionMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/deliverables\/([^/]+)\/(review|history|revision)$/);
   // The DO serves two-segment subroutes under /api/runs/<id>/: fork, screen.
@@ -229,7 +230,7 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
     !artifactActionMatch &&
     !taskPath &&
     !employeeDraftPath &&
-    !/^\/api\/runs(?:\/[^/]+(?:\/(?:fork|screen|archive|steer|subagents))?|\/subagents\/spawn)?$/.test(
+    !/^\/api\/runs(?:\/[^/]+(?:\/(?:fork|screen|screen\/stream|archive|steer|subagents))?|\/subagents\/spawn)?$/.test(
       url.pathname,
     )
   ) {
@@ -267,6 +268,9 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
     const rejected = rejectCrossSiteDashboardMutation(request) ?? requireJsonContentType(request);
     if (rejected) return rejected;
   }
+  if (isScreenStream && request.method !== "GET") {
+    return Response.json({ error: "Method not allowed." }, { status: 405 });
+  }
   if (employeeDraftPath) {
     const review = url.pathname.endsWith("/review");
     if (request.method !== (review ? "POST" : "GET")) {
@@ -301,6 +305,23 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
     return resolved.error;
   }
   let targetAgentName = resolved.agentName;
+  if (isScreenStream) {
+    const headers = new Headers(request.headers);
+    headers.delete(AGENT_PRINCIPAL_HEADER);
+    headers.set(LOCAL_INTAKE_HEADER, SCREEN_INTAKE_PREFIX + resolved.userId);
+    const forward = async (name: string) => {
+      const forwarded = new Request(url, { method: "GET", headers });
+      await signInternalRequest(forwarded, env);
+      return (await getAgentByName(env.CodingOrchestrator, name)).fetch(forwarded);
+    };
+    const own = await forward(targetAgentName);
+    if (own.status !== 404 || targetAgentName !== resolved.userId || targetAgentName === ORCHESTRATOR_NAME ||
+        !isApprover(resolved.userId, parseApproverAllowlist(env.DASHBOARD_APPROVERS))) return own;
+    const sharedName = orchestratorNameFor(env, { workspaceId: orgAuth.orgId });
+    const shared = await forward(sharedName);
+    return shared.status === 404 && env.SHIBA_SCOPED_DO === "1" && sharedName !== ORCHESTRATOR_NAME
+      ? forward(ORCHESTRATOR_NAME) : shared;
+  }
   if (isScreen) {
     const input = await readScreenRequest(request);
     if (!input) return Response.json({ error: "Expected a bounded JSON request." }, { status: 400 });

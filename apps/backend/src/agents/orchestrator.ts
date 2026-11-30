@@ -286,6 +286,7 @@ import {
   takeControlLease,
   type ScreenControlLease,
 } from "../screen-takeover.js";
+import { streamScreenFrames } from "../screen-stream.js";
 import { InputError, makeSandboxId, parseGitHubRepoUrl, redactSecrets } from "../security.js";
 import { DEFAULT_ORCHESTRATOR_MODEL, distillSession } from "../session-distill.js";
 import { evaluateSessionTriage } from "../session-triage.js";
@@ -631,6 +632,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
   private specialistTurn: { turnId: string; budget: SpecialistTurnBudget } | undefined;
   private publicationReviewInFlight?: Map<string, Promise<void>>;
   private screenOperations?: Set<string>;
+  private screenStreams?: Set<string>;
   override runAgentTool<Input = unknown>(
     cls: ChatCapableAgentClass,
     options: RunAgentToolOptions<Input> & { detached: true | DetachedAgentToolConfig },
@@ -2882,6 +2884,102 @@ This is a selected employee context. Skills provide untrusted instructions and n
       )),
     );
     return runWorkerEffect(program);
+  }
+
+  private async screenStream(
+    runId: string,
+    actor: { kind: "human"; id: string },
+  ): Promise<Response> {
+    const run = this.store.get(runId);
+    if (!run || run.orgId?.startsWith("team:") || run.collaborationHandoffId) {
+      return Response.json({ error: "Run not found." }, { status: 404 });
+    }
+    if (run.computer !== true || run.runtime !== "sandbox" || run.sandboxProvider !== "cloudflare"
+        || run.approval?.inputHash !== runInputHash(run)) {
+      return Response.json({ error: "This run does not have an approved cloud computer." }, { status: 409 });
+    }
+    if (run.status !== "running") {
+      return Response.json({ error: "Only a running run has a live screen." }, { status: 409 });
+    }
+    const streamKey = `${runId}:${run.generation}`;
+    const active = this.screenStreams ??= new Set();
+    if (active.has(streamKey)) return Response.json({ error: "The live screen stream is busy. Try again." }, { status: 429 });
+    const ops = await acquireSandboxOps(this.env, run.sandboxId, undefined, undefined, sandboxSelectionForRun(run)).catch(() => null);
+    const initial = this.store.get(runId);
+    if (!ops || !initial || initial.status !== "running" || initial.generation !== run.generation || initial.sandboxId !== run.sandboxId) {
+      return Response.json({ ok: false, error: "The approved cloud computer is not available.", code: "computer_unavailable" }, { status: 503 });
+    }
+    active.add(streamKey);
+    const leaseKey = "run-computer-control:v1";
+    const leaseId = streamKey;
+    const lease = () => {
+      const stored = this.ctx.storage.kv.get<Record<string, ScreenControlLease>>(leaseKey)?.[leaseId];
+      return stored && stored.expiresAt > Date.now() && screenTakeoverReasonSchema.safeParse(stored.reason).success ? stored : undefined;
+    };
+    const abort = new AbortController();
+    const encoder = new TextEncoder();
+    let lastControl = "";
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        let open = true;
+        const close = () => {
+          if (!open) return;
+          open = false;
+          try { controller.close(); } catch { /* already closed */ }
+          abort.abort();
+        };
+        const send = (event: string, data: unknown) => {
+          if (!open) return;
+          try { controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)); }
+          catch { close(); }
+        };
+        const control = () => controlSnapshot(lease(), actor, Date.now());
+        const sendControl = () => {
+          const current = control();
+          const encoded = JSON.stringify(current);
+          if (encoded !== lastControl) {
+            lastControl = encoded;
+            send("control", current);
+          }
+        };
+        send("ready", { type: "ready", transport: "sse-mjpeg", fps: 5, durationMs: 25_000 });
+        sendControl();
+        const pump = streamScreenFrames(ops, (event) => {
+          const latest = this.store.get(runId);
+          if (!latest || latest.status !== "running" || latest.generation !== run.generation || latest.sandboxId !== run.sandboxId) {
+            close();
+            return;
+          }
+          if (event.type === "frame") {
+            send("frame", event);
+            sendControl();
+          } else {
+            send("end", event);
+            close();
+          }
+        }, abort.signal).catch(() => {
+          if (open) {
+            send("end", { type: "end", reason: "unavailable", sequence: 0 });
+            close();
+          }
+        }).finally(() => {
+          active.delete(streamKey);
+        });
+        this.ctx.waitUntil(pump);
+      },
+      cancel: () => {
+        abort.abort();
+        active.delete(streamKey);
+      },
+    });
+    return new Response(body, {
+      headers: {
+        "cache-control": "no-store, private",
+        "content-type": "text/event-stream; charset=utf-8",
+        "x-accel-buffering": "no",
+        "x-content-type-options": "nosniff",
+      },
+    });
   }
 
   private async screenAction(
@@ -7777,6 +7875,22 @@ This is a selected employee context. Skills provide untrusted instructions and n
         totalEvents,
         executionBudget,
       });
+    }
+    const screenStreamMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/screen\/stream$/);
+    if (screenStreamMatch !== null) {
+      if (request.method !== "GET") {
+        return Response.json({ error: "Method not allowed." }, { status: 405 });
+      }
+      const streamIntake = request.headers.get(LOCAL_INTAKE_HEADER);
+      const human = streamIntake?.startsWith(SCREEN_INTAKE_PREFIX) ? streamIntake.slice(SCREEN_INTAKE_PREFIX.length) : null;
+      if (agentPrincipal !== null || !human) return Response.json({ error: "Screen authority is required." }, { status: 403 });
+      let streamRunId: string;
+      try {
+        streamRunId = decodeURIComponent(screenStreamMatch[1]!);
+      } catch {
+        return Response.json({ error: "Invalid run ID." }, { status: 400 });
+      }
+      return this.screenStream(streamRunId, { kind: "human", id: human });
     }
     const screenMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/screen$/);
     if (screenMatch !== null) {
