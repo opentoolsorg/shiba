@@ -15,7 +15,7 @@
   --lp-line: var(--border);
   --lp-line2: var(--line-2);
   --lp-dot: rgba(10, 10, 10, 0.07);
-  --lp-shadow: 0 1px 2px rgba(9,9,11,.06), 0 24px 70px rgba(9,9,11,.10);
+  --lp-shadow: 0 1px 2px rgba(9,9,11,.04), 0 12px 34px -26px rgba(9,9,11,.22);
   --lp-accent: var(--accent);
   --lp-onaccent: var(--accent-contrast);
   --lp-ctabg: var(--accent);
@@ -26,7 +26,7 @@
   --lp-font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --lp-font-display: 'Geist', system-ui, sans-serif;
   --lp-gutter: 64px;
-  --lp-motion-duration: 560ms;
+  --lp-motion-duration: 420ms;
   --lp-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   color-scheme: light;
@@ -39,7 +39,7 @@
 html[data-theme='dark'] .landing {
   --lp-line2: var(--line-2);
   --lp-dot: rgba(245, 245, 245, 0.12);
-  --lp-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 70px #00000066;
+  --lp-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 14px 40px -28px #000000aa;
   color-scheme: dark;
 }
 
@@ -47,7 +47,7 @@ html[data-theme='dark'] .landing {
   html:not([data-theme='light']) .landing {
   --lp-line2: var(--line-2);
   --lp-dot: rgba(245, 245, 245, 0.12);
-  --lp-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 70px #00000066;
+  --lp-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 14px 40px -28px #000000aa;
   color-scheme: dark;
   }
 }
@@ -119,7 +119,7 @@ html[data-theme='dark'] .landing {
   min-height: 44px;
   padding: 0 20px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 12px;
   font: 600 14px/1.2 var(--lp-font-sans);
   text-decoration: none;
   white-space: nowrap;
@@ -130,7 +130,7 @@ html[data-theme='dark'] .landing {
 .lp-btn-primary {
   background: var(--lp-accent);
   color: var(--lp-onaccent);
-  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 16px -10px color-mix(in srgb, var(--lp-accent) 25%, transparent);
 }
 
 .lp-btn-secondary {
@@ -152,14 +152,14 @@ html[data-theme='dark'] .landing {
 }
 
 .lp-card-lift {
-  transition: transform 180ms var(--lp-motion-ease), box-shadow 180ms var(--lp-motion-ease), border-color 180ms var(--lp-motion-ease);
+  transition: transform 150ms var(--lp-motion-ease), box-shadow 150ms var(--lp-motion-ease), border-color 150ms var(--lp-motion-ease);
 }
 
 @media (hover: hover) {
   .lp-card-lift:hover {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--lp-ink) 26%, var(--lp-line));
-    box-shadow: 0 12px 28px -16px color-mix(in srgb, var(--lp-ink) 28%, transparent);
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--lp-accent) 22%, var(--lp-line));
+    box-shadow: 0 10px 22px -18px color-mix(in srgb, var(--lp-ink) 32%, transparent);
   }
 }
 
@@ -204,5 +204,5 @@ html[data-theme='dark'] .landing {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp-btn { transition: none; }
+  .lp-btn, .lp-card-lift { transition: none; }
 }

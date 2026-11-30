@@ -71,15 +71,11 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
 <MarketingPage title={title} description={description} path="/" schema={schema}>
   <div class="landing">
     <section class="hero" aria-labelledby="home-title">
-      <div class="hero-dots" aria-hidden="true"></div>
-      <div class="hero-cube hero-cube-a" aria-hidden="true"></div>
-      <div class="hero-cube hero-cube-b" aria-hidden="true"></div>
-      <div class="hero-cube hero-cube-c" aria-hidden="true"></div>
       <div class="lp-shell hero-inner" data-motion="hero">
-        <span class="hero-pill"><span class="hero-proof-mark"><RobotAvatar character="shiba" size="mark" /></span>Open source · AGPL-3.0 · Self-hosted</span>
+        <p class="hero-proof">Open source · AGPL-3.0 · Self-hosted</p>
         <h1 id="home-title" class="hero-title">
-          Hire AI <span class="hero-highlight"><RobotAvatar character="shiba" size="mark" />employees</span><br />
-          <span class="hero-accent">you actually own.</span>
+          <span class="hero-title-line">Hire AI employees</span>
+          <span class="hero-title-line hero-accent">you actually own.</span>
         </h1>
         <p class="hero-lead">
           Shiba runs code, design, marketing and operations work on infrastructure you control. Brief the work, review the plan, and approve every execution.
@@ -127,10 +123,14 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
               {tile.mock && (
                 <div class="bento-mock" aria-hidden="true">
                   <div class="bento-mock-card">
-                    <div class="bento-mock-head"><RobotAvatar character="engineering" size="mark" /><span>engineering · proposed run</span></div>
-                    <div class="bento-mock-line"></div>
-                    <div class="bento-mock-line short"></div>
-                    <div class="bento-mock-actions"><span class="bento-mock-approve">Approve</span><span class="bento-mock-reject">Reject</span></div>
+                    <div class="bento-mock-head">
+                      <span class="bento-mock-avatar"><RobotAvatar character="engineering" size="mark" /></span>
+                      <span><strong>Engineering</strong><small>Approval requested</small></span>
+                      <span class="bento-mock-status">Awaiting review</span>
+                    </div>
+                    <h4>Refine the onboarding flow</h4>
+                    <p class="bento-mock-copy">Proposed changes · nothing has run yet</p>
+                    <div class="bento-mock-actions"><span class="bento-mock-approve">Review plan</span><span class="bento-mock-reject">Not now</span></div>
                   </div>
                 </div>
               )}
@@ -236,103 +236,46 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   .hero {
     position: relative;
     overflow: hidden;
-    padding: 82px 0 8px;
+    padding: 58px 0 0;
     text-align: center;
   }
-  .hero-dots {
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(color-mix(in srgb, var(--lp-ink) 5%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in srgb, var(--lp-ink) 5%, transparent) 1px, transparent 1px);
-    background-size: 56px 56px;
-    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 0%, transparent 75%);
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 0%, transparent 75%);
-  }
-  .hero-cube {
-    position: absolute;
-    width: 78px;
-    height: 78px;
-    border: 1px solid color-mix(in srgb, var(--lp-accent) 20%, var(--lp-line));
-    border-radius: 16px;
-    opacity: 0.5;
-    transform: rotate(10deg) skew(-5deg);
-  }
-  .hero-cube::before,
-  .hero-cube::after {
-    content: '';
-    position: absolute;
-    border: inherit;
-    border-radius: inherit;
-  }
-  .hero-cube::before { inset: 12px -12px -12px 12px; }
-  .hero-cube::after { inset: 24px -24px -24px 24px; opacity: 0.55; }
-  .hero-cube-a { left: max(18px, 7vw); top: 120px; }
-  .hero-cube-b { right: max(20px, 8vw); top: 98px; transform: rotate(-9deg) skew(5deg) scale(0.88); }
-  .hero-cube-c { left: max(28px, 10vw); bottom: 58px; transform: rotate(-12deg) skew(4deg) scale(0.72); }
   .hero-inner {
     position: relative;
     z-index: 1;
-    max-width: calc(1060px + 2 * var(--lp-gutter));
+    max-width: calc(1040px + 2 * var(--lp-gutter));
     display: flex;
     flex-direction: column;
     align-items: center;
   }
-  .hero-pill {
+  .hero-proof {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 14px 6px 7px;
-    border: 1px solid var(--lp-line);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--lp-card) 82%, transparent);
-    color: var(--lp-accent);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
-    font: 600 11px/1.4 var(--lp-font-mono);
-    letter-spacing: 0.12em;
+    gap: 10px;
+    margin: 0;
+    color: var(--lp-ink2);
+    font: 600 10px/1.4 var(--lp-font-mono);
+    letter-spacing: 0.14em;
     text-transform: uppercase;
   }
-  .hero-proof-mark {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 999px;
-    background: var(--lp-accent-soft, color-mix(in srgb, var(--lp-accent) 10%, transparent));
-  }
-  .hero-proof-mark svg { width: 23px; height: 23px; }
+  .hero-proof::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--lp-accent); }
   .hero-title {
-    max-width: none;
-    margin: 28px 0 20px;
+    max-width: 980px;
+    margin: 22px 0 18px;
     color: var(--lp-ink);
     font-family: var(--lp-font-sans);
-    font-size: clamp(54px, 6.8vw, 92px);
-    font-weight: 500;
-    line-height: 0.98;
-    letter-spacing: -0.055em;
+    font-size: clamp(54px, 6.5vw, 88px);
+    font-weight: 520;
+    line-height: 1.01;
+    letter-spacing: -0.06em;
     text-wrap: balance;
   }
-  .hero-highlight {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.14em;
-    margin-inline: 0.04em;
-    padding: 0.035em 0.18em 0.06em 0.07em;
-    border: 1px solid color-mix(in srgb, var(--lp-accent) 28%, var(--lp-line));
-    border-radius: 0.28em;
-    background: color-mix(in srgb, var(--lp-accent) 8%, var(--lp-card));
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--lp-card) 70%, transparent), 0 0.12em 0.5em color-mix(in srgb, var(--lp-accent) 12%, transparent);
-    color: var(--lp-accent);
-    letter-spacing: -0.045em;
-    white-space: nowrap;
-  }
-  .hero-highlight svg { width: 0.72em; height: 0.72em; }
-  .hero-accent { color: inherit; }
+  .hero-title-line { display: block; }
+  .hero-accent { color: var(--lp-accent); }
   .hero-lead {
-    max-width: 660px;
-    margin: 0 0 18px;
+    max-width: 640px;
+    margin: 0 0 16px;
     color: var(--lp-ink2);
-    font-size: 20px;
+    font-size: 18px;
     line-height: 1.55;
     text-wrap: pretty;
   }
@@ -341,22 +284,22 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 9px;
-    margin: 0 0 30px;
+    gap: 8px;
+    margin: 0 0 22px;
     color: var(--lp-ink2);
-    font-size: 15px;
+    font-size: 13px;
   }
   .provider-chip {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
-    padding: 5px 12px;
-    border: 1px solid var(--lp-line2);
+    min-height: 29px;
+    padding: 4px 10px;
+    border: 1px solid color-mix(in srgb, var(--lp-accent) 12%, var(--lp-line));
     border-radius: 999px;
-    background: var(--lp-card);
-    color: var(--lp-ink);
-    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
-    font-weight: 600;
+    background: color-mix(in srgb, var(--lp-accent) 4%, var(--lp-card));
+    color: var(--lp-ink2);
+    font-size: 12px;
+    font-weight: 550;
   }
   .hero-actions,
   .cta-actions {
@@ -364,15 +307,22 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 16px;
+    gap: 10px;
   }
   .hero-actions .lp-btn {
-    min-height: 52px;
-    padding-inline: 26px;
-    font-size: 15px;
+    min-height: 48px;
+    padding-inline: 20px;
+    border-radius: 12px;
+    font-size: 14px;
   }
   .hero-actions .lp-btn-primary {
-    box-shadow: 0 10px 32px color-mix(in srgb, var(--lp-accent) 28%, transparent), 0 2px 0 color-mix(in srgb, var(--lp-accent) 70%, black);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--lp-accent) 16%, transparent);
+  }
+  .hero-actions .lp-btn:nth-child(3) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--lp-ink2);
+    box-shadow: none;
   }
   .hero-team {
     max-width: 720px;
@@ -395,13 +345,14 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   .hero-mate svg { width: 48px; height: 48px; }
   .hero-mate:nth-child(4) svg { width: 66px; height: 66px; }
   .hero-note {
-    margin: 22px 0 0;
+    max-width: 640px;
+    margin: 14px 0 0;
     color: var(--lp-ink2);
-    font: 500 12px/1.5 var(--lp-font-mono);
+    font: 500 10px/1.6 var(--lp-font-mono);
   }
 
   /* Dashboard */
-  .dashboard { padding: 34px 0 84px; }
+  .dashboard { padding: 24px 0 84px; }
   .dashboard-inner {
     max-width: calc(1180px + 2 * var(--lp-gutter));
     perspective: 1400px;
@@ -426,7 +377,12 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     border-radius: 22px;
     background: var(--lp-card);
   }
-  .bento-lead { grid-column: span 3; grid-row: span 2; border-color: transparent; background: var(--lp-accent); }
+  .bento-lead {
+    grid-column: span 3;
+    grid-row: span 2;
+    border-color: color-mix(in srgb, var(--lp-accent) 22%, var(--lp-line));
+    background: color-mix(in srgb, var(--lp-accent) 7%, var(--lp-card));
+  }
   .bento-half { grid-column: span 3; }
   .bento-third { grid-column: span 2; }
   .bento-eyebrow {
@@ -452,11 +408,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     font-size: 14px;
     line-height: 1.6;
   }
-  .bento-lead .bento-eyebrow,
-  .bento-lead h3,
-  .bento-lead > p:not(.bento-eyebrow) { color: var(--lp-onaccent); }
-  .bento-lead .bento-eyebrow,
-  .bento-lead > p:not(.bento-eyebrow) { opacity: .84; }
+  .bento-lead .bento-eyebrow { color: var(--lp-accent); }
   .bento-mock {
     margin-top: auto;
     padding-top: 26px;
@@ -478,33 +430,42 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   :root[data-theme='dark'] .bento-illustration .dithered-light { visibility: hidden; }
   .bento-mock-card {
     padding: 16px;
-    border: 1px solid var(--lp-line2);
+    border: 1px solid var(--lp-line);
     border-radius: 14px;
     background: var(--lp-panel);
-    box-shadow: var(--lp-shadow);
+    box-shadow: 0 8px 22px -18px color-mix(in srgb, var(--lp-ink) 28%, transparent);
   }
-  .bento-lead .bento-mock-card { box-shadow: 0 1px 2px rgba(9,9,11,.05), 0 12px 26px -18px rgba(9,9,11,.24); }
   .bento-mock-head {
     display: flex;
     align-items: center;
     gap: 8px;
     color: var(--lp-ink);
-    font: 600 11px/1.4 var(--lp-font-mono);
-    letter-spacing: 0.06em;
+    font: 500 12px/1.35 var(--lp-font-sans);
   }
-  .bento-mock-head svg { width: 22px; height: 22px; }
-  .bento-mock-line {
-    height: 8px;
-    margin-top: 12px;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--lp-ink) 10%, transparent);
-  }
-  .bento-mock-line.short { width: 62%; }
-  .bento-mock-actions { display: flex; gap: 8px; margin-top: 16px; }
-  .bento-mock-actions span {
-    padding: 7px 14px;
+  .bento-mock-avatar {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
     border-radius: 9px;
-    font: 600 12px/1 var(--lp-font-sans);
+    background: color-mix(in srgb, var(--lp-accent) 9%, var(--lp-card));
+  }
+  .bento-mock-avatar svg { width: 22px; height: 22px; }
+  .bento-mock-head > span:nth-child(2) { display: grid; gap: 2px; }
+  .bento-mock-head strong { font-weight: 600; }
+  .bento-mock-head small { color: var(--lp-ink2); font-size: 10px; }
+  .bento-mock-status { margin-left: auto; color: var(--lp-ink2); font: 500 10px/1.4 var(--lp-font-mono); }
+  .bento-mock-card h4 { margin: 16px 0 4px; color: var(--lp-ink); font-size: 17px; letter-spacing: -.02em; }
+  .bento-mock-copy { margin: 0; color: var(--lp-ink2); font-size: 12px; line-height: 1.5; }
+  .bento-mock-actions { display: flex; gap: 8px; margin-top: 14px; }
+  .bento-mock-actions span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font: 600 11px/1 var(--lp-font-sans);
   }
   .bento-mock-approve { background: var(--lp-accent); color: var(--lp-onaccent); }
   .bento-mock-reject { border: 1px solid var(--lp-line); color: var(--lp-ink2); }
@@ -679,12 +640,10 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   .cta-btn:focus-visible { outline-color: var(--lp-ctafg); }
 
   @media (max-width: 900px) {
-    .hero { padding-top: 64px; }
-    .hero-cube { display: none; }
-    .hero-title { font-size: 44px; }
-    .hero-highlight { white-space: normal; }
+    .hero { padding-top: 52px; }
+    .hero-title { font-size: clamp(46px, 7.2vw, 66px); }
     .hero-lead { font-size: 17px; }
-    .dashboard { padding: 24px 0 56px; }
+    .dashboard { padding: 20px 0 56px; }
     .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .bento-lead, .bento-half, .bento-third { grid-column: span 2; grid-row: auto; }
     .bento-lead h3 { font-size: 26px; }
@@ -716,7 +675,14 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   }
 
   @media (max-width: 480px) {
+    .hero { padding-top: 44px; }
+    .hero-proof { font-size: 9px; letter-spacing: .1em; }
+    .hero-title { font-size: clamp(40px, 10.4vw, 48px); line-height: 1.03; }
+    .hero-lead { font-size: 16px; }
+    .hero-connect { gap: 6px; font-size: 12px; }
+    .provider-chip { min-height: 28px; padding-inline: 9px; font-size: 11px; }
     .hero-actions .lp-btn,
     .cta-actions .lp-btn { width: 100%; }
+    .hero-actions .lp-btn:nth-child(3) { width: auto; }
   }
 </style>

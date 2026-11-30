@@ -216,10 +216,11 @@ submit or stop state. Tool and approval rows stay compact and text-first.
 ## Marketing composition
 
 Marketing pages may use stronger editorial composition than the dashboard while
-keeping Shiba's warm-paper/navy brand: oversized centered headlines with one
-rounded keyword panel, a floating pill navigation shell, provider chips, a
-visible product or employee catalog in the first viewport, subtle geometric
-workspace motifs, rounded catalog cards, and finite staggered entrance motion.
+keeping Shiba's warm-paper/navy brand: confident typography with a restrained
+color accent, a floating pill navigation shell, compact provider indicators, a
+visible product or employee workspace in the first viewport, subtle structural
+motifs, rounded catalog cards, and finite staggered entrance motion. Keep
+headlines clean and unboxed; avoid oversized filled keyword panels.
 Marketing catalogs use reusable data-driven index and detail pages for features,
 industries, research, and employee templates. Feature and industry navigation
 may use centered mega-dropdown panels with a featured catalog link and concise
