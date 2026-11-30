@@ -63,7 +63,7 @@ import Icon from "@cloudflare/nimbus-docs/components/Icon.astro";
   }
   .nb-zoom::backdrop {
     background: color-mix(in oklch, var(--nb-background) 85%, transparent);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(var(--overlay-blur));
   }
   .nb-zoom picture {
     display: contents;

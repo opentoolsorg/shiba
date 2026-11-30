@@ -19,15 +19,8 @@ export interface TocItem {
 
 export const CATEGORY_LABEL: Record<JournalPost['data']['category'], string> = {
 	guide: 'Guide',
-	journal: 'Journal',
-	note: 'Note',
-};
-
-export const PATTERN_LABEL: Record<JournalPost['data']['pattern'], string> = {
-	'protagonist-arc': 'Protagonist arc',
-	choreography: 'Choreography',
-	'situation-complication-resolution': 'Situation → complication → resolution',
-	'what-is-what-could-be': 'What is / what could be',
+	journal: 'Engineering note',
+	note: 'Perspective',
 };
 
 /** Newest first. Ties break on title so ordering is stable across builds. */
@@ -86,4 +79,3 @@ export async function renderPost(post: JournalPost): Promise<RenderedPost> {
 		path: `/blog/${post.id}/`,
 	};
 }
-

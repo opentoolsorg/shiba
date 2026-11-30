@@ -36,7 +36,7 @@
 }
 .fl-title {
   font-size: 0.875rem;
-  font-weight: 550;
+  font-weight: 500;
   color: var(--color-foreground);
   display: flex;
   align-items: center;

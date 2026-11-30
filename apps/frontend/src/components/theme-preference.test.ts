@@ -8,13 +8,18 @@ import {
 } from "./theme-preference";
 
 const rootRoute = readFileSync(new URL("../routes/__root.tsx", import.meta.url), "utf8");
-const themeBootstrapScript = readFileSync(new URL("../../../web/public/assets/theme-bootstrap.js", import.meta.url), "utf8");
+const themeBootstrapScript = readFileSync(new URL("../../public/assets/theme-bootstrap.js", import.meta.url), "utf8");
+const legacyWebBootstrapScript = readFileSync(new URL("../../../web/public/assets/theme-bootstrap.js", import.meta.url), "utf8");
 
 describe("shared theme preference", () => {
   it("applies the saved dashboard theme before first paint", () => {
     expect(rootRoute).toContain('src="/assets/theme-bootstrap.js"');
     expect(rootRoute).not.toContain('className="dark"');
   });
+  it("keeps the legacy web-hosted bootstrap copy in sync", () => {
+    expect(legacyWebBootstrapScript).toBe(themeBootstrapScript);
+  });
+
   it("reads only supported cookie values", () => {
     expect(readSharedThemePreference("other=x; shiba-theme=dark; Path=/")).toBe("dark");
     expect(readSharedThemePreference("shiba-theme=system")).toBe("system");
@@ -77,10 +82,13 @@ describe("shared theme preference", () => {
     };
     const light = boot("shiba-theme=light", "dark", true);
     expect(light.classes.has("dark")).toBe(false);
+    expect(light.classes.has("light")).toBe(true);
     expect(light.document.documentElement.style.colorScheme).toBe("light");
-    expect(light.themeMeta.content).toBe("#fafafa");
+    expect(light.themeMeta.content).toBe("#f3f4f8");
     expect(light.values.get("shiba-theme")).toBe("light");
     expect(boot("", null, true).classes.has("dark")).toBe(true);
+    expect(boot("", null, true).classes.has("light")).toBe(false);
     expect(boot("", null, false).classes.has("dark")).toBe(false);
+    expect(boot("", null, false).classes.has("light")).toBe(true);
   });
 });

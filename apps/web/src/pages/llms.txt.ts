@@ -41,7 +41,7 @@ export async function GET() {
 - Why I am building Shiba: ${SITE}/why-shiba/
 - Integrations (availability and configuration): ${SITE}/integrations/
 - How work moves through Shiba: ${SITE}/network/
-- Journal (building notes and guides): ${SITE}/blog/
+- Blog (product notes and practical guides): ${SITE}/blog/
 - Join waitlist & contribute: ${SITE}/waitlist/
 - Privacy notice: ${SITE}/privacy/
 - Terms of use: ${SITE}/terms/
@@ -60,9 +60,9 @@ ${links}
 ${
 	posts.length > 0
 		? `
-## Journal
+## Blog
 
-Building notes and guides. Dated articles describe the product and evidence available when they were written.
+Product notes and practical guides. Articles link to current documentation and distinguish implemented behavior from live verification.
 
 ${postLinks}
 `

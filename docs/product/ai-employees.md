@@ -161,11 +161,12 @@ existing `AGENT_ROLES` coding vocabulary or proof that new runtime tools exist.
 | Research employee | Compare selected options against stated constraints; retain a report, source table and evidence/caveat list. | Fetch/read only permitted sources; retain URLs, access dates and claim-to-source references; separate quotations, inference and unavailable sources; verify cited claims against retrieved material; update a report without losing prior versions. A blocked URL is not a negative finding about the vendor. | **PARTIAL.** A Research repository template requests a report and source JSON, and required-file capture checks presence, text validity and JSON syntax. A research-specific end-to-end journey has not been accepted: permitted source retrieval, citation accuracy, claim verification and versioned updates remain unverified. `v1/mcp.ts` also lacks an upstream MCP registry. |
 | Operations employee | Triage an authorized inbox or supplied operational events; produce a status report, prioritized action list and reply/task drafts. | Restrict reads to allowed mailboxes/resources; retain source IDs and proposed actions; approval gates sends/deletes/other mutations; handle revoked access, duplicate events and transient failure; follow-up schedule is visible and stoppable. External changes require separately authorized, idempotent action receipts. | **PARTIAL.** An Operations repository template and required runbook output are implemented, alongside reusable mail, approval, trigger and orchestrator tools in `mcp-email-tools.ts`, `inbox-routes.ts`, `email-approvals.ts`, `automations-do.ts` and `codemode.ts`. No executed evidence establishes an integrated employee goal through authorized triage, report verification and controlled follow-up. |
 
-Source presence in this table does not establish live capability. All four
-repository role templates exist, but only the Marketing workflow has the
-executed role-specific acceptance described above. A catalog showing all four
-role names, or a template with required paths, is **partial** until each full
-journey passes.
+Source presence in this table does not establish live capability. The four
+product-acceptance roles above are implemented as repository role templates,
+and additional Sales, Product, Design, and QA templates also exist. Only the
+Marketing workflow has the executed role-specific acceptance described above.
+A catalog showing role names, or a template with required paths, is **partial**
+until each full journey passes.
 
 ## Current reusable foundations and missing common layer
 

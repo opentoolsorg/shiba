@@ -1,4 +1,5 @@
 @import url("/fonts/fonts.css");
+@import "@shiba/theme/tokens.css";
 @import "tailwindcss";
 
 @theme {
@@ -6,8 +7,8 @@
   --font-comic: Bangers, "Comic Sans MS", cursive;
   --font-tech: "Geist Mono", ui-monospace, monospace;
   --font-sans: "Geist", system-ui, sans-serif;
-  --color-brand: #0b9f95;
-  --color-brand-light: #2dd4bf;
-  --color-brand-dark: #097d75;
-  --color-brand-glow: rgba(11, 159, 149, 0.25);
+  --color-brand: var(--accent);
+  --color-brand-light: var(--accent-tint);
+  --color-brand-dark: var(--accent-deep);
+  --color-brand-glow: var(--accent-soft);
 }

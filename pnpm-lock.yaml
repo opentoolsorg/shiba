@@ -276,6 +276,9 @@ importers:
       '@shiba/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@shiba/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       '@tanstack/react-router':
         specifier: ^1.170.44
         version: 1.170.44(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -427,6 +430,9 @@ importers:
       '@scalar/openapi-parser':
         specifier: 0.28.12
         version: 0.28.12
+      '@shiba/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       astro:
         specifier: ^7.4.13
         version: 7.4.13(@types/node@26.6.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -540,6 +546,8 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.0.5(@types/node@24.13.6)(happy-dom@21.0.4)(vite@8.3.8(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/theme: {}
 
 packages:
 

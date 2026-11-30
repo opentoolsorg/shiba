@@ -1,0 +1,7 @@
+---
+import DetailPage from '../../components/marketing/DetailPage.astro';
+import { RESEARCH_GUIDES } from '../../data/marketing-catalogs';
+export function getStaticPaths() { return RESEARCH_GUIDES.map((item) => ({ params: { slug: item.slug }, props: { item } })); }
+const { item } = Astro.props;
+---
+<DetailPage item={item} items={RESEARCH_GUIDES} basePath="/research" sectionName="research guides" breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Research', path: '/research/' }, { name: item.name, path: `/research/${item.slug}/` }]} />
