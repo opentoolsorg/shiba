@@ -1,7 +1,7 @@
 // ApprovalCard — the sacred approval gate UI. waiting-approval tool calls
 // surface this card with Approve/Reject wired to chat.addToolApprovalResponse
 // via the parent's onDecideApproval. Never auto-approve; never hide.
-import type { JSX } from "react";
+import { useState, type JSX } from "react";
 import { Ban, Check } from "lucide-react";
 import type { PendingApproval } from "../ui-helpers";
 import { Tooltip } from "./Tooltip";
@@ -26,9 +26,16 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
   const videoGeneration = approval.tool === "generate_video";
   const screenInput = ["screen_click", "screen_type", "screen_key"].includes(approval.tool);
   const browserSignIn = approval.tool === "browser_sign_in";
+  const secretRequest = approval.tool === "browser_request_secret";
   const input = typeof approval.input === "object" && approval.input !== null && !Array.isArray(approval.input)
     ? approval.input as Record<string, unknown> : {};
   const loginId = typeof input.loginId === "string" ? input.loginId : undefined;
+  const secretLabel = typeof input.label === "string" ? input.label : "Requested secret";
+  const secretOrigin = typeof input.origin === "string" ? input.origin : undefined;
+  const secretKind = typeof input.kind === "string" ? input.kind : "secret";
+  const [secretValue, setSecretValue] = useState("");
+  const [secretBusy, setSecretBusy] = useState(false);
+  const [secretError, setSecretError] = useState<string | null>(null);
   const loginLabel = typeof input.loginLabel === "string" ? input.loginLabel : typeof input.label === "string" ? input.label : undefined;
   const rawTestCommand = input.testCommand;
   const testCommand =
@@ -37,6 +44,53 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
     rawTestCommand.every((part): part is string => typeof part === "string" && part.length > 0)
       ? rawTestCommand.join(" ")
       : undefined;
+  const approve = async () => {
+    if (!secretRequest) {
+      onDecideApproval(approval.approvalId, true);
+      return;
+    }
+    if (!secretValue || secretBusy) {
+      setSecretError("Enter the requested secret before approving.");
+      return;
+    }
+    setSecretBusy(true);
+    setSecretError(null);
+    try {
+      const response = await fetch("/api/browser-secret-requests", {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ toolCallId: approval.toolCallId, secret: secretValue }),
+      });
+      if (!response.ok) throw new Error(response.status === 409 ? "This secret request expired. Ask Shiba to request it again." : "The secret could not be sealed.");
+      setSecretValue("");
+      onDecideApproval(approval.approvalId, true);
+    } catch (error) {
+      setSecretError(error instanceof Error ? error.message : "The secret could not be sealed.");
+    } finally {
+      setSecretBusy(false);
+    }
+  };
+
+  const reject = async () => {
+    if (!secretRequest) {
+      onDecideApproval(approval.approvalId, false);
+      return;
+    }
+    if (secretBusy) return;
+    setSecretBusy(true);
+    setSecretError(null);
+    try {
+      const response = await fetch(`/api/browser-secret-requests?toolCallId=${encodeURIComponent(approval.toolCallId)}`, { method: "DELETE", credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error("The secret request could not be discarded. Try again.");
+      setSecretValue("");
+      onDecideApproval(approval.approvalId, false);
+    } catch (error) {
+      setSecretError(error instanceof Error ? error.message : "The secret request could not be discarded. Try again.");
+    } finally {
+      setSecretBusy(false);
+    }
+  };
+
   return (
     <div className="bg-[var(--bg)] overflow-hidden">
       <div className="flex items-center px-4 min-h-11 text-xs text-[var(--muted-foreground-2)]" role="status">
@@ -52,7 +106,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
               <ShibaMark className="size-5" label="Shiba Guard" />
             </span>
           </Tooltip>
-          <span className="truncate">{browserSignIn ? "Confirm saved sign-in" : approval.tool}</span>
+          <span className="truncate">{browserSignIn ? "Confirm saved sign-in" : secretRequest ? "Enter masked secret" : approval.tool}</span>
         </div>
         {decided && decision !== undefined ? (
           <span className={`text-xs font-medium border px-2 py-0.5 rounded-[var(--radius-button)] shrink-0 ${
@@ -97,6 +151,19 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
           {loginLabel ? <p className="font-semibold text-[var(--fg)]">{loginLabel}</p> : null}
           {loginId ? <p className="text-[var(--ink-2)]">Login ID: <code>{loginId}</code></p> : null}
         </div>
+      ) : secretRequest ? (
+        <div className="space-y-3 break-words border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs">
+          <div>
+            <p className="font-semibold text-[var(--fg)]">{secretLabel}</p>
+            {secretOrigin ? <p className="mt-1 text-[var(--ink-2)]">Exact site: <code>{secretOrigin}</code> · {secretKind}</p> : null}
+          </div>
+          <label className="grid gap-1 text-xs text-[var(--ink-2)]">Masked secret
+            <input type="password" value={secretValue} disabled={decided || secretBusy} autoComplete="new-password" spellCheck={false}
+              onChange={(event) => { setSecretValue(event.target.value); setSecretError(null); }}
+              className="min-h-11 border border-[var(--border-1)] bg-[var(--panel)] px-3 text-sm text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]" />
+          </label>
+          {secretError ? <p role="alert" className="text-xs text-[var(--destructive-fg)]">{secretError}</p> : null}
+        </div>
       ) : <pre className="whitespace-pre-wrap font-mono text-xs text-[var(--muted-foreground-2)] bg-[var(--card)] p-3 rounded-[var(--radius-button)] border border-[var(--border-1)] max-h-56 overflow-auto">
         {typeof approval.input === "string"
           ? approval.input
@@ -110,7 +177,9 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
       ) : null}
 
       <p className="text-xs text-[var(--muted-foreground-2)] leading-relaxed">
-        {browserSignIn
+        {secretRequest
+          ? "Enter the value here, not in Chat. It is encrypted inside the browser-secret request, bound to the exact site, and used once for the requested field. Reject to discard it."
+          : browserSignIn
           ? "Approve to use this saved login in the current browser on its approved site. The password and one-time code stay out of Chat. Reject to cancel this sign-in attempt."
           : videoGeneration
           ? "Approve to generate this video using your connected provider. This spends money on that provider account. Reject to cancel before generation starts."
@@ -123,11 +192,11 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
           <button
             type="button"
             className="bg-[var(--inverse)] hover:bg-[var(--inverse-hover)] text-[var(--inverse-text)] font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-            disabled={decided}
-            onClick={() => onDecideApproval(approval.approvalId, true)}
+            disabled={decided || secretBusy}
+            onClick={() => void approve()}
           >
             <Check aria-hidden="true" className="w-4 h-4" strokeWidth={2.5} />
-            <span>{decided && decision === true ? "Approved" : "Approve"}</span>
+            <span>{secretBusy ? "Sealing…" : decided && decision === true ? "Approved" : secretRequest ? "Seal and approve" : "Approve"}</span>
           </button>
         </Tooltip>
 
@@ -135,8 +204,8 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
           <button
             type="button"
             className="bg-[var(--secondary)] hover:bg-[var(--secondary-hover)] text-[var(--fg)] font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-            disabled={decided}
-            onClick={() => onDecideApproval(approval.approvalId, false)}
+            disabled={decided || secretBusy}
+            onClick={() => void reject()}
           >
             <Ban aria-hidden="true" className="w-4 h-4" strokeWidth={2.5} />
             <span>{decided && decision === false ? "Rejected" : "Reject"}</span>
