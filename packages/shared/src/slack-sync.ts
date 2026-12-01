@@ -45,6 +45,10 @@ export const slackSyncChannelLinkSchema = z.object({
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
   unlinkedAt: z.number().int().nullable(),
+  externalTeamId: z.string().nullable().optional(),
+  externalChannelType: z.string().nullable().optional(),
+  graphSubscriptionExpiresAt: z.number().int().nullable().optional(),
+  graphSubscriptionState: z.string().nullable().optional(),
 });
 export type SlackSyncChannelLink = z.infer<typeof slackSyncChannelLinkSchema>;
 

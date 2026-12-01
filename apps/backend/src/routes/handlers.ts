@@ -45,6 +45,8 @@ import { handleSpaces } from "../spaces-routes.js";
 import { handleRunOutputArchives } from "../run-output-archive-routes.js";
 import { handleSlackInstallations } from "../slack-installations-routes.js";
 import { handleSlackSync } from "../slack-sync-routes.js";
+import { handleTeamsSync } from "../teams-sync-routes.js";
+import { handleTeamsSyncNotifications } from "../teams-sync.js";
 import { handleSlackSyncEvents } from "../slack-sync.js";
 import { handleMultiInstallationSlackCallback } from "../slack-installations-routing.js";
 import { handleSharedComputers } from "../shared-computer-routes.js";
@@ -620,6 +622,12 @@ export const handlers = {
     return handleTeamsMessages(request, env, chatCtx, {
       dedupe: (activityId) => seenDelivery(env, `teams-activity:${activityId}`),
     });
+  },
+  async teamsSyncNotificationsResponse(context: RequestContext): Promise<Response | null> {
+    return handleTeamsSyncNotifications(context.request, context.env, context.execution);
+  },
+  async teamsSyncResponse(context: RequestContext): Promise<Response | null> {
+    return handleTeamsSync(context.request, context.env, context.execution);
   },
   async teamsConnectionResponse({ request, env }: RequestContext): Promise<Response> {
     return handleTeamsConnection(request, env);
