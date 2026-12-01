@@ -16,6 +16,21 @@ async function json(request: Request): Promise<unknown> {
 }
 
 export async function handleNotificationEndpointsV1(ctx: V1Context): Promise<Response | null> {
+  if (ctx.url.pathname === "/api/v1/notifications/webpush-key") {
+    if (ctx.request.method !== "GET")
+      return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+    const publicKey = ctx.env.WEBPUSH_VAPID_PUBLIC_KEY?.trim();
+    if (!publicKey) {
+      return Response.json(
+        { ok: false, error: "webpush_not_configured" },
+        { status: 503, headers: { "cache-control": "no-store" } },
+      );
+    }
+    return Response.json(
+      { ok: true, publicKey },
+      { headers: { "cache-control": "no-store" } },
+    );
+  }
   if (ctx.url.pathname === "/api/v1/notifications/endpoints") {
     if (ctx.request.method === "GET") {
       return Response.json(

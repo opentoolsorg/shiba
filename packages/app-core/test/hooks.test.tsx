@@ -27,7 +27,7 @@ function client(overrides: Partial<AppCoreClient> = {}): AppCoreClient {
       decide: vi.fn(async () => ({ ok: true })),
     },
     employees: {
-      list: vi.fn(async () => ({ agents: [{ id: "e1" }] })) as AppCoreClient["employees"]["list"],
+      list: vi.fn(async () => ({ agents: [{ id: "e1" }] })) as unknown as AppCoreClient["employees"]["list"],
     },
     ...overrides,
   };

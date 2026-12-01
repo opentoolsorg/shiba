@@ -1,4 +1,6 @@
 import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { universalLinkTarget } from "../universal-links";
 import { Toaster } from "sonner";
 import { App } from "../app";
 import { AuthScreen } from "../components/AuthScreen";
@@ -23,7 +25,16 @@ function DashboardRoute() {
   );
 }
 
+function UniversalLinkRedirect({ target }: { target: string }) {
+  useEffect(() => {
+    window.location.replace(target);
+  }, [target]);
+  return <main className="grid min-h-screen place-items-center bg-[var(--bg)] px-4 text-sm text-[var(--fg)]">Opening Shiba…</main>;
+}
+
 export function DashboardContent({ pathname, search }: { pathname: string; search: string }) {
+  const universalTarget = universalLinkTarget(pathname);
+  if (universalTarget) return <UniversalLinkRedirect target={universalTarget} />;
   if (/^\/auth\/(?:forgot|reset)\/?$/.test(pathname)) {
     return <AuthScreen key={pathname} onSignedIn={() => window.location.assign("/app/")} />;
   }
