@@ -244,7 +244,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
   if (event.bot_id || event.user === "USLACKBOT") return;
   if (event.subtype === "message_changed" && event.message?.ts && typeof event.message.text === "string") {
     const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.message.ts);
-    if (mapped && String(mapped.link_id) === link.linkId && String(mapped.room_id) === link.roomId) {
+    if (mapped && String(mapped.room_id) === link.roomId) {
       const identities = await syncIdentityMap(env, tenantId, workspaceId, connectionId);
       await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
         .bind(slackMrkdwnToCollaboration(event.message.text, identities), now, tenantId, workspaceId, String(mapped.message_id)).run();
@@ -253,7 +253,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
   }
   if (event.subtype === "message_deleted" && event.previous_message?.ts) {
     const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.previous_message.ts);
-    if (mapped && String(mapped.link_id) === link.linkId && String(mapped.room_id) === link.roomId) {
+    if (mapped && String(mapped.room_id) === link.roomId) {
       await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?").bind(now, tenantId, workspaceId, String(mapped.message_id)).run();
       await markMappedMessageDeleted(env, tenantId, workspaceId, mapChannelId, event.previous_message.ts, now);
     }
@@ -303,7 +303,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
 async function processSlackReactionEvent(env: Env, scope: { tenantId: string; workspaceId: string }, teamId: string, link: SlackProcessLink, event: SlackMessageEvent) {
   if (!event.user || !event.reaction || event.item?.type !== "message" || !event.item.ts) return;
   const mapped = await findMappedMessage(env, scope.tenantId, scope.workspaceId, syncMapChannelId(link), event.item.ts);
-  if (!mapped || String(mapped.link_id) !== link.linkId || String(mapped.room_id) !== link.roomId) return;
+  if (!mapped || String(mapped.room_id) !== link.roomId) return;
   const userId = `slack:${teamId}:${event.user}`;
   if (event.type === "reaction_added") {
     await env.AGENT_AUDIT.prepare(

@@ -404,6 +404,11 @@ export async function updateDmLink(env: Db, dmLinkId: string, patch: Partial<{
     `UPDATE sync_dm_links SET state=?,live_cursor=?,history_cursor=?,history_percent=?,history_complete=?,retry_after_at=?,last_event_at=?,last_polled_at=?,last_error=?,updated_at=? WHERE dm_link_id=?`,
   ).bind(value("state",row.state),value("liveCursor",row.live_cursor),value("historyCursor",row.history_cursor),value("historyPercent",num(row.history_percent)),(value("historyComplete",bool(row.history_complete))?1:0),value("retryAfterAt",row.retry_after_at),value("lastEventAt",row.last_event_at),value("lastPolledAt",row.last_polled_at),value("lastError",row.last_error),patch.now??Date.now(),dmLinkId).run();
 }
+export async function resumeDmLinksForMember(env: Db, tenantId: string, workspaceId: string, provider: "slack"|"teams", userId: string, now: number): Promise<void> {
+  await env.AGENT_AUDIT.prepare(
+    `UPDATE sync_dm_links SET state='syncing',last_error=NULL,updated_at=? WHERE tenant_id=? AND workspace_id=? AND provider=? AND user_id=? AND active=1 AND state='paused'`,
+  ).bind(now,tenantId,workspaceId,provider,userId).run();
+}
 export async function setDmConsent(env: Db, input: {tenantId:string;workspaceId:string;userId:string;provider:"slack"|"teams";enabled:boolean;now:number}): Promise<void> {
   const account = await memberAccountForUser(env,input.tenantId,input.workspaceId,input.userId,input.provider);
   if (!account || account.status !== "active") throw new SyncStoreError("External member account is not connected.",409);
@@ -411,9 +416,7 @@ export async function setDmConsent(env: Db, input: {tenantId:string;workspaceId:
     `UPDATE sync_member_accounts SET dm_opt_in=?,dm_consent_at=CASE WHEN ?=1 THEN ? ELSE dm_consent_at END,dm_revoked_at=CASE WHEN ?=0 THEN ? ELSE NULL END,dm_last_error=NULL,updated_at=? WHERE tenant_id=? AND workspace_id=? AND provider=? AND user_id=? AND status='active'`,
   ).bind(input.enabled?1:0,input.enabled?1:0,input.now,input.enabled?1:0,input.now,input.now,input.tenantId,input.workspaceId,input.provider,input.userId).run();
   if (input.enabled) {
-    await env.AGENT_AUDIT.prepare(
-      `UPDATE sync_dm_links SET state='syncing',last_error=NULL,updated_at=? WHERE tenant_id=? AND workspace_id=? AND provider=? AND user_id=? AND active=1 AND state='paused'`,
-    ).bind(input.now,input.tenantId,input.workspaceId,input.provider,input.userId).run();
+    await resumeDmLinksForMember(env,input.tenantId,input.workspaceId,input.provider,input.userId,input.now);
   } else {
     await env.AGENT_AUDIT.batch([
       env.AGENT_AUDIT.prepare(
