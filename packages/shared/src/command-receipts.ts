@@ -14,7 +14,7 @@ export type CommandKind = "approval.resolve" | "run.queue" | "run.fork";
 export const MAX_COMMAND_RECEIPTS = 256;
 
 export interface CommandReceipt {
-  /** Caller-deterministic id: `approval:<approvalId>` or `queue:<key>`. */
+  /** Caller-deterministic id: `approval:<approvalId>` or an exact queue/fork receipt key. */
   commandId: string;
   kind: CommandKind;
   /** The completed outcome a replay must learn: "approved" | "rejected" | "queued". */

@@ -33,9 +33,12 @@ test("the dependency consistency check runs in the fast validation lane", () => 
   assert.match(jobBody("biome-knip"), /run: pnpm check:deps/);
 });
 
-test("expensive lanes stop early when a cheaper prerequisite fails", () => {
+test("browser verification starts after the cheap gate without serializing behind check", () => {
   assert.match(jobBody("check"), /^ {4}needs: biome-knip$/m);
-  assert.match(jobBody("verify-shiba"), /^ {4}needs: check$/m);
+  assert.match(jobBody("verify-shiba"), /^ {4}needs: biome-knip$/m);
+  assert.doesNotMatch(jobBody("verify-shiba"), /^ {4}needs: check$/m);
+  assert.match(jobBody("verify-shiba"), /uses: actions\/cache\/restore@/);
+  assert.doesNotMatch(jobBody("verify-shiba"), /lookup-only: true/);
 });
 
 test("verify-shiba is separately opt-in and ci:deferred is an explicit gate decision", () => {
@@ -45,8 +48,10 @@ test("verify-shiba is separately opt-in and ci:deferred is an explicit gate deci
 
   const gate = jobBody("all-checks-pass");
   assert.match(gate, /VERIFY_EXPECTED:.*verify:shiba/);
-  assert.match(gate, /VERIFY_DEFERRED:.*ci:deferred/);
-  assert.match(gate, /Add verify:shiba or ci:deferred/);
+  assert.match(gate, /VERIFY_DEFERRED:.*ci:deferred.*skip:check/);
+  assert.match(gate, /Add verify:shiba, ci:deferred, or skip:check/);
+  assert.match(verify, /!contains\(github.event.pull_request.labels.\*.name, 'skip:check'\)/);
+  assert.doesNotMatch(gate, /CORE_EXPECTED:.*skip:check/);
 });
 
 test("all-checks-pass needs every other job and runs unless the workflow was cancelled", () => {
@@ -57,8 +62,9 @@ test("all-checks-pass needs every other job and runs unless the workflow was can
   assert.match(body, /always\(\) && !cancelled\(\)/);
 });
 
-test("desktop and image lanes have separate cost opt-ins", () => {
+test("desktop and image lanes have separate cost opt-ins that skip:check can override", () => {
   assert.match(desktopWorkflow, /desktop:validate/);
   assert.match(desktopWorkflow, /image:validate/);
+  assert.match(desktopWorkflow, /skip:check/);
   assert.doesNotMatch(desktopWorkflow, /build:validate/);
 });

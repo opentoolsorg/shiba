@@ -360,6 +360,11 @@ it("captures built-in MCP schemas after the actual tools/list scope filter", asy
       expect(response.status).toBe(200);
       if (!tools || payload.result?.nextCursor) throw new Error("MCP did not return a complete tool list.");
       expect(tools.every(({ inputSchema }) => typeof inputSchema === "object" && inputSchema !== null)).toBe(true);
+      const queueRun = tools.find(({ name }) => name === "queue_run");
+      if (queueRun) {
+        const properties = (queueRun.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
+        expect(properties).not.toHaveProperty("threadKey");
+      }
       const id = `mcp-${modern ? "modern" : "legacy"}-${scope}`;
       checkCapture(id, { tools: Buffer.byteLength(JSON.stringify(tools)) });
       const names = tools.map(({ name }) => name);

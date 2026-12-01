@@ -64,14 +64,15 @@ export const queueRunInputSchema = z.object({
   commandId: z
     .string()
     .optional()
-    .describe("Idempotency key for this queue request."),
-  threadKey: z
-    .string()
-    .optional()
-    .describe("Approval routing key; dashboard intake overwrites unless ACP-bound."),
+    .describe("Principal-scoped idempotency key."),
 });
 
 export type QueueRunInput = z.infer<typeof queueRunInputSchema>;
+
+/** Trusted Worker/ACP intake may route an approval to a caller-selected thread; external MCP clients cannot. */
+export const queueRunIntakeSchema = queueRunInputSchema.extend({
+  threadKey: z.string().optional(),
+});
 
 export const runStatusInputSchema = z.object({
   runId: z.string().min(1).describe("Run id, e.g. agent-tool:<approvalId>."),
@@ -134,6 +135,12 @@ export const listRunsInputSchema = z.object({
 });
 
 export type ListRunsInput = z.infer<typeof listRunsInputSchema>;
+
+/** cancel_run and archive_run acknowledge the mutation only; run detail requires runs:read. */
+export type RunMutationResult = {
+  ok: true;
+  runId: string;
+};
 
 /** queue_run returns an approval pointer, never a started run. */
 export interface QueueRunResult {

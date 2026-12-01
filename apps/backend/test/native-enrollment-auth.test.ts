@@ -179,6 +179,10 @@ describe("invitation-only verified native enrollment", () => {
     expect((await enforceTeamMemberApiPolicy(request("/api/providers/codex/connect", "POST", { mode: "api-key" }, { cookie: cookies(signedIn) }), f.env))?.status).toBe(403);
     expect((await enforceTeamMemberApiPolicy(req("/api/custom-agents"), f.env))?.status).toBe(403);
     expect(await enforceTeamMemberApiPolicy(req("/api/custom-agents", { "X-Shiba-Workspace": setup.workspace.workspaceId }), f.env)).toBeNull();
+    expect(await enforceTeamMemberApiPolicy(req("/api/teams/sync", { "X-Shiba-Workspace": setup.workspace.workspaceId }), f.env)).toBeNull();
+    expect(await enforceTeamMemberApiPolicy(req("/api/teams/sync/member/begin", { "X-Shiba-Workspace": setup.workspace.workspaceId }), f.env)).toBeNull();
+    expect((await enforceTeamMemberApiPolicy(req("/api/teams/sync/notifications"), f.env))?.status).toBe(403);
+    expect((await enforceTeamMemberApiPolicy(req("/api/teams/sync/member/callback"), f.env))?.status).toBe(403);
     const workspaceId = setup.workspace.workspaceId, roomPath = `/api/collaboration/rooms/room_${"a".repeat(24)}`;
     expect(await enforceTeamMemberApiPolicy(req(`${roomPath}/realtime?workspaceId=${workspaceId}`, { Upgrade: "websocket" }), f.env)).toBeNull();
     expect(await enforceTeamMemberApiPolicy(req(`${roomPath}/handoffs/handoff1/artifacts/0?workspaceId=${workspaceId}`), f.env)).toBeNull();

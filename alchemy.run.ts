@@ -115,11 +115,13 @@ const manageAccess = accessEnabled && deployPhase !== "locked";
 // automation secret) and cannot complete an Access login.
 export const ACCESS_BYPASS_PATHS = [
   "/api/slack/events",
+  "/api/slack/sync/events",
   "/api/slack/command",
   "/api/slack/interact",
   "/api/telegram/webhook",
   "/api/discord/interactions",
   "/api/teams/messages",
+  "/api/teams/sync/notifications",
   "/api/github/webhook",
   "/api/linear/webhook",
   // Sentry issue alerts authenticate in-Worker via the hook signature or
@@ -231,6 +233,9 @@ export const Worker = Cloudflare.Worker("Worker", {
     SLACK_LEGACY_MODE_ENABLED: "false",
     SLACK_LEGACY_TEAM_ID: "",
     SLACK_LEGACY_APP_ID: "",
+    TEAMS_GRAPH_OAUTH_REDIRECT_URI: "",
+    TEAMS_GRAPH_ENCRYPTION_CERTIFICATE: "",
+    TEAMS_GRAPH_ENCRYPTION_CERTIFICATE_ID: "",
     SHIBA_TEAM_MODEL_MODEL: "@cf/zai-org/glm-4.7-flash",
     SLACK_CANVAS_OWNERS: "[]",
     SLACK_AGENT_SESSIONS_ENABLED: "false",
@@ -482,6 +487,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "DISCORD_PUBLIC_KEY",
       "TEAMS_APP_ID",
       "TEAMS_APP_PASSWORD",
+      "TEAMS_GRAPH_ENCRYPTION_PRIVATE_KEY",
       // T52: HMAC key for dashboard-minted pairing tokens (optional —
       // falls back to LOCAL_ADAPTER_TOKEN when unset).
       "PAIRING_SECRET",
@@ -608,6 +614,9 @@ export const Worker = Cloudflare.Worker("Worker", {
       "TEAMS_APP_TENANT_ID",
       "TEAMS_WORKSPACE_ID",
       "TEAMS_AGENT_HARNESS",
+      "TEAMS_GRAPH_OAUTH_REDIRECT_URI",
+      "TEAMS_GRAPH_ENCRYPTION_CERTIFICATE",
+      "TEAMS_GRAPH_ENCRYPTION_CERTIFICATE_ID",
       "GMAIL_CLIENT_ID",
       "BETTER_AUTH_VERIFICATION_FROM",
       "GMAIL_REDIRECT_URI",

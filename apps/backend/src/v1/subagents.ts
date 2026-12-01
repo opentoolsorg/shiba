@@ -1,17 +1,14 @@
 import { isSubagentRun, type DelegatedRun } from "@shiba/shared";
 import { requireV1Read, v1Forbidden } from "../v1-auth.js";
 import type { V1Context } from "./context.js";
-import { readRun, runMessages, runStatus } from "./runs.js";
+import { readAllRuns, readRun, runMessages, runStatus } from "./runs.js";
 
 function notFound(id: string): Response {
   return Response.json({ _tag: "shiba/SubagentNotFound", subagentId: id }, { status: 404 });
 }
 
 async function visibleRuns(ctx: V1Context): Promise<DelegatedRun[] | Response> {
-  const response = await ctx.forward("GET", "/api/runs");
-  if (!response.ok) return response;
-  const body = await response.json() as { runs?: DelegatedRun[] };
-  return body.runs ?? [];
+  return readAllRuns(ctx);
 }
 
 /** Resolve only through the caller-visible registry, never an unverified parent id. */

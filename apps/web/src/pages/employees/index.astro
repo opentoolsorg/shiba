@@ -11,7 +11,7 @@ const roles = [
   { slug: 'sales', name: 'Sales', kind: 'Additional template', robot: 'sales', summary: 'Prepare account research and outreach drafts from context your team supplies.', outputs: ['Account brief', 'Draft outreach'], cadence: 'On demand' },
   { slug: 'design', name: 'Design', kind: 'Additional template', robot: 'design', summary: 'Map user flows, draft interface copy, and document states before the team builds.', outputs: ['Flow map', 'Design notes'], cadence: 'Per brief' },
   { slug: 'product', name: 'Product', kind: 'Additional template', robot: 'product', summary: 'Turn customer evidence into product briefs, scope options, and acceptance checks.', outputs: ['Product brief', 'Acceptance checks'], cadence: 'Per cycle' },
-  { slug: 'qa', name: 'QA & Testing', kind: 'Additional template', robot: 'engineering', summary: 'Check a feature and document what passed, failed, and what needs another look.', outputs: ['Test report', 'Reproduction steps'], cadence: 'Before release' },
+  { slug: 'qa-testing', name: 'QA & Testing', kind: 'Additional template', robot: 'engineering', summary: 'Check a feature and document what passed, failed, and what needs another look.', outputs: ['Test report', 'Reproduction steps'], cadence: 'Before release' },
 ];
 ---
 <MarketingPage
@@ -33,7 +33,7 @@ const roles = [
     <section class="lp-shell employees-grid-section" aria-label="Employee template catalog">
       <div class="employees-grid">
         {roles.map((role, index) => (
-          <article class="employee-card lp-card-lift" data-motion="reveal" style={`--lp-i:${index}`}>
+          <article id={role.slug} class="employee-card lp-card-lift" data-motion="reveal" style={`--lp-i:${index}`}>
             <div class="employee-card-top">
               <span>{role.kind}</span>
               <span>{String(index + 1).padStart(2, '0')}</span>
@@ -93,4 +93,5 @@ const roles = [
   .boundary-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
   @media (max-width: 1100px) { .employees-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 620px) { .employees-grid { grid-template-columns: 1fr; } .employees-hero { padding-top: 64px; overflow: hidden; } .employees-hero h1 { font-size: clamp(32px, 9vw, 42px); line-height: 1; } .employees-lead { font-size: 16px; } .employee-card > p { min-height: 0; } }
+  .employee-card { scroll-margin-top: 96px; }
 </style>

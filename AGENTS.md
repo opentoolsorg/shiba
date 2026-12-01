@@ -129,9 +129,10 @@ Locked by `apps/backend/test/tradeoff-contracts.test.ts`.
   and reverse actions where they exist: approve/reject, connect/disconnect,
   pause/resume, publish/unpublish, or their closest equivalents.
 - Shiba CI is label-gated. Use `build:validate` for core validation, add
-  `verify:shiba` only for browser-validation work, and use `ci:deferred` only
-  when browser validation is intentionally deferred. Never make expensive lanes
-  run automatically on every PR.
+  `verify:shiba` only for browser-validation work, use `ci:deferred` only
+  when browser validation is intentionally deferred, and use `skip:check` only
+  to override optional expensive lanes. Never make expensive lanes run
+  automatically on every PR or use skip labels to bypass core validation.
 - Before marking a PR ready, leave a QA handoff on the PR: exact tested head
   SHA, selected labels and lanes, commands or flows exercised, evidence, and
   limitations. New commits supersede earlier QA. Docs-only, test-only, and CI

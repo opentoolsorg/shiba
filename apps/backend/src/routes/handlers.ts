@@ -39,11 +39,16 @@ import { handleCapabilityCatalog } from "../capability-catalog-routes.js";
 import { handleApiKeys } from "../api-keys-routes.js";
 import { handleOutboundWebhooks } from "../webhooks/routes.js";
 import { handleCustomAgents } from "../custom-agents-routes.js";
+import { handleEmployeeGoals } from "../employee-goals-routes.js";
 import { handleEmployeeTools } from "../employee-tool-routes.js";
 import { handleSkills } from "../skills-routes.js";
 import { handleSpaces } from "../spaces-routes.js";
 import { handleRunOutputArchives } from "../run-output-archive-routes.js";
 import { handleSlackInstallations } from "../slack-installations-routes.js";
+import { handleSlackSync } from "../slack-sync-routes.js";
+import { handleTeamsSync } from "../teams-sync-routes.js";
+import { handleTeamsSyncNotifications } from "../teams-sync.js";
+import { handleSlackSyncEvents } from "../slack-sync.js";
 import { handleMultiInstallationSlackCallback } from "../slack-installations-routing.js";
 import { handleSharedComputers } from "../shared-computer-routes.js";
 import { handleOrgSandboxSettings } from "../org-sandbox-routes.js";
@@ -143,6 +148,16 @@ export const handlers = {
   async deepLink(context: RequestContext): Promise<Response | null> {
     const { request, env, url } = context;
     if (request.method !== "GET" && request.method !== "HEAD") return null;
+    if (url.pathname === "/.well-known/apple-app-site-association" || url.pathname === "/.well-known/assetlinks.json") {
+      const { emptyAndroidAssetLinks, emptyAppleAppSiteAssociation } = await import("@shiba/shared");
+      const apple = url.pathname.endsWith("apple-app-site-association");
+      return Response.json(apple ? emptyAppleAppSiteAssociation() : emptyAndroidAssetLinks(), {
+        headers: {
+          "cache-control": "public, max-age=300",
+          "content-type": "application/json",
+        },
+      });
+    }
     const valid = /^\/links\/(?:approvals|threads|computers)\/[^/]+\/?$/.test(url.pathname);
     if (!valid) return Response.json({ error: "Unknown deep link." }, { status: 404 });
     // Native apps are expected to intercept these universal links before the
@@ -185,6 +200,14 @@ export const handlers = {
   async slackInstallationResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleSlackInstallations(request, env);
+  },
+  async slackSyncResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env, execution } = context;
+    return handleSlackSync(request, env, execution);
+  },
+  async slackSyncEventsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env, execution } = context;
+    return handleSlackSyncEvents(request, env, execution);
   },
   async slackCoworkerResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -330,6 +353,10 @@ export const handlers = {
   async customAgentsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleCustomAgents(request, env);
+  },
+  async employeeGoalsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleEmployeeGoals(request, env);
   },
   async employeeToolsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -613,6 +640,12 @@ export const handlers = {
       dedupe: (activityId) => seenDelivery(env, `teams-activity:${activityId}`),
     });
   },
+  async teamsSyncNotificationsResponse(context: RequestContext): Promise<Response | null> {
+    return handleTeamsSyncNotifications(context.request, context.env, context.execution);
+  },
+  async teamsSyncResponse(context: RequestContext): Promise<Response | null> {
+    return handleTeamsSync(context.request, context.env, context.execution);
+  },
   async teamsConnectionResponse({ request, env }: RequestContext): Promise<Response> {
     return handleTeamsConnection(request, env);
   },
@@ -717,9 +750,11 @@ export const handlers = {
     if (url.pathname.startsWith("/agents/")) {
       const route = url.pathname.match(/^\/agents\/coding-orchestrator\/([^/]+)(?:\/(.*))?$/);
       if (!route) return Response.json({ error: "Not found." }, { status: 404 });
+      const encodedName = route[1];
+      if (!encodedName) return Response.json({ error: "Invalid agent name." }, { status: 400 });
       let name: string;
       try {
-        name = decodeURIComponent(route[1]!);
+        name = decodeURIComponent(encodedName);
       } catch {
         return Response.json({ error: "Invalid agent name." }, { status: 400 });
       }

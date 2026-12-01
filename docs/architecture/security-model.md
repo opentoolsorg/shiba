@@ -24,7 +24,11 @@ tests.
    separate grants. Presence of a resource never implies permission to use it.
 6. **Child work cannot exceed parent authority.** Delegated or employee-to-
    employee work must carry a bounded subset of the parent scope and remain
-   reviewable in the same lineage.
+   reviewable in the same lineage. Cancelling a parent durably fences admitted
+   child trees before first child execution and before their late receipts are
+   accepted; propagation partial failure is recorded in the cancellation
+   receipt rather than treated as success, so revocation cannot be bypassed by
+   an already-running or not-yet-dispatched child completion.
 7. **Private context stays private unless explicitly shared.** Recall and context
    selection must carry source, workspace, employee, and revocation policy. A
    response must not leak private memory into a shared surface.
@@ -48,9 +52,9 @@ tests.
 
 `/api/v1` is not an Access trust inheritance path. The Worker verifies a
 dashboard session, scoped API key, OAuth token, exact-thread stream ticket, or
-paired-device JWT before dispatch. Device pairing codes are single-use and
-short-lived; refresh tokens rotate, carry a brief network-retry grace, and
-post-grace reuse revokes the device. Device JWTs are short-lived and receive
+paired-device JWT before dispatch. Stream tickets are read-only exact-thread capabilities. Device pairing codes are single-use and
+short-lived; refresh tokens rotate on every use, and predecessor reuse
+revokes the device rather than minting an independent credential family. Device JWTs are short-lived and receive
 only `api:read`/`api:write`; they never receive API-key administration scope.
 The mobile facade forwards an already verified device principal into owning
 dashboard handlers only as a signed, 60-second internal propagation header. The
@@ -59,8 +63,14 @@ as an external credential.
 
 Notification endpoints are encrypted at rest, redacted in API responses, and
 delivered through a retryable outbox. Endpoint revocation removes later delivery
-authority; webpush is currently wake-only and does not claim encrypted RFC 8291
-payload delivery.
+authority. Web Push uses VAPID authorization plus RFC 8291 `aes128gcm` payload
+encryption when the browser subscription supplies `auth` and `p256dh` keys;
+legacy keyless subscriptions remain wake-only and clients must fetch details
+authenticated. Push redirects are not followed with VAPID authority. The dashboard exposes only the public VAPID key for subscription; endpoint URLs and browser encryption keys are posted directly to encrypted endpoint storage and are never rendered back. The service worker receives browser-decrypted notification payloads and uses generic wake content for legacy keyless subscriptions. Dashboard sign-out unsubscribes browser push and revokes the stored endpoint before clearing the auth session. Approval and run payloads resolve to the exact Work inspector, and a muted workspace Agent approvals preference excludes that user from approval fanout. Web Push
+endpoint validation rejects loopback/private/local and IP-literal hosts, but URL
+validation cannot pin DNS answers; strict anti-rebinding control belongs in an
+operator egress policy if a deployment needs it. APNs/FCM/Expo remain reserved
+future channel ids.
 
 ## Authority planes
 
@@ -73,6 +83,21 @@ payload delivery.
 | Publication approval | Send, post, merge, publish, purchase, invite, delete | Controls external effects after review. |
 | Observation/evidence | Read-only connector reads, screenshots, logs, receipts | Provides proof. It must not become hidden mutation authority. |
 
+Run/approval operations in the room/coding orchestrator declare their authority
+level, effect, caller surfaces, and hard ceilings in
+`apps/backend/src/agents/orchestrator-operations.ts`. That declaration is a
+routing and exposure contract, not authorization by itself: the existing
+per-surface authentication, vouched-principal scoping, frozen approval hash,
+and human-decision checks still execute in the handler path. MCP exposure may also
+be adapted into agent-tool/codemode surfaces under the same token scope and
+principal ownership rules; that exposure is declared in `callers` rather than
+implemented as a separate mutation path. `sandbox:exec` mutation tools return
+only acknowledgements, so they cannot substitute for `runs:read` detail access.
+Queue receipt keys are exact, encoded, and owner-scoped outside the legacy
+`queue:` namespace; legacy receipts are compatibility input only when the
+retained frozen approval independently proves the same queueing owner. Human
+approval resolution is deliberately not projected into MCP or employee tools.
+
 ## Sandbox lane guarantees
 
 - The sandbox starts only after approval.
@@ -83,6 +108,10 @@ payload delivery.
 - Output archives are private. Owner-only access is minted when requested.
 - Harness CLIs are execution tools inside the lane. They do not define workspace
   authority.
+
+## External channel synchronization credentials
+
+Slack channel and opt-in direct-message sync uses distinct Worker-only credential lanes. DM sync is off by default, requires an explicit per-member consent grant, stores each conversation in a private room visible only to that consenting Shiba member plus external-author projections, refuses later member/agent invitations into that mirror, and is fenced again while work is processed. Slack and Microsoft do not provide per-conversation OAuth grants, so Shiba enforces per-member access application-side and revocation pauses mirrors, clears delegated token material where supported, and blocks queued outbound operations; explicit reauthorization is renewed consent, resumes those mirrors, and preserves the stable encryption subject needed to open the resealed credential. Channel unlink/relink transitions likewise fence outbound writes and mutation application to the active room rather than stale mappings, while a relink into the same room retains update continuity. The workspace bot token remains encrypted in the Slack installation store and is used for reads/history only after the active-installation guard passes. A member reply-as-self token is a separate explicit OAuth grant, encrypted against the member account and Slack user identity, and is cleared on disconnect. Browser responses expose only metadata, state, digests, errors, and platform timestamps; they never expose bearer tokens, ciphertext, key material, or OAuth verifiers. Sync ingestion is a signature-authenticated ingress surface and does not inherit agent, coworker, approval, or sandbox authority. External messages become collaboration content only; they cannot start execution without the normal approval boundary. Installation or member-token revocation clears token material and blocks later ingest/outbound use. Outbound mirroring is limited to native human messages in linked rooms and never mirrors agent/system output. Teams sync uses the same separation: settings routes first enforce the configured native workspace binding, Microsoft Graph application credentials remain server-side subscription/read/hydration credentials, delegated member grants are encrypted with Teams-specific purposes, Graph clientState values are stored only as hashes, encrypted notification private keys never leave the Worker, and browser responses expose state and platform ids without tokens, ciphertext, clientState, certificate private keys, or OAuth verifier material.
 
 ## Employee platform additions
 
