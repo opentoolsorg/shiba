@@ -79,60 +79,79 @@ export async function* streamSse<T = unknown>(options: StreamOptions): AsyncGene
     if (options.signal?.aborted) return;
     const headers = { ...options.headers };
     if (lastEventId) headers["last-event-id"] = lastEventId;
-    const response = await options.fetch(options.url, { method: options.method ?? "GET", headers, ...(options.body !== undefined ? { body: options.body } : {}), signal: options.signal });
-    if (!response.ok) {
-      const text = await response.text();
-      let body: unknown = text;
-      try {
-        body = text ? JSON.parse(text) : null;
-      } catch {
-        /* plain text */
-      }
-      throw new ShibaApiError(`SSE HTTP ${response.status}`, response.status, body);
-    }
-    if (!response.body) throw new ShibaApiError("SSE response has no body", 502, null);
-    attempts = 0;
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let scanFrom = 0;
+    let cleanEof = false;
     try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let split = nextEventDelimiter(buffer, scanFrom);
-        while (split.index !== -1) {
-          if (split.index > MAX_FRAME_CODE_UNITS) {
+      const response = await options.fetch(options.url, {
+        method: options.method ?? "GET",
+        headers,
+        ...(options.body !== undefined ? { body: options.body } : {}),
+        signal: options.signal,
+      });
+      if (!response.ok) {
+        const text = await response.text();
+        let body: unknown = text;
+        try {
+          body = text ? JSON.parse(text) : null;
+        } catch {
+          /* plain text */
+        }
+        throw new ShibaApiError(`SSE HTTP ${response.status}`, response.status, body);
+      }
+      if (!response.body) throw new ShibaApiError("SSE response has no body", 502, null);
+      attempts = 0;
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let scanFrom = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let split = nextEventDelimiter(buffer, scanFrom);
+          while (split.index !== -1) {
+            if (split.index > MAX_FRAME_CODE_UNITS) {
+              throw new ShibaApiError("SSE frame exceeded size limit", 413, null);
+            }
+            const block = buffer.slice(0, split.index);
+            buffer = buffer.slice(split.index + split.length);
+            scanFrom = 0;
+            const parsed = parseSseBlock(block);
+            if (parsed) {
+              if (parsed.id) lastEventId = parsed.id;
+              let data: T;
+              try {
+                data = JSON.parse(parsed.data) as T;
+              } catch {
+                data = parsed.data as T;
+              }
+              yield data;
+            }
+            split = nextEventDelimiter(buffer, scanFrom);
+          }
+          if (buffer.length > MAX_FRAME_CODE_UNITS) {
             throw new ShibaApiError("SSE frame exceeded size limit", 413, null);
           }
-          const block = buffer.slice(0, split.index);
-          buffer = buffer.slice(split.index + split.length);
-          scanFrom = 0;
-          const parsed = parseSseBlock(block);
-          if (parsed) {
-            if (parsed.id) lastEventId = parsed.id;
-            let data: T;
-            try {
-              data = JSON.parse(parsed.data) as T;
-            } catch {
-              data = parsed.data as T;
-            }
-            yield data;
-          }
-          split = nextEventDelimiter(buffer, scanFrom);
+          scanFrom = Math.max(0, buffer.length - 3);
         }
-        if (buffer.length > MAX_FRAME_CODE_UNITS) {
-          throw new ShibaApiError("SSE frame exceeded size limit", 413, null);
-        }
-        scanFrom = Math.max(0, buffer.length - 3);
+      } finally {
+        reader.releaseLock();
       }
-    } finally {
-      reader.releaseLock();
+      cleanEof = true;
+    } catch (cause) {
+      if (options.signal?.aborted) return;
+      // HTTP/application failures are authoritative and must not be hidden by
+      // reconnect loops. Network-layer failures have no ShibaApiError status
+      // and are the transient cases this client is expected to survive.
+      if (cause instanceof ShibaApiError) throw cause;
+      if (!reconnect) throw cause;
     }
     if (!reconnect || options.signal?.aborted) return;
     attempts += 1;
-    if (attempts > maxAttempts) return;
+    if (attempts > maxAttempts) {
+      if (cleanEof) return;
+      throw new ShibaApiError("SSE reconnect attempts exhausted", 503, null);
+    }
     await sleep(Math.min(15_000, 500 * 2 ** (attempts - 1)));
   }
 }

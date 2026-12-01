@@ -4,9 +4,11 @@ import type {
   NotificationEventKind,
   ShibaNotification,
 } from "@shiba/shared";
+import { COLLAB_TENANT_ID, COLLAB_WORKSPACE_ID } from "../collaboration-store.js";
 import type { Env } from "../env.js";
 import { nativeEnrollmentEmailConfiguration } from "../native-enrollment-email.js";
 import { decryptSecret, encryptSecret } from "../vault.js";
+import { encryptWebPushPayload } from "./webpush-crypto.js";
 
 type StoreEnv = Pick<
   Env,
@@ -198,11 +200,15 @@ function encodeBase64Url(bytes: Uint8Array): string {
     .replace(/=+$/, "");
 }
 
-/** Minimal standards-shaped Web Push wake adapter: VAPID-signed, no encrypted payload. Clients treat it as a wake signal and fetch details authenticated. */
+/** Standards-shaped Web Push adapter: VAPID-signed; endpoints with subscription keys receive an RFC 8291 encrypted payload, while legacy keyless rows remain wake-only. */
 class WebPushNotificationChannel implements NotificationChannel {
   readonly id = "webpush" as const;
   constructor(private readonly env: StoreEnv) {}
-  async send(_notification: ShibaNotification, endpoint: { endpoint: string }) {
+  async send(
+    notification: ShibaNotification,
+    endpoint: { endpoint: string },
+    keys?: { auth: string; p256dh: string },
+  ) {
     const publicKey = this.env.WEBPUSH_VAPID_PUBLIC_KEY?.trim();
     const privateKey = this.env.WEBPUSH_VAPID_PRIVATE_KEY?.trim();
     if (!publicKey || !privateKey)
@@ -230,11 +236,49 @@ class WebPushNotificationChannel implements NotificationChannel {
       .setIssuedAt()
       .setExpirationTime("1h")
       .sign(key);
+    let body: Uint8Array<ArrayBuffer> | undefined;
+    if (keys) {
+      try {
+        body = (
+          await encryptWebPushPayload({
+            plaintext: JSON.stringify({
+              v: 1,
+              notificationId: notification.notificationId,
+              kind: notification.kind,
+              title: notification.title,
+              body: notification.body,
+              deepLink: notification.deepLink,
+              entityId: notification.entityId,
+            }),
+            authSecret: keys.auth,
+            userPublicKey: keys.p256dh,
+          })
+        ).body;
+      } catch {
+        return {
+          status: "failed" as const,
+          error: "webpush_payload_encryption_failed",
+          retryable: false,
+        };
+      }
+    }
     const response = await fetch(endpoint.endpoint, {
       method: "POST",
-      headers: { authorization: `vapid t=${jwt},k=${publicKey}`, ttl: "60" },
+      headers: {
+        authorization: `vapid t=${jwt},k=${publicKey}`,
+        ttl: "60",
+        ...(body ? { "content-encoding": "aes128gcm" } : {}),
+      },
+      ...(body ? { body } : {}),
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     });
+    if (response.status >= 300 && response.status < 400)
+      return {
+        status: "failed" as const,
+        error: `webpush_redirect_${response.status}`,
+        retryable: false,
+      };
     if (response.status === 404 || response.status === 410)
       return { status: "revoked" as const, error: `webpush_http_${response.status}` };
     return response.status >= 200 && response.status < 300
@@ -277,7 +321,9 @@ export async function queueWorkspaceNotification(
   env: StoreEnv,
   input: QueuedNotificationInput,
 ): Promise<void> {
-  const userIds = [...new Set(input.userIds.map((userId) => userId.trim().toLowerCase()).filter(Boolean))];
+  const userIds = [
+    ...new Set(input.userIds.map((userId) => userId.trim().toLowerCase()).filter(Boolean)),
+  ];
   if (!env.AGENT_AUDIT || !eventKind(input.kind) || userIds.length === 0) return;
   const payload =
     input.payload && typeof input.payload === "object" && !Array.isArray(input.payload)
@@ -329,7 +375,7 @@ export async function processNotificationOutbox(env: StoreEnv, limit = 10): Prom
     if (Number(claimed.meta?.changes ?? 0) !== 1) continue;
     try {
       const userIds = JSON.parse(String(row.user_ids_json)) as string[];
-      await fanoutWorkspaceNotification(env, {
+      const outcome = await fanoutWorkspaceNotification(env, {
         workspaceId: String(row.workspace_id),
         kind: String(row.kind),
         entityId: String(row.entity_id),
@@ -338,7 +384,9 @@ export async function processNotificationOutbox(env: StoreEnv, limit = 10): Prom
         userIds: Array.isArray(userIds) ? userIds.filter((value) => typeof value === "string") : [],
       });
       await env.AGENT_AUDIT.prepare(
-        "UPDATE notification_outbox SET status='sent',updated_at=? WHERE notification_id=?",
+        outcome && outcome.failed > 0 && outcome.sent === 0 && outcome.revoked === 0
+          ? "UPDATE notification_outbox SET status='dead',updated_at=? WHERE notification_id=?"
+          : "UPDATE notification_outbox SET status='sent',updated_at=? WHERE notification_id=?",
       )
         .bind(Date.now(), id)
         .run();
@@ -375,9 +423,11 @@ export async function fanoutWorkspaceNotification(
     userIds: string[];
     notificationId?: string;
   },
-) {
+): Promise<{ sent: number; failed: number; revoked: number } | undefined> {
   const kind = eventKind(input.kind);
-  const userIds = [...new Set(input.userIds.map((userId) => userId.trim().toLowerCase()).filter(Boolean))];
+  const userIds = [
+    ...new Set(input.userIds.map((userId) => userId.trim().toLowerCase()).filter(Boolean)),
+  ];
   if (!kind || !env.AGENT_AUDIT || userIds.length === 0) return;
   const channels = notificationChannels(env);
   const payload =
@@ -385,6 +435,12 @@ export async function fanoutWorkspaceNotification(
       ? (input.payload as Record<string, unknown>)
       : {};
   let retryableFailures = 0;
+  const outcomes = { sent: 0, failed: 0, revoked: 0 };
+  const collaborationWorkspaceId = input.workspaceId.startsWith("team:")
+    ? input.workspaceId.slice(5)
+    : input.workspaceId === COLLAB_TENANT_ID
+      ? COLLAB_WORKSPACE_ID
+      : input.workspaceId;
   for (const userId of userIds) {
     const prefRow = await env.AGENT_AUDIT.prepare(
       "SELECT prefs_json FROM notification_preferences WHERE user_id=? AND workspace_id=?",
@@ -398,6 +454,15 @@ export async function fanoutWorkspaceNotification(
         })
       : {};
     if (prefs.events?.[kind] === false) continue;
+    const workspacePrefRow = await env.AGENT_AUDIT.prepare(
+      "SELECT prefs_json FROM workspace_notification_prefs WHERE tenant_id=? AND workspace_id=? AND user_id=?",
+    )
+      .bind(COLLAB_TENANT_ID, collaborationWorkspaceId, userId)
+      .first<{ prefs_json: string }>();
+    const workspacePrefs = workspacePrefRow
+      ? (JSON.parse(workspacePrefRow.prefs_json) as { agentApprovals?: boolean })
+      : {};
+    if (kind === "approval-needed" && workspacePrefs.agentApprovals === false) continue;
     const rows = await env.AGENT_AUDIT.prepare(
       "SELECT * FROM notification_endpoints WHERE user_id=? AND revoked_at IS NULL",
     )
@@ -407,7 +472,7 @@ export async function fanoutWorkspaceNotification(
     if (endpoints.length === 0) continue;
     const notificationId = input.notificationId ?? `ntf_${crypto.randomUUID()}`;
     const entityPath =
-      kind === "approval-needed" ? "approvals" : kind === "question" ? "threads" : "threads";
+      kind === "approval-needed" ? "approvals" : kind === "question" ? "threads" : "runs";
     const notification: ShibaNotification = {
       notificationId,
       kind,
@@ -479,6 +544,7 @@ export async function fanoutWorkspaceNotification(
           const status =
             result.status === "sent" ? "sent" : result.status === "revoked" ? "revoked" : "failed";
           const retryable = result.status === "failed" && result.retryable ? 1 : 0;
+          outcomes[status] += 1;
           retryableFailures += retryable;
           await env.AGENT_AUDIT.prepare(
             "UPDATE notification_deliveries SET status=?,error=?,retryable=?,updated_at=? WHERE notification_id=? AND endpoint_id=?",
@@ -499,6 +565,7 @@ export async function fanoutWorkspaceNotification(
               .bind(Date.now(), row.endpoint_id)
               .run();
         } catch (cause) {
+          outcomes.failed += 1;
           retryableFailures += 1;
           await env.AGENT_AUDIT.prepare(
             "UPDATE notification_deliveries SET status='failed',error=?,retryable=1,updated_at=? WHERE notification_id=? AND endpoint_id=?",
@@ -515,6 +582,7 @@ export async function fanoutWorkspaceNotification(
         // Endpoint isolation: even a D1/decryption failure for one row must not
         // prevent other endpoints or recipients. The owning outbox remains
         // retryable because this path is counted below.
+        outcomes.failed += 1;
         retryableFailures += 1;
         console.error(
           `notification endpoint ${row.endpoint_id} delivery failed`,
@@ -525,4 +593,5 @@ export async function fanoutWorkspaceNotification(
   }
   if (retryableFailures > 0)
     throw new Error(`notification delivery incomplete: ${retryableFailures} retryable failure(s)`);
+  return outcomes;
 }

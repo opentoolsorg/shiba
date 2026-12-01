@@ -25,6 +25,13 @@
       ]
 
     },
+    // The marketing/API reference build reads the backend OpenAPI source outside
+    // the package boundary; declare it or Turbo can restore a stale sitemap.
+    "@shiba/web#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "../backend/src/v1/openapi.json"],
+      "outputs": ["dist/**", ".astro/**"]
+    },
     // These checks do not emit application bundles. Restoring dist here can
     // replace a fresh build with unrelated files left by an earlier build.
     "@shiba/web#typecheck": {
