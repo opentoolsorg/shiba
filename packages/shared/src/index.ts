@@ -1,3 +1,4 @@
+export * from "./agent-package-import.js";
 /**
  * @shiba/shared — single source of truth for wire types between the
  * backend Worker, the dashboard frontend, and the docs site. Pure
@@ -16,6 +17,7 @@ export * from "./command-receipts.js";
 export * from "./run-signals.js";
 export * from "./mailbox.js";
 export * from "./mcp.js";
+export * from "./mcp-registry.js";
 export * from "./memory.js";
 export * from "./knowledge.js";
 export * from "./governance.js";
@@ -87,6 +89,7 @@ export * from "./slack-coworker-execution.js";
 export * from "./shared-computers.js";
 export * from "./computer.js";
 export * from "./screen-control.js";
+export * from "./screen-stream.js";
 export * from "./slack-installations.js";
 export * from "./founder-automatic-reads.js";
 export * from "./run-output-archive.js";
@@ -111,3 +114,8 @@ export * from "./governance.js";
 export * from "./discord-installations.js";
 
 export * from "./agent-host.js";
+
+export * from "./v1-api.js";
+export * from "./device-auth.js";
+export * from "./deep-links.js";
+export * from "./notification-channels.js";

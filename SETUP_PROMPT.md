@@ -50,15 +50,15 @@ Rules while you work:
   Worker, and before any destructive command.
 
 Steps:
-1. Check prerequisites from docs/DEPLOY.md: Node.js 22.15+, pnpm 10+, Docker,
+1. Check prerequisites from docs/DEPLOY.md: Node.js 22.23.4+, pnpm 10+, Docker,
    a Cloudflare account with Workers Paid, and `npx wrangler login` or a
    CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID I provide through .env.
 2. Run `pnpm install`, then `pnpm run bootstrap`. It collects non-secret config
    into .env, connects Alchemy to Cloudflare via browser OAuth, and deploys.
    Edit .env directly for optional secrets, then re-run bootstrap.
-3. When the deploy finishes, run remote D1 migrations:
-   `npx wrangler d1 migrations apply shiba-audit --remote --config apps/backend/wrangler.jsonc`
-   — ask me first, since this mutates the account.
+3. Confirm the bootstrap applied remote D1 migrations. If this is a wrangler-only
+   rollback install instead, ask me first, then run
+   `node scripts/apply-remote-d1-migrations.mjs` — it mutates the account.
 4. Verify: GET /api/setup/status on the deployed host returns JSON, and the
    Access sign-in (or built-in auth) loads at the dashboard URL.
 5. Report the dashboard URL and list what remains manual: provider keys,
@@ -92,11 +92,13 @@ Steps:
    appears, and confirm nothing runs before I approve it.
 ```
 
-## Why prompts instead of an installer
+## Why prompts alongside the installer
 
-These prompts work today on a plain clone, need no hosted install service, and
-keep every secret on the operator's own machine. The agent follows the same
-runbook a human would (`docs/DEPLOY.md`), so the safety rules that apply to
-manual deploys apply here too: secrets stay in `.env`, nothing runs in a
-sandbox before human approval, and prod deploys always wait for an explicit
-go-ahead.
+Tagged releases also publish `@shiba/selfhost`, a scoped npm installer for the
+no-checkout path. These prompts remain useful when you want an agent to explain
+or adapt the install on a plain clone. They keep every secret on the operator's
+own machine. The agent follows the same runbook a human would (`docs/DEPLOY.md`),
+so the safety rules that apply to manual deploys apply here too: secrets stay in
+`.env`, nothing runs in a sandbox before human approval, and prod deploys always
+wait for an explicit go-ahead. The unscoped npm package `shiba` is unrelated;
+do not ask an agent to use `npx shiba`.

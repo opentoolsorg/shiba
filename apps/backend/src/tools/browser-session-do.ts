@@ -1,18 +1,53 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Browser, Page, Target } from "@cloudflare/puppeteer";
-import type { Env } from "../env.js";
 import { audit } from "../audit.js";
-import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
-import { browserLoginIntent, browserLoginWorkspace, decryptBrowserLogin, type BrowserLoginScope } from "./browser-logins.js";
-import { browserLoginCode, redactBrowserLoginOutput, submitBrowserLogin } from "./browser-sign-in.js";
-import { assertPublicBrowserUrl } from "./browser-url.js";
-import type { BrowserCommand, BrowserControlInput } from "./browser-sessions.js";
-import { activeFieldSensitivity, captureBrowserRefs, captureTeachTarget, classifyBotCheck, rejectCookieBanner, settleBrowserPage, teachSkillMarkdown, type BrowserRefMap, type BrowserSnapshot, type BrowserStep } from "./browser-page.js";
-import { loadBrowserProfileState, normalizeBrowserProfileState, saveBrowserProfileState, type BrowserProfileRef } from "./browser-profiles.js";
+import type { Env } from "../env.js";
 import { createExtensionSkill } from "../extension-skills-store.js";
+import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
+import {
+  decryptSecret as decryptVaultSecret,
+  encryptSecret as encryptVaultSecret,
+} from "../vault.js";
+import {
+  type BrowserLoginScope,
+  browserLoginIntent,
+  browserLoginWorkspace,
+  decryptBrowserLogin,
+} from "./browser-logins.js";
+import {
+  activeFieldSensitivity,
+  type BrowserRefMap,
+  type BrowserRefTarget,
+  type BrowserSnapshot,
+  type BrowserStep,
+  captureBrowserRefs,
+  captureTeachTarget,
+  classifyBotCheck,
+  rejectCookieBanner,
+  settleBrowserPage,
+  teachSkillMarkdown,
+  verifyBrowserRefTarget,
+} from "./browser-page.js";
+import {
+  type BrowserProfileRef,
+  loadBrowserProfileState,
+  normalizeBrowserProfileState,
+  saveBrowserProfileState,
+} from "./browser-profiles.js";
+import type { BrowserCommand, BrowserControlInput, BrowserSecretKind } from "./browser-sessions.js";
+import { browserCommand, secretRequestKey } from "./browser-sessions.js";
+import {
+  browserLoginCode,
+  fillBrowserSecretTarget,
+  redactBrowserLoginOutput,
+  submitBrowserLogin,
+} from "./browser-sign-in.js";
+import { assertPublicBrowserUrl } from "./browser-url.js";
 
 const IDLE_MS = 3 * 60_000;
 const APPROVAL_MS = 2 * 60_000;
+const SECRET_REQUEST_MS = 2 * 60_000;
+const SECRET_PURPOSE = "browser-secret";
 const PAUSED = "Browser paused: a person is controlling the browser.";
 
 type SignInApproval = {
@@ -32,6 +67,7 @@ type Session = {
   controller?: string;
   approval?: SignInApproval;
   signedIn?: SignInApproval & { usedAt: number };
+  secretFills?: SecretFillRef[];
   profile?: BrowserProfileRef;
   profileStateDigest?: string;
   refs?: BrowserRefMap;
@@ -59,7 +95,27 @@ type ChromeRelayState = {
   commands: ChromeCommandState[];
 };
 
-const CHROME_COMMAND_TTL_MS = 45_000;
+type SecretRequest = {
+  actor: string;
+  browserKey: string;
+  toolCallId: string;
+  origin: string;
+  label: string;
+  ref: string;
+  secretKind: BrowserSecretKind;
+  status: "pending" | "supplied";
+  ciphertext?: string;
+  expiresAt: number;
+};
+
+type SecretFillRef = {
+  actor: string;
+  toolCallId: string;
+  origin: string;
+  ciphertext: string;
+};
+
+const CHROME_COMMAND_TTL_MS = 120_000;
 const CHROME_RESULT_TTL_MS = 2 * 60_000;
 
 function json(data: unknown, status = 200) {
@@ -81,18 +137,34 @@ async function browserTargetId(target: Target): Promise<string> {
   }
 }
 
-function displayUrl(page: Page, session: Session): string {
+function displayUrl(page: Page, session: Session, secrets: string[] = []): string {
   const url = pageUrl(page);
-  return session.signedIn ? url.origin : `${url.origin}${url.pathname}`;
+  return session.signedIn || session.secretFills?.length
+    ? url.origin
+    : redactBrowserLoginOutput(`${url.origin}${url.pathname}`, secrets);
 }
 
 async function cookieStateDigest(cookies: unknown): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(cookies)));
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(JSON.stringify(cookies)),
+  );
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function secretAad(actor: string, toolCallId: string, origin: string) {
+  return {
+    aad: new TextEncoder().encode(JSON.stringify([SECRET_PURPOSE, actor, toolCallId, origin])),
+  };
+}
+
+function validSecretRequestId(value: string): boolean {
+  return /^[A-Za-z0-9_-]{6,128}$/.test(value);
 }
 
 export class BrowserSession extends DurableObject<Env> {
   private pending: Promise<unknown> = Promise.resolve();
+  private exactRefLabels = new Map<string, string>();
 
   private serial<T>(execute: () => Promise<T>): Promise<T> {
     const result = this.pending.then(execute);
@@ -102,19 +174,28 @@ export class BrowserSession extends DurableObject<Env> {
 
   fetch(request: Request): Promise<Response> {
     return this.serial(async () => {
-      if (request.method !== "POST" || new URL(request.url).pathname !== "/command") return json({ error: "Not found." }, 404);
+      if (request.method !== "POST" || new URL(request.url).pathname !== "/command")
+        return json({ error: "Not found." }, 404);
       try {
         return await this.execute(await request.json<BrowserCommand>());
       } catch (error) {
-        return json({
-          error: error instanceof BrowserCommandError ? error.message : "Browser action failed. Try opening the page again.",
-        }, 409);
+        return json(
+          {
+            error:
+              error instanceof BrowserCommandError
+                ? error.message
+                : "Browser action failed. Try opening the page again.",
+          },
+          409,
+        );
       }
     });
   }
 
   alarm(): Promise<void> {
     return this.serial(async () => {
+      const secret = await this.ctx.storage.get<SecretRequest>("secret-request");
+      if (secret && secret.expiresAt <= Date.now()) await this.ctx.storage.delete("secret-request");
       const session = await this.ctx.storage.get<Session>("session");
       if (!session) return;
       if (session.expiresAt > Date.now()) await this.ctx.storage.setAlarm(session.expiresAt);
@@ -134,10 +215,11 @@ export class BrowserSession extends DurableObject<Env> {
   }
 
   private async close(session: Session, browser?: Browser) {
+    this.exactRefLabels.clear();
     await this.ctx.storage.put("closed", true);
     await this.ctx.storage.delete("session");
     try {
-      const connection = browser ?? await this.connectBrowser(session.remoteId);
+      const connection = browser ?? (await this.connectBrowser(session.remoteId));
       await connection.close().catch(() => connection.disconnect().catch(() => undefined));
     } catch {
       // Browser Rendering independently expires disconnected sessions.
@@ -146,27 +228,66 @@ export class BrowserSession extends DurableObject<Env> {
 
   private async receipt(actor: string, runId: string, event: string) {
     if (!this.env.AGENT_AUDIT) return;
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([runId, event])));
-    await audit({ AGENT_AUDIT: this.env.AGENT_AUDIT }, {
-      principal: actor, tool: event, outcome: "ok", detail: `thread:${runId}`,
-      argsHash: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""),
-    });
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(JSON.stringify([runId, event])),
+    );
+    await audit(
+      { AGENT_AUDIT: this.env.AGENT_AUDIT },
+      {
+        principal: actor,
+        tool: event,
+        outcome: "ok",
+        detail: `thread:${runId}`,
+        argsHash: Array.from(new Uint8Array(digest), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join(""),
+      },
+    );
   }
 
   private state(session: Session, actor: string) {
     return session.controller
-      ? { state: "paused", controlling: session.controller === actor, ...(session.recording ? { recording: true } : {}) }
+      ? {
+          state: "paused",
+          controlling: session.controller === actor,
+          ...(session.recording ? { recording: true } : {}),
+        }
       : { state: "live", ...(session.recording ? { recording: true } : {}) };
   }
 
+  private async redactionSecrets(session: Session): Promise<string[]> {
+    return [
+      ...(session.signedIn ? await this.activeSecrets(session.signedIn) : []),
+      ...(await this.ephemeralSecrets(session)),
+    ].filter((value): value is string => Boolean(value));
+  }
+
+  private async ephemeralSecrets(session: Session): Promise<string[]> {
+    const fills = session.secretFills ?? [];
+    const values: string[] = [];
+    for (const fill of fills) {
+      values.push(
+        await decryptVaultSecret(
+          fill.ciphertext,
+          this.env,
+          SECRET_PURPOSE,
+          secretAad(fill.actor, fill.toolCallId, fill.origin),
+        ),
+      );
+    }
+    return values;
+  }
+
   private async snapshot(session: Session, page: Page, settled: boolean): Promise<BrowserSnapshot> {
-    const secrets = session.signedIn ? await this.activeSecrets(session.signedIn) : [];
+    const secrets = await this.redactionSecrets(session);
     const redact = (text: string) => redactBrowserLoginOutput(text, secrets);
     const revision = (session.snapshotRevision ?? 0) + 1;
     const captured = await captureBrowserRefs(page, revision, redact);
+    this.exactRefLabels = new Map(Object.entries(captured.exactLabels));
     session.snapshotRevision = revision;
     session.refs = captured.refs;
-    const url = displayUrl(page, session);
+    const url = displayUrl(page, session, secrets);
     return {
       url,
       title: captured.snapshot.title,
@@ -182,7 +303,12 @@ export class BrowserSession extends DurableObject<Env> {
   private async persistProfileState(session: Session, page: Page) {
     if (!session.profile || !this.env.AGENT_AUDIT) return;
     let origin: string;
-    try { origin = pageUrl(page).origin; } catch { return; }
+    try {
+      origin = pageUrl(page).origin;
+    } catch {
+      return;
+    }
+    if (!origin.startsWith("https:")) return;
     if (typeof page.cookies !== "function") return;
     const cookies = await page.cookies(origin).catch(() => null);
     if (!cookies) return;
@@ -190,38 +316,84 @@ export class BrowserSession extends DurableObject<Env> {
     if (!state) return;
     const digest = await cookieStateDigest(state.cookies);
     if (digest === session.profileStateDigest) return;
-    if (await saveBrowserProfileState({ ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT }, session.profile, state)) {
+    if (
+      await saveBrowserProfileState(
+        { ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT },
+        session.profile,
+        state,
+      )
+    ) {
       session.profileStateDigest = digest;
     }
   }
 
   private async restoreProfileState(session: Session, page: Page, origin: string) {
-    if (!session.profile || !this.env.AGENT_AUDIT) return;
-    const state = await loadBrowserProfileState({ ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT }, session.profile, origin);
+    if (!session.profile || !this.env.AGENT_AUDIT || !origin.startsWith("https:")) return;
+    const state = await loadBrowserProfileState(
+      { ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT },
+      session.profile,
+      origin,
+    );
     if (!state?.cookies.length || typeof page.setCookie !== "function") return;
     await page.setCookie(...state.cookies);
     session.profileStateDigest = await cookieStateDigest(state.cookies);
   }
 
-  private resolveRef(session: Session, ref: string | undefined, selector: string | undefined): { selector: string; sensitive: boolean; submitLike: boolean } {
+  private resolveRef(
+    session: Session,
+    ref: string | undefined,
+    selector: string | undefined,
+  ): BrowserRefTarget {
     if (ref) {
       const target = session.refs?.targets[ref];
       if (!target || session.refs?.revision !== session.snapshotRevision) {
-        throw new BrowserCommandError("That browser element reference is stale. Capture a fresh browser_snapshot.");
+        throw new BrowserCommandError(
+          "That browser element reference is stale. Capture a fresh browser_snapshot.",
+        );
       }
       return target;
     }
-    if (!selector) throw new BrowserCommandError("Choose a CSS selector or a fresh browser snapshot element reference.");
-    return { selector, sensitive: false, submitLike: false };
+    if (!selector)
+      throw new BrowserCommandError(
+        "Choose a CSS selector or a fresh browser snapshot element reference.",
+      );
+    return { selector, tag: "", role: "", label: "", sensitive: false, submitLike: false };
   }
 
-  private assertRefAction(target: { sensitive: boolean; submitLike: boolean }, approved: boolean | undefined) {
-    if (target.sensitive) throw new BrowserCommandError("Credential fields require saved sign-in or direct human takeover.");
-    if (target.submitLike && !approved) throw new BrowserCommandError("Submit-like browser actions require human approval.");
+  private assertRefAction(
+    target: { sensitive: boolean; submitLike: boolean },
+    approved: boolean | undefined,
+  ) {
+    if (target.sensitive)
+      throw new BrowserCommandError(
+        "Credential fields require saved sign-in or direct human takeover.",
+      );
+    if (target.submitLike && !approved)
+      throw new BrowserCommandError("Submit-like browser actions require human approval.");
+  }
+
+  private async assertFreshRef(
+    session: Session,
+    page: Page,
+    target: BrowserRefTarget,
+  ): Promise<string> {
+    const expectedLabel = target.ref ? this.exactRefLabels.get(target.ref) : undefined;
+    if (
+      expectedLabel === undefined ||
+      !(await verifyBrowserRefTarget(page, target, expectedLabel))
+    ) {
+      throw new BrowserCommandError(
+        "That browser element changed after the snapshot. Capture a fresh browser_snapshot.",
+      );
+    }
+    return expectedLabel;
   }
 
   private async actOnSteps(session: Session, page: Page, steps: BrowserStep[], approved?: boolean) {
-    if (session.signedIn) throw new BrowserCommandError("Batch browser actions are disabled after saved sign-in.");
+    if (session.signedIn)
+      throw new BrowserCommandError("Batch browser actions are disabled after saved sign-in.");
+    if (session.secretFills?.length)
+      throw new BrowserCommandError("Batch browser actions are disabled after credential use.");
     const results: Array<Record<string, unknown>> = [];
     for (const step of steps) {
       if (step.kind === "wait") {
@@ -236,6 +408,7 @@ export class BrowserSession extends DurableObject<Env> {
       }
       const target = this.resolveRef(session, step.ref, undefined);
       this.assertRefAction(target, approved);
+      await this.assertFreshRef(session, page, target);
       if (step.kind === "click") await page.click(target.selector);
       else await page.type(target.selector, step.text);
       results.push({ kind: step.kind, ref: step.ref, ok: true });
@@ -244,46 +417,82 @@ export class BrowserSession extends DurableObject<Env> {
     return results;
   }
 
-  private async recordInput(session: Session, page: Page, input: BrowserControlInput, preClick?: { label: string; role: string; sensitive: boolean } | null, preActive?: { sensitive: boolean; label: string }) {
+  private async recordInput(
+    session: Session,
+    page: Page,
+    input: BrowserControlInput,
+    preClick?: { label: string; role: string; sensitive: boolean } | null,
+    preActive?: { sensitive: boolean; label: string },
+  ) {
     if (!session.recording) return;
     const at = Date.now();
     if (input.kind === "click") {
-      const target = preClick === undefined ? await captureTeachTarget(page, input.x, input.y) : preClick;
-      session.recording.steps.push({ kind: "click", at, x: input.x, y: input.y, ...(target ? { label: target.sensitive ? "a sensitive field" : target.label, role: target.role } : {}) });
+      const target =
+        preClick === undefined ? await captureTeachTarget(page, input.x, input.y) : preClick;
+      session.recording.steps.push({
+        kind: "click",
+        at,
+        x: input.x,
+        y: input.y,
+        ...(target
+          ? { label: target.sensitive ? "a sensitive field" : target.label, role: target.role }
+          : {}),
+      });
     } else if (input.kind === "scroll") {
-      session.recording.steps.push({ kind: "scroll", at, deltaX: input.deltaX, deltaY: input.deltaY });
+      session.recording.steps.push({
+        kind: "scroll",
+        at,
+        deltaX: input.deltaX,
+        deltaY: input.deltaY,
+      });
     } else if (input.kind === "key") {
       session.recording.steps.push({ kind: "key", at, key: input.key });
     } else {
       const active = preActive ?? { sensitive: true, label: "" };
       const masked = Boolean(session.signedIn || active.sensitive);
-      session.recording.steps.push({ kind: "text", at, masked, ...(active.label ? { label: active.label } : {}), ...(masked ? {} : { text: input.text }) });
+      session.recording.steps.push({
+        kind: "text",
+        at,
+        masked,
+        ...(active.label ? { label: active.label } : {}),
+        ...(masked ? {} : { text: input.text }),
+      });
     }
-    if (session.recording.steps.length > 200) session.recording.steps.splice(0, session.recording.steps.length - 200);
+    if (session.recording.steps.length > 200)
+      session.recording.steps.splice(0, session.recording.steps.length - 200);
   }
 
   private async finishRecording(session: Session, actor: string) {
     const recording = session.recording;
-    if (!recording || recording.actor !== actor) throw new BrowserCommandError("No browser demonstration is recording for this operator.");
+    if (!recording || recording.actor !== actor)
+      throw new BrowserCommandError("No browser demonstration is recording for this operator.");
     session.recording = undefined;
     if (!recording.steps.length) return { recording: false, steps: 0, discarded: true };
     if (!this.env.AGENT_AUDIT) throw new BrowserCommandError("Skill storage is unavailable.");
     const origin = recording.origin;
     const instructions = teachSkillMarkdown({ origin, steps: recording.steps });
-    const skillId = await createExtensionSkill({ AGENT_AUDIT: this.env.AGENT_AUDIT }, "self-hosted", actor, {
-      name: `Browser demonstration ${new Date(recording.startedAt).toISOString().slice(0, 10)}`,
-      description: "Draft browser workflow recorded from human takeover with secret masking.",
-      instructions,
-      enabled: false,
-    });
+    const skillId = await createExtensionSkill(
+      { AGENT_AUDIT: this.env.AGENT_AUDIT },
+      "self-hosted",
+      actor,
+      {
+        name: `Browser demonstration ${new Date(recording.startedAt).toISOString().slice(0, 10)}`,
+        description: "Draft browser workflow recorded from human takeover with secret masking.",
+        instructions,
+        enabled: false,
+      },
+    );
     return { recording: false, steps: recording.steps.length, skillId, instructions };
   }
 
   private async open(command: Extract<BrowserCommand, { kind: "open" }>, existing?: Session) {
     if (!this.env.BROWSER) throw new BrowserCommandError("Browser Rendering is not configured.");
     let target: URL;
-    try { target = assertPublicBrowserUrl(command.url); }
-    catch { throw new BrowserCommandError("Enter a public HTTP or HTTPS URL."); }
+    try {
+      target = assertPublicBrowserUrl(command.url);
+    } catch {
+      throw new BrowserCommandError("Enter a public HTTP or HTTPS URL.");
+    }
     if (existing) await this.close(existing);
 
     const { default: puppeteer } = await import("@cloudflare/puppeteer");
@@ -292,19 +501,24 @@ export class BrowserSession extends DurableObject<Env> {
       keep_alive: IDLE_MS + 30_000,
       guardrails: { allowedDomains: [target.hostname] },
     });
-    const session: Session = { remoteId, expiresAt, origin: target.origin, ...(command.profile ? { profile: command.profile } : {}) };
+    const session: Session = {
+      remoteId,
+      expiresAt,
+      origin: target.origin,
+      ...(command.profile ? { profile: command.profile } : {}),
+    };
     let browser: Browser | undefined;
     try {
       await this.ctx.storage.setAlarm(expiresAt);
       await this.save(session);
       browser = await this.connectBrowser(remoteId);
-      const page = (await browser.pages())[0] ?? await browser.newPage();
+      const page = (await browser.pages())[0] ?? (await browser.newPage());
       session.targetId = await browserTargetId(page.target());
       await this.save(session);
       await this.restoreProfileState(session, page, target.origin);
       await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 20_000 });
       const settled = await settleBrowserPage(page);
-      if (!session.cookieBannerRejected && await rejectCookieBanner(page)) {
+      if (!session.cookieBannerRejected && (await rejectCookieBanner(page))) {
         session.cookieBannerRejected = true;
         await settleBrowserPage(page, 1200);
       }
@@ -321,8 +535,9 @@ export class BrowserSession extends DurableObject<Env> {
 
   private async browserPage(session: Session, command: BrowserCommand): Promise<Response> {
     let browser: Browser;
-    try { browser = await this.connectBrowser(session.remoteId); }
-    catch {
+    try {
+      browser = await this.connectBrowser(session.remoteId);
+    } catch {
       if (command.kind === "frame" && this.env.BROWSER) {
         const { default: puppeteer } = await import("@cloudflare/puppeteer");
         const active = await puppeteer.sessions(this.env.BROWSER).catch(() => null);
@@ -332,13 +547,18 @@ export class BrowserSession extends DurableObject<Env> {
         }
         return json(this.state(session, command.actor));
       }
-      throw new BrowserCommandError("Could not reconnect to the browser. Try again or open a new page.");
+      throw new BrowserCommandError(
+        "Could not reconnect to the browser. Try again or open a new page.",
+      );
     }
     try {
       let page: Page | undefined;
       for (const target of session.targetId ? browser.targets() : []) {
-        if (target.type() === "page" && await browserTargetId(target).catch(() => undefined) === session.targetId) {
-          page = await target.page().catch(() => null) ?? undefined;
+        if (
+          target.type() === "page" &&
+          (await browserTargetId(target).catch(() => undefined)) === session.targetId
+        ) {
+          page = (await target.page().catch(() => null)) ?? undefined;
           break;
         }
       }
@@ -351,37 +571,140 @@ export class BrowserSession extends DurableObject<Env> {
         const { login, scope } = session.signedIn;
         const current = await browserLoginIntent(this.env, scope, login.id);
         let origin: string | undefined;
-        try { origin = pageUrl(page).origin; } catch {}
-        if (current?.revision !== login.revision || current.origin !== login.origin ||
-            origin !== login.origin || !await this.canUseLogin(session.signedIn)) {
+        try {
+          origin = pageUrl(page).origin;
+        } catch {}
+        if (
+          current?.revision !== login.revision ||
+          current.origin !== login.origin ||
+          origin !== login.origin ||
+          !(await this.canUseLogin(session.signedIn))
+        ) {
           await this.close(session, browser);
           if (command.kind === "frame") return json({ state: "closed" });
-          throw new BrowserCommandError("The signed-in browser no longer matches its login, origin or permissions and was closed.");
+          throw new BrowserCommandError(
+            "The signed-in browser no longer matches its login, origin or permissions and was closed.",
+          );
         }
       }
-      try { session.origin = pageUrl(page).origin; } catch {}
+      try {
+        session.origin = pageUrl(page).origin;
+      } catch {}
       switch (command.kind) {
         case "frame": {
           const viewport = page.viewport();
-          if (!viewport) throw new BrowserCommandError("The current browser viewport is unavailable.");
+          if (!viewport)
+            throw new BrowserCommandError("The current browser viewport is unavailable.");
           const image = await page.screenshot({ encoding: "base64", type: "png" });
-          return json({ ...this.state(session, command.actor), url: displayUrl(page, session), image, width: viewport.width, height: viewport.height });
+          return json({
+            ...this.state(session, command.actor),
+            url: displayUrl(page, session, await this.redactionSecrets(session)),
+            image,
+            width: viewport.width,
+            height: viewport.height,
+          });
         }
         case "read": {
-          const secrets = session.signedIn ? await this.activeSecrets(session.signedIn) : [];
+          const secrets = await this.redactionSecrets(session);
           const text = await page.evaluate(() =>
-            ((document.querySelector("article") ?? document.querySelector("main") ?? document.body)?.textContent ?? "").slice(0, 24_000));
+            (
+              (document.querySelector("article") ?? document.querySelector("main") ?? document.body)
+                ?.textContent ?? ""
+            ).slice(0, 24_000),
+          );
           const title = await page.title();
           return json({
-            text: redactBrowserLoginOutput(text, secrets).replace(/\s+/g, " ").trim().slice(0, 12_000),
+            text: redactBrowserLoginOutput(text, secrets)
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 12_000),
             title: redactBrowserLoginOutput(title, secrets),
-            url: displayUrl(page, session),
+            url: displayUrl(page, session, secrets),
           });
         }
         case "snapshot": {
           const snapshot = await this.snapshot(session, page, false);
           await this.save(session);
           return json({ snapshot });
+        }
+        case "validate-secret-target": {
+          if (pageUrl(page).origin !== command.origin)
+            throw new BrowserCommandError(
+              "The current page does not match the secret's exact HTTPS origin.",
+            );
+          const target = this.resolveRef(session, command.ref, undefined);
+          if (!target.sensitive)
+            throw new BrowserCommandError(
+              "Choose a sensitive password, code, card, or secret field for a masked secret fill.",
+            );
+          return json({ ok: true });
+        }
+        case "fill-secret": {
+          const described = await browserCommand<{
+            fill: { actor: string; toolCallId: string; origin: string; ref: string; label: string };
+          }>(this.env, secretRequestKey(command.toolCallId), {
+            kind: "secret-describe",
+            browserKey: command.browserKey,
+            toolCallId: command.toolCallId,
+          });
+          if (described.fill.actor !== command.actor)
+            throw new BrowserCommandError("Secret request not found.");
+          if (pageUrl(page).origin !== described.fill.origin)
+            throw new BrowserCommandError(
+              "The current page does not match the secret's exact HTTPS origin.",
+            );
+          const target = this.resolveRef(session, described.fill.ref, undefined);
+          if (!target.sensitive)
+            throw new BrowserCommandError("The requested target is not a sensitive field.");
+          const expectedLabel = await this.assertFreshRef(session, page, target);
+          const taken = await browserCommand<{
+            secret: string;
+            fill: SecretFillRef & { ref: string; label: string };
+          }>(this.env, secretRequestKey(command.toolCallId), {
+            kind: "secret-take",
+            browserKey: command.browserKey,
+            toolCallId: command.toolCallId,
+          });
+          session.secretFills = [
+            ...(session.secretFills ?? []),
+            {
+              actor: taken.fill.actor,
+              toolCallId: taken.fill.toolCallId,
+              origin: taken.fill.origin,
+              ciphertext: taken.fill.ciphertext,
+            },
+          ];
+          await this.save(session);
+          const filled = await fillBrowserSecretTarget(
+            page,
+            {
+              origin: taken.fill.origin,
+              selector: target.selector,
+              label: expectedLabel,
+              tag: target.tag,
+              role: target.role,
+              sensitive: target.sensitive,
+              submitLike: target.submitLike,
+            },
+            taken.secret,
+          );
+          if (!filled)
+            throw new BrowserCommandError(
+              "That browser element changed after the snapshot. Capture a fresh browser_snapshot.",
+            );
+          session.snapshotRevision = 0;
+          session.refs = undefined;
+          this.exactRefLabels.clear();
+          const settled = await settleBrowserPage(page, 1000);
+          const snapshot = await this.snapshot(session, page, settled);
+          await this.persistProfileState(session, page);
+          await this.save(session);
+          return json({
+            filled: true,
+            origin: taken.fill.origin,
+            label: redactBrowserLoginOutput(taken.fill.label, [taken.secret]),
+            snapshot,
+          });
         }
         case "steps": {
           const results = await this.actOnSteps(session, page, command.steps, command.approved);
@@ -394,42 +717,66 @@ export class BrowserSession extends DurableObject<Env> {
         case "click": {
           const target = this.resolveRef(session, command.ref, command.selector);
           this.assertRefAction(target, command.approved);
+          if (command.ref) await this.assertFreshRef(session, page, target);
           const selector = target.selector;
           await page.click(selector);
           const settled = await settleBrowserPage(page, 1500);
           const snapshot = await this.snapshot(session, page, settled);
           await this.persistProfileState(session, page);
           await this.save(session);
-          return json({ clicked: true, selector, ...(command.ref ? { ref: command.ref } : {}), snapshot });
+          return json({
+            clicked: true,
+            selector,
+            ...(command.ref ? { ref: command.ref } : {}),
+            snapshot,
+          });
         }
         case "type": {
           const target = this.resolveRef(session, command.ref, command.selector);
           this.assertRefAction(target, command.approved);
+          if (command.ref) await this.assertFreshRef(session, page, target);
           const selector = target.selector;
           await page.type(selector, command.text);
           const settled = await settleBrowserPage(page, 1000);
           const snapshot = await this.snapshot(session, page, settled);
           await this.persistProfileState(session, page);
           await this.save(session);
-          return json({ typed: true, selector, ...(command.ref ? { ref: command.ref } : {}), snapshot });
+          return json({
+            typed: true,
+            selector,
+            ...(command.ref ? { ref: command.ref } : {}),
+            snapshot,
+          });
         }
         case "screenshot": {
-          if (session.signedIn) throw new BrowserCommandError("Agent screenshots are disabled after saved sign-in. Use the private Browser panel.");
+          if (session.signedIn)
+            throw new BrowserCommandError(
+              "Agent screenshots are disabled after saved sign-in. Use the private Browser panel.",
+            );
+          if (session.secretFills?.length)
+            throw new BrowserCommandError(
+              "Agent screenshots are disabled after credential use. Use the private Browser panel.",
+            );
           const bucket = this.env.FILES ?? this.env.ARTIFACTS;
           if (!bucket) throw new BrowserCommandError("Output storage is not configured.");
           const png = await page.screenshot({ type: "png" });
           const key = `outputs/${encodeURIComponent(command.runId)}/browser-${Date.now()}.png`;
-          await bucket.put(key, png, { httpMetadata: { contentType: "image/png" }, customMetadata: { kind: "output", runId: command.runId } });
+          await bucket.put(key, png, {
+            httpMetadata: { contentType: "image/png" },
+            customMetadata: { kind: "output", runId: command.runId },
+          });
           return json({ key, url: null, bytes: png.byteLength });
         }
         case "control": {
           if (command.control.action !== "input") break;
           const input = command.control.input;
-          const preClick = input.kind === "click" ? await captureTeachTarget(page, input.x, input.y) : undefined;
+          const preClick =
+            input.kind === "click" ? await captureTeachTarget(page, input.x, input.y) : undefined;
           const preActive = input.kind === "text" ? await activeFieldSensitivity(page) : undefined;
           if (input.kind === "click" || input.kind === "scroll") {
             const viewport = page.viewport();
-            if (!viewport || input.x >= viewport.width || input.y >= viewport.height) throw new BrowserCommandError("Input is outside the browser viewport.");
+            if (!viewport || input.x >= viewport.width || input.y >= viewport.height)
+              throw new BrowserCommandError("Input is outside the browser viewport.");
             if (input.kind === "click") await page.mouse.click(input.x, input.y);
             else {
               await page.mouse.move(input.x, input.y);
@@ -443,50 +790,92 @@ export class BrowserSession extends DurableObject<Env> {
           return json(this.state(session, command.actor));
         }
         case "prepare-sign-in": {
-          if (session.signedIn) throw new BrowserCommandError("Open a new browser before using another saved login.");
-          const workspace = this.env.AGENT_AUDIT ? await browserLoginWorkspace(this.env.AGENT_AUDIT, command.loginId) : null;
-          const scope: BrowserLoginScope = workspace ? { kind: "workspace", id: workspace } : { kind: "personal", id: command.actor };
+          if (session.signedIn)
+            throw new BrowserCommandError("Open a new browser before using another saved login.");
+          const workspace = this.env.AGENT_AUDIT
+            ? await browserLoginWorkspace(this.env.AGENT_AUDIT, command.loginId)
+            : null;
+          const scope: BrowserLoginScope = workspace
+            ? { kind: "workspace", id: workspace }
+            : { kind: "personal", id: command.actor };
           const access = { actor: command.actor, scope };
-          if (!await this.canUseLogin(access)) throw new BrowserCommandError("Saved login is unavailable in this scope.");
+          if (!(await this.canUseLogin(access)))
+            throw new BrowserCommandError("Saved login is unavailable in this scope.");
           const login = await browserLoginIntent(this.env, scope, command.loginId);
           if (!login) throw new BrowserCommandError("Saved login is unavailable in this scope.");
-          if (pageUrl(page).origin !== login.origin) throw new BrowserCommandError("Saved login does not match the current page origin.");
+          if (pageUrl(page).origin !== login.origin)
+            throw new BrowserCommandError("Saved login does not match the current page origin.");
           if (session.approval?.toolCallId !== command.toolCallId) {
-            const attempts = ((await this.ctx.storage.get<Array<{ id: string; at: number }>>("sign-in-attempts")) ?? [])
-              .filter((attempt) => attempt.at > Date.now() - 24 * 60 * 60_000);
+            const attempts = (
+              (await this.ctx.storage.get<Array<{ id: string; at: number }>>("sign-in-attempts")) ??
+              []
+            ).filter((attempt) => attempt.at > Date.now() - 24 * 60 * 60_000);
             if (attempts.some((attempt) => attempt.id === command.toolCallId)) {
-              throw new BrowserCommandError("This approval no longer applies. Ask for a new saved sign-in.");
+              throw new BrowserCommandError(
+                "This approval no longer applies. Ask for a new saved sign-in.",
+              );
             }
-            if (attempts.length >= 64) throw new BrowserCommandError("Too many saved sign-in requests in this thread.");
-            await this.ctx.storage.put("sign-in-attempts", [...attempts, { id: command.toolCallId, at: Date.now() }]);
-            await this.save({ ...session, approval: { ...access, login, toolCallId: command.toolCallId, at: Date.now() } });
+            if (attempts.length >= 64)
+              throw new BrowserCommandError("Too many saved sign-in requests in this thread.");
+            await this.ctx.storage.put("sign-in-attempts", [
+              ...attempts,
+              { id: command.toolCallId, at: Date.now() },
+            ]);
+            await this.save({
+              ...session,
+              approval: { ...access, login, toolCallId: command.toolCallId, at: Date.now() },
+            });
           }
           return json({ pending: true });
         }
         case "sign-in": {
           const approval = session.approval;
-          if (!approval || approval.toolCallId !== command.toolCallId || approval.actor !== command.actor ||
-              approval.login.id !== command.loginId || Date.now() - approval.at > APPROVAL_MS) {
-            throw new BrowserCommandError("Saved sign-in requires a fresh human approval for this browser session.");
+          if (
+            !approval ||
+            approval.toolCallId !== command.toolCallId ||
+            approval.actor !== command.actor ||
+            approval.login.id !== command.loginId ||
+            Date.now() - approval.at > APPROVAL_MS
+          ) {
+            throw new BrowserCommandError(
+              "Saved sign-in requires a fresh human approval for this browser session.",
+            );
           }
-          if (!await this.canUseLogin(approval)) throw new BrowserCommandError("Saved login is unavailable in this scope.");
-          if (pageUrl(page).origin !== approval.login.origin) throw new BrowserCommandError("Saved login does not match the current page origin.");
-          const credentials = this.env.AGENT_AUDIT && await decryptBrowserLogin(
-            { ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT }, approval.scope, approval.login,
-          );
-          if (!credentials) throw new BrowserCommandError("Saved login changed after approval. Request a new approval.");
+          if (!(await this.canUseLogin(approval)))
+            throw new BrowserCommandError("Saved login is unavailable in this scope.");
+          if (pageUrl(page).origin !== approval.login.origin)
+            throw new BrowserCommandError("Saved login does not match the current page origin.");
+          const credentials =
+            this.env.AGENT_AUDIT &&
+            (await decryptBrowserLogin(
+              { ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT },
+              approval.scope,
+              approval.login,
+            ));
+          if (!credentials)
+            throw new BrowserCommandError(
+              "Saved login changed after approval. Request a new approval.",
+            );
           const usedAt = Date.now();
           const { origin } = approval.login;
           session.approval = undefined;
           session.signedIn = { ...approval, usedAt };
           session.snapshotRevision = 0;
           session.refs = undefined;
+          this.exactRefLabels.clear();
           await this.save(session);
           let signedIn = false;
           let code: string | null = null;
           try {
-            code = credentials.totpSecret ? await browserLoginCode(credentials.totpSecret, usedAt) : null;
-            signedIn = await submitBrowserLogin(page, { origin, username: credentials.username, password: credentials.password, code });
+            code = credentials.totpSecret
+              ? await browserLoginCode(credentials.totpSecret, usedAt)
+              : null;
+            signedIn = await submitBrowserLogin(page, {
+              origin,
+              username: credentials.username,
+              password: credentials.password,
+              code,
+            });
           } catch {
             // Never return browser/CDP errors from a request that carries plaintext.
           }
@@ -495,7 +884,15 @@ export class BrowserSession extends DurableObject<Env> {
             await this.persistProfileState(session, page);
             await this.save(session);
           }
-          return json({ signedIn, url: origin, loginLabel: redactBrowserLoginOutput(credentials.label, [credentials.password, credentials.totpSecret, code]) });
+          return json({
+            signedIn,
+            url: origin,
+            loginLabel: redactBrowserLoginOutput(credentials.label, [
+              credentials.password,
+              credentials.totpSecret,
+              code,
+            ]),
+          });
         }
       }
       throw new BrowserCommandError("Unsupported browser command.");
@@ -504,20 +901,121 @@ export class BrowserSession extends DurableObject<Env> {
     }
   }
 
+  private async executeSecret(
+    command: Extract<BrowserCommand, { kind: `secret-${string}` }>,
+  ): Promise<Response> {
+    if (!validSecretRequestId(command.toolCallId))
+      throw new BrowserCommandError("Secret request not found.");
+    const now = Date.now();
+    let request = await this.ctx.storage.get<SecretRequest>("secret-request");
+    if (request && request.expiresAt <= now) {
+      await this.ctx.storage.delete("secret-request");
+      request = undefined;
+    }
+    if (command.kind === "secret-prepare") {
+      if (request) throw new BrowserCommandError("Secret request not found.");
+      const origin = assertPublicBrowserUrl(command.origin).origin;
+      if (
+        new URL(origin).protocol !== "https:" ||
+        !command.label.trim() ||
+        command.label.length > 120
+      )
+        throw new BrowserCommandError("Invalid secret request.");
+      request = {
+        actor: command.actor,
+        browserKey: command.browserKey,
+        toolCallId: command.toolCallId,
+        origin,
+        label: command.label.trim(),
+        ref: command.ref,
+        secretKind: command.secretKind,
+        status: "pending",
+        expiresAt: now + SECRET_REQUEST_MS,
+      };
+      await this.ctx.storage.put("secret-request", request);
+      await this.ctx.storage.setAlarm(request.expiresAt);
+      return json({ ok: true });
+    }
+    if (!request || request.toolCallId !== command.toolCallId) {
+      if (command.kind === "secret-cancel") return json({ ok: true, alreadyCancelled: true });
+      throw new BrowserCommandError("Secret request not found or expired.");
+    }
+    if (command.kind === "secret-submit") {
+      if (request.actor !== command.actor)
+        throw new BrowserCommandError("Secret request not found.");
+      if (!command.secret || command.secret.length > 4096)
+        throw new BrowserCommandError("Enter the requested secret.");
+      const ciphertext = await encryptVaultSecret(
+        command.secret,
+        this.env,
+        SECRET_PURPOSE,
+        secretAad(request.actor, request.toolCallId, request.origin),
+      );
+      await this.ctx.storage.put("secret-request", { ...request, status: "supplied", ciphertext });
+      return json({ ok: true });
+    }
+    if (command.kind === "secret-cancel") {
+      if (request.actor !== command.actor)
+        throw new BrowserCommandError("Secret request not found.");
+      await this.ctx.storage.delete("secret-request");
+      return json({ ok: true });
+    }
+    if (request.browserKey !== command.browserKey)
+      throw new BrowserCommandError("The requested secret was not supplied or expired.");
+    const fill = {
+      actor: request.actor,
+      toolCallId: request.toolCallId,
+      origin: request.origin,
+      ref: request.ref,
+      label: request.label,
+    };
+    if (command.kind === "secret-describe") return json({ fill });
+    if (request.status !== "supplied" || !request.ciphertext) {
+      throw new BrowserCommandError("The requested secret was not supplied or expired.");
+    }
+    const ciphertext = request.ciphertext;
+    const secret = await decryptVaultSecret(
+      ciphertext,
+      this.env,
+      SECRET_PURPOSE,
+      secretAad(request.actor, request.toolCallId, request.origin),
+    );
+    await this.ctx.storage.delete("secret-request");
+    return json({ secret, fill: { ...fill, ciphertext } });
+  }
+
   private async readChromeRelay(runId: string): Promise<ChromeRelayState> {
     const now = Date.now();
     const empty = { actor: "", runId, commands: [] } satisfies ChromeRelayState;
     const stored = await this.ctx.storage.get<ChromeRelayState>("chrome-relay");
     const relay = stored && stored.runId === runId ? stored : empty;
-    const commands = relay.commands.filter((command) => {
-      if ((command.status === "done" || command.status === "cancelled") && command.createdAt + CHROME_RESULT_TTL_MS < now) return false;
-      if ((command.status === "pending" || command.status === "claimed") && command.expiresAt <= now) return true;
-      return command.status !== "expired" || command.createdAt + CHROME_RESULT_TTL_MS >= now;
-    }).map((command) =>
-      (command.status === "pending" || command.status === "claimed") && command.expiresAt <= now
-        ? { ...command, status: "expired" as const, result: { ok: false, action: command.input.action, error: "The Chrome browser bridge did not answer in time." } }
-        : command,
-    );
+    const commands = relay.commands
+      .filter((command) => {
+        if (
+          (command.status === "done" || command.status === "cancelled") &&
+          command.createdAt + CHROME_RESULT_TTL_MS < now
+        )
+          return false;
+        if (
+          (command.status === "pending" || command.status === "claimed") &&
+          command.expiresAt <= now
+        )
+          return true;
+        return command.status !== "expired" || command.createdAt + CHROME_RESULT_TTL_MS >= now;
+      })
+      .map((command) =>
+        (command.status === "pending" || command.status === "claimed") && command.expiresAt <= now
+          ? {
+              ...command,
+              status: "expired" as const,
+              result: {
+                ok: false,
+                action: command.input.action,
+                error: "The Chrome browser bridge did not answer in time.",
+              },
+            }
+          : command,
+      );
     return { ...relay, commands };
   }
 
@@ -525,10 +1023,16 @@ export class BrowserSession extends DurableObject<Env> {
     await this.ctx.storage.put("chrome-relay", relay);
   }
 
-  private async executeChrome(command: Extract<BrowserCommand, { kind: `chrome-${string}` }>): Promise<Response> {
+  private async executeChrome(
+    command: Extract<BrowserCommand, { kind: `chrome-${string}` }>,
+  ): Promise<Response> {
     const runId = "runId" in command ? command.runId : "";
     const relay = await this.readChromeRelay(runId);
-    if ((command.kind === "chrome-poll" || command.kind === "chrome-result") && relay.actor && (relay.actor !== command.actor || relay.runId !== command.runId)) {
+    if (
+      (command.kind === "chrome-poll" || command.kind === "chrome-result") &&
+      relay.actor &&
+      (relay.actor !== command.actor || relay.runId !== command.runId)
+    ) {
       throw new BrowserCommandError("Chrome browser session not found.");
     }
     switch (command.kind) {
@@ -540,20 +1044,52 @@ export class BrowserSession extends DurableObject<Env> {
             actor: command.actor,
             runId: command.runId,
             stoppedAt: now,
-            commands: relay.commands.map((item) => item.status === "pending" || item.status === "claimed"
-              ? { ...item, status: "cancelled", result: { ok: false, action: item.input.action, error: "Stopped by the person." } }
-              : item),
+            commands: relay.commands.map((item) =>
+              item.status === "pending" || item.status === "claimed"
+                ? {
+                    ...item,
+                    status: "cancelled",
+                    result: {
+                      ok: false,
+                      action: item.input.action,
+                      error: "Stopped by the person.",
+                    },
+                  }
+                : item,
+            ),
           });
           return json({ ok: true, action: "stop", stopped: true });
         }
-        if (relay.stoppedAt) return json({ ok: false, action: command.input.action, error: "The person stopped this Chrome browser session." }, 409);
-        if (relay.commands.filter((item) => item.status === "pending" || item.status === "claimed").length >= 8) {
+        if (relay.stoppedAt)
+          return json(
+            {
+              ok: false,
+              action: command.input.action,
+              error: "The person stopped this Chrome browser session.",
+            },
+            409,
+          );
+        if (
+          relay.commands.filter((item) => item.status === "pending" || item.status === "claimed")
+            .length >= 8
+        ) {
           throw new BrowserCommandError("Too many Chrome browser actions are waiting.");
         }
         const now = Date.now();
         const id = crypto.randomUUID().replaceAll("-", "");
-        const item: ChromeCommandState = { id, input: command.input, createdAt: now, expiresAt: now + CHROME_COMMAND_TTL_MS, status: "pending" };
-        await this.writeChromeRelay({ ...relay, actor: command.actor, runId: command.runId, commands: [...relay.commands, item] });
+        const item: ChromeCommandState = {
+          id,
+          input: command.input,
+          createdAt: now,
+          expiresAt: now + CHROME_COMMAND_TTL_MS,
+          status: "pending",
+        };
+        await this.writeChromeRelay({
+          ...relay,
+          actor: command.actor,
+          runId: command.runId,
+          commands: [...relay.commands, item],
+        });
         return json({ commandId: id, state: "queued" });
       }
       case "chrome-status": {
@@ -566,13 +1102,16 @@ export class BrowserSession extends DurableObject<Env> {
         });
       }
       case "chrome-start": {
-        if (relay.usedReconnectNonces?.includes(command.reconnectNonce)) throw new BrowserCommandError("Chrome browser reconnect nonce was already used.");
+        if (relay.usedReconnectNonces?.includes(command.reconnectNonce))
+          throw new BrowserCommandError("Chrome browser reconnect nonce was already used.");
         await this.writeChromeRelay({
           ...relay,
           actor: command.actor,
           runId: command.runId,
           stoppedAt: undefined,
-          usedReconnectNonces: [...(relay.usedReconnectNonces ?? []), command.reconnectNonce].slice(-32),
+          usedReconnectNonces: [...(relay.usedReconnectNonces ?? []), command.reconnectNonce].slice(
+            -32,
+          ),
         });
         return json({ ok: true, state: "active" });
       }
@@ -583,21 +1122,39 @@ export class BrowserSession extends DurableObject<Env> {
           const ids = new Set(available.map((item) => item.id));
           await this.writeChromeRelay({
             ...relay,
-            commands: relay.commands.map((item) => ids.has(item.id) ? { ...item, status: "claimed", claimedAt: now } : item),
+            commands: relay.commands.map((item) =>
+              ids.has(item.id) ? { ...item, status: "claimed", claimedAt: now } : item,
+            ),
           });
         }
         return json({
-          state: relay.stoppedAt ? "stopped" : available.length || relay.commands.some((item) => item.status === "claimed") ? "active" : "idle",
+          state: relay.stoppedAt
+            ? "stopped"
+            : available.length || relay.commands.some((item) => item.status === "claimed")
+              ? "active"
+              : "idle",
           ...(relay.stoppedAt ? { stoppedAt: relay.stoppedAt } : {}),
-          commands: available.map((item) => ({ version: 1, id: item.id, createdAt: item.createdAt, expiresAt: item.expiresAt, input: item.input })),
+          commands: available.map((item) => ({
+            version: 1,
+            id: item.id,
+            createdAt: item.createdAt,
+            expiresAt: item.expiresAt,
+            session: relay.runId,
+            input: item.input,
+          })),
         });
       }
       case "chrome-result": {
         const item = relay.commands.find((entry) => entry.id === command.commandId);
-        if (!item || (item.status !== "pending" && item.status !== "claimed")) throw new BrowserCommandError("Chrome browser command is no longer pending.");
+        if (!item || (item.status !== "pending" && item.status !== "claimed"))
+          throw new BrowserCommandError("Chrome browser command is no longer pending.");
+        if (command.result.action !== item.input.action)
+          throw new BrowserCommandError("Chrome browser result does not match the queued action.");
         await this.writeChromeRelay({
           ...relay,
-          commands: relay.commands.map((entry) => entry.id === item.id ? { ...entry, status: "done", result: command.result } : entry),
+          commands: relay.commands.map((entry) =>
+            entry.id === item.id ? { ...entry, status: "done", result: command.result } : entry,
+          ),
         });
         return json({ accepted: true });
       }
@@ -608,9 +1165,15 @@ export class BrowserSession extends DurableObject<Env> {
           actor: command.actor,
           runId: command.runId,
           stoppedAt: now,
-          commands: relay.commands.map((item) => item.status === "pending" || item.status === "claimed"
-            ? { ...item, status: "cancelled", result: { ok: false, action: item.input.action, error: "Stopped by the person." } }
-            : item),
+          commands: relay.commands.map((item) =>
+            item.status === "pending" || item.status === "claimed"
+              ? {
+                  ...item,
+                  status: "cancelled",
+                  result: { ok: false, action: item.input.action, error: "Stopped by the person." },
+                }
+              : item,
+          ),
         });
         return json({ state: "stopped", stoppedAt: now });
       }
@@ -619,54 +1182,92 @@ export class BrowserSession extends DurableObject<Env> {
 
   private async canUseLogin({ actor, scope }: Pick<SignInApproval, "actor" | "scope">) {
     if (scope.kind === "personal") return scope.id === actor;
-    const membership = this.env.AGENT_AUDIT && await getTeamWorkspaceMembership({ AGENT_AUDIT: this.env.AGENT_AUDIT }, scope.id, actor);
+    const membership =
+      this.env.AGENT_AUDIT &&
+      (await getTeamWorkspaceMembership({ AGENT_AUDIT: this.env.AGENT_AUDIT }, scope.id, actor));
     return membership?.role === "owner" || membership?.role === "admin";
   }
 
   private async activeSecrets(used: NonNullable<Session["signedIn"]>) {
-    const credentials = this.env.AGENT_AUDIT && await this.canUseLogin(used) && await decryptBrowserLogin(
-      { ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT }, used.scope, used.login,
-    );
-    if (!credentials) throw new BrowserCommandError("Saved login is no longer available. Open a new browser to continue.");
-    const code = credentials.totpSecret ? await browserLoginCode(credentials.totpSecret, used.usedAt) : null;
+    const credentials =
+      this.env.AGENT_AUDIT &&
+      (await this.canUseLogin(used)) &&
+      (await decryptBrowserLogin(
+        { ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT },
+        used.scope,
+        used.login,
+      ));
+    if (!credentials)
+      throw new BrowserCommandError(
+        "Saved login is no longer available. Open a new browser to continue.",
+      );
+    const code = credentials.totpSecret
+      ? await browserLoginCode(credentials.totpSecret, used.usedAt)
+      : null;
     return [credentials.password, credentials.totpSecret, code];
   }
 
   private async execute(command: BrowserCommand): Promise<Response> {
-    if (command.kind.startsWith("chrome-")) return this.executeChrome(command as Extract<BrowserCommand, { kind: `chrome-${string}` }>);
+    if (command.kind.startsWith("secret-"))
+      return this.executeSecret(command as Extract<BrowserCommand, { kind: `secret-${string}` }>);
+    if (command.kind.startsWith("chrome-"))
+      return this.executeChrome(command as Extract<BrowserCommand, { kind: `chrome-${string}` }>);
     let session = await this.ctx.storage.get<Session>("session");
     if (session && session.expiresAt <= Date.now()) {
       await this.close(session);
       session = undefined;
     }
     const human = command.kind === "control" || command.kind === "frame";
-    if (session?.controller && !human && command.kind !== "end") throw new BrowserCommandError(PAUSED);
+    if (session?.controller && !human && command.kind !== "end")
+      throw new BrowserCommandError(PAUSED);
     if (command.kind === "open") return this.open(command, session);
     if (!session) {
-      if (command.kind === "frame") return json({ state: await this.ctx.storage.get("closed") ? "closed" : "none" });
+      if (command.kind === "frame")
+        return json({ state: (await this.ctx.storage.get("closed")) ? "closed" : "none" });
       if (command.kind === "end" || command.kind === "close") return json({ closed: true });
-      if (command.kind === "control" && command.control.action === "stop") return json({ state: "closed" });
+      if (command.kind === "control" && command.control.action === "stop")
+        return json({ state: "closed" });
       throw new BrowserCommandError("Open a browser session with browser_open first.");
     }
-    if (command.kind === "close" || command.kind === "end" || (command.kind === "control" && command.control.action === "stop")) {
+    if (
+      command.kind === "close" ||
+      command.kind === "end" ||
+      (command.kind === "control" && command.control.action === "stop")
+    ) {
       await this.close(session);
       return json({ closed: true, state: "closed" });
     }
     if (command.kind === "control") {
-      if (session.controller && session.controller !== command.actor) throw new BrowserCommandError(PAUSED);
+      if (session.controller && session.controller !== command.actor)
+        throw new BrowserCommandError(PAUSED);
       if (command.control.action === "takeover" || command.control.action === "handback") {
         const controller = command.control.action === "takeover" ? command.actor : undefined;
         if (controller !== session.controller) {
           session = { ...session, controller, approval: undefined };
           await this.save(session, Date.now() + IDLE_MS);
-          await this.receipt(command.actor, command.runId, controller ? "browser_takeover" : "browser_handback");
+          await this.receipt(
+            command.actor,
+            command.runId,
+            controller ? "browser_takeover" : "browser_handback",
+          );
         }
         return json(this.state(session, command.actor));
       }
       if (command.control.action === "record-start") {
-        if (session.controller !== command.actor) throw new BrowserCommandError("Take over the browser before recording a demonstration.");
-        if (session.recording) return json({ ...this.state(session, command.actor), recording: true, startedAt: session.recording.startedAt });
-        session.recording = { startedAt: Date.now(), actor: command.actor, origin: session.origin ?? session.signedIn?.login.origin ?? "the demonstrated site", steps: [] };
+        if (session.controller !== command.actor)
+          throw new BrowserCommandError("Take over the browser before recording a demonstration.");
+        if (session.recording)
+          return json({
+            ...this.state(session, command.actor),
+            recording: true,
+            startedAt: session.recording.startedAt,
+          });
+        session.recording = {
+          startedAt: Date.now(),
+          actor: command.actor,
+          origin: session.origin ?? session.signedIn?.login.origin ?? "the demonstrated site",
+          steps: [],
+        };
         await this.save(session);
         await this.receipt(command.actor, command.runId, "browser_teach_start");
         return json({ ...this.state(session, command.actor), recording: true });
@@ -677,7 +1278,8 @@ export class BrowserSession extends DurableObject<Env> {
         await this.receipt(command.actor, command.runId, "browser_teach_stop");
         return json({ ...this.state(session, command.actor), ...result });
       }
-      if (session.controller !== command.actor) throw new BrowserCommandError("Take over the browser before sending input.");
+      if (session.controller !== command.actor)
+        throw new BrowserCommandError("Take over the browser before sending input.");
     }
     if (command.kind !== "frame") {
       const expiresAt = Date.now() + IDLE_MS;

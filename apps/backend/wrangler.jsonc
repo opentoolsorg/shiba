@@ -47,6 +47,7 @@
     // Optional MCP_OAUTH_CLIENT_* IDs are Wrangler secrets listed in
     // worker-secrets.json; unset vendors remain unavailable for OAuth.
     "MCP_TRUSTED_HOSTS": "",
+    "EMPLOYEE_EMAIL_DOMAIN": "",
     // Set to "none" to opt out even if the service and tokens are configured.
     "CONNECTOR_PROVIDER": "openconnector",
     "VAULT_WRITE_V2": "0",
@@ -203,6 +204,7 @@
       { "name": "Sandbox", "class_name": "Sandbox" },
       { "name": "Automations", "class_name": "Automations" },
       { "name": "Mailbox", "class_name": "Mailbox" },
+      { "name": "EmailDirectory", "class_name": "EmailDirectory" },
       { "name": "Memory", "class_name": "Memory" },
       { "name": "Waitlist", "class_name": "Waitlist" },
       { "name": "ModelConfig", "class_name": "ModelConfig" },
@@ -314,5 +316,6 @@
     { "tag": "v16", "new_sqlite_classes": ["WorkspaceEvents"] },
     { "tag": "v17", "new_sqlite_classes": ["DiscordGateway", "BrowserSession"] },
     { "tag": "v18", "new_sqlite_classes": ["EmployeeRuntime"] },
+    { "tag": "v19", "new_sqlite_classes": ["EmailDirectory"] },
   ],
 }

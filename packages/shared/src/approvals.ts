@@ -13,7 +13,8 @@ import type { ComputerDisplay } from "./computer.js";
 import type { ForkLineage } from "./runs.js";
 import { MAX_PENDING_APPROVALS } from "./steering.js";
 
-export const APPROVAL_TTL_MS = 30 * 60 * 1000;
+export const APPROVAL_REMINDER_MS = 4 * 60 * 60 * 1000;
+export const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** JSON-serializable value — the shape a frozen approval payload takes. */
 export type JsonValue =
@@ -419,9 +420,37 @@ export function pruneApprovals(approvals: PendingApproval[], now: number): Pendi
   return alive.filter((a) => a.status === "pending" || keep.has(a.approvalId));
 }
 
+export type ApprovalLifecyclePhase = "fresh" | "reminder_due" | "expired";
+
+export interface ApprovalLifecycle {
+  phase: ApprovalLifecyclePhase;
+  ageMs: number;
+  remindAt: number;
+  expiresAt: number;
+  shouldRemind: boolean;
+  expired: boolean;
+}
+
+/** Pure approval aging contract: remind after four hours, expire after twenty-four. */
+export function approvalLifecycle(record: Pick<PendingApproval, "createdAt">, now: number): ApprovalLifecycle {
+  const ageMs = Math.max(0, now - record.createdAt);
+  const remindAt = record.createdAt + APPROVAL_REMINDER_MS;
+  const expiresAt = record.createdAt + APPROVAL_TTL_MS;
+  const expired = now - record.createdAt > APPROVAL_TTL_MS;
+  const shouldRemind = !expired && ageMs >= APPROVAL_REMINDER_MS;
+  return {
+    phase: expired ? "expired" : shouldRemind ? "reminder_due" : "fresh",
+    ageMs,
+    remindAt,
+    expiresAt,
+    shouldRemind,
+    expired,
+  };
+}
+
 /** Approval expiry shares the pointer contract; see resolvePendingApproval. */
 export function isApprovalExpired(record: PendingApproval, now: number): boolean {
-  return now - record.createdAt > APPROVAL_TTL_MS;
+  return approvalLifecycle(record, now).expired;
 }
 
 /**

@@ -44,9 +44,9 @@ import {
 const GHOST_BUTTON =
   "text-[12px] bg-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-[#e4e4e7] dark:border-zinc-800 text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 font-medium py-1.5 px-3 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const ACCENT_BUTTON =
-  "text-[12px] bg-[#0a0a0a] hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 font-medium py-1.5 px-3 rounded-lg transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "text-[12px] bg-[var(--inverse)] hover:bg-[var(--inverse-hover)] text-[var(--inverse-text)] font-medium py-1.5 px-3 rounded-lg transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const SECONDARY_BUTTON =
-  "text-[12px] bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 border border-transparent text-[#0a0a0a] dark:text-zinc-100 font-medium py-1.5 px-3 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-50 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "text-[12px] bg-[var(--secondary)] hover:bg-[var(--secondary-hover)] border border-transparent text-[var(--fg)] font-medium py-1.5 px-3 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-50 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
 async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
@@ -74,13 +74,13 @@ function emailChipClass(status: string): string {
 function draftChipClass(status: string): string {
   switch (status) {
     case "draft":
-      return "text-amber-800 border-amber-300 bg-amber-50 dark:text-amber-300 dark:border-amber-900 dark:bg-amber-950/60";
+      return "text-[var(--warning-fg)] border-[color-mix(in_oklch,var(--warning)_35%,transparent)] bg-[var(--warning-subtle)]";
     case "queued":
-      return "text-blue-700 border-blue-300 bg-blue-50 dark:text-blue-400 dark:border-blue-900 dark:bg-blue-950/60";
+      return "text-[var(--warning-fg)] border-[var(--warning)] bg-[var(--warning-subtle)]";
     case "sent":
-      return "text-emerald-700 border-emerald-300 bg-emerald-50 dark:text-emerald-400 dark:border-emerald-900 dark:bg-emerald-950/60";
+      return "text-[var(--success)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)]";
     default:
-      return "text-[#71717a] border-[#e4e4e7] bg-white dark:text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900";
+      return "text-[var(--muted-foreground-2)] border-[var(--border-1)] bg-[var(--input)]";
   }
 }
 
@@ -129,6 +129,74 @@ export interface InboxTabProps {
   /** Optional preloaded mailboxes, before the first refresh. */
   initialMailboxes?: InboxMailbox[];
   className?: string;
+}
+
+
+function EditableDraftCard({ draft, actionBusy, onSend, onSaved, onOpenApprovals }: {
+  draft: InboxDraft;
+  actionBusy: string | null;
+  onSend(draft: InboxDraft): void;
+  onSaved(draft: InboxDraft): void;
+  onOpenApprovals?: () => void;
+}): JSX.Element {
+  const [editing, setEditing] = useState(false);
+  const [toAddr, setToAddr] = useState(draft.to_addr);
+  const [subject, setSubject] = useState(draft.subject);
+  const [body, setBody] = useState(draft.body_text);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const isQueued = draft.status === "queued";
+  useEffect(() => {
+    if (!editing) { setToAddr(draft.to_addr); setSubject(draft.subject); setBody(draft.body_text); }
+  }, [draft.to_addr, draft.subject, draft.body_text, editing]);
+  const save = async () => {
+    if (saving) return;
+    setSaving(true); setError("");
+    try {
+      const response = await apiJson<{ draft: InboxDraft }>(`/api/drafts/${encodeURIComponent(draft.id)}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to_addr: toAddr, subject, body_text: body }),
+      });
+      onSaved({ ...response.draft, mailbox: draft.mailbox ?? response.draft.mailbox });
+      setEditing(false);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Draft could not be saved."); }
+    finally { setSaving(false); }
+  };
+  return <article className={`border rounded-lg bg-[var(--card)] p-3.5 transition-colors ${isQueued ? "border-[var(--warning)] bg-[var(--warning-subtle)]" : "border-[var(--border-1)]"}`}>
+    <div className="flex items-start justify-between gap-3 mb-2">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground-2)]">To:</span>
+          <span className="font-mono text-[12px] text-[var(--fg)] font-medium truncate">{draft.to_addr}</span>
+          {draft.mailbox ? <span className="text-[10px] font-mono text-[var(--muted-foreground-2)] bg-[var(--input)] border border-[var(--border-1)] rounded px-1.5">via {draft.mailbox}</span> : null}
+        </div>
+        {editing ? <div className="mt-2 space-y-2">
+          <label className="block text-[11px] font-medium text-[var(--muted-foreground-2)]">To<input className="mt-1 w-full rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-2 py-1.5 text-[13px] text-[var(--fg)]" type="email" value={toAddr} onChange={(event) => setToAddr(event.target.value)} /></label>
+          <label className="block text-[11px] font-medium text-[var(--muted-foreground-2)]">Subject<input className="mt-1 w-full rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-2 py-1.5 text-[13px] text-[var(--fg)]" value={subject} maxLength={500} onChange={(event) => setSubject(event.target.value)} /></label>
+        </div>
+          : <h4 className="text-[13px] font-semibold text-[var(--fg)] mt-0.5 truncate">{draft.subject}</h4>}
+      </div>
+      <span className={`text-[10px] font-mono uppercase font-bold tracking-wider border rounded-md px-2 py-0.5 shrink-0 ${draftChipClass(draft.status)}`}>{draft.status === "queued" ? "Queued for Approval" : draft.status}</span>
+    </div>
+    {editing ? <label className="mb-3 block text-[11px] font-medium text-[var(--muted-foreground-2)]">Body<textarea className="mt-1 min-h-32 w-full rounded-lg border border-[var(--border-1)] bg-[var(--input)] p-3 font-mono text-[12px] text-[var(--fg)]" value={body} maxLength={16_384} onChange={(event) => setBody(event.target.value)} /></label>
+      : <p className="text-[12px] text-[var(--fg)] font-mono whitespace-pre-wrap bg-[var(--input)] border border-[var(--border-1)] rounded-lg p-3 mb-3 max-h-36 overflow-auto">{draft.body_text}</p>}
+    {error ? <p role="alert" className="mb-2 text-[12px] text-[var(--destructive-fg)]">{error}</p> : null}
+    <div className="flex items-center justify-between gap-3 flex-wrap">
+      <span className="text-[11px] text-[var(--muted-foreground-2)] font-mono">Last edited {formatTimeAgo(draft.updated_at)}</span>
+      {draft.status === "draft" ? <div className="flex flex-wrap items-center gap-2">
+        {editing ? <>
+          <button type="button" className={ACCENT_BUTTON} disabled={saving || !toAddr.trim() || !subject.trim() || !body.trim()} onClick={() => void save()}>{saving ? "Saving…" : "Save draft"}</button>
+          <button type="button" className={SECONDARY_BUTTON} disabled={saving} onClick={() => { setEditing(false); setToAddr(draft.to_addr); setSubject(draft.subject); setBody(draft.body_text); setError(""); }}>Cancel</button>
+        </> : <>
+          <button type="button" className={SECONDARY_BUTTON} disabled={actionBusy === draft.id} onClick={() => setEditing(true)}>Edit before send</button>
+          <button type="button" className={ACCENT_BUTTON} disabled={actionBusy === draft.id} onClick={() => onSend(draft)}>{actionBusy === draft.id ? "Submitting to Queue…" : "Send for approval →"}</button>
+        </>}
+      </div> : isQueued ? <div className="flex items-center gap-2">
+        <span className="text-[12px] font-medium text-[var(--warning-fg)] flex items-center gap-1.5"><span className="size-2 rounded-full bg-[var(--warning)] animate-pulse" />Pending Human Decision</span>
+        <button type="button" className={SECONDARY_BUTTON} onClick={() => onOpenApprovals?.()}>Review in Approvals tab</button>
+      </div> : null}
+    </div>
+  </article>;
 }
 
 export function InboxTab({
@@ -871,81 +939,15 @@ export function InboxTab({
             </div>
 
             <div className="flex flex-col gap-2.5">
-              {displayedDrafts.map((draft) => {
-                const isQueued = draft.status === "queued";
-                return (
-                  <article
-                    key={draft.id}
-                    className={`border rounded-lg bg-[#fafafa] dark:bg-zinc-800/60 p-3.5 transition-colors ${
-                      isQueued
-                        ? "border-blue-300 dark:border-blue-800 bg-blue-50/30 dark:bg-blue-950/20"
-                        : "border-[#e4e4e7] dark:border-zinc-700/60"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717a] dark:text-zinc-400">To:</span>
-                          <span className="font-mono text-[12px] text-[#0a0a0a] dark:text-zinc-100 font-medium truncate">
-                            {draft.to_addr}
-                          </span>
-                          {draft.mailbox ? (
-                            <span className="text-[10px] font-mono text-[#71717a] dark:text-zinc-400 bg-white dark:bg-zinc-900 border border-[#e4e4e7] dark:border-zinc-700 rounded px-1.5">
-                              via {draft.mailbox}
-                            </span>
-                          ) : null}
-                        </div>
-                        <h4 className="text-[13px] font-semibold text-[#0a0a0a] dark:text-zinc-100 mt-0.5 truncate">
-                          {draft.subject}
-                        </h4>
-                      </div>
+              {displayedDrafts.map((draft) => <EditableDraftCard
+                key={draft.id}
+                draft={draft}
+                actionBusy={actionBusy}
+                onSend={(item) => void sendDraft(item)}
+                onSaved={(updated) => setDrafts((current) => current.map((item) => item.id === updated.id ? updated : item))}
+                onOpenApprovals={onOpenApprovals}
+              />)}
 
-                      <span
-                        className={`text-[10px] font-mono uppercase font-bold tracking-wider border rounded-md px-2 py-0.5 shrink-0 ${draftChipClass(
-                          draft.status,
-                        )}`}
-                      >
-                        {draft.status === "queued" ? "Queued for Approval" : draft.status}
-                      </span>
-                    </div>
-
-                    <p className="text-[12px] text-[#0a0a0a] dark:text-zinc-200 font-mono whitespace-pre-wrap bg-white dark:bg-zinc-900 border border-[#e4e4e7] dark:border-zinc-800 rounded-lg p-3 mb-3 max-h-36 overflow-auto">
-                      {draft.body_text}
-                    </p>
-
-                    <div className="flex items-center justify-between gap-3 flex-wrap">
-                      <span className="text-[11px] text-[#71717a] dark:text-zinc-400 font-mono">
-                        Last edited {formatTimeAgo(draft.updated_at)}
-                      </span>
-
-                      {draft.status === "draft" ? (
-                        <button
-                          type="button"
-                          className={ACCENT_BUTTON}
-                          disabled={actionBusy === draft.id}
-                          onClick={() => void sendDraft(draft)}
-                        >
-                          {actionBusy === draft.id ? "Submitting to Queue…" : "Send for approval →"}
-                        </button>
-                      ) : isQueued ? (
-                        <div className="flex items-center gap-2">
-                          <span className="text-[12px] font-medium text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
-                            <span className="size-2 rounded-full bg-blue-500 animate-pulse" />
-                            Pending Human Decision
-                          </span>
-                          <button
-                            type="button"
-                            className={SECONDARY_BUTTON}
-                            onClick={onOpenApprovals}
-                          >
-                            Review in Approvals tab
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  </article>
-                );
-              })}
             </div>
           </section>
         ) : null}

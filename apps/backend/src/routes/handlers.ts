@@ -140,6 +140,16 @@ export const handlers = {
     const { request, env } = context;
     return handleDevOAuthLoopback(request, env);
   },
+  async deepLink(context: RequestContext): Promise<Response | null> {
+    const { request, env, url } = context;
+    if (request.method !== "GET" && request.method !== "HEAD") return null;
+    const valid = /^\/links\/(?:approvals|threads|computers)\/[^/]+\/?$/.test(url.pathname);
+    if (!valid) return Response.json({ error: "Unknown deep link." }, { status: 404 });
+    // Native apps are expected to intercept these universal links before the
+    // network load. Browser fallback deliberately serves only the public shell;
+    // the link carries identifiers, never credentials.
+    return env.ASSETS.fetch(new Request(new URL("/app/", url), request));
+  },
   async shell(context: RequestContext): Promise<Response | null> {
     const { request, env, url } = context;
     if (request.method === "GET" || request.method === "HEAD") {
@@ -189,8 +199,10 @@ export const handlers = {
     return handleWorkspaceIntegrations(request, env);
   },
   async browserResponse({ env, request, url }: RequestContext): Promise<Response> {
-    const { handleBrowserLogins, handleBrowserSession } = await import("../tools/browser-routes.js");
-    return url.pathname === "/api/sessions/browser" ? handleBrowserSession(request, env) : handleBrowserLogins(request, env);
+    const { handleBrowserLogins, handleBrowserSecretRequests, handleBrowserSession } = await import("../tools/browser-routes.js");
+    if (url.pathname === "/api/sessions/browser") return handleBrowserSession(request, env);
+    if (url.pathname === "/api/browser-secret-requests") return handleBrowserSecretRequests(request, env);
+    return handleBrowserLogins(request, env);
   },
   async chromeBrowserResponse({ env, request }: RequestContext): Promise<Response | null> {
     return (await import("../tools/chrome-browser-routes.js")).handleChromeBrowserBridge(request, env);

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Shiba installer</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" type="module" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="hero">
+        <p class="eyebrow">Shiba installer</p>
+        <h1>Deploy to Cloudflare</h1>
+        <p class="lede">Connect a Cloudflare account, provision the resources a digest-pinned artifact declares, lock the hostname behind Access, then publish and verify the open Worker.</p>
+      </header>
+
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+      <section id="session-card" class="card session-card" aria-labelledby="session-title">
+        <div>
+          <h2 id="session-title">Start a secure installer session</h2>
+          <p>Sessions use a signed HttpOnly cookie. OAuth tokens are encrypted in the session Durable Object and are never rendered here.</p>
+        </div>
+        <button id="start-session" class="button button-primary" type="button">Start session</button>
+      </section>
+
+      <div id="installer-app" hidden>
+        <section class="card" aria-labelledby="connect-title">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Step 1</p>
+              <h2 id="connect-title">Connect Cloudflare</h2>
+            </div>
+            <span id="connection-pill" class="pill">Not connected</span>
+          </div>
+          <p>Authorization uses PKCE and one-time state. If an operator explicitly configures an OpenID scope, the installer also validates the ID-token nonce. The installer stores only encrypted token material.</p>
+          <div class="button-row">
+            <button id="connect-cloudflare" class="button button-primary" type="button">Connect Cloudflare</button>
+            <button id="disconnect-cloudflare" class="button button-secondary" type="button">Disconnect</button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="target-title">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Step 2</p>
+              <h2 id="target-title">Choose the target</h2>
+            </div>
+            <span id="config-pill" class="pill">Editable</span>
+          </div>
+          <form id="target-form" class="form-grid">
+            <label>
+              <span>Cloudflare account ID</span>
+              <input id="account-id" name="accountId" list="account-list" autocomplete="off" inputmode="latin" placeholder="32 hex characters" required>
+              <datalist id="account-list"></datalist>
+            </label>
+            <label>
+              <span>Worker name</span>
+              <input id="worker-name" name="workerName" autocomplete="off" value="shiba-ai-coworker" required>
+            </label>
+            <label>
+              <span>workers.dev subdomain</span>
+              <input id="workers-subdomain" name="workersSubdomain" autocomplete="off" placeholder="only for workers.dev hosts">
+            </label>
+            <label>
+              <span>Worker host</span>
+              <input id="worker-host" name="workerHost" autocomplete="off" placeholder="shiba-ai-coworker.example.workers.dev" required>
+            </label>
+            <label class="wide">
+              <span>Access owner emails</span>
+              <input id="access-emails" name="accessEmails" autocomplete="off" placeholder="you@example.com, teammate@example.com" required>
+            </label>
+            <div class="form-actions wide">
+              <button class="button button-primary" type="submit">Save target</button>
+              <button id="load-accounts" class="button button-secondary" type="button">List accounts</button>
+            </div>
+          </form>
+          <p class="hint">Target settings lock when installation starts. Start over to choose another target; existing Cloudflare resources are adopted by deterministic name rather than duplicated.</p>
+        </section>
+
+        <section class="card" aria-labelledby="run-title">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Step 3</p>
+              <h2 id="run-title">Install</h2>
+            </div>
+            <span id="run-pill" class="pill">Idle</span>
+          </div>
+          <div class="button-row">
+            <button id="start-install" class="button button-primary" type="button">Start installation</button>
+            <button id="retry-install" class="button button-secondary" type="button">Retry</button>
+            <button id="start-over" class="button button-secondary danger-text" type="button">Start over</button>
+          </div>
+          <div id="manual-prerequisites" class="manual" hidden></div>
+          <ol id="steps" class="steps" aria-label="Installation steps"></ol>
+        </section>
+
+        <section class="card" aria-labelledby="logs-title">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Activity</p>
+              <h2 id="logs-title">Sanitized log</h2>
+            </div>
+          </div>
+          <ol id="events" class="events" aria-label="Installer activity log"></ol>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

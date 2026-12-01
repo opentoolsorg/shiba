@@ -69,7 +69,7 @@ describe("marketing landing page", () => {
     expect(heading).toBe("Hire AI employees you actually own.");
     expect(markup).toContain('id="dashboard"');
     expect(markup).toContain('id="employees"');
-    expect(markup).toContain('aria-label="Example Shiba workspace with an approval request waiting for review; no task has started"');
+    expect(markup).toContain('aria-label="Interactive example product preview showing an approval-first Shiba workflow; no task starts before approval"');
     expect(markup).not.toContain("manga-panel");
     expect(markup).toContain('prefers-color-scheme: dark');
     expect(markup).toContain("theme-toggle-btn");

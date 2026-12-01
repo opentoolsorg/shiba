@@ -132,6 +132,19 @@ it.each([
   expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual(expect.objectContaining({ ...source, name: source.prompt, enabled: false, skipWhilePending: true, triggers: [{ kind: "schedule", cron, timezone: "America/New_York" }] }));
 });
 
+
+it("submits an optional HTTPS watch with the schedule trigger", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(Response.json({ automation: { id: "routine" } }, { status: 201 }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<RepeatRoutineDialog source={{ prompt: "qa-routine: watch status" }} employees={[]} onClose={() => {}} onCreated={() => {}} />);
+  fireEvent.change(screen.getByLabelText(/^Watch URL/) , { target: { value: "https://status.example.com/feed" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create routine" }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  expect(JSON.parse(fetchMock.mock.calls[0]![1].body).triggers[0]).toMatchObject({
+    kind: "schedule", watch: { kind: "url", url: "https://status.example.com/feed" },
+  });
+});
+
 it("opens Repeat from a completed task", async () => {
   const onRepeat = vi.fn();
   render(<WorkView runs={[{ runId: "run", task: "Weekly summary", repoUrl: "https://github.com/acme/repo", baseBranch: "main", publishPullRequest: false, sandboxId: "sb", status: "completed", generation: 1, createdAt: 1, updatedAt: 2 }]} onRepeatTask={onRepeat} />);

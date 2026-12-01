@@ -26,6 +26,8 @@ When a recipe requests work, review its approval card as you would for a task yo
 
 For a recipe with a manual trigger, choose **Run now** in **Deployed Automations**. If the request is skipped, read the reason shown there before trying again.
 
+Advanced routines can watch one public HTTPS URL. The first read is only a baseline; Shiba requests work when the bounded response changes, while unchanged output and fetch failures appear as skip reasons. A watched URL never starts a sandbox or approves execution by itself. Command and local script watches are not available.
+
 ## Test a routine before it goes live
 
 Choose **Start test run** on a routine to rehearse it once. The test run still needs your approval, then it executes the routine with every write refused: repository pushes, pull request publication, and connector writes are blocked and listed against the run instead of happening. Read those entries under the routine's **Test runs** to see exactly what it tried. A test run does not count as a routine result, does not change the schedule, and never opens a pull request.

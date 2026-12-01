@@ -14,4 +14,6 @@ approve.addEventListener("click", async () => {
   await chrome.runtime.sendMessage({ type: "shiba.host.approve", host });
   window.close();
 });
-deny.addEventListener("click", () => window.close());
+deny.addEventListener("click", () => {
+  void chrome.runtime.sendMessage({ type: "shiba.host.deny", host }).catch(() => undefined).finally(() => window.close());
+});

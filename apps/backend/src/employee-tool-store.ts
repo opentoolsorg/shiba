@@ -462,7 +462,7 @@ export async function decideEmployeeActionApproval(
   const updated = input.approved && input.standingCapabilityId
     ? (await env.AGENT_AUDIT.batch([
       decision,
-      env.AGENT_AUDIT.prepare(`UPDATE employee_tool_levels SET level = 'auto', set_by = ?, updated_at = ?
+      env.AGENT_AUDIT.prepare(`UPDATE employee_tool_levels SET level = 'auto', set_by = ?, updated_at = ?, previous_level = NULL, undo_token = NULL, undo_expires_at = NULL
         WHERE org_id = ? AND employee_id = ? AND capability_id = ? AND changes() = 1`)
         .bind(input.decidedBy, now, input.orgId, input.employeeId, input.standingCapabilityId),
     ]))[0]!

@@ -1,7 +1,10 @@
 import type { DelegatedRun, SpineEvent } from "@shiba/shared";
+import { isDeviceActive } from "../device-auth.js";
 import type { V1Context } from "./context.js";
 
 const POLL_MS = 2_000;
+// Device revocation is checked once at connect; long-lived streams re-check on this cadence.
+const DEVICE_RECHECK_MS = 30_000;
 const HEARTBEAT_MS = 15_000;
 // Outbox kinds carry effect targets (channels, URLs); only resource events are public.
 const PUBLIC_KIND = /^(run|approval)\./;
@@ -106,11 +109,17 @@ function sse(ctx: V1Context, first: Spine, initial: PublicEvent[], from: number,
   const loop = async (controller: ReadableStreamDefaultController<Uint8Array>) => {
     let cursor = from;
     let lastWrite = Date.now();
+    let deviceCheckedAt = Date.now();
     let spine: Spine | Response = first;
     let batch: PublicEvent[] | Response = initial;
     try {
       while (!closed) {
         if (spine instanceof Response || batch instanceof Response) break;
+        if (ctx.principal.device && Date.now() - deviceCheckedAt >= DEVICE_RECHECK_MS) {
+          // A revoked or deleted device loses the stream; the client re-authenticates on resume.
+          if (!(await isDeviceActive(ctx.env, ctx.principal.device.deviceId))) break;
+          deviceCheckedAt = Date.now();
+        }
         // Replay in limit-sized slices; the SSE id is the event cursor, so Last-Event-ID resumes exactly.
         const page = batch.slice(0, limit);
         for (const event of page) controller.enqueue(encoder.encode(`id: ${event.cursor}\ndata: ${JSON.stringify(event)}\n\n`));

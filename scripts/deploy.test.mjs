@@ -50,9 +50,9 @@ test("live drift check understands preview-only disabled email and cron", () => 
   assert.ok([0, 1].includes(result.status));
   assert.doesNotMatch(result.stderr, /check-alchemy-drift: crons:|Send Email/);
 });
-test("preview config applies migrations only in preview and disables cron with cap 1", () => {
+test("preview and selfhost configs apply migrations while disabling preview cron with cap 1", () => {
   const source = readFileSync(new URL("../alchemy.run.ts", import.meta.url), "utf8");
-  assert.match(source, /isPreview \? \{ migrations: "\.\/apps\/backend\/migrations" \} : \{\}/);
+  assert.match(source, /isPreview \|\| process\.env\.SHIBA_SELF_HOST === "1" \? \{ migrations: "\.\/apps\/backend\/migrations" \} : \{\}/);
   assert.match(source, /maxInstances: isPreview \? 1 : 10/);
   assert.match(source, /crons: isPreview \? \[\] :/);
 });

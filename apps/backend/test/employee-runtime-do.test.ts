@@ -312,6 +312,18 @@ describe("EmployeeRuntime Durable Object", () => {
     expect(args[4]?.()).toBe("owner@example.test");
   });
 
+
+  it("inference-only turns expose no app or delegation tools and reject contradictory authority", async () => {
+    const { runtime } = fixture();
+    const body = { profile, conversationId: "default", message: "answer only", mode: "chat" as const, inferenceOnly: true, toolActorId: "owner@example.test" };
+    expect((runtime as unknown as { runtimeTools(value: typeof body, executionId: string): Record<string, unknown> }).runtimeTools(body, "run_test")).toEqual({});
+    const response = await runtime.onRequest(new Request("https://do/internal/employee-runtime/chat", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ profile, conversationId: "default", message: "answer only", mode: "chat", inferenceOnly: true, toolActorId: "owner@example.test" }),
+    }));
+    expect(response.status).toBe(400);
+  });
+
   it("marks abandoned running executions recoverable in state", async () => {
     const { runtime, db } = fixture();
     db.prepare(`INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,created_at,updated_at)
@@ -413,6 +425,51 @@ describe("EmployeeRuntime Durable Object", () => {
       body: JSON.stringify({ memoryId: memory.id, conversationId, content: "Updated encoded thread fact" }),
     }));
     expect(update.status).toBe(200);
+  });
+
+  it("accepts manager authority and storage-length ids on memory undo", async () => {
+    const { runtime } = fixture();
+    const conversationId = `u_${"a".repeat(32)}_${"x".repeat(500)}`;
+    const write = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope: "thread", kind: "fact", conversationId, content: "Undo this fact" }),
+    }));
+    expect(write.status).toBe(201);
+    const undo = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/undo", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId, manager: true }),
+    }));
+    expect(undo.status).toBe(200);
+    expect(await undo.json()).toMatchObject({ undone: true, action: "create" });
+  });
+
+  it("authorizes the exact employee-memory undo candidate even after two hundred ineligible rows", async () => {
+    const { runtime } = fixture();
+    const employee = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope: "employee", kind: "fact", content: "Shared fact", manager: true }),
+    }));
+    expect(employee.status).toBe(201);
+    for (let index = 0; index < 101; index += 1) {
+      const write = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ scope: "thread", kind: "fact", conversationId: "default", content: `Noise ${index}` }),
+      }));
+      expect(write.status).toBe(201);
+      const undo = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/undo", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId: "default" }),
+      }));
+      expect(undo.status).toBe(200);
+    }
+    const denied = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/undo", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId: "default" }),
+    }));
+    expect(denied.status).toBe(403);
+    const allowed = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/undo", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId: "default", manager: true }),
+    }));
+    expect(allowed.status).toBe(200);
+    expect(await allowed.json()).toMatchObject({ undone: true, action: "create" });
   });
 
   it("replays only the conversation prefix that existed at the interrupted prompt", async () => {

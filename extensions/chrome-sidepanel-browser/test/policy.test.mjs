@@ -21,7 +21,7 @@ test("sensitive selectors are refused", () => {
 });
 
 test("command validation rejects malformed, expired-shaped, and sensitive commands", () => {
-  const base = { version: 1, id: "a".repeat(32), createdAt: 1, expiresAt: 2, input: { action: "open", url: "https://example.com/" } };
+  const base = { version: 1, id: "a".repeat(32), createdAt: 1, expiresAt: 2, session: "thread-one", input: { action: "open", url: "https://example.com/" } };
   assert.ok(validCommand(base));
   assert.equal(validCommand({ ...base, id: "not-hex" }), null);
   assert.equal(validCommand({ ...base, input: { action: "click", selector: "input[type=password]" } }), null);

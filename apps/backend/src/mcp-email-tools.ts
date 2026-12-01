@@ -911,7 +911,7 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
   const markReadSchema = z.object({ id: idField });
   registry.registerTool(
     "mark_email_read",
-    READ,
+    DRAFT,
     async (args, ctx) => {
       const { id } = parseArgs(markReadSchema, args);
       const hit = await probeMailboxes<{ email: StoredEmail; changed: boolean }>(

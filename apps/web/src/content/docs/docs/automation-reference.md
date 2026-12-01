@@ -11,7 +11,7 @@ An automation supports up to 20 triggers. A matching trigger can request a run, 
 
 | Kind | Configuration |
 | --- | --- |
-| `schedule` | A five-field cron expression plus an optional IANA `timezone` (UTC when omitted). Firings have a five-minute minimum gap; missed ticks coalesce. |
+| `schedule` | A five-field cron expression plus an optional IANA `timezone` (UTC when omitted). Firings have a five-minute minimum gap; missed ticks coalesce. It may also declare one HTTPS URL `watch`. |
 | `github` | Configured GitHub events delivered through the verified webhook. |
 | `slack` | Configured Slack message or burst conditions. |
 | `webhook` | An authenticated request to `POST /api/automations/{id}/trigger`. |
@@ -42,6 +42,10 @@ An automation with exactly one schedule trigger can change that trigger's future
 ```
 
 The update is validated before it is stored. It cannot add, remove, or change trigger kinds, does not execute the automation, and does not approve any queued or future run. The v1 project API accepts the equivalent `triggerKind: "schedule"` and `schedule` update for an existing schedule automation. Its structured schedule form accepts `daily`, `weekdays`, `weekly`, `monthly`, or an explicit `cron` mode, all evaluated in the supplied IANA timezone.
+
+### URL watches
+
+A schedule trigger can include `{ "kind": "url", "url": "https://…" }` as `watch`. The URL must be public HTTPS without userinfo credentials, a fragment, localhost and IP-literal hosts, redirects, or common credential-bearing query parameters such as `token` or `api_key`; query strings are redacted in model-visible text. At each due tick Shiba reads at most 16 KiB with a five-second timeout and exactly one immediate retry. The first successful read establishes a baseline and does not queue work. Later, only a changed SHA-256 output hash queues the normal approval request; unchanged output and failures are visible as the routine's last skip. Output included in the task is escaped, secret-scrubbed, truncated to the remaining task limit, and marked untrusted. The stored hash advances only after the approval request is queued, so a failed queue attempt can be retried. A durable overlap lease prevents concurrent checks for the same routine. A watched schedule cannot share one automation with another schedule trigger. Command and local script watches are not currently supported and must not be represented as arbitrary shell execution. This is structural: the watch evaluates in the Worker before any wake, a Worker cannot run shell commands, and probing inside a sandbox before approval would break the approval-first invariant. A command watch needs a trusted non-Worker executor (such as a paired local daemon) before it can be designed honestly.
 
 ### Signed inbound webhooks
 

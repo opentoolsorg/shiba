@@ -70,7 +70,12 @@ export async function handleMcp(request: Request, env: Env, _ctx: ExecutionConte
       return Response.json({ error: "Authentication required." }, { status: 401 });
     }
     const grant = await activeMcpGrantForClient(env, { userId: ownerUserId, clientId });
-    if (!grant) {
+    const oauthRecord = record as typeof record & { grantId?: string; familyVersion?: number };
+    const legacyUnbound = oauthRecord.grantId === undefined && oauthRecord.familyVersion === undefined;
+    const lineageMatches = legacyUnbound
+      ? grant?.familyVersion === 0
+      : grant?.id === oauthRecord.grantId && grant?.familyVersion === oauthRecord.familyVersion;
+    if (!grant || !lineageMatches) {
       return Response.json({ error: "Connected app grant revoked." }, { status: 401 });
     }
     await touchMcpGrantUsage(env, { userId: ownerUserId, clientId });

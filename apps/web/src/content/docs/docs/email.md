@@ -24,6 +24,14 @@ An approver decides in one of two places:
 
 After approval, the selected employee runs the task. Progress and results are in the dashboard. If approved repository work produces changes, Shiba asks for a separate publication approval before pushing those changes and opening a pull request. That publication decision never happens by email; it stays in the dashboard or Slack. Rejecting it leaves the completed work unpublished.
 
+## Per-employee addresses
+
+An employee can have one explicit inbound address, such as `scout@agents.your-company.example`, on a domain configured with `EMPLOYEE_EMAIL_DOMAIN`. The address is off until an organization manager enables it through the employee email route. Enabling atomically claims the lowercase address in the `EmailDirectory` routing index for that employee, registers the mailbox, and records routing state in the employee configuration. Disabling or deleting the route releases the directory claim first; unknown, disabled, archived, mismatched, and never-provisioned addresses all receive the same negative mailbox response.
+
+Cloudflare Email Routing is still operator-managed DNS/routing configuration. Shiba does not create the zone, DNS records, catch-all rule, or destination address. Set the domain's catch-all to the email Worker, set `EMPLOYEE_EMAIL_DOMAIN` to that exact domain, then send a real message to prove delivery.
+
+Team-workspace employees are not yet eligible for this lane until trusted team intake lands. Per-employee task intake uses the employee's explicit `allowedSenders` list, never a bare existence check. The employee's `defaultRepoUrl` is the fallback repository when the message names none. The same DMARC, exact sender, automated-mail, duplicate-delivery, 4,000-character, and no-approval-by-email rules apply. Mail that fails these checks is ordinary inbox mail or is rejected before storage according to the mailbox rules; it is never a task and never receives backscatter.
+
 ## Set up email intake
 
 This part is for your installation administrator. Email intake is off until you configure it.

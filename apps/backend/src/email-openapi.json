@@ -798,6 +798,84 @@
         },
         "parameters": []
       }
+    },
+    "/api/drafts/{draftId}": {
+      "patch": {
+        "operationId": "updateDraft",
+        "summary": "Edit a draft before it is queued",
+        "description": "Only rows still in draft status are editable. Queueing for approval locks the row; rejection or a failed pre-transmission send returns it to draft status.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/draftId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to_addr": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "subject": {
+                    "type": "string"
+                  },
+                  "body_text": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mailbox": {
+                      "type": "string"
+                    },
+                    "draft": {
+                      "$ref": "#/components/schemas/Draft"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid draft edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Draft is no longer editable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

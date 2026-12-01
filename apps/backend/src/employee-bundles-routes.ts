@@ -8,6 +8,7 @@ import { HARNESSES } from "./harness/index.js";
 import {
   EmployeeBundleError, exportEmployeeBundle, importEmployeeBundle, previewEmployeeBundle,
 } from "./employee-bundles-store.js";
+import { AgentPackageImportError, translateAgentPackage } from "./agent-package-import.js";
 
 const ExportSchema = z.object({
   employeeId: z.string().min(1).max(100), expectedVersion: z.number().int().positive(),
@@ -48,7 +49,7 @@ async function boundedJson(request: Request): Promise<unknown> {
 export async function handleEmployeeBundles(request: Request, env: Env): Promise<Response | null> {
   const path = new URL(request.url).pathname;
   if (!path.startsWith("/api/employee-bundles")) return null;
-  if (!/^\/api\/employee-bundles\/(export|preview|import)$/.test(path)) return json({ error: "not_found" }, 404);
+  if (!/^\/api\/employee-bundles\/(export|preview|import|manifest-preview)$/.test(path)) return json({ error: "not_found" }, 404);
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const auth = await resolveOrgForApiRequest(request, env);
   if (auth instanceof Response) return auth;
@@ -70,6 +71,11 @@ export async function handleEmployeeBundles(request: Request, env: Env): Promise
       const preview = await previewEmployeeBundle(env, auth.orgId, ownerId, input.recipe);
       return json({ ok: true, ...preview });
     }
+    if (path.endsWith("/manifest-preview")) {
+      const translation = translateAgentPackage(body);
+      const preview = await previewEmployeeBundle(env, auth.orgId, ownerId, translation.recipe);
+      return json({ ok: true, ...preview, translation: { ...translation, recipe: undefined, remoteMcp: translation.remoteMcp } });
+    }
     const input = ImportSchema.parse(body);
     const parsed = EmployeeBundleSchema.parse(input.recipe);
     if (parsed.profile.harness && !Object.hasOwn(HARNESSES, parsed.profile.harness)) return json({ error: "unsupported_harness" }, 400);
@@ -77,6 +83,7 @@ export async function handleEmployeeBundles(request: Request, env: Env): Promise
     return json({ ok: true, ...result }, 201);
   } catch (error) {
     if (error instanceof EmployeeBundleError) return json({ error: error.message }, error.status);
+    if (error instanceof AgentPackageImportError) return json({ error: error.message }, error.status);
     if (error instanceof z.ZodError || error instanceof SyntaxError || error instanceof TypeError)
       return json({ error: "invalid_bundle" }, 400);
     if (error instanceof Error && /credential-shaped|too large|control characters|employee-bundle/.test(error.message))

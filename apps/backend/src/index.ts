@@ -14,6 +14,7 @@ import { ensureLiveCodingModel } from "./coding-model.js";
 import type { Env } from "./env.js";
 import { reportError } from "./observability.js";
 import { Mailbox } from "./mailbox-do.js";
+import { EmailDirectory } from "./email-directory-do.js";
 import { MCP_PRINCIPAL_HEADER } from "./mcp-principal.js";
 import { Memory } from "./memory-do.js";
 import { Sandbox, SandboxOutbound } from "./sandbox.js";
@@ -26,6 +27,7 @@ import { Spaces } from "./spaces-do.js";
 import { ComputerSession } from "./computer-session.js";
 import { redactSecrets } from "./security.js";
 import { isBetterAuthConfigured } from "./better-auth.js";
+import { stripDeviceIdentityHeaders } from "./device-identity.js";
 import { isAccessConfigured, isAuthorizedRequest } from "./request-auth.js";
 import { ORCHESTRATOR_NAME } from "./slack-routes.js";
 import { isOrgApiPath, isPublicRequest } from "./public-routes.js";
@@ -58,6 +60,7 @@ export {
   UserProviderOAuth,
   LocalDispatch,
   Mailbox,
+  EmailDirectory,
   Memory,
   ModelConfig,
   Sandbox,
@@ -149,6 +152,7 @@ export default {
         headers.delete(MCP_PRINCIPAL_HEADER);
         request = new Request(request, { headers });
       }
+      request = stripDeviceIdentityHeaders(request);
       const url = new URL(request.url);
       const context = createRequestContext(request, env, ctx);
       const ingressResponse = await dispatchRoutes("ingress", context, recordRoute);

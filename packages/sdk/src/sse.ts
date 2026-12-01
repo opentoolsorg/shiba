@@ -12,6 +12,8 @@ export interface StreamOptions {
   url: string;
   headers: Record<string, string>;
   fetch: FetchLike;
+  method?: string;
+  body?: string;
   signal?: AbortSignal;
   reconnect?: boolean;
   maxReconnectAttempts?: number;
@@ -77,7 +79,7 @@ export async function* streamSse<T = unknown>(options: StreamOptions): AsyncGene
     if (options.signal?.aborted) return;
     const headers = { ...options.headers };
     if (lastEventId) headers["last-event-id"] = lastEventId;
-    const response = await options.fetch(options.url, { headers, signal: options.signal });
+    const response = await options.fetch(options.url, { method: options.method ?? "GET", headers, ...(options.body !== undefined ? { body: options.body } : {}), signal: options.signal });
     if (!response.ok) {
       const text = await response.text();
       let body: unknown = text;

@@ -86,6 +86,19 @@ Each new ceiling keeps roughly 6% headroom over the measured fixture. Future
 work should prefer narrower step payloads, lazy activation after a snapshot, or
 a reviewed protocol migration over raising these rows again.
 
+### Masked browser secret request tool (2026-11-30)
+
+Measured base `7393644c3b0be8e8bd27da3d35b51dd14dd76261` (unchanged for these rows at current `main` `78bede90bb3f20d65aa8e8383d0c371c67aa3ef9`) against the browser profile completion change `be75a520ac3f1cf8c6f2d35554d2f35486f0dfea` with the fixture serializer unchanged. The change intentionally adds the approval-gated `browser_request_secret` schema to direct dashboard Chat browser opt-ins so the model can ask for a masked secret card instead of credential text. The schema is not exposed through MCP because MCP clients cannot satisfy the signed-in human approval boundary.
+
+| Fixture | Old measurement / ceiling → new measurement / ceiling | Reason |
+| --- | ---: | --- |
+| `chat-image` tools | 6939 / 7360 → 7625 / 8100 | masked secret request schema |
+| `chat-video` tools | 7433 / 7880 → 8119 / 8620 | same opt-in browser schema |
+| `chat-report` tools | 7310 / 7750 → 7996 / 8500 | same opt-in browser schema |
+| `chat-page` tools | 7038 / 7460 → 7724 / 8200 | same opt-in browser schema |
+
+Each new ceiling keeps roughly 6% headroom over the measured fixture. Future work should prefer lazy exposure after a sensitive field is verified, a shorter wire schema, or a reviewed protocol migration over raising these rows again.
+
 ## Intentional changes
 
 Reproduce the same fixture on the target base and on the proposed change.
@@ -151,6 +164,13 @@ bounded actions to the signed-in person's own Chrome through the extension.
 The first draft also registered an MCP-only denial placeholder. That eager
 schema was removed instead of budgeted because MCP clients cannot satisfy the
 direct-human boundary.
+
+The later result-contract completion added optional positive integer `tabId` and `truncated`
+to `chrome_browser` results so the dashboard-mediated extension result
+can round-trip without weakening strict validation. Result payloads are not
+part of the model-facing tool schema measurements above; no chat token
+ceiling changed. Verification evidence for the real extension path is owned
+by `docs/architecture/browser.md`, not this budget.
 
 Measured bytes and ceilings:
 

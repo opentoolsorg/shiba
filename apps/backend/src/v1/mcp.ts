@@ -1,4 +1,5 @@
 import { listTokens, orgIdForRecord } from "../agent-tokens.js";
+import { searchMcpRegistry, McpRegistryError } from "../mcp-registry.js";
 import type { V1Context } from "./context.js";
 import { createExternalMcpServer, disableExternalMcpServer, discoverExternalMcpServer,
   getExternalMcpServer, listExternalMcpAccess, listExternalMcpCatalogConnections, listExternalMcpServers, listExternalMcpTools, reviewExternalMcpTool,
@@ -68,6 +69,18 @@ function validCredentialRef(value: unknown): value is string | null {
 }
 
 export async function handleMcp(ctx: V1Context): Promise<Response | null> {
+  if (ctx.url.pathname === "/api/v1/mcp/registry/search" && ctx.request.method === "GET") {
+    try {
+      const result = await searchMcpRegistry({
+        query: ctx.url.searchParams.get("q") ?? "",
+        cursor: ctx.url.searchParams.get("cursor"),
+      });
+      return response({ ok: true, ...result });
+    } catch (error) {
+      if (error instanceof McpRegistryError) return response({ ok: false, error: error.message }, error.status);
+      return response({ ok: false, error: "registry_unavailable" }, 502);
+    }
+  }
   if (ctx.url.pathname === "/api/v1/extensions/mcp/directory" && ctx.request.method === "GET") {
     return response({ ok: true, vendors: CURATED_MCP_VENDORS });
   }
