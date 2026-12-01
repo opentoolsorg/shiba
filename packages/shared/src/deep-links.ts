@@ -12,6 +12,50 @@ const idSchema = z
   .max(240)
   .refine((value) => !value.includes("/") && !value.includes("\\"), "id must be one path segment");
 
+export const appleAppSiteAssociationSchema = z
+  .object({
+    applinks: z
+      .object({
+        apps: z.array(z.string()),
+        details: z.array(
+          z
+            .object({
+              appID: z.string(),
+              paths: z.array(z.string()),
+            })
+            .strict(),
+        ),
+      })
+      .strict(),
+  })
+  .strict();
+export type AppleAppSiteAssociation = z.infer<typeof appleAppSiteAssociationSchema>;
+
+export const androidAssetLinksSchema = z.array(
+  z
+    .object({
+      relation: z.array(z.string()),
+      target: z
+        .object({
+          namespace: z.literal("android_app"),
+          package_name: z.string(),
+          sha256_cert_fingerprints: z.array(z.string()),
+        })
+        .strict(),
+    })
+    .strict(),
+);
+export type AndroidAssetLinks = z.infer<typeof androidAssetLinksSchema>;
+
+/** Empty associations are deliberate before the native app exists: they reserve the contract without claiming an app. */
+export function emptyAppleAppSiteAssociation(): AppleAppSiteAssociation {
+  return { applinks: { apps: [], details: [] } };
+}
+
+export function emptyAndroidAssetLinks(): AndroidAssetLinks {
+  return [];
+}
+
 export function shibaSchemeLink(entity: ShibaDeepLinkEntity, id: string): string {
   const parsed = idSchema.parse(id);
   return `shiba://${entity}/${encodeURIComponent(parsed)}`;
@@ -31,7 +75,8 @@ export function shibaUniversalLink(
     throw new Error("Universal links require an HTTPS origin outside loopback development.");
   }
   const parsed = idSchema.parse(id);
-  return new URL(`/links/${entity}/${encodeURIComponent(parsed)}`, base).toString();
+  const originOnly = new URL(`${base.protocol}//${base.host}`);
+  return new URL(`/links/${entity}/${encodeURIComponent(parsed)}`, originOnly).toString();
 }
 
 export function shibaPairingSchemeLink(code: string): string {
