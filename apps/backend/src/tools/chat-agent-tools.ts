@@ -12,7 +12,7 @@ import { selectorRequiresSubmitApproval } from "./browser-url.js";
 import { knowledgeSearchToolArgsSchema } from "@shiba/shared";
 import { knowledgeSearchConfigured } from "../knowledge/knowledge-tool.js";
 import { hybridKnowledgeSearch } from "../knowledge/knowledge-search.js";
-import { browserCommand, chatBrowserKey } from "./browser-sessions.js";
+import { browserCommand, chatBrowserKey, secretRequestKey } from "./browser-sessions.js";
 import { loginIdSchema } from "./browser-logins.js";
 import { chromeBrowserInputSchema } from "@shiba/shared";
 import { chromeBrowserNeedsApproval, executeChromeBrowserCommand } from "./chrome-browser.js";
@@ -25,6 +25,12 @@ const browserStepInputSchema = z.strictObject({
   ms: z.number().int().min(100).max(5000).optional(),
 });
 const browserStepsInputSchema = z.strictObject({ steps: z.array(browserStepInputSchema).min(1).max(12) });
+const browserSecretInputSchema = z.strictObject({
+  label: z.string().trim().min(1).max(120),
+  origin: z.string().url().max(300),
+  ref: z.string().regex(/^r\d+\.e\d+$/),
+  kind: z.enum(["password", "otp", "card", "secret"]).default("secret"),
+});
 
 export interface ChatAgentToolsContext {
   runId: string;
@@ -133,6 +139,22 @@ export function createChatAgentMediaTools(env: Env, ctx: ChatAgentToolsContext):
         description: "Save a PNG screenshot from the browser session to Outputs.",
         inputSchema: z.object({}).strict(),
         execute: async () => browserScreenshot(env, browserKey, runId),
+      }),
+      browser_request_secret: tool({
+        description: "Ask the signed-in person to enter a secret into a masked card so Shiba can fill one sensitive browser field. Never ask the person to paste secrets into chat, and never use browser_type for credentials.",
+        inputSchema: browserSecretInputSchema,
+        needsApproval: async ({ origin, ref, label, kind }, { toolCallId }) => {
+          if (!userId || !await ctx.canUseBrowserLogins?.()) throw new Error("Masked browser secrets require a signed-in dashboard thread.");
+          await browserCommand(env, browserKey, { kind: "validate-secret-target", origin, ref });
+          await browserCommand(env, secretRequestKey(toolCallId), {
+            kind: "secret-prepare", actor: userId, browserKey, toolCallId, origin, label, ref, secretKind: kind,
+          });
+          return true;
+        },
+        execute: async (_input, { toolCallId }) => {
+          if (!userId || !await ctx.canUseBrowserLogins?.()) throw new Error("Masked browser secrets require a signed-in dashboard thread.");
+          return browserCommand(env, browserKey, { kind: "fill-secret", actor: userId, browserKey, toolCallId });
+        },
       }),
       browser_sign_in: tool({
         description: "Use a saved login by ID on its exact HTTPS origin. Always asks the signed-in person to approve this use. Never ask the user to paste credentials into chat.",
