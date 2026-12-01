@@ -370,12 +370,3 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     ],
   },
 };
-
-export const industryArt = {
-  briefing: '/assets/marketing/industry-cards/agent-network-briefing.webp',
-  project: '/assets/marketing/industry-cards/agent-network-project.webp',
-  invoice: '/assets/marketing/industry-cards/agent-network-invoice.webp',
-  records: '/assets/marketing/industry-cards/agent-network-records.webp',
-  finance: '/assets/marketing/industry-cards/agent-network-finance.webp',
-  growth: '/assets/marketing/industry-cards/agent-network-growth.webp',
-} as const;

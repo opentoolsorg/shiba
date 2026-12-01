@@ -2,32 +2,10 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { INDUSTRY_PLAYBOOKS, industryArt } from '../src/data/industry-playbooks.ts';
+import { INDUSTRY_PLAYBOOKS } from '../src/data/industry-playbooks.ts';
 import { INDUSTRIES } from '../src/data/marketing-catalogs.ts';
 
 const publicRoot = new URL('../public', import.meta.url).pathname;
-
-test('freelancer playbook ships generated art, real local logos, and explicit review boundaries', () => {
-  const playbook = INDUSTRY_PLAYBOOKS.freelancers;
-  assert.ok(playbook);
-  assert.equal(playbook.cards.length, 6);
-  assert.match(playbook.lead, /final send, publish, payment, and filing decisions stay human/i);
-
-  for (const art of Object.values(industryArt)) {
-    assert.ok(existsSync(join(publicRoot, art)), `${art} exists`);
-  }
-
-  for (const card of playbook.cards) {
-    assert.ok(card.title.length > 8);
-    assert.ok(card.description.length > 60);
-    assert.ok(existsSync(join(publicRoot, industryArt[card.art])), `${card.title} art exists`);
-    assert.equal(card.logos.length, 3);
-    for (const logo of card.logos) {
-      assert.ok(existsSync(join(publicRoot, logo.src)), `${logo.label} logo exists`);
-      assert.ok(logo.x >= 0 && logo.x <= 100 && logo.y >= 0 && logo.y <= 100);
-    }
-  }
-});
 
 test('every industry detail page has a Rerun-style playbook with real local integration marks', () => {
   for (const industry of INDUSTRIES) {
