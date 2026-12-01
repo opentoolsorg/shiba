@@ -2,6 +2,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccountSettings } from "./AccountSettings";
+import { authClient } from "../../auth-client";
+
+const webpush = vi.hoisted(() => ({ unsubscribe: vi.fn(async () => undefined) }));
+vi.mock("../../webpush", () => ({ unsubscribeFromWebPush: webpush.unsubscribe }));
 
 vi.mock("../../auth-client", () => ({
   authClient: {
@@ -10,7 +14,7 @@ vi.mock("../../auth-client", () => ({
     changePassword: vi.fn(),
     revokeSession: vi.fn(),
     linkSocial: vi.fn(),
-    signOut: vi.fn(),
+    signOut: vi.fn(async () => undefined),
   },
 }));
 
@@ -18,6 +22,8 @@ const identity = { agent: "user@example.test", auth: "better-auth" as const };
 
 afterEach(() => {
   cleanup();
+  webpush.unsubscribe.mockClear();
+  vi.mocked(authClient.signOut).mockClear();
   vi.unstubAllGlobals();
 });
 
@@ -67,5 +73,16 @@ describe("AccountSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("could not be sent"));
     expect((screen.getByRole("button", { name: "Resend verification email" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("revokes browser push before signing out", async () => {
+    stubFetch();
+    render(<AccountSettings identity={identity} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(vi.mocked(authClient.signOut)).toHaveBeenCalled());
+    expect(webpush.unsubscribe).toHaveBeenCalled();
+    expect(webpush.unsubscribe.mock.invocationCallOrder[0]!).toBeLessThan(
+      vi.mocked(authClient.signOut).mock.invocationCallOrder[0]!,
+    );
   });
 });

@@ -1,0 +1,296 @@
+---
+import '../../styles/marketing-header.css';
+import GitHubStars from '../GitHubStars.astro';
+import { FEATURES, INDUSTRIES, type MarketingItem } from '../../data/marketing-catalogs';
+
+interface Props {
+  path: string;
+}
+
+const { path } = Astro.props;
+
+const icons: Record<string, string> = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  server: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  plug: '<path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>',
+  briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  spark: '<path d="M12 3v3M12 18v3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M3 12h3M18 12h3M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  blog: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  research: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  docs: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6"/>',
+  question: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>',
+  network: '<circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="m6.5 10.5 4-4M13.5 6.5l4 4M6.5 13.5l4 4M13.5 17.5l4-4"/>',
+  send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z"/>',
+  arrow: '<path d="M7 17 17 7M8 7h9v9"/>',
+};
+
+const featureIcons: Record<string, string> = {
+  'approval-gates': 'check',
+  'reviewable-runs': 'eye',
+  'self-hosted-control': 'server',
+  'private-workspaces': 'lock',
+  'employee-templates': 'users',
+  'integration-catalog': 'plug',
+};
+
+const industryIcons: Record<string, string> = {
+  'b2b-saas': 'briefcase',
+  agencies: 'users',
+  startups: 'spark',
+  'engineering-teams': 'check',
+  'operations-teams': 'server',
+  'solo-founders': 'person',
+};
+
+type NavEntry = {
+  label: string;
+  description: string;
+  href: string;
+  icon: string;
+  external?: boolean;
+  current?: boolean;
+};
+
+type NavGroup = {
+  title: string;
+  entries: NavEntry[];
+};
+
+const bySlugs = (items: MarketingItem[], slugs: string[], basePath: string, iconMap: Record<string, string>): NavEntry[] =>
+  slugs
+    .map((slug) => items.find((item) => item.slug === slug))
+    .filter((item): item is MarketingItem => item !== undefined)
+    .map((item) => {
+      const href = `${basePath}/${item.slug}/`;
+      return {
+        label: item.name,
+        description: item.outcome,
+        href,
+        icon: iconMap[item.slug] ?? 'spark',
+        current: path === href,
+      };
+    });
+
+const featureGroups: NavGroup[] = [
+  { title: 'Control plane', entries: bySlugs(FEATURES, ['approval-gates', 'reviewable-runs'], '/features', featureIcons) },
+  { title: 'Ownership', entries: bySlugs(FEATURES, ['self-hosted-control', 'private-workspaces'], '/features', featureIcons) },
+  { title: 'Team system', entries: bySlugs(FEATURES, ['employee-templates'], '/features', featureIcons) },
+  { title: 'Tools', entries: bySlugs(FEATURES, ['integration-catalog'], '/features', featureIcons) },
+];
+
+const industryColumns: NavEntry[][] = [
+  bySlugs(INDUSTRIES, ['b2b-saas', 'engineering-teams', 'operations-teams'], '/industries', industryIcons),
+  bySlugs(INDUSTRIES, ['agencies', 'startups', 'solo-founders'], '/industries', industryIcons),
+];
+
+const resourceGroups: NavGroup[] = [
+  {
+    title: 'Learn',
+    entries: [
+      { label: 'Blog', description: 'Build notes and launches', href: '/blog/', icon: 'blog', current: path.startsWith('/blog/') },
+      { label: 'Research', description: 'Evidence behind the design', href: '/research/', icon: 'research', current: path.startsWith('/research/') },
+      { label: 'Docs', description: 'Install and operate', href: '/docs/overview/', icon: 'docs' },
+    ],
+  },
+  {
+    title: 'Project',
+    entries: [
+      { label: 'Why Shiba', description: 'The approval-first case', href: '/why-shiba/', icon: 'question', current: path === '/why-shiba/' },
+      { label: 'About', description: 'Who builds this', href: '/about/', icon: 'person', current: path === '/about/' },
+      { label: 'Network', description: 'Ecosystem and friends', href: '/network/', icon: 'network', current: path === '/network/' },
+      { label: 'Waitlist', description: 'Hosted access when it opens', href: '/waitlist/', icon: 'send', current: path === '/waitlist/' },
+    ],
+  },
+];
+
+const directLinks = [
+  { label: 'Employees', href: '/employees/', current: path === '/employees/' },
+  { label: 'Integrations', href: '/integrations/', current: path === '/integrations/' },
+  { label: 'Docs', href: '/docs/overview/', current: path.startsWith('/docs/') },
+];
+
+const mobileGroups = [
+  { id: 'features', label: 'Features', groups: featureGroups },
+  { id: 'industries', label: 'Industries', groups: industryColumns.map((entries, index) => ({ title: index === 0 ? 'Teams' : 'Builders', entries })) },
+  { id: 'resources', label: 'Resources', groups: resourceGroups },
+];
+---
+
+<header class="mkt-header" data-mkt-header>
+  <div class="mkt-header-blur" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+  <div class="mkt-header-inner">
+    <a class="mkt-wordmark" href="/" aria-label="Shiba home">
+      <img src="/shiba-mark.svg" alt="" width="28" height="28" class="mkt-logo" />
+      <span class="mkt-wordmark-name">Shiba</span>
+    </a>
+
+    <nav class="mkt-nav" aria-label="Main navigation">
+      <ul class="mkt-nav-list">
+        <li class="mkt-nav-item" data-mega-item>
+          <button type="button" class="mkt-trigger" data-mega-trigger aria-expanded="false" aria-controls="features-menu" aria-current={path.startsWith('/features/') ? 'page' : undefined}>
+            <span class="mkt-roll"><span>Features</span></span>
+            <svg class="mkt-chevron" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="mkt-panel mkt-panel-features" id="features-menu" data-mega-panel data-state="closed" hidden>
+            <div class="mkt-feature-grid">
+              {featureGroups.map((group) => (
+                <div class="mkt-group">
+                  <p class="mkt-group-title">{group.title}</p>
+                  {group.entries.map((entry) => (
+                    <a class="mkt-row mkt-row-compact" href={entry.href} aria-current={entry.current ? 'page' : undefined}>
+                      <span class="mkt-row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons[entry.icon]} /></span>
+                      <span class="mkt-row-copy"><strong>{entry.label}</strong><small>{entry.description}</small></span>
+                    </a>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </li>
+
+        <li class="mkt-nav-item mkt-nav-direct">
+          <a class="mkt-trigger mkt-trigger-link" href="/employees/" aria-current={path === '/employees/' ? 'page' : undefined}><span class="mkt-roll"><span>Employees</span></span></a>
+        </li>
+
+        <li class="mkt-nav-item" data-mega-item>
+          <button type="button" class="mkt-trigger" data-mega-trigger aria-expanded="false" aria-controls="industries-menu" aria-current={path.startsWith('/industries/') ? 'page' : undefined}>
+            <span class="mkt-roll"><span>Industries</span></span>
+            <svg class="mkt-chevron" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="mkt-panel mkt-panel-industries" id="industries-menu" data-mega-panel data-state="closed" hidden>
+            <div class="mkt-industry-grid">
+              {industryColumns.map((entries) => (
+                <div class="mkt-group">
+                  {entries.map((entry) => (
+                    <a class="mkt-row" href={entry.href} aria-current={entry.current ? 'page' : undefined}>
+                      <span class="mkt-row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons[entry.icon]} /></span>
+                      <span class="mkt-row-copy"><strong>{entry.label}</strong><small>{entry.description}</small></span>
+                    </a>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </li>
+
+        {directLinks.slice(1).map((link) => (
+          <li class="mkt-nav-item mkt-nav-direct">
+            <a class="mkt-trigger mkt-trigger-link" href={link.href} aria-current={link.current ? 'page' : undefined}><span class="mkt-roll"><span>{link.label}</span></span></a>
+          </li>
+        ))}
+
+        <li class="mkt-nav-item mkt-nav-local" data-mega-item>
+          <button type="button" class="mkt-trigger" data-mega-trigger aria-expanded="false" aria-controls="resources-menu">
+            <span class="mkt-roll"><span>Resources</span></span>
+            <svg class="mkt-chevron" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="mkt-panel mkt-panel-resources" id="resources-menu" data-mega-panel data-state="closed" hidden>
+            <div class="mkt-resource-grid">
+              {resourceGroups.map((group) => (
+                <div class="mkt-group">
+                  <p class="mkt-group-title">{group.title}</p>
+                  {group.entries.map((entry) => (
+                    <a class="mkt-row mkt-row-compact" href={entry.href} aria-current={entry.current ? 'page' : undefined}>
+                      <span class="mkt-row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons[entry.icon]} /></span>
+                      <span class="mkt-row-copy"><strong>{entry.label}</strong><small>{entry.description}</small></span>
+                    </a>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="mkt-actions">
+      <a class="mkt-primary-action" href="https://app.tryshiba.dev/tasks/">Open app</a>
+      <span class="mkt-github"><GitHubStars /></span>
+      <button
+        type="button"
+        id="theme-toggle-btn"
+        hidden
+        aria-label="Theme: system. Switch to light theme"
+        title="Theme: system. Switch to light theme"
+        class="mkt-theme-toggle"
+      >
+        <svg class="icon-system size-3.5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8m-4-4v4" /></svg>
+        <svg class="icon-sun size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+        <svg class="icon-moon size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
+      </button>
+      <button type="button" class="mkt-burger" data-mobile-open aria-expanded="false" aria-controls="mkt-mobile-menu" aria-label="Open navigation menu">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+  </div>
+
+  <noscript>
+    <nav class="mkt-noscript-nav" aria-label="Main navigation without JavaScript">
+        <a href="/features/">Features</a>
+        <a href="/employees/">Employees</a>
+        <a href="/industries/">Industries</a>
+        <a href="/integrations/">Integrations</a>
+        <a href="/docs/overview/">Docs</a>
+        <a href="/blog/">Blog</a>
+        <a href="/research/">Research</a>
+      </nav>
+  </noscript>
+
+  <div class="mkt-mobile-overlay" id="mkt-mobile-menu" data-mobile-menu data-state="closed" hidden>
+    <div class="mkt-mobile-card" data-mobile-card role="dialog" aria-modal="true" aria-label="Menu" data-state="closed">
+      <div class="mkt-mobile-head">
+        <span>Menu</span>
+        <button type="button" class="mkt-mobile-close" data-mobile-close aria-label="Close navigation menu">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <nav class="mkt-mobile-body" aria-label="Main navigation">
+        {mobileGroups.map((menu) => (
+          <section class="mkt-mobile-group" data-mobile-group>
+            <button type="button" class="mkt-mobile-row" data-mobile-accordion-trigger aria-expanded="false" aria-controls={`mkt-mobile-${menu.id}-entries`}>
+              <span>{menu.label}</span>
+              <svg class="mkt-mobile-chevron" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="mkt-mobile-drop">
+              <div class="mkt-mobile-entries" id={`mkt-mobile-${menu.id}-entries`} inert>
+                {menu.groups.map((group) => (
+                  <div class="mkt-mobile-subgroup">
+                    <p class="mkt-group-title">{group.title}</p>
+                    {group.entries.map((entry) => (
+                      <a class="mkt-mobile-entry" href={entry.href}>
+                        <span class="mkt-mobile-entry-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons[entry.icon]} /></span>
+                        <span class="mkt-mobile-entry-copy"><strong>{entry.label}</strong><small>{entry.description}</small></span>
+                      </a>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        ))}
+        {directLinks.map((link) => (
+          <a class="mkt-mobile-row mkt-mobile-direct" href={link.href} aria-current={link.current ? 'page' : undefined}>
+            <span>{link.label}</span>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 14 14 6M7 6h7v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        ))}
+      </nav>
+
+      <div class="mkt-mobile-foot">
+        <a class="mkt-mobile-secondary" href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
+        <a class="mkt-mobile-primary" href="https://app.tryshiba.dev/tasks/">Open app</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<script>
+  import { initMarketingNav } from '../../lib/marketing-nav';
+  initMarketingNav();
+</script>

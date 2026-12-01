@@ -39,3 +39,89 @@ describe("@shiba/sdk client", () => {
     await mock.close();
   });
 });
+
+describe("typed mobile run, event, subagent, and artifact responses", () => {
+  it("downloads authenticated artifact bytes and verifies SHA-256", async () => {
+    const bytes = new TextEncoder().encode("artifact bytes");
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const sha256 = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const mock = await startMockShiba({
+      routes(req, res) {
+        if (!String(req.headers.authorization).includes("shk_test")) {
+          res.writeHead(401).end();
+          return;
+        }
+        const url = new URL(req.url ?? "/", "http://localhost");
+        if (url.pathname === "/api/v1/threads/t1/artifacts") {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(
+            JSON.stringify({
+              ok: true,
+              threadId: "t1",
+              artifacts: [
+                { index: 0, path: "out.txt", mediaType: "text/plain", bytes: bytes.length, sha256 },
+              ],
+            }),
+          );
+          return;
+        }
+        if (url.pathname === "/api/v1/threads/t1/artifacts/0/content") {
+          res.writeHead(200, { "content-type": "text/plain" });
+          res.end(bytes);
+          return;
+        }
+        res.writeHead(404).end();
+      },
+    });
+    const shiba = new Shiba({ baseUrl: mock.baseUrl, apiKey: "shk_test_key" });
+    const artifact = await shiba.artifacts.content("t1", 0);
+    expect(new TextDecoder().decode(artifact.bytes)).toBe("artifact bytes");
+    expect(artifact.sha256).toBe(sha256);
+    await mock.close();
+  });
+
+  it("exposes typed run, subagent, and event methods", async () => {
+    const mock = await startMockShiba({
+      routes(req, res) {
+        if (!String(req.headers.authorization).includes("shk_test")) {
+          res.writeHead(401).end();
+          return;
+        }
+        const url = new URL(req.url ?? "/", "http://localhost");
+        const json = (value: unknown) => {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify(value));
+        };
+        if (url.pathname === "/api/v1/threads/t1/runs")
+          return json({
+            ok: true,
+            nextCursor: null,
+            runs: [
+              {
+                id: "t1",
+                threadId: "t1",
+                status: "completed",
+                createdAt: "1",
+                startedAt: null,
+                finishedAt: "2",
+              },
+            ],
+          });
+        if (url.pathname === "/api/v1/threads/t1/subagents")
+          return json({ items: [], cursor: null });
+        if (url.pathname === "/api/v1/events/head") return json({ ok: true, cursor: "9" });
+        if (url.pathname === "/api/v1/events")
+          return json({ ok: true, events: [], hasMore: false, nextCursor: "9" });
+        res.writeHead(404).end();
+      },
+    });
+    const shiba = new Shiba({ baseUrl: mock.baseUrl, apiKey: "shk_test_key" });
+    expect((await shiba.runs.list("t1")).runs[0]?.status).toBe("completed");
+    expect((await shiba.subagents.list("t1")).items).toEqual([]);
+    expect((await shiba.events.head()).cursor).toBe("9");
+    expect((await shiba.events.list({ cursor: "1", types: ["run.completed"] })).nextCursor).toBe(
+      "9",
+    );
+    await mock.close();
+  });
+});
