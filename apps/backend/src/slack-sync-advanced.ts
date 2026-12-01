@@ -1034,10 +1034,18 @@ async function pollLink(env: Env, account: MemberAccountRow, link: DmLinkRow, to
   let liveCursor: string | null = null;
   let furthestCursor: string | null = null;
   let liveScanComplete = false;
+  let liveLatestTs: string | null = null;
+  const priorLiveCursor = str(link.live_cursor);
+  const priorLiveTs = priorLiveCursor === null ? null : Number(priorLiveCursor);
+  const reconciliationOldest = priorLiveTs !== null && Number.isFinite(priorLiveTs) ? Math.max(0, priorLiveTs - 86_400).toFixed(6) : undefined;
   try {
     for (let pageNumber = 0; pageNumber < options.maxLivePagesPerConversation; pageNumber++) {
       if ((deps.now?.() ?? Date.now()) > deadline) break;
-      const page = await slackDmHistoryPage(token, String(link.external_conversation_id), liveCursor, { limit: options.pageSize, oldest: liveCursor ? undefined : str(link.live_cursor) ?? undefined }, fetchImpl);
+      const page = await slackDmHistoryPage(token, String(link.external_conversation_id), liveCursor, { limit: options.pageSize, oldest: liveCursor ? undefined : reconciliationOldest }, fetchImpl);
+      for (const message of page.messages) {
+        const ts = normalizedMessage(message).ts;
+        if (ts && (!liveLatestTs || Number(ts) > Number(liveLatestTs))) liveLatestTs = ts;
+      }
       await ingestPage(env, context, page.messages, scan, counters, pollDeps, options.maxMessagesPerConversation);
       furthestCursor = page.cursor;
       if (!page.hasMore || !page.cursor || counters.hitMessageBound) {
@@ -1073,9 +1081,7 @@ async function pollLink(env: Env, account: MemberAccountRow, link: DmLinkRow, to
       }
     }
     const changed = counters.inserted + counters.updated + counters.deleted + counters.echoes > 0;
-    const scannedTs = [...scan.ts].map(Number).filter((value) => Number.isFinite(value));
-    const scannedMinTs = scannedTs.length > 0 ? String(Math.min(...scannedTs)) : null;
-    const nextLiveCursor = scannedTs.length === 0 ? link.live_cursor : liveScanComplete ? counters.latestTs ?? link.live_cursor : scannedMinTs;
+    const nextLiveCursor = liveScanComplete ? liveLatestTs ?? link.live_cursor : link.live_cursor;
     await updateLink(env, String(link.dm_link_id), {
       state: historyComplete ? "syncing" : "history",
       liveCursor: nextLiveCursor,

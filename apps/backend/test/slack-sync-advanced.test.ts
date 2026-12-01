@@ -90,6 +90,7 @@ async function seedMember(env: Env, sqlite: ReturnType<typeof customAgentD1>["sq
 function dmApiFetch(input: {
   conversations?: Array<Record<string, unknown>>;
   history?: Array<Array<Record<string, unknown>>>;
+  historyHasMore?: boolean;
   replies?: Array<Record<string, unknown>>;
 }) {
   let historyCall = 0;
@@ -103,7 +104,7 @@ function dmApiFetch(input: {
     if (url.endsWith("/conversations.history")) {
       const messages = input.history?.[Math.min(historyCall, (input.history.length || 1) - 1)] ?? [];
       historyCall++;
-      return Response.json({ ok: true, messages, has_more: false, response_metadata: { next_cursor: "" } });
+      return Response.json({ ok: true, messages, has_more: input.historyHasMore === true, response_metadata: { next_cursor: input.historyHasMore === true ? "next" : "" } });
     }
     if (url.endsWith("/conversations.replies")) {
       return Response.json({ ok: true, messages: input.replies ?? [], has_more: false, response_metadata: { next_cursor: "" } });
@@ -161,6 +162,20 @@ describe("slack advanced DM scope and consent gates", () => {
     expect(missing.reason).toContain("scopes");
     expect(mock).not.toHaveBeenCalled();
     expect(sqlite.prepare("SELECT dm_last_error FROM sync_member_accounts WHERE member_account_id='smem_limited'").get()!.dm_last_error).toContain("reauthorize");
+  });
+});
+
+describe("slack dm polling watermarks", () => {
+  it("uses overlap and keeps the watermark unchanged after an incomplete burst scan", async () => {
+    const { env, sqlite } = fixture();
+    const memberId = await seedMember(env, sqlite);
+    await dmFixture(env, memberId);
+    sqlite.prepare("UPDATE sync_dm_links SET live_cursor='1700000100.000000',history_complete=1").run();
+    const api = dmApiFetch({ history: [[{ ts: "1700000101.000001", user: "UEXT", text: "new burst" }]], historyHasMore: true });
+    await pollSlackDmMemberAccount(env, memberId, {}, { now: () => now, fetch: api.fetchImpl });
+    expect(sqlite.prepare("SELECT live_cursor FROM sync_dm_links").get()!.live_cursor).toBe("1700000100.000000");
+    const historyCall = api.calls.find((call) => call.url.endsWith("/conversations.history"));
+    expect(new URLSearchParams(String(historyCall?.init?.body)).get("oldest")).toBe((1700000100 - 86_400).toFixed(6));
   });
 });
 
