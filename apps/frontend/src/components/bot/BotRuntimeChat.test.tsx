@@ -139,6 +139,32 @@ describe("BotRuntimeChat", () => {
     expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("second thread draft");
   });
 
+  it("appends a conversation starter without erasing an unsent draft", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ conversationId: "thread-1", messages: [], memories: [], executions: [] })));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    const box = screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "Please keep this draft" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Explain what this employee can help with" }));
+    expect(box.value).toBe("Please keep this draft\n\nExplain what this employee can help with");
+  });
+
+  it("constrains long unbroken message tokens and composer growth", async () => {
+    const token = "x".repeat(240);
+    vi.stubGlobal("fetch", vi.fn(async () => json({
+      conversationId: "thread-1",
+      messages: [{ ...user, content: token }],
+      memories: [],
+      executions: [],
+    })));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" variant="main" />);
+    const bubble = await screen.findByText(token);
+    expect(bubble.className).toContain("max-w-full");
+    expect(bubble.className).toContain("[overflow-wrap:anywhere]");
+    const box = screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement;
+    expect(box.className).toContain("max-h-64");
+    expect(box.parentElement?.className).toContain("shrink-0");
+  });
+
   it("keeps an oversized draft in the composer instead of posting it", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {

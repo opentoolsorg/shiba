@@ -365,7 +365,10 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 <button
                   key={starter}
                   type="button"
-                  onClick={() => setDraft(starter)}
+                  onClick={() => {
+                    if (!draft.trim()) setDraft(starter);
+                    else if (!draft.includes(starter)) setDraft(`${draft}\n\n${starter}`);
+                  }}
                   className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--raised)] px-3.5 text-[11px] font-medium text-[var(--fg)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                 >
                   {starter}
@@ -378,18 +381,18 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           {visible.map((message) => {
             const user = message.role === "user";
             return (
-              <li key={message.id} className={user ? "ml-10 flex flex-col items-end" : "mr-10 flex flex-col items-start"}>
+              <li key={message.id} className={user ? "flex w-full min-w-0 flex-col items-end pl-10" : "flex w-full min-w-0 flex-col items-start pr-10"}>
                 <p className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wide text-[var(--muted-foreground-2)]">
                   {user ? null : <Bot className="size-3" aria-hidden="true" />}
                   {user ? "You" : "Employee"}
                 </p>
-                <p className={`mt-1 whitespace-pre-wrap break-words rounded-2xl border px-3.5 py-2.5 text-xs leading-relaxed shadow-[var(--sh-plate)] ${user ? "rounded-tr-md border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-text)]" : "rounded-tl-md border-[var(--border-1)] bg-[var(--raised)] text-[var(--fg)]"}`}>{message.content}</p>
+                <p className={`mt-1 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl border px-3.5 py-2.5 text-xs leading-relaxed shadow-[var(--sh-plate)] ${user ? "rounded-tr-md border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-text)]" : "rounded-tl-md border-[var(--border-1)] bg-[var(--raised)] text-[var(--fg)]"}`}>{message.content}</p>
               </li>
             );
           })}
         </ol>
       </div>
-      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]">
+      <div className="shrink-0 overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]">
         <div className="flex items-center justify-between gap-3 px-3 pt-3">
           <label htmlFor={draftId} className="text-[11px] font-medium text-[var(--fg)]">Runtime message</label>
           <span className="font-mono text-[10px] text-[var(--muted-foreground-3)]">{draft.length.toLocaleString()}/{EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()}</span>
@@ -400,7 +403,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           rows={main ? 4 : 3}
           onChange={(event) => setDraft(event.target.value)}
           placeholder="Ask without starting sandbox work…"
-          className="mt-1 min-h-20 w-full resize-y border-0 bg-transparent px-3 py-2 text-sm leading-relaxed text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--ring)]"
+          className="mt-1 max-h-64 min-h-20 w-full resize-y border-0 bg-transparent px-3 py-2 text-sm leading-relaxed text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--ring)]"
         />
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-1)] bg-[var(--panel)] px-3 py-2">
           <span className="hidden font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-3)] sm:inline-flex">Chat only · no sandbox</span>
