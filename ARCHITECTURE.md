@@ -1,24 +1,35 @@
 # Shiba architecture
 
-Shiba is a self-hosted, Cloudflare-native workspace for AI employees. People and
-employees share workspace context; employees turn goals into approved plans and
-tasks; approved work runs through scoped execution lanes; every result returns as
-reviewable evidence, files, receipts, or a clear blocked/failed state. Publication
-is a separate human decision, never implied by task execution.
+## How agents should use this file
 
-The product target is [AI employees in a shared workspace](docs/product/ai-employees.md).
-The architecture is therefore larger than the original coding-agent spine:
-repository work is one execution lane beside artifact workspaces, employee app
-actions, local machines, browser/computer-assisted work, research, marketing,
-operations, automations, and channel-based collaboration.
+1. Start here for the current system shape, role names, and load-bearing rules.
+2. Open the nearest `AGENTS.md` for the directory being edited.
+3. Open only the topic note whose trigger matches the task in [Topic index](#topic-index).
+4. Treat dated plans, audits, and verification records as evidence for a named question, not as current architecture.
 
-## Role names and implementation names
+The architecture is a living index. Keep this file short; put mechanism detail in the owning topic note and update that note in the same commit as the behavior change.
 
-Use product-role names in architecture and implementation names only where the
-current binding matters:
+## Current shape
+
+Shiba is a self-hosted, Cloudflare-native workspace for AI employees. People and employees share workspace context; employees turn goals into approved plans and tasks; approved work runs through scoped execution lanes; every result returns as reviewable evidence, files, receipts, or a clear blocked/failed state. Publication is a separate human decision, never implied by task execution.
+
+The product target is [AI employees in a shared workspace](docs/product/ai-employees.md). Repository work is one execution lane beside artifact workspaces, employee app actions, local machines, browser/computer-assisted work, research, marketing, operations, automations, and channel-based collaboration.
+
+## Load-bearing rules
+
+- No sandbox, execution lane, or external effect starts before its required human approval.
+- Credentials never enter containers. Provider tokens stay in the Worker or the operator-owned execution lane that owns them.
+- Authority is scoped to the approved target; a repository token is not a general GitHub credential.
+- Publication, posting, sending, or deployment requires its own exact approval when the product contract says it does.
+- External channel synchronization creates collaboration content only. It does not inherit agent, coworker, approval, sandbox, or publication authority.
+- Browser contracts expose state, metadata, digests, errors, and platform identifiers, never bearer tokens, ciphertext, key material, OAuth verifiers, or channel client secrets.
+
+## Role map
+
+Use product-role names in architecture and implementation names only where the current binding matters.
 
 | Architecture role | Current implementation | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | **Employee Runtime** | `EmployeeRuntime` Durable Object | Provider-independent per-employee boundary for actor-private conversation state, working memory, routines, cancellation, recovery, resumable streams, lightweight inference/tool turns, and bounded inference-only employee delegation. It never edits a repository or directly performs external effects. |
 | **Goal/Plan Ledger** | D1 tables behind `/api/employee-goals` | Workspace-scoped planning and visibility records: owner, lead employee pinned to an immutable profile version, materials, deliverable contract, success criteria, limits, immutable plan versions, lineage links, and computed readiness. It never queues work, mints approvals, or grants authority. |
 | **Room/Coding Orchestrator** | `CodingOrchestrator` Durable Object | Shared-room and repository-run spine: planning, approval queue, run lineage, delegation, and events. It coordinates room and repository work while `EmployeeRuntime` owns employee identity, conversation, memory, recovery, and lightweight execution state. |
@@ -26,9 +37,7 @@ current binding matters:
 | **Harness** | `opencode`, `claude-code`, `codex`, ACP lanes, etc. | A pluggable coding CLI/transport inside the repository execution lane, not the center of the product and not required for ordinary employee chat. |
 | **Local Machine Host** | `scripts/shiba-local-daemon.mjs` plus `LocalDispatch` | Outbound-only execution host for operator-approved local machines. It authenticates machine enrollment with an Ed25519 device key and short-lived signed credentials; it is an execution lane, not an approval authority. An optional Docker executor can confine non-personal API-key harness commands without changing the approval or mailbox control plane. |
 
-`CodingOrchestrator` and `OpenCodeAgent` are implementation/binding names. Product
-architecture uses the role names above. Do not claim either binding has been
-renamed until the code and Durable Object migration actually land.
+`CodingOrchestrator` and `OpenCodeAgent` are implementation/binding names. Product architecture uses the role names above. Do not claim either binding has been renamed until the code and Durable Object migration actually land.
 
 ## Architectural spine
 
@@ -47,48 +56,39 @@ people and channels
   → separately approved publication or follow-up
 ```
 
-The load-bearing rule is unchanged: nothing executes before the required human
-approval, credentials stay out of sandboxes, authority is scoped to the approved
-target, and external publication requires its own exact approval.
+## Topic index
 
-## Architecture notes
+Open the row that matches the task. Do not preload the full set.
 
-The notes are one file per topic. Use the index below and open only the note for
-the area you are changing.
+| Task or branch | Open | What it owns |
+| --- | --- | --- |
+| Repository layout, package boundaries, or domain ownership | [Repository structure](docs/architecture/structure.md) | One-paragraph system map, domain model, and layer breakdown |
+| Deployment shape, integration sibling, bounded reads, or isolated computers | [Topology](docs/architecture/topology.md) | Employee platform topology and deployment boundaries |
+| Durable Object state, SQLite ownership, or coordination state | [State ownership](docs/architecture/durable-objects.md) | Which object owns shared, coordination, and runtime state |
+| Credentials, approval authority, scoped tokens, sync secrets, or auth boundaries | [Security and authority model](docs/architecture/security-model.md) | Credential lanes, approval boundaries, external-channel secret handling |
+| Slack/Discord/Teams/Telegram lane invariants or channel synchronization acceptance | [Channel acceptance matrix](docs/architecture/channel-acceptance.md) | Cross-channel security invariants and sync-vs-execution separation |
+| Goal, plan, approval, run, deliverable, or review lifecycle | [Employee work lifecycle](docs/architecture/request-lifecycle.md) | End-to-end employee work state transitions |
+| Human-in-the-loop browser work | [Browser use](docs/architecture/browser.md) | Browser tools, sessions, and authority boundaries |
+| Cloud computer, desktop, preview, or shared computer work | [Computer use](docs/architecture/computer-use.md) | Computer sessions, preview links, and control boundaries |
+| Harness selection, provider transport, or coding CLI behavior | [Harnesses](docs/architecture/harnesses.md) | Harness catalog, transport, model, and runtime adapters |
+| Architecture migration, compatibility rule, or known gap | [Change rules and known gaps](docs/architecture/change-rules.md) | How architecture may change and what remains incomplete |
+| Internal signing migration | [Internal signing migration](docs/architecture/internal-signing-migration.md) | Signing-key ownership and migration sequence |
+| Employee Runtime migration | [Employee Runtime migration](docs/architecture/employee-runtime-migration.md) | Moving employee state and behavior into the runtime boundary |
+| Credential broker behavior | [Credential broker](docs/architecture/credential-broker.md) | Brokered credential design and boundaries |
+| Infra, auth, harness, and monorepo runtime detail | [Runtime architecture](docs/architecture/runtime.md) | Measured runtime companions outside this short index |
+| Dashboard/UI structure | [UI architecture](docs/architecture/ui.md) | Frontend surfaces and UI ownership |
+| Visual tokens or interface design | `design.md` | Machine-readable visual system |
+| Current product contract | [AI employees product contract](docs/product/ai-employees.md) | Product roles, promises, and non-goals |
+| Measured implementation snapshot or provenance | [As-built snapshot](docs/architecture/as-built.md) | Dated measured evidence, not the living design |
 
-- [Repository structure](docs/architecture/structure.md)
-  - [The one-paragraph version](docs/architecture/structure.md#the-one-paragraph-version)
-  - [Domain model](docs/architecture/structure.md#domain-model)
-  - [Layer breakdown](docs/architecture/structure.md#layer-breakdown)
-- [Topology](docs/architecture/topology.md)
-  - [Employee platform topology](docs/architecture/topology.md#employee-platform-topology)
-  - [Integration sibling](docs/architecture/topology.md#integration-sibling)
-  - [Bounded automatic reads and isolated computers](docs/architecture/topology.md#bounded-automatic-reads-and-isolated-computers)
-- [State ownership](docs/architecture/durable-objects.md)
-  - [Coordination state](docs/architecture/durable-objects.md#coordination-state)
-  - [Shared domain state](docs/architecture/durable-objects.md#shared-domain-state)
-- [Security and authority model](docs/architecture/security-model.md)
-- [Channel acceptance matrix](docs/architecture/channel-acceptance.md)
+## Channel synchronization summary
 
-Slack channel synchronization is a workspace integration lane, not an agent/coworker execution lane. Slack has one Events API URL per app, so the verified `/api/slack/events` ingress durably records sync deliveries beside coworker handling; `/api/slack/sync/events` remains the standalone verified ingress for a dedicated deployment. Both paths store before parsing side effects, acknowledge quickly, and retry idempotently through leased D1 event claims. A Slack workspace connects through the encrypted installation credential; one external channel links to exactly one collaboration room and one room to at most one active external channel. Sync metadata, raw-event state, message mappings, member accounts, and outbound receipts live in the `sync_*` D1 tables. Provider tokens never appear in browser contracts, logs, model context, or containers. Backfill is newest-first and cursor-based, expands thread replies through `conversations.replies`, dedupes by `(team, channel, ts)`, and defers behind Slack `Retry-After`/`app_rate_limited` state. Members may separately authorize a user-token reply-as-self lane. Outbound writes carry the durable outbound id in Slack metadata/client message id, persist the returned Slack timestamp before normal echo processing, and suppress only exact echo identities. Installation or member-token revocation blocks later ingest/outbound writes and clears member token material. Agent/system messages are never mirrored outward.
+Slack and Teams synchronization are workspace integration lanes, not agent execution lanes. Both use provider-authenticated ingress, durable raw-event storage before side effects, cursor-based backfill, deterministic platform message identity, linked-room mapping, exact outbound echo suppression, and revocation fences. Slack uses signed Events API deliveries; Teams uses Graph subscription lookup plus per-link random client state. Member reply-as-self is a separate delegated user grant, never the application or bot credential. Agent/system messages are not mirrored outward.
 
-Microsoft Teams channel synchronization reuses the same provider-neutral `sync_*` authority model but is separate from the Bot Framework command lane. A configured workspace Teams connection uses the deployment Entra application for application-token Graph reads and per-channel change subscriptions. `/api/teams/sync/notifications` answers Graph validation, verifies a per-link random clientState before durable storage, stores each notification idempotently, and processes created/updated/deleted channel messages into linked collaboration rooms. Graph subscriptions are renewed by the five-minute `teams.sync-retry` job; lifecycle removal or repeated renewal failure pauses the link for repair rather than silently losing messages. Optional rich-notification encryption uses the configured certificate/private key only inside the Worker. Backfill follows Graph newest-first channel pages and expanded replies with resumable `@odata.nextLink` cursors. Reply-as-self uses a separate delegated Microsoft grant, never the application credential; outbound rows record the returned Graph message id before echo processing and suppress only exact outbound echoes. Agent/system messages are never mirrored outward.
-- [Employee work lifecycle](docs/architecture/request-lifecycle.md)
-- [Browser use](docs/architecture/browser.md)
-- [Computer use](docs/architecture/computer-use.md)
-- [Harnesses](docs/architecture/harnesses.md)
-- [Change rules and known gaps](docs/architecture/change-rules.md)
-- [Internal signing migration](docs/architecture/internal-signing-migration.md)
+Use [Channel acceptance matrix](docs/architecture/channel-acceptance.md) for behavior/invariant detail and [Security and authority model](docs/architecture/security-model.md) for credential ownership. Those notes are canonical; this section is only the routing summary.
 
-**Current companions:** [product contract](docs/product/ai-employees.md) ·
-[public architecture guide](apps/web/src/content/docs/docs/architecture.md) ·
-[measured as-built snapshot](docs/architecture/as-built.md) ·
-[infra/auth/harness/monorepo](docs/architecture/runtime.md) ·
-[UI architecture](docs/architecture/ui.md) · `design.md` (machine-readable visual system).
+## Living docs and dated records
 
-**Dated records:** `docs/plans/plan.md`, `docs/plans/roadmap.md`, `docs/verification/verification.md`,
-`docs/verification/verification-plan.md`, `docs/verification/`, and `docs/audits/` are historical
-planning, evidence, and review material. Open them only for a specific task,
-acceptance, or provenance question; do not use them as the current architecture.
-`docs/operations/launch-checklist.md` and `spec/GOAL.md` are useful only when their dated scope
-matches the work at hand.
+Canonical companions: [product contract](docs/product/ai-employees.md), [public architecture guide](apps/web/src/content/docs/docs/architecture.md), [runtime architecture](docs/architecture/runtime.md), [UI architecture](docs/architecture/ui.md), and `design.md`.
+
+Dated records: `docs/plans/plan.md`, `docs/plans/roadmap.md`, `docs/verification/verification.md`, `docs/verification/verification-plan.md`, `docs/verification/`, `docs/audits/`, `docs/operations/launch-checklist.md`, and `spec/GOAL.md`. Open them only when the task names their scope, acceptance evidence, or provenance; they do not override this living index.
