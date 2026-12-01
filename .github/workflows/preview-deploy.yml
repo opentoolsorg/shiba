@@ -18,7 +18,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       (github.event.action == 'closed' ||
        (github.event.pull_request.state == 'open' &&
-        contains(github.event.pull_request.labels.*.name, 'preview:deploy')))
+        contains(github.event.pull_request.labels.*.name, 'preview:deploy') &&
+        !contains(github.event.pull_request.labels.*.name, 'skip:check')))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -34,6 +35,12 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: node --test scripts/preview-guard.test.mjs scripts/deploy.test.mjs
       - name: Guard and deploy or destroy the exact PR stage

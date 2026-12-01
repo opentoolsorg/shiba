@@ -56,11 +56,12 @@ Pull requests do not spend CI runner minutes when opened or updated. A maintaine
 | `build:validate` | Runs the required core lanes: `biome-knip` and `check`. |
 | `verify:shiba` | Runs the slow browser verification lane in addition to core validation. |
 | `ci:deferred` | Explicitly defers `verify-shiba` for the PR after maintainer review. It never skips `build:validate` core validation. |
+| `skip:check` | Overrides optional validation/deploy labels so browser, desktop, image, and preview lanes skip for a fast pass. It never skips `build:validate` core validation. |
 | `desktop:validate` | Runs the macOS/Electron desktop lane when changed files need it. |
 | `image:validate` | Builds and verifies changed sandbox or offline-computer images. |
 | `preview:deploy` | Deploys the isolated same-repository PR preview described in `docs/DEPLOY.md`. |
 
-Branch protection should require only `all-checks-pass`. That gate fails if core validation is missing, if a selected lane fails, or if browser verification was neither run with `verify:shiba` nor consciously deferred with `ci:deferred`.
+Branch protection should require only `all-checks-pass`. That gate fails if core validation is missing, if a selected lane fails, or if browser verification was neither run with `verify:shiba` nor consciously deferred with `ci:deferred` or `skip:check`.
 
 ## QA handoff
 
