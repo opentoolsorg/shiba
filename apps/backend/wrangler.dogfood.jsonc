@@ -16,7 +16,7 @@
     "directory": "../../app-public",
     "not_found_handling": "404-page"
   },
-  "preview_urls": false,
+  "preview_urls": true,
   "previews": {},
   "workers_dev": true,
   "keep_vars": true,
