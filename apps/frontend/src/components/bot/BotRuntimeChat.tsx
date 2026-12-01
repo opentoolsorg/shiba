@@ -306,7 +306,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   const main = variant === "main";
   const visible = [
-    ...messages,
+    ...messages.filter((message) => !pendingUser || message.role !== "user" || message.content !== pendingUser.content),
     ...(pendingUser ? [pendingUser] : []),
     ...(streamingText ? [runtimeMessage("local-assistant-stream", "assistant", streamingText)] : []),
   ];
@@ -317,7 +317,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const activeTool = [...toolEvents].reverse().find((event) => event.state === "call") ?? [...toolEvents].reverse()[0] ?? null;
   const pendingDelegations = delegations.filter((delegation) => delegation.status === "pending");
   const latestDelegation = [...delegations].sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
-  const delegationToolActive = activeExecution !== null && toolEvents.some((event) => event.toolName === "delegate_agent" && event.state === "call" && !toolEvents.some((later) => later.toolCallId === event.toolCallId && later.state !== "call"));
+  const delegationToolActive = activeExecution !== null && toolEvents.some((event) => event.toolName === "delegate_agent");
   const runtimeStatus = activeExecution
     ? latestDelegation?.status === "pending"
       ? `Delegating to ${employeeLabel(latestDelegation.childEmployeeId, employeeNames)}`
