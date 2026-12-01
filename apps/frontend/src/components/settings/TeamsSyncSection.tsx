@@ -20,6 +20,7 @@ export function TeamsSyncSection({ workspaceId }: { workspaceId: string }): JSX.
   const [state, setState] = useState<SlackSyncState | null>(null);
   const [rooms, setRooms] = useState<Array<{ roomId: string; title: string }>>([]);
   const [roomId, setRoomId] = useState("");
+  const [teamId, setTeamId] = useState("");
   const [channelId, setChannelId] = useState("");
   const [channelName, setChannelName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export function TeamsSyncSection({ workspaceId }: { workspaceId: string }): JSX.
       if (payload.authorizationUrl) window.location.assign(payload.authorizationUrl); else await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } finally { setBusy(false); }
   };
-  const link = async (event: FormEvent) => { event.preventDefault(); await post("/api/teams/sync/links", { roomId, channelId: channelId.trim(), ...(channelName.trim() ? { channelName: channelName.trim() } : {}), history: true }); setChannelId(""); setChannelName(""); };
+  const link = async (event: FormEvent) => { event.preventDefault(); await post("/api/teams/sync/links", { roomId, teamId: teamId.trim(), channelId: channelId.trim(), ...(channelName.trim() ? { channelName: channelName.trim() } : {}), history: true }); setTeamId(""); setChannelId(""); setChannelName(""); };
   const connection = state?.connection ?? null;
   return <Card>
     <div className="border-b border-[var(--border-1)] px-5 py-4">
@@ -65,11 +66,12 @@ export function TeamsSyncSection({ workspaceId }: { workspaceId: string }): JSX.
         </div> : null}
       </div>
       {connection?.status === "connected" ? <>
-        {state?.canManage ? <form onSubmit={(event) => void link(event)} className="grid gap-2 rounded-lg border border-[var(--border-1)] p-3 md:grid-cols-[1fr_1fr_1fr_auto]">
+        {state?.canManage ? <form onSubmit={(event) => void link(event)} className="grid gap-2 rounded-lg border border-[var(--border-1)] p-3 md:grid-cols-[1fr_1fr_1fr_1fr_auto]">
           <select aria-label="Shiba room" value={roomId} onChange={(event) => setRoomId(event.target.value)} className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]">{rooms.map((room) => <option key={room.roomId} value={room.roomId}>{room.title}</option>)}</select>
+          <input aria-label="Teams team ID" value={teamId} onChange={(event) => setTeamId(event.target.value)} placeholder="00000000-0000-0000-0000-000000000000" className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]" />
           <input aria-label="Teams channel ID" value={channelId} onChange={(event) => setChannelId(event.target.value)} placeholder="19:abcdef@thread.tacv2" className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]" />
           <input aria-label="Teams channel name" value={channelName} onChange={(event) => setChannelName(event.target.value)} placeholder="General (optional)" className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]" />
-          <button type="submit" disabled={busy || !roomId || !channelId.trim()} className="rounded-md bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--primary-foreground)] disabled:opacity-50">Link channel</button>
+          <button type="submit" disabled={busy || !roomId || !teamId.trim() || !channelId.trim()} className="rounded-md bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--primary-foreground)] disabled:opacity-50">Link channel</button>
         </form> : null}
         <div className="space-y-2">{(state?.links ?? []).map((item) => <div key={item.linkId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-1)] px-3 py-2">
           <div className="min-w-0"><div className="text-xs font-medium text-[var(--fg)]">{item.externalChannelName ?? item.externalChannelId}</div><div className="text-[11px] text-[var(--muted-foreground-2)]">{item.state} · history {item.historyPercent}%{item.retryAfterAt && item.retryAfterAt > Date.now() ? " · rate limited" : ""}{item.lastError ? ` · ${item.lastError}` : ""}</div></div>

@@ -105,8 +105,9 @@ export async function connectWorkspaceSlackInstallation(env: Db, input: {
 export async function updateConnection(env: Db, tenantId: string, workspaceId: string, connectionId: string, patch: {
   status?: SlackSyncConnection["status"]; autoLink?: boolean; lastError?: string | null; now: number; disconnectedAt?: number | null;
 }) {
-  const current = await connectionForWorkspace(env, tenantId, workspaceId);
-  if (!current || current.connectionId !== connectionId) throw new SyncStoreError("Connection not found.", 404);
+  const row = await one(env, "SELECT * FROM sync_connections WHERE tenant_id=? AND workspace_id=? AND connection_id=?", [tenantId, workspaceId, connectionId]);
+  if (!row) throw new SyncStoreError("Connection not found.", 404);
+  const current = connectionRow(row);
   await env.AGENT_AUDIT.prepare(
     `UPDATE sync_connections SET status=?, auto_link=?, last_error=?, updated_at=?, disconnected_at=? WHERE connection_id=?`,
   ).bind(patch.status ?? current.status, (patch.autoLink ?? current.autoLink) ? 1 : 0,
@@ -254,6 +255,8 @@ export async function revokeSyncMemberExternalUsers(env: Db, externalWorkspaceId
     await env.AGENT_AUDIT.batch([
       env.AGENT_AUDIT.prepare("UPDATE sync_member_accounts SET status='revoked', token_cipher=NULL, token_key_id=NULL, revoked_at=?, updated_at=? WHERE member_account_id=?").bind(now, now, String(row.member_account_id)),
       env.AGENT_AUDIT.prepare("UPDATE sync_outbound_messages SET status='blocked', error='Slack member token revoked.', updated_at=? WHERE member_account_id=? AND status IN ('pending','sending')").bind(now, String(row.member_account_id)),
+      env.AGENT_AUDIT.prepare("UPDATE sync_dm_links SET state='paused', last_error='Slack member token revoked.', updated_at=? WHERE member_account_id=? AND active=1 AND state<>'unlinked'").bind(now, String(row.member_account_id)),
+      env.AGENT_AUDIT.prepare("UPDATE sync_outbound_operations SET status='blocked', error='Slack member token revoked.', updated_at=? WHERE member_account_id=? AND status IN ('pending','sending')").bind(now, String(row.member_account_id)),
     ]);
   }
   return rows.length;

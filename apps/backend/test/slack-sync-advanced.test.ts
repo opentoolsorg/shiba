@@ -431,6 +431,32 @@ describe("slack advanced outbound operations", () => {
     expect(bodies).toEqual([{ channel: "D1", timestamp: "1700000000.0900", name: "eyes" }]);
   });
 
+  it("blocks a queued channel mutation after the channel link is unlinked", async () => {
+    const { env, sqlite } = fixture();
+    const memberId = await seedMember(env, sqlite);
+    const queued = await queueSlackOutboundOperation(env, {
+      tenantId,
+      workspaceId,
+      connectionId: "conn1",
+      linkId: "link1",
+      roomId: "room1",
+      messageId: "native-unlinked",
+      memberAccountId: memberId,
+      externalChannelId: "D1",
+      externalMessageId: "1700000000.0905",
+      kind: "edit",
+      operationKey: "op-edit-unlinked",
+      payload: { text: "must not send" },
+      now,
+    });
+    sqlite.prepare("UPDATE sync_channel_links SET active=0,state='unlinked' WHERE link_id='link1'").run();
+    const fetchImpl = vi.fn(async () => Response.json({ ok: true })) as unknown as typeof fetch;
+    const processed = await processSlackOutboundOperation(env, queued.operation.operationId, { fetch: fetchImpl, now: () => now });
+    expect(processed?.status).toBe("blocked");
+    expect(processed?.error).toContain("channel link");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("uses chat.update and chat.delete with their exact external ts", async () => {
     const { env, sqlite } = fixture();
     const memberId = await seedMember(env, sqlite);

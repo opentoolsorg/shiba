@@ -170,7 +170,10 @@ export async function processSlackInboundEvent(env: Env, provider: string, teamI
     }
     const dmRows = event.channel_type === "im" || event.channel_type === "mpim" || event.channel.startsWith("D")
       ? await env.AGENT_AUDIT.prepare(
-        "SELECT * FROM sync_dm_links WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND connection_id=? AND external_conversation_id=? AND active=1 AND state<>'paused' AND state<>'unlinked'",
+        `SELECT dm.* FROM sync_dm_links dm
+         JOIN sync_member_accounts ma ON ma.tenant_id=dm.tenant_id AND ma.workspace_id=dm.workspace_id AND ma.member_account_id=dm.member_account_id
+         WHERE dm.tenant_id=? AND dm.workspace_id=? AND dm.provider='slack' AND dm.connection_id=? AND dm.external_conversation_id=? AND dm.active=1 AND dm.state<>'paused' AND dm.state<>'unlinked'
+           AND ma.provider='slack' AND ma.status='active' AND ma.dm_opt_in=1 AND ma.dm_revoked_at IS NULL`,
       ).bind(scope.tenantId, scope.workspaceId, found.connection.connectionId, event.channel).all<Record<string,unknown>>()
       : { results: [] };
     if ((dmRows.results ?? []).length > 0) {
@@ -241,7 +244,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
   if (event.bot_id || event.user === "USLACKBOT") return;
   if (event.subtype === "message_changed" && event.message?.ts && typeof event.message.text === "string") {
     const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.message.ts);
-    if (mapped) {
+    if (mapped && String(mapped.link_id) === link.linkId && String(mapped.room_id) === link.roomId) {
       const identities = await syncIdentityMap(env, tenantId, workspaceId, connectionId);
       await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
         .bind(slackMrkdwnToCollaboration(event.message.text, identities), now, tenantId, workspaceId, String(mapped.message_id)).run();
@@ -250,7 +253,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
   }
   if (event.subtype === "message_deleted" && event.previous_message?.ts) {
     const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.previous_message.ts);
-    if (mapped) {
+    if (mapped && String(mapped.link_id) === link.linkId && String(mapped.room_id) === link.roomId) {
       await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?").bind(now, tenantId, workspaceId, String(mapped.message_id)).run();
       await markMappedMessageDeleted(env, tenantId, workspaceId, mapChannelId, event.previous_message.ts, now);
     }
@@ -300,7 +303,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
 async function processSlackReactionEvent(env: Env, scope: { tenantId: string; workspaceId: string }, teamId: string, link: SlackProcessLink, event: SlackMessageEvent) {
   if (!event.user || !event.reaction || event.item?.type !== "message" || !event.item.ts) return;
   const mapped = await findMappedMessage(env, scope.tenantId, scope.workspaceId, syncMapChannelId(link), event.item.ts);
-  if (!mapped) return;
+  if (!mapped || String(mapped.link_id) !== link.linkId || String(mapped.room_id) !== link.roomId) return;
   const userId = `slack:${teamId}:${event.user}`;
   if (event.type === "reaction_added") {
     await env.AGENT_AUDIT.prepare(
@@ -358,6 +361,16 @@ export async function processSlackOutbound(env: Env, outboundId: string, fetchIm
       .bind(outbound.tenant_id, outbound.workspace_id, outbound.member_account_id).first<Record<string, unknown>>();
     if (!account?.token_cipher || !account.token_key_id || !await syncConnectionInstallationActive(env, String(outbound.connection_id))) {
       await finishOutbound(env, outboundId, { status: "blocked", error: "Slack installation or account disconnected.", now });
+      return;
+    }
+    const channelTarget = await env.AGENT_AUDIT.prepare(
+      "SELECT 1 AS active FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND link_id=? AND room_id=? AND external_channel_id=? AND active=1 AND state<>'paused' AND state<>'unlinked'",
+    ).bind(outbound.tenant_id, outbound.workspace_id, outbound.link_id, outbound.room_id, outbound.external_channel_id).first();
+    const dmTarget = channelTarget ? null : await env.AGENT_AUDIT.prepare(
+      "SELECT 1 AS active FROM sync_dm_links WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND dm_link_id=? AND member_account_id=? AND room_id=? AND external_conversation_id=? AND active=1 AND state<>'paused' AND state<>'unlinked'",
+    ).bind(outbound.tenant_id, outbound.workspace_id, outbound.link_id, outbound.member_account_id, outbound.room_id, outbound.external_channel_id).first();
+    if (!channelTarget && !dmTarget) {
+      await finishOutbound(env, outboundId, { status: "blocked", error: "Slack channel or DM link is no longer active.", now });
       return;
     }
     let threadTs: string | undefined;

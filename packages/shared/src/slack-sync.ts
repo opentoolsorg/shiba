@@ -142,6 +142,9 @@ export const slackSyncLinkCreateSchema = z.object({
   channelName: z.string().min(1).max(160).optional(),
   history: z.boolean().optional(),
 });
+export const teamsSyncLinkCreateSchema = slackSyncLinkCreateSchema.extend({
+  teamId: z.string().min(1).max(128),
+});
 export const slackSyncSettingsSchema = z.object({ autoLink: z.boolean() });
 export const slackSyncBackfillSchema = z.object({ resume: z.boolean().optional() });
 export const slackSyncMemberBeginSchema = z.object({

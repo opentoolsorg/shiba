@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
-import { slackMrkdwnToCollaboration, handleSlackSyncEvents, processSlackInboundEvent, retrySlackSyncWork } from "../src/slack-sync.js";
+import { slackMrkdwnToCollaboration, handleSlackSyncEvents, processSlackInboundEvent, processSlackOutbound, retrySlackSyncWork } from "../src/slack-sync.js";
 import { createChannelLink, connectWorkspaceSlackInstallation, disconnectMemberAccount, recordInboundEvent, upsertSyncIdentity } from "../src/sync-store.js";
 import { recordSlackInstallationRevocation } from "../src/slack-installations-store.js";
 import { handleMultiInstallationSlackCallback } from "../src/slack-installations-routing.js";
@@ -100,6 +100,25 @@ describe("slack sync channel ingest", () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages").get()!.count).toBe(0);
     expect(sqlite.prepare("SELECT status FROM sync_inbound_events WHERE event_id='Ev3'").get()!.status).toBe("ignored");
   });
+  it("does not apply edits through a stale mapping after the channel moves rooms", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    const original = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvMoveOriginal", event: { type: "message", channel: "C123", user: "U1", text: "original", ts: "1700000000.0100" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvMoveOriginal", connectionId: null, tenantId, workspaceId, payloadJson: original, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvMoveOriginal");
+    sqlite.prepare("INSERT INTO collaboration_rooms (room_id,tenant_id,workspace_id,title,visibility,created_by_user_id,created_at,kind,is_private) VALUES (?,?,?,?,?,?,?,?,0)")
+      .run("room2", tenantId, workspaceId, "Moved", "shared", "owner@example.com", now, "channel");
+    sqlite.prepare("UPDATE sync_channel_links SET room_id='room2'").run();
+    const edit = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvMoveEdit", event: { type: "message", subtype: "message_changed", channel: "C123", message: { ts: "1700000000.0100", text: "edited secret" } } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvMoveEdit", connectionId: null, tenantId, workspaceId, payloadJson: edit, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvMoveEdit");
+    expect(sqlite.prepare("SELECT body FROM collaboration_messages WHERE room_id='room1'").get()!.body).toBe("original");
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages WHERE room_id='room2'").get()!.count).toBe(0);
+    const reaction = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvMoveReaction", event: { type: "reaction_added", channel: "C123", user: "U1", reaction: "eyes", item: { type: "message", ts: "1700000000.0100" } } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvMoveReaction", connectionId: null, tenantId, workspaceId, payloadJson: reaction, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvMoveReaction");
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_reactions").get()!.count).toBe(0);
+  });
 });
 
 
@@ -182,6 +201,18 @@ describe("slack sync outbound identity and revocation", () => {
     expect(row.status).toBe("unknown");
     expect(row.error).toContain("outcome uncertain");
   });
+  it("blocks a queued outbound reply after the channel link is unlinked", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    const outboundId = "sout_555555555555555555555555";
+    await seedMemberAndOutbound(env, "ana@example.com", "UANA", outboundId);
+    sqlite.prepare("UPDATE sync_channel_links SET active=0,state='unlinked'").run();
+    const fetchImpl = vi.fn(async () => Response.json({ ok: true })) as unknown as typeof fetch;
+    await processSlackOutbound(env, outboundId, fetchImpl);
+    expect(sqlite.prepare("SELECT status,error FROM sync_outbound_messages WHERE outbound_id=?").get(outboundId)).toMatchObject({ status: "blocked" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("bot revocation revokes workspace sync authority and clears member tokens", async () => {
     const { env, sqlite } = envWithD1();
     await seedLink(env);
@@ -266,5 +297,21 @@ describe("advanced Slack DM synchronization", () => {
     await processSlackInboundEvent(env, "slack", "T123", "EvDmBoth");
     expect(sqlite.prepare("SELECT COUNT(DISTINCT room_id) AS count FROM collaboration_messages WHERE body='private hello'").get()!.count).toBe(2);
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM sync_message_map WHERE external_channel_id LIKE '%D123'").get()!.count).toBe(1 + 1);
+  });
+  it("does not copy live DM events into a mirror whose member grant was revoked", async () => {
+    const { env, sqlite } = envWithD1();
+    await connectWorkspaceSlackInstallation(env, { tenantId, workspaceId, userId: "owner@example.com", installationId: "sin_test", teamId: "T123", now });
+    const active = await seedDmMember(env, "active@example.com", "UACTIVE");
+    const revoked = await seedDmMember(env, "revoked@example.com", "UREVOKED");
+    await seedAdvancedMirror(env, { connectionId: active.connectionId, memberAccountId: active.memberId, userId: "active@example.com", externalUserId: "UACTIVE" });
+    await seedAdvancedMirror(env, { connectionId: revoked.connectionId, memberAccountId: revoked.memberId, userId: "revoked@example.com", externalUserId: "UREVOKED" });
+    sqlite.prepare("UPDATE sync_member_accounts SET status='revoked', token_cipher=NULL, token_key_id=NULL WHERE member_account_id=?").run(revoked.memberId);
+    const payload = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvDmRevoked", event: { type: "message", channel: "D123", channel_type: "im", user: "UACTIVE", text: "after revocation", ts: "1700000010.0001" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvDmRevoked", connectionId: active.connectionId, tenantId, workspaceId, payloadJson: payload, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvDmRevoked");
+    expect(sqlite.prepare("SELECT COUNT(DISTINCT room_id) AS count FROM collaboration_messages WHERE body='after revocation'").get()!.count).toBe(1);
+    const copiedRoom = sqlite.prepare("SELECT room_id FROM collaboration_messages WHERE body='after revocation'").get()!.room_id;
+    const revokedRoom = sqlite.prepare("SELECT room_id FROM sync_dm_links WHERE member_account_id=?").get(revoked.memberId)!.room_id;
+    expect(copiedRoom).not.toBe(revokedRoom);
   });
 });

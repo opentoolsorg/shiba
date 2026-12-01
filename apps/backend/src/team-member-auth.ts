@@ -35,6 +35,7 @@ const workspaceApi = [
   /^\/api\/slack\/installations(?:\/|$)/,
   /^\/api\/slack\/sync(?:\/|$)/,
   /^\/api\/teams\/connection$/,
+  /^\/api\/teams\/sync(?:\/(?!notifications$|member\/callback$)|$)/,
   /^\/api\/slack\/coworker(?:\/|$)/,
   /^\/api\/founder-skills(?:\/|$)/,
   /^\/api\/founder-stripe-reads(?:\/|$)/,

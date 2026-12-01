@@ -285,6 +285,12 @@ function membershipFor(
   };
 }
 
+async function isSyncDmMirrorRoom(env: Env, scope: CollaborationScope, roomId: string): Promise<boolean> {
+  return Boolean(await env.AGENT_AUDIT.prepare(
+    "SELECT 1 AS mirror FROM sync_dm_links WHERE tenant_id=? AND workspace_id=? AND room_id=? LIMIT 1",
+  ).bind(scope.tenantId, scope.workspaceId, roomId).first());
+}
+
 async function authorizeRoomAction(
   env: Env,
   scope: CollaborationScope,
@@ -1023,6 +1029,8 @@ export async function handleCollaboration(
       if ("response" in access && access.response) return access.response;
       if (access.membership.role !== "owner")
         return json({ error: "Only room owners can invite members." }, 403);
+      if (await isSyncDmMirrorRoom(env, scope, roomId))
+        return json({ error: "Provider DM mirrors are limited to their consenting member." }, 403);
       const body = await bodyObject(request);
       if (body.kind !== undefined && body.kind !== "human")
         return invalidBody("Use /agents to add an agent participant.");
@@ -1063,6 +1071,8 @@ export async function handleCollaboration(
       if ("response" in access && access.response) return access.response;
       if (access.membership.role !== "owner")
         return json({ error: "Only room owners can add an agent participant." }, 403);
+      if (await isSyncDmMirrorRoom(env, scope, roomId))
+        return json({ error: "Provider DM mirrors are limited to their consenting member." }, 403);
       const body = await bodyObject(request);
       if (typeof body.profileId !== "string" || !body.profileId.trim())
         return invalidBody("Select an existing employee profile.");
