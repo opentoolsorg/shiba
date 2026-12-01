@@ -13,6 +13,7 @@ export const MACHINE_BYPASS_PATHS = Object.freeze([
   "/api/telegram/webhook",
   "/api/discord/interactions",
   "/api/teams/messages",
+  "/api/teams/sync/notifications",
   "/api/github/webhook",
   "/api/linear/webhook",
   "/api/sentry/webhook",
