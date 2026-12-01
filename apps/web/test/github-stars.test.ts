@@ -149,8 +149,8 @@ test('updates the accessible name with an exact count and marks stale fallback h
 
 test('header replaces only the self-host CTA and has a meaningful no-JavaScript fallback', () => {
   const layout = readFileSync(new URL('../src/layouts/MarketingPage.astro', import.meta.url), 'utf8');
-  assert.match(layout, /<MarketingHeader\s+path=\{path\}\s*\/>/);
-  const header = readFileSync(new URL('../src/components/marketing/MarketingHeader.astro', import.meta.url), 'utf8');
+  const navigation = readFileSync(new URL('../src/components/marketing/MarketingNav.astro', import.meta.url), 'utf8');
+  const header = navigation.split('<header')[1]?.split('</header>')[0] ?? '';
   assert.match(header, /<GitHubStars\s*\/>/);
   assert.doesNotMatch(header, /Self-host|self-hosting/);
   assert.match(layout, /href="\/docs\/self-hosting\/"/);
