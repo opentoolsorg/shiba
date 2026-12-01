@@ -144,6 +144,16 @@ export const handlers = {
   async deepLink(context: RequestContext): Promise<Response | null> {
     const { request, env, url } = context;
     if (request.method !== "GET" && request.method !== "HEAD") return null;
+    if (url.pathname === "/.well-known/apple-app-site-association" || url.pathname === "/.well-known/assetlinks.json") {
+      const { emptyAndroidAssetLinks, emptyAppleAppSiteAssociation } = await import("@shiba/shared");
+      const apple = url.pathname.endsWith("apple-app-site-association");
+      return Response.json(apple ? emptyAppleAppSiteAssociation() : emptyAndroidAssetLinks(), {
+        headers: {
+          "cache-control": "public, max-age=300",
+          "content-type": "application/json",
+        },
+      });
+    }
     const valid = /^\/links\/(?:approvals|threads|computers)\/[^/]+\/?$/.test(url.pathname);
     if (!valid) return Response.json({ error: "Unknown deep link." }, { status: 404 });
     // Native apps are expected to intercept these universal links before the

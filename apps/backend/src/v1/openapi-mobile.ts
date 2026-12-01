@@ -100,7 +100,7 @@ export const v1MobileOpenApiAddition = {
       get: {
         operationId: "listComputers",
         tags: ["computers"],
-        summary: "List shared computers for the caller workspace",
+        summary: "List the paired local execution machine fleet for the caller workspace",
         security: sessionSecurity,
         responses: { "200": json("V1ComputerList"), "401": jsonError("Unauthorized") },
       },
@@ -109,7 +109,7 @@ export const v1MobileOpenApiAddition = {
       post: {
         operationId: "revokeComputer",
         tags: ["computers"],
-        summary: "Revoke a shared computer",
+        summary: "Revoke a paired local execution machine",
         security: sessionSecurity,
         parameters: [itemParam("machineId", "Machine identifier")],
         responses: { "200": { description: "Computer revoked" }, "401": jsonError("Unauthorized") },
@@ -196,6 +196,29 @@ export const v1MobileOpenApiAddition = {
         security: machineSecurity,
         parameters: [itemParam("threadId", "Thread identifier")],
         responses: { "200": { description: "Stream ticket" }, "401": jsonError("Unauthorized") },
+      },
+    },
+    "/notifications/webpush-key": {
+      get: {
+        operationId: "getWebPushPublicKey",
+        tags: ["notifications"],
+        summary: "Get the deployment Web Push VAPID public key",
+        security: machineSecurity,
+        responses: {
+          "200": {
+            description: "Success",
+            content: { "application/json": { schema: {
+              type: "object",
+              required: ["ok", "publicKey"],
+              properties: {
+                ok: { type: "boolean" },
+                publicKey: { type: "string", description: "Base64url uncompressed P-256 VAPID public key. Public by design; never a private key." },
+              },
+            } } },
+          },
+          "401": jsonError("Unauthorized"),
+          "503": jsonError("Web Push is not configured"),
+        },
       },
     },
     "/notifications/endpoints": {

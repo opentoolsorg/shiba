@@ -3,7 +3,7 @@ import type { V1Principal } from "../v1-auth.js";
 import type { V1Context } from "./context.js";
 
 const TTL_SECONDS = 60;
-const SCOPES = ["api:read", "api:write", "api:keys:admin"] as V1Principal["scopes"];
+const SCOPES = ["api:read"] as V1Principal["scopes"];
 
 function key(ticket: string): string {
   return `stream_ticket_${ticket}`;
@@ -24,8 +24,9 @@ export async function principalForStreamTicket(
 ): Promise<V1Principal | null> {
   const url = new URL(request.url);
   const match = url.pathname.match(/^\/api\/v1\/threads\/([^/]+)\/stream$/);
-  const ticket = url.searchParams.get("ticket") ?? "";
-  if (!match || !ticket || !env.AGENT_TOKENS) return null;
+  const tickets = url.searchParams.getAll("ticket");
+  const ticket = tickets.length === 1 ? tickets[0]! : "";
+  if (!match || !ticket || ticket.length > 96 || !env.AGENT_TOKENS) return null;
   let threadId = "";
   try {
     threadId = decodeURIComponent(match[1]!);
@@ -35,15 +36,26 @@ export async function principalForStreamTicket(
   const raw = await env.AGENT_TOKENS.get(key(ticket), { type: "text" });
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as { userId?: unknown; threadId?: unknown; expiresAt?: unknown };
+    const parsed = JSON.parse(raw) as {
+      userId?: unknown;
+      threadId?: unknown;
+      expiresAt?: unknown;
+      deviceId?: unknown;
+    };
     if (
       parsed.threadId !== threadId ||
       typeof parsed.userId !== "string" ||
+      (parsed.deviceId !== undefined && typeof parsed.deviceId !== "string") ||
       typeof parsed.expiresAt !== "number" ||
       parsed.expiresAt <= Date.now()
     )
       return null;
-    return { principal: parsed.userId, orgId: "self-hosted", scopes: SCOPES };
+    return {
+      principal: parsed.userId,
+      orgId: "self-hosted",
+      scopes: SCOPES,
+      ...(typeof parsed.deviceId === "string" ? { device: { deviceId: parsed.deviceId } } : {}),
+    };
   } catch {
     return null;
   }
@@ -62,11 +74,22 @@ export async function handleStreamTicketsV1(ctx: V1Context): Promise<Response | 
   } catch {
     return Response.json({ ok: false, error: "invalid_thread" }, { status: 400 });
   }
+  // Minting is cheap, but it is still authority: prove the caller can resolve
+  // the exact run-backed thread before creating a URL capability for it.
+  const existing = await ctx.forward("GET", `/api/runs/${encodeURIComponent(threadId)}`);
+  if (!existing.ok) {
+    return Response.json({ ok: false, error: "stream_ticket_thread_not_found" }, { status: 404 });
+  }
   const ticket = randomTicket();
   const expiresAt = Date.now() + TTL_SECONDS * 1000;
   await ctx.env.AGENT_TOKENS.put(
     key(ticket),
-    JSON.stringify({ userId: ctx.principal.principal, threadId, expiresAt }),
+    JSON.stringify({
+      userId: ctx.principal.principal,
+      threadId,
+      expiresAt,
+      ...(ctx.principal.device ? { deviceId: ctx.principal.device.deviceId } : {}),
+    }),
     { expirationTtl: TTL_SECONDS + 5 },
   );
   const streamUrl = new URL(`/api/v1/threads/${encodeURIComponent(threadId)}/stream`, ctx.url);

@@ -101,6 +101,15 @@ export const ROUTES: readonly RouteEntry[] = [
     "GET requires session and pending OAuth state; other methods return 405.",
   ),
   route(
+    "deep-link-association",
+    "ingress",
+    "GET",
+    "^/\\.well-known/(?:apple-app-site-association|assetlinks\\.json)$",
+    "public",
+    handlers.deepLink,
+    "Reserved native-link association documents; empty until a native app id exists.",
+  ),
+  route(
     "deep-link",
     "ingress",
     "GET",
