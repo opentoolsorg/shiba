@@ -82,11 +82,22 @@ without sending, posting, deploying or changing an external system.
 - Parent and child state stays visible across refresh and restart. Results,
   failures, retries and cancellation are linked to their originating tasks. A
   parent cannot present its goal as complete while required child work remains
-  unresolved or its result has not been reviewed.
+  unresolved or its result has not been reviewed. EmployeeRuntime delegation
+  cancellation is durable: cancellation propagates down admitted child trees,
+  a pre-dispatch fence prevents a cancelled child from creating its first
+  message or execution, exact nested propagation failures are retained in
+  cancellation receipts, exact retries reuse the deterministic admission
+  receipt, and a late child receipt cannot rewrite a cancelled delegation back
+  to a completed or failed outcome.
 - Shared context and retained outputs are available only to authorized
   workspace members. Source references, decisions and output versions stay
   attached to the goal or task that used them; retrieving shared context cannot
-  broaden a bot's access.
+  broaden a bot's access. Actor-private thread memory moves only one way into
+  employee/workspace scope through an explicit manager-approved copy; the copy
+  is independent, cannot be demoted back into a personal thread, promotion at
+  the shared memory cap cannot evict its private source, and shared rooms
+  continue to use explicitly frozen room sources rather than loading personal
+  memory.
 - Each child inherits no more authority than its parent plan grants. Repository,
   service, publication and budget limits follow the delegation. Required human
   approval precedes execution, and authorized reviewers can inspect the parent

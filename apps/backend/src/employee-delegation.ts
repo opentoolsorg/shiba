@@ -31,10 +31,6 @@ export const employeeDelegateInputSchema = z.object({
   permissions: capabilityListSchema.optional(),
 }).strict();
 
-export function delegationId(): string {
-  return `del_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
-}
-
 export function delegationEnvelopeIsCurrent(envelope: EmployeeDelegationEnvelope, employeeId: string): boolean {
   return envelope.employeePath.at(-1) === employeeId &&
     new Set(envelope.employeePath).size === envelope.employeePath.length &&

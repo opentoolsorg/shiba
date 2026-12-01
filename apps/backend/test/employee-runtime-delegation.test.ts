@@ -286,4 +286,245 @@ describe("EmployeeRuntime agent delegation", () => {
     const models = vi.mocked(generateText).mock.calls.map((call) => String((call[0] as { model: { modelId: string } }).model.modelId));
     expect(models).toEqual(["parent-primary-model", "backup-model"]);
   });
+  it("cancellation fences the child tree and late child receipts cannot revive it", async () => {
+    const { parent, databases } = fixture();
+    await turnAndTools(parent);
+    const parentDb = requiredDb(databases, "emp-parent");
+    const childDb = requiredDb(databases, "emp-child");
+    const childConversation = "delegation:test-tree";
+    parentDb.prepare(`INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,created_at,updated_at)
+      VALUES('run_parent_cancel','default','chat','running','inference','{}',1,1)`).run();
+    childDb.prepare(`INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,created_at,updated_at)
+      VALUES('run_child_cancel',?,'chat','running','inference','{}',2,2)`).run(childConversation);
+    parentDb.prepare(`INSERT INTO employee_runtime_delegations(id,conversation_id,parent_execution_id,child_employee_id,child_conversation_id,status,task,lineage_json,permission_ceiling_json,created_at,updated_at)
+      VALUES('del_parentcancel00000001','default','run_parent_cancel','emp-child',?,'pending','child task',?, '[]',3,3)`)
+      .run(childConversation, JSON.stringify({
+        delegationId: "del_parentcancel00000001",
+        rootDelegationId: "del_parentcancel00000001",
+        parentDelegationId: null,
+        hop: 1,
+        employeePath: ["emp-parent", "emp-child"],
+      }));
+
+    const response = await parent.onRequest(new Request("https://do/internal/employee-runtime/cancel", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId: "default", executionId: "run_parent_cancel" }),
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ cancelled: true, delegatedTreesCancelled: 1 });
+    expect(parentDb.prepare("SELECT status,cancelled_at,cancellation_reason FROM employee_runtime_delegations WHERE id='del_parentcancel00000001'").get())
+      .toMatchObject({ status: "cancelled" });
+    expect(childDb.prepare("SELECT status,checkpoint FROM employee_runtime_executions WHERE id='run_child_cancel'").get())
+      .toMatchObject({ status: "cancelled", checkpoint: "cancelled" });
+
+    const late = parentDb.prepare("UPDATE employee_runtime_delegations SET status='completed',result='late result',receipt_json='{}' WHERE id='del_parentcancel00000001' AND status='pending'");
+    expect(late.run().changes).toBe(0);
+    expect(parentDb.prepare("SELECT status,result FROM employee_runtime_delegations WHERE id='del_parentcancel00000001'").get())
+      .toMatchObject({ status: "cancelled", result: null });
+  });
+
+  it("persists a hash-bearing child receipt for admitted completed delegations", async () => {
+    const { parent, databases } = fixture();
+    const tools = await turnAndTools(parent);
+    const result = await requiredTool(tools, "delegate_agent").execute({
+      description: "research specialist",
+      task: "Return a concise research answer.",
+    } as never, options) as { delegationId: string; status: string };
+    expect(result.status).toBe("completed");
+    const row = requiredDb(databases, "emp-parent").prepare("SELECT status,child_execution_id,receipt_json FROM employee_runtime_delegations WHERE id=?").get(result.delegationId) as Record<string, unknown>;
+    expect(row.status).toBe("completed");
+    expect(row.child_execution_id).toEqual(expect.any(String));
+    const receipt = JSON.parse(String(row.receipt_json)) as { outcome?: string; answerHash?: string; recordedAt?: number };
+    expect(receipt.outcome).toBe("completed");
+    expect(receipt.answerHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(receipt.recordedAt).toEqual(expect.any(Number));
+  });
+
+  it("dedupes an exact retry instead of admitting a second child tree", async () => {
+    const { parent, databases } = fixture();
+    const tools = await turnAndTools(parent);
+    const input = { description: "research specialist", task: "Compare exactly one vendor.", context: "Same constraints." } as never;
+    const first = await requiredTool(tools, "delegate_agent").execute(input, options) as { delegationId: string; status: string };
+    const retry = await requiredTool(tools, "delegate_agent").execute(input, options) as { delegationId: string; status: string; deduped?: boolean };
+    expect(retry).toMatchObject({ delegationId: first.delegationId, status: first.status, deduped: true });
+    expect(requiredDb(databases, "emp-parent").prepare("SELECT COUNT(*) AS n FROM employee_runtime_delegations").get()).toMatchObject({ n: 1 });
+    expect(requiredDb(databases, "emp-child").prepare("SELECT COUNT(*) AS n FROM employee_runtime_messages WHERE role='user'").get()).toMatchObject({ n: 1 });
+  });
+
+  it("persists a pre-dispatch cancellation fence that stops child work before message or execution creation", async () => {
+    const { instances, databases } = fixture();
+    const child = instances.get("employee-runtime:self-hosted:emp-child");
+    if (!child) throw new Error("child runtime missing");
+    const rootDelegationId = `del_${"f".repeat(24)}`;
+    const childConversation = "delegation:pre-dispatch-fence";
+    const cancelled = await child.onRequest(new Request("https://do/internal/employee-runtime/delegation/cancel", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId: childConversation, rootDelegationId, reason: "parent tree cancelled before dispatch" }),
+    }));
+    expect(cancelled.status).toBe(200);
+    expect(await cancelled.json()).toMatchObject({ cancelled: true, executionsCancelled: 0 });
+
+    const response = await child.onRequest(new Request("https://do/internal/employee-runtime/chat", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        profile: { orgId: "self-hosted", employeeId: "emp-child", employeeVersion: 3, name: "Research specialist", instructions: "Compare options." },
+        conversationId: childConversation,
+        message: "late delegated dispatch",
+        mode: "chat",
+        delegation: {
+          delegationId: rootDelegationId,
+          rootDelegationId,
+          parentDelegationId: null,
+          hop: 1,
+          employeePath: ["emp-parent", "emp-child"],
+          permissionCeiling: [],
+        },
+      }),
+    }));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ cancelled: true });
+    const childDb = requiredDb(databases, "emp-child");
+    expect(childDb.prepare("SELECT COUNT(*) AS n FROM employee_runtime_messages WHERE conversation_id=?").get(childConversation)).toMatchObject({ n: 0 });
+    expect(childDb.prepare("SELECT COUNT(*) AS n FROM employee_runtime_executions WHERE conversation_id=?").get(childConversation)).toMatchObject({ n: 0 });
+  });
+
+  it("does not recover interrupted delegated work after its cancellation fence lands", async () => {
+    const { instances, databases } = fixture();
+    const child = instances.get("employee-runtime:self-hosted:emp-child");
+    if (!child) throw new Error("child runtime missing");
+    const rootDelegationId = `del_${"e".repeat(24)}`;
+    const childConversation = "delegation:recovery-fence";
+    const lineage = {
+      delegationId: rootDelegationId,
+      rootDelegationId,
+      parentDelegationId: null,
+      hop: 1,
+      employeePath: ["emp-parent", "emp-child"],
+      permissionCeiling: [],
+    };
+    const cancelled = await child.onRequest(new Request("https://do/internal/employee-runtime/delegation/cancel", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId: childConversation, rootDelegationId, reason: "parent tree cancelled before recovery" }),
+    }));
+    expect(cancelled.status).toBe(200);
+    const childDb = requiredDb(databases, "emp-child");
+    childDb.prepare(`INSERT INTO employee_runtime_profiles(conversation_id,profile_json,updated_at) VALUES(?,?,1)`)
+      .run(childConversation, JSON.stringify({ orgId: "self-hosted", employeeId: "emp-child", employeeVersion: 3, name: "Research specialist", instructions: "Compare options." }));
+    childDb.prepare(`INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES('msg_fenced_recovery',?,'user','recover delegated work',1)`).run(childConversation);
+    childDb.prepare(`INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,created_at,updated_at)
+      VALUES('run_fenced_recovery',?,'chat','interrupted','recovery_required',?,1,1)`)
+      .run(childConversation, JSON.stringify({ userMessageId: "msg_fenced_recovery", delegation: lineage }));
+
+    const recovery = await child.onRequest(new Request("https://do/internal/employee-runtime/recover", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId: childConversation }),
+    }));
+
+    expect(recovery.status).toBe(200);
+    expect(await recovery.json()).toMatchObject({ recovered: 0, failed: 0, skipped: 1 });
+    expect(childDb.prepare("SELECT status,checkpoint FROM employee_runtime_executions WHERE id='run_fenced_recovery'").get())
+      .toMatchObject({ status: "cancelled", checkpoint: "cancelled" });
+    expect(childDb.prepare("SELECT COUNT(*) AS n FROM employee_runtime_messages WHERE conversation_id=? AND role='assistant'").get(childConversation)).toMatchObject({ n: 0 });
+  });
+
+  it("does not admit a child after successful parent cancellation lands before delegation admission", async () => {
+    const { parent, databases } = fixture();
+    const tools = await turnAndTools(parent);
+    const parentDb = requiredDb(databases, "emp-parent");
+    const execution = parentDb.prepare("SELECT id FROM employee_runtime_executions ORDER BY created_at DESC LIMIT 1").get() as { id: string };
+    parentDb.prepare("UPDATE employee_runtime_executions SET status='running' WHERE id=?").run(execution.id);
+    let releaseContext: (() => void) | undefined;
+    resolveContext.mockImplementationOnce(() => new Promise((resolve) => {
+      releaseContext = () => resolve({
+        employeeId: "emp-parent",
+        employeeVersion: 1,
+        actorId: "owner@example.test",
+        role: "owner",
+        principal: { kind: "agent", principal: "owner@example.test", orgId: "self-hosted", scopes: [], created: 0, revoked: false },
+        allowed: ["mcp:shiba:one", "mcp:shiba:two"],
+        resources: { "mcp:shiba:one": ["resource"], "mcp:shiba:two": ["resource"] },
+      });
+    }));
+    const delegation = requiredTool(tools, "delegate_agent").execute({
+      description: "research specialist",
+      task: "Start only if the parent is still active.",
+    } as never, options) as Promise<{ status: string; reply?: string }>;
+    await vi.waitFor(() => expect(resolveContext).toHaveBeenCalled());
+
+    const cancelled = await parent.onRequest(new Request("https://do/internal/employee-runtime/cancel", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId: "default", executionId: execution.id }),
+    }));
+    expect(cancelled.status).toBe(200);
+    expect(await cancelled.json()).toMatchObject({ cancelled: true, delegatedTreesCancelled: 0 });
+    releaseContext?.();
+
+    await expect(delegation).resolves.toMatchObject({ status: "cancelled", reply: "Delegation cancelled before child admission." });
+    expect(parentDb.prepare("SELECT COUNT(*) AS n FROM employee_runtime_delegations").get()).toMatchObject({ n: 0 });
+    expect(requiredDb(databases, "emp-child").prepare("SELECT COUNT(*) AS n FROM employee_runtime_messages").get()).toMatchObject({ n: 0 });
+  });
+
+  it("propagates and receipts exact nested cancellation failures instead of treating HTTP 200 as success", async () => {
+    const { parent, databases } = fixture();
+    await turnAndTools(parent);
+    const parentDb = requiredDb(databases, "emp-parent");
+    const childDb = requiredDb(databases, "emp-child");
+    const rootDelegationId = `del_${"b".repeat(24)}`;
+    const grandchildDelegationId = `del_${"c".repeat(24)}`;
+    const childConversation = "delegation:nested-tree";
+    parentDb.prepare(`INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,created_at,updated_at)
+      VALUES('run_parent_nested','default','chat','running','inference','{}',1,1)`).run();
+    parentDb.prepare(`INSERT INTO employee_runtime_delegations(id,conversation_id,parent_execution_id,child_employee_id,child_conversation_id,status,task,lineage_json,permission_ceiling_json,created_at,updated_at)
+      VALUES(?,'default','run_parent_nested','emp-child',?,'pending','child task',?, '[]',2,2)`)
+      .run(rootDelegationId, childConversation, JSON.stringify({
+        delegationId: rootDelegationId,
+        rootDelegationId,
+        parentDelegationId: null,
+        hop: 1,
+        employeePath: ["emp-parent", "emp-child"],
+      }));
+    childDb.prepare(`INSERT INTO employee_runtime_profiles(conversation_id,profile_json,updated_at) VALUES(?,?,1)`)
+      .run(childConversation, JSON.stringify({ orgId: "self-hosted", employeeId: "emp-child", employeeVersion: 3, name: "Research specialist", instructions: "Compare options." }));
+    childDb.prepare(`INSERT INTO employee_runtime_delegations(id,conversation_id,parent_execution_id,child_employee_id,child_conversation_id,status,task,lineage_json,permission_ceiling_json,created_at,updated_at)
+      VALUES(?,?,'run_child_nested','emp-missing','delegation:grandchild','pending','grandchild task',?, '[]',3,3)`)
+      .run(grandchildDelegationId, childConversation, JSON.stringify({
+        delegationId: grandchildDelegationId,
+        rootDelegationId,
+        parentDelegationId: rootDelegationId,
+        hop: 2,
+        employeePath: ["emp-parent", "emp-child", "emp-missing"],
+      }));
+
+    const response = await parent.onRequest(new Request("https://do/internal/employee-runtime/cancel", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId: "default", executionId: "run_parent_nested" }),
+    }));
+
+    expect(response.status).toBe(200);
+    const payload = await response.json() as {
+      delegatedTreesCancelled?: number;
+      delegationPropagationFailures?: number;
+      delegationCancellationFailures?: Array<Record<string, unknown>>;
+    };
+    expect(payload).toMatchObject({ delegatedTreesCancelled: 1, delegationPropagationFailures: 1 });
+    expect(payload.delegationCancellationFailures).toEqual([expect.objectContaining({
+      delegationId: grandchildDelegationId,
+      childEmployeeId: "emp-missing",
+      childConversationId: "delegation:grandchild",
+    })]);
+    expect(String(payload.delegationCancellationFailures?.[0]?.error)).toContain("HTTP 503");
+    const parentReceipt = JSON.parse(String(parentDb.prepare("SELECT receipt_json FROM employee_runtime_delegations WHERE id=?").get(rootDelegationId)?.receipt_json)) as {
+      outcome?: string;
+      cancellation?: { propagated?: boolean; failures?: Array<Record<string, unknown>> };
+    };
+    expect(parentReceipt).toMatchObject({ outcome: "cancelled", cancellation: { propagated: false } });
+    expect(parentReceipt.cancellation?.failures?.[0]).toMatchObject({ delegationId: grandchildDelegationId, childEmployeeId: "emp-missing" });
+    const childReceipt = JSON.parse(String(childDb.prepare("SELECT receipt_json FROM employee_runtime_delegations WHERE id=?").get(grandchildDelegationId)?.receipt_json)) as {
+      outcome?: string;
+      cancellation?: { propagated?: boolean; failures?: Array<Record<string, unknown>> };
+    };
+    expect(childReceipt).toMatchObject({ outcome: "cancelled", cancellation: { propagated: false } });
+    expect(childReceipt.cancellation?.failures?.[0]).toMatchObject({ delegationId: grandchildDelegationId, childEmployeeId: "emp-missing" });
+  });
+
 });

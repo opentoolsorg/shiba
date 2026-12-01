@@ -24,7 +24,11 @@ tests.
    separate grants. Presence of a resource never implies permission to use it.
 6. **Child work cannot exceed parent authority.** Delegated or employee-to-
    employee work must carry a bounded subset of the parent scope and remain
-   reviewable in the same lineage.
+   reviewable in the same lineage. Cancelling a parent durably fences admitted
+   child trees before first child execution and before their late receipts are
+   accepted; propagation partial failure is recorded in the cancellation
+   receipt rather than treated as success, so revocation cannot be bypassed by
+   an already-running or not-yet-dispatched child completion.
 7. **Private context stays private unless explicitly shared.** Recall and context
    selection must carry source, workspace, employee, and revocation policy. A
    response must not leak private memory into a shared surface.
