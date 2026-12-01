@@ -115,6 +115,7 @@ const manageAccess = accessEnabled && deployPhase !== "locked";
 // automation secret) and cannot complete an Access login.
 export const ACCESS_BYPASS_PATHS = [
   "/api/slack/events",
+  "/api/slack/sync/events",
   "/api/slack/command",
   "/api/slack/interact",
   "/api/telegram/webhook",

@@ -18,7 +18,7 @@ const names = [
   "learning.sweep", "founder.stripe", "founder.meta", "founder.hubspot", "founder.reconcile", "founder.reads",
   "founder.slack", "founder.stripe-slack", "founder.reconcile-slack", "slack.private-status",
   "founder.reviews", "founder.connectors", "automations.tick", "drafts.sweep", "discord.gateway",
-  "notifications.fanout", "audit.prune",
+  "notifications.fanout", "slack.sync-retry", "audit.prune",
 ] as const;
 const queuedNames = names;
 const scheduledAt = 1_800_000_000_000;
