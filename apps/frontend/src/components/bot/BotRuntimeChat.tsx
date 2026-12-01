@@ -360,7 +360,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             </span>
             <p className="mt-4 text-sm font-medium text-[var(--fg)]">Start a lightweight conversation</p>
             <p className="mt-1 max-w-md text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">No runtime messages yet. Ask a question that does not require execution.</p>
-            <div className="mt-5 flex max-w-lg flex-wrap items-center justify-center gap-2" aria-label="Conversation starters">
+            <div role="group" className="mt-5 flex max-w-lg flex-wrap items-center justify-center gap-2" aria-label="Conversation starters">
               {CHAT_STARTERS.map((starter) => (
                 <button
                   key={starter}
