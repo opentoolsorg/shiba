@@ -390,21 +390,6 @@ export async function listDmLinksForUser(env: Db, tenantId: string, workspaceId:
 export async function dmLinkByRoom(env: Db, tenantId: string, workspaceId: string, roomId: string) {
   return await one(env, "SELECT * FROM sync_dm_links WHERE tenant_id=? AND workspace_id=? AND room_id=? AND active=1", [tenantId, workspaceId, roomId]);
 }
-export async function upsertDmLink(env: Db, input: {
-  dmLinkId?: string; tenantId: string; workspaceId: string; provider: "slack" | "teams"; connectionId: string; memberAccountId: string;
-  userId: string; externalConversationId: string; externalConversationName?: string | null; roomId: string; now: number;
-}): Promise<string> {
-  const id = input.dmLinkId ?? `sdml_${randomHex(12)}`;
-  await env.AGENT_AUDIT.prepare(
-    `INSERT INTO sync_dm_links (dm_link_id,tenant_id,workspace_id,provider,connection_id,member_account_id,user_id,external_conversation_id,external_conversation_name,room_id,state,active,created_at,updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?, 'syncing',1,?,?)
-     ON CONFLICT(tenant_id,workspace_id,provider,member_account_id,external_conversation_id) WHERE active=1
-     DO UPDATE SET external_conversation_name=COALESCE(excluded.external_conversation_name,sync_dm_links.external_conversation_name),room_id=excluded.room_id,state=CASE WHEN sync_dm_links.state='paused' THEN 'syncing' ELSE sync_dm_links.state END,updated_at=excluded.updated_at`,
-  ).bind(id,input.tenantId,input.workspaceId,input.provider,input.connectionId,input.memberAccountId,input.userId,input.externalConversationId,input.externalConversationName??null,input.roomId,input.now,input.now).run();
-  const row = await one(env,"SELECT dm_link_id FROM sync_dm_links WHERE tenant_id=? AND workspace_id=? AND provider=? AND member_account_id=? AND external_conversation_id=? AND active=1",[input.tenantId,input.workspaceId,input.provider,input.memberAccountId,input.externalConversationId]);
-  if (!row) throw new SyncStoreError("DM link could not be created.", 500);
-  return String(row.dm_link_id);
-}
 export async function updateDmLink(env: Db, dmLinkId: string, patch: Partial<{
   state: SlackSyncDmLink["state"]; liveCursor: string | null; historyCursor: string | null; historyPercent: number; historyComplete: boolean;
   retryAfterAt: number | null; lastEventAt: number | null; lastPolledAt: number | null; lastError: string | null; now: number;

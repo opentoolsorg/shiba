@@ -6,6 +6,7 @@ import { recordSlackInstallationRevocation } from "../src/slack-installations-st
 import { handleMultiInstallationSlackCallback } from "../src/slack-installations-routing.js";
 import { insertHistoricalSlackMessage, slackHistoryPage } from "../src/slack-sync-backfill.js";
 import type { Env } from "../src/env.js";
+import { ensureSlackDmLink, type MemberAccountRow } from "../src/slack-sync-advanced.js";
 
 const tenantId = "shiba";
 const workspaceId = "ws_0123456789abcdef01234567";
@@ -228,6 +229,14 @@ describe("slack sync history pagination", () => {
 });
 
 describe("advanced Slack DM synchronization", () => {
+  async function seedAdvancedMirror(env: Env, input: { connectionId: string; memberAccountId: string; userId: string; externalUserId: string }) {
+    const account: MemberAccountRow = {
+      member_account_id: input.memberAccountId, tenant_id: tenantId, workspace_id: workspaceId, provider: "slack", connection_id: input.connectionId,
+      external_workspace_id: "T123", user_id: input.userId, external_user_id: input.externalUserId, scopes_json: "[]", status: "active",
+      dm_opt_in: 1, token_key_id: null, token_cipher: null, dm_revoked_at: null, dm_poll_cursor: null,
+    };
+    return await ensureSlackDmLink(env, account, { id: "D123", is_im: true }, { now });
+  }
   async function seedDmMember(env: Env, userId: string, externalUserId: string) {
     const connection = await env.AGENT_AUDIT.prepare("SELECT connection_id FROM sync_connections").first<{ connection_id: string }>();
     const memberId = `smem_${userId.replace(/[^a-z0-9]/gi, "")}`;
@@ -239,21 +248,19 @@ describe("advanced Slack DM synchronization", () => {
     const { env, sqlite } = envWithD1();
     await connectWorkspaceSlackInstallation(env, { tenantId, workspaceId, userId: "owner@example.com", installationId: "sin_test", teamId: "T123", now });
     const { connectionId } = await seedDmMember(env, "member@example.com", "UMEMBER");
-    const { ensureExternalDmMirror } = await import("../src/sync-dm-store.js");
-    const first = await ensureExternalDmMirror(env, { tenantId, workspaceId, connectionId, userId: "member@example.com", memberAccountId: "smem_memberexamplecom", externalConversationId: "D123", provider: "slack", now });
-    const again = await ensureExternalDmMirror(env, { tenantId, workspaceId, connectionId, userId: "member@example.com", memberAccountId: "smem_memberexamplecom", externalConversationId: "D123", provider: "slack", now });
-    expect(again.dmLinkId).toBe(first.dmLinkId);
-    expect(sqlite.prepare("SELECT is_private,kind FROM collaboration_rooms WHERE room_id=?").get(first.roomId)).toMatchObject({ is_private: 1, kind: "dm" });
-    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_memberships WHERE room_id=?").get(first.roomId)!.count).toBe(1);
-    expect(sqlite.prepare("SELECT user_id FROM collaboration_memberships WHERE room_id=?").get(first.roomId)!.user_id).toBe("member@example.com");
+    const first = await seedAdvancedMirror(env, { connectionId, memberAccountId: "smem_memberexamplecom", userId: "member@example.com", externalUserId: "UMEMBER" });
+    const again = await seedAdvancedMirror(env, { connectionId, memberAccountId: "smem_memberexamplecom", userId: "member@example.com", externalUserId: "UMEMBER" });
+    expect(again!.dmLinkId).toBe(first!.dmLinkId);
+    expect(sqlite.prepare("SELECT is_private,kind FROM collaboration_rooms WHERE room_id=?").get(first!.roomId)).toMatchObject({ is_private: 1, kind: "dm" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_memberships WHERE room_id=?").get(first!.roomId)!.count).toBe(1);
+    expect(sqlite.prepare("SELECT user_id FROM collaboration_memberships WHERE room_id=?").get(first!.roomId)!.user_id).toBe("member@example.com");
   });
   it("copies one live Slack DM event into separate per-member mirrors when both sides opt in", async () => {
     const { env, sqlite } = envWithD1();
     await connectWorkspaceSlackInstallation(env, { tenantId, workspaceId, userId: "owner@example.com", installationId: "sin_test", teamId: "T123", now });
     const a = await seedDmMember(env, "one@example.com", "UONE");
     const b = await seedDmMember(env, "two@example.com", "UTWO");
-    const { ensureExternalDmMirror } = await import("../src/sync-dm-store.js");
-    for (const member of [a, b]) await ensureExternalDmMirror(env, { tenantId, workspaceId, connectionId: a.connectionId, userId: member.memberId.includes("one") ? "one@example.com" : "two@example.com", memberAccountId: member.memberId, externalConversationId: "D123", provider: "slack", now });
+    for (const member of [a, b]) await seedAdvancedMirror(env, { connectionId: a.connectionId, memberAccountId: member.memberId, userId: member.memberId.includes("one") ? "one@example.com" : "two@example.com", externalUserId: member.memberId.includes("one") ? "UONE" : "UTWO" });
     const payload = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvDmBoth", event: { type: "message", channel: "D123", channel_type: "im", user: "UONE", text: "private hello", ts: "1700000009.0001" } });
     await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvDmBoth", connectionId: a.connectionId, tenantId, workspaceId, payloadJson: payload, now });
     await processSlackInboundEvent(env, "slack", "T123", "EvDmBoth");
