@@ -21,6 +21,22 @@ const pageTitle = item.seoTitle ?? (isFeature
 const pageDescription = item.seoDescription ?? `${item.summary} Learn how Shiba keeps this work scoped, reviewable, and approval-first.`;
 const pageUrl = `https://tryshiba.dev${basePath}/${item.slug}/`;
 const workflowLabels = ['Brief', 'Approve', 'Review'];
+const weekSlots = [
+  ['Monday', '7:30'],
+  ['Tuesday', '9:00'],
+  ['Wednesday', '18:00'],
+  ['Thursday', '10:00'],
+  ['Friday', '11:00'],
+] as const;
+const playbookApps = playbook
+  ? [...new Map(playbook.cards.flatMap((playbookCard) => playbookCard.logos).map((itemLogo) => [itemLogo.label, itemLogo])).values()]
+  : [];
+const industryFeatures = [
+  ['Approval before execution', 'Every run starts as a reviewable proposal, with external publishing, sending, deployment, and payment kept as separate decisions.'],
+  ['Evidence-linked artifacts', 'Outputs are prepared with the source context, checks, assumptions, and remaining uncertainty visible enough for a human to inspect.'],
+  ['Self-hosted control', 'The workspace stays inside infrastructure you control instead of turning the workflow into a black-box automation service.'],
+  ['Scoped access by design', 'The brief names the context the employee may use, and sensitive actions stay outside the prepared artifact.'],
+] as const;
 const faqs = [
   {
     q: `What does ${item.name} help prepare?`,
@@ -198,6 +214,74 @@ const schemas = [
             </article>
           ))}
         </div>
+      </section>
+    )}
+
+    {playbook && (
+      <section class="lp-shell week-section" aria-labelledby="week-title">
+        <div class="section-head" data-motion="reveal">
+          <p class="lp-eyebrow">A week with Shiba</p>
+          <h2 id="week-title">What employee systems prepare while the team runs the business.</h2>
+          <p>Each day maps to one bounded workflow. Shiba returns the artifact and evidence for review before it is used.</p>
+        </div>
+        <div class="week-list">
+          {playbook.cards.slice(0, 5).map((card, index) => (
+            <article class="week-row" data-motion="reveal" style={`--lp-i:${index}`}>
+              <div class="week-time"><strong>{weekSlots[index][0]}</strong><span>{weekSlots[index][1]}</span></div>
+              <div>
+                <h3>{card.title}</h3>
+                <p>{card.caption}</p>
+              </div>
+              <span class="week-index">{String(index + 1).padStart(2, '0')}</span>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {playbook && (
+      <section class="lp-shell pain-section" aria-labelledby="pain-title">
+        <div class="section-head" data-motion="reveal">
+          <p class="lp-eyebrow">What keeps slipping</p>
+          <h2 id="pain-title">The work that keeps slipping.</h2>
+        </div>
+        <div class="pain-grid">
+          {playbook.painPoints.map((pain, index) => (
+            <article data-motion="reveal" style={`--lp-i:${index}`}>
+              <span>{String(index + 1).padStart(2, '0')}</span>
+              <h3>{pain.title}</h3>
+              <p>{pain.description}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {playbook && (
+      <section class="lp-shell trade-section" aria-labelledby="trade-title">
+        <div class="trade-copy" data-motion="reveal">
+          <p class="lp-eyebrow">Operating requirements</p>
+          <h2 id="trade-title">The controls that matter before delegation.</h2>
+          <div class="trade-features">
+            {industryFeatures.map(([title, description]) => (
+              <article>
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+        <aside class="trade-apps" data-motion="reveal" aria-label="Illustrative apps used in these workflows">
+          <span>The apps of the trade</span>
+          <div>
+            {playbookApps.map((itemLogo) => (
+              <span class="trade-app" title={itemLogo.label}>
+                <img src={itemLogo.src} alt={itemLogo.label} width="18" height="18" loading="lazy" decoding="async" />
+                <small>{itemLogo.label}</small>
+              </span>
+            ))}
+          </div>
+        </aside>
       </section>
     )}
 
@@ -432,6 +516,45 @@ const schemas = [
   @media (max-width: 620px) {
     .playbook-grid { grid-template-columns: 1fr; }
     .playbook-copy h3 { font-size: 19px; }
+  }
+
+  .week-section, .pain-section, .trade-section { padding-block: 10px 58px; }
+  .week-section .section-head p:not(.lp-eyebrow) { max-width: 660px; margin: 14px 0 0; color: var(--lp-ink2); font-size: 15px; line-height: 1.6; }
+  .week-list { display: grid; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); overflow: hidden; box-shadow: var(--lp-shadow); }
+  .week-row { position: relative; display: grid; grid-template-columns: 132px minmax(0,1fr) 48px; align-items: center; gap: 18px; min-height: 88px; padding: 18px 22px; }
+  .week-row + .week-row { border-top: 1px solid var(--lp-line); }
+  .week-time { display: flex; align-items: baseline; gap: 7px; color: var(--lp-ink2); }
+  .week-time strong { color: var(--lp-ink); font-size: 14px; }
+  .week-time span { font: 600 10px/1.3 var(--lp-font-mono); }
+  .week-row h3 { margin: 0 0 4px; font-size: 19px; letter-spacing: -.025em; }
+  .week-row p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.5; }
+  .week-index { color: color-mix(in srgb, var(--lp-ink2) 62%, transparent); font: 600 11px/1 var(--lp-font-mono); text-align: right; }
+  .pain-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+  .pain-grid article { min-height: 220px; padding: 24px; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); }
+  .pain-grid article > span { color: var(--lp-accent); font: 650 10px/1 var(--lp-font-mono); letter-spacing: .12em; }
+  .pain-grid h3 { margin: 42px 0 10px; font-size: 22px; line-height: 1.16; letter-spacing: -.035em; }
+  .pain-grid p { margin: 0; color: var(--lp-ink2); font-size: 13.5px; line-height: 1.6; }
+  .trade-section { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(300px,.85fr); gap: 22px; align-items: start; }
+  .trade-copy h2, .week-section h2, .pain-section h2 { margin: 0; max-width: 760px; font-size: clamp(34px, 4.8vw, 54px); line-height: 1.02; letter-spacing: -.048em; }
+  .trade-features { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-top: 28px; }
+  .trade-features article { min-height: 154px; padding: 20px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); }
+  .trade-features h3 { margin: 0 0 9px; font-size: 17px; letter-spacing: -.02em; }
+  .trade-features p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.58; }
+  .trade-apps { position: sticky; top: 96px; padding: 22px; border: 1px solid color-mix(in srgb, var(--lp-accent) 16%, var(--lp-line)); border-radius: 18px; background: color-mix(in srgb, var(--lp-accent) 4%, var(--lp-card)); }
+  .trade-apps > span { display: block; margin-bottom: 16px; color: var(--lp-ink2); font: 650 10px/1.3 var(--lp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
+  .trade-apps > div { display: flex; flex-wrap: wrap; gap: 8px; }
+  .trade-app { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 10px 0 8px; border: 1px solid var(--lp-line); border-radius: 999px; background: var(--lp-card); }
+  .trade-app img { width: 18px; height: 18px; object-fit: contain; }
+  .trade-app small { color: var(--lp-ink); font-size: 11px; font-weight: 600; }
+  @media (max-width: 900px) {
+    .pain-grid { grid-template-columns: 1fr; }
+    .trade-section { grid-template-columns: 1fr; }
+    .trade-apps { position: static; }
+  }
+  @media (max-width: 620px) {
+    .week-row { grid-template-columns: 1fr; gap: 7px; padding: 18px; }
+    .week-index { position: absolute; right: 16px; top: 16px; }
+    .trade-features { grid-template-columns: 1fr; }
   }
 
   .example-section { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: 28px; padding-block: 8px 56px; }

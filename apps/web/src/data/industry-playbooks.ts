@@ -10,6 +10,7 @@ export type IndustryPlaybook = {
   eyebrow: string;
   title: string;
   lead: string;
+  painPoints: Array<{ title: string; description: string }>;
   cards: IndustryPlaybookCard[];
 };
 
@@ -36,6 +37,11 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     eyebrow: 'Product operating system',
     title: 'The product team rhythm SaaS companies keep rebuilding.',
     lead: 'Use Shiba employees to prepare launch evidence, customer research, repository changes, and renewal-risk handoffs as inspectable artifacts. Publication, customer contact, deployment, and revenue action stay human.',
+    painPoints: [
+      { title: 'Product evidence is scattered', description: 'Customer calls, support escalation, roadmap notes, and repository state live in different tools, so prioritization becomes a weekly reconstruction exercise.' },
+      { title: 'Launch work restarts every release', description: 'Positioning, proof, channel drafts, owners, and verification steps are reassembled manually even when the release motion is repeatable.' },
+      { title: 'Renewal risk appears too late', description: 'Usage concerns, invoice context, and customer objections surface only when the renewal is already at risk instead of becoming an inspectable handoff.' },
+    ],
     cards: [
       card(
         'Start the week with product evidence',
@@ -79,6 +85,11 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     eyebrow: 'Client delivery system',
     title: 'The repeatable client workflows agencies usually hold in their heads.',
     lead: 'Standardize research, reporting, campaign drafts, delivery plans, and invoice preparation across client accounts while keeping client credentials, publishing, sending, and payment decisions outside the template.',
+    painPoints: [
+      { title: 'Every client report is rebuilt', description: 'Account teams repeatedly collect metrics, delivery notes, blockers, and proof before they can write the client-facing summary.' },
+      { title: 'Delivery context lives in too many tools', description: 'Scope, deadlines, campaign decisions, files, and handoff status fragment across client channels and project systems.' },
+      { title: 'Invoices wait on evidence collection', description: 'Billable work, expenses, and reconciliation notes are often assembled after the work instead of being prepared as delivery happens.' },
+    ],
     cards: [
       card(
         'Open every account with the same brief',
@@ -122,6 +133,11 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     eyebrow: 'Lean company leverage',
     title: 'The operating loop a small startup never has enough people for.',
     lead: 'Use one bounded employee workflow at a time for product evidence, launch preparation, customer research, repository help, and operating reviews. Setup, judgment, publishing, and external action stay with the team.',
+    painPoints: [
+      { title: 'The founder becomes the operating bottleneck', description: 'Inbox triage, investor updates, launch coordination, research synthesis, and weekly review all compete with product work.' },
+      { title: 'Customer evidence never compounds', description: 'Interviews, inbound feedback, objections, and quotes stay scattered, so roadmap decisions rely on memory instead of inspectable synthesis.' },
+      { title: 'Small launches carry repeated coordination cost', description: 'Even a narrow launch needs proof, copy, verification, owners, and rollback thinking that small teams rarely have time to structure.' },
+    ],
     cards: [
       card(
         'Start with the founder briefing',
@@ -165,6 +181,11 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     eyebrow: 'Repository workflow',
     title: 'The focused coding workflows engineering teams can actually inspect.',
     lead: 'Delegate narrow repository work as proposed branches, migration plans, release evidence, incident packets, and documentation drafts. Approval, merge, deployment, and production recovery remain human-controlled.',
+    painPoints: [
+      { title: 'Small issues interrupt senior engineers', description: 'Narrow fixes, regression triage, documentation handoffs, and release evidence are important but expensive when they break deep work.' },
+      { title: 'Release readiness is reconstructed manually', description: 'Included changes, validation output, unresolved risk, rollback ownership, and approval status are spread across the team.' },
+      { title: 'Incident evidence arrives fragmented', description: 'Alerts, timestamps, affected surfaces, mitigation notes, and customer impact need a timeline before the team can review the response.' },
+    ],
     cards: [
       card(
         'Move a scoped issue toward a pull request',
@@ -208,6 +229,11 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     eyebrow: 'Repeatable operations',
     title: 'The checklists and evidence packets operations teams keep rewriting.',
     lead: 'Convert repeated processes into reviewable runbooks, handoffs, readiness notes, recovery drafts, vendor evidence, and operating reviews while keeping accountability and sensitive decisions visible.',
+    painPoints: [
+      { title: 'Process knowledge lives in people’s heads', description: 'Repeated operational work depends on memory, scattered docs, and informal handoffs until someone writes the runbook down.' },
+      { title: 'Handoffs lose owners and evidence', description: 'Open work, deadlines, dependencies, credentials inventory, and unresolved decisions are easy to miss when responsibility changes.' },
+      { title: 'Vendor evidence is assembled too late', description: 'Contracts, receipts, invoice state, and account notes become urgent only when payment, audit, or renewal questions appear.' },
+    ],
     cards: [
       card(
         'Turn process notes into a runbook',
@@ -251,6 +277,11 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     eyebrow: 'One-person company',
     title: 'The small team workflow a solo founder can still control.',
     lead: 'Prepare founder briefings, product research, launch drafts, small repository patches, finance evidence, and weekly reviews without pretending the software replaces judgment, setup, approval, or external action.',
+    painPoints: [
+      { title: 'Sales stop during delivery weeks', description: 'Pipeline preparation, launch drafts, and follow-up queues pause exactly when client or product work becomes busy.' },
+      { title: 'Feedback never becomes product evidence', description: 'Customer messages, interviews, and support notes accumulate faster than one person can synthesize them into decisions.' },
+      { title: 'Finance evidence becomes a later scramble', description: 'Invoices, receipts, revenue notes, and tax evidence are easy to postpone until the accountant or deadline forces the work.' },
+    ],
     cards: [
       card(
         'See the company in one morning brief',
@@ -294,6 +325,11 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     eyebrow: 'First hires',
     title: 'The back office a one-person business can review.',
     lead: 'Start with small employee systems that prepare the work around client delivery: pipeline, planning, invoicing, follow-up, and tax evidence. Shiba prepares the artifact; the final send, publish, payment, and filing decisions stay human.',
+    painPoints: [
+      { title: 'Sales pause when client work gets busy', description: 'Prospecting and follow-up are easiest to delay during delivery, which leaves the pipeline empty when the project ends.' },
+      { title: 'Invoice follow-up is emotionally easy to postpone', description: 'Payment reminders, reconciliation, and escalation decisions keep slipping even when the evidence is already available.' },
+      { title: 'The inbox masquerades as urgent work', description: 'Only a few messages truly need the owner, but finding them still requires reading through everything else.' },
+    ],
     cards: [
       card(
         'Start with a leadership briefing',

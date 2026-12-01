@@ -34,6 +34,7 @@ test('every industry detail page has a Rerun-style playbook with real local inte
     const playbook = INDUSTRY_PLAYBOOKS[industry.slug];
     assert.ok(playbook, `${industry.slug} playbook exists`);
     assert.equal(playbook.cards.length, 6, `${industry.slug} has six workflow cards`);
+    assert.equal(playbook.painPoints.length, 3, `${industry.slug} has three pain points`);
     assert.match(playbook.lead, /human|approval|review|outside the template/i, `${industry.slug} keeps a control boundary`);
     for (const card of playbook.cards) {
       assert.ok(card.title.length > 8, `${industry.slug} card title`);
