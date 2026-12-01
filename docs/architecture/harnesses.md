@@ -68,6 +68,41 @@ error inside the container. Grok runs its verified headless print mode
 `cursor`/`antigravity` remain registered-but-unrunnable (no sandbox
 `supportedRuntimes` entry) until their runnability is proven.
 
+
+## Release canary evidence
+
+`.github/workflows/harness-release-canary.yml` runs every six hours (and on
+manual dispatch) with `contents: read` and no secrets. It resolves the newest
+npm releases for the three primary API-key harness packages (`opencode-ai`,
+`@anthropic-ai/claude-code`, and `@openai/codex`), installs each exact release
+in a throwaway directory, starts its CLI with
+`--version` using a scrubbed child environment, and uploads a dated JSON
+artifact comparing the latest release with the image pin.
+
+The smoke keeps package execution away from evidence writing. Before any
+package command runs, the workflow creates an unprivileged `shiba-canary` user
+and a `0700` evidence directory owned by the normal runner user. npm metadata
+reads, exit-status capture, and JSON writing run as that runner user; npm
+installs and CLI probes run through `sudo -u shiba-canary` with `env -i`. The
+trusted parent captures probe output and status directly, kills leftover
+isolated-user processes between lanes and before upload, writes the artifact as
+`0600`, and records this isolation in the evidence. The artifact is protected,
+not cryptographically attested: a package still controls its own exit status
+and output, can make its lane fail or consume the job's resources, and could
+escape this boundary only through a Linux, sudo, runner-image, or GitHub
+Actions compromise. The evidence therefore means the trusted runner observed
+those exact newest-release probes; it is not proof that a package is benign.
+Authenticated model execution, subscription entitlement, and the isolated
+image/model probes in `harness-canary.yml.disabled` still require their
+separate credential and runner isolation approvals.
+
+Vendor and model names belong in harness/model/provider adapters. The operation,
+MCP gateway/catalog, employee policy, runtime-store, and delegation cores are
+kept vendor-neutral by `scripts/check-vendor-boundaries.mjs`, wired into
+`pnpm lint:imports`. That check is a ratchet for the migrated core seams; broad
+legacy orchestrator and routing modules still require inventory and migration
+before a repository-wide vendor-name ban would be honest.
+
 **Caveat carried from `docs/plans/plan.md` §2.0:** only OpenCode has completed a live run.
 The other lanes are unit-tested against their documented stream formats;
 the ACP lanes additionally need the sandbox image rebuilt with their

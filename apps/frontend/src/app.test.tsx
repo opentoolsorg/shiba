@@ -1391,11 +1391,12 @@ describe("app Work and Threads routing", () => {
     const builder = { id: "cag-builder", slug: "builder", version: 1, config: { name: "Builder", instructions: "Build.", harness: "opencode" } };
     const scout = { id: "cag-scout", slug: "scout", version: 1, config: { name: "Scout", instructions: "Review the supplied data.", harness: "opencode" } };
     let hired = false;
+    const scoutThreadId = "12121212-1212-4212-8212-121212121212";
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
       const path = String(url);
       if (/^\/api\/employee-tools\/[^/]+\/policy$/.test(path)) return Response.json({ grants: [], toolScopes: [] });
-      if (path === "/api/sessions" && options?.method === "POST") return Response.json({ session: { id: "scout-thread", name: scout.config.name, agentName: "scout-agent", updatedAt: 1, metadata: { customAgentId: scout.id } } });
+      if (path === "/api/sessions" && options?.method === "POST") return Response.json({ session: { id: scoutThreadId, name: scout.config.name, agentName: "scout-agent", updatedAt: 1, metadata: { customAgentId: scout.id } } });
       if (path === "/api/v1/employees") return Response.json({ agents: hired ? [builder, scout] : [builder] });
       if (path !== "/api/custom-agents") return originalFetch(url, options);
       if (options?.method === "POST") {
@@ -1406,6 +1407,8 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
     await screen.findByRole("heading", { name: "Your employee roster" });
+    const builderNewThread = await screen.findByRole("button", { name: `New thread with ${builder.config.name}` }) as HTMLButtonElement;
+    await waitFor(() => expect(builderNewThread.disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
     const name = screen.getByLabelText("Name");
     expect(document.activeElement).toBe(name);

@@ -1,6 +1,7 @@
-import type { DelegatedRun, SpineEvent } from "@shiba/shared";
+import type { SpineEvent } from "@shiba/shared";
 import { isDeviceActive } from "../device-auth.js";
 import type { V1Context } from "./context.js";
+import { readAllRuns } from "./runs.js";
 
 const POLL_MS = 2_000;
 // Device revocation is checked once at connect; long-lived streams re-check on this cadence.
@@ -23,9 +24,9 @@ async function readSpine(ctx: V1Context, since: number | null): Promise<Spine | 
 
 // threads.ts publishes a thread's projectId as its repoUrl; events match it.
 async function readProjects(ctx: V1Context, into: Map<string, string>): Promise<Response | null> {
-  const response = await ctx.forward("GET", "/api/runs");
-  if (!response.ok) return response;
-  for (const run of (await response.json() as { runs?: DelegatedRun[] }).runs ?? []) into.set(run.runId, run.repoUrl);
+  const runs = await readAllRuns(ctx);
+  if (runs instanceof Response) return runs;
+  for (const run of runs) into.set(run.runId, run.repoUrl);
   return null;
 }
 
