@@ -18,6 +18,7 @@ const selfHosted = document.getElementById("self-hosted");
 const fields = document.getElementById("self-hosted-fields");
 const input = document.getElementById("url");
 const button = form.querySelector("button");
+const buttonLabel = button.textContent;
 const hostedUrl = document.getElementById("hosted-url");
 
 // Origin main considers "the hosted product"; the page never invents one.
@@ -69,11 +70,20 @@ input.addEventListener("input", () => {
   if (error.textContent) setError("");
 });
 
+// Match the browser behavior people expect: example.com means secure HTTPS,
+// while a bare loopback address stays on the local development HTTP server.
+function normalizeServerAddress(value) {
+  const trimmed = value.trim();
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
+  if (/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?#]|$)/i.test(trimmed)) return `http://${trimmed}`;
+  return `https://${trimmed}`;
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (button.disabled) return;
   setError("");
-  const target = selfHosted.checked ? input.value.trim() : hostedOrigin;
+  const target = selfHosted.checked ? normalizeServerAddress(input.value) : hostedOrigin;
   if (!target) {
     setError("Enter the address of your Shiba server.");
     return;
@@ -83,8 +93,10 @@ form.addEventListener("submit", async (event) => {
     input.focus();
     return;
   }
+  if (selfHosted.checked) input.value = target;
   input.disabled = true;
   button.disabled = true;
+  button.textContent = "Connecting…";
   try {
     const result = await window.shibaSetup.setUrl(target);
     if (result && !result.ok) {
@@ -95,5 +107,6 @@ form.addEventListener("submit", async (event) => {
   } finally {
     input.disabled = false;
     button.disabled = false;
+    button.textContent = buttonLabel;
   }
 });

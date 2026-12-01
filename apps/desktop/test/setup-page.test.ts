@@ -9,7 +9,14 @@ import { describe, expect, it } from "vitest";
 
 const SOURCE = readFileSync(join(__dirname, "..", "src", "setup.js"), "utf8");
 
-type Page = { readonly error: string | null; submit(): Promise<void> };
+type Page = {
+  readonly error: string | null;
+  readonly input: { value: string };
+  readonly selfHosted: { checked: boolean };
+  readonly hosted: { checked: boolean };
+  readonly sent: string[];
+  submit(): Promise<void>;
+};
 
 function runSetup(result: unknown): Page {
   const state: { error: string | null } = { error: null };
@@ -42,6 +49,7 @@ function runSetup(result: unknown): Page {
     },
     querySelector: () => button,
   };
+  const sent: string[] = [];
   const elements: Record<string, unknown> = {
     error,
     form,
@@ -55,7 +63,7 @@ function runSetup(result: unknown): Page {
     URLSearchParams,
     URL,
     location: { search: "?hosted=https://app.tryshiba.dev" },
-    window: { shibaSetup: { setUrl: async () => result } },
+    window: { shibaSetup: { setUrl: async (url: string) => { sent.push(url); return result; } } },
     document: {
       getElementById: (id: string) => elements[id] ?? null,
       querySelector: () => button,
@@ -67,6 +75,10 @@ function runSetup(result: unknown): Page {
     get error() {
       return state.error;
     },
+    input,
+    selfHosted,
+    hosted,
+    sent,
     submit: () => submit!({ preventDefault() {} }),
   };
 }
@@ -92,5 +104,19 @@ describe("setup page rejection copy", () => {
     const page = runSetup({ ok: false, code: "something_new" });
     await page.submit();
     expect(page.error).toBe("Could not save that address. Check the URL and try again.");
+  });
+
+  it.each([
+    ["shiba.example.com", "https://shiba.example.com"],
+    ["localhost:8787", "http://localhost:8787"],
+    ["127.0.0.1:8787", "http://127.0.0.1:8787"],
+  ])("normalizes %s before saving", async (typed, expected) => {
+    const page = runSetup({ ok: true });
+    page.hosted.checked = false;
+    page.selfHosted.checked = true;
+    page.input.value = typed;
+    await page.submit();
+    expect(page.sent).toEqual([expected]);
+    expect(page.input.value).toBe(expected);
   });
 });
