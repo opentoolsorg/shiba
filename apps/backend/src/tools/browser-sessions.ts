@@ -21,6 +21,7 @@ export const browserControlSchema = z.union([
 
 export type BrowserControl = z.output<typeof browserControlSchema>;
 export type BrowserControlInput = Extract<BrowserControl, { action: "input" }>["input"];
+export type BrowserSecretKind = "password" | "otp" | "card" | "secret";
 export type BrowserCommand =
   | { kind: "open"; runId: string; url: string; profile?: BrowserProfileRef }
   | { kind: "read" | "close" | "end" | "snapshot" }
@@ -31,6 +32,12 @@ export type BrowserCommand =
   | { kind: "frame"; actor: string }
   | { kind: "control"; actor: string; runId: string; control: BrowserControl }
   | { kind: "prepare-sign-in" | "sign-in"; loginId: string; actor: string; toolCallId: string }
+  | { kind: "validate-secret-target"; ref: string; origin: string }
+  | { kind: "fill-secret"; actor: string; browserKey: string; toolCallId: string }
+  | { kind: "secret-prepare"; actor: string; browserKey: string; toolCallId: string; origin: string; label: string; ref: string; secretKind: BrowserSecretKind }
+  | { kind: "secret-submit"; actor: string; toolCallId: string; secret: string }
+  | { kind: "secret-cancel"; actor: string; toolCallId: string }
+  | { kind: "secret-describe" | "secret-take"; browserKey: string; toolCallId: string }
   | { kind: "chrome-enqueue"; actor: string; runId: string; input: ChromeBrowserInput }
   | { kind: "chrome-status"; actor: string; runId: string; commandId: string }
   | { kind: "chrome-poll"; actor: string; runId: string }
@@ -44,6 +51,10 @@ export function chatBrowserKey(threadName: string) {
 
 export function chromeBrowserKey(threadName: string) {
   return JSON.stringify(["chrome", threadName]);
+}
+
+export function secretRequestKey(toolCallId: string) {
+  return JSON.stringify(["secret-request", toolCallId]);
 }
 
 export class BrowserSessionError extends Error {}

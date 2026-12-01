@@ -209,8 +209,10 @@ export const handlers = {
     return handleWorkspaceIntegrations(request, env);
   },
   async browserResponse({ env, request, url }: RequestContext): Promise<Response> {
-    const { handleBrowserLogins, handleBrowserSession } = await import("../tools/browser-routes.js");
-    return url.pathname === "/api/sessions/browser" ? handleBrowserSession(request, env) : handleBrowserLogins(request, env);
+    const { handleBrowserLogins, handleBrowserSecretRequests, handleBrowserSession } = await import("../tools/browser-routes.js");
+    if (url.pathname === "/api/sessions/browser") return handleBrowserSession(request, env);
+    if (url.pathname === "/api/browser-secret-requests") return handleBrowserSecretRequests(request, env);
+    return handleBrowserLogins(request, env);
   },
   async chromeBrowserResponse({ env, request }: RequestContext): Promise<Response | null> {
     return (await import("../tools/chrome-browser-routes.js")).handleChromeBrowserBridge(request, env);
