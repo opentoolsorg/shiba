@@ -6,10 +6,11 @@
  * receipt-map eviction.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AGENT_PRINCIPAL_HEADER } from "@shiba/shared";
 import { formatAgentResult } from "../src/opencode-input.js";
 import { CodingOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
-import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
+import { productionEnvStubs, sendWorkerRequest, setStateLikeProduction } from "./orchestrator-host.js";
 import {
   approvalEvidenceFor,
   automationCommandId,
@@ -213,6 +214,58 @@ describe("run.queue command receipt", () => {
     const a = (await first.json()) as { approvalId: string };
     const b = (await second.json()) as { approvalId: string };
     expect(a.approvalId).not.toBe(b.approvalId);
+    expect(instance.state.pendingApprovals).toHaveLength(2);
+  });
+
+  it("does not alias a legacy operator receipt across distinct scoped command ids", async () => {
+    const instance = agent();
+    const queued = await instance.onRequest(queueBody("fix"));
+    const { approvalId } = (await queued.json()) as { approvalId: string };
+    instance.setState({
+      ...instance.state,
+      commandReceipts: putCommandReceipt(instance.state.commandReceipts ?? {}, {
+        commandId: "queue:operator:build-42",
+        kind: "run.queue",
+        outcome: "queued",
+        approvalId,
+        threadKey: "default",
+        at: Date.now(),
+      }),
+    });
+
+    const distinct = await instance.onRequest(queueBody("fix", { commandId: "build-42" }));
+    const distinctBody = (await distinct.json()) as { approvalId: string; deduped?: boolean };
+    expect(distinctBody.approvalId).not.toBe(approvalId);
+    expect(distinctBody.deduped).toBeUndefined();
+    expect(instance.state.pendingApprovals).toHaveLength(2);
+
+    const compatible = await instance.onRequest(queueBody("fix", { commandId: "operator:build-42" }));
+    const compatibleBody = (await compatible.json()) as { approvalId: string; deduped?: boolean };
+    expect(compatibleBody.approvalId).toBe(approvalId);
+    expect(compatibleBody.deduped).toBe(true);
+    expect(instance.state.pendingApprovals).toHaveLength(2);
+  });
+
+  it("scopes caller commandId replay to the vouched agent principal", async () => {
+    const instance = agent();
+    const commandId = "shared-command";
+    const asAgent = (principal: string) => {
+      const request = queueBody("fix", { commandId });
+      request.headers.set(AGENT_PRINCIPAL_HEADER, principal);
+      return sendWorkerRequest(instance, request);
+    };
+
+    const first = await asAgent("agent-a");
+    const replay = await asAgent("agent-a");
+    const otherPrincipal = await asAgent("agent-b");
+    const a = (await first.json()) as { approvalId: string };
+    const b = (await replay.json()) as { approvalId: string; deduped?: boolean };
+    const c = (await otherPrincipal.json()) as { approvalId: string; deduped?: boolean };
+
+    expect(b.approvalId).toBe(a.approvalId);
+    expect(b.deduped).toBe(true);
+    expect(c.approvalId).not.toBe(a.approvalId);
+    expect(c.deduped).toBeUndefined();
     expect(instance.state.pendingApprovals).toHaveLength(2);
   });
 });
