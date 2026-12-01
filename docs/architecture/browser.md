@@ -19,7 +19,11 @@ it sends named commands; the DO is the only owner of the `Page`.
 - `src/tools/browser-profiles.ts` — encrypted per-employee cookie profiles.
   Profile ciphertext is vault-bound by purpose, organization, employee, and
   exact origin; plaintext cookies never appear in tool output or audit args.
-- `src/tools/browser-routes.ts` — HTTP routes for dashboard panel operations.
+  Operators can bootstrap an exact-origin profile, list metadata, and revoke
+  one origin or all origins from Employee tool policy; employee deletion also
+  removes profile state.
+- `src/tools/browser-routes.ts` — HTTP routes for dashboard panel operations,
+  saved-login management, and sealed masked-secret submission/cancellation.
 - `src/tools/browser-url.ts` — `assertPublicBrowserUrl`, the SSRF guard: only
   public http(s) origins; private/link-local IPs are refused before any
   navigation *and* re-checked on every read of `page.url()` (`pageUrl`), so a
@@ -51,8 +55,19 @@ ephemeral refs (`r<revision>.e<n>`). `browser_snapshot` refreshes those refs;
 `browser_click` and `browser_type` accept either a selector (with the existing
 approval gate) or one fresh ref. Ref use is approval-gated in chat; the DO also
 rejects sensitive credential fields and unapproved submit-like targets using
-server-owned snapshot metadata. Refs are generation-scoped: after an action
-returns a new snapshot, old refs fail closed. Cookie-consent rejection is a
+server-owned snapshot metadata. Ref targets expose and persist only the
+redacted display label copy shown in the snapshot. Exact canonical labels are
+held only in non-persisted Durable Object memory for freshness comparison, so
+ordinary browsing does not depend on vault configuration and a Durable Object
+restart fails closed until a fresh snapshot. Canonical labels use one shared
+Unicode-code-point-safe capture/verification helper, which also uses the same
+full canonical label for sensitivity classification; exact labels over 1,024
+code points are not truncatingly compared and fail closed instead. Two distinct echoed labels that
+redact to the same display text therefore cannot pass as the same control. Refs are
+generation-scoped: after an action returns a new snapshot, old refs fail
+closed. Before using a ref the DO re-inspects the structural selector in the page and requires the visible role,
+tag, exact canonical label, sensitivity, and submit-like classification to match the captured
+snapshot metadata; changed or ambiguous elements fail closed. Cookie-consent rejection is a
 fixed server-owned helper that only clicks explicit reject/decline/necessary
 labels; ambiguous or accept-only banners are left alone. Bot-check markers are
 reported as takeover guidance and are never bypassed.
@@ -65,7 +80,59 @@ employee action dispatcher carry server-vouched employee identity outside tool
 arguments. Those sessions use the `browser_profile_states` table: same-origin
 cookies are captured after state-changing actions, encrypted at rest, restored
 before navigation for exactly the same organization/employee/origin, and are
-not shared with other employees or unprofiled browser sessions.
+not shared with other employees or unprofiled browser sessions. Operator
+bootstrap is idempotent and additive: the first use creates an exact-origin
+binding with empty encrypted state, while repeat bootstrap preserves cookies
+already captured for that origin. Profiles are HTTPS-only: plain HTTP cookies
+are not restored or newly persisted. Legacy HTTP rows may still exist from the
+earlier implementation, so single-origin revocation accepts exact public HTTP
+or HTTPS origins while bootstrap remains HTTPS-only. Reviving a tombstoned origin is a single
+conditional upsert so revocation cannot be half-cleared. Revocation replaces state with a tombstone
+for one origin or every stored origin, preventing a still-open session from writing the revoked profile back.
+It does not expose cookies. Active browser sessions are short-lived and may
+already hold cookies in memory, so revocation is a stored-profile cleanup boundary rather than
+remote logout; operators should use site sign-out or session close when a
+live session exists.
+
+## Masked secret fill
+
+`browser_request_secret` is the generalized secret path beyond saved-login
+sign-in. It is available only in signed-in private dashboard Chat. Before an
+approval is minted the backend verifies that the current page is on the exact
+HTTPS origin and that the requested fresh snapshot ref is still a sensitive
+password, code, card, or secret field. It also stages a separate short-lived
+secret-request Durable Object keyed by the tool call.
+
+The approval card is the only collection surface. A person types into its
+password input; chat text, model context, approvals, telemetry, and tool
+arguments never receive the value. The card posts it once to
+`/api/browser-secret-requests`, where it is encrypted with vault purpose
+`browser-secret` and additional authenticated data containing the actor, tool
+call, and exact origin. Rejecting awaits an idempotent cancellation and deletes
+the request when present. After human
+approval the browser session takes the ciphertext exactly once, fills the
+staged sensitive ref only while the page remains on the same exact origin,
+deletes the request, and reports only metadata plus a redacted snapshot. The
+session validates origin, target sensitivity, and exact ref freshness before
+consuming the one-shot request, then records sealed credential use before the
+fill. The fill itself is navigation-race safe: a secretless validation runs in
+one isolated browser execution context, and the secret is sent only to that
+same context after validation. Cross-document navigation destroys the context
+before the second call, while the fill call revalidates origin and target
+atomically before writing the value. The write is input-compatible rather than
+a bare value assignment: it focuses the control, replaces pre-existing field
+content, tolerates constrained inputs that reject selection writes, and emits
+keyboard events with legacy `keyCode`/`charCode`/`which` values plus the
+beforeinput, input, and change lifecycle while inserting the value. Completing
+that write/event sequence is success; verification logic may legitimately
+clear an accepted one-time code afterwards. Fill or navigation failure cannot leave
+an unfenced browser or reusable request. Subsequent snapshots and reads decrypt only server-owned
+ciphertext retained for the life of the browser session for redaction
+matching; raw, URL-encoded, and base64/base64url forms are stripped. After
+credential use the displayed URL is reduced to origin so reflected paths
+cannot echo the value; before credential use path output is redacted and query
+strings remain hidden. Batch browser steps and agent screenshots are disabled
+after credential use, and the one-shot request cannot be replayed.
 
 ## Teach by demonstration
 
@@ -165,7 +232,10 @@ store-key decision are outside this repository.
 ## Frontend
 
 `apps/frontend/src/components/BrowserPanel.tsx` renders the live frame and
-the take-over / release controls. It talks to `browser-routes.ts`, never to
+the take-over / release controls. `ApprovalCard.tsx` renders the masked secret
+card, and `EmployeeBrowserProfiles.tsx` renders exact-origin bootstrap and
+revocation metadata inside Employee tool policy using the shared dashboard
+tokens. It talks to `browser-routes.ts`, never to
 the agent's tool path — the human channel and the agent channel are separate.
 
 ## Rules for changes
