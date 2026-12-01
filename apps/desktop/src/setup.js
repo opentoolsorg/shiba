@@ -70,12 +70,13 @@ input.addEventListener("input", () => {
   if (error.textContent) setError("");
 });
 
-// Match the browser behavior people expect: example.com means secure HTTPS,
-// while a bare loopback address stays on the local development HTTP server.
+// Match the browser behavior people expect: a bare host means secure HTTPS.
+// Scheme-like input is left unchanged so validation can reject non-HTTP(S)
+// schemes instead of hiding them inside another https:// prefix.
 function normalizeServerAddress(value) {
   const trimmed = value.trim();
+  if (/^https?:/i.test(trimmed)) return trimmed;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
-  if (/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?#]|$)/i.test(trimmed)) return `http://${trimmed}`;
   return `https://${trimmed}`;
 }
 

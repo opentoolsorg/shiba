@@ -108,8 +108,10 @@ describe("setup page rejection copy", () => {
 
   it.each([
     ["shiba.example.com", "https://shiba.example.com"],
-    ["localhost:8787", "http://localhost:8787"],
-    ["127.0.0.1:8787", "http://127.0.0.1:8787"],
+    ["localhost:8787", "https://localhost:8787"],
+    ["127.0.0.1:8787", "https://127.0.0.1:8787"],
+    ["[::1]:8787", "https://[::1]:8787"],
+    ["https:/shiba.example.com", "https:/shiba.example.com"],
   ])("normalizes %s before saving", async (typed, expected) => {
     const page = runSetup({ ok: true });
     page.hosted.checked = false;
