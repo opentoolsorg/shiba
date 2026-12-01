@@ -3,6 +3,7 @@ import type { WorkspaceNotificationPrefs } from "@shiba/shared";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
 import { Card } from "../settings-ui";
+import { WebPushCard } from "./WebPushCard";
 
 const PREFS: Array<{ key: keyof WorkspaceNotificationPrefs; label: string; blurb: string }> = [
   { key: "mentions", label: "Mentions", blurb: "When someone @-mentions you in a channel or DM." },
@@ -14,6 +15,7 @@ const PREFS: Array<{ key: keyof WorkspaceNotificationPrefs; label: string; blurb
 export function NotificationPrefsSection({ onNavigate }: { onNavigate?: (view: AppNavView) => void }): JSX.Element {
   return (
     <>
+      <WebPushCard />
       <NotificationPrefsCard />
       <section role="note" aria-label="Preferences do not grant approval" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-[var(--warning-subtle)] px-4 py-3 text-xs leading-relaxed text-[var(--fg)]">
         <p className="font-medium">Preferences do not grant approval</p>

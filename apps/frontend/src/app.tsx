@@ -131,6 +131,7 @@ import { AppNavRail, APP_NAV_ITEMS, type AppNavView } from "./components/AppNavR
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import { ShibaMark } from "./components/ShibaMark";
 import { authClient } from "./auth-client";
+import { unsubscribeFromWebPush } from "./webpush";
 import { CommandPalette } from "./components/palette/CommandPalette";
 import { SETTINGS_SECTION_LABELS } from "./components/settings-sections";
 import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
@@ -1462,6 +1463,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const handleSignOut = useCallback(async () => {
     closeSettings();
     flushDraft();
+    await unsubscribeFromWebPush().catch(() => {});
     await authClient.signOut().catch(() => {});
     firstRunProgressClient.current?.reset();
     setTask(""); setSelectedOnboardingDraftRef(null); setPendingOnboardingDraft(null);
