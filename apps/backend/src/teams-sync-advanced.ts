@@ -165,10 +165,11 @@ const millis = (value: unknown, fallback: number): number => {
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 };
+const hasControlCharacter = (value: string): boolean => [...value].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127);
 const cleanId = (value: unknown, maxLength = 256): string | null => {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
-  if (!trimmed || trimmed.length > maxLength || /[\u0000-\u001f\u007f]/.test(trimmed)) return null;
+  if (!trimmed || trimmed.length > maxLength || hasControlCharacter(trimmed)) return null;
   return trimmed;
 };
 const escapeHtml = (value: string): string =>
@@ -1209,7 +1210,7 @@ interface AttachmentCandidate {
 }
 
 const safeFileName = (value: string | null | undefined, fallback: string): string => {
-  const candidate = (value ?? fallback).replace(/[\\/\u0000-\u001f\u007f]/g, "_").trim();
+  const candidate = [...(value ?? fallback)].map((character) => character === "\\" || character === "/" || hasControlCharacter(character) ? "_" : character).join("").trim();
   return (candidate || fallback).slice(0, 160);
 };
 const safeMime = (value: string | null | undefined): string => {
@@ -2069,7 +2070,7 @@ export function validateTeamsOutboundOperationPayload(kind: TeamsOutboundOperati
     const mime = typeof input.mime === "string" ? input.mime : "";
     const sizeBytes = typeof input.sizeBytes === "number" ? input.sizeBytes : NaN;
     const source = input.source;
-    if (!fileName || fileName.length > 160 || /[\\/:\u0000-\u001f]/.test(fileName)) return { ok: false, reason: "Attachment payload requires a safe fileName." };
+    if (!fileName || fileName.length > 160 || fileName.split("").some((character) => character === "\\" || character === "/" || character === ":" || hasControlCharacter(character))) return { ok: false, reason: "Attachment payload requires a safe fileName." };
     if (!safeMime(mime) || safeMime(mime) === "application/octet-stream" && mime !== "application/octet-stream") return { ok: false, reason: "Attachment payload requires a safe MIME type." };
     if (!Number.isInteger(sizeBytes) || sizeBytes < 0 || sizeBytes > DEFAULT_MAX_ATTACHMENT_BYTES) return { ok: false, reason: `Attachment payload sizeBytes must be between 0 and ${DEFAULT_MAX_ATTACHMENT_BYTES}.` };
     if (!source || typeof source !== "object" || Array.isArray(source)) return { ok: false, reason: "Attachment payload requires an r2 or driveItem source." };
