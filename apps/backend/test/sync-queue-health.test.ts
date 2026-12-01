@@ -1,3 +1,4 @@
+import { slackSyncHealthSchema } from "@shiba/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import {
@@ -310,9 +311,9 @@ describe("sync inbound queue consumer", () => {
     expect(result.workspaceResults).toHaveLength(2);
     expect(result.workspaceResults[0]).toMatchObject({ leaseAcquired: true, selectedEvents: 2, succeededEvents: 2 });
     expect(result.workspaceResults[1]).toMatchObject({ leaseAcquired: true, selectedEvents: 1, succeededEvents: 1 });
-    expect(sqlite.prepare("SELECT status FROM sync_inbound_events WHERE event_id='e3'").get()!.status).toBe("received");
-    expect(sqlite.prepare("SELECT status FROM sync_inbound_events WHERE event_id='e4'").get()!.status).toBe("received");
-    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM sync_workspace_ingest_leases WHERE lease_until=0").get()!.count).toBe(2);
+    expect(sqlite.prepare("SELECT status FROM sync_inbound_events WHERE event_id='e3'").get()?.status).toBe("received");
+    expect(sqlite.prepare("SELECT status FROM sync_inbound_events WHERE event_id='e4'").get()?.status).toBe("received");
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM sync_workspace_ingest_leases WHERE lease_until=0").get()?.count).toBe(2);
   });
 
   it("selects received, failed, and expired processing rows but not terminal, fresh, or exhausted rows", async () => {
@@ -362,11 +363,11 @@ describe("sync inbound queue consumer", () => {
     if (!lease) return;
     lease.leaseUntil = now + 9_000;
     await expect(extendSyncWorkspaceIngestLease(env, scope, lease, now + 1_000)).resolves.toBe(true);
-    expect(sqlite.prepare("SELECT lease_until FROM sync_workspace_ingest_leases").get()!.lease_until).toBe(now + 9_000);
+    expect(sqlite.prepare("SELECT lease_until FROM sync_workspace_ingest_leases").get()?.lease_until).toBe(now + 9_000);
     await releaseSyncWorkspaceIngestLease(env, scope, "wrong-token", now + 2_000);
-    expect(sqlite.prepare("SELECT lease_until FROM sync_workspace_ingest_leases").get()!.lease_until).toBe(now + 9_000);
+    expect(sqlite.prepare("SELECT lease_until FROM sync_workspace_ingest_leases").get()?.lease_until).toBe(now + 9_000);
     await releaseSyncWorkspaceIngestLease(env, scope, lease.leaseToken, now + 3_000);
-    expect(sqlite.prepare("SELECT lease_until FROM sync_workspace_ingest_leases").get()!.lease_until).toBe(0);
+    expect(sqlite.prepare("SELECT lease_until FROM sync_workspace_ingest_leases").get()?.lease_until).toBe(0);
   });
 
   it("acks owned sync hints, ignores foreign shared-queue messages, and keeps malformed hints harmless", async () => {
@@ -393,7 +394,7 @@ describe("sync inbound queue consumer", () => {
     expect(validAck).toHaveBeenCalledTimes(1);
     expect(malformedAck).toHaveBeenCalledTimes(1);
     expect(foreignAck).not.toHaveBeenCalled();
-    expect(sqlite.prepare("SELECT status FROM sync_inbound_events WHERE event_id='EvBatch'").get()!.status).toBe("processed");
+    expect(sqlite.prepare("SELECT status FROM sync_inbound_events WHERE event_id='EvBatch'").get()?.status).toBe("processed");
   });
 });
 
@@ -540,6 +541,21 @@ describe("sync provider health", () => {
       expect(health.remediation).toContain(remediation);
     }
 
+    expect(slackSyncHealthSchema.parse(health)).toMatchObject({
+      eventVolume24h: 7,
+      inboundBacklog: 5,
+      inboundDead: 1,
+      outboundPending: 2,
+      outboundUnknown: 2,
+      outboundBlocked: 2,
+      operationPending: 1,
+      operationUnsupported: 1,
+      rateLimitedLinks: 1,
+      pausedLinks: 1,
+      dmLinksTotal: 3,
+      dmLinksPaused: 1,
+      lastEventAt: now - 10 * 60_000,
+    });
     const serialized = JSON.parse(JSON.stringify(health)) as typeof health;
     expect(serialized.eventsSinceStart).toEqual(health.eventsSinceStart);
     const exposed = JSON.stringify(health);

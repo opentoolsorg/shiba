@@ -60,7 +60,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | oauth-consent | authenticated | `*` | `^/oauth/authorize$` | session | Browser consent requires session. |
 | waitlist-signup | authenticated | `*` | `^/api/waitlist$` | public | Anonymous signup; public ingress permits POST only. |
 | waitlist-admin | authenticated | `*` | `^/api/admin/waitlist$` | session |  |
-| callbackMethod | authenticated | `*` | `^/api/(?:slack/(?:events\|sync/events\|command\|interact)\|telegram/webhook\|discord/interactions\|github/webhook\|linear/webhook\|sentry/webhook\|trigger)$` | signature |  |
+| callbackMethod | authenticated | `*` | `^/api/(?:slack/(?:events\|command\|interact)\|telegram/webhook\|discord/interactions\|github/webhook\|linear/webhook\|sentry/webhook\|trigger)$` | signature |  |
 | health | authenticated | `*` | `^/(?:api\|internal)/health$` | public | Read-only health; ingress permits GET/HEAD only. |
 | metadata | authenticated | `*` | `^/api/(?:whoami$\|email/openapi\.json$\|setup/\|agents$\|model-config)` | session |  |
 | workspaceEventsResponse | authenticated | `*` | `^/api/workspaces/[^/]+/events$` | session | Existing precedence: workspace handler consumes this path first. |

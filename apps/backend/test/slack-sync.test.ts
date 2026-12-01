@@ -258,6 +258,6 @@ describe("advanced Slack DM synchronization", () => {
     await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvDmBoth", connectionId: a.connectionId, tenantId, workspaceId, payloadJson: payload, now });
     await processSlackInboundEvent(env, "slack", "T123", "EvDmBoth");
     expect(sqlite.prepare("SELECT COUNT(DISTINCT room_id) AS count FROM collaboration_messages WHERE body='private hello'").get()!.count).toBe(2);
-    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM sync_message_map WHERE external_channel_id LIKE 'D123:%'").get()!.count).toBe(1 + 1);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM sync_message_map WHERE external_channel_id LIKE '%D123'").get()!.count).toBe(1 + 1);
   });
 });

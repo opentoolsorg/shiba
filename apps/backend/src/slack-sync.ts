@@ -175,7 +175,7 @@ export async function processSlackInboundEvent(env: Env, provider: string, teamI
       : { results: [] };
     if ((dmRows.results ?? []).length > 0) {
       for (const dm of dmRows.results ?? []) {
-        const dmLink = { linkId: String(dm.dm_link_id), roomId: String(dm.room_id), externalChannelId: event.channel, mapChannelId: `${event.channel}:${String(dm.dm_link_id)}` };
+        const dmLink = { linkId: String(dm.dm_link_id), roomId: String(dm.room_id), externalChannelId: event.channel, mapChannelId: `dm:${String(dm.member_account_id)}:${event.channel}` };
         if (event.type === "message") await processSlackMessageEvent(env, scope.tenantId, scope.workspaceId, teamId, found.connection.connectionId, dmLink, event);
         else if (event.type === "reaction_added" || event.type === "reaction_removed") await processSlackReactionEvent(env, scope, teamId, dmLink, event);
         await updateDmLink(env, String(dm.dm_link_id), { state: "syncing", lastEventAt: now, lastError: null, now });

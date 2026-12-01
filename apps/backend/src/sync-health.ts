@@ -71,6 +71,7 @@ export interface SyncProviderHealth extends SlackSyncHealth {
   dmLinkStates: SyncLinkStateCounts;
   rateLimitedDmLinks: number;
   rateLimited: SyncLinkHealthDetail[];
+  rateLimitedTruncated: boolean;
   errorLinks: number;
   attentionLinks: SyncLinkHealthDetail[];
   attentionLinksTruncated: boolean;
@@ -354,15 +355,15 @@ export async function computeSyncProviderHealth(
        FROM sync_channel_links
        WHERE tenant_id=? AND workspace_id=? AND provider=? AND active=1 AND
          (state IN ('paused','error') OR (retry_after_at IS NOT NULL AND retry_after_at>?))
-       ORDER BY updated_at ASC LIMIT ?`,
-      [...scope, now, ATTENTION_DETAIL_LIMIT + 1]),
+       ORDER BY updated_at ASC`,
+      [...scope, now]),
     allRows(env,
       `SELECT dm_link_id AS id,state,retry_after_at,last_error
        FROM sync_dm_links
        WHERE tenant_id=? AND workspace_id=? AND provider=? AND active=1 AND
          (state IN ('paused','error') OR (retry_after_at IS NOT NULL AND retry_after_at>?))
-       ORDER BY updated_at ASC LIMIT ?`,
-      [...scope, now, ATTENTION_DETAIL_LIMIT + 1]),
+       ORDER BY updated_at ASC`,
+      [...scope, now]),
     firstRow(env,
       `SELECT status FROM sync_connections WHERE tenant_id=? AND workspace_id=? AND provider=?`,
       scope),
@@ -385,19 +386,18 @@ export async function computeSyncProviderHealth(
   const channelDetails = channelAttentionRows.map((row) => detailFromRow("channel", row));
   const dmDetails = dmAttentionRows.map((row) => detailFromRow("dm", row));
   const allDetails = [...channelDetails, ...dmDetails];
-  const truncated = allDetails.length > ATTENTION_DETAIL_LIMIT;
-  const visibleDetails = allDetails.slice(0, ATTENTION_DETAIL_LIMIT);
-
-  const attentionLinks = visibleDetails.filter((detail) => detail.state === "paused" || detail.state === "error");
-  const rateLimited = visibleDetails.filter((detail) => detail.retryAfterAt !== null && detail.retryAfterAt > now);
+  const allAttentionLinks = allDetails.filter((detail) => detail.state === "paused" || detail.state === "error");
+  const allRateLimited = allDetails.filter((detail) => detail.retryAfterAt !== null && detail.retryAfterAt > now);
+  const attentionLinks = allAttentionLinks.slice(0, ATTENTION_DETAIL_LIMIT);
+  const rateLimited = allRateLimited.slice(0, ATTENTION_DETAIL_LIMIT);
   const attentionReasonCounts = zeroReasonCounts();
-  for (const detail of attentionLinks) attentionReasonCounts[detail.reasonCategory] += 1;
+  for (const detail of allAttentionLinks) attentionReasonCounts[detail.reasonCategory] += 1;
 
-  const rateLimitedLinks = rateLimited.filter((detail) => detail.kind === "channel").length;
-  const rateLimitedDmLinks = rateLimited.filter((detail) => detail.kind === "dm").length;
+  const rateLimitedLinks = allRateLimited.filter((detail) => detail.kind === "channel").length;
+  const rateLimitedDmLinks = allRateLimited.filter((detail) => detail.kind === "dm").length;
   const pausedLinks = channelLinks.counts.paused;
   const errorLinks = channelLinks.counts.error;
-  const dmLinksTotal = countValues({ ...dmLinks.counts } as Record<string, number>);
+  const dmLinksTotal = countValues(dmLinks.counts);
   const dmLinksPaused = dmLinks.counts.paused;
   const lastInboundEventAt = nullableNumber(lastInboundRow?.value);
   const lastSyncedEventAt = maxNullable(channelLinks.lastEventAt, dmLinks.lastEventAt);
@@ -441,10 +441,11 @@ export async function computeSyncProviderHealth(
     rateLimitedLinks,
     rateLimitedDmLinks,
     rateLimited,
+    rateLimitedTruncated: allRateLimited.length > ATTENTION_DETAIL_LIMIT,
     pausedLinks,
     errorLinks,
     attentionLinks,
-    attentionLinksTruncated: truncated,
+    attentionLinksTruncated: allAttentionLinks.length > ATTENTION_DETAIL_LIMIT,
     attentionReasonCounts,
     dmLinksTotal,
     dmLinksPaused,

@@ -313,11 +313,22 @@ export async function disconnectMemberAccount(env: Db, tenantId: string, workspa
   await env.AGENT_AUDIT.prepare(
     "UPDATE sync_member_accounts SET status='disconnected', token_cipher=NULL, token_key_id=NULL, revoked_at=?, updated_at=? WHERE tenant_id=? AND workspace_id=? AND provider=? AND user_id=? AND status='active'",
   ).bind(now, now, tenantId, workspaceId, provider, userId).run();
-  await env.AGENT_AUDIT.prepare(
-    `UPDATE sync_outbound_messages SET status='blocked', error='External account disconnected.', updated_at=?
-     WHERE tenant_id=? AND workspace_id=? AND status IN ('pending','sending') AND member_account_id IN
-       (SELECT member_account_id FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND provider=? AND user_id=?)`,
-  ).bind(now, tenantId, workspaceId, tenantId, workspaceId, provider, userId).run();
+  await env.AGENT_AUDIT.batch([
+    env.AGENT_AUDIT.prepare(
+      `UPDATE sync_outbound_messages SET status='blocked', error='External account disconnected.', updated_at=?
+       WHERE tenant_id=? AND workspace_id=? AND status IN ('pending','sending') AND member_account_id IN
+         (SELECT member_account_id FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND provider=? AND user_id=?)`,
+    ).bind(now, tenantId, workspaceId, tenantId, workspaceId, provider, userId),
+    env.AGENT_AUDIT.prepare(
+      `UPDATE sync_dm_links SET state='paused', last_error='External account disconnected.', updated_at=?
+       WHERE tenant_id=? AND workspace_id=? AND provider=? AND user_id=? AND active=1 AND state<>'unlinked'`,
+    ).bind(now, tenantId, workspaceId, provider, userId),
+    env.AGENT_AUDIT.prepare(
+      `UPDATE sync_outbound_operations SET status='blocked', error='External account disconnected.', updated_at=?
+       WHERE tenant_id=? AND workspace_id=? AND provider=? AND status IN ('pending','sending') AND member_account_id IN
+         (SELECT member_account_id FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND provider=? AND user_id=?)`,
+    ).bind(now, tenantId, workspaceId, provider, tenantId, workspaceId, provider, userId),
+  ]);
 }
 
 export async function createOutboundMessage(env: Db, input: {

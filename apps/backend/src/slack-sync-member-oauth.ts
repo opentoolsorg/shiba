@@ -7,6 +7,7 @@ import { membershipSql } from "./workspace-integrations-store.js";
 import type { WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { syncConnectionInstallationActive, upsertMemberAccount } from "./sync-store.js";
 import { randomHex } from "./mailbox-store.js";
+import { SLACK_DM_SYNC_SCOPES } from "./slack-sync-advanced.js";
 
 export interface SlackMemberOAuthRow {
   id: string; state_hash: string; tenant_id: string; workspace_id: string; user_id: string; native_account_id: string; connection_id: string;
@@ -14,7 +15,7 @@ export interface SlackMemberOAuthRow {
 }
 const encode = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 const BASE_SCOPES = ["chat:write"] as const;
-const DM_SCOPES = ["im:history", "im:read", "im:write", "mpim:history", "mpim:read", "mpim:write", "files:read", "files:write", "reactions:read", "reactions:write"] as const;
+const DM_SCOPES = SLACK_DM_SYNC_SCOPES;
 export function slackMemberScopesFor(input: Pick<SlackSyncMemberBegin, "dmConsent">): string[] {
   return [...BASE_SCOPES, ...(input.dmConsent === true ? DM_SCOPES : [])];
 }

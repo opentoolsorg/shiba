@@ -59,13 +59,29 @@ const jobRunners = {
     if (env.AGENT_AUDIT) await (await import("./teams-sync.js")).retryTeamsSyncWork(env);
   },
   "slack.dm-poll": async (env: Env) => {
-    if (env.AGENT_AUDIT) await (await import("./slack-sync-dm.js")).pollSlackDmSync(env);
+    if (env.AGENT_AUDIT) await (await import("./slack-sync-advanced.js")).pollSlackDmAccounts(env, { maxConversationsPerAccount: 10 });
   },
   "teams.dm-poll": async (env: Env) => {
-    if (env.AGENT_AUDIT) await (await import("./teams-sync-dm.js")).pollTeamsDmSync(env);
+    if (!env.AGENT_AUDIT) return;
+    const { dueDmPollAccounts } = await import("./sync-store.js");
+    const advanced = await import("./teams-sync-advanced.js");
+    for (const account of await dueDmPollAccounts(env, "teams", Date.now(), 4)) {
+      await advanced.pollTeamsDmMember(env, {
+        tenantId: String(account.tenant_id), workspaceId: String(account.workspace_id), memberAccountId: String(account.member_account_id),
+      }).catch(() => undefined);
+    }
   },
   "sync.operations": async (env: Env) => {
-    if (env.AGENT_AUDIT) await (await import("./sync-outbound-operations.js")).processPendingSyncOutboundOperations(env);
+    if (!env.AGENT_AUDIT) return;
+    const slack = await import("./slack-sync-advanced.js");
+    const teams = await import("./teams-sync-advanced.js");
+    await slack.reconcileStaleSlackOutboundOperations(env).catch(() => 0);
+    await teams.reconcileStaleTeamsOutboundOperations(env).catch(() => 0);
+    await slack.processPendingSlackOutboundOperations(env, 10).catch(() => 0);
+    const rows = await env.AGENT_AUDIT.prepare(
+      "SELECT operation_id FROM sync_outbound_operations WHERE provider='teams' AND status='pending' ORDER BY created_at LIMIT 10",
+    ).all<{ operation_id: string }>().catch(() => ({ results: [] }));
+    for (const row of rows.results ?? []) await teams.processTeamsOutboundOperation(env, String(row.operation_id)).catch(() => undefined);
   },
   "audit.prune": async (env: Env, scheduledAt: number) => {
     if (env.AGENT_AUDIT === undefined) return;

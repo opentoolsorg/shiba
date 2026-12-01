@@ -510,7 +510,7 @@ export async function processSyncInboundEventRefs(
   options: SyncInboundBatchOptions,
 ): Promise<SyncInboundRefsResult> {
   const groups = new Map<string, SyncWorkspaceScope>();
-  const seenHints = new Set<string>();
+  const uniqueHints = new Map<string, SyncInboundEventRef>();
   const aggregate: SyncInboundRefsResult = {
     workspaceResults: [],
     invalidRefs: 0,
@@ -528,11 +528,18 @@ export async function processSyncInboundEventRefs(
       continue;
     }
     const hint = refKey(ref);
-    if (seenHints.has(hint)) {
+    const existing = uniqueHints.get(hint);
+    if (existing) {
       aggregate.duplicateHints += 1;
+      // A scoped duplicate is strictly more useful than an unscoped pre-connection
+      // hint, regardless of the order the queue delivered them in.
+      if ((!existing.tenantId || !existing.workspaceId) && ref.tenantId && ref.workspaceId) uniqueHints.set(hint, ref);
       continue;
     }
-    seenHints.add(hint);
+    uniqueHints.set(hint, ref);
+  }
+
+  for (const ref of uniqueHints.values()) {
     if (!ref.tenantId || !ref.workspaceId) {
       // Unscoped rows can occur for events received before a connection exists.
       // They stay durable for the normal D1 retry path; there is no safe lease key.

@@ -1162,7 +1162,7 @@ export async function handleCollaboration(
       const attachmentId = `satt_${randomHex(12)}`;
       const safeName = (file.name || "attachment").replace(/[\/"]/g, "_").slice(0, 180) || "attachment";
       const mime = file.type || "application/octet-stream";
-      const r2Key = `sync-attachments/${scope.tenantId}/${scope.workspaceId}/${messageId}/${attachmentId}`;
+      const r2Key = `teams-sync/outbound/${scope.tenantId}/${scope.workspaceId}/${messageId}/${attachmentId}`;
       await bucket.put(r2Key, bytes, { httpMetadata: { contentType: mime, contentDisposition: `attachment; filename="${safeName}"` } });
       await env.AGENT_AUDIT.prepare(
         `INSERT INTO sync_attachments (attachment_id,tenant_id,workspace_id,provider,connection_id,room_id,message_id,direction,file_name,mime,size_bytes,sha256,r2_key,status,created_at,updated_at)

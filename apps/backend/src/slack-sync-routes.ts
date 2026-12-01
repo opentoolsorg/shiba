@@ -7,7 +7,7 @@ import { SlackInstallationError } from "./slack-installations-crypto.js";
 import { ensureSlackInstallations, type SlackInstallationEnv } from "./slack-installations-store.js";
 import { assertWorkspaceMemberCurrent } from "./workspace-integrations-store.js";
 import { connectWorkspaceSlackInstallation, connectionForWorkspace, createChannelLink, disconnectMemberAccount, listChannelLinks, listDmLinksForUser, listOutboundForUser, memberAccountForUser, setDmConsent, pauseLinksForConnection, resumeLinksForConnection, unlinkChannel, updateChannelLink, updateConnection } from "./sync-store.js";
-import { slackMemberHasDmScopes, startSlackSyncMemberOAuth } from "./slack-sync-member-oauth.js";
+import { startSlackSyncMemberOAuth } from "./slack-sync-member-oauth.js";
 import { runSlackBackfill } from "./slack-sync-backfill.js";
 import { COLLAB_TENANT_ID, humanActorId } from "./collaboration-store.js";
 import type { Env } from "./env.js";
@@ -119,7 +119,7 @@ export async function handleSlackSync(request: Request, env: Env, execution?: { 
       if (parsed.enabled) {
         const account = await memberAccountForUser(env, tenantId, member.workspaceId, member.userId, "slack");
         if (!account || account.status !== "active") throw new SlackInstallationError("slack_sync_member_required", 409);
-        if (!slackMemberHasDmScopes(account.scopes)) throw new SlackInstallationError("slack_sync_dm_reauthorization_required", 409);
+        if ((await import("./slack-sync-advanced.js")).checkSlackDmScopes(account.scopes).requiresReauthorization) throw new SlackInstallationError("slack_sync_dm_reauthorization_required", 409);
       }
       await setDmConsent(env, { tenantId, workspaceId: member.workspaceId, userId: member.userId, provider: "slack", enabled: parsed.enabled, now: Date.now() });
       return json({ ok: true, dmOptIn: parsed.enabled });
