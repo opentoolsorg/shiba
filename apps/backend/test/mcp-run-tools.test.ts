@@ -175,6 +175,41 @@ describe("registerRunTools", () => {
     expect(outcomes()).toEqual(["run_status:denied", "queue_run:denied"]);
   });
 
+  it("cancel_run and archive_run return only mutation acknowledgements to exec-only tokens", async () => {
+    const { orchestrator, registry } = setup();
+    const execOnly: TokenRecord = { ...agent, scopes: ["sandbox:exec"] };
+    orchestrator.setState({
+      runs: [{
+        ...createRun({
+          runId: "owned-run",
+          sandboxId: "s-owned-run",
+          repoUrl: "https://github.com/o/r",
+          task: "secret task text",
+          baseBranch: "main",
+          publishPullRequest: false,
+          queuedBy: "claude-code",
+        }),
+        status: "running",
+        diff: "secret diff",
+        summary: "secret summary",
+      }],
+    });
+
+    const cancelled = await registry.invoke("cancel_run", { runId: "owned-run" }, execOnly);
+    expect(cancelled.isError).toBeUndefined();
+    expect(data(cancelled)).toEqual({ ok: true, runId: "owned-run" });
+
+    const archived = await registry.invoke("archive_run", { runId: "owned-run" }, execOnly);
+    expect(archived.isError).toBeUndefined();
+    expect(data(archived)).toEqual({ ok: true, runId: "owned-run" });
+
+    const serialized = JSON.stringify([data(cancelled), data(archived)]);
+    expect(serialized).not.toMatch(/secret task text|secret diff|secret summary|"run"|status/);
+    const read = await registry.invoke("run_status", { runId: "owned-run" }, execOnly);
+    expect(read.isError).toBe(true);
+    expect((read.content[0] as { text: string }).text).toContain('missing scope "runs:read"');
+  });
+
   it("refuses an invalid repo via the orchestrator's own validation", async () => {
     const { orchestrator, registry, outcomes } = setup();
     for (const repoUrl of ["https://gitlab.com/o/r", "not a url", 42]) {
@@ -282,9 +317,9 @@ describe("registerRunTools", () => {
     // remains hidden at the DO boundary above.
     const cancelled = await registry.invoke("cancel_run", { runId }, agent);
     expect(cancelled.isError).toBeUndefined();
-    expect(["cancelled", "error"]).toContain((data(cancelled).run as { status: string }).status);
+    expect(data(cancelled)).toEqual({ ok: true, runId });
     const archived = await registry.invoke("archive_run", { runId }, agent);
     expect(archived.isError).toBeUndefined();
-    expect((data(archived).run as { runId: string }).runId).toBe(runId);
+    expect(data(archived)).toEqual({ ok: true, runId });
   });
 });

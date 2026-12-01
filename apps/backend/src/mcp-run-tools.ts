@@ -5,7 +5,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { orchestratorFor, orchestratorNameFor } from "./platform/do-resolver.js";
 import { orgIdForRecord, type TokenRecord } from "./agent-tokens.js";
-import { AGENT_PRINCIPAL_HEADER } from "@shiba/shared";
+import { AGENT_PRINCIPAL_HEADER, type RunMutationResult } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { signInternalRequest } from "./edge-identity.js";
 import {
@@ -79,6 +79,11 @@ function projectResult(operation: OrchestratorOperationDefinition, body: Record<
       note: "Nothing runs until a human approves this in the dashboard or Slack. After approval, poll run_status with runId.",
       ...(body.deduped === true ? { deduped: true } : {}),
     };
+  }
+  if (operation.id === "run.cancel" || operation.id === "run.archive") {
+    const run = typeof body.run === "object" && body.run !== null ? body.run as { runId?: unknown } : {};
+    const acknowledgement: RunMutationResult = { ok: true, runId: typeof run.runId === "string" ? run.runId : "" };
+    return acknowledgement;
   }
   if (operation.id === "run.list") return { runs: Array.isArray(body.runs) ? body.runs : [] };
   if (operation.id === "approval.list") {

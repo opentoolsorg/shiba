@@ -38,9 +38,11 @@ list/resolve approvals. Run listing is hard-capped for interactive readers;
 usage, billing, activity, and v1 aggregate readers use explicit offset pages so
 a capped first page is never treated as complete. UI/operator callers preserve
 the existing archive-without-cancel lifecycle, while agent/MCP principals may
-archive only terminal runs they own. Queue idempotency keys are scoped to the
-worker-vouched principal so one agent cannot replay another principal's
-approval identity. Approval resolution remains UI-only because deciding an
+archive only terminal runs they own. MCP cancel/archive calls return only a
+mutation acknowledgement; run detail still requires `runs:read`. Queue
+idempotency keys use an exact encoded scoped receipt namespace separate from
+legacy `queue:` keys; a legacy receipt replays only when the frozen approval
+proves the same queueing owner. Approval resolution remains UI-only because deciding an
 approval is a human act; there is still no MCP approve tool. The rest of the
 orchestrator is not yet behind the layer and must migrate in behavior-sized
 slices rather than file moves.

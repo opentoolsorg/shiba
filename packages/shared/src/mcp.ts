@@ -64,7 +64,7 @@ export const queueRunInputSchema = z.object({
   commandId: z
     .string()
     .optional()
-    .describe("Idempotency key for this queue request."),
+    .describe("Principal-scoped idempotency key."),
 });
 
 export type QueueRunInput = z.infer<typeof queueRunInputSchema>;
@@ -135,6 +135,12 @@ export const listRunsInputSchema = z.object({
 });
 
 export type ListRunsInput = z.infer<typeof listRunsInputSchema>;
+
+/** cancel_run and archive_run acknowledge the mutation only; run detail requires runs:read. */
+export type RunMutationResult = {
+  ok: true;
+  runId: string;
+};
 
 /** queue_run returns an approval pointer, never a started run. */
 export interface QueueRunResult {

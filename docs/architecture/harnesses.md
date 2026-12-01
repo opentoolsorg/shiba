@@ -77,11 +77,24 @@ npm releases for the three primary API-key harness packages (`opencode-ai`,
 `@anthropic-ai/claude-code`, and `@openai/codex`), installs each exact release
 in a throwaway directory, starts its CLI with
 `--version` using a scrubbed child environment, and uploads a dated JSON
-artifact comparing the latest release with the image pin. This is live release
-evidence, not proof of provider acceptance: authenticated model execution,
-subscription entitlement, and the isolated image/model probes in
-`harness-canary.yml.disabled` still require their separate credential and
-runner isolation approvals.
+artifact comparing the latest release with the image pin.
+
+The smoke keeps package execution away from evidence writing. Before any
+package command runs, the workflow creates an unprivileged `shiba-canary` user
+and a `0700` evidence directory owned by the normal runner user. npm metadata
+reads, exit-status capture, and JSON writing run as that runner user; npm
+installs and CLI probes run through `sudo -u shiba-canary` with `env -i`. The
+trusted parent captures probe output and status directly, kills leftover
+isolated-user processes between lanes and before upload, writes the artifact as
+`0600`, and records this isolation in the evidence. The artifact is protected,
+not cryptographically attested: a package still controls its own exit status
+and output, can make its lane fail or consume the job's resources, and could
+escape this boundary only through a Linux, sudo, runner-image, or GitHub
+Actions compromise. The evidence therefore means the trusted runner observed
+those exact newest-release probes; it is not proof that a package is benign.
+Authenticated model execution, subscription entitlement, and the isolated
+image/model probes in `harness-canary.yml.disabled` still require their
+separate credential and runner isolation approvals.
 
 Vendor and model names belong in harness/model/provider adapters. The operation,
 MCP gateway/catalog, employee policy, runtime-store, and delegation cores are

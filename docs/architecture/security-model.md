@@ -81,8 +81,12 @@ per-surface authentication, vouched-principal scoping, frozen approval hash,
 and human-decision checks still execute in the handler path. MCP exposure may also
 be adapted into agent-tool/codemode surfaces under the same token scope and
 principal ownership rules; that exposure is declared in `callers` rather than
-implemented as a separate mutation path. Human approval resolution is
-deliberately not projected into MCP or employee tools.
+implemented as a separate mutation path. `sandbox:exec` mutation tools return
+only acknowledgements, so they cannot substitute for `runs:read` detail access.
+Queue receipt keys are exact, encoded, and owner-scoped outside the legacy
+`queue:` namespace; legacy receipts are compatibility input only when the
+retained frozen approval independently proves the same queueing owner. Human
+approval resolution is deliberately not projected into MCP or employee tools.
 
 ## Sandbox lane guarantees
 

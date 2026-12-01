@@ -586,6 +586,18 @@ const EMAIL_PAYLOAD_LIMITS: Record<string, number> = {
   from_addr: 320,
 };
 
+function utf16Hex(value: string): string {
+  let encoded = "";
+  for (let index = 0; index < value.length; index += 1) {
+    encoded += value.charCodeAt(index).toString(16).padStart(4, "0");
+  }
+  return encoded;
+}
+
+function scopedQueueCommandId(ownerKey: string, rawCommandId: string): string {
+  return `queue-scoped:${utf16Hex(ownerKey)}:${utf16Hex(rawCommandId)}`;
+}
+
 /**
  * Accept a scraped "Pull request:" URL only when it points at a PR in the
  * run's own repository — transcript text is agent-influenced, so a link to
@@ -3366,16 +3378,16 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
     // T41: a caller-deterministic commandId makes a retried queue safe —
     // the receipt answers with the minted approvalId, never a second mint.
-    // Agent callers share one orchestrator, so their retry namespace includes
-    // the worker-vouched principal. Legacy unscoped receipts are honored only
-    // when the retained approval itself proves the same owner.
+    // Agent callers share one orchestrator, so scoped receipts use an exact
+    // encoded namespace outside legacy `queue:` keys. Legacy unscoped receipts
+    // are honored only when the retained approval itself proves the same owner.
     const rawQueueCommandId = typeof input.commandId === "string" && input.commandId.trim()
       ? input.commandId.trim().slice(0, 200)
       : undefined;
     const queueOwnerKey = typeof input.queuedBy === "string" && input.queuedBy.trim()
       ? `agent:${input.queuedBy.trim().slice(0, 200)}`
       : "operator";
-    const queueCommandId = rawQueueCommandId === undefined ? undefined : `queue:${queueOwnerKey}:${rawQueueCommandId}`;
+    const queueCommandId = rawQueueCommandId === undefined ? undefined : scopedQueueCommandId(queueOwnerKey, rawQueueCommandId);
     const legacyQueueCommandId = rawQueueCommandId === undefined ? undefined : `queue:${rawQueueCommandId}`;
     const replayQueue = (approvalId: string): Response => {
       const frozen = this.approvals.find((approval) => approval.approvalId === approvalId);

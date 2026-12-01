@@ -132,7 +132,7 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
     mcp: {
       name: "cancel_run",
       scope: "sandbox:exec",
-      description: "Cancel one visible run by runId. Agent principals can cancel only runs they queued; cancellation never bypasses the original approval fence.",
+      description: "Cancel one visible run by runId. Agent principals can cancel only runs they queued; cancellation never bypasses the original approval fence. Returns an acknowledgement only, not run detail.",
       inputSchema: runStatusInputSchema.shape,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
@@ -148,7 +148,7 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
     mcp: {
       name: "archive_run",
       scope: "sandbox:exec",
-      description: "Archive one visible retained run by runId. Agent principals can archive only terminal runs they queued.",
+      description: "Archive one visible retained run by runId. Agent principals can archive only terminal runs they queued. Returns an acknowledgement only, not run detail.",
       inputSchema: runStatusInputSchema.shape,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
