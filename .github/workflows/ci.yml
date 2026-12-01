@@ -3,7 +3,9 @@ name: CI
 # validation labels. build:validate selects the lint/check lanes and stays
 # active for later pushes, so a result always describes the current head.
 # verify:shiba selects the slow browser journey; ci:deferred is the explicit
-# maintainer decision to skip that journey on a pull request. Main runs all lanes.
+# maintainer decision to skip that journey on a pull request. skip:check
+# overrides optional validation labels for a fast pass, but never core lanes.
+# Main runs all lanes.
 # all-checks-pass is the one check branch protection should require.
 on:
   pull_request:
@@ -93,8 +95,8 @@ jobs:
 
     timeout-minutes: 30
   verify-shiba:
-    if: "${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'verify:shiba') }}"
-    needs: check
+    if: "${{ github.event_name == 'push' || (contains(github.event.pull_request.labels.*.name, 'verify:shiba') && !contains(github.event.pull_request.labels.*.name, 'skip:check')) }}"
+    needs: biome-knip
     # The pinned Playwright 1.55.1 browser/dependency map supports Ubuntu 24.04.
     # Keep runner image upgrades separate from browser-version upgrades.
     runs-on: ubuntu-24.04
@@ -108,7 +110,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo
           key: turbo-${{ runner.os }}-${{ github.sha }}
@@ -121,12 +123,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Install Playwright Chromium (verify-shiba)
-        run: |
-          npm install --prefix .cursor/skills/verify-shiba --no-save
-          PLAYWRIGHT_BROWSERS_PATH="$PWD/.verify/playwright-browsers" \
-            npx --prefix .cursor/skills/verify-shiba playwright install-deps chromium
-          PLAYWRIGHT_BROWSERS_PATH="$PWD/.verify/playwright-browsers" \
-            npx --prefix .cursor/skills/verify-shiba playwright install chromium
+        run: bash .cursor/skills/verify-shiba/scripts/install-playwright-ci.sh
       - name: verify-shiba (mock GitHub)
         env:
           VERIFY_GITHUB: mock
@@ -173,13 +170,15 @@ jobs:
   all-checks-pass:
     # The single required check. Skipped jobs are not treated as passes: core
     # lanes must succeed after build:validate, and browser verification must
-    # either run through verify:shiba or be explicitly deferred with ci:deferred.
+    # either run through verify:shiba or be explicitly deferred with ci:deferred
+    # or overridden for optional-only fast validation with skip:check.
     if: >-
       ${{ always() && !cancelled() &&
         (github.event_name == 'push' ||
           contains(github.event.pull_request.labels.*.name, 'build:validate') ||
           contains(github.event.pull_request.labels.*.name, 'verify:shiba') ||
-          contains(github.event.pull_request.labels.*.name, 'ci:deferred')) }}
+          contains(github.event.pull_request.labels.*.name, 'ci:deferred') ||
+          contains(github.event.pull_request.labels.*.name, 'skip:check')) }}
     needs: [biome-knip, check, verify-shiba]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -191,8 +190,8 @@ jobs:
           CHECK_RESULT: ${{ needs.check.result }}
           VERIFY_RESULT: ${{ needs.verify-shiba.result }}
           CORE_EXPECTED: ${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'build:validate') }}
-          VERIFY_EXPECTED: ${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'verify:shiba') }}
-          VERIFY_DEFERRED: ${{ contains(github.event.pull_request.labels.*.name, 'ci:deferred') }}
+          VERIFY_EXPECTED: ${{ github.event_name == 'push' || (contains(github.event.pull_request.labels.*.name, 'verify:shiba') && !contains(github.event.pull_request.labels.*.name, 'skip:check')) }}
+          VERIFY_DEFERRED: ${{ contains(github.event.pull_request.labels.*.name, 'ci:deferred') || contains(github.event.pull_request.labels.*.name, 'skip:check') }}
         run: |
           echo "lane results: $RESULTS"
           if [ "$CORE_EXPECTED" != "true" ]; then
@@ -217,9 +216,9 @@ jobs:
             echo "Core and browser validation succeeded."; exit 0
           fi
           if [ "$VERIFY_DEFERRED" = "true" ] && [ "$VERIFY_RESULT" = "skipped" ]; then
-            echo "verify-shiba was explicitly deferred with ci:deferred; core validation succeeded."; exit 0
+            echo "verify-shiba was explicitly deferred with ci:deferred or skip:check; core validation succeeded."; exit 0
           fi
-          echo "Browser verification is undecided. Add verify:shiba or ci:deferred; ci:deferred never skips core validation."; exit 1
+          echo "Browser verification is undecided. Add verify:shiba, ci:deferred, or skip:check; deferred/skip labels never skip core validation."; exit 1
 concurrency:
   # One run per pull request: a new push or label cancels the older run. Runs on
   # main are never cancelled, so every merged commit gets a result.
