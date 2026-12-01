@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { slackSyncBackfillSchema, slackSyncConnectSchema, slackSyncLinkCreateSchema, slackSyncMemberBeginSchema, slackSyncMemberDecisionSchema, slackSyncSettingsSchema } from "@shiba/shared";
+import { slackSyncBackfillSchema, slackSyncConnectSchema, slackSyncLinkCreateSchema, slackSyncMemberBeginSchema, slackSyncMemberDecisionSchema, slackSyncDmConsentSchema, slackSyncSettingsSchema } from "@shiba/shared";
 import { resolveOrgForApiRequest } from "./org-request-auth.js";
 import { resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
 import { SlackInstallationError } from "./slack-installations-crypto.js";
 import { ensureSlackInstallations, type SlackInstallationEnv } from "./slack-installations-store.js";
 import { assertWorkspaceMemberCurrent } from "./workspace-integrations-store.js";
-import { connectWorkspaceSlackInstallation, connectionForWorkspace, createChannelLink, disconnectMemberAccount, listChannelLinks, listOutboundForUser, memberAccountForUser, pauseLinksForConnection, resumeLinksForConnection, unlinkChannel, updateChannelLink, updateConnection } from "./sync-store.js";
-import { startSlackSyncMemberOAuth } from "./slack-sync-member-oauth.js";
+import { connectWorkspaceSlackInstallation, connectionForWorkspace, createChannelLink, disconnectMemberAccount, listChannelLinks, listDmLinksForUser, listOutboundForUser, memberAccountForUser, setDmConsent, pauseLinksForConnection, resumeLinksForConnection, unlinkChannel, updateChannelLink, updateConnection } from "./sync-store.js";
+import { slackMemberHasDmScopes, startSlackSyncMemberOAuth } from "./slack-sync-member-oauth.js";
 import { runSlackBackfill } from "./slack-sync-backfill.js";
 import { COLLAB_TENANT_ID, humanActorId } from "./collaboration-store.js";
 import type { Env } from "./env.js";
@@ -52,6 +52,8 @@ export async function handleSlackSync(request: Request, env: Env, execution?: { 
         links: connection ? await listChannelLinks(env, tenantId, member.workspaceId, connection.connectionId) : [],
         memberAccount: await memberAccountForUser(env, tenantId, member.workspaceId, member.userId),
         outbound: await listOutboundForUser(env, tenantId, member.workspaceId, member.userId),
+        dmLinks: await listDmLinksForUser(env, tenantId, member.workspaceId, member.userId, "slack"),
+        health: connection ? await (await import("./sync-health.js")).syncHealthSummary(env, tenantId, member.workspaceId, "slack").catch(() => undefined) : undefined,
       });
     }
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -104,6 +106,23 @@ export async function handleSlackSync(request: Request, env: Env, execution?: { 
       const parsed = slackSyncMemberBeginSchema.parse(body);
       const result = await startSlackSyncMemberOAuth(env, member, tenantId, connection.connectionId, parsed);
       return json({ ok: true, ...result });
+    }
+    if (url.pathname === prefix + "/member/dm/begin") {
+      if (connection.status !== "connected") throw new SlackInstallationError("slack_sync_connection_disconnected", 409);
+      const parsed = slackSyncDmConsentSchema.parse(body);
+      if (!parsed.enabled) throw new SlackInstallationError("slack_sync_dm_consent_required", 400);
+      const result = await startSlackSyncMemberOAuth(env, member, tenantId, connection.connectionId, { requestId: parsed.requestId, consent: true, dmConsent: true });
+      return json({ ok: true, ...result });
+    }
+    if (url.pathname === prefix + "/member/dm") {
+      const parsed = slackSyncDmConsentSchema.parse(body);
+      if (parsed.enabled) {
+        const account = await memberAccountForUser(env, tenantId, member.workspaceId, member.userId, "slack");
+        if (!account || account.status !== "active") throw new SlackInstallationError("slack_sync_member_required", 409);
+        if (!slackMemberHasDmScopes(account.scopes)) throw new SlackInstallationError("slack_sync_dm_reauthorization_required", 409);
+      }
+      await setDmConsent(env, { tenantId, workspaceId: member.workspaceId, userId: member.userId, provider: "slack", enabled: parsed.enabled, now: Date.now() });
+      return json({ ok: true, dmOptIn: parsed.enabled });
     }
     if (url.pathname === prefix + "/member/disconnect") {
       slackSyncMemberDecisionSchema.parse(body);

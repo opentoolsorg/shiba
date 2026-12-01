@@ -4,7 +4,7 @@ import { openSlackSecret } from "./slack-installations-crypto.js";
 import {
   activeLinkForChannel, connectionForExternalWorkspace, createChannelLink, findMappedMessage, inboundEvent, markInboundEvent,
   markMappedMessageDeleted, recordInboundEvent, recordMappedMessage, syncIdentityMap, updateChannelLink, upsertSyncIdentity,
-  claimOutbound, finishOutbound, outboundById, claimInboundEvent, pendingOutbound, retryableInboundEvents, revokeSyncForExternalWorkspace, revokeSyncMemberExternalUsers, staleSendingOutbound, syncConnectionInstallationActive,
+  claimOutbound, dmLinkByRoom, finishOutbound, updateDmLink, outboundById, claimInboundEvent, pendingOutbound, retryableInboundEvents, revokeSyncForExternalWorkspace, revokeSyncMemberExternalUsers, staleSendingOutbound, syncConnectionInstallationActive,
 } from "./sync-store.js";
 import { createChannel, ensureCollabV2Migrated } from "./collaboration-v2-store.js";
 import { attachMessageV2Metadata } from "./collaboration-mentions.js";
@@ -103,14 +103,23 @@ export async function ingestVerifiedSlackSyncEvent(env: Env, raw: string, execut
     return json({ error: "slack_event_invalid" }, 400);
   const now = deps.now?.() ?? Date.now();
   const found = await connectionForExternalWorkspace(env, "slack", body.team_id);
-  await recordInboundEvent(env, {
+  const stored = await recordInboundEvent(env, {
     provider: "slack", externalWorkspaceId: body.team_id, eventId: body.event_id,
     connectionId: found?.connection.connectionId ?? null, tenantId: found?.tenantId ?? null, workspaceId: found?.connection.workspaceId ?? null,
     payloadJson: raw.slice(0, 64_000), now,
   });
-  const process = deps.process ?? processSlackInboundEvent;
-  const work = process(env, "slack", body.team_id, body.event_id).catch((error) => log.warn("slack sync event processing failed", { eventId: body.event_id, error: error instanceof Error ? error.message : "unknown" }));
-  if (execution) execution.waitUntil(work); else await work;
+  let queued = false;
+  if (stored === "new" && found) {
+    queued = (await (await import("./sync-queue.js")).enqueueSyncInboundEvent(env, {
+      provider: "slack", tenantId: found.tenantId, workspaceId: found.connection.workspaceId,
+      connectionId: found.connection.connectionId, externalWorkspaceId: body.team_id, eventId: body.event_id,
+    }));
+  }
+  if (!queued) {
+    const process = deps.process ?? processSlackInboundEvent;
+    const work = process(env, "slack", body.team_id, body.event_id).catch((error) => log.warn("slack sync event processing failed", { eventId: body.event_id, error: error instanceof Error ? error.message : "unknown" }));
+    if (execution) execution.waitUntil(work); else await work;
+  }
   return json({ ok: true });
 }
 
@@ -159,6 +168,21 @@ export async function processSlackInboundEvent(env: Env, provider: string, teamI
       await markInboundEvent(env, provider, teamId, eventId, "ignored");
       return;
     }
+    const dmRows = event.channel_type === "im" || event.channel_type === "mpim" || event.channel.startsWith("D")
+      ? await env.AGENT_AUDIT.prepare(
+        "SELECT * FROM sync_dm_links WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND connection_id=? AND external_conversation_id=? AND active=1 AND state<>'paused' AND state<>'unlinked'",
+      ).bind(scope.tenantId, scope.workspaceId, found.connection.connectionId, event.channel).all<Record<string,unknown>>()
+      : { results: [] };
+    if ((dmRows.results ?? []).length > 0) {
+      for (const dm of dmRows.results ?? []) {
+        const dmLink = { linkId: String(dm.dm_link_id), roomId: String(dm.room_id), externalChannelId: event.channel, mapChannelId: `${event.channel}:${String(dm.dm_link_id)}` };
+        if (event.type === "message") await processSlackMessageEvent(env, scope.tenantId, scope.workspaceId, teamId, found.connection.connectionId, dmLink, event);
+        else if (event.type === "reaction_added" || event.type === "reaction_removed") await processSlackReactionEvent(env, scope, teamId, dmLink, event);
+        await updateDmLink(env, String(dm.dm_link_id), { state: "syncing", lastEventAt: now, lastError: null, now });
+      }
+      await markInboundEvent(env, provider, teamId, eventId, "processed");
+      return;
+    }
     let link = await activeLinkForChannel(env, scope.tenantId, scope.workspaceId, found.connection.connectionId, event.channel);
     if (!link && found.connection.autoLink && event.type === "message" && event.channel_type === "channel") {
       try {
@@ -171,7 +195,7 @@ export async function processSlackInboundEvent(env: Env, provider: string, teamI
       return;
     }
     if (event.type === "message") await processSlackMessageEvent(env, scope.tenantId, scope.workspaceId, teamId, found.connection.connectionId, link, event);
-    else if (event.type === "reaction_added" || event.type === "reaction_removed") await processSlackReactionEvent(env, scope, link, event);
+    else if (event.type === "reaction_added" || event.type === "reaction_removed") await processSlackReactionEvent(env, scope, teamId, link, event);
     else {
       await markInboundEvent(env, provider, teamId, eventId, "ignored");
       return;
@@ -190,11 +214,17 @@ export async function retrySlackSyncWork(env: Env, limit = 10): Promise<void> {
   for (const row of await retryableInboundEvents(env, now, limit)) {
     await processSlackInboundEvent(env, String(row.provider), String(row.external_workspace_id), String(row.event_id)).catch(() => {});
   }
-  for (const row of await staleSendingOutbound(env, now, limit)) {
+  for (const row of await staleSendingOutbound(env, now, limit, "slack")) {
     await finishOutbound(env, String(row.outbound_id), { status: "unknown", error: "Slack delivery outcome uncertain after processor timeout.", now });
   }
-  for (const row of await pendingOutbound(env, limit)) {
+  for (const row of await pendingOutbound(env, limit, "slack")) {
     await processSlackOutbound(env, String(row.outbound_id)).catch(() => {});
+  }
+  const dueBackfill = await env.AGENT_AUDIT.prepare(
+    "SELECT tenant_id,workspace_id,link_id FROM sync_channel_links WHERE provider='slack' AND active=1 AND state IN ('history','catching-up') AND COALESCE(retry_after_at,0)<=? ORDER BY updated_at LIMIT 2",
+  ).bind(now).all<{ tenant_id: string; workspace_id: string; link_id: string }>();
+  for (const link of dueBackfill.results ?? []) {
+    await (await import("./slack-sync-backfill.js")).runSlackBackfill(env, String(link.tenant_id), String(link.workspace_id), String(link.link_id)).catch(() => {});
   }
 }
 
@@ -203,11 +233,14 @@ function outboundEchoId(event: SlackMessageEvent): string | null {
   if (typeof metadataId === "string" && /^sout_[a-f0-9]{24}$/.test(metadataId)) return metadataId;
   return typeof event.client_msg_id === "string" && /^sout_[a-f0-9]{24}$/.test(event.client_msg_id) ? event.client_msg_id : null;
 }
-async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId: string, teamId: string, connectionId: string, link: { linkId: string; roomId: string; externalChannelId: string }, event: SlackMessageEvent) {
+type SlackProcessLink = { linkId: string; roomId: string; externalChannelId: string; mapChannelId?: string };
+const syncMapChannelId = (link: SlackProcessLink) => link.mapChannelId ?? link.externalChannelId;
+async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId: string, teamId: string, connectionId: string, link: SlackProcessLink, event: SlackMessageEvent) {
   const now = Date.now();
+  const mapChannelId = syncMapChannelId(link);
   if (event.bot_id || event.user === "USLACKBOT") return;
   if (event.subtype === "message_changed" && event.message?.ts && typeof event.message.text === "string") {
-    const mapped = await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, event.message.ts);
+    const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.message.ts);
     if (mapped) {
       const identities = await syncIdentityMap(env, tenantId, workspaceId, connectionId);
       await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
@@ -216,16 +249,16 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     return;
   }
   if (event.subtype === "message_deleted" && event.previous_message?.ts) {
-    const mapped = await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, event.previous_message.ts);
+    const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.previous_message.ts);
     if (mapped) {
       await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?").bind(now, tenantId, workspaceId, String(mapped.message_id)).run();
-      await markMappedMessageDeleted(env, tenantId, workspaceId, link.externalChannelId, event.previous_message.ts, now);
+      await markMappedMessageDeleted(env, tenantId, workspaceId, mapChannelId, event.previous_message.ts, now);
     }
     return;
   }
   if (event.subtype && event.subtype !== "thread_broadcast") return;
   if (typeof event.ts !== "string" || typeof event.user !== "string" || typeof event.text !== "string") return;
-  const existing = await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, event.ts);
+  const existing = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.ts);
   if (existing) return;
   // Exact outbound echoes carry a durable id in Slack message metadata/client_msg_id.
   // This closes the race where Slack delivers the echo before chat.postMessage returns its ts.
@@ -238,7 +271,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     ).bind(tenantId, workspaceId, echoId, link.externalChannelId).first<Record<string, unknown>>();
     if (outbound) {
       await finishOutbound(env, echoId, { status: "sent", externalTs: event.ts, now });
-      await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: link.externalChannelId, externalTs: event.ts, threadTs: event.thread_ts ?? null, externalUserId: String(outbound.account_external_user_id), roomId: link.roomId, messageId: String(outbound.message_id), direction: "outbound", now });
+      await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: mapChannelId, externalTs: event.ts, threadTs: event.thread_ts ?? null, externalUserId: String(outbound.account_external_user_id), roomId: link.roomId, messageId: String(outbound.message_id), direction: "outbound", now });
       return;
     }
   }
@@ -246,7 +279,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     "SELECT * FROM sync_outbound_messages WHERE tenant_id=? AND workspace_id=? AND external_channel_id=? AND external_message_id=? AND status='sent'",
   ).bind(tenantId, workspaceId, link.externalChannelId, event.ts).first<Record<string, unknown>>();
   if (outboundEcho) {
-    await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: link.externalChannelId, externalTs: event.ts, threadTs: event.thread_ts ?? null, externalUserId: event.user ?? null, roomId: link.roomId, messageId: String(outboundEcho.message_id), direction: "outbound", now });
+    await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: mapChannelId, externalTs: event.ts, threadTs: event.thread_ts ?? null, externalUserId: event.user ?? null, roomId: link.roomId, messageId: String(outboundEcho.message_id), direction: "outbound", now });
     return;
   }
   const identities = await syncIdentityMap(env, tenantId, workspaceId, connectionId);
@@ -255,20 +288,20 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
   const threadTs = event.thread_ts && event.thread_ts !== event.ts ? event.thread_ts : null;
   let threadRootMessageId: string | null = null;
   if (threadTs) {
-    const root = await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, threadTs);
+    const root = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, threadTs);
     threadRootMessageId = root ? String(root.message_id) : null;
   }
   const body = slackMrkdwnToCollaboration(event.text, identities);
   const createdAt = slackTsMillis(event.ts);
-  const messageId = await insertSyncedMessage(env, { tenantId, workspaceId, roomId: link.roomId, channelId: link.externalChannelId, externalTs: event.ts, senderUserId: author.userId, senderActorId: author.actorId, body, createdAt, threadRootMessageId });
-  await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: link.externalChannelId, externalTs: event.ts, threadTs, externalUserId: event.user, roomId: link.roomId, messageId, direction: "inbound", now });
+  const messageId = await insertSyncedMessage(env, { tenantId, workspaceId, roomId: link.roomId, channelId: mapChannelId, externalTs: event.ts, senderUserId: author.userId, senderActorId: author.actorId, body, createdAt, threadRootMessageId });
+  await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: mapChannelId, externalTs: event.ts, threadTs, externalUserId: event.user, roomId: link.roomId, messageId, direction: "inbound", now });
   await upsertSyncIdentity(env, { tenantId, workspaceId, connectionId, externalUserId: event.user, displayName: identity?.displayName ?? null, now });
 }
-async function processSlackReactionEvent(env: Env, scope: { tenantId: string; workspaceId: string }, link: { linkId: string; externalChannelId: string }, event: SlackMessageEvent) {
+async function processSlackReactionEvent(env: Env, scope: { tenantId: string; workspaceId: string }, teamId: string, link: SlackProcessLink, event: SlackMessageEvent) {
   if (!event.user || !event.reaction || event.item?.type !== "message" || !event.item.ts) return;
-  const mapped = await findMappedMessage(env, scope.tenantId, scope.workspaceId, link.externalChannelId, event.item.ts);
+  const mapped = await findMappedMessage(env, scope.tenantId, scope.workspaceId, syncMapChannelId(link), event.item.ts);
   if (!mapped) return;
-  const userId = `slack:${event.user}`;
+  const userId = `slack:${teamId}:${event.user}`;
   if (event.type === "reaction_added") {
     await env.AGENT_AUDIT.prepare(
       "INSERT OR IGNORE INTO collaboration_reactions (tenant_id,workspace_id,room_id,message_id,user_id,emoji,created_at) VALUES (?,?,?,?,?,?,?)",
@@ -284,8 +317,14 @@ export async function queueSlackOutboundForMessage(env: Env, input: {
   tenantId: string; workspaceId: string; roomId: string; messageId: string; senderUserId: string; senderKind: string; senderActorId: string; body: string; threadRootMessageId: string | null;
 }): Promise<void> {
   if (input.senderKind !== "human" || input.senderActorId !== humanActorId(input.senderUserId) || input.senderActorId.startsWith("slack:") || input.body.length > 3900) return;
-  const link = await env.AGENT_AUDIT.prepare("SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND room_id=? AND active=1 AND state IN ('syncing','history','catching-up')")
+  let link = await env.AGENT_AUDIT.prepare("SELECT * FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND room_id=? AND active=1 AND state IN ('syncing','history','catching-up') AND provider='slack'")
     .bind(input.tenantId, input.workspaceId, input.roomId).first<Record<string, unknown>>();
+  if (!link) {
+    const dm = await dmLinkByRoom(env, input.tenantId, input.workspaceId, input.roomId);
+    if (dm && String(dm.provider) === "slack" && String(dm.user_id) === input.senderUserId && String(dm.state) !== "paused" && String(dm.state) !== "unlinked") {
+      link = { ...dm, link_id: dm.dm_link_id, external_channel_id: dm.external_conversation_id };
+    }
+  }
   if (!link || !await syncConnectionInstallationActive(env, String(link.connection_id))) return;
   const account = await env.AGENT_AUDIT.prepare("SELECT * FROM sync_member_accounts WHERE tenant_id=? AND workspace_id=? AND user_id=? AND status='active' AND connection_id=?")
     .bind(input.tenantId, input.workspaceId, input.senderUserId, String(link.connection_id)).first<Record<string, unknown>>();
@@ -311,7 +350,7 @@ async function memberToken(env: Env, row: Record<string, unknown>): Promise<stri
 }
 export async function processSlackOutbound(env: Env, outboundId: string, fetchImpl: typeof fetch = fetch): Promise<void> {
   const outbound = await outboundById(env, outboundId);
-  if (!outbound || outbound.status !== "pending") return;
+  if (!outbound || outbound.provider !== "slack" || outbound.status !== "pending") return;
   const now = Date.now();
   if (!await claimOutbound(env, outboundId, now)) return;
   try {

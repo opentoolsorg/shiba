@@ -58,6 +58,15 @@ const jobRunners = {
   "teams.sync-retry": async (env: Env) => {
     if (env.AGENT_AUDIT) await (await import("./teams-sync.js")).retryTeamsSyncWork(env);
   },
+  "slack.dm-poll": async (env: Env) => {
+    if (env.AGENT_AUDIT) await (await import("./slack-sync-dm.js")).pollSlackDmSync(env);
+  },
+  "teams.dm-poll": async (env: Env) => {
+    if (env.AGENT_AUDIT) await (await import("./teams-sync-dm.js")).pollTeamsDmSync(env);
+  },
+  "sync.operations": async (env: Env) => {
+    if (env.AGENT_AUDIT) await (await import("./sync-outbound-operations.js")).processPendingSyncOutboundOperations(env);
+  },
   "audit.prune": async (env: Env, scheduledAt: number) => {
     if (env.AGENT_AUDIT === undefined) return;
     const cutoff = scheduledAt - AUDIT_RETENTION_MS;

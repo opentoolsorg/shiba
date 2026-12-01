@@ -226,3 +226,38 @@ describe("slack sync history pagination", () => {
     }
   });
 });
+
+describe("advanced Slack DM synchronization", () => {
+  async function seedDmMember(env: Env, userId: string, externalUserId: string) {
+    const connection = await env.AGENT_AUDIT.prepare("SELECT connection_id FROM sync_connections").first<{ connection_id: string }>();
+    const memberId = `smem_${userId.replace(/[^a-z0-9]/gi, "")}`;
+    await env.AGENT_AUDIT.prepare(`INSERT INTO sync_member_accounts (member_account_id,tenant_id,workspace_id,provider,connection_id,external_workspace_id,user_id,native_account_id,external_user_id,scopes_json,status,token_key_id,token_cipher,dm_opt_in,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(memberId, tenantId, workspaceId, "slack", connection!.connection_id, "T123", userId, `acct_${memberId}`, externalUserId, '["im:read","im:history","im:write","chat:write","files:read","files:write","reactions:read","reactions:write"]', "active", "key", "cipher", 1, now, now).run();
+    return { connectionId: connection!.connection_id, memberId };
+  }
+  it("creates one private mirror per consenting member and never broadens room membership", async () => {
+    const { env, sqlite } = envWithD1();
+    await connectWorkspaceSlackInstallation(env, { tenantId, workspaceId, userId: "owner@example.com", installationId: "sin_test", teamId: "T123", now });
+    const { connectionId } = await seedDmMember(env, "member@example.com", "UMEMBER");
+    const { ensureExternalDmMirror } = await import("../src/sync-dm-store.js");
+    const first = await ensureExternalDmMirror(env, { tenantId, workspaceId, connectionId, userId: "member@example.com", memberAccountId: "smem_memberexamplecom", externalConversationId: "D123", provider: "slack", now });
+    const again = await ensureExternalDmMirror(env, { tenantId, workspaceId, connectionId, userId: "member@example.com", memberAccountId: "smem_memberexamplecom", externalConversationId: "D123", provider: "slack", now });
+    expect(again.dmLinkId).toBe(first.dmLinkId);
+    expect(sqlite.prepare("SELECT is_private,kind FROM collaboration_rooms WHERE room_id=?").get(first.roomId)).toMatchObject({ is_private: 1, kind: "dm" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_memberships WHERE room_id=?").get(first.roomId)!.count).toBe(1);
+    expect(sqlite.prepare("SELECT user_id FROM collaboration_memberships WHERE room_id=?").get(first.roomId)!.user_id).toBe("member@example.com");
+  });
+  it("copies one live Slack DM event into separate per-member mirrors when both sides opt in", async () => {
+    const { env, sqlite } = envWithD1();
+    await connectWorkspaceSlackInstallation(env, { tenantId, workspaceId, userId: "owner@example.com", installationId: "sin_test", teamId: "T123", now });
+    const a = await seedDmMember(env, "one@example.com", "UONE");
+    const b = await seedDmMember(env, "two@example.com", "UTWO");
+    const { ensureExternalDmMirror } = await import("../src/sync-dm-store.js");
+    for (const member of [a, b]) await ensureExternalDmMirror(env, { tenantId, workspaceId, connectionId: a.connectionId, userId: member.memberId.includes("one") ? "one@example.com" : "two@example.com", memberAccountId: member.memberId, externalConversationId: "D123", provider: "slack", now });
+    const payload = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvDmBoth", event: { type: "message", channel: "D123", channel_type: "im", user: "UONE", text: "private hello", ts: "1700000009.0001" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvDmBoth", connectionId: a.connectionId, tenantId, workspaceId, payloadJson: payload, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvDmBoth");
+    expect(sqlite.prepare("SELECT COUNT(DISTINCT room_id) AS count FROM collaboration_messages WHERE body='private hello'").get()!.count).toBe(2);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM sync_message_map WHERE external_channel_id LIKE 'D123:%'").get()!.count).toBe(1 + 1);
+  });
+});
