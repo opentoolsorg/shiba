@@ -227,6 +227,23 @@ export const INDUSTRIES: MarketingItem[] = [
     points: ['Start with low-risk tasks you can verify quickly.', 'Use one employee for one clear responsibility.', 'Keep approval and publishing decisions explicit.'],
     boundary: 'Shiba helps prepare work; the founder still owns judgment and external action.',
   },
+  {
+    slug: 'freelancers',
+    seoTitle: 'AI employees for freelancers and one-person businesses | Shiba',
+    seoDescription: 'Prepare reviewable client operations, outreach, invoicing, receivables, and tax-evidence workflows with self-hosted AI employees while keeping sending and payments human.',
+    headline: 'AI employees for freelancers.',
+    useCase: 'A freelancer can use small employee systems for the work around client delivery: pipeline preparation, project planning, invoice drafting, payment follow-up, and evidence collection. Each run stays bounded and reviewable.',
+    example: 'A client thread becomes a delivery plan, an invoice draft, or a follow-up queue that the freelancer reviews before anything is sent.',
+    docsPath: '/docs/getting-started/',
+    ctaLabel: 'Start with one workflow',
+    ctaHref: '/docs/getting-started/',
+    prerequisites: ['One narrow workflow at a time', 'Supplied client, invoice, or project context', 'A human decision before sending, publishing, payment, or filing'],
+    relatedSlugs: ['solo-founders', 'agencies', 'operations-teams'],
+    name: 'Freelancers', eyebrow: 'One-person business',
+    summary: 'Prepare the sales, invoicing, planning, and follow-up work around client delivery without giving up the final decision.', outcome: 'A reviewable back office', cadence: 'Daily and weekly',
+    points: ['Start with one bounded back-office workflow you can verify quickly.', 'Use real client context only where the brief names it.', 'Keep sending, publishing, payment, and filing as separate human decisions.'],
+    boundary: 'Shiba prepares drafts, plans, queues, and evidence; it does not send invoices, contact clients, file taxes, or move money by itself.',
+  },
 ];
 
 export const RESEARCH_GUIDES: MarketingItem[] = [
