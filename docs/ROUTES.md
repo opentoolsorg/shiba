@@ -38,7 +38,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | slackCoworkerResponse | authenticated | `*` | `^/api/slack/coworker(?:/\|$)` | session |  |
 | sharedComputerResponse | authenticated | `*` | `^/api/shared-computers(?:/\|$)` | session |  |
 | workspaceIntegrationResponse | authenticated | `*` | `^/api/workspace-integrations(?:/\|$)` | session |  |
-| browserResponse | authenticated | `*` | `^/api/(?:sessions/browser\|browser-logins(?:/[^/]+)?)$` | session |  |
+| browserResponse | authenticated | `*` | `^/api/(?:sessions/browser\|browser-logins(?:/[^/]+)?\|browser-secret-requests)$` | session |  |
 | chromeBrowserResponse | authenticated | `*` | `^/api/chrome-browser/(?:pending\|result\|stop\|start\|verify-command)$` | session | Dashboard-mediated Chrome extension bridge; the extension receives no backend credential. |
 | personalExecutionResponse | authenticated | `*` | `^/api/personal-execution(?:/\|$)` | session |  |
 | teamModelResponse | authenticated | `*` | `^/api/team-model-sessions(?:/\|$)` | session |  |
@@ -130,7 +130,6 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | telegramResponse | model | `*` | `^/api/telegram/webhook$` | signature | Telegram shared header secret. |
 | discordResponse | model | `*` | `^/api/discord/interactions$` | signature |  |
 | teamsResponse | model | `*` | `^/api/teams/messages$` | signature | Bot Framework JWT verified inside handler. |
-| slackSyncEventsResponse | model | `*` | `^/api/slack/sync/events$` | signature | Slack channel synchronization events; raw-body HMAC verified before durable processing. |
 | managedSlackResponse | model | `*` | `^/api/slack/(?:events\|command\|interact)$` | signature |  |
 | slackEventsResponse | model | `*` | `^/api/slack/events$` | signature |  |
 | slackResponse | model | `*` | `^/api/slack/command$` | signature |  |

@@ -20,6 +20,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   "public-static": "GET public site content and browser assets carry no private data.",
   "public-static-head": "HEAD public site content and browser assets carry no private data.",
   "provider-callback": "Provider OAuth callback verifies pending state.",
+  teamsSyncMemberCallbackResponse: "Microsoft OAuth callback validates single-use state before granting reply-as-self access.",
 };
 
 // Every grouped matcher has a representative path. Include adjacent-prefix and
@@ -44,6 +45,11 @@ const PATHS = [
   "/api/share",
   "/api/run-output-archives",
   "/api/slack/installations",
+  "/api/slack/sync",
+  "/api/slack/sync/events",
+  "/api/teams/sync",
+  "/api/teams/sync/notifications",
+  "/api/teams/sync/member/callback",
   "/api/teams/connection",
   "/api/slack/coworker",
   "/api/shared-computers",
@@ -287,6 +293,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ["slackEventsResponse", "agentResponse apiMiss assets", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["slackImportResponse", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["slackInstallationResponse", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
+    ["slackSyncEventsResponse", "agentResponse apiMiss assets callbackMethod sandboxResponse slackSyncResponse", "Signed Slack sync events precede the broader sync settings matcher and generic fallbacks."],
+    ["slackSyncResponse", "agentResponse apiMiss assets callbackMethod sandboxResponse", "Authenticated sync settings retain exact-path precedence before generic fallbacks."],
+    ["teamsSyncMemberCallbackResponse", "agentResponse apiMiss assets sandboxResponse teamsSyncResponse", "The public OAuth callback owns its exact path before authenticated sync settings and generic fallbacks."],
+    ["teamsSyncNotificationsResponse", "agentResponse apiMiss assets sandboxResponse teamsSyncResponse", "Signed Teams notifications precede the broader sync settings matcher and generic fallbacks."],
+    ["teamsSyncResponse", "agentResponse apiMiss assets sandboxResponse", "Authenticated Teams sync settings retain exact-path precedence before generic fallbacks."],
     ["teamsConnectionResponse", "agentResponse apiMiss assets sandboxResponse", "The native owner route always handles this exact connection path before generic routing."],
     ["slackInteractResponse", "agentResponse apiMiss assets", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["slackResponse", "agentResponse apiMiss assets", "Earlier adapter retains precedence and may fall through to later handlers."],
