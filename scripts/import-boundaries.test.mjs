@@ -90,6 +90,16 @@ test("portable client packages reject cloudflare imports and DOM globals", async
     filePath: "packages/shared/src/example.ts",
   });
   assert.ok(dom.messages.some((m) => m.ruleId === "no-restricted-globals"));
+  for (const source of [
+    "new EventSource(\"https://example.test\");",
+    "sessionStorage.getItem(\"token\");",
+    "navigator.userAgent;",
+  ]) {
+    const [restricted] = await eslint.lintText(`export const value = ${source}\n`, {
+      filePath: "packages/app-core/src/example.ts",
+    });
+    assert.ok(restricted.messages.some((m) => m.ruleId === "no-restricted-globals"), source);
+  }
   const [clean] = await eslint.lintText('export const title = "portable";\n', {
     filePath: "packages/shared/src/example.ts",
   });

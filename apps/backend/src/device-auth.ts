@@ -226,46 +226,37 @@ export async function refreshDeviceToken(env: StoreEnv, refreshToken: string, no
   const device = await getDevice(env, deviceId);
   if (!device || device.revokedAt !== null) throw new DeviceAuthError("Device is revoked.", 401);
   if (row.rotated_at !== null) {
-    // Network retries and concurrent refreshers are normal on mobile. A token
-    // inside its short post-rotation grace may mint a replacement; after the
-    // grace a reuse is treated as replay and revokes the device.
-    const graceUntil = Number(row.grace_until ?? 0);
-    if (graceUntil <= now) {
-      await revokeDeviceTokens(env, deviceId, now);
-      throw new DeviceAuthError("Refresh token replay detected; device revoked.", 401);
-    }
-  } else {
-    const rotate = await env.AGENT_AUDIT.prepare(
-      "UPDATE device_refresh_tokens SET rotated_at=?,grace_until=? WHERE token_hash=? AND rotated_at IS NULL AND revoked_at IS NULL",
-    )
-      .bind(now, now + REFRESH_GRACE_MS, hash)
-      .run();
-    if (Number(rotate.meta?.changes ?? 0) !== 1) {
-      const current = await env.AGENT_AUDIT.prepare("SELECT grace_until FROM device_refresh_tokens WHERE token_hash=?")
-        .bind(hash)
-        .first<{ grace_until: number | null }>();
-      if (!current?.grace_until || current.grace_until <= now) {
-        await revokeDeviceTokens(env, deviceId, now);
-        throw new DeviceAuthError("Refresh token replay detected; device revoked.", 401);
-      }
-    }
+    // Refresh tokens are single-use. Reusing any predecessor can never mint an
+    // independent credential family; it is replay evidence and revokes the device.
+    await revokeDeviceTokens(env, deviceId, now);
+    throw new DeviceAuthError("Refresh token replay detected; device revoked.", 401);
+  }
+  const rotate = await env.AGENT_AUDIT.prepare(
+    "UPDATE device_refresh_tokens SET rotated_at=?,grace_until=? WHERE token_hash=? AND rotated_at IS NULL AND revoked_at IS NULL",
+  )
+    .bind(now, now + REFRESH_GRACE_MS, hash)
+    .run();
+  if (Number(rotate.meta?.changes ?? 0) !== 1) {
+    await revokeDeviceTokens(env, deviceId, now);
+    throw new DeviceAuthError("Refresh token replay detected; device revoked.", 401);
   }
   await env.AGENT_AUDIT.prepare("UPDATE mobile_devices SET last_seen_at=? WHERE device_id=?")
     .bind(now, deviceId)
     .run();
   // Rotation is high-frequency; opportunistically bound credential/table growth.
   await env.AGENT_AUDIT.batch([
-    env.AGENT_AUDIT.prepare("DELETE FROM device_refresh_tokens WHERE expires_at<? OR (rotated_at IS NOT NULL AND COALESCE(grace_until,0)<?)").bind(now, now - 24 * 60 * 60_000),
-    env.AGENT_AUDIT.prepare("DELETE FROM device_pairing_codes WHERE expires_at<?").bind(now - 24 * 60 * 60_000),
+    env.AGENT_AUDIT.prepare(
+      "DELETE FROM device_refresh_tokens WHERE expires_at<? OR (rotated_at IS NOT NULL AND COALESCE(grace_until,0)<?)",
+    ).bind(now, now - 24 * 60 * 60_000),
+    env.AGENT_AUDIT.prepare("DELETE FROM device_pairing_codes WHERE expires_at<?").bind(
+      now - 24 * 60 * 60_000,
+    ),
   ]);
   return tokenResponse(env, { ...device, lastSeenAt: now }, device.userId, now);
 }
 
 /** Live-check a device revocation state for long-lived streams; fails closed on storage errors. */
-export async function isDeviceActive(
-  env: StoreEnv,
-  deviceId: string,
-): Promise<boolean> {
+export async function isDeviceActive(env: StoreEnv, deviceId: string): Promise<boolean> {
   try {
     const device = await getDevice(env, deviceId);
     return device !== null && device.revokedAt === null;
