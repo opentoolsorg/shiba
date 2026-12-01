@@ -39,6 +39,7 @@ import { handleCapabilityCatalog } from "../capability-catalog-routes.js";
 import { handleApiKeys } from "../api-keys-routes.js";
 import { handleOutboundWebhooks } from "../webhooks/routes.js";
 import { handleCustomAgents } from "../custom-agents-routes.js";
+import { handleEmployeeGoals } from "../employee-goals-routes.js";
 import { handleEmployeeTools } from "../employee-tool-routes.js";
 import { handleSkills } from "../skills-routes.js";
 import { handleSpaces } from "../spaces-routes.js";
@@ -209,8 +210,10 @@ export const handlers = {
     return handleWorkspaceIntegrations(request, env);
   },
   async browserResponse({ env, request, url }: RequestContext): Promise<Response> {
-    const { handleBrowserLogins, handleBrowserSession } = await import("../tools/browser-routes.js");
-    return url.pathname === "/api/sessions/browser" ? handleBrowserSession(request, env) : handleBrowserLogins(request, env);
+    const { handleBrowserLogins, handleBrowserSecretRequests, handleBrowserSession } = await import("../tools/browser-routes.js");
+    if (url.pathname === "/api/sessions/browser") return handleBrowserSession(request, env);
+    if (url.pathname === "/api/browser-secret-requests") return handleBrowserSecretRequests(request, env);
+    return handleBrowserLogins(request, env);
   },
   async chromeBrowserResponse({ env, request }: RequestContext): Promise<Response | null> {
     return (await import("../tools/chrome-browser-routes.js")).handleChromeBrowserBridge(request, env);
@@ -338,6 +341,10 @@ export const handlers = {
   async customAgentsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleCustomAgents(request, env);
+  },
+  async employeeGoalsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleEmployeeGoals(request, env);
   },
   async employeeToolsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -725,9 +732,11 @@ export const handlers = {
     if (url.pathname.startsWith("/agents/")) {
       const route = url.pathname.match(/^\/agents\/coding-orchestrator\/([^/]+)(?:\/(.*))?$/);
       if (!route) return Response.json({ error: "Not found." }, { status: 404 });
+      const encodedName = route[1];
+      if (!encodedName) return Response.json({ error: "Invalid agent name." }, { status: 400 });
       let name: string;
       try {
-        name = decodeURIComponent(route[1]!);
+        name = decodeURIComponent(encodedName);
       } catch {
         return Response.json({ error: "Invalid agent name." }, { status: 400 });
       }

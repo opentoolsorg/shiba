@@ -1704,7 +1704,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
       const create = chatCreateTool(this.messages);
       const enabled = chatOptInTools(this.messages);
       const names = enabled.flatMap((name) => name === "browser"
-        ? ["browser_open", "browser_read", "browser_snapshot", "browser_run_steps", "browser_click", "browser_type", "browser_screenshot", "browser_sign_in", "browser_close", "chrome_browser"]
+        ? ["browser_open", "browser_read", "browser_snapshot", "browser_run_steps", "browser_click", "browser_type", "browser_screenshot", "browser_sign_in", "browser_request_secret", "browser_close", "chrome_browser"]
         : [name]);
       if (this.selectedChatComputer()) names.push(...COMPUTER_TOOL_NAMES, "screen_run_steps");
       return { activeTools: [...names, ...(create ? [create] : [])].filter((name) => name in ctx.tools), instructions: system };

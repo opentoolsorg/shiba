@@ -35,7 +35,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | slackCoworkerResponse | authenticated | `*` | `^/api/slack/coworker(?:/\|$)` | session |  |
 | sharedComputerResponse | authenticated | `*` | `^/api/shared-computers(?:/\|$)` | session |  |
 | workspaceIntegrationResponse | authenticated | `*` | `^/api/workspace-integrations(?:/\|$)` | session |  |
-| browserResponse | authenticated | `*` | `^/api/(?:sessions/browser\|browser-logins(?:/[^/]+)?)$` | session |  |
+| browserResponse | authenticated | `*` | `^/api/(?:sessions/browser\|browser-logins(?:/[^/]+)?\|browser-secret-requests)$` | session |  |
 | chromeBrowserResponse | authenticated | `*` | `^/api/chrome-browser/(?:pending\|result\|stop\|start\|verify-command)$` | session | Dashboard-mediated Chrome extension bridge; the extension receives no backend credential. |
 | personalExecutionResponse | authenticated | `*` | `^/api/personal-execution(?:/\|$)` | session |  |
 | teamModelResponse | authenticated | `*` | `^/api/team-model-sessions(?:/\|$)` | session |  |
@@ -68,6 +68,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | apiKeysResponse | authenticated | `*` | `^/api/api-keys$` | bearer | Session or scoped API bearer, verified by org resolver. |
 | outboundWebhooksResponse | authenticated | `*` | `^/api/webhooks` | session |  |
 | customAgentsResponse | authenticated | `*` | `^/api/custom-agents` | bearer | Session or scoped API bearer, verified by org resolver. |
+| employeeGoalsResponse | authenticated | `*` | `^/api/employee-goals(?:/\|$)` | session | Human dashboard session only; goal ledger never accepts automation bearer identities. |
 | employeeToolsResponse | authenticated | `*` | `^/api/employee-tools` | bearer | Session or scoped API bearer, verified by org resolver. |
 | reasonNetworkResponse | authenticated | `*` | `^/api/reason-network(?:/\|$)` | session |  |
 | skillLibraryResponse | authenticated | `*` | `^/api/skills/library` | bearer | Session or scoped API bearer, verified by org resolver. |

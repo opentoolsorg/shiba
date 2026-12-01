@@ -43,7 +43,11 @@ files and notes, knowledge indexes, employee profiles and access grants, employe
 tool levels, workspace integrations, Slack installation and delivery state, team
 model sessions, governance/audit exports, webhooks, founder jobs, shared
 computers, connectors, external MCP configuration, coordination, billing, and
-other relational domain tables.
+other relational domain tables. The lane 1 employee goal tables are also D1
+shared domain state: immutable plan versions, CAS revisions, lineage and existing
+work links are queryable by authorized workspace members. They are planning and
+visibility records only; approval and execution authority still belong to the
+existing approval/orchestration paths and are never inferred from a goal row.
 
 Use D1 when several requests or workspace members must query the same durable
 fact. Do not mirror a complete D1 record into a Durable Object only because a

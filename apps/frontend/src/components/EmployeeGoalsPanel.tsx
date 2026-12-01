@@ -1,0 +1,347 @@
+import { useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
+import type {
+  EmployeeGoalDetail,
+  EmployeeGoalExecutionLaneKind,
+  EmployeeGoalListItem,
+  CustomAgentRoleTemplateId,
+} from "@shiba/shared";
+import type { CustomAgentWire } from "./CustomAgentsView";
+
+const MUTED = "text-[var(--muted-foreground-2)]";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--primary)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
+const INPUT = "min-h-11 w-full rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] px-3 text-sm text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+const CARD = "rounded-[var(--radius-card-sm)] border border-[var(--border-1)] bg-[var(--card)] p-3";
+
+type LoadState = "loading" | "error" | "ready";
+type DetailResponse = EmployeeGoalDetail & { error?: string };
+type ListResponse = { goals?: EmployeeGoalListItem[]; error?: string };
+
+function headers(workspaceId?: string, json = false): HeadersInit {
+  return {
+    ...(workspaceId ? { "X-Shiba-Workspace": workspaceId } : {}),
+    ...(json ? { "Content-Type": "application/json" } : {}),
+  };
+}
+
+async function readJson<T>(response: Response): Promise<T & { error?: string }> {
+  return await response.json().catch(() => ({})) as T & { error?: string };
+}
+
+function defaultLane(roleTemplateId: CustomAgentRoleTemplateId | undefined): EmployeeGoalExecutionLaneKind {
+  if (roleTemplateId === "engineering") return "repository";
+  if (roleTemplateId === "operations") return "supplied-events";
+  return "artifact-workspace";
+}
+
+function defaultPaths(roleTemplateId: CustomAgentRoleTemplateId | undefined, configured: readonly string[] | undefined): string {
+  if (configured?.length) return configured.join(", ");
+  if (roleTemplateId === "marketing") return "marketing/brief.md, marketing/campaign.md";
+  if (roleTemplateId === "research") return "research/report.md, research/sources.json";
+  if (roleTemplateId === "operations") return "operations/runbook.md";
+  return "";
+}
+
+function parsePaths(value: string): string[] {
+  return [...new Set(value.split(/[\n,]+/).map((path) => path.trim()).filter(Boolean))];
+}
+
+function laneLabel(kind: EmployeeGoalExecutionLaneKind): string {
+  if (kind === "repository") return "Repository evidence";
+  if (kind === "artifact-workspace") return "Workspace files";
+  return "Supplied events";
+}
+
+function readinessClass(state: string): string {
+  if (state === "ready") return "text-[var(--primary)]";
+  if (state === "blocked") return "text-[var(--danger-fg)]";
+  return "text-[var(--orange)]";
+}
+
+function linkText(link: EmployeeGoalDetail["links"][number]): string {
+  if (link.kind === "room_handoff") return `Room handoff ${link.roomHandoffId}`;
+  if (link.kind === "parent_goal") return `Parent goal ${link.parentGoalId}`;
+  if (link.kind === "child_goal") return `Child goal ${link.childGoalId}`;
+  if (link.kind === "approval") return `Approval ${link.approvalId}`;
+  if (link.kind === "run") return `Run ${link.runId}`;
+  return `Durable task ${link.durableTaskId}`;
+}
+
+/** Workspace-scoped planning ledger. It never starts work or implies approval. */
+export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: CustomAgentWire; workspaceId?: string }): JSX.Element {
+  const [items, setItems] = useState<EmployeeGoalListItem[]>([]);
+  const [listState, setListState] = useState<LoadState>("loading");
+  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<EmployeeGoalDetail | null>(null);
+  const [detailState, setDetailState] = useState<LoadState>("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const [busy, setBusy] = useState(false);
+
+  const initialPaths = useMemo(() => defaultPaths(employee.config.roleTemplateId, employee.config.expectedDeliverables), [employee.config.roleTemplateId, employee.config.expectedDeliverables]);
+  const [outcome, setOutcome] = useState("");
+  const [paths, setPaths] = useState(initialPaths);
+  const [material, setMaterial] = useState("");
+  const [criterion, setCriterion] = useState("");
+  const [newPlan, setNewPlan] = useState("");
+  const [newLane, setNewLane] = useState<EmployeeGoalExecutionLaneKind>(defaultLane(employee.config.roleTemplateId));
+  const [editSummary, setEditSummary] = useState("");
+  const [editLane, setEditLane] = useState<EmployeeGoalExecutionLaneKind>(defaultLane(employee.config.roleTemplateId));
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh is an explicit invalidation token for the same scoped query.
+  useEffect(() => {
+    const controller = new AbortController();
+    setListState("loading");
+    setError(null);
+    void fetch(`/api/employee-goals?leadEmployeeId=${encodeURIComponent(employee.id)}`, {
+      credentials: "same-origin", cache: "no-store", signal: controller.signal, headers: headers(workspaceId),
+    }).then(async (response) => {
+      const body = await readJson<ListResponse>(response);
+      if (controller.signal.aborted) return;
+      if (!response.ok || !Array.isArray(body.goals)) {
+        setListState("error");
+        setError(body.error ?? "Goals are unavailable.");
+        return;
+      }
+      const goals = body.goals;
+      setItems(goals);
+      setListState("ready");
+      setSelectedGoalId((current) => current && goals.some((item) => item.goal.goalId === current) ? current : goals[0]?.goal.goalId ?? null);
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setListState("error");
+        setError("Goals are unavailable.");
+      }
+    });
+    return () => controller.abort();
+  }, [employee.id, workspaceId, refresh]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh is an explicit invalidation token for the same scoped detail query.
+  useEffect(() => {
+    if (!selectedGoalId) {
+      setDetail(null);
+      setDetailState("ready");
+      return;
+    }
+    const controller = new AbortController();
+    setDetailState("loading");
+    void fetch(`/api/employee-goals/${encodeURIComponent(selectedGoalId)}`, {
+      credentials: "same-origin", cache: "no-store", signal: controller.signal, headers: headers(workspaceId),
+    }).then(async (response) => {
+      const body = await readJson<DetailResponse>(response);
+      if (controller.signal.aborted) return;
+      if (!response.ok || !body.goal) {
+        setDetail(null);
+        setDetailState("error");
+        setError(body.error ?? "Goal detail is unavailable.");
+        return;
+      }
+      setDetail(body);
+      setEditSummary(body.currentPlan.plan.summary);
+      setEditLane(body.currentPlan.plan.executionLaneKind);
+      setDetailState("ready");
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setDetail(null);
+        setDetailState("error");
+        setError("Goal detail is unavailable.");
+      }
+    });
+    return () => controller.abort();
+  }, [selectedGoalId, workspaceId, refresh]);
+
+  const createGoal = async (event: FormEvent) => {
+    event.preventDefault();
+    const requiredPaths = parsePaths(paths);
+    if (!outcome.trim() || !newPlan.trim() || requiredPaths.length === 0) {
+      setError("Outcome, plan summary, and at least one deliverable path are required.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/employee-goals", {
+        method: "POST", credentials: "same-origin", cache: "no-store", headers: headers(workspaceId, true),
+        body: JSON.stringify({
+          leadEmployeeId: employee.id,
+          leadEmployeeVersion: employee.version,
+          outcome: outcome.trim(),
+          materials: material.trim() ? [{ id: "source-1", kind: "manual_fact", reference: material.trim() }] : [],
+          deliverableContract: { kind: "workspace-files", requiredPaths },
+          successCriteria: criterion.trim() ? [{ id: "criterion-1", description: criterion.trim(), verification: "human_review" }] : [],
+          executionLimits: {},
+          plan: { summary: newPlan.trim(), executionLaneKind: newLane, tasks: [], requiredResources: [], questions: [] },
+        }),
+      });
+      const body = await readJson<DetailResponse>(response);
+      if (!response.ok || !body.goal) throw new Error(body.error ?? "Goal creation failed.");
+      setOutcome(""); setMaterial(""); setCriterion(""); setNewPlan("");
+      setSelectedGoalId(body.goal.goalId);
+      setRefresh((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Goal creation failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const savePlan = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!detail) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/employee-goals/${encodeURIComponent(detail.goal.goalId)}/plan`, {
+        method: "POST", credentials: "same-origin", cache: "no-store", headers: headers(workspaceId, true),
+        body: JSON.stringify({
+          expectedRevision: detail.goal.revision,
+          plan: { ...detail.currentPlan.plan, summary: editSummary.trim(), executionLaneKind: editLane },
+        }),
+      });
+      const body = await readJson<DetailResponse>(response);
+      if (!response.ok || !body.goal) throw new Error(body.error ?? "Plan update failed.");
+      setRefresh((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Plan update failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancelGoal = async () => {
+    if (!detail || !window.confirm("Cancel this planning goal? This does not stop any run because goals do not start work.")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/employee-goals/${encodeURIComponent(detail.goal.goalId)}/cancel`, {
+        method: "POST", credentials: "same-origin", cache: "no-store", headers: headers(workspaceId, true),
+        body: JSON.stringify({ expectedRevision: detail.goal.revision, reason: "Cancelled from the employee workspace." }),
+      });
+      const body = await readJson<DetailResponse>(response);
+      if (!response.ok) throw new Error(body.error ?? "Goal cancellation failed.");
+      setRefresh((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Goal cancellation failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const editable = detail !== null && (detail.goal.state === "planning" || detail.goal.state === "blocked");
+  return <div className="flex flex-col gap-4">
+    <p className={`text-xs ${MUTED}`}>Goals are planning and visibility records only. Creating or editing one never starts work, mints approval, publishes, or grants access.</p>
+    {error ? <p role="alert" className="text-xs text-[var(--danger-fg)]">{error}</p> : null}
+
+    <form aria-label="Create employee goal" onSubmit={createGoal} className={`${CARD} grid gap-3`}>
+      <h3 className="text-sm font-semibold text-[var(--fg)]">Create a planning goal</h3>
+      <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Outcome
+        <textarea className={`${INPUT} min-h-20 py-2`} value={outcome} onChange={(event) => setOutcome(event.target.value)} maxLength={2000} />
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Deliverable paths
+          <input className={INPUT} value={paths} onChange={(event) => setPaths(event.target.value)} placeholder="research/report.md, research/sources.json" />
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Execution lane
+          <select className={INPUT} value={newLane} onChange={(event) => setNewLane(event.target.value as EmployeeGoalExecutionLaneKind)}>
+            <option value="repository">Repository evidence</option>
+            <option value="artifact-workspace">Workspace files</option>
+            <option value="supplied-events">Supplied events</option>
+          </select>
+        </label>
+      </div>
+      <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Material or source reference
+        <input className={INPUT} value={material} onChange={(event) => setMaterial(event.target.value)} placeholder="Optional note, file, or fact reference" />
+      </label>
+      <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Success criterion
+        <input className={INPUT} value={criterion} onChange={(event) => setCriterion(event.target.value)} placeholder="How a human will know the result is acceptable" />
+      </label>
+      <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Initial plan summary
+        <textarea className={`${INPUT} min-h-20 py-2`} value={newPlan} onChange={(event) => setNewPlan(event.target.value)} maxLength={4000} />
+      </label>
+      <div><button type="submit" className={PRIMARY} disabled={busy}>Save planning goal</button></div>
+    </form>
+
+    <section aria-label="Existing goals" className="grid gap-3 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+      <div className={`${CARD} flex flex-col gap-2`}>
+        <h3 className="text-sm font-semibold text-[var(--fg)]">Goals for {employee.config.name}</h3>
+        {listState === "loading" ? <p className={`text-xs ${MUTED}`}>Loading goals…</p> : null}
+        {listState !== "loading" && items.length === 0 ? <p className={`text-xs ${MUTED}`}>No planning goals yet.</p> : null}
+        {items.map((item) => <button key={item.goal.goalId} type="button" onClick={() => setSelectedGoalId(item.goal.goalId)}
+          className={`min-h-11 rounded-[var(--radius-button)] border px-3 text-left text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${selectedGoalId === item.goal.goalId ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "border-[var(--border-1)] bg-[var(--bg)]"}`}>
+          <span className="block truncate font-medium text-[var(--fg)]">{item.goal.outcome}</span>
+          <span className={`mt-1 block ${readinessClass(item.readiness.state)}`}>{item.goal.state} · readiness {item.readiness.state}</span>
+        </button>)}
+      </div>
+
+      <div className={`${CARD} flex flex-col gap-4`}>
+        {detailState === "loading" ? <p className={`text-xs ${MUTED}`}>Loading goal detail…</p> : null}
+        {detailState !== "loading" && !detail ? <p className={`text-xs ${MUTED}`}>Select a goal to inspect its plan, readiness, and linked work.</p> : null}
+        {detail ? <>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="break-words text-sm font-semibold text-[var(--fg)]">{detail.goal.outcome}</h3>
+              <p className={`mt-1 text-xs ${MUTED}`}>Owner {detail.goal.ownerUserId} · lead {employee.config.name} pinned at profile v{detail.goal.leadEmployeeVersion} · goal revision {detail.goal.revision}</p>
+            </div>
+            <div className="text-right text-xs">
+              <p className="font-medium text-[var(--fg)]">{detail.goal.state}</p>
+              <p className={readinessClass(detail.readiness.state)}>readiness {detail.readiness.state}</p>
+            </div>
+          </div>
+
+          <section aria-label="Readiness reasons" className="grid gap-1">
+            <h4 className="text-xs font-semibold text-[var(--fg)]">Honest readiness</h4>
+            {detail.readiness.reasons.length === 0 ? <p className={`text-xs ${MUTED}`}>Planning inputs check out. This is not live inference evidence and does not authorize execution.</p>
+              : <ul className="grid gap-1 text-xs">{detail.readiness.reasons.map((reason) => <li key={`${reason.code}:${reason.capabilityId ?? ""}:${reason.resourceId ?? ""}:${reason.message}`} className={readinessClass(reason.severity)}>{reason.message}</li>)}</ul>}
+          </section>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <section aria-label="Goal materials">
+              <h4 className="text-xs font-semibold text-[var(--fg)]">Materials</h4>
+              {detail.goal.materials.length ? <ul className="mt-1 grid gap-1 text-xs">{detail.goal.materials.map((source) => <li key={source.id} className="break-words"><span className="font-mono">{source.kind}:{source.id}</span> {source.label ?? source.reference}</li>)}</ul> : <p className={`mt-1 text-xs ${MUTED}`}>No materials recorded.</p>}
+            </section>
+            <section aria-label="Goal success criteria">
+              <h4 className="text-xs font-semibold text-[var(--fg)]">Success criteria</h4>
+              {detail.goal.successCriteria.length ? <ul className="mt-1 grid gap-1 text-xs">{detail.goal.successCriteria.map((item) => <li key={item.id}>{item.description} <span className={MUTED}>({item.verification})</span></li>)}</ul> : <p className={`mt-1 text-xs ${MUTED}`}>No success criteria recorded.</p>}
+            </section>
+          </div>
+
+          <section aria-label="Deliverable contract">
+            <h4 className="text-xs font-semibold text-[var(--fg)]">Deliverables and limits</h4>
+            <p className="mt-1 break-all font-mono text-xs">{detail.goal.deliverableContract.requiredPaths.join(", ")}</p>
+            <p className={`mt-1 text-xs ${MUTED}`}>Lane {laneLabel(detail.currentPlan.plan.executionLaneKind)}{detail.goal.executionLimits.maxRuntimeMinutes ? ` · max ${detail.goal.executionLimits.maxRuntimeMinutes} minutes` : ""}{detail.goal.executionLimits.maxCostUnits ? ` · max ${detail.goal.executionLimits.maxCostUnits} cost units` : ""}</p>
+          </section>
+
+          <form aria-label="Edit immutable plan before execution" onSubmit={savePlan} className="grid gap-3 border-t border-[var(--border-1)] pt-3">
+            <h4 className="text-xs font-semibold text-[var(--fg)]">Current plan v{detail.goal.currentPlanVersion}</h4>
+            <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Plan summary
+              <textarea className={`${INPUT} min-h-20 py-2`} value={editSummary} onChange={(event) => setEditSummary(event.target.value)} maxLength={4000} disabled={!editable || busy} />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Execution lane
+              <select className={INPUT} value={editLane} onChange={(event) => setEditLane(event.target.value as EmployeeGoalExecutionLaneKind)} disabled={!editable || busy}>
+                <option value="repository">Repository evidence</option>
+                <option value="artifact-workspace">Workspace files</option>
+                <option value="supplied-events">Supplied events</option>
+              </select>
+            </label>
+            {!editable ? <p className={`text-xs ${MUTED}`}>This plan is closed to editing in lane 1. Existing versions remain immutable.</p> : null}
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className={ACTION} disabled={!editable || busy || !editSummary.trim()}>Save new immutable plan version</button>
+              <button type="button" className={ACTION} disabled={!editable || busy} onClick={cancelGoal}>Cancel goal</button>
+            </div>
+          </form>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <section aria-label="Linked existing work">
+              <h4 className="text-xs font-semibold text-[var(--fg)]">Linked work and lineage</h4>
+              {detail.links.length ? <ul className="mt-1 grid gap-1 text-xs">{detail.links.map((link) => <li key={link.linkId} className="break-all">{linkText(link)}</li>)}</ul> : <p className={`mt-1 text-xs ${MUTED}`}>No approvals, runs, handoffs, or lineage links are recorded.</p>}
+            </section>
+            <section aria-label="Immutable plan history">
+              <h4 className="text-xs font-semibold text-[var(--fg)]">Immutable plan history</h4>
+              <ol className="mt-1 grid gap-1 text-xs">{detail.planVersions.map((version) => <li key={version.version}>v{version.version} · {new Date(version.createdAt).toLocaleString()} · {version.plan.summary}</li>)}</ol>
+            </section>
+          </div>
+        </> : null}
+      </div>
+    </section>
+  </div>;
+}
