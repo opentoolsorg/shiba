@@ -330,7 +330,7 @@ const schemas = [
   }
   .playbook-visual {
     position: relative;
-    aspect-ratio: 1.55;
+    aspect-ratio: 1.28;
     margin: 10px 10px 0;
     overflow: hidden;
     border-radius: 16px;
@@ -338,15 +338,15 @@ const schemas = [
     isolation: isolate;
   }
   .playbook-caption {
-    position: absolute;
-    left: 12px;
-    bottom: 12px;
+    position: relative;
     z-index: 2;
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
+    align-self: flex-start;
     gap: 7px;
-    max-width: calc(100% - 24px);
-    min-height: 28px;
+    max-width: 100%;
+    min-height: 26px;
     padding: 0 10px;
     border: 1px solid rgba(31,26,46,.1);
     border-radius: 999px;
@@ -356,19 +356,20 @@ const schemas = [
     letter-spacing: .04em;
     backdrop-filter: blur(12px);
   }
-  .playbook-caption i { width: 6px; height: 6px; border-radius: 99px; background: #6c5cff; box-shadow: 0 0 0 3px rgba(108,92,255,.13); }
-  .playbook-visual { position: relative; display: flex; min-height: 218px; padding: 13px; background: radial-gradient(circle at 22% 12%, rgba(108,92,255,.13), transparent 32%), linear-gradient(145deg, #f5f2ff, #eef2f7 54%, #f8f6f1); }
+  .playbook-caption i { width: 6px; height: 6px; border-radius: 99px; background: #6c5cff; box-shadow: 0 0 0 3px rgba(108,92,255,.13); flex: 0 0 auto; }
+  .playbook-visual { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 268px; padding: 12px; background: radial-gradient(circle at 22% 12%, rgba(108,92,255,.13), transparent 32%), linear-gradient(145deg, #f5f2ff, #eef2f7 54%, #f8f6f1); }
   .mock-window { position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; border: 1px solid rgba(31,26,46,.12); border-radius: 15px; background: rgba(255,255,255,.93); box-shadow: 0 18px 42px rgba(31,26,46,.14), inset 0 1px rgba(255,255,255,.92); }
-  .mock-toolbar { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 11px; border-bottom: 1px solid rgba(31,26,46,.09); background: #fff; }
+  .mock-toolbar { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; min-height: 34px; padding: 0 11px; border-bottom: 1px solid rgba(31,26,46,.09); background: #fff; }
   .mock-dots { display: inline-flex; gap: 4px; }
   .mock-dots i { width: 7px; height: 7px; border-radius: 999px; background: #d7d2e6; }
   .mock-toolbar strong { max-width: 46%; overflow: hidden; color: #29243d; font-size: 10.5px; font-weight: 650; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
   .mock-toolbar em { margin-left: auto; padding: 3px 6px; border-radius: 999px; background: #f0edff; color: #5848df; font: 650 8px/1 var(--lp-font-mono); font-style: normal; letter-spacing: .06em; text-transform: uppercase; }
-  .mock-sources { position: absolute; top: 40px; right: 9px; z-index: 3; display: flex; }
-  .mock-source { display: grid; place-items: center; width: 27px; height: 27px; margin-left: -5px; border: 1px solid rgba(31,26,46,.1); border-radius: 9px; background: #fff; box-shadow: 0 5px 14px rgba(31,26,46,.12); }
+  .mock-sources { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; min-height: 32px; padding: 5px 9px 4px; border-bottom: 1px solid rgba(31,26,46,.07); background: rgba(255,255,255,.72); }
+  .mock-sources::before { content: "Connected context"; margin-right: auto; color: #756f88; font: 650 7.5px/1 var(--lp-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+  .mock-source { display: grid; place-items: center; width: 24px; height: 24px; margin-left: -5px; border: 1px solid rgba(31,26,46,.1); border-radius: 8px; background: #fff; box-shadow: 0 4px 11px rgba(31,26,46,.1); }
   .mock-source:first-child { margin-left: 0; }
-  .mock-source img { width: 16px; height: 16px; object-fit: contain; display: block; }
-  .mock-body { flex: 1; min-height: 0; overflow: hidden; padding: 13px 12px 10px; background: linear-gradient(180deg, rgba(250,249,255,.72), rgba(244,246,250,.9)); }
+  .mock-source img { width: 15px; height: 15px; object-fit: contain; display: block; }
+  .mock-body { flex: 1; min-height: 0; overflow: hidden; padding: 10px 12px; background: linear-gradient(180deg, rgba(250,249,255,.72), rgba(244,246,250,.9)); }
   .mock-footer { display: flex; align-items: center; justify-content: space-between; min-height: 29px; padding: 0 10px; border-top: 1px solid rgba(31,26,46,.08); background: rgba(255,255,255,.82); }
   .mock-footer span, .mock-footer strong { font: 650 8px/1 var(--lp-font-mono); letter-spacing: .07em; text-transform: uppercase; }
   .mock-footer span { color: #746e87; }

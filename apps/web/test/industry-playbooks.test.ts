@@ -59,3 +59,11 @@ test('playbook integration names and captions remain available to screen readers
   assert.match(detail, /No external action/);
   assert.equal(detail.includes('class="playbook-art"'), false);
 });
+
+test('playbook mock layout reserves space for context badges and footers', () => {
+  const detail = readFileSync(new URL('../src/components/marketing/DetailPage.astro', import.meta.url), 'utf8');
+  assert.equal(detail.includes('.mock-sources { position: absolute'), false);
+  assert.match(detail, /\.mock-body \{[^}]*min-height: 0;[^}]*overflow: hidden/);
+  assert.match(detail, /\.mock-window \{[^}]*min-height: 0/);
+  assert.match(detail, /\.playbook-caption \{[^}]*align-self: flex-start/);
+});
