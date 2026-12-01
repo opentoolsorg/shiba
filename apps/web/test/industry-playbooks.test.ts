@@ -66,5 +66,5 @@ test('playbook mock layout reserves space for context badges and footers', () =>
   assert.match(detail, /\.mock-body \{[^}]*min-height: 0;[^}]*overflow: hidden/);
   assert.match(detail, /\.mock-window \{[^}]*min-height: 0/);
   assert.match(detail, /\.playbook-caption \{[^}]*align-self: flex-start/);
-  assert.match(detail, /\.mock-brief, \.mock-project, \.mock-invoice \{ display: grid/);
+  assert.match(detail, /\.playbook-visual \{[^}]*height: 320px/);
 });
