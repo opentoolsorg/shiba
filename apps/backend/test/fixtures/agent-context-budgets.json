@@ -9,7 +9,7 @@
   },
   "chat-image": {
     "instructions": 1400,
-    "tools": 7360
+    "tools": 8100
   },
   "chat-lookups": {
     "instructions": 1290,
@@ -17,11 +17,11 @@
   },
   "chat-page": {
     "instructions": 1640,
-    "tools": 7460
+    "tools": 8200
   },
   "chat-report": {
     "instructions": 1650,
-    "tools": 7750
+    "tools": 8500
   },
   "chat-report-lookups": {
     "instructions": 1820,
@@ -33,7 +33,7 @@
   },
   "chat-video": {
     "instructions": 1480,
-    "tools": 7880
+    "tools": 8620
   },
   "employee-granted": {
     "instructions": 5010,

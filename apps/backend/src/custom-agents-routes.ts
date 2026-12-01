@@ -1,7 +1,4 @@
-import type { Env } from "./env.js";
-import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
-import { resolveOrgForApiRequest, type ResolvedOrgAuth } from "./org-request-auth.js";
-import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
+import { decodeCreateCustomAgent, decodeUpdateCustomAgent } from "./custom-agents-schema.js";
 import {
   createCustomAgent,
   deleteCustomAgent,
@@ -10,15 +7,29 @@ import {
   setCustomAgentArchived,
   updateCustomAgent,
 } from "./custom-agents-store.js";
-import { decodeCreateCustomAgent, decodeUpdateCustomAgent } from "./custom-agents-schema.js";
-import { resolveHarness } from "./harness/index.js";
-import { resolveUserId } from "./request-auth.js";
-import { recordEmployeeBundleProfileOwner } from "./employee-bundles-store.js";
-import { visibleEmployees } from "./governance/employee-access.js";
-import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
-import { employeeRuntimeStub } from "./employee-runtime-do.js";
-import { disableEmployeeEmail, enableEmployeeEmail, EmployeeEmailError, retireDeletedEmployeeEmail } from "./employee-email.js";
+import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
 import { lookupEmployeeEmail } from "./email-directory-do.js";
+import { recordEmployeeBundleProfileOwner } from "./employee-bundles-store.js";
+import {
+  disableEmployeeEmail,
+  EmployeeEmailError,
+  enableEmployeeEmail,
+  retireDeletedEmployeeEmail,
+} from "./employee-email.js";
+import { employeeRuntimeStub } from "./employee-runtime-do.js";
+import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
+import type { Env } from "./env.js";
+import { resolveEmployeeAccess, visibleEmployees } from "./governance/employee-access.js";
+import { resolveHarness } from "./harness/index.js";
+import { type ResolvedOrgAuth, resolveOrgForApiRequest } from "./org-request-auth.js";
+import { resolveUserId } from "./request-auth.js";
+import {
+  bootstrapBrowserProfileState,
+  listBrowserProfileStates,
+  revokeBrowserProfileStates,
+} from "./tools/browser-profiles.js";
+import { assertPublicBrowserUrl } from "./tools/browser-url.js";
+import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 
 function publicAgent(record: Awaited<ReturnType<typeof listCustomAgents>>[number]) {
   return {
@@ -33,18 +44,30 @@ function publicAgent(record: Awaited<ReturnType<typeof listCustomAgents>>[number
   };
 }
 
-
-
-export async function handleCustomAgents(request: Request, env: Env, authenticatedAuth?: ResolvedOrgAuth): Promise<Response | null> {
+export async function handleCustomAgents(
+  request: Request,
+  env: Env,
+  authenticatedAuth?: ResolvedOrgAuth,
+): Promise<Response | null> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/custom-agents")) return null;
-  const auth = authenticatedAuth ?? await resolveOrgForApiRequest(request, env, { allowMemberWrite: Boolean(url.pathname.match(/^\/api\/custom-agents\/[^/]+/)) });
+  const auth =
+    authenticatedAuth ??
+    (await resolveOrgForApiRequest(request, env, {
+      allowMemberWrite: Boolean(url.pathname.match(/^\/api\/custom-agents\/[^/]+/)),
+    }));
   if (auth instanceof Response) return auth;
   if (auth.principal?.apiKey && request.headers.has("X-Shiba-Workspace")) {
-    return Response.json({ error: "Workspace selectors cannot override an API credential." }, { status: 403 });
+    return Response.json(
+      { error: "Workspace selectors cannot override an API credential." },
+      { status: 403 },
+    );
   }
   if (!env.AGENT_AUDIT) {
-    return Response.json({ ok: false, error: "AGENT_AUDIT D1 binding is not configured." }, { status: 503 });
+    return Response.json(
+      { ok: false, error: "AGENT_AUDIT D1 binding is not configured." },
+      { status: 503 },
+    );
   }
   if (auth.principal) {
     if (request.method === "GET" && !requireV1Read(auth.principal)) return v1Forbidden();
@@ -59,7 +82,86 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
     }
   }
 
-  const runtimeRoute = url.pathname.match(/^\/api\/custom-agents\/([^/]+)\/runtime\/(chat\/stream\/resume|chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|memory\/undo|routines|routines\/delete|cancel|clear|recover)\/?$/);
+  const browserProfilesRoute = url.pathname.match(
+    /^\/api\/custom-agents\/([^/]+)\/browser-profiles\/?$/,
+  );
+  if (browserProfilesRoute) {
+    let profileAgentId: string;
+    try {
+      profileAgentId = decodeURIComponent(browserProfilesRoute[1]!);
+    } catch {
+      return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
+    }
+    if (/[/\\]/.test(profileAgentId))
+      return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
+    const agent = await getCustomAgentById(env, auth.orgId, profileAgentId, {
+      includeArchived: true,
+    });
+    if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+    if (auth.workspace) {
+      const userId = auth.principal?.principal ?? auth.workspace.userId;
+      if (
+        (await resolveEmployeeAccess(env, auth.workspace.workspaceId, agent.id, userId)) !==
+        "manage"
+      ) {
+        return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
+      }
+    }
+    const profile = { orgId: auth.orgId, employeeId: agent.id };
+    if (request.method === "GET") {
+      return Response.json(
+        { ok: true, profiles: await listBrowserProfileStates(env, profile) },
+        { headers: { "cache-control": "no-store" } },
+      );
+    }
+    if (request.method === "DELETE") {
+      let origin = url.searchParams.get("origin") ?? undefined;
+      if (origin) {
+        try {
+          const parsed = assertPublicBrowserUrl(origin);
+          if (
+            (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+            parsed.pathname !== "/" ||
+            parsed.search ||
+            parsed.hash
+          )
+            throw new Error();
+          origin = parsed.origin;
+        } catch {
+          return Response.json({ ok: false, error: "invalid_origin" }, { status: 400 });
+        }
+      }
+      return Response.json(
+        { ok: true, revoked: await revokeBrowserProfileStates(env, profile, origin) },
+        { headers: { "cache-control": "no-store" } },
+      );
+    }
+    if (request.method !== "POST")
+      return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+    const body = (await request.json().catch(() => null)) as { origin?: unknown } | null;
+    try {
+      if (typeof body?.origin !== "string") throw new Error();
+      const origin = assertPublicBrowserUrl(body.origin);
+      if (origin.protocol !== "https:" || origin.pathname !== "/" || origin.search || origin.hash)
+        throw new Error();
+      return Response.json(
+        { ok: true, profile: await bootstrapBrowserProfileState(env, profile, origin.origin) },
+        { status: 201, headers: { "cache-control": "no-store" } },
+      );
+    } catch {
+      return Response.json(
+        {
+          ok: false,
+          error: "Provide an exact public HTTPS origin without a path, query, or fragment.",
+        },
+        { status: 400 },
+      );
+    }
+  }
+
+  const runtimeRoute = url.pathname.match(
+    /^\/api\/custom-agents\/([^/]+)\/runtime\/(chat\/stream\/resume|chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|memory\/undo|routines|routines\/delete|cancel|clear|recover)\/?$/,
+  );
   if (runtimeRoute) {
     let runtimeAgentId: string;
     try {
@@ -67,61 +169,121 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
     } catch {
       return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
     }
-    if (/[/\\]/.test(runtimeAgentId)) return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
-    const action = runtimeRoute[2] === "chat/stream/resume" ? "chat-stream-resume" : runtimeRoute[2] === "chat/stream" ? "chat-stream" : runtimeRoute[2] === "memory/search" ? "memory-search" : runtimeRoute[2] === "memory/update" ? "memory-update" : runtimeRoute[2] === "memory/delete" ? "memory-delete" : runtimeRoute[2] === "memory/undo" ? "memory-undo" : runtimeRoute[2] === "routines/delete" ? "routine-delete" : runtimeRoute[2]!;
+    if (/[/\\]/.test(runtimeAgentId))
+      return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
+    const action =
+      runtimeRoute[2] === "chat/stream/resume"
+        ? "chat-stream-resume"
+        : runtimeRoute[2] === "chat/stream"
+          ? "chat-stream"
+          : runtimeRoute[2] === "memory/search"
+            ? "memory-search"
+            : runtimeRoute[2] === "memory/update"
+              ? "memory-update"
+              : runtimeRoute[2] === "memory/delete"
+                ? "memory-delete"
+                : runtimeRoute[2] === "memory/undo"
+                  ? "memory-undo"
+                  : runtimeRoute[2] === "routines/delete"
+                    ? "routine-delete"
+                    : runtimeRoute[2]!;
     return handleEmployeeRuntimeRequest(request, env, auth, runtimeAgentId, action);
   }
 
   const emailRoute = url.pathname.match(/^\/api\/custom-agents\/([^/]+)\/email\/?$/);
   if (emailRoute) {
     let emailAgentId: string;
-    try { emailAgentId = decodeURIComponent(emailRoute[1]!); } catch { return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 }); }
-    if (/[/\\]/.test(emailAgentId)) return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
+    try {
+      emailAgentId = decodeURIComponent(emailRoute[1]!);
+    } catch {
+      return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
+    }
+    if (/[/\\]/.test(emailAgentId))
+      return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
     const agent = await getCustomAgentById(env, auth.orgId, emailAgentId);
     if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
     try {
       if (request.method === "GET") {
         const routing = agent.config.emailRouting;
-        const directory = routing && env.EmailDirectory ? await lookupEmployeeEmail(env, routing.address).catch(() => null) : null;
-        const visibleDirectory = routing?.enabled && directory?.orgId === agent.orgId && directory.agentId === agent.id ? directory : null;
-        return Response.json({ ok: true, emailRouting: routing ?? { enabled: false }, directory: visibleDirectory }, { headers: { "cache-control": "no-store" } });
+        const directory =
+          routing && env.EmailDirectory
+            ? await lookupEmployeeEmail(env, routing.address).catch(() => null)
+            : null;
+        const visibleDirectory =
+          routing?.enabled && directory?.orgId === agent.orgId && directory.agentId === agent.id
+            ? directory
+            : null;
+        return Response.json(
+          { ok: true, emailRouting: routing ?? { enabled: false }, directory: visibleDirectory },
+          { headers: { "cache-control": "no-store" } },
+        );
       }
       if (request.method === "DELETE") {
         const updated = await disableEmployeeEmail(env, agent);
-        return Response.json({ ok: true, agent: publicAgent(updated), emailRouting: updated.config.emailRouting });
+        return Response.json({
+          ok: true,
+          agent: publicAgent(updated),
+          emailRouting: updated.config.emailRouting,
+        });
       }
       if (request.method === "PUT") {
         let input: Record<string, unknown>;
         try {
           const parsed: unknown = await request.json();
-          if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error();
+          if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+            throw new Error();
           input = parsed as Record<string, unknown>;
-        } catch { return Response.json({ ok: false, error: "invalid_json" }, { status: 400 }); }
-        if (!Object.keys(input).every((key) => ["enabled", "localPart", "allowedSenders", "expectedVersion"].includes(key))) {
+        } catch {
+          return Response.json({ ok: false, error: "invalid_json" }, { status: 400 });
+        }
+        if (
+          !Object.keys(input).every((key) =>
+            ["enabled", "localPart", "allowedSenders", "expectedVersion"].includes(key),
+          )
+        ) {
           return Response.json({ ok: false, error: "invalid_body" }, { status: 400 });
         }
-        if (input.expectedVersion !== undefined && (!Number.isSafeInteger(input.expectedVersion) || Number(input.expectedVersion) < 1)) {
+        if (
+          input.expectedVersion !== undefined &&
+          (!Number.isSafeInteger(input.expectedVersion) || Number(input.expectedVersion) < 1)
+        ) {
           return Response.json({ ok: false, error: "invalid_body" }, { status: 400 });
         }
-        const updated = input.enabled === false
-          ? await disableEmployeeEmail(env, agent, input.expectedVersion as number | undefined)
-          : input.enabled === true
-            ? await enableEmployeeEmail(env, agent, { localPart: input.localPart, allowedSenders: input.allowedSenders, expectedVersion: input.expectedVersion as number | undefined })
-            : (() => { throw new EmployeeEmailError("invalid_body"); })();
-        return Response.json({ ok: true, agent: publicAgent(updated), emailRouting: updated.config.emailRouting });
+        const updated =
+          input.enabled === false
+            ? await disableEmployeeEmail(env, agent, input.expectedVersion as number | undefined)
+            : input.enabled === true
+              ? await enableEmployeeEmail(env, agent, {
+                  localPart: input.localPart,
+                  allowedSenders: input.allowedSenders,
+                  expectedVersion: input.expectedVersion as number | undefined,
+                })
+              : (() => {
+                  throw new EmployeeEmailError("invalid_body");
+                })();
+        return Response.json({
+          ok: true,
+          agent: publicAgent(updated),
+          emailRouting: updated.config.emailRouting,
+        });
       }
       return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
     } catch (error) {
-      if (error instanceof EmployeeEmailError) return Response.json({ ok: false, error: error.message }, { status: error.status });
-      if (error instanceof Error && error.message === "email_address_taken") return Response.json({ ok: false, error: "email_address_taken" }, { status: 409 });
-      if (error instanceof Error && error.message.includes("Version conflict")) return Response.json({ ok: false, error: error.message }, { status: 409 });
+      if (error instanceof EmployeeEmailError)
+        return Response.json({ ok: false, error: error.message }, { status: error.status });
+      if (error instanceof Error && error.message === "email_address_taken")
+        return Response.json({ ok: false, error: "email_address_taken" }, { status: 409 });
+      if (error instanceof Error && error.message.includes("Version conflict"))
+        return Response.json({ ok: false, error: error.message }, { status: 409 });
       throw error;
     }
   }
 
   // Only explicit lifecycle suffixes are supported. An unknown suffix must
   // never turn DELETE /:id/unknown into deletion of the real agent.
-  const route = url.pathname.match(/^\/api\/custom-agents(?:\/([^/]+)(?:\/(archive|restore))?)?\/?$/);
+  const route = url.pathname.match(
+    /^\/api\/custom-agents(?:\/([^/]+)(?:\/(archive|restore))?)?\/?$/,
+  );
   if (!route) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
   let agentId: string | null = null;
   if (route[1]) {
@@ -136,22 +298,37 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
   }
 
   if (route[2]) {
-    if (request.method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+    if (request.method !== "POST")
+      return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
     if (!agentId) return Response.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
     try {
-      const existing = await getCustomAgentById(env, auth.orgId, agentId, { includeArchived: true });
+      const existing = await getCustomAgentById(env, auth.orgId, agentId, {
+        includeArchived: true,
+      });
       if (!existing) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
       if (route[2] === "restore" && existing.archivedAt !== undefined && env.EmployeeRuntime) {
-        const cancelled = await employeeRuntimeStub(env, auth.orgId, agentId).fetch("https://internal/internal/employee-runtime/routines/clear", { method: "POST" });
-        if (!cancelled.ok) return Response.json({ ok: false, error: "employee_routine_cancellation_failed" }, { status: 502 });
+        const cancelled = await employeeRuntimeStub(env, auth.orgId, agentId).fetch(
+          "https://internal/internal/employee-runtime/routines/clear",
+          { method: "POST" },
+        );
+        if (!cancelled.ok)
+          return Response.json(
+            { ok: false, error: "employee_routine_cancellation_failed" },
+            { status: 502 },
+          );
       }
       const agent = await setCustomAgentArchived(env, auth.orgId, agentId, route[2] === "archive");
       if (route[2] === "archive" && env.EmployeeRuntime) {
         // Archived employees self-cancel any schedule that somehow survives; a
         // later restore must clear schedules before reactivating the employee.
-        await employeeRuntimeStub(env, auth.orgId, agentId).fetch("https://internal/internal/employee-runtime/routines/clear", { method: "POST" }).catch(() => undefined);
+        await employeeRuntimeStub(env, auth.orgId, agentId)
+          .fetch("https://internal/internal/employee-runtime/routines/clear", { method: "POST" })
+          .catch(() => undefined);
       }
-      return Response.json({ ok: true, agent: publicAgent(agent) }, { headers: { "cache-control": "no-store" } });
+      return Response.json(
+        { ok: true, agent: publicAgent(agent) },
+        { headers: { "cache-control": "no-store" } },
+      );
     } catch (error) {
       if (error instanceof Error && error.message === "Agent not found.") {
         return Response.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -165,12 +342,24 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
     if (archived !== null && archived !== "true" && archived !== "false") {
       return Response.json({ ok: false, error: "invalid_archived_filter" }, { status: 400 });
     }
-    const agents = archived === "true"
-      ? await listCustomAgents(env, auth.orgId, { archived: true })
-      : await listCustomAgents(env, auth.orgId);
-    const workspaceId = auth.workspace?.workspaceId ?? /^team:(ws_[a-f0-9]{24})$/.exec(auth.orgId)?.[1];
-    const visible = workspaceId ? await visibleEmployees(env, workspaceId, auth.principal?.principal ?? auth.workspace!.userId, agents) : agents;
-    return Response.json({ ok: true, agents: visible.map(publicAgent) }, { headers: { "cache-control": "no-store" } });
+    const agents =
+      archived === "true"
+        ? await listCustomAgents(env, auth.orgId, { archived: true })
+        : await listCustomAgents(env, auth.orgId);
+    const workspaceId =
+      auth.workspace?.workspaceId ?? /^team:(ws_[a-f0-9]{24})$/.exec(auth.orgId)?.[1];
+    const visible = workspaceId
+      ? await visibleEmployees(
+          env,
+          workspaceId,
+          auth.principal?.principal ?? auth.workspace!.userId,
+          agents,
+        )
+      : agents;
+    return Response.json(
+      { ok: true, agents: visible.map(publicAgent) },
+      { headers: { "cache-control": "no-store" } },
+    );
   }
 
   if (!agentId && request.method === "POST") {
@@ -186,10 +375,25 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
       return Response.json({ ok: false, error: "email_routing_use_email_route" }, { status: 400 });
     }
     if (parsed.config.avatar?.kind === "upload") {
-      return Response.json({ ok: false, error: "avatar_upload_unavailable", detail: "Uploaded avatars need a re-encode step that this deployment does not run yet. Choose a shape and coat instead." }, { status: 400 });
+      return Response.json(
+        {
+          ok: false,
+          error: "avatar_upload_unavailable",
+          detail:
+            "Uploaded avatars need a re-encode step that this deployment does not run yet. Choose a shape and coat instead.",
+        },
+        { status: 400 },
+      );
     }
     if (parsed.config.toolScopes?.length) {
-      return Response.json({ ok: false, error: "unsupported_tool_scopes", detail: "Custom tool scopes are not enforced yet. Use the deployment tool policy." }, { status: 400 });
+      return Response.json(
+        {
+          ok: false,
+          error: "unsupported_tool_scopes",
+          detail: "Custom tool scopes are not enforced yet. Use the deployment tool policy.",
+        },
+        { status: 400 },
+      );
     }
     try {
       if (parsed.config.harness) resolveHarness(parsed.config.harness, env);
@@ -230,10 +434,26 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
     const parsed = decodeUpdateCustomAgent(body);
     if (!parsed) return Response.json({ ok: false, error: "invalid_body" }, { status: 400 });
     if (parsed.config.avatar?.kind === "upload") {
-      return Response.json({ ok: false, error: "avatar_upload_unavailable", detail: "Uploaded avatars need a re-encode step that this deployment does not run yet. Choose a shape and coat instead." }, { status: 400 });
+      return Response.json(
+        {
+          ok: false,
+          error: "avatar_upload_unavailable",
+          detail:
+            "Uploaded avatars need a re-encode step that this deployment does not run yet. Choose a shape and coat instead.",
+        },
+        { status: 400 },
+      );
     }
     if (parsed.config.toolScopes?.length) {
-      return Response.json({ ok: false, error: "unsupported_tool_scopes", detail: "Custom tool scopes are not enforced yet. Clear legacy scopes explicitly before saving; existing stored configuration was not changed." }, { status: 400 });
+      return Response.json(
+        {
+          ok: false,
+          error: "unsupported_tool_scopes",
+          detail:
+            "Custom tool scopes are not enforced yet. Clear legacy scopes explicitly before saving; existing stored configuration was not changed.",
+        },
+        { status: 400 },
+      );
     }
     try {
       if (parsed.config.harness) resolveHarness(parsed.config.harness, env);
@@ -246,8 +466,14 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
     try {
       const current = await getCustomAgentById(env, auth.orgId, agentId);
       if (!current) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
-      if (JSON.stringify(parsed.config.emailRouting ?? null) !== JSON.stringify(current.config.emailRouting ?? null)) {
-        return Response.json({ ok: false, error: "email_routing_use_email_route" }, { status: 400 });
+      if (
+        JSON.stringify(parsed.config.emailRouting ?? null) !==
+        JSON.stringify(current.config.emailRouting ?? null)
+      ) {
+        return Response.json(
+          { ok: false, error: "email_routing_use_email_route" },
+          { status: 400 },
+        );
       }
       const updated = await updateCustomAgent(
         env,
@@ -272,7 +498,12 @@ export async function handleCustomAgents(request: Request, env: Env, authenticat
     try {
       const agent = await getCustomAgentById(env, auth.orgId, agentId, { includeArchived: true });
       if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
-      await retireDeletedEmployeeEmail(env, agent, () => deleteCustomAgent(env, auth.orgId, agentId));
+      await retireDeletedEmployeeEmail(env, agent, async () => {
+        await deleteCustomAgent(env, auth.orgId, agentId);
+        await revokeBrowserProfileStates(env, { orgId: auth.orgId, employeeId: agentId }).catch(
+          () => 0,
+        );
+      });
       return Response.json({ ok: true });
     } catch {
       return Response.json({ ok: false, error: "not_found" }, { status: 404 });
