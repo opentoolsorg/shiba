@@ -99,7 +99,11 @@ describe("v1 device and notification routes", () => {
     const response = await handleV1(
       new Request("https://worker.test/api/v1/threads/t1/stream-tickets", { method: "POST" }),
       env,
-      { authorize },
+      {
+        authorize,
+        resolveTarget: async () => ({ agentName: "caller", userId: "u1" }),
+        getStub: async () => ({ fetch: async () => Response.json({ run: { runId: "t1", status: "running" } }) }),
+      },
     );
     expect(response?.status).toBe(200);
     const body = (await response!.json()) as { streamUrl: string };

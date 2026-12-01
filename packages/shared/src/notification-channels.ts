@@ -62,11 +62,21 @@ function publicWebPushEndpoint(endpoint: string): boolean {
     return false;
   }
   if (url.protocol !== "https:" || url.username || url.password) return false;
-  const rawHost = url.hostname.toLowerCase();
+  const rawHost = url.hostname.toLowerCase().replace(/\.+$/, "");
   const host = rawHost.startsWith("[") && rawHost.endsWith("]") ? rawHost.slice(1, -1) : rawHost;
-  if (host === "localhost" || host.endsWith(".localhost")) return false;
-  if (privateIpv4(host) !== null) return privateIpv4(host) === false;
-  if (host.includes(":")) return !privateIpv6(host);
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    !host.includes(".")
+  ) {
+    return false;
+  }
+  // Public push services are DNS-named. Refusing every IP literal closes
+  // numeric-host and IPv6-mapped SSRF forms without narrowing real browser
+  // push subscriptions; DNS rebinding remains documented as a non-goal here.
+  if (privateIpv4(host) !== null || host.includes(":")) return false;
   return true;
 }
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "Shiba public API",
     "version": "1.0.0",
-    "description": "Self-hosted /api/v1 surface with stable, predictable resource names. Authentication uses org-scoped API keys (Bearer shk_…) minted in the dashboard."
+    "description": "Self-hosted /api/v1 surface with stable resource names. Authentication is surface-specific: org-scoped API keys (Bearer shk_…), OAuth access tokens, paired-device JWTs (Bearer shd_…), and same-origin dashboard cookies are accepted according to each operation. Exact-thread SSE may instead use a short-lived stream ticket query capability minted by an authenticated caller. Paired-device credentials never receive API-key administration scope."
   },
   "servers": [
     {
@@ -13,6 +13,9 @@
   "security": [
     {
       "bearerAuth": []
+    },
+    {
+      "cookieAuth": []
     }
   ],
   "components": {
@@ -20,13 +23,20 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "bearerFormat": "API key"
+        "bearerFormat": "API key",
+        "description": "Bearer credential accepted by the operation: org API key, OAuth access token, or paired-device JWT. Administration operations require an org API key or dashboard session."
       },
       "cookieAuth": {
         "type": "apiKey",
         "in": "cookie",
         "name": "better-auth.session_token",
         "description": "Dashboard same-origin session; org API keys remain the machine-client contract."
+      },
+      "streamTicket": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "ticket",
+        "description": "Exact-thread 60-second SSE capability minted by POST /threads/{threadId}/stream-tickets. It is not accepted by non-stream operations."
       }
     },
     "schemas": {
@@ -728,22 +738,48 @@
                 "machineId": {
                   "type": "string"
                 },
-                "id": {
+                "hostname": {
                   "type": "string"
                 },
-                "label": {
+                "platform": {
                   "type": "string"
+                },
+                "daemonVersion": {
+                  "type": "string"
+                },
+                "harnesses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 },
                 "status": {
+                  "type": "string",
+                  "enum": [
+                    "idle",
+                    "busy",
+                    "offline"
+                  ]
+                },
+                "lastHeartbeat": {
+                  "type": "number"
+                },
+                "pairedAt": {
+                  "type": "number"
+                },
+                "activeRunId": {
                   "type": "string"
-                },
-                "connectedAt": {
-                  "type": "number"
-                },
-                "lastSeenAt": {
-                  "type": "number"
                 }
               },
+              "required": [
+                "machineId",
+                "hostname",
+                "platform",
+                "daemonVersion",
+                "harnesses",
+                "status",
+                "lastHeartbeat"
+              ],
               "additionalProperties": {}
             }
           }
@@ -1605,7 +1641,19 @@
           "200": {
             "description": "text/event-stream"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {
+            "streamTicket": []
+          }
+        ],
+        "description": "Authenticate with an operation-eligible bearer credential/dashboard cookie or the exact-thread short-lived ticket query capability."
       }
     },
     "/threads/{threadId}/subagents": {
@@ -2219,7 +2267,7 @@
         "tags": [
           "computers"
         ],
-        "summary": "List shared computers for the caller workspace",
+        "summary": "List the paired local execution machine fleet for the caller workspace",
         "security": [
           {
             "cookieAuth": []
@@ -2255,7 +2303,7 @@
         "tags": [
           "computers"
         ],
-        "summary": "Revoke a shared computer",
+        "summary": "Revoke a paired local execution machine",
         "security": [
           {
             "cookieAuth": []
@@ -2946,6 +2994,657 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "operationId": "listEvents",
+        "tags": [
+          "events"
+        ],
+        "summary": "List durable public events",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "threadId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events/head": {
+      "get": {
+        "operationId": "getEventHead",
+        "tags": [
+          "events"
+        ],
+        "summary": "Get the current durable event-stream cursor",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/active-run": {
+      "get": {
+        "operationId": "getThreadActiveRun",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get the active run for a thread",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/runs/{runId}/failure": {
+      "get": {
+        "operationId": "getThreadRunFailure",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get durable failure detail for a run",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/runs/{runId}/activity": {
+      "get": {
+        "operationId": "getThreadRunActivity",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get redacted run activity items",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/stop": {
+      "post": {
+        "operationId": "stopThreadRun",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Stop the active or named run for a thread",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/threads/{threadId}/retry": {
+      "post": {
+        "operationId": "retryThreadRun",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Retry a finished thread run",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/me": {
+      "get": {
+        "operationId": "getCurrentDevice",
+        "tags": [
+          "devices"
+        ],
+        "summary": "Get the authenticated paired device",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/endpoints/{endpointId}": {
+      "delete": {
+        "operationId": "deleteNotificationEndpoint",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Revoke a notification endpoint",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "endpointId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Endpoint not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/webpush-key": {
+      "get": {
+        "operationId": "getWebPushPublicKey",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Get the deployment Web Push VAPID public key",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "publicKey"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "publicKey": {
+                      "type": "string",
+                      "description": "Base64url uncompressed P-256 VAPID public key. Public by design; never a private key."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Web Push is not configured",
             "content": {
               "application/json": {
                 "schema": {

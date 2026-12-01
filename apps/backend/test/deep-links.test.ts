@@ -20,3 +20,24 @@ describe("reserved deep links", () => {
     ).toEqual({ entity: "threads", id: "thread-1" });
   });
 });
+
+describe("native-link association contracts", () => {
+  it("serves explicitly empty reserved association documents before native app ids exist", async () => {
+    const {
+      emptyAndroidAssetLinks,
+      emptyAppleAppSiteAssociation,
+      androidAssetLinksSchema,
+      appleAppSiteAssociationSchema,
+    } = await import("@shiba/shared");
+    expect(appleAppSiteAssociationSchema.parse(emptyAppleAppSiteAssociation())).toEqual({
+      applinks: { apps: [], details: [] },
+    });
+    expect(androidAssetLinksSchema.parse(emptyAndroidAssetLinks())).toEqual([]);
+  });
+
+  it("strips credentials and non-origin components from generated universal links", async () => {
+    expect(
+      shibaUniversalLink("https://user:pass@shiba.example/base?q=1#x", "computers", "c1"),
+    ).toBe("https://shiba.example/links/computers/c1");
+  });
+});
