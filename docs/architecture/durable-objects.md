@@ -27,7 +27,7 @@ Current Durable Object bindings in `apps/backend/wrangler.jsonc`:
 | `Spaces` | Shared workspace/space presence and coordination. |
 | `ConversationRoom` | Room-scoped chat/session state. |
 | `WorkspaceEvents` | Workspace event distribution and realtime coordination. |
-| **Employee Runtime** (`EmployeeRuntime` in current code and binding) | Per-employee live actor-private conversation coordination, execution checkpoints, durable stream cursors, cancellation, recovery, routines, private working memory, memory-review state, the memory undo journal, and deterministic inspectable memory-file projections. The Markdown/JSONL projections are read-only views; DO SQLite remains the mutable owner. |
+| **Employee Runtime** (`EmployeeRuntime` in current code and binding) | Per-employee live actor-private conversation coordination, execution checkpoints, durable stream cursors, cancellation, recovery, routines, private working memory, memory-review state, the memory undo journal, one-way thread-to-employee memory promotion whose cap accounting protects the private source, deterministic inspectable memory-file projections, durable pre-dispatch delegation cancellation fences, and exact cancellation/failure receipts. The Markdown/JSONL projections are read-only views; DO SQLite remains the mutable owner. |
 | `DiscordGateway` | Discord gateway connection state. |
 | `BrowserSession` | Browser control/session state. |
 | `ComputerSession` where configured | Dedicated computer allocation, evidence, control, and release. |
@@ -43,7 +43,11 @@ files and notes, knowledge indexes, employee profiles and access grants, employe
 tool levels, workspace integrations, Slack installation and delivery state, team
 model sessions, governance/audit exports, webhooks, founder jobs, shared
 computers, connectors, external MCP configuration, coordination, billing, and
-other relational domain tables.
+other relational domain tables. The lane 1 employee goal tables are also D1
+shared domain state: immutable plan versions, CAS revisions, lineage and existing
+work links are queryable by authorized workspace members. They are planning and
+visibility records only; approval and execution authority still belong to the
+existing approval/orchestration paths and are never inferred from a goal row.
 
 Use D1 when several requests or workspace members must query the same durable
 fact. Do not mirror a complete D1 record into a Durable Object only because a

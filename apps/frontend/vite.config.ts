@@ -19,6 +19,7 @@ const PWA_SHELL_FILES = [
   "favicon.svg",
   "favicon-32x32.png",
   "favicon.ico",
+  "push-sw.js",
 ];
 const PWA_MIME: Record<string, string> = {
   "manifest.webmanifest": "application/manifest+json",
@@ -29,6 +30,7 @@ const PWA_MIME: Record<string, string> = {
   "favicon.svg": "image/svg+xml",
   "favicon-32x32.png": "image/png",
   "favicon.ico": "image/x-icon",
+  "push-sw.js": "text/javascript",
 };
 
 export default defineConfig({

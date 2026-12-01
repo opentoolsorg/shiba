@@ -21,7 +21,7 @@ describe("EmployeeWorkspace", () => {
     expect(screen.getByRole("heading", { name: "Ledger" })).toBeTruthy();
     // Department matches the role label here, so it is not repeated.
     expect(screen.queryByText("finance department")).toBeNull();
-    expect(screen.getAllByRole("tab")).toHaveLength(4);
+    expect(screen.getAllByRole("tab")).toHaveLength(5);
     expect(screen.getByRole("tab", { name: "Conversation" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(screen.getByRole("tab", { name: "Role & workflow" }));
     expect(screen.getByRole("tab", { name: "Role & workflow" }).getAttribute("aria-selected")).toBe("true");

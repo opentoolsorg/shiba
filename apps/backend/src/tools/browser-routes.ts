@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Env } from "../env.js";
 import { isTeamWorkspaceId } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
@@ -10,7 +11,7 @@ import {
   browserLoginCreateSchema, browserLoginUpdateSchema, BrowserLoginUpdateError, createBrowserLogin, deleteBrowserLogin,
   getBrowserLogin, listBrowserLogins, loginIdSchema, updateBrowserLogin, type BrowserLoginScope,
 } from "./browser-logins.js";
-import { browserCommand, browserControlSchema, BrowserSessionError, chatBrowserKey } from "./browser-sessions.js";
+import { browserCommand, browserControlSchema, BrowserSessionError, chatBrowserKey, secretRequestKey } from "./browser-sessions.js";
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -81,6 +82,35 @@ export async function handleBrowserLogins(request: Request, env: Env) {
   } catch (error) {
     if (error instanceof BrowserLoginUpdateError) return json({ error: error.message }, 409);
     return json({ error: "The vault could not save this login. Check the deployment vault configuration." }, 503);
+  }
+}
+
+const secretSubmitSchema = z.strictObject({ toolCallId: z.string().regex(/^[A-Za-z0-9_-]{6,128}$/), secret: z.string().min(1).max(4096) });
+
+export async function handleBrowserSecretRequests(request: Request, env: Env) {
+  const actor = await actorFor(request, env);
+  if (!actor || actor === "default") return json({ error: "A signed-in human is required." }, 401);
+  if (selectedWorkspace(request, new URL(request.url)) !== null || await isRestrictedTeamMember(request, env)) {
+    return json({ error: "Masked browser secrets require a private dashboard thread." }, 403);
+  }
+  const refusal = rejectCrossOriginMutation(request) ?? (request.method === "POST" ? rejectNonJsonMutation(request) : null);
+  if (refusal) return refusal;
+  try {
+    if (request.method === "POST") {
+      const parsed = secretSubmitSchema.safeParse(await request.json().catch(() => null));
+      if (!parsed.success) return json({ error: "Invalid secret submission." }, 400);
+      await browserCommand(env, secretRequestKey(parsed.data.toolCallId), { kind: "secret-submit", actor, ...parsed.data });
+      return json({ ok: true });
+    }
+    if (request.method === "DELETE") {
+      const toolCallId = new URL(request.url).searchParams.get("toolCallId") ?? "";
+      if (!/^[A-Za-z0-9_-]{6,128}$/.test(toolCallId)) return json({ error: "Invalid secret request." }, 400);
+      await browserCommand(env, secretRequestKey(toolCallId), { kind: "secret-cancel", actor, toolCallId });
+      return json({ ok: true });
+    }
+    return json({ error: "Method not allowed." }, 405);
+  } catch (error) {
+    return json({ error: error instanceof BrowserSessionError ? error.message : "Secret request is unavailable." }, 409);
   }
 }
 

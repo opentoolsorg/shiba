@@ -23,6 +23,8 @@ import { useTheme } from "./ThemeProvider";
 import { useSavedRepos, saveRepo, removeRepo } from "../saved";
 import { NotificationPrefsSection } from "./settings/NotificationPrefsSection";
 import { SlackImportSection } from "./settings/SlackImportSection";
+import { SlackSyncSection } from "./settings/SlackSyncSection";
+import { TeamsSyncSection } from "./settings/TeamsSyncSection";
 import { SlackInstallationsPanel } from "./SlackInstallationsPanel";
 import { ProvidersView } from "./ProvidersView";
 import { ConnectedApps } from "./settings/ConnectedApps";
@@ -68,7 +70,7 @@ export const SETTINGS_SECTION_LABELS: Record<SettingsSectionId, { label: string;
     deployment: { label: "Deployment", blurb: "Serving host, experimental flags & kill switches" },
     notifications: { label: "Notifications", blurb: "Mentions and Needs you inbox" },
     slack: { label: "Slack", blurb: "Slack app setup and deployment requirements" },
-    "slack-import": { label: "Slack import", blurb: "Copy a Slack channel into a room, including threads" },
+    "slack-import": { label: "Chat sync & import", blurb: "Synchronize Slack/Teams channels or copy Slack history into a room" },
     "workspace-facts": { label: "Workspace facts", blurb: "Shared Slack notes (deployment admin)" },
   };
 
@@ -982,6 +984,7 @@ export function SettingsSectionBody({
   onSelectSection,
   slackWorkspaceId,
   slackActorId,
+  slackSyncWorkspaceId,
 }: {
   section: SettingsSectionId;
   onSelectSection?: (section: string) => void;
@@ -989,6 +992,7 @@ export function SettingsSectionBody({
   onSignOut?: () => Promise<void>;
   slackWorkspaceId?: string;
   slackActorId?: string;
+  slackSyncWorkspaceId?: string;
 }): JSX.Element {
   const hostname = typeof window !== "undefined" ? window.location.hostname : "";
 
@@ -1047,8 +1051,10 @@ export function SettingsSectionBody({
 
   if (section === "slack-import") {
     return (
-      <SectionShell title="Slack import" description="Import selected Slack channel history into a room. Thread replies stay on the same thread root.">
+      <SectionShell title="Chat sync & import" description="Link Slack or Teams channels bidirectionally, or import selected Slack channel history into a room. Thread replies stay on the same thread root.">
         {slackWorkspaceId && slackActorId ? <SlackInstallationsPanel workspaceId={slackWorkspaceId} actorId={slackActorId} /> : null}
+        {slackSyncWorkspaceId ? <SlackSyncSection workspaceId={slackSyncWorkspaceId} /> : null}
+        {slackSyncWorkspaceId ? <TeamsSyncSection workspaceId={slackSyncWorkspaceId} /> : null}
         <SlackImportSection />
       </SectionShell>
     );

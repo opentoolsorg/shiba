@@ -18,6 +18,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | discordInstallCallback | ingress | `GET` | `^/api/discord/installations/callback$` | public | OAuth callback validates single-use state and the original dashboard user. |
 | dev-oauth-post | ingress | `POST` | `^/api/dev/oauth-loopback$` | signature | Loopback host and shared header secret required. |
 | dev-oauth-session | ingress | `*` | `^/api/dev/oauth-loopback$` | session | GET requires session and pending OAuth state; other methods return 405. |
+| deep-link-association | ingress | `GET` | `^/\.well-known/(?:apple-app-site-association\|assetlinks\.json)$` | public | Reserved native-link association documents; empty until a native app id exists. |
 | deep-link | ingress | `GET` | `^/links/(?:approvals\|threads\|computers)/[^/]+/?$` | public | Credential-free universal-link fallback; native apps intercept before network load. |
 | shell | ingress | `GET` | `^(?:/(?:docs\|blog\|why-shiba\|privacy\|terms\|waitlist\|welcome)(?:/\|$)\|/(?:slack-canvas\|signin\|login\|\|work\|dashboard\|tasks\|threads\|activity\|analytics\|diff\|approvals\|swarm\|collaboration\|team\|agents\|inbox\|memory\|files\|notes\|projects\|outputs\|automations\|providers\|employee-tools\|integrations\|skills\|spaces\|chief-of-staff\|custom-agents\|remote\|settings)/?$\|/auth/(?:forgot\|reset)/?$\|/spaces/[^/]+/?$\|/share/[cf]/[^/]+/?$)` | public | Read-only marketing redirect or dashboard shell; no private API data. |
 | shell-head | ingress | `HEAD` | `^(?:/(?:docs\|blog\|why-shiba\|privacy\|terms\|waitlist\|welcome)(?:/\|$)\|/(?:slack-canvas\|signin\|login\|\|work\|dashboard\|tasks\|threads\|activity\|analytics\|diff\|approvals\|swarm\|collaboration\|team\|agents\|inbox\|memory\|files\|notes\|projects\|outputs\|automations\|providers\|employee-tools\|integrations\|skills\|spaces\|chief-of-staff\|custom-agents\|remote\|settings)/?$\|/auth/(?:forgot\|reset)/?$\|/spaces/[^/]+/?$\|/share/[cf]/[^/]+/?$)` | public | Read-only marketing redirect or dashboard shell; no private API data. |
@@ -28,12 +29,17 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | observabilityResponse | authenticated | `*` | `^/api/observability$` | session |  |
 | outputArchiveResponse | authenticated | `*` | `^/api/run-output-archives(?:/\|$)` | session |  |
 | slackInstallationResponse | authenticated | `*` | `^/api/slack/installations(?:/\|$)` | session |  |
+| slackSyncEventsResponse | authenticated | `*` | `^/api/slack/sync/events$` | signature | Slack channel synchronization events; raw-body HMAC verified before durable processing. |
+| slackSyncResponse | authenticated | `*` | `^/api/slack/sync(?:/\|$)` | session | Workspace sync metadata and member account management; no token or ciphertext leaves the Worker. |
 | discordInstallationResponse | authenticated | `*` | `^/api/discord/installations(?:/\|$)` | session |  |
+| teamsSyncNotificationsResponse | authenticated | `*` | `^/api/teams/sync/notifications$` | signature | Microsoft Graph Teams channel notifications; per-link clientState is verified before durable processing. |
+| teamsSyncMemberCallbackResponse | ingress | `GET` | `^/api/teams/sync/member/callback$` | public | Microsoft OAuth callback validates single-use state before creating an encrypted member grant. |
+| teamsSyncResponse | authenticated | `*` | `^/api/teams/sync(?:/\|$)` | session | Workspace Teams sync metadata and member account management; no token or ciphertext leaves the Worker. |
 | teamsConnectionResponse | authenticated | `*` | `^/api/teams/connection$` | session | Native owner of the configured workspace; writes require the same origin. |
 | slackCoworkerResponse | authenticated | `*` | `^/api/slack/coworker(?:/\|$)` | session |  |
 | sharedComputerResponse | authenticated | `*` | `^/api/shared-computers(?:/\|$)` | session |  |
 | workspaceIntegrationResponse | authenticated | `*` | `^/api/workspace-integrations(?:/\|$)` | session |  |
-| browserResponse | authenticated | `*` | `^/api/(?:sessions/browser\|browser-logins(?:/[^/]+)?)$` | session |  |
+| browserResponse | authenticated | `*` | `^/api/(?:sessions/browser\|browser-logins(?:/[^/]+)?\|browser-secret-requests)$` | session |  |
 | chromeBrowserResponse | authenticated | `*` | `^/api/chrome-browser/(?:pending\|result\|stop\|start\|verify-command)$` | session | Dashboard-mediated Chrome extension bridge; the extension receives no backend credential. |
 | personalExecutionResponse | authenticated | `*` | `^/api/personal-execution(?:/\|$)` | session |  |
 | teamModelResponse | authenticated | `*` | `^/api/team-model-sessions(?:/\|$)` | session |  |
@@ -66,6 +72,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | apiKeysResponse | authenticated | `*` | `^/api/api-keys$` | bearer | Session or scoped API bearer, verified by org resolver. |
 | outboundWebhooksResponse | authenticated | `*` | `^/api/webhooks` | session |  |
 | customAgentsResponse | authenticated | `*` | `^/api/custom-agents` | bearer | Session or scoped API bearer, verified by org resolver. |
+| employeeGoalsResponse | authenticated | `*` | `^/api/employee-goals(?:/\|$)` | session | Human dashboard session only; goal ledger never accepts automation bearer identities. |
 | employeeToolsResponse | authenticated | `*` | `^/api/employee-tools` | bearer | Session or scoped API bearer, verified by org resolver. |
 | reasonNetworkResponse | authenticated | `*` | `^/api/reason-network(?:/\|$)` | session |  |
 | skillLibraryResponse | authenticated | `*` | `^/api/skills/library` | bearer | Session or scoped API bearer, verified by org resolver. |

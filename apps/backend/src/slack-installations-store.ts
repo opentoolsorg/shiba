@@ -5,6 +5,7 @@ import { ensureTeamWorkspacesSchema } from "./team-workspaces-store.js";
 import { assertWorkspaceMemberCurrent, membershipSql } from "./workspace-integrations-store.js";
 import { openSlackSecret, SlackInstallationError, slackKeyringConfigured } from "./slack-installations-crypto.js";
 import { hashToolArgs } from "./mcp-gateway.js";
+import { revokeSyncForExternalWorkspace } from "./sync-store.js";
 
 export interface SlackInstallationEnv extends Env {
   SLACK_INSTALLATIONS_ENABLED?: string; SLACK_OAUTH_APP_ID?: string; SLACK_OAUTH_CLIENT_ID?: string; SLACK_OAUTH_REDIRECT_URI?: string;
@@ -105,6 +106,7 @@ export async function decideSlackInstallation(env: SlackInstallationEnv, member:
         AND owner_member_json=? AND (token_expires_at IS NULL OR token_expires_at>${installationNowSql}) AND ${owner.sql}`).bind(id, row.version, row.digest, JSON.stringify(member), ...owner.values).run()
     : await env.AGENT_AUDIT.prepare(`UPDATE slack_installations SET state='revoked',version=version+1,generation=generation+1,token_cipher=NULL,token_key_id=NULL WHERE id=? AND version=? AND digest=? AND state<>'revoked' AND ${owner.sql}`).bind(id, row.version, row.digest, ...owner.values).run();
   if (changed.meta.changes !== 1) throw new SlackInstallationError("slack_installation_changed");
+  if (action === "revoke") await revokeSyncForExternalWorkspace(env, row.team_id, Date.now(), "revoked", "Slack installation revoked.");
 }
 /** Signed revocation notices never restore state, and never depend on a model/human approximation. */
 export async function recordSlackInstallationRevocation(env: SlackInstallationEnv, appId: string, teamId: string, eventId: string, botIds: string[] | null) {
@@ -120,6 +122,7 @@ export async function recordSlackInstallationRevocation(env: SlackInstallationEn
     env.AGENT_AUDIT.prepare(`DELETE FROM slack_installation_events WHERE (app_id,team_id,event_id) IN
       (SELECT app_id,team_id,event_id FROM slack_installation_events ORDER BY received_at,app_id,team_id,event_id LIMIT (SELECT MAX(0,COUNT(*)-10000) FROM slack_installation_events))`),
   ]);
+  await revokeSyncForExternalWorkspace(env, teamId, Date.now(), "revoked", "Slack installation revoked.");
   return results[0]?.meta.changes === 1;
 }
 export function allowedSlackScopes(scopes: string[]): scopes is (typeof SLACK_BOT_SCOPES)[number][] {

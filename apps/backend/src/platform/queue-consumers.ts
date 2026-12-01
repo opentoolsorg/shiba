@@ -12,6 +12,8 @@ export function ensureQueueConsumersRegistered(): Promise<void> {
     await import("../knowledge/knowledge-ingest-queue.js");
     const { registerWebhookQueueConsumers } = await import("../webhooks/consumer.js");
     registerWebhookQueueConsumers();
+    const { registerSyncQueueConsumers } = await import("../sync-queue.js");
+    registerSyncQueueConsumers();
     registered = true;
   })();
   return registerPromise;

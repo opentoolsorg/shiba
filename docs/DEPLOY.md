@@ -113,7 +113,7 @@ Use an isolated Alchemy stage so live hostnames and stores are never touched.
 `pnpm run bootstrap` is the one-command operator path. It patches `.env` without rewriting comments or unchanged values, mints missing operational secrets locally, and loads the saved file with dotenv semantics for the deploy child while process environment stays authoritative. It uses the resumable lock-first sequence only when the operator explicitly types the selected hostname or `.shiba/selfhost-install.json` has an incomplete install for that live host:
 
 1. `SHIBA_DEPLOY_PHASE=locked` uploads `apps/backend/src/installer-lock.ts`, a Worker that re-exports the production Durable Object/workflow classes but refuses every route except thin `/internal/health` liveness. Queue delivery is retried rather than acknowledged, so existing jobs survive the locked phase.
-2. `SHIBA_DEPLOY_PHASE=access` keeps that locked Worker live while Alchemy creates/updates the managed Access application and exact machine-caller bypass destinations.
+2. `SHIBA_DEPLOY_PHASE=access` keeps that locked Worker live while Alchemy creates/updates the managed Access application and exact machine-caller bypass destinations, including the self-authenticating Slack sync and Teams notification ingress paths.
 3. `SHIBA_DEPLOY_PHASE=open` uploads the real `src/index.ts` Worker with the managed Access AUD. The production ingress verifies `Cf-Access-Jwt-Assertion` in-Worker before trusting identity headers. Because bootstrap sets `SHIBA_SELF_HOST=1`, Alchemy also adopts/applies the append-only D1 migration history with the same deploy credential.
 4. The deploy verifies `https://<WORKER_HOSTNAME>/internal/health` and records the wake step in `.shiba/selfhost-install.json` (gitignored, metadata only). A failed bootstrap resumes at the first incomplete phase; a verified install uses the normal open deploy for later upgrades.
 
@@ -234,4 +234,4 @@ wrangler applies only the entries after it.
 
 ## Mobile API secrets
 
-Mobile pairing uses `DEVICE_TOKEN_SECRET` when configured and falls back to the existing single-worker signing secrets. Web Push wake delivery uses optional `WEBPUSH_VAPID_PUBLIC_KEY`/`WEBPUSH_VAPID_PRIVATE_KEY`; `/api/v1` bypasses Cloudflare Access only because the Worker independently verifies its bearer/session credentials.
+Mobile pairing uses `DEVICE_TOKEN_SECRET` when configured and falls back to the existing single-worker signing secrets. Web Push uses optional `WEBPUSH_VAPID_PUBLIC_KEY`/`WEBPUSH_VAPID_PRIVATE_KEY` for VAPID authority and RFC 8291 encrypted payloads when browser subscription keys are registered (legacy keyless subscriptions remain wake-only); authenticated clients can discover only the public VAPID key at `/api/v1/notifications/webpush-key`. `/api/v1` bypasses Cloudflare Access only because the Worker independently verifies its bearer/session credentials.

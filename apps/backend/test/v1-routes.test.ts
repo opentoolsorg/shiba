@@ -4,6 +4,8 @@ import { AGENT_PRINCIPAL_HEADER, LOCAL_INTAKE_HEADER } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { handleV1, type V1RouteDeps } from "../src/v1-routes.js";
 import { reviewerTask } from "../src/review/prompt.js";
+import { readAllRuns } from "../src/v1/runs.js";
+import type { V1Context } from "../src/v1/context.js";
 
 const run: DelegatedRun = {
   runId: "r1", sandboxId: "s1", repoUrl: "https://github.com/acme/repo", task: "ENG-12: Fix\nDetails",
@@ -102,6 +104,27 @@ describe("v1 routes", () => {
   it("lists only unarchived reviews", async () => {
     const f = fixture({ runs: [run, { ...run, archivedAt: 3 }, { ...run, status: "running" }] });
     expect(await (await f.send("/api/v1/reviews"))?.json()).toMatchObject({ reviews: [{ threadId: "r1" }] });
+  });
+  it("readAllRuns consumes every explicit registry page instead of a truncated first page", async () => {
+    const paths: string[] = [];
+    const ctx = {
+      forward: async (_method: string, path: string) => {
+        paths.push(path);
+        const offset = Number(new URL(path, "https://worker.test").searchParams.get("offset"));
+        if (offset === 0) {
+          return Response.json({
+            runs: Array.from({ length: 500 }, (_, index) => ({ ...run, runId: `r${index}` })),
+            hasMore: true,
+            nextOffset: 500,
+          });
+        }
+        return Response.json({ runs: [{ ...run, runId: "r500" }], hasMore: false });
+      },
+    } as unknown as V1Context;
+    const runs = await readAllRuns(ctx);
+    expect(Array.isArray(runs) ? runs.map((item) => item.runId).at(-1) : []).toBe("r500");
+    expect(Array.isArray(runs) ? runs.length : 0).toBe(501);
+    expect(paths).toEqual(["/api/runs?offset=0", "/api/runs?offset=500"]);
   });
   it.each([undefined, "custom/reviewer"])("queues pinned reviews with model %s", async (model) => {
     const f = fixture({ ok: true, approvalId: "a1" });

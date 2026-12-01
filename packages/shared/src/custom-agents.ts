@@ -14,7 +14,11 @@ export const CUSTOM_AGENT_SANDBOX_PROVIDERS = [
 ] as const;
 export type CustomAgentSandboxProvider = (typeof CUSTOM_AGENT_SANDBOX_PROVIDERS)[number];
 
-/** Optional template provenance; these labels do not grant tools or connections. */
+/**
+ * Optional template provenance; these labels do not grant tools, connections,
+ * resources, publication authority, or execution readiness. Server-side goal
+ * readiness may use them only as non-authorizing journey metadata.
+ */
 export const CUSTOM_AGENT_ROLE_TEMPLATE_IDS = [
   "engineering", "marketing", "sales", "product", "design", "research", "operations", "qa",
   "gtm", "hr", "support", "finance",

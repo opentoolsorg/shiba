@@ -60,6 +60,36 @@ describe("notification outbox fanout", () => {
     ).toBe("sent");
   });
 
+  it("honors the dashboard Agent approvals preference for team workspace fanout", async () => {
+    const { env, db, sent } = fixture(async () => {});
+    await registerNotificationEndpoint(env, "owner@example.test", {
+      channel: "email",
+      endpoint: "owner@example.test",
+    });
+    db.sqlite
+      .prepare(
+        "INSERT INTO workspace_notification_prefs(tenant_id,workspace_id,user_id,prefs_json,updated_at) VALUES(?,?,?,?,?)",
+      )
+      .run(
+        "self-hosted",
+        "ws-team",
+        "owner@example.test",
+        JSON.stringify({ mentions: true, threadReplies: true, agentApprovals: false }),
+        1,
+      );
+    await queueWorkspaceNotification(env, {
+      workspaceId: "team:ws-team",
+      kind: "approval.requested",
+      entityId: "approval-muted",
+      payload: { title: "Approval needed", body: "This approval is muted" },
+      userIds: ["owner@example.test"],
+    });
+
+    expect(await processNotificationOutbox(env)).toBe(1);
+    expect(sent).toHaveLength(0);
+    expect(db.sqlite.prepare("SELECT COUNT(*) AS count FROM notification_deliveries").get()!).toEqual({ count: 0 });
+  });
+
   it("retries retryable endpoint failures without duplicating successful deliveries", async () => {
     let fail = true;
     const { env, db, sent } = fixture(async () => {

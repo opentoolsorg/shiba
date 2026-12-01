@@ -5,11 +5,10 @@
  * only run-writing surface, so aggregation reads its records Worker-side.
  */
 import { getAgentByName } from "agents/routing";
-import { AGENT_PRINCIPAL_HEADER, LOCAL_INTAKE_HEADER } from "@shiba/shared";
-import type { DelegatedRun } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { isAuthorizedRequest } from "./request-auth.js";
 import { resolveRunStoreTarget } from "./runs-routes.js";
+import { readStoreRuns } from "./usage-routes.js";
 import {
   buildActivityReport,
   parseActivityPeriod,
@@ -37,18 +36,9 @@ export async function handleActivity(request: Request, env: Env): Promise<Respon
     return resolved.error;
   }
   const stub = await getAgentByName(env.CodingOrchestrator, resolved.agentName);
-  // Same strip as handleUsage: the forwarded read carries the caller's
-  // headers into the DO, where X-Agent-Principal and X-Shiba-Intake read as
-  // worker-vouched — an inbound copy is a forgery.
-  const runsRequest = new Request(new URL("/api/runs", request.url), request);
-  runsRequest.headers.delete(AGENT_PRINCIPAL_HEADER);
-  runsRequest.headers.delete(LOCAL_INTAKE_HEADER);
-  const runsResponse = await stub.fetch(runsRequest);
-  if (!runsResponse.ok) {
-    return runsResponse;
-  }
-  const body = (await runsResponse.json()) as { runs?: DelegatedRun[] };
-  const report = buildActivityReport(Array.isArray(body.runs) ? body.runs : [], {
+  const runs = await readStoreRuns(request, env, stub);
+  if (runs instanceof Response) return runs;
+  const report = buildActivityReport(runs, {
     period,
     now,
     runtime: parseActivityRuntime(url.searchParams.get("runtime")),

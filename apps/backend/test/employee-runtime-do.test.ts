@@ -578,4 +578,43 @@ describe("EmployeeRuntime Durable Object", () => {
     expect(await search.json()).toMatchObject({ memories: [{ content: "Private thread fact" }] });
   });
 
+
+  it("promotes thread memory one way into employee scope without mutating the private source", async () => {
+    const { runtime } = fixture();
+    const write = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope: "thread", kind: "fact", conversationId: "u_actor_one", topic: "launch", content: "Private launch constraint" }),
+    }));
+    const { memory: source } = await write.json() as { memory: { id: string; conversationId: string } };
+    const denied = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/promote", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ memoryId: source.id, conversationId: "u_actor_one" }),
+    }));
+    expect(denied.status).toBe(403);
+    const wrongScope = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/promote", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ memoryId: source.id, conversationId: "u_actor_two", manager: true }),
+    }));
+    expect(wrongScope.status).toBe(404);
+    const promoted = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/promote", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ memoryId: source.id, conversationId: "u_actor_one", manager: true }),
+    }));
+    expect(promoted.status).toBe(201);
+    const body = await promoted.json() as { oneWay: boolean; memory: { id: string; scope: string; conversationId?: string; content: string } };
+    expect(body.oneWay).toBe(true);
+    expect(body.memory).toMatchObject({ scope: "employee", content: "Private launch constraint" });
+    expect(body.memory.id).not.toBe(source.id);
+    expect(body.memory.conversationId).toBeUndefined();
+    const again = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/promote", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ memoryId: body.memory.id, conversationId: "u_actor_one", manager: true }),
+    }));
+    expect(again.status).toBe(409);
+    const personal = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/search?q=Private&conversationId=u_actor_one"));
+    const workspace = await runtime.onRequest(new Request("https://do/internal/employee-runtime/memory/search?q=Private"));
+    expect((await personal.json() as { memories: unknown[] }).memories.length).toBeGreaterThanOrEqual(1);
+    expect((await workspace.json() as { memories: Array<{ scope: string }> }).memories.some((memory) => memory.scope === "employee")).toBe(true);
+  });
+
 });
