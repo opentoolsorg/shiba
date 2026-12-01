@@ -922,15 +922,6 @@ export const ROUTES: readonly RouteEntry[] = [
     "Bot Framework JWT verified inside handler.",
   ),
   route(
-    "slackSyncEventsResponse",
-    "model",
-    "*",
-    "^/api/slack/sync/events$",
-    "signature",
-    handlers.slackSyncEventsResponse,
-    "Slack channel synchronization events; raw-body HMAC verified before durable processing.",
-  ),
-  route(
     "managedSlackResponse",
     "model",
     "*",
