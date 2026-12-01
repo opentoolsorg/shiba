@@ -7,11 +7,13 @@ import type { InstallerConfig } from "./model.ts";
 // deployment contract; it is data, not code, from that complementary installer.
 export const MACHINE_BYPASS_PATHS = Object.freeze([
   "/api/slack/events",
+  "/api/slack/sync/events",
   "/api/slack/command",
   "/api/slack/interact",
   "/api/telegram/webhook",
   "/api/discord/interactions",
   "/api/teams/messages",
+  "/api/teams/sync/notifications",
   "/api/github/webhook",
   "/api/linear/webhook",
   "/api/sentry/webhook",

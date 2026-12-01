@@ -89,6 +89,7 @@ import {
   listSavedMessages,
   pinMessage,
   saveMessage,
+  removeReaction,
   toggleReaction,
   unfollowThread,
   unpinMessage,
@@ -284,6 +285,12 @@ function membershipFor(
   };
 }
 
+async function isSyncDmMirrorRoom(env: Env, scope: CollaborationScope, roomId: string): Promise<boolean> {
+  return Boolean(await env.AGENT_AUDIT.prepare(
+    "SELECT 1 AS mirror FROM sync_dm_links WHERE tenant_id=? AND workspace_id=? AND room_id=? LIMIT 1",
+  ).bind(scope.tenantId, scope.workspaceId, roomId).first());
+}
+
 async function authorizeRoomAction(
   env: Env,
   scope: CollaborationScope,
@@ -398,6 +405,28 @@ export async function handleCollaboration(
   if (path.some((part) => !part)) return invalidBody("Invalid path.");
 
   try {
+    if (path.length === 3 && path[0] === "attachments" && path[2] === "content" && request.method === "GET") {
+      const row = await env.AGENT_AUDIT.prepare(
+        "SELECT * FROM sync_attachments WHERE tenant_id=? AND workspace_id=? AND attachment_id=?",
+      ).bind(scope.tenantId, scope.workspaceId, path[1] ?? "").first<Record<string, unknown>>();
+      if (!row || !row.r2_key || row.status !== "mirrored") return json({ error: "Attachment not found." }, 404);
+      const access = await authorizeRoomAction(env, scope, String(row.room_id), humanActorId(scope.userId), "room.read");
+      if ("response" in access && access.response) return access.response;
+      const bucket = env.ATTACHMENTS ?? env.FILES ?? env.ARTIFACTS;
+      if (!bucket) return json({ error: "Attachment storage is unavailable." }, 503);
+      const object = await bucket.get(String(row.r2_key));
+      if (!object) return json({ error: "Attachment bytes are unavailable." }, 404);
+      const filename = String(row.file_name ?? "attachment").replace(/[\/"]/g, "_").slice(0, 180) || "attachment";
+      return new Response(object.body, {
+        headers: {
+          "content-type": String(row.mime ?? "application/octet-stream"),
+          "content-disposition": `attachment; filename="${filename}"`,
+          "cache-control": "private, no-store",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    }
+
     if (path.length === 2 && path[0] === "channels" && path[1] === "public" && request.method === "GET") {
       return json({ channels: await listPublicChannels(env, scope) });
     }
@@ -447,6 +476,10 @@ export async function handleCollaboration(
       const emoji = typeof body.emoji === "string" ? body.emoji.trim() : "";
       if (!roomId || !messageId || !emoji) return invalidBody("roomId, messageId and emoji are required.");
       const result = await toggleReaction(env, scope, { roomId, messageId, emoji, createdAt: Date.now() });
+      await (await import("./sync-outbound-hooks.js")).queueSyncOutboundOperationsForMutation(env, {
+        tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId, messageId,
+        senderUserId: scope.userId, kind: result.added ? "reaction_add" : "reaction_remove", emoji, now: Date.now(),
+      }).catch(() => undefined);
       return json(result, result.added ? 201 : 200);
     }
     if (path.length === 1 && path[0] === "reactions" && request.method === "DELETE") {
@@ -455,8 +488,12 @@ export async function handleCollaboration(
       const messageId = typeof body.messageId === "string" ? body.messageId : "";
       const emoji = typeof body.emoji === "string" ? body.emoji.trim() : "";
       if (!roomId || !messageId || !emoji) return invalidBody("roomId, messageId and emoji are required.");
-      const result = await toggleReaction(env, scope, { roomId, messageId, emoji, createdAt: Date.now() });
-      return json({ removed: !result.added });
+      const result = await removeReaction(env, scope, { roomId, messageId, emoji });
+      if (result.removed) await (await import("./sync-outbound-hooks.js")).queueSyncOutboundOperationsForMutation(env, {
+        tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId, messageId,
+        senderUserId: scope.userId, kind: "reaction_remove", emoji, now: Date.now(),
+      }).catch(() => undefined);
+      return json({ removed: result.removed });
     }
     if (path.length === 1 && path[0] === "pins" && request.method === "POST") {
       const body = await bodyObject(request);
@@ -774,7 +811,23 @@ export async function handleCollaboration(
       // Recheck after every output/body read, including previously cached replies.
       const readableHandoffs = new Set((await Promise.all(handoffs.map(async (handoff) =>
         await isCollaborationContextCurrent(env, handoff.handoffId) ? handoff.handoffId : null))).filter((id) => id !== null));
-      const messages = retainedMessages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId));
+      const retainedFilteredMessages = retainedMessages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId));
+      const attachmentRows = await env.AGENT_AUDIT.prepare(
+        `SELECT attachment_id,message_id,direction,file_name,mime,size_bytes,status,error,created_at FROM sync_attachments
+         WHERE tenant_id=? AND workspace_id=? AND room_id=? AND status<>'deleted' ORDER BY created_at LIMIT 200`,
+      ).bind(scope.tenantId, scope.workspaceId, roomId).all<Record<string, unknown>>();
+      const attachmentsByMessage = new Map<string, Array<Record<string, unknown>>>();
+      for (const row of attachmentRows.results ?? []) {
+        const key = String(row.message_id);
+        const list = attachmentsByMessage.get(key) ?? [];
+        list.push({
+          attachmentId: String(row.attachment_id), direction: String(row.direction), fileName: String(row.file_name),
+          mime: String(row.mime), sizeBytes: Number(row.size_bytes), status: String(row.status), error: row.error ? String(row.error) : null,
+          downloadUrl: row.status === "mirrored" ? `/api/collaboration/attachments/${encodeURIComponent(String(row.attachment_id))}/content` : null,
+        });
+        attachmentsByMessage.set(key, list);
+      }
+      const messages = retainedFilteredMessages.map((message) => ({ ...message, attachments: attachmentsByMessage.get(message.messageId) ?? [] }));
       const currentHandoffs = handoffsWithExecution.map((handoff) => readableHandoffs.has(handoff.handoffId) ? handoff :
         { ...handoff, humanRequest: undefined, execution: { unavailable: true, runStatus: "unknown", error: "A selected shared source was revoked or changed." } });
       const latestAccess = await authorizeRoomAction(env, scope, roomId, humanActorId(scope.userId), "room.read");
@@ -976,6 +1029,8 @@ export async function handleCollaboration(
       if ("response" in access && access.response) return access.response;
       if (access.membership.role !== "owner")
         return json({ error: "Only room owners can invite members." }, 403);
+      if (await isSyncDmMirrorRoom(env, scope, roomId))
+        return json({ error: "Provider DM mirrors are limited to their consenting member." }, 403);
       const body = await bodyObject(request);
       if (body.kind !== undefined && body.kind !== "human")
         return invalidBody("Use /agents to add an agent participant.");
@@ -1016,6 +1071,8 @@ export async function handleCollaboration(
       if ("response" in access && access.response) return access.response;
       if (access.membership.role !== "owner")
         return json({ error: "Only room owners can add an agent participant." }, 403);
+      if (await isSyncDmMirrorRoom(env, scope, roomId))
+        return json({ error: "Provider DM mirrors are limited to their consenting member." }, 403);
       const body = await bodyObject(request);
       if (typeof body.profileId !== "string" || !body.profileId.trim())
         return invalidBody("Select an existing employee profile.");
@@ -1087,6 +1144,91 @@ export async function handleCollaboration(
 
     if (
       path[0] === "rooms" &&
+      path.length === 5 &&
+      path[2] === "messages" &&
+      path[4] === "attachments" &&
+      request.method === "POST"
+    ) {
+      const roomId = path[1] ?? "";
+      const messageId = path[3] ?? "";
+      const actorId = humanActorId(scope.userId);
+      const access = await authorizeRoomAction(env, scope, roomId, actorId, "message.send");
+      if ("response" in access && access.response) return access.response;
+      const message = await env.AGENT_AUDIT.prepare(
+        "SELECT sender_user_id,sender_kind FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=?",
+      ).bind(scope.tenantId, scope.workspaceId, roomId, messageId).first<Record<string, unknown>>();
+      if (!message) return json({ error: "Message not found." }, 404);
+      if (String(message.sender_user_id) !== scope.userId || String(message.sender_kind) !== "human")
+        return json({ error: "Only your own message can carry a synced attachment." }, 403);
+      const form = await request.formData().catch(() => null);
+      const file = form?.get("file");
+      if (!(file instanceof File)) return invalidBody("A file field is required.");
+      const maxBytes = 20 * 1024 * 1024;
+      if (file.size <= 0 || file.size > maxBytes) return json({ error: "Attachment must be 1 byte to 20 MiB." }, 413);
+      const bucket = env.ATTACHMENTS ?? env.FILES ?? env.ARTIFACTS;
+      if (!bucket) return json({ error: "Attachment storage is unavailable." }, 503);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const attachmentId = `satt_${randomHex(12)}`;
+      const safeName = (file.name || "attachment").replace(/[\/"]/g, "_").slice(0, 180) || "attachment";
+      const mime = file.type || "application/octet-stream";
+      const r2Key = `teams-sync/outbound/${scope.tenantId}/${scope.workspaceId}/${messageId}/${attachmentId}`;
+      await bucket.put(r2Key, bytes, { httpMetadata: { contentType: mime, contentDisposition: `attachment; filename="${safeName}"` } });
+      await env.AGENT_AUDIT.prepare(
+        `INSERT INTO sync_attachments (attachment_id,tenant_id,workspace_id,provider,connection_id,room_id,message_id,direction,file_name,mime,size_bytes,sha256,r2_key,status,created_at,updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      ).bind(attachmentId, scope.tenantId, scope.workspaceId, "slack", "", roomId, messageId, "outbound", safeName, mime, bytes.byteLength, sha256, r2Key, "mirrored", Date.now(), Date.now()).run();
+      await (await import("./sync-outbound-hooks.js")).queueSyncOutboundOperationsForMutation(env, {
+        tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId, messageId,
+        senderUserId: scope.userId, kind: "attachment", body: attachmentId, now: Date.now(),
+      }).catch(() => undefined);
+      return json({ attachment: { attachmentId, fileName: safeName, mime, sizeBytes: bytes.byteLength, sha256, status: "mirrored" } }, 201);
+    }
+
+    if (
+      path[0] === "rooms" &&
+      path.length === 4 &&
+      path[2] === "messages" &&
+      (request.method === "PATCH" || request.method === "DELETE")
+    ) {
+      const roomId = path[1] ?? "";
+      const messageId = path[3] ?? "";
+      const actorId = humanActorId(scope.userId);
+      const access = await authorizeRoomAction(env, scope, roomId, actorId, "message.send");
+      if ("response" in access && access.response) return access.response;
+      const existing = await env.AGENT_AUDIT.prepare(
+        "SELECT * FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=?",
+      ).bind(scope.tenantId, scope.workspaceId, roomId, messageId).first<Record<string, unknown>>();
+      if (!existing) return json({ error: "Message not found." }, 404);
+      if (String(existing.sender_user_id) !== scope.userId || String(existing.sender_kind) !== "human")
+        return json({ error: "Only your own message can be changed." }, 403);
+      const now = Date.now();
+      if (request.method === "PATCH") {
+        const body = await bodyObject(request);
+        if (typeof body.body !== "string" || !body.body.trim() || body.body.length > MAX_MESSAGE_LENGTH)
+          return invalidBody(`Message must be 1–${MAX_MESSAGE_LENGTH} characters.`);
+        const nextBody = body.body.trim();
+        await env.AGENT_AUDIT.prepare(
+          "UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=?",
+        ).bind(nextBody, now, scope.tenantId, scope.workspaceId, roomId, messageId).run();
+        await (await import("./sync-outbound-hooks.js")).queueSyncOutboundOperationsForMutation(env, {
+          tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId, messageId,
+          senderUserId: scope.userId, kind: "edit", body: nextBody, now,
+        }).catch(() => undefined);
+        return json({ message: { messageId, body: nextBody, editedAt: now } });
+      }
+      await env.AGENT_AUDIT.prepare(
+        "UPDATE collaboration_messages SET body='', edited_at=? WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=?",
+      ).bind(now, scope.tenantId, scope.workspaceId, roomId, messageId).run();
+      await (await import("./sync-outbound-hooks.js")).queueSyncOutboundOperationsForMutation(env, {
+        tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId, messageId,
+        senderUserId: scope.userId, kind: "delete", now,
+      }).catch(() => undefined);
+      return json({ deleted: true });
+    }
+
+    if (
+      path[0] === "rooms" &&
       path.length === 3 &&
       path[2] === "messages" &&
       request.method === "POST"
@@ -1153,6 +1295,21 @@ export async function handleCollaboration(
         createdAt: message.createdAt,
       });
       if (!saved) return json({ error: "Membership was removed." }, 403);
+      const outboundInput = {
+        tenantId: scope.tenantId,
+        workspaceId: scope.workspaceId,
+        roomId,
+        messageId: saved.messageId,
+        senderUserId: scope.userId,
+        senderKind: sender.kind,
+        senderActorId: sender.actorId,
+        body: message.body,
+        threadRootMessageId: typeof body.threadRootMessageId === "string" ? body.threadRootMessageId : null,
+      };
+      await Promise.allSettled([
+        (await import("./slack-sync.js")).queueSlackOutboundForMessage(env, outboundInput),
+        (await import("./teams-sync.js")).queueTeamsOutboundForMessage(env, outboundInput),
+      ]);
       let mentionHandoffs: unknown[] = [];
       try {
         await attachMessageV2Metadata(env, scope, {

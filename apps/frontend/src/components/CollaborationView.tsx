@@ -100,6 +100,16 @@ interface Message {
   sourceSlackChannelId?: string;
   sourceSlackThreadTs?: string;
   sourceSlackUserId?: string;
+  attachments?: Array<{
+    attachmentId: string;
+    direction: "inbound" | "outbound";
+    fileName: string;
+    mime: string;
+    sizeBytes: number;
+    status: string;
+    error?: string | null;
+    downloadUrl?: string | null;
+  }>;
 }
 
 interface SlackSource {
@@ -528,6 +538,8 @@ function ScopedCollaborationView({
     });
   }, []);
   const messageInput = useRef<HTMLTextAreaElement>(null);
+  const attachmentInput = useRef<HTMLInputElement>(null);
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const insertedMention = useRef<string | null>(null);
   useEffect(() => {
     if (!incomingMention || insertedMention.current === incomingMention.id ||
@@ -1242,6 +1254,7 @@ function ScopedCollaborationView({
     if (!activeRoomId || !message.trim() || !detail || busy) return;
     const roomId = activeRoomId;
     const text = message;
+    const selectedAttachment = attachmentFile;
     const threadRootId = openThreadId || null;
     const optimistic: Message & { roomId: string } = {
       roomId, messageId: `msg_${crypto.randomUUID().replaceAll("-", "")}`,
@@ -1257,6 +1270,21 @@ function ScopedCollaborationView({
           ...(threadRootId ? { threadRootMessageId: threadRootId } : {}) }),
       ),
       reconcile: (result) => {
+        if (selectedAttachment) {
+          const form = new FormData();
+          form.set("file", selectedAttachment);
+          void fetch(`/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(result.message.messageId)}/attachments`, {
+            method: "POST", credentials: "same-origin", body: form,
+            headers: workspaceId ? { "X-Shiba-Workspace": workspaceId } : {},
+          }).then(async (response) => {
+            if (!response.ok) {
+              const payload = await response.json().catch(() => ({})) as { error?: string };
+              throw new Error(payload.error ?? "Attachment upload failed.");
+            }
+            setAttachmentFile(null);
+            if (attachmentInput.current) attachmentInput.current.value = "";
+          }).catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : "Attachment upload failed."));
+        }
         const patches = messagePatches.current.get(roomId) ?? new Map<string, Message>();
         patches.set(result.message.messageId, { ...result.message, threadRootId });
         messagePatches.current.set(roomId, patches);
@@ -1569,6 +1597,18 @@ function ScopedCollaborationView({
                             </time>
                           </div>
                           <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
+                          {(item.attachments ?? []).length > 0 ? (
+                            <ul aria-label="Attachments" className="mt-2 space-y-1 border border-[var(--line)] bg-[var(--panel-2)] p-2">
+                              {(item.attachments ?? []).map((attachment) => (
+                                <li key={attachment.attachmentId} className="flex flex-wrap items-center gap-2 text-[10px] text-[var(--ink-2)]">
+                                  <span className="font-semibold text-[var(--ink)]">{attachment.fileName}</span>
+                                  <span>{Math.ceil(attachment.sizeBytes / 1024)} KiB · {attachment.status}</span>
+                                  {attachment.downloadUrl ? <a className="min-h-11 px-1 underline" href={attachment.downloadUrl}>Download</a> : null}
+                                  {attachment.error ? <span>{attachment.error}</span> : null}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
                           <MessageCards
                             message={{
                               messageKind: item.messageKind,
@@ -1758,6 +1798,16 @@ function ScopedCollaborationView({
                         placeholder={openThreadId ? "Reply in this thread…" : "Message this group…"}
                         className="min-w-0 flex-1 resize-y rounded-none border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-sm"
                       />
+                      <label className="flex min-h-11 cursor-pointer items-center gap-2 self-end border border-[var(--line)] px-3 text-xs text-[var(--ink)]">
+                        {attachmentFile ? attachmentFile.name : "Attach"}
+                        <input
+                          ref={attachmentInput}
+                          type="file"
+                          className="sr-only"
+                          aria-label="Attach file"
+                          onChange={(event) => setAttachmentFile(event.currentTarget.files?.[0] ?? null)}
+                        />
+                      </label>
                       <button
                         type="submit"
                         disabled={busy || !message.trim()}

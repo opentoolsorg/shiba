@@ -21,6 +21,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   "public-static": "GET public site content and browser assets carry no private data.",
   "public-static-head": "HEAD public site content and browser assets carry no private data.",
   "provider-callback": "Provider OAuth callback verifies pending state.",
+  teamsSyncMemberCallbackResponse: "Microsoft OAuth callback validates single-use state before creating an encrypted member grant.",
 };
 
 // Every grouped matcher has a representative path. Include adjacent-prefix and
@@ -45,6 +46,11 @@ const PATHS = [
   "/api/share",
   "/api/run-output-archives",
   "/api/slack/installations",
+  "/api/slack/sync/events",
+  "/api/slack/sync",
+  "/api/teams/sync/notifications",
+  "/api/teams/sync/member/callback",
+  "/api/teams/sync",
   "/api/teams/connection",
   "/api/slack/coworker",
   "/api/shared-computers",
@@ -294,6 +300,8 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ["teamsConnectionResponse", "agentResponse apiMiss assets sandboxResponse", "The native owner route always handles this exact connection path before generic routing."],
     ["slackInteractResponse", "agentResponse apiMiss assets", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["slackResponse", "agentResponse apiMiss assets", "Earlier adapter retains precedence and may fall through to later handlers."],
+    ["slackSyncEventsResponse", "agentResponse apiMiss assets sandboxResponse slackSyncResponse", "Exact Slack sync event ingress precedes the broader sync API and generic fallbacks."],
+    ["slackSyncResponse", "agentResponse apiMiss assets sandboxResponse", "Authenticated Slack sync management precedes generic fallbacks."],
     ["spacesResponse", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["standingComparisonResponse", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["stripeSlackResponse", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
@@ -302,6 +310,9 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ["teamModelResponse", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["teamOnboardingTask", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["teamsResponse", "agentResponse apiMiss assets", "Earlier adapter retains precedence and may fall through to later handlers."],
+    ["teamsSyncMemberCallbackResponse", "agentResponse apiMiss assets sandboxResponse teamsSyncResponse", "Exact Teams OAuth callback precedes the broader sync API and generic fallbacks."],
+    ["teamsSyncNotificationsResponse", "agentResponse apiMiss assets sandboxResponse teamsSyncResponse", "Exact Teams notification ingress precedes the broader sync API and generic fallbacks."],
+    ["teamsSyncResponse", "agentResponse apiMiss assets sandboxResponse", "Authenticated Teams sync management precedes generic fallbacks."],
     ["telegramResponse", "agentResponse apiMiss assets", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["triggerResponse", "agentResponse apiMiss assets", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["usageResponse", "agentResponse apiMiss assets", "Earlier adapter retains precedence and may fall through to later handlers."],
