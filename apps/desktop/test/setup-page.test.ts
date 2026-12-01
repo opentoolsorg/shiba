@@ -108,9 +108,6 @@ describe("setup page rejection copy", () => {
 
   it.each([
     ["shiba.example.com", "https://shiba.example.com"],
-    ["localhost:8787", "https://localhost:8787"],
-    ["127.0.0.1:8787", "https://127.0.0.1:8787"],
-    ["[::1]:8787", "https://[::1]:8787"],
     ["https:/shiba.example.com", "https:/shiba.example.com"],
   ])("normalizes %s before saving", async (typed, expected) => {
     const page = runSetup({ ok: true });
@@ -120,5 +117,15 @@ describe("setup page rejection copy", () => {
     await page.submit();
     expect(page.sent).toEqual([expected]);
     expect(page.input.value).toBe(expected);
+  });
+
+  it.each(["localhost:8787", "127.0.0.1:8787", "[::1]:8787"])("requires an explicit scheme for bare loopback %s", async (typed) => {
+    const page = runSetup({ ok: true });
+    page.hosted.checked = false;
+    page.selfHosted.checked = true;
+    page.input.value = typed;
+    await page.submit();
+    expect(page.sent).toEqual([]);
+    expect(page.error).toBe("For a local server, include http:// or https:// before the loopback address.");
   });
 });

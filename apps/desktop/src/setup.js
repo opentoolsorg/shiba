@@ -80,10 +80,19 @@ function normalizeServerAddress(value) {
   return `https://${trimmed}`;
 }
 
+function bareLoopbackAddress(value) {
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?#]|$)/i.test(value.trim());
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (button.disabled) return;
   setError("");
+  if (selfHosted.checked && bareLoopbackAddress(input.value) && !/^https?:/i.test(input.value.trim())) {
+    setError("For a local server, include http:// or https:// before the loopback address.");
+    input.focus();
+    return;
+  }
   const target = selfHosted.checked ? normalizeServerAddress(input.value) : hostedOrigin;
   if (!target) {
     setError("Enter the address of your Shiba server.");
