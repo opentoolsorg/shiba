@@ -32,7 +32,8 @@ import {
   type EmployeeRuntimeRoutine,
   type EmployeeRuntimeState,
   type EmployeeRuntimeStreamEvent,
-  type EmployeeRuntimeDelegationLineage,
+  type EmployeeRuntimeDelegation,
+  type EmployeeRuntimeDelegationCancellationFailure,
 } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { DEFAULT_ORCHESTRATOR_MODEL } from "./session-distill.js";
@@ -80,6 +81,18 @@ const internalDelegationCancelSchema = z.object({
   rootDelegationId: z.string().trim().min(1).max(128).optional(),
   reason: z.string().trim().min(1).max(500).default("Parent delegation tree was cancelled."),
 }).strict();
+const cancellationFailureSchema = z.object({
+  delegationId: z.string().trim().min(1).max(600),
+  childEmployeeId: z.string().trim().min(1).max(600),
+  childConversationId: z.string().trim().min(1).max(600),
+  childExecutionId: z.string().trim().min(1).max(600).optional(),
+  error: z.string().trim().min(1).max(1000),
+});
+const delegationCancelResponseSchema = z.object({
+  cancelled: z.literal(true),
+  propagationFailures: z.number().int().nonnegative().optional(),
+  cancellationFailures: z.array(cancellationFailureSchema).optional(),
+});
 const routinePayloadSchema = z.object({
   conversationId: z.string().trim().min(1).max(600),
   name: z.string().trim().min(1).max(100),
@@ -130,6 +143,19 @@ function boundedJson(value: unknown, maxLength = 4000): unknown {
   } catch {
     return String(value).slice(0, maxLength);
   }
+}
+
+function cancellationFailureFor(
+  delegation: { id: string; childEmployeeId: string; childConversationId: string; childExecutionId?: string },
+  error: string,
+): EmployeeRuntimeDelegationCancellationFailure {
+  return {
+    delegationId: delegation.id,
+    childEmployeeId: delegation.childEmployeeId,
+    childConversationId: delegation.childConversationId,
+    ...(delegation.childExecutionId ? { childExecutionId: delegation.childExecutionId } : {}),
+    error: error.slice(0, 1000),
+  };
 }
 
 function normalizeAutomaticMemory(content: string): string {
@@ -335,6 +361,17 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
     return this.store.listExecutions(conversationId, 500).some((execution) => execution.status === "running" && this.active.has(execution.id));
   }
 
+  private preDispatchCancellationFence(body: ChatBody): Response | null {
+    if (!body.delegation) return null;
+    const fence = this.store.delegationCancellationFence(body.conversationId, body.delegation.rootDelegationId);
+    if (!fence) return null;
+    return json({
+      error: "Employee delegation was cancelled before execution.",
+      cancelled: true,
+      cancellationFence: fence,
+    }, { status: 409 });
+  }
+
   async runEmployeeRoutine(payload: unknown, schedule?: { id?: unknown }): Promise<void> {
     const parsed = routinePayloadSchema.safeParse(payload);
     if (!parsed.success) return;
@@ -398,6 +435,8 @@ ${input.prompt}`, mode: "chat" };
     const body: ChatBody = { profile, conversationId: input.conversationId, message: input.message, mode: input.mode, ...(input.toolActorId ? { toolActorId: input.toolActorId } : {}), ...(input.inferenceOnly ? { inferenceOnly: true } : {}), ...(input.delegation ? { delegation: input.delegation } : {}) };
     if (body.delegation && !delegationEnvelopeIsCurrent(body.delegation, body.profile.employeeId)) throw new InputError("Invalid employee delegation lineage.");
     if (body.inferenceOnly && (body.toolActorId || body.delegation)) throw new InputError("Inference-only turns cannot carry tool or delegation authority.");
+    const fence = this.preDispatchCancellationFence(body);
+    if (fence) return fence;
     this.store.pinProfile(body.conversationId, body.profile);
     const user = this.store.appendMessage({ conversationId: body.conversationId, role: "user", content: body.message });
     const execution = this.store.createExecution({
@@ -441,6 +480,8 @@ ${input.prompt}`, mode: "chat" };
     const body: ChatBody = { profile, conversationId: input.conversationId, message: input.message, mode: input.mode, ...(input.toolActorId ? { toolActorId: input.toolActorId } : {}), ...(input.inferenceOnly ? { inferenceOnly: true } : {}), ...(input.delegation ? { delegation: input.delegation } : {}) };
     if (body.delegation && !delegationEnvelopeIsCurrent(body.delegation, body.profile.employeeId)) throw new InputError("Invalid employee delegation lineage.");
     if (body.inferenceOnly && (body.toolActorId || body.delegation)) throw new InputError("Inference-only turns cannot carry tool or delegation authority.");
+    const fence = this.preDispatchCancellationFence(body);
+    if (fence) return fence;
     this.store.pinProfile(body.conversationId, body.profile);
     const user = this.store.appendMessage({ conversationId: body.conversationId, role: "user", content: body.message });
     const execution = this.store.createExecution({
@@ -814,6 +855,17 @@ ${input.prompt}`, mode: "chat" };
       levelCeiling,
     };
     const childConversationId = `delegation:${(await sha256Hex([body.profile.orgId, body.conversationId, body.toolActorId ?? "no-actor", rootDelegationId, id, target.id].join("\0"))).slice(0, 40)}`;
+    if (signal?.aborted || this.store.getExecution(executionId)?.status === "cancelled") {
+      return {
+        ok: false,
+        status: "cancelled",
+        delegationId: id,
+        child: { id: target.id, name: target.config.name, profileVersion: target.version },
+        reply: "Delegation cancelled before child admission.",
+        lineage,
+        permissionCeiling: ceiling,
+      };
+    }
     this.store.createDelegation({
       id,
       conversationId: body.conversationId,
@@ -1269,9 +1321,11 @@ ${transcript}` }],
     return json({ memories: this.store.searchMemories(query, conversationId ? { conversationId } : {}) });
   }
 
-  private async cancelChildDelegationTree(body: ChatBody["profile"] | EmployeeRuntimeProfile, delegation: { childEmployeeId: string; childConversationId: string; lineage: EmployeeRuntimeDelegationLineage }, reason: string): Promise<boolean> {
+  private async cancelChildDelegationTree(body: ChatBody["profile"] | EmployeeRuntimeProfile, delegation: EmployeeRuntimeDelegation, reason: string): Promise<{ propagated: boolean; failures: EmployeeRuntimeDelegationCancellationFailure[] }> {
+    const directFailure = (error: string) => ({ propagated: false, failures: [cancellationFailureFor(delegation, error)] });
+    let response: Response;
     try {
-      const response = await employeeRuntimeStub(this.env, body.orgId, delegation.childEmployeeId).fetch("https://internal/internal/employee-runtime/delegation/cancel", {
+      response = await employeeRuntimeStub(this.env, body.orgId, delegation.childEmployeeId).fetch("https://internal/internal/employee-runtime/delegation/cancel", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -1280,63 +1334,96 @@ ${transcript}` }],
           reason,
         }),
       });
-      return response.ok;
-    } catch {
-      return false;
+    } catch (error) {
+      return directFailure(`child cancellation request failed: ${redactSecrets(error instanceof Error ? error.message : String(error))}`);
     }
+    const payload = await response.json().catch(() => null) as unknown;
+    if (!response.ok) {
+      const detail = payload && typeof payload === "object" && typeof (payload as { error?: unknown }).error === "string"
+        ? `: ${String((payload as { error?: unknown }).error)}`
+        : "";
+      return directFailure(`child cancellation returned HTTP ${response.status}${detail}`);
+    }
+    const parsed = delegationCancelResponseSchema.safeParse(payload);
+    if (!parsed.success) return directFailure("child cancellation returned an invalid receipt");
+    const failures = parsed.data.cancellationFailures ?? [];
+    const reportedFailures = parsed.data.propagationFailures ?? failures.length;
+    if (!reportedFailures && !failures.length) return { propagated: true, failures: [] };
+    const exactFailures: EmployeeRuntimeDelegationCancellationFailure[] = [...failures];
+    if (reportedFailures !== failures.length) {
+      exactFailures.push(cancellationFailureFor(
+        delegation,
+        `child cancellation receipt reported ${reportedFailures} failures but included ${failures.length} exact failure records`,
+      ));
+    }
+    return { propagated: false, failures: exactFailures };
+  }
+
+  private async propagateDelegationCancellation(profile: EmployeeRuntimeProfile | null, delegation: EmployeeRuntimeDelegation, reason: string): Promise<EmployeeRuntimeDelegationCancellationFailure[]> {
+    const result = profile
+      ? await this.cancelChildDelegationTree(profile, delegation, reason)
+      : { propagated: false, failures: [cancellationFailureFor(delegation, "employee profile was unavailable, so the child cancellation could not be addressed")] };
+    this.store.updateDelegation(delegation.id, {
+      ...(result.propagated ? {} : { error: result.failures.map((failure) => `${failure.delegationId}: ${failure.error}`).join("\n").slice(0, 2000) }),
+      receipt: {
+        outcome: "cancelled",
+        ...(delegation.childExecutionId ? { childExecutionId: delegation.childExecutionId } : {}),
+        recordedAt: Date.now(),
+        cancellation: { propagated: result.propagated, failures: result.failures },
+      },
+    });
+    return result.failures;
   }
 
   private async cancel(request: Request): Promise<Response> {
     const parsed = employeeRuntimeCancelSchema.parse(await bodyObject(request));
     const execution = this.store.getExecution(parsed.executionId);
     if (!execution || execution.conversationId !== parsed.conversationId) return json({ error: "Execution not found." }, { status: 404 });
-    if (execution.status !== "running") return json({ execution, cancelled: false });
+    if (execution.status !== "running" && execution.status !== "interrupted") return json({ execution, cancelled: false });
     this.active.get(execution.id)?.abort();
     const reason = "Execution cancelled by an authorized parent or operator.";
     const updated = this.store.updateExecution(execution.id, { status: "cancelled", checkpoint: "cancelled", error: "Execution cancelled." });
     const delegated = this.store.cancelPendingDelegationsForExecution(execution.id, reason);
-    let delegationPropagationFailures = 0;
+    const delegationCancellationFailures: EmployeeRuntimeDelegationCancellationFailure[] = [];
     const profile = this.store.profile(execution.conversationId);
-    if (profile) {
-      for (const delegation of delegated) {
-        if (!await this.cancelChildDelegationTree(profile, delegation, reason)) delegationPropagationFailures += 1;
-      }
-    } else if (delegated.length) {
-      delegationPropagationFailures = delegated.length;
+    for (const delegation of delegated) {
+      delegationCancellationFailures.push(...await this.propagateDelegationCancellation(profile, delegation, reason));
     }
     return json({
       execution: updated ?? execution,
       cancelled: true,
       delegatedTreesCancelled: delegated.length,
-      ...(delegationPropagationFailures ? { delegationPropagationFailures } : {}),
+      ...(delegationCancellationFailures.length ? {
+        delegationPropagationFailures: delegationCancellationFailures.length,
+        delegationCancellationFailures,
+      } : {}),
     });
   }
 
   private async cancelDelegationTree(request: Request): Promise<Response> {
     const parsed = internalDelegationCancelSchema.parse(await bodyObject(request));
+    this.store.putDelegationCancellationFence(parsed.conversationId, parsed.rootDelegationId, parsed.reason);
     let executionsCancelled = 0;
     for (const execution of this.store.listExecutions(parsed.conversationId, 500)) {
-      if (execution.status !== "running") continue;
+      if (execution.status !== "running" && execution.status !== "interrupted") continue;
       this.active.get(execution.id)?.abort();
       this.store.updateExecution(execution.id, { status: "cancelled", checkpoint: "cancelled", error: parsed.reason });
       executionsCancelled += 1;
     }
-    const delegated = this.store.cancelPendingDelegationsForConversation(parsed.conversationId, parsed.reason)
-      .filter((delegation) => !parsed.rootDelegationId || delegation.lineage.rootDelegationId === parsed.rootDelegationId);
+    const delegated = this.store.cancelPendingDelegationsForConversation(parsed.conversationId, parsed.reason, Date.now(), parsed.rootDelegationId);
     const profile = this.store.profile(parsed.conversationId);
-    let propagationFailures = 0;
-    if (profile) {
-      for (const delegation of delegated) {
-        if (!await this.cancelChildDelegationTree(profile, delegation, parsed.reason)) propagationFailures += 1;
-      }
-    } else if (delegated.length) {
-      propagationFailures = delegated.length;
+    const cancellationFailures: EmployeeRuntimeDelegationCancellationFailure[] = [];
+    for (const delegation of delegated) {
+      cancellationFailures.push(...await this.propagateDelegationCancellation(profile, delegation, parsed.reason));
     }
     return json({
       cancelled: true,
       executionsCancelled,
       delegatedTreesCancelled: delegated.length,
-      ...(propagationFailures ? { propagationFailures } : {}),
+      ...(cancellationFailures.length ? {
+        propagationFailures: cancellationFailures.length,
+        cancellationFailures,
+      } : {}),
     });
   }
 
@@ -1401,6 +1488,14 @@ ${transcript}` }],
         this.store.updateExecution(execution.id, { status: "failed", checkpoint: "funding_required", error: "Team runtime inference requires the funded team-model lane." });
         failed += 1;
         continue;
+      }
+      if (delegation) {
+        const fence = this.store.delegationCancellationFence(execution.conversationId, delegation.rootDelegationId);
+        if (fence) {
+          this.store.updateExecution(execution.id, { status: "cancelled", checkpoint: "cancelled", error: fence.reason });
+          skipped += 1;
+          continue;
+        }
       }
       const claimToken = `claim:${crypto.randomUUID()}`;
       if (!this.store.claimInterruptedExecution(execution.id, claimToken)) {

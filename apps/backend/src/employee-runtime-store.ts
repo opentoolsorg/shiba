@@ -127,6 +127,13 @@ export const EMPLOYEE_RUNTIME_SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS employee_runtime_delegations_conversation
     ON employee_runtime_delegations(conversation_id,created_at,id)`,
+  `CREATE TABLE IF NOT EXISTS employee_runtime_delegation_cancellation_fences(
+    conversation_id TEXT NOT NULL,
+    root_delegation_id TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY(conversation_id,root_delegation_id)
+  )`,
 ] as const;
 
 function id(prefix: string): string {
@@ -341,10 +348,24 @@ export class EmployeeRuntimeStore {
     }
   }
 
-  createMemory(input: EmployeeRuntimeMemoryWrite & { now?: number; origin?: "manual" | "automatic" }): EmployeeRuntimeMemory {
+  createMemory(input: EmployeeRuntimeMemoryWrite & { now?: number; origin?: "manual" | "automatic"; protectedMemoryIds?: string[] }): EmployeeRuntimeMemory {
     if (input.scope === "thread" && !input.conversationId) throw new InputError("Thread memories require conversationId.");
+    const protectedMemoryIds = [...new Set(input.protectedMemoryIds ?? [])].map((memoryId) => cleanId(memoryId, "memoryId"));
     const essentialCount = Number(this.exec(`SELECT COUNT(*) AS n FROM employee_runtime_memories WHERE essential=1`)[0]?.n ?? 0);
     if (essentialCount >= MAX_MEMORIES) throw new InputError("Memory storage is full of essential memories; remove or unmark one before adding more.");
+    const totalCount = Number(this.exec(`SELECT COUNT(*) AS n FROM employee_runtime_memories`)[0]?.n ?? 0);
+    const overflow = totalCount + 1 - MAX_MEMORIES;
+    if (overflow > 0) {
+      const placeholders = protectedMemoryIds.map(() => "?").join(",");
+      const exclusion = protectedMemoryIds.length ? `AND id NOT IN (${placeholders})` : "";
+      const deletable = Number(this.exec(
+        `SELECT COUNT(*) AS n FROM employee_runtime_memories WHERE essential=0 ${exclusion}`,
+        ...protectedMemoryIds,
+      )[0]?.n ?? 0);
+      if (deletable < overflow) {
+        throw new InputError("Memory storage is full; adding this memory would evict a protected source memory.");
+      }
+    }
     const now = input.now ?? Date.now();
     const memory: EmployeeRuntimeMemory = {
       id: id("mem"),
@@ -360,18 +381,18 @@ export class EmployeeRuntimeStore {
     );
     this.exec(`INSERT INTO employee_runtime_memory_fts(memory_id,content) VALUES(?,?)`, memory.id, memory.content);
     this.appendMemoryJournal({ action: "create", memory: null, after: memory, actor: memory.origin ?? "manual", now });
-    this.pruneMemories();
+    this.pruneMemories([...protectedMemoryIds, memory.id]);
     return memory;
   }
 
   /** Copy is deliberate: later workspace edits never write back to the personal source. */
   promoteThreadMemory(memoryId: string, conversationId: string, now = Date.now()): EmployeeRuntimeMemory | null {
     const source = this.getMemory(memoryId);
-    if (!source || source.scope !== "thread" || source.conversationId !== cleanId(conversationId, "conversationId")) return null;
+    if (source?.scope !== "thread" || source.conversationId !== cleanId(conversationId, "conversationId")) return null;
     return this.createMemory({
       scope: "employee", kind: source.kind, content: source.content,
       ...(source.topic ? { topic: source.topic } : {}), essential: source.essential,
-      now, origin: "manual",
+      now, origin: "manual", protectedMemoryIds: [source.id],
     });
   }
 
@@ -440,14 +461,29 @@ export class EmployeeRuntimeStore {
     return rows.map(rowToMemory);
   }
 
-  private pruneMemories(): void {
-    const stale = this.exec(
-      `SELECT id FROM employee_runtime_memories WHERE essential=0 AND id NOT IN (
-        SELECT id FROM employee_runtime_memories ORDER BY essential DESC,updated_at DESC LIMIT ?
-      )`, MAX_MEMORIES,
+  private pruneMemories(protectedMemoryIds: readonly string[] = []): void {
+    const protectedIds = [...new Set(protectedMemoryIds)];
+    const placeholders = protectedIds.map(() => "?").join(",");
+    const exclusion = protectedIds.length ? `AND id NOT IN (${placeholders})` : "";
+    const essentialCount = Number(this.exec(`SELECT COUNT(*) AS n FROM employee_runtime_memories WHERE essential=1`)[0]?.n ?? 0);
+    const protectedNonessential = protectedIds.length
+      ? Number(this.exec(
+        `SELECT COUNT(*) AS n FROM employee_runtime_memories WHERE essential=0 AND id IN (${placeholders})`,
+        ...protectedIds,
+      )[0]?.n ?? 0)
+      : 0;
+    const keepNonessential = Math.max(0, MAX_MEMORIES - essentialCount - protectedNonessential);
+    const kept = new Set(this.exec(
+      `SELECT id FROM employee_runtime_memories WHERE essential=0 ${exclusion} ORDER BY updated_at DESC,rowid DESC LIMIT ?`,
+      ...protectedIds, keepNonessential,
+    ).map((row) => String(row.id)));
+    const candidates = this.exec(
+      `SELECT id FROM employee_runtime_memories WHERE essential=0 ${exclusion}`,
+      ...protectedIds,
     );
-    for (const row of stale) {
+    for (const row of candidates) {
       const memoryId = String(row.id);
+      if (kept.has(memoryId)) continue;
       this.exec(`DELETE FROM employee_runtime_memories WHERE id=?`, memoryId);
       this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memoryId);
     }
@@ -643,17 +679,42 @@ export class EmployeeRuntimeStore {
     return cancelled;
   }
 
-  cancelPendingDelegationsForConversation(conversationId: string, reason: string, now = Date.now()): EmployeeRuntimeDelegation[] {
+  cancelPendingDelegationsForConversation(conversationId: string, reason: string, now = Date.now(), rootDelegationId?: string): EmployeeRuntimeDelegation[] {
     const clean = cleanId(conversationId, "conversationId");
     const rows = this.exec(`SELECT * FROM employee_runtime_delegations WHERE conversation_id=? AND status='pending'`, clean);
     const cancelled: EmployeeRuntimeDelegation[] = [];
     for (const row of rows) {
-      const updated = this.updateDelegation(String(row.id), {
+      const current = rowToDelegation(row);
+      if (rootDelegationId && current.lineage.rootDelegationId !== rootDelegationId) continue;
+      const updated = this.updateDelegation(current.id, {
         status: "cancelled", cancelledAt: now, cancellationReason: reason.slice(0, 500), error: reason.slice(0, 2000), now,
       });
       if (updated) cancelled.push(updated);
     }
     return cancelled;
+  }
+
+  putDelegationCancellationFence(conversationId: string, rootDelegationId: string | undefined, reason: string, now = Date.now()): void {
+    this.exec(
+      `INSERT OR IGNORE INTO employee_runtime_delegation_cancellation_fences(conversation_id,root_delegation_id,reason,created_at) VALUES(?,?,?,?)`,
+      cleanId(conversationId, "conversationId"), rootDelegationId?.trim() ?? "", reason.slice(0, 500), now,
+    );
+  }
+
+  delegationCancellationFence(conversationId: string, rootDelegationId: string): { rootDelegationId?: string; reason: string; createdAt: number } | null {
+    const row = this.exec(
+      `SELECT * FROM employee_runtime_delegation_cancellation_fences
+       WHERE conversation_id=? AND (root_delegation_id='' OR root_delegation_id=?)
+       ORDER BY created_at ASC,rowid ASC LIMIT 1`,
+      cleanId(conversationId, "conversationId"), rootDelegationId.trim(),
+    )[0];
+    if (!row) return null;
+    const root = String(row.root_delegation_id);
+    return {
+      ...(root ? { rootDelegationId: root } : {}),
+      reason: String(row.reason),
+      createdAt: Number(row.created_at),
+    };
   }
 
   getDelegation(delegationId: string): EmployeeRuntimeDelegation | null {

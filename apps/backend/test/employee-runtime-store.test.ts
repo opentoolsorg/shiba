@@ -187,4 +187,34 @@ describe("EmployeeRuntimeStore", () => {
     expect(store.undoLatestMemoryChange({ conversationId: "default", allowEmployee: true })).toMatchObject({ status: "undone" });
     expect(store.getMemory(employee.id)).toBeNull();
   });
+
+  it("promotion at the exact memory cap evicts an unprotected memory rather than its private source", () => {
+    const store = makeStore();
+    const source = store.createMemory({ scope: "thread", conversationId: "default", kind: "fact", content: "private source fact", essential: false, now: 1 });
+    const victim = store.createMemory({ scope: "employee", kind: "fact", content: "oldest unprotected fact", essential: false, now: 2 });
+    for (let index = 0; index < 998; index += 1) {
+      store.createMemory({ scope: "employee", kind: "fact", content: `boundary filler ${index}`, essential: false, now: index + 3 });
+    }
+
+    const promoted = store.promoteThreadMemory(source.id, "default", 2000);
+
+    expect(promoted).toMatchObject({ scope: "employee", content: "private source fact" });
+    if (!promoted) throw new Error("promotion did not create a memory");
+    expect(store.getMemory(source.id)).toMatchObject({ scope: "thread", content: "private source fact" });
+    expect(store.getMemory(promoted.id)).toMatchObject({ scope: "employee" });
+    expect(store.getMemory(victim.id)).toBeNull();
+  });
+
+  it("rejects promotion at the exact memory cap when only the private source could be evicted", () => {
+    const store = makeStore();
+    for (let index = 0; index < 999; index += 1) {
+      store.createMemory({ scope: "employee", kind: "fact", content: `essential boundary ${index}`, essential: true, now: index + 1 });
+    }
+    const source = store.createMemory({ scope: "thread", conversationId: "default", kind: "fact", content: "irreplaceable private fact", essential: false, now: 1000 });
+
+    expect(() => store.promoteThreadMemory(source.id, "default", 2000)).toThrow(/protected source memory/);
+
+    expect(store.getMemory(source.id)).toMatchObject({ scope: "thread", content: "irreplaceable private fact" });
+    expect(store.listMemories({ limit: 10 }).some((memory) => memory.content === "irreplaceable private fact")).toBe(false);
+  });
 });

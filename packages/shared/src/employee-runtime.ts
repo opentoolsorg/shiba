@@ -176,11 +176,23 @@ export interface EmployeeRuntimeDelegationLineage {
   employeePath: string[];
 }
 
+export interface EmployeeRuntimeDelegationCancellationFailure {
+  delegationId: string;
+  childEmployeeId: string;
+  childConversationId: string;
+  childExecutionId?: string;
+  error: string;
+}
+
 export interface EmployeeRuntimeDelegationReceipt {
   childExecutionId?: string;
-  outcome: "completed" | "blocked" | "failed";
+  outcome: "completed" | "blocked" | "failed" | "cancelled";
   answerHash?: string;
   recordedAt: number;
+  cancellation?: {
+    propagated: boolean;
+    failures: EmployeeRuntimeDelegationCancellationFailure[];
+  };
 }
 
 export interface EmployeeRuntimeDelegation {
