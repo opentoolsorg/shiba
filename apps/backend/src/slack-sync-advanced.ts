@@ -1010,7 +1010,7 @@ function requiredPollOptions(options: SlackDmPollOptions): Required<SlackDmPollO
     maxConversationPages: intBound(options.maxConversationPages, 1, 1, 5),
     maxConversationsPerAccount: intBound(options.maxConversationsPerAccount, 10, 1, 50),
     maxLivePagesPerConversation: intBound(options.maxLivePagesPerConversation, 1, 1, 5),
-    maxBackfillPagesPerConversation: intBound(options.maxBackfillPagesPerConversation, 1, 0, 3),
+    maxBackfillPagesPerConversation: intBound(options.maxBackfillPagesPerConversation, 1, 1, 3),
     maxMessagesPerConversation: intBound(options.maxMessagesPerConversation, 150, 1, 500),
     maxThreadRootsPerConversation: intBound(options.maxThreadRootsPerConversation, 2, 0, 10),
     maxThreadPagesPerRoot: intBound(options.maxThreadPagesPerRoot, 1, 0, 3),
@@ -1067,6 +1067,7 @@ async function pollLink(env: Env, account: MemberAccountRow, link: DmLinkRow, to
     counters.deleted += await deleteAbsent(env, context, scan, now);
     let historyCursor = link.history_cursor ?? furthestCursor;
     let historyComplete = Number(link.history_complete) === 1;
+    if (!liveScanComplete && furthestCursor) historyComplete = false;
     if (!historyComplete && !historyCursor && !furthestCursor) historyComplete = true;
     if (!historyComplete && historyCursor && (deps.now?.() ?? Date.now()) <= deadline) {
       for (let pageNumber = 0; pageNumber < options.maxBackfillPagesPerConversation; pageNumber++) {

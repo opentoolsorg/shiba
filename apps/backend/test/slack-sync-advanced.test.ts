@@ -173,7 +173,7 @@ describe("slack dm polling watermarks", () => {
     sqlite.prepare("UPDATE sync_dm_links SET live_cursor='1700000100.000000',history_complete=1").run();
     const api = dmApiFetch({ history: [[{ ts: "1700000101.000001", user: "UEXT", text: "new burst" }]], historyHasMore: true });
     await pollSlackDmMemberAccount(env, memberId, {}, { now: () => now, fetch: api.fetchImpl });
-    expect(sqlite.prepare("SELECT live_cursor FROM sync_dm_links").get()!.live_cursor).toBe("1700000100.000000");
+    expect(sqlite.prepare("SELECT live_cursor,history_cursor,history_complete FROM sync_dm_links").get()!).toMatchObject({ live_cursor: "1700000100.000000", history_cursor: "next", history_complete: 0 });
     const historyCall = api.calls.find((call) => call.url.endsWith("/conversations.history"));
     expect(new URLSearchParams(String(historyCall?.init?.body)).get("oldest")).toBe((1700000100 - 86_400).toFixed(6));
   });
