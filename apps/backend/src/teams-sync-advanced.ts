@@ -1132,6 +1132,29 @@ export async function ingestTeamsDmMessage(env: Db, dmLinkId: string, externalMe
     const root = await mappedTeamsDmMessage(env, tenantId, workspaceId, memberAccountId, chatId, externalMessage.replyToId);
     threadRootMessageId = root ? String(root.message_id) : null;
   }
+  const outboundEcho = await one<Row>(
+    env,
+    `SELECT * FROM sync_outbound_messages WHERE tenant_id=? AND workspace_id=? AND provider='teams' AND member_account_id=? AND external_channel_id=? AND external_message_id=? AND status='sent'`,
+    [tenantId, workspaceId, memberAccountId, chatId, externalMessageId],
+  );
+  if (outboundEcho) {
+    await recordTeamsDmMap(env, {
+      tenantId,
+      workspaceId,
+      connectionId,
+      dmLinkId,
+      memberAccountId,
+      chatId,
+      externalMessageId,
+      externalThreadId: externalMessage.replyToId ?? null,
+      externalUserId,
+      roomId,
+      messageId: String(outboundEcho.message_id),
+      direction: "outbound",
+      now,
+    });
+    return { status: "duplicate", messageId: String(outboundEcho.message_id), reactionsChanged: 0 };
+  }
   const roomMessageId = await teamsDmMessageId(tenantId, workspaceId, memberAccountId, chatId, externalMessageId);
   const createdAt = millis(externalMessage.createdDateTime, now);
   await env.AGENT_AUDIT.batch([
@@ -2316,8 +2339,8 @@ export async function processTeamsOutboundOperation(env: Env, operationId: strin
        AND EXISTS (SELECT 1 FROM sync_member_accounts a WHERE a.member_account_id=sync_outbound_operations.member_account_id AND a.status='active' AND a.token_cipher IS NOT NULL AND a.token_key_id IS NOT NULL
          AND (sync_outbound_operations.dm_link_id IS NULL OR (a.dm_opt_in=1 AND a.dm_consent_at IS NOT NULL AND a.dm_revoked_at IS NULL)))
        AND (
-         (sync_outbound_operations.dm_link_id IS NOT NULL AND EXISTS (SELECT 1 FROM sync_dm_links l WHERE l.dm_link_id=sync_outbound_operations.dm_link_id AND l.active=1 AND l.state IN ('syncing','history','catching-up')))
-         OR (sync_outbound_operations.dm_link_id IS NULL AND EXISTS (SELECT 1 FROM sync_channel_links l WHERE l.link_id=sync_outbound_operations.link_id AND l.active=1 AND l.state IN ('syncing','history','catching-up')))
+         (sync_outbound_operations.dm_link_id IS NOT NULL AND EXISTS (SELECT 1 FROM sync_dm_links l WHERE l.dm_link_id=sync_outbound_operations.dm_link_id AND l.room_id=sync_outbound_operations.room_id AND l.external_conversation_id=sync_outbound_operations.external_channel_id AND l.active=1 AND l.state IN ('syncing','history','catching-up')))
+         OR (sync_outbound_operations.dm_link_id IS NULL AND EXISTS (SELECT 1 FROM sync_channel_links l WHERE l.link_id=sync_outbound_operations.link_id AND l.room_id=sync_outbound_operations.room_id AND l.external_channel_id=sync_outbound_operations.external_channel_id AND l.active=1 AND l.state IN ('syncing','history','catching-up')))
        )
        AND EXISTS (SELECT 1 FROM sync_connections c WHERE c.connection_id=sync_outbound_operations.connection_id AND c.status='connected')`,
   )

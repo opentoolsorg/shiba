@@ -457,6 +457,31 @@ describe("slack advanced outbound operations", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("blocks a queued channel mutation after the link moves to another room", async () => {
+    const { env, sqlite } = fixture();
+    const memberId = await seedMember(env, sqlite);
+    const queued = await queueSlackOutboundOperation(env, {
+      tenantId,
+      workspaceId,
+      connectionId: "conn1",
+      linkId: "link1",
+      roomId: "room1",
+      messageId: "native-moved",
+      memberAccountId: memberId,
+      externalChannelId: "D1",
+      externalMessageId: "1700000000.0906",
+      kind: "edit",
+      operationKey: "op-edit-moved-room",
+      payload: { text: "must not send" },
+      now,
+    });
+    sqlite.prepare("UPDATE sync_channel_links SET room_id='room2' WHERE link_id='link1'").run();
+    const fetchImpl = vi.fn(async () => Response.json({ ok: true })) as unknown as typeof fetch;
+    const processed = await processSlackOutboundOperation(env, queued.operation.operationId, { fetch: fetchImpl, now: () => now });
+    expect(processed?.status).toBe("blocked");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("uses chat.update and chat.delete with their exact external ts", async () => {
     const { env, sqlite } = fixture();
     const memberId = await seedMember(env, sqlite);

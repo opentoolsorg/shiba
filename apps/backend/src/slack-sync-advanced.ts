@@ -1033,13 +1033,17 @@ async function pollLink(env: Env, account: MemberAccountRow, link: DmLinkRow, to
   const pollDeps = { ...deps, token, mirrorAttachments: options.mirrorAttachments };
   let liveCursor: string | null = null;
   let furthestCursor: string | null = null;
+  let liveScanComplete = false;
   try {
     for (let pageNumber = 0; pageNumber < options.maxLivePagesPerConversation; pageNumber++) {
       if ((deps.now?.() ?? Date.now()) > deadline) break;
-      const page = await slackDmHistoryPage(token, String(link.external_conversation_id), liveCursor, { limit: options.pageSize }, fetchImpl);
+      const page = await slackDmHistoryPage(token, String(link.external_conversation_id), liveCursor, { limit: options.pageSize, oldest: liveCursor ? undefined : str(link.live_cursor) ?? undefined }, fetchImpl);
       await ingestPage(env, context, page.messages, scan, counters, pollDeps, options.maxMessagesPerConversation);
       furthestCursor = page.cursor;
-      if (!page.hasMore || !page.cursor || counters.hitMessageBound) break;
+      if (!page.hasMore || !page.cursor || counters.hitMessageBound) {
+        liveScanComplete = !page.hasMore && !counters.hitMessageBound;
+        break;
+      }
       liveCursor = page.cursor;
     }
     for (const rootTs of [...scan.replyRoots].slice(0, options.maxThreadRootsPerConversation)) {
@@ -1069,9 +1073,12 @@ async function pollLink(env: Env, account: MemberAccountRow, link: DmLinkRow, to
       }
     }
     const changed = counters.inserted + counters.updated + counters.deleted + counters.echoes > 0;
+    const scannedTs = [...scan.ts].map(Number).filter((value) => Number.isFinite(value));
+    const scannedMinTs = scannedTs.length > 0 ? String(Math.min(...scannedTs)) : null;
+    const nextLiveCursor = scannedTs.length === 0 ? link.live_cursor : liveScanComplete ? counters.latestTs ?? link.live_cursor : scannedMinTs;
     await updateLink(env, String(link.dm_link_id), {
       state: historyComplete ? "syncing" : "history",
-      liveCursor: counters.latestTs ?? link.live_cursor,
+      liveCursor: nextLiveCursor,
       historyCursor,
       historyComplete,
       retryAfterAt: null,
@@ -1160,8 +1167,9 @@ export async function pollSlackDmMemberAccount(env: Env, memberAccountId: string
       result.messagesDeleted += counters.deleted;
       result.echoesSuppressed += counters.echoes;
       result.attachmentsMirrored += counters.attachments;
-    } catch {
+    } catch (error) {
       result.errors++;
+      if (error instanceof SlackAdvancedRateLimitedError) break;
     }
   }
   const finished = deps.now?.() ?? Date.now();
@@ -1441,14 +1449,14 @@ export async function processSlackOutboundOperation(env: Env, operationId: strin
     if (!initial.linkId && !initial.dmLinkId) return await finish("blocked", "Slack operation has no active channel or DM target.");
     if (initial.dmLinkId) {
       const link = await linkById(env, initial.dmLinkId);
-      if (!link || link.member_account_id !== account.member_account_id || Number(link.active) !== 1 || link.state === "paused" || link.state === "unlinked" || Number(account.dm_opt_in) !== 1 || account.dm_revoked_at !== null) {
+      if (!link || link.member_account_id !== account.member_account_id || link.room_id !== initial.roomId || link.external_conversation_id !== initial.externalChannelId || Number(link.active) !== 1 || link.state === "paused" || link.state === "unlinked" || Number(account.dm_opt_in) !== 1 || account.dm_revoked_at !== null) {
         return await finish("blocked", "Slack DM link is not active for this member.");
       }
     }
     if (initial.linkId) {
-      const channelLink = await env.AGENT_AUDIT.prepare("SELECT state,active,connection_id FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND link_id=?")
+      const channelLink = await env.AGENT_AUDIT.prepare("SELECT state,active,connection_id,room_id,external_channel_id FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND link_id=?")
         .bind(initial.tenantId, initial.workspaceId, initial.linkId).first<Record<string, unknown>>();
-      if (!channelLink || Number(channelLink.active) !== 1 || channelLink.connection_id !== initial.connectionId || channelLink.state === "paused" || channelLink.state === "unlinked" || channelLink.state === "error") {
+      if (!channelLink || Number(channelLink.active) !== 1 || channelLink.connection_id !== initial.connectionId || channelLink.room_id !== initial.roomId || channelLink.external_channel_id !== initial.externalChannelId || channelLink.state === "paused" || channelLink.state === "unlinked" || channelLink.state === "error") {
         return await finish("blocked", "Slack channel link is not active for this operation.");
       }
     }

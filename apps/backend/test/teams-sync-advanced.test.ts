@@ -338,6 +338,21 @@ describe("Teams advanced revocation fencing and outbound operations", () => {
     expect(duplicate.created).toBe(false);
   });
 
+  it("suppresses an exact Teams DM outbound echo without duplicating the native message", async () => {
+    const { env, sqlite, link } = await seedLinkedOperation("edit");
+    sqlite.prepare("INSERT INTO collaboration_messages (tenant_id,workspace_id,room_id,message_id,sender_user_id,sender_actor_id,sender_kind,body,created_at) VALUES (?,?,?,?,?,?, 'human','native',?)")
+      .run(tenantId, workspaceId, String(link.room_id), "native-dm-out", userId, `human:${userId}`, now);
+    sqlite.prepare(`INSERT INTO sync_outbound_messages (outbound_id,tenant_id,workspace_id,provider,connection_id,link_id,room_id,message_id,member_account_id,external_channel_id,body,status,external_message_id,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("sout_dm_echo", tenantId, workspaceId, "teams", "conn1", String(link.dm_link_id), String(link.room_id), "native-dm-out", memberAccountId, "chat1", "native body", "sent", "m-out-echo", now, now);
+    const before = sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages WHERE room_id=?").get(String(link.room_id))!.count;
+    const result = await ingestTeamsDmMessage(env, String(link.dm_link_id), { ...baseMessage, id: "m-out-echo", body: { contentType: "html", content: "<p>native body</p>" }, from: { user: { id: "u-self", displayName: "Ana", tenantId: "tenant1" } } }, { now: () => now });
+    expect(result.status).toBe("duplicate");
+    expect(result.messageId).toBe("native-dm-out");
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages WHERE room_id=?").get(String(link.room_id))!.count).toBe(before);
+    expect(sqlite.prepare("SELECT direction,external_channel_id FROM sync_message_map WHERE external_message_id='m-out-echo'").get()!).toMatchObject({ direction: "outbound", external_channel_id: `dm:${memberAccountId}:chat1` });
+  });
+
   it("pauses links and blocks pending mutations when DM consent is revoked", async () => {
     const { env, sqlite, operation, r2 } = await seedLinkedOperation("reaction_add");
     expect(await revokeTeamsDmConsent(env, { tenantId, workspaceId, userId, now: now + 1 })).toBe(true);
@@ -411,5 +426,32 @@ describe("Teams advanced revocation fencing and outbound operations", () => {
     expect(processed.status).toBe("sent");
     expect(seen).toEqual(["https://graph.microsoft.com/v1.0/teams/team1/channels/channel1/messages/mchan"]);
     expect(sqlite.prepare("SELECT status FROM sync_outbound_operations WHERE operation_id=?").get(operation.operationId)!.status).toBe("sent");
+  });
+
+  it("does not execute a channel operation after the link moves to another room", async () => {
+    const { env, sqlite, r2 } = await seed({ scopes: [...fullScopes, "ChannelMessage.ReadWrite"] });
+    sqlite.prepare(`INSERT INTO sync_channel_links (link_id,tenant_id,workspace_id,provider,connection_id,external_channel_id,room_id,state,active,created_by_user_id,created_at,updated_at,external_team_id)
+      VALUES (?,?,?,?,?,?,?, 'syncing',1,?,?,?,?)`)
+      .run("chanlink1", tenantId, workspaceId, "teams", "conn1", "channel1", "room1", userId, now, now, "team1");
+    const operation = await createTeamsOutboundOperation(env, {
+      tenantId,
+      workspaceId,
+      connectionId: "conn1",
+      linkId: "chanlink1",
+      roomId: "room1",
+      messageId: "native-channel-edit",
+      memberAccountId,
+      externalConversationId: "channel1",
+      externalMessageId: "mchan",
+      kind: "edit",
+      operationKey: "teams-channel-edit-moved-room",
+      payload: { body: "must not send" },
+      now,
+    });
+    sqlite.prepare("UPDATE sync_channel_links SET room_id='room2' WHERE link_id='chanlink1'").run();
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+    const processed = await processTeamsOutboundOperation(env, operation.operationId, { fetchImpl, now: () => now, r2: r2.bucket });
+    expect(processed.status).toBe("deferred");
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

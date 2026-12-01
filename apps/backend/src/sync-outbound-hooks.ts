@@ -52,6 +52,7 @@ export async function queueSyncOutboundOperationsForMutation(env: Env, input: {
         ? await env.AGENT_AUDIT.prepare("SELECT * FROM sync_attachments WHERE tenant_id=? AND workspace_id=? AND attachment_id=? AND room_id=? AND message_id=?")
           .bind(input.tenantId, input.workspaceId, input.body, input.roomId, input.messageId).first<Record<string, unknown>>()
         : null;
+      if (input.kind !== "attachment" && !mapped?.external_message_id) continue;
       const payload = operationPayload(provider, input, attachment);
       const keyMaterial = [provider, input.roomId, input.messageId, input.kind, input.emoji ?? "", input.body ?? "", target.dm_link_id ?? target.link_id ?? ""].join("\n");
       await queueOutboundOperation(env, {

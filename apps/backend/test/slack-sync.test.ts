@@ -7,6 +7,7 @@ import { handleMultiInstallationSlackCallback } from "../src/slack-installations
 import { insertHistoricalSlackMessage, slackHistoryPage } from "../src/slack-sync-backfill.js";
 import type { Env } from "../src/env.js";
 import { ensureSlackDmLink, type MemberAccountRow } from "../src/slack-sync-advanced.js";
+import { openSlackSecret } from "../src/slack-installations-crypto.js";
 import { completeSlackSyncMemberOAuth, findSlackSyncMemberOAuthState, slackMemberScopesFor, startSlackSyncMemberOAuth } from "../src/slack-sync-member-oauth.js";
 
 const tenantId = "shiba";
@@ -164,7 +165,10 @@ describe("slack member DM reauthorization", () => {
     try {
       await completeSlackSyncMemberOAuth(oauthEnv, member, pending!, "code");
     } finally { vi.unstubAllGlobals(); }
-    expect(sqlite.prepare("SELECT status,dm_opt_in,revoked_at FROM sync_member_accounts WHERE member_account_id='mem1'").get()!).toMatchObject({ status: "active", dm_opt_in: 1, revoked_at: null });
+    const account = sqlite.prepare("SELECT * FROM sync_member_accounts WHERE member_account_id='mem1'").get()!;
+    expect(account).toMatchObject({ status: "active", dm_opt_in: 1, revoked_at: null });
+    const opened = await openSlackSecret(oauthEnv, { workspaceId, subject: "mem1", purpose: `member:${connectionId}:UOWNER` }, { keyId: String(account.token_key_id), cipher: String(account.token_cipher) });
+    expect(JSON.parse(opened)).toMatchObject({ accessToken: "xoxp-new" });
     expect(sqlite.prepare("SELECT state,last_error FROM sync_dm_links WHERE dm_link_id='dm1'").get()!).toMatchObject({ state: "syncing", last_error: null });
   });
 });

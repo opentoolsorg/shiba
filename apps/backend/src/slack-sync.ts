@@ -388,7 +388,7 @@ export async function processSlackOutbound(env: Env, outboundId: string, fetchIm
       native: { metadata: { event_type: "shiba_sync_outbound", event_payload: { outbound_id: outboundId } } },
     }, fetchImpl);
     await finishOutbound(env, outboundId, { status: "sent", externalTs: receipt.ts, now });
-    await recordMappedMessage(env, { tenantId: String(outbound.tenant_id), workspaceId: String(outbound.workspace_id), connectionId: String(outbound.connection_id), linkId: String(outbound.link_id), channelId: String(outbound.external_channel_id), externalTs: receipt.ts, threadTs: threadTs ?? null, externalUserId: String(account.external_user_id), roomId: String(outbound.room_id), messageId: String(outbound.message_id), direction: "outbound", now });
+    await recordMappedMessage(env, { tenantId: String(outbound.tenant_id), workspaceId: String(outbound.workspace_id), connectionId: String(outbound.connection_id), linkId: String(outbound.link_id), channelId: dmTarget ? `dm:${String(outbound.member_account_id)}:${String(outbound.external_channel_id)}` : String(outbound.external_channel_id), externalTs: receipt.ts, threadTs: threadTs ?? null, externalUserId: String(account.external_user_id), roomId: String(outbound.room_id), messageId: String(outbound.message_id), direction: "outbound", now });
   } catch (error) {
     const known = !(error instanceof SlackPostRejectedError) || error.outcomeKnown;
     await finishOutbound(env, outboundId, { status: known ? "failed" : "unknown", error: error instanceof Error ? error.message.slice(0, 300) : "Slack delivery failed.", now: Date.now() });
