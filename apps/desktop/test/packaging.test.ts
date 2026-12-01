@@ -62,6 +62,13 @@ function fuses(): Record<string, string> {
   );
 }
 
+describe("executable artifact identity", () => {
+  it("uses an executable filename electron-builder can emit on Linux and Windows", () => {
+    expect(config).toMatch(/^executableName: shiba$/m);
+    expect(config).toMatch(/^ {2}target: AppImage$/m);
+  });
+});
+
 describe("electron fuses", () => {
   it("disables the node, inspect, and file-privilege escape hatches", () => {
     const values = fuses();
