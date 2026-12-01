@@ -60,6 +60,9 @@ function fixture() {
   sqlite.prepare(`INSERT INTO sync_connections (connection_id,tenant_id,workspace_id,provider,external_workspace_id,installation_id,status,auto_link,connected_by_user_id,connected_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
     .run("conn1", tenantId, workspaceId, "slack", "T123", "sin_test", "connected", 0, "owner@example.com", now, now);
+  sqlite.prepare(`INSERT INTO sync_channel_links (link_id,tenant_id,workspace_id,provider,connection_id,external_channel_id,room_id,state,active,created_by_user_id,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?, 'syncing',1,?,?,?)`)
+    .run("link1", tenantId, workspaceId, "slack", "conn1", "D1", "room1", "owner@example.com", now, now);
   return { env, sqlite, r2 };
 }
 
@@ -400,6 +403,7 @@ describe("slack advanced outbound operations", () => {
       tenantId,
       workspaceId,
       connectionId: "conn1",
+      linkId: "link1",
       roomId: "room1",
       messageId: "native1",
       memberAccountId: memberId,
@@ -440,6 +444,7 @@ describe("slack advanced outbound operations", () => {
         tenantId,
         workspaceId,
         connectionId: "conn1",
+        linkId: "link1",
         roomId: "room1",
         messageId: `native-${kind}`,
         memberAccountId: memberId,
@@ -464,6 +469,7 @@ describe("slack advanced outbound operations", () => {
       tenantId,
       workspaceId,
       connectionId: "conn1",
+      linkId: "link1",
       roomId: "room1",
       messageId: "native-edit",
       memberAccountId: memberId,
@@ -491,6 +497,7 @@ describe("slack advanced outbound operations", () => {
       tenantId,
       workspaceId,
       connectionId: "conn1",
+      linkId: "link1",
       roomId: "room1",
       messageId: "native-reaction",
       memberAccountId: memberId,
@@ -532,6 +539,7 @@ describe("slack advanced outbound operations", () => {
       tenantId,
       workspaceId,
       connectionId: "conn1",
+      linkId: "link1",
       roomId: "room1",
       messageId: "native-file",
       memberAccountId: memberId,
@@ -557,6 +565,7 @@ describe("slack advanced outbound operations", () => {
       tenantId,
       workspaceId,
       connectionId: "conn1",
+      linkId: "link1",
       roomId: "room1",
       messageId: "native-file",
       memberAccountId: memberId,

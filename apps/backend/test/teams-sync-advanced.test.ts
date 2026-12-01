@@ -381,4 +381,35 @@ describe("Teams advanced revocation fencing and outbound operations", () => {
     expect(sqlite.prepare("SELECT status FROM sync_outbound_operations WHERE operation_id='sop_unsupported'").get()!.status).toBe("unsupported");
     expect(allText(sqlite, "sync_outbound_operations")).not.toContain("delegated-access-token");
   });
+
+  it("executes a channel edit through the Teams channel Graph endpoint without requiring DM consent", async () => {
+    const { env, sqlite, r2 } = await seed({ scopes: [...fullScopes, "ChannelMessage.ReadWrite"] });
+    sqlite.prepare(`INSERT INTO sync_channel_links (link_id,tenant_id,workspace_id,provider,connection_id,external_channel_id,room_id,state,active,created_by_user_id,created_at,updated_at,external_team_id)
+      VALUES (?,?,?,?,?,?,?, 'syncing',1,?,?,?,?)`)
+      .run("chanlink1", tenantId, workspaceId, "teams", "conn1", "channel1", "room1", userId, now, now, "team1");
+    const operation = await createTeamsOutboundOperation(env, {
+      tenantId,
+      workspaceId,
+      connectionId: "conn1",
+      linkId: "chanlink1",
+      roomId: "room1",
+      messageId: "native-channel-edit",
+      memberAccountId,
+      externalConversationId: "channel1",
+      externalMessageId: "mchan",
+      kind: "edit",
+      operationKey: "teams-channel-edit-test",
+      payload: { body: "corrected channel" },
+      now,
+    });
+    const seen: string[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      seen.push(String(input));
+      return new Response(null, { status: 204 });
+    }) as unknown as typeof fetch;
+    const processed = await processTeamsOutboundOperation(env, operation.operationId, { fetchImpl, now: () => now, r2: r2.bucket });
+    expect(processed.status).toBe("sent");
+    expect(seen).toEqual(["https://graph.microsoft.com/v1.0/teams/team1/channels/channel1/messages/mchan"]);
+    expect(sqlite.prepare("SELECT status FROM sync_outbound_operations WHERE operation_id=?").get(operation.operationId)!.status).toBe("sent");
+  });
 });

@@ -49,8 +49,8 @@ export async function queueSyncOutboundOperationsForMutation(env: Env, input: {
         `SELECT external_message_id FROM sync_message_map WHERE tenant_id=? AND workspace_id=? AND provider=? AND room_id=? AND message_id=? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1`,
       ).bind(input.tenantId, input.workspaceId, provider, input.roomId, input.messageId).first<{ external_message_id?: unknown }>();
       const attachment = input.kind === "attachment" && input.body
-        ? await env.AGENT_AUDIT.prepare("SELECT * FROM sync_attachments WHERE tenant_id=? AND workspace_id=? AND attachment_id=?")
-          .bind(input.tenantId, input.workspaceId, input.body).first<Record<string, unknown>>()
+        ? await env.AGENT_AUDIT.prepare("SELECT * FROM sync_attachments WHERE tenant_id=? AND workspace_id=? AND attachment_id=? AND room_id=? AND message_id=?")
+          .bind(input.tenantId, input.workspaceId, input.body, input.roomId, input.messageId).first<Record<string, unknown>>()
         : null;
       const payload = operationPayload(provider, input, attachment);
       const keyMaterial = [provider, input.roomId, input.messageId, input.kind, input.emoji ?? "", input.body ?? "", target.dm_link_id ?? target.link_id ?? ""].join("\n");

@@ -1438,10 +1438,18 @@ export async function processSlackOutboundOperation(env: Env, operationId: strin
     if (!account || account.tenant_id !== initial.tenantId || account.workspace_id !== initial.workspaceId || account.connection_id !== initial.connectionId || account.status !== "active" || !account.token_cipher || !account.token_key_id || !await syncConnectionInstallationActive(env, initial.connectionId)) {
       return await finish("blocked", "Slack installation or account disconnected.");
     }
+    if (!initial.linkId && !initial.dmLinkId) return await finish("blocked", "Slack operation has no active channel or DM target.");
     if (initial.dmLinkId) {
       const link = await linkById(env, initial.dmLinkId);
       if (!link || link.member_account_id !== account.member_account_id || Number(link.active) !== 1 || link.state === "paused" || link.state === "unlinked" || Number(account.dm_opt_in) !== 1 || account.dm_revoked_at !== null) {
         return await finish("blocked", "Slack DM link is not active for this member.");
+      }
+    }
+    if (initial.linkId) {
+      const channelLink = await env.AGENT_AUDIT.prepare("SELECT state,active,connection_id FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND link_id=?")
+        .bind(initial.tenantId, initial.workspaceId, initial.linkId).first<Record<string, unknown>>();
+      if (!channelLink || Number(channelLink.active) !== 1 || channelLink.connection_id !== initial.connectionId || channelLink.state === "paused" || channelLink.state === "unlinked" || channelLink.state === "error") {
+        return await finish("blocked", "Slack channel link is not active for this operation.");
       }
     }
     const granted = scopeSet(accountScopes(account));
