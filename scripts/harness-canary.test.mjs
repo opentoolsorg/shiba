@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
+import { tmpdir, userInfo } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { evaluate, githubIssues, recordVerdict } from "./harness-canary-incidents.mjs";
@@ -327,4 +329,81 @@ test("workflow stays undiscoverable, takes no PR inputs and only allows the prot
   assert.match(workflow, /cancel-in-progress: false/);
   assert.doesNotMatch(workflow, /actions\/cache|docker pull|wrangler deploy/);
   assert.ok(workflow.indexOf("actions/upload-artifact") < workflow.indexOf("SHIBA_CANARY_ISSUES_TOKEN"));
+});
+
+test("release canary is scheduled, secret-free, and records dated newest-release evidence", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/harness-release-canary.yml", import.meta.url), "utf8");
+  assert.match(workflow, /cron: "23 \*\/6 \* \* \*"/);
+  assert.match(workflow, /contents: read/);
+  assert.doesNotMatch(workflow, /secrets\./);
+  assert.match(workflow, /harness-release-smoke\.mjs/);
+  assert.match(workflow, /actions\/upload-artifact/);
+  const smoke = readFileSync(new URL("./harness-release-smoke.mjs", import.meta.url), "utf8");
+  for (const pkg of ["opencode-ai", "@anthropic-ai/claude-code", "@openai/codex"]) assert.ok(smoke.includes(pkg));
+  assert.match(smoke, /checkedAt: new Date\(\)\.toISOString\(\)/);
+  assert.match(smoke, /credentialUse: "none"/);
+  assert.doesNotMatch(smoke, /process\.env\.[A-Z_]*(?:KEY|TOKEN|SECRET)/);
+});
+
+test("release smoke isolates package execution from the trusted evidence writer", async () => {
+  const { isolatedInvocation, prepareEvidenceOutput, runReleaseSmoke, writeReleaseEvidence } = await import("./harness-release-smoke.mjs");
+  const invocation = isolatedInvocation("npm", ["install", "opencode-ai@1.0.0"], {
+    user: "shiba-canary",
+    home: "/tmp/shiba-canary-home",
+    cache: "/tmp/shiba-canary-cache",
+  });
+  assert.equal(invocation.command, "sudo");
+  assert.deepEqual(invocation.args.slice(0, 5), ["-n", "-H", "-u", "shiba-canary", "env"]);
+  assert.ok(invocation.args.some((value) => value === "HOME=/tmp/shiba-canary-home"));
+  assert.ok(invocation.args.some((value) => value === "npm_config_cache=/tmp/shiba-canary-cache"));
+  assert.deepEqual(invocation.args.slice(-3), ["npm", "install", "opencode-ai@1.0.0"]);
+
+  const protectedDirectory = mkdtempSync(join(tmpdir(), "shiba-release-evidence-"));
+  chmodSync(protectedDirectory, 0o700);
+  const output = join(protectedDirectory, "canary.json");
+  prepareEvidenceOutput(output);
+  writeReleaseEvidence(output, { verdict: "passed" });
+  assert.equal(statSync(output).mode & 0o777, 0o600);
+
+  const insecureDirectory = mkdtempSync(join(tmpdir(), "shiba-release-insecure-"));
+  chmodSync(insecureDirectory, 0o755);
+  assert.throws(() => prepareEvidenceOutput(join(insecureDirectory, "canary.json")), /0700/);
+
+  const calls = [];
+  const spawn = (command, args, options) => {
+    calls.push({ command, args, options });
+    if (command === "npm" && args[0] === "view") {
+      return { status: 0, stdout: JSON.stringify({ version: "9.9.9", "dist.tarball": "https://example.test/pkg.tgz", "dist.integrity": "sha512-test" }), stderr: "" };
+    }
+    if (command === "sudo" && args[1] === "pkill") return { status: 1, stdout: "", stderr: "" };
+    if (command === "sudo") return { status: 0, stdout: "9.9.9", stderr: "" };
+    throw new Error(`unexpected trusted execution: ${command}`);
+  };
+  const smokeOutput = join(protectedDirectory, "smoke.json");
+  const evidence = runReleaseSmoke(smokeOutput, revision, 77, { spawn });
+  assert.equal(evidence.verdict, "passed");
+  const packageExecutions = calls.filter((call) => call.command === "sudo" && call.args[1] === "-H");
+  assert.equal(packageExecutions.length, 7);
+  assert.ok(packageExecutions.every((call) => call.args[3] === "shiba-canary" && call.args[4] === "env" && call.args[5] === "-i"));
+  assert.ok(packageExecutions.every((call) => Object.keys(call.options.env).length === 1 && call.options.env.PATH === process.env.PATH));
+  assert.equal(calls.filter((call) => call.command === "sudo" && call.args[1] === "pkill").length, 3);
+  const metadata = calls.filter((call) => call.command === "npm");
+  assert.equal(metadata.length, 3);
+  assert.ok(metadata.every((call) => call.options.cwd.endsWith("trusted-npm") && call.options.env.HOME === call.options.cwd));
+  const written = JSON.parse(readFileSync(smokeOutput, "utf8"));
+  assert.equal(written.executionIsolation.packageExecutionUser, "shiba-canary");
+  assert.equal(written.executionIsolation.evidenceWriterUser, userInfo().username);
+  assert.equal(statSync(smokeOutput).mode & 0o777, 0o600);
+});
+
+test("release canary workflow creates the isolated user and protected evidence directory before execution", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/harness-release-canary.yml", import.meta.url), "utf8");
+  const userSetup = workflow.indexOf("useradd --system --no-create-home --shell /usr/sbin/nologin shiba-canary");
+  const evidenceSetup = workflow.indexOf('install -d -m 700 "$RUNNER_TEMP/harness-release-evidence"');
+  const smoke = workflow.indexOf("harness-release-smoke.mjs");
+  const cleanup = workflow.indexOf("pkill -u shiba-canary");
+  const upload = workflow.indexOf("actions/upload-artifact");
+  assert.ok(userSetup !== -1 && evidenceSetup !== -1 && userSetup < smoke && evidenceSetup < smoke);
+  assert.match(workflow, /harness-release-evidence\/canary\.json/);
+  assert.ok(cleanup !== -1 && smoke < cleanup && cleanup < upload);
 });
