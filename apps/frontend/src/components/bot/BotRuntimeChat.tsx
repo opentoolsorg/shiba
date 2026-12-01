@@ -317,6 +317,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const activeTool = [...toolEvents].reverse().find((event) => event.state === "call") ?? [...toolEvents].reverse()[0] ?? null;
   const pendingDelegations = delegations.filter((delegation) => delegation.status === "pending");
   const latestDelegation = [...delegations].sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
+  const delegationToolActive = activeExecution !== null && toolEvents.some((event) => event.toolName === "delegate_agent" && event.state === "call" && !toolEvents.some((later) => later.toolCallId === event.toolCallId && later.state !== "call"));
   const runtimeStatus = activeExecution
     ? latestDelegation?.status === "pending"
       ? `Delegating to ${employeeLabel(latestDelegation.childEmployeeId, employeeNames)}`
@@ -326,6 +327,12 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     : pendingDelegations.length
       ? "Waiting on delegated employee"
       : "Ready";
+
+  useEffect(() => {
+    if (!delegationToolActive) return;
+    const timer = window.setInterval(() => { void load(); }, 1500);
+    return () => window.clearInterval(timer);
+  }, [delegationToolActive, load]);
 
   return (
     <div className={`flex flex-col gap-3 ${main ? "min-h-0 flex-1" : ""}`}>
@@ -363,7 +370,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         </div>
       </section>
       {toolEvents.length > 0 ? (
-        <section className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]" aria-label="Runtime tool activity">
+        <section className="max-h-56 overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]" aria-label="Runtime tool activity">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-2 font-medium">
               <Activity className="size-3.5 text-[var(--primary)]" aria-hidden="true" />
@@ -422,8 +429,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 {pendingDelegations.length ? `${pendingDelegations.length} pending` : `${delegations.length} recorded`}
               </span>
             </div>
-            <ol className="mt-2 flex flex-col gap-2">
-              {[...delegations].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 3).map((delegation) => {
+            <ol className="mt-2 flex max-h-64 flex-col gap-2 overflow-y-auto pr-1">
+              {[...delegations].sort((a, b) => b.updatedAt - a.updatedAt).map((delegation) => {
                 const childName = employeeLabel(delegation.childEmployeeId, employeeNames);
                 const preview = delegationResultPreview(delegation.result);
                 return (
