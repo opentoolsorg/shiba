@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Bot, Eraser, MessageCircle, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
 import type { EmployeeRuntimeConversationSummary, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
-import { FIELD_CLASS, QUIET_BUTTON } from "./BotPanel";
+import { QUIET_BUTTON } from "./BotPanel";
 
 type ChatMessage = Pick<EmployeeRuntimeMessage, "id" | "role" | "content">;
 const runtimeDrafts = new Map<string, string>();
@@ -10,6 +11,12 @@ const runtimeDrafts = new Map<string, string>();
 function runtimeMessage(id: string, role: "user" | "assistant", content: string): ChatMessage {
   return { id, role, content };
 }
+
+const CHAT_STARTERS = [
+  "Explain what this employee can help with",
+  "Draft a plan for my next engineering task",
+  "Summarize what you remember about our work",
+] as const;
 
 async function readSse(response: Response, onEvent: (event: EmployeeRuntimeStreamEvent, eventId?: number) => void): Promise<void> {
   if (!response.body) throw new Error("The runtime stream is unavailable.");
@@ -55,6 +62,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const draftKey = `${workspaceId ?? "personal"}:${agentId}:${conversationId}`;
   const [localDraft, setLocalDraft] = useState(() => runtimeDrafts.get(draftKey) ?? "");
   const draft = controlledDraft ?? localDraft;
+  const draftId = useId();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -283,9 +291,17 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   return (
     <div className={`flex flex-col gap-3 ${main ? "min-h-0 flex-1" : ""}`}>
-      <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-        Lightweight Chat mode uses this employee's identity, instructions, and runtime memory directly. It does not create a repository, sandbox, or coding harness.
-      </p>
+      <section className="flex items-start gap-3 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 shadow-[var(--sh-plate)]" aria-label="Chat mode boundary">
+        <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+          <Sparkles className="size-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex flex-col">
+          <p className="text-xs font-medium text-[var(--fg)]">Lightweight chat, no execution surface</p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+            Lightweight Chat mode uses this employee's identity, instructions, and runtime memory directly. It does not create a repository, sandbox, or coding harness.
+          </p>
+        </div>
+      </section>
       {toolEvents.length > 0 ? (
         <ol className="flex flex-col gap-1 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-[11px] text-[var(--fg)]" aria-label="Runtime tool activity">
           {toolEvents.map((event) => (
@@ -315,15 +331,18 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           ) : <span className="text-[var(--muted-foreground-2)]">A manager can recover it.</span>}
         </div>
       ) : null}
-      <section className="rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-[11px] text-[var(--fg)]" aria-label="Runtime context monitor">
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-medium">Context</span>
-          <span className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{liveContextMessages}/{EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} unsummarized</span>
+      <section className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]" aria-label="Runtime context monitor">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-2 font-medium">
+            <ShieldCheck className="size-3.5 text-[var(--primary)]" aria-hidden="true" />
+            Context memory
+          </span>
+          <span className="rounded-full bg-[var(--panel)] px-2 py-0.5 font-mono text-[10px] text-[var(--muted-foreground-2)]">{liveContextMessages}/{EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} unsummarized</span>
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--bg)]" role="progressbar" aria-label="Unsummarized runtime context" aria-valuemin={0} aria-valuemax={EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} aria-valuenow={Math.min(liveContextMessages, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES)}>
-          <div className="h-full rounded-full bg-[var(--primary)]" style={{ width: `${contextPercent}%` }} />
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--panel)]" role="progressbar" aria-label="Unsummarized runtime context" aria-valuemin={0} aria-valuemax={EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} aria-valuenow={Math.min(liveContextMessages, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES)}>
+          <div className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-200" style={{ width: `${contextPercent}%` }} />
         </div>
-        <p className="mt-2 text-[var(--muted-foreground-2)]">{conversationSummary ? `${conversationSummary.messageCount} earlier messages compacted into working memory.` : "Older messages compact automatically as the thread grows."}</p>
+        <p className="mt-1.5 text-[var(--muted-foreground-2)]">{conversationSummary ? `${conversationSummary.messageCount} earlier messages compacted into working memory.` : "Older messages compact automatically as the thread grows."}</p>
       </section>
       {conversationSummary ? (
         <details className="rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-[11px] text-[var(--fg)]">
@@ -332,37 +351,80 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         </details>
       ) : null}
       {error ? <p role="alert" className="text-[11px] text-[var(--destructive)]">{error}</p> : null}
-      <div aria-live="polite" className={`overflow-y-auto rounded-md border border-[var(--border-1)] bg-[var(--card)] p-3 ${main ? "min-h-0 flex-1" : "max-h-72"}`}>
+      <div aria-live="polite" className={`overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 shadow-[var(--sh-plate)] ${main ? "min-h-0 flex-1" : "max-h-72"}`}>
         {loading && visible.length === 0 ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading runtime chat…</p> : null}
-        {!loading && visible.length === 0 ? <p className="text-[11px] text-[var(--muted-foreground-2)]">No runtime messages yet. Ask a question that does not require execution.</p> : null}
-        <ol className="flex flex-col gap-3">
-          {visible.map((message) => (
-            <li key={message.id} className={message.role === "user" ? "ml-8" : "mr-8"}>
-              <p className="text-[10px] font-mono uppercase tracking-wide text-[var(--muted-foreground-2)]">{message.role === "user" ? "You" : "Employee"}</p>
-              <p className="mt-1 whitespace-pre-wrap break-words rounded-md border border-[var(--border-1)] px-3 py-2 text-xs leading-relaxed text-[var(--fg)]">{message.content}</p>
-            </li>
-          ))}
+        {!loading && visible.length === 0 ? (
+          <div className="flex min-h-56 flex-col items-center justify-center px-6 py-10 text-center">
+            <span className="inline-flex size-12 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+              <MessageCircle className="size-5" aria-hidden="true" />
+            </span>
+            <p className="mt-4 text-sm font-medium text-[var(--fg)]">Start a lightweight conversation</p>
+            <p className="mt-1 max-w-md text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">No runtime messages yet. Ask a question that does not require execution.</p>
+            <div className="mt-5 flex max-w-lg flex-wrap items-center justify-center gap-2" aria-label="Conversation starters">
+              {CHAT_STARTERS.map((starter) => (
+                <button
+                  key={starter}
+                  type="button"
+                  onClick={() => setDraft(starter)}
+                  className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--raised)] px-3.5 text-[11px] font-medium text-[var(--fg)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                >
+                  {starter}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <ol className="flex flex-col gap-4">
+          {visible.map((message) => {
+            const user = message.role === "user";
+            return (
+              <li key={message.id} className={user ? "ml-10 flex flex-col items-end" : "mr-10 flex flex-col items-start"}>
+                <p className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wide text-[var(--muted-foreground-2)]">
+                  {user ? null : <Bot className="size-3" aria-hidden="true" />}
+                  {user ? "You" : "Employee"}
+                </p>
+                <p className={`mt-1 whitespace-pre-wrap break-words rounded-2xl border px-3.5 py-2.5 text-xs leading-relaxed shadow-[var(--sh-plate)] ${user ? "rounded-tr-md border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-text)]" : "rounded-tl-md border-[var(--border-1)] bg-[var(--raised)] text-[var(--fg)]"}`}>{message.content}</p>
+              </li>
+            );
+          })}
         </ol>
       </div>
-      <label className="text-[11px] text-[var(--muted-foreground-2)]">
-        Runtime message
-        <textarea value={draft} rows={main ? 4 : 3} onChange={(event) => setDraft(event.target.value)} placeholder="Ask without starting sandbox work…" className={`${FIELD_CLASS} mt-1 min-h-20 resize-y py-2`} />
-      </label>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || activeExecution !== null || !draft.trim()} onClick={() => void send()} className="min-h-11 rounded-md border border-[var(--border-1)] bg-[var(--inverse)] px-3 text-[11px] text-[var(--inverse-text)] disabled:opacity-50">
-          {busy || activeExecution ? "Sending…" : "Send runtime message"}
-        </button>
-        {activeExecution ? (
-          <button type="button" className={`${QUIET_BUTTON} border border-[var(--border-1)] text-xs`} onClick={() => void cancel()}>Stop generating</button>
-        ) : null}
-        {confirmingClear ? (
-          <>
-            <button type="button" disabled={busy || activeExecution !== null} onClick={() => void clear()} className="min-h-11 rounded-md border border-[var(--destructive)] px-3 text-[11px] text-[var(--destructive)] disabled:opacity-50">Confirm clear</button>
-            <button type="button" onClick={() => setConfirmingClear(false)} className={`${QUIET_BUTTON} border border-[var(--border-1)] text-xs`}>Keep conversation</button>
-          </>
-        ) : (
-          <button type="button" disabled={busy || activeExecution !== null || messages.length === 0} onClick={() => setConfirmingClear(true)} className={`${QUIET_BUTTON} border border-[var(--border-1)] text-xs disabled:opacity-50`}>Clear runtime conversation</button>
-        )}
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]">
+        <div className="flex items-center justify-between gap-3 px-3 pt-3">
+          <label htmlFor={draftId} className="text-[11px] font-medium text-[var(--fg)]">Runtime message</label>
+          <span className="font-mono text-[10px] text-[var(--muted-foreground-3)]">{draft.length.toLocaleString()}/{EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()}</span>
+        </div>
+        <textarea
+          id={draftId}
+          value={draft}
+          rows={main ? 4 : 3}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="Ask without starting sandbox work…"
+          className="mt-1 min-h-20 w-full resize-y border-0 bg-transparent px-3 py-2 text-sm leading-relaxed text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--ring)]"
+        />
+        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-1)] bg-[var(--panel)] px-3 py-2">
+          <span className="hidden font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-3)] sm:inline-flex">Chat only · no sandbox</span>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {activeExecution ? (
+              <button type="button" className={`${QUIET_BUTTON} border border-[var(--border-1)] bg-[var(--card)] text-xs`} onClick={() => void cancel()}>Stop generating</button>
+            ) : null}
+            {confirmingClear ? (
+              <>
+                <button type="button" disabled={busy || activeExecution !== null} onClick={() => void clear()} className="min-h-11 rounded-full border border-[var(--destructive)] px-3 text-[11px] font-medium text-[var(--destructive)] disabled:opacity-50">Confirm clear</button>
+                <button type="button" onClick={() => setConfirmingClear(false)} className={`${QUIET_BUTTON} border border-[var(--border-1)] bg-[var(--card)] text-xs`}>Keep conversation</button>
+              </>
+            ) : (
+              <button type="button" disabled={busy || activeExecution !== null || messages.length === 0} onClick={() => setConfirmingClear(true)} className={`${QUIET_BUTTON} gap-1.5 border border-[var(--border-1)] bg-[var(--card)] text-xs disabled:opacity-50`}>
+                <Eraser className="size-3.5" aria-hidden="true" />
+                Clear runtime conversation
+              </button>
+            )}
+            <button type="button" disabled={busy || activeExecution !== null || !draft.trim()} onClick={() => void send()} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--primary)] bg-[var(--primary)] px-4 text-[11px] font-medium text-[var(--primary-text)] shadow-[var(--sh-plate)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50">
+              <Send className="size-3.5" aria-hidden="true" />
+              {busy || activeExecution ? "Sending…" : "Send runtime message"}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
