@@ -20,7 +20,12 @@ adminFlagsResponse | authenticated | GET | ^/api/admin/flags$ | session | Deploy
 observabilityResponse | authenticated | * | ^/api/observability$ | session |
 outputArchiveResponse | authenticated | * | ^/api/run-output-archives(?:/|$) | session |
 slackInstallationResponse | authenticated | * | ^/api/slack/installations(?:/|$) | session |
+slackSyncEventsResponse | authenticated | * | ^/api/slack/sync/events$ | signature | Slack channel synchronization events; raw-body HMAC verified before durable processing.
+slackSyncResponse | authenticated | * | ^/api/slack/sync(?:/|$) | session | Workspace sync metadata and member account management; no token or ciphertext leaves the Worker.
 discordInstallationResponse | authenticated | * | ^/api/discord/installations(?:/|$) | session |
+teamsSyncNotificationsResponse | authenticated | * | ^/api/teams/sync/notifications$ | signature | Microsoft Graph Teams channel notifications; per-link clientState is verified before durable processing.
+teamsSyncMemberCallbackResponse | ingress | GET | ^/api/teams/sync/member/callback$ | public | Microsoft OAuth callback validates single-use state before creating an encrypted member grant.
+teamsSyncResponse | authenticated | * | ^/api/teams/sync(?:/|$) | session | Workspace Teams sync metadata and member account management; no token or ciphertext leaves the Worker.
 teamsConnectionResponse | authenticated | * | ^/api/teams/connection$ | session | Native owner of the configured workspace; writes require the same origin.
 slackCoworkerResponse | authenticated | * | ^/api/slack/coworker(?:/|$) | session |
 sharedComputerResponse | authenticated | * | ^/api/shared-computers(?:/|$) | session |

@@ -52,6 +52,12 @@ const jobRunners = {
   "notifications.fanout": async (env: Env) => {
     await (await import("./notifications/channel-fanout.js")).processNotificationOutbox(env);
   },
+  "slack.sync-retry": async (env: Env) => {
+    if (env.AGENT_AUDIT) await (await import("./slack-sync.js")).retrySlackSyncWork(env);
+  },
+  "teams.sync-retry": async (env: Env) => {
+    if (env.AGENT_AUDIT) await (await import("./teams-sync.js")).retryTeamsSyncWork(env);
+  },
   "audit.prune": async (env: Env, scheduledAt: number) => {
     if (env.AGENT_AUDIT === undefined) return;
     const cutoff = scheduledAt - AUDIT_RETENTION_MS;

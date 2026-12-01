@@ -210,12 +210,66 @@ describe("full Worker ingress for restricted native team members", () => {
     }), f.env);
     expect(installation.status).toBe(403);
     expect(await installation.json()).toEqual({ error: "slack_installation_native_owner_required" });
+    const teamsSync = await worker.fetch(request("/api/teams/sync", "GET", undefined, {
+      cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId,
+    }), f.env);
+    expect(teamsSync.status).toBe(200);
+    expect(await teamsSync.json()).toMatchObject({ workspaceId: m.workspace.workspaceId, connection: null });
     const operatorRoute = await worker.fetch(request("/api/providers/codex/connect", "POST", {}, {
       cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId,
     }), f.env);
     expect(operatorRoute.status).toBe(403);
     expect(routing.getAgentByName).not.toHaveBeenCalled();
     expect(routing.routeAgentRequest).not.toHaveBeenCalled();
+  });
+
+  it("completes Teams member OAuth through the durable sync state schema", async () => {
+    const f = fixture(), m = await member(f);
+    const tenantId = "00000000-0000-0000-0000-000000000002";
+    Object.assign(f.env, {
+      TEAMS_APP_ID: "00000000-0000-0000-0000-000000000001",
+      TEAMS_APP_PASSWORD: "fixture-teams-secret",
+      TEAMS_APP_TENANT_ID: tenantId,
+      TEAMS_WORKSPACE_ID: m.workspace.workspaceId,
+      TEAMS_GRAPH_OAUTH_REDIRECT_URI: `${BASE}/api/teams/sync/member/callback`,
+      SLACK_INSTALLATION_KEYRING: JSON.stringify({ activeKeyId: "v1", keys: { v1: "11".repeat(32) } }),
+    });
+    f.sqlite.prepare("INSERT INTO sync_connections (connection_id,tenant_id,workspace_id,provider,external_workspace_id,installation_id,connected_by_user_id,auto_link,status,connected_at,updated_at) VALUES (?,?,?,?,?,?,?,?, 'connected',?,?)")
+      .run("conn1", "self-hosted", m.workspace.workspaceId, "teams", tenantId, "teams:install", MEMBER, 0, 1, 1);
+    f.sqlite.prepare("UPDATE team_workspace_memberships SET role='owner' WHERE workspace_id=? AND user_id=?").run(m.workspace.workspaceId, MEMBER);
+    const reconnect = await worker.fetch(request("/api/teams/sync/connect", "POST", { requestId: "req-teams-connect" }, {
+      cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId,
+    }), f.env);
+    expect(reconnect.status, await reconnect.clone().text()).toBe(200);
+    const begin = await worker.fetch(request("/api/teams/sync/member/begin", "POST", { requestId: "req-teams-oauth", consent: true }, {
+      cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId,
+    }), f.env);
+    expect(begin.status, await begin.clone().text()).toBe(200);
+    const began = await begin.json() as { authorizationUrl: string };
+    const authorization = new URL(began.authorizationUrl);
+    expect(authorization.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(authorization.searchParams.get("code_challenge")).toBeTruthy();
+    const pending = f.sqlite.prepare("SELECT * FROM sync_member_oauth").get()!;
+    expect(pending).toMatchObject({ connection_id: "conn1", request_id: "req-teams-oauth", state: "pending" });
+    expect(pending.input_hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(JSON.parse(String(pending.scopes_json))).toEqual(["offline_access", "openid", "profile", "User.Read", "ChannelMessage.Send"]);
+
+    const graphFetch = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("login.microsoftonline.com")) return Response.json({ access_token: "teams-access", refresh_token: "teams-refresh" });
+      if (url.includes("graph.microsoft.com")) return Response.json({ id: "graph-user", displayName: "Member" });
+      throw new Error(`Unexpected network access: ${url}`);
+    });
+    vi.stubGlobal("fetch", graphFetch);
+    const callback = await worker.fetch(new Request(`${BASE}/api/teams/sync/member/callback?state=${authorization.searchParams.get("state")}&code=fixture-code`), f.env);
+    expect(callback.status, await callback.clone().text()).toBe(303);
+    const tokenInit = graphFetch.mock.calls[0]?.[1] as RequestInit | undefined;
+    const verifier = new URLSearchParams(String(tokenInit?.body)).get("code_verifier") ?? "";
+    expect(verifier).toHaveLength(96);
+    const challenge = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url");
+    expect(challenge).toBe(authorization.searchParams.get("code_challenge"));
+    expect(f.sqlite.prepare("SELECT state,verifier_cipher FROM sync_member_oauth").get()).toEqual({ state: "completed", verifier_cipher: "" });
+    expect(f.sqlite.prepare("SELECT provider,external_user_id,status FROM sync_member_accounts").get()).toEqual({ provider: "teams", external_user_id: "graph-user", status: "active" });
   });
 
   it("strips a forged Access owner identity before policy even when the invited account is verified", async () => {

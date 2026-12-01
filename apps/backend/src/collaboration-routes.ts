@@ -1153,6 +1153,21 @@ export async function handleCollaboration(
         createdAt: message.createdAt,
       });
       if (!saved) return json({ error: "Membership was removed." }, 403);
+      const outboundInput = {
+        tenantId: scope.tenantId,
+        workspaceId: scope.workspaceId,
+        roomId,
+        messageId: saved.messageId,
+        senderUserId: scope.userId,
+        senderKind: sender.kind,
+        senderActorId: sender.actorId,
+        body: message.body,
+        threadRootMessageId: typeof body.threadRootMessageId === "string" ? body.threadRootMessageId : null,
+      };
+      await Promise.allSettled([
+        (await import("./slack-sync.js")).queueSlackOutboundForMessage(env, outboundInput),
+        (await import("./teams-sync.js")).queueTeamsOutboundForMessage(env, outboundInput),
+      ]);
       let mentionHandoffs: unknown[] = [];
       try {
         await attachMessageV2Metadata(env, scope, {
