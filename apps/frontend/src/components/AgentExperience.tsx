@@ -347,6 +347,9 @@ export function AgentDetailsPanel({
     }
   };
 
+  const activeRuns = runs.filter((run) => run.status === "running" || run.status === "pending");
+  const currentObjective = activeRuns[0]?.task ?? null;
+
   const advanced = [
     { label: "Harness", value: agent?.config.harness ?? "Workspace default" },
     { label: "Sandbox", value: agent?.config.sandboxProvider ?? "Workspace default" },
@@ -401,6 +404,29 @@ export function AgentDetailsPanel({
           </div>
         )}
       </div>
+
+      <section aria-label="Agent operating state" className="mb-4 w-full rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-3 text-left shadow-[var(--sh-plate)]">
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Status</p>
+            <p className="mt-1 text-xs font-medium text-[var(--fg)]">{activeRuns.length ? `${activeRuns.length} working` : "Ready"}</p>
+          </div>
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Approvals</p>
+            <p className="mt-1 text-xs font-medium text-[var(--fg)]">{pendingApprovals ? `${pendingApprovals} waiting` : "None waiting"}</p>
+          </div>
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Runs</p>
+            <p className="mt-1 text-xs font-medium text-[var(--fg)]">{runs.length} recent</p>
+          </div>
+        </div>
+        {currentObjective ? (
+          <p className="mt-3 rounded-lg bg-[var(--panel)] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+            Working on <span className="font-medium text-[var(--fg)]">{currentObjective}</span>
+          </p>
+        ) : null}
+        <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">Delegation and runtime chat may be visible in the conversation. Sandbox execution still starts only after explicit human approval.</p>
+      </section>
 
       <BotTabList active={activeTab} onChange={setActiveTab} />
 
