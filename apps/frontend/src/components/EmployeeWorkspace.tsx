@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type JSX, type KeyboardEvent } from "react"
 import { departmentForRoleTemplate } from "@shiba/shared";
 import { employeeRole, employeeRoleLabel } from "../employee-templates";
 import { AgentAvatar } from "./AgentAvatar";
+import { EmployeeGoalsPanel } from "./EmployeeGoalsPanel";
 import type { CustomAgentWire } from "./CustomAgentsView";
 
 export interface EmployeeWorkspaceProps {
@@ -17,7 +18,7 @@ export interface EmployeeWorkspaceProps {
   onOpenOutputs?: (employeeId: string) => void;
 }
 
-const TABS = [["conversation", "Conversation"], ["role", "Role & workflow"], ["tools", "Tools & access"], ["outputs", "Outputs"]] as const;
+const TABS = [["conversation", "Conversation"], ["goals", "Goals"], ["role", "Role & workflow"], ["tools", "Tools & access"], ["outputs", "Outputs"]] as const;
 type TabId = (typeof TABS)[number][0];
 
 const MUTED = "text-[var(--muted-foreground-2)]";
@@ -60,7 +61,8 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     event.preventDefault();
-    const next = TABS[(TABS.findIndex(([id]) => id === tab) + step + TABS.length) % TABS.length]![0];
+    const next = TABS[(TABS.findIndex(([id]) => id === tab) + step + TABS.length) % TABS.length]?.[0];
+    if (!next) return;
     setTab(next);
     document.getElementById(`${baseId}-tab-${next}`)?.focus();
   };
@@ -83,6 +85,7 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
         <p className={MUTED}>Each task starts in a dedicated thread and needs your approval of the exact task before anything runs.</p>
         {onOpenConversation ? <div><button type="button" className={PRIMARY} onClick={() => onOpenConversation(employee.id)}>Open conversation</button></div> : <p className={`text-xs ${MUTED}`}>Conversations are not available from here.</p>}
       </> : null}
+      {tab === "goals" ? <EmployeeGoalsPanel employee={employee} workspaceId={workspaceId} /> : null}
       {tab === "role" ? <dl className="grid gap-3 text-xs sm:grid-cols-2">
         <div className="sm:col-span-2"><dt className={MUTED}>Instructions</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-[var(--fg)]">{config.instructions}</dd></div>
         <div className="sm:col-span-2"><dt className={MUTED}>Expected deliverables</dt><dd className="break-all font-mono">{config.expectedDeliverables?.length ? config.expectedDeliverables.join(", ") : "None required"}</dd></div>

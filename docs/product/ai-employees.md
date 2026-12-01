@@ -69,6 +69,26 @@ without sending, posting, deploying or changing an external system.
   states to implement consistently, not a declaration that the existing run
   status enum already provides a goal state machine.
 
+Lane 1 now has a workspace-scoped goal/planning ledger at `/api/employee-goals`
+and in the employee workspace Goals tab. It records the human owner, exact
+workspace, lead employee and pinned immutable profile version, bounded material
+references, deliverable contract, success criteria, execution limits, immutable
+plan versions, CAS revision, cancellation, parent lineage, and links to existing
+room handoffs. It is planning/visibility state only: it does not start work,
+mint approvals, dispatch runs, publish, or grant access. In this lane only
+`planning` and `blocked` goals are editable/cancellable; the other goal states
+are contract states reserved for execution lanes that must transition them
+through their own approval and evidence rules.
+
+Readiness is computed from current evidence rather than template labels:
+profile existence/archive state and pinned version, the server-owned role
+journey contract, lane support, required deliverable paths, configured runtime
+or model route, and exact active resource grants. `ready` means the planning
+inputs check out; it is not live inference evidence or execution authority. A
+role template, connected app, or integration name never produces readiness or
+permission by itself. Unsupported requirements are blocked or unverified rather
+than silently dropped.
+
 ### Shared workspace and bot collaboration
 
 - Workspace membership and sharing are explicit. A human owner can assign a
@@ -173,11 +193,11 @@ until each full journey passes.
 | Common capability | Current evidence | Required remaining behavior |
 | --- | --- | --- |
 | Employee identity and conversations | Versioned custom profiles, owner-scoped named sessions, bot association, archive/restore and profile/approval provenance were implemented in the Bot work. See `custom-agents-store.ts`, `sessions-routes.ts` and the lifecycle/browser evidence. | Shared workspace membership, human/bot goal and task ownership, employee readiness and goal views need a coherent product surface. Do not conflate an MCP client principal, a bot definition, a conversation and a run. |
-| Planning and general tools | `codemode.ts` can expose registered email/memory/run tools to the orchestrator through `run_code`, with a network-isolated WorkerLoader and tool scope/audit checks. Approved runs also freeze their required file paths into the approval payload. | There is no demonstrated shared goal/task ownership ledger or versioned plan and deliverable lineage across employees and people. Freezing an approved run's required files does not provide workspace collaboration or per-employee resource/permission isolation; the existing shared `orchestrator-agent` principal remains shared. |
+| Planning and general tools | `codemode.ts` can expose registered email/memory/run tools to the orchestrator through `run_code`, with a network-isolated WorkerLoader and tool scope/audit checks. Approved runs also freeze their required file paths into the approval payload. Lane 1 adds the D1-backed `/api/employee-goals` ledger with immutable plan versions and a Goals tab. | The lane 1 ledger is not execution and does not yet provide shared task assignment, deliverable lineage, execution-state transitions, or per-task ownership across employees and people. Freezing an approved run's required files still does not provide workspace collaboration or per-employee resource/permission isolation; the existing shared `orchestrator-agent` principal remains shared. |
 | Delegation and execution | Coding run lineage, approval evidence, cancellation fencing and local/cloud execution seams exist. `den/spawn.ts` mints children only under an active parent with an approved budget and depth cap; `v1/subagents.ts` exposes caller-visible persisted lineage, child state and stored task/final-summary projections. | These are bounded coding subagent primitives, not a shared multi-bot workspace workflow. General task types, explicit context handoffs, retained shared outputs, coherent parent/child goal state and reviewer controls remain to be established. Delegation budgets and permissions must follow the goal. |
 | Memory and context | Per-agent facts, a deployment-shared registry, Vectorize integration and MCP memory tools exist in `memory-do.ts` and `mcp-memory-tools.ts`. EmployeeRuntime additionally owns thread/employee working memory with inspectable capped Markdown/JSONL projections, five-turn cheap-model maintenance, and a conflict-checked undo journal. | Employee/workspace visibility and provenance must be explicit. Intentional shared account memory cannot be assumed safe for unrelated tenants or silently treated as private employee knowledge. Live retrieval remains separately unverified. |
 | Files and artifacts | Runs now capture only approved required repository files, retain bounded bodies in private R2, expose metadata in run results, and provide authenticated owner/conversation-scoped downloads with byte-count and SHA-256 verification. Required paths are frozen before human approval; a missing or invalid required file fails the run and does not expose a partial bundle. The Marketing web and Linux Electron acceptance is recorded in [the deliverables audit](../audits/employee-deliverables.md). | This is run-scoped capture, not shared workspace output: there is no goal-level version/revision lineage, title/type and source-provenance record, general file upload/ingestion, or role-specific semantic validator. General uploads/ingestion are not implied by R2. |
-| Connections and readiness | Supported provider, GitHub, mailbox and selected integration paths exist; `integrations-routes.ts` explicitly reports `liveVerified: false` for its metadata/self-tests. | Each required action needs a usable scoped binding and functional readiness proof. A present secret, connected icon or connection name does not prove successful access. Unsupported providers/actions remain unavailable. |
+| Connections and readiness | Supported provider, GitHub, mailbox and selected integration paths exist; `integrations-routes.ts` explicitly reports `liveVerified: false` for its metadata/self-tests. Goal readiness now explains missing archived/stale profiles, unsupported lanes, missing deliverables, unconfigured model routes, and absent exact active grants. | Each required action needs a usable scoped binding and functional readiness proof. Goal readiness is configuration evidence, not live inference or provider-operation proof. A present secret, connected icon, role template or connection name does not prove successful access. Unsupported providers/actions remain unavailable. |
 | Standing goals and follow-up | `automations.ts` includes schedules/triggers, a mission flag and `customAgentId`; durable queue/retry/accounting fixes exist. | That mission flag is not a general employee success-criteria/plan/artifact state machine. A recurring employee workflow needs inspectable previous results, bounded authority and stop conditions tied to the goal. |
 | Verification and publication | Coding tests/diff checks and explicit run/email approvals supply useful patterns. | General role verification and content publication need version-bound authority and read-backs for their actual destinations. Existing coding publication options do not grant marketing/operations publishing rights. |
 
