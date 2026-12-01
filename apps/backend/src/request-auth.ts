@@ -60,11 +60,13 @@ export function getUserId(request: Request): string | null {
 // Only these exact callbacks use signatures instead of an Access identity.
 export const SIGNATURE_AUTHENTICATED = [
   "/api/slack/events",
+  "/api/slack/sync/events",
   "/api/slack/command",
   "/api/slack/interact",
   "/api/telegram/webhook",
   "/api/discord/interactions",
   "/api/teams/messages",
+  "/api/teams/sync/notifications",
   "/api/github/webhook",
   "/api/linear/webhook",
   // Sentry issue alerts self-authenticate with the shared secret — the

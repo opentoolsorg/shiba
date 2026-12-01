@@ -402,6 +402,14 @@ export interface Env {
   TEAMS_CHANNEL_REPOS?: string;
   /** Optional. Teams harness override (blank = AGENT_HARNESS). */
   TEAMS_AGENT_HARNESS?: string;
+  /** Optional. OAuth redirect URI for delegated Microsoft Graph reply-as-self grants. */
+  TEAMS_GRAPH_OAUTH_REDIRECT_URI?: string;
+  /** Optional base64 public certificate Microsoft Graph uses for encrypted subscription resource data. */
+  TEAMS_GRAPH_ENCRYPTION_CERTIFICATE?: string;
+  /** Optional operator-chosen certificate identifier (max 128 chars) for Graph encrypted notifications. */
+  TEAMS_GRAPH_ENCRYPTION_CERTIFICATE_ID?: string;
+  /** Optional PKCS#8 private key used only inside the Worker to decrypt Graph subscription resource data. */
+  TEAMS_GRAPH_ENCRYPTION_PRIVATE_KEY?: string;
   /** Optional. Discord application public key (hex); verifies interactions, unset disables the route. */
   DISCORD_PUBLIC_KEY?: string;
   /** Optional. Discord bot token, used only to post run progress back into the channel. */

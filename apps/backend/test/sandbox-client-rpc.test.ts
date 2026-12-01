@@ -78,7 +78,7 @@ async function checkContainerProbe(context: TestContext, image: string, path: st
     format: "esm",
     platform: "browser",
     target: "es2022",
-    external: ["cloudflare:*", "node:*"],
+    external: ["cloudflare:*", "node:*", "path"],
   });
   const worker = new Miniflare(convertV4MiniflareOptions({
     modules: true,

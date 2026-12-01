@@ -229,6 +229,7 @@ export function SettingsPanel({
 export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
   slackWorkspaceId?: string;
   slackActorId?: string;
+  slackSyncWorkspaceId?: string;
   section?: string;
   initialSection?: string;
   onSectionChange?: (section: string) => void;
@@ -529,6 +530,7 @@ export function SettingsPage({
   actorId,
   workspaceId,
   slackWorkspaceId,
+  slackSyncWorkspaceId,
   slackActorId,
   invitationToken,
   onInvitationAccepted,
@@ -660,6 +662,7 @@ export function SettingsPage({
               onSignOut={onSignOut}
               onSelectSection={handleSectionChange}
               slackWorkspaceId={slackWorkspaceId}
+              slackSyncWorkspaceId={slackSyncWorkspaceId}
               slackActorId={slackActorId}
             />
           </div>

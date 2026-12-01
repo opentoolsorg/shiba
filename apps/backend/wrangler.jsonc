@@ -80,6 +80,9 @@
     "SLACK_LEGACY_MODE_ENABLED": "false",
     "SLACK_LEGACY_TEAM_ID": "",
     "SLACK_LEGACY_APP_ID": "",
+    "TEAMS_GRAPH_OAUTH_REDIRECT_URI": "",
+    "TEAMS_GRAPH_ENCRYPTION_CERTIFICATE": "",
+    "TEAMS_GRAPH_ENCRYPTION_CERTIFICATE_ID": "",
     "SHIBA_TEAM_MODEL_MODEL": "@cf/zai-org/glm-4.7-flash",
     // Slack canvas access requires an explicit team/channel owner policy.
     "SLACK_CANVAS_OWNERS": "[]",

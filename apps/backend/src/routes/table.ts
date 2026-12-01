@@ -195,6 +195,8 @@ export const ROUTES: readonly RouteEntry[] = [
     "session",
     handlers.slackInstallationResponse,
   ),
+  route("slackSyncEventsResponse", "authenticated", "*", "^/api/slack/sync/events$", "signature", handlers.slackSyncEventsResponse, "Slack channel synchronization events; raw-body HMAC verified before durable processing."),
+  route("slackSyncResponse", "authenticated", "*", "^/api/slack/sync(?:/|$)", "session", handlers.slackSyncResponse, "Workspace sync metadata and member account management; no token or ciphertext leaves the Worker."),
   route(
     "discordInstallationResponse",
     "authenticated",
@@ -203,6 +205,9 @@ export const ROUTES: readonly RouteEntry[] = [
     "session",
     handlers.discordInstallationResponse,
   ),
+  route("teamsSyncNotificationsResponse", "authenticated", "*", "^/api/teams/sync/notifications$", "signature", handlers.teamsSyncNotificationsResponse, "Microsoft Graph Teams channel notifications; per-link clientState is verified before durable processing."),
+  route("teamsSyncMemberCallbackResponse", "ingress", "GET", "^/api/teams/sync/member/callback$", "public", handlers.teamsSyncResponse, "Microsoft OAuth callback validates single-use state before creating an encrypted member grant."),
+  route("teamsSyncResponse", "authenticated", "*", "^/api/teams/sync(?:/|$)", "session", handlers.teamsSyncResponse, "Workspace Teams sync metadata and member account management; no token or ciphertext leaves the Worker."),
   route(
     "teamsConnectionResponse",
     "authenticated",

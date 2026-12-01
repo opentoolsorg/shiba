@@ -30,6 +30,21 @@ export async function toggleReaction(
   return { added: true };
 }
 
+
+export async function removeReaction(
+  env: Pick<Env, "AGENT_AUDIT">,
+  scope: CollaborationScope,
+  input: { roomId: string; messageId: string; emoji: string },
+): Promise<{ removed: boolean }> {
+  await ensureMember(env, scope, input.roomId);
+  const result = await env.AGENT_AUDIT.prepare(
+    "DELETE FROM collaboration_reactions WHERE tenant_id=? AND workspace_id=? AND message_id=? AND user_id=? AND emoji=?",
+  )
+    .bind(scope.tenantId, scope.workspaceId, input.messageId, scope.userId, input.emoji)
+    .run();
+  return { removed: Number(result.meta?.changes ?? 0) === 1 };
+}
+
 export async function pinMessage(
   env: Pick<Env, "AGENT_AUDIT">,
   scope: CollaborationScope,

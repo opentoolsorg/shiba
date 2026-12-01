@@ -48,7 +48,11 @@ To find a workspace ID, sign in to Shiba and open `/api/workspaces` on your dash
 3. In Teams desktop or web, go to **Apps → Manage your apps → Upload an app → Upload a custom app** and choose the ZIP. Add the app for yourself, to a team, or to a group chat, depending on where you’ll use it. If upload or installation isn’t available, ask your Teams admin to allow custom apps for the installer and target scope or upload and make the app available through the organization’s app catalog.
 4. In Shiba, select **Refresh Teams status**. **Teams installation** is separate from **Shiba connection**: Shiba reports **Installation observed** after receiving a signed `installationUpdate` add event. It means Shiba observed an installation, not that the app was added to every conversation.
 
-## 4. Try a task and check the approval
+## 4. Optional: link channel synchronization
+
+Workspace admins can link one Teams channel to one Shiba room from the workspace's Teams sync settings. The link form requires the **Microsoft Graph team ID** and the **Teams channel ID**. The team ID is the Teams group's Entra object ID, normally a GUID; it is different from `TEAMS_WORKSPACE_ID`, which remains the native Shiba workspace ID. After linking, Shiba creates the Microsoft Graph subscription and starts newest-first history import. Direct-message sync remains off until each member explicitly enables it for their own account.
+
+## 5. Try a task and check the approval
 
 In a channel or group chat, use the real Teams **@Shiba** mention; plain, unmentioned messages are ignored. For example:
 

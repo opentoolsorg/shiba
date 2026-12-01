@@ -6,6 +6,7 @@ import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mu
 import { SlackInstallationError } from "./slack-installations-crypto.js";
 import { decideSlackInstallation, listSlackInstallations, slackOAuthConfiguration, type SlackInstallationEnv } from "./slack-installations-store.js";
 import { cancelSlackInstallation, completeSlackInstallation, findSlackOAuthState, refreshSlackInstallation, startSlackInstallation, type SlackOAuthDeps } from "./slack-installations-oauth.js";
+import { cancelSlackSyncMemberOAuth, completeSlackSyncMemberOAuth, findSlackSyncMemberOAuthState } from "./slack-sync-member-oauth.js";
 
 const prefix = "/api/slack/installations";
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { "cache-control": "no-store", "referrer-policy": "no-referrer" } });
@@ -35,8 +36,21 @@ export async function handleSlackInstallations(request: Request, env: SlackInsta
       const resultKey = cancelled ? "error" : "code";
       if (request.method !== "GET" || url.origin + url.pathname !== config.redirectUri || request.headers.has("authorization") ||
         url.searchParams.getAll("state").length !== 1 || url.searchParams.getAll(resultKey).length !== 1 || [...url.searchParams.keys()].some((key) => key !== "state" && key !== resultKey)) throw new SlackInstallationError("slack_oauth_callback_invalid", 400);
-      const pending = await findSlackOAuthState(env, url.searchParams.get("state") ?? "");
-      if (!pending) throw new SlackInstallationError("slack_oauth_state_unavailable", 403);
+      const state = url.searchParams.get("state") ?? "";
+      const pending = await findSlackOAuthState(env, state);
+      if (!pending) {
+        const memberPending = await findSlackSyncMemberOAuthState(env, state);
+        if (!memberPending) throw new SlackInstallationError("slack_oauth_state_unavailable", 403);
+        const headers = new Headers(request.headers); headers.set("X-Shiba-Workspace", memberPending.workspace_id);
+        const scoped = new Request(request, { headers });
+        const auth = await resolveOrgForApiRequest(scoped, env, { allowMemberWrite: true });
+        if (auth instanceof Response || auth.principal || !auth.workspace) throw new SlackInstallationError("slack_oauth_original_member_required", 403);
+        const member = await resolveWorkspaceNativeMember(scoped, env, auth.workspace);
+        if (!member) throw new SlackInstallationError("slack_oauth_original_member_required", 403);
+        if (cancelled) await cancelSlackSyncMemberOAuth(env, member, memberPending);
+        else await completeSlackSyncMemberOAuth(env, member, memberPending, url.searchParams.get("code") ?? "");
+        return new Response(null, { status: 303, headers: { Location: new URL(`/settings/?slackSyncMember=${cancelled ? "cancelled" : "connected"}#slack`, config.redirectUri).href, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+      }
       const headers = new Headers(request.headers); headers.set("X-Shiba-Workspace", pending.workspace_id);
       const scoped = new Request(request, { headers }), member = await nativeOwner(scoped, env);
       const verify = async () => { if (JSON.stringify(await nativeOwner(scoped, env)) !== JSON.stringify(member)) throw new SlackInstallationError("slack_oauth_original_owner_required", 403); };
