@@ -2,6 +2,7 @@
 import '../../styles/landing.css';
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import type { MarketingItem } from '../../data/marketing-catalogs';
+import { INDUSTRY_PLAYBOOKS, industryArt } from '../../data/industry-playbooks';
 
 interface Props {
   item: MarketingItem;
@@ -11,6 +12,7 @@ interface Props {
   breadcrumbs: Array<{ name: string; path: string }>;
 }
 const { item, items, basePath, sectionName, breadcrumbs } = Astro.props;
+const playbook = sectionName === 'industries' ? INDUSTRY_PLAYBOOKS[item.slug] : undefined;
 const related = (item.relatedSlugs?.map((slug) => items.find((entry) => entry.slug === slug)).filter((entry): entry is MarketingItem => Boolean(entry)) ?? items.filter((entry) => entry.slug !== item.slug)).slice(0, 3);
 const isFeature = sectionName === 'features';
 const pageTitle = item.seoTitle ?? (isFeature
@@ -112,6 +114,36 @@ const schemas = [
         <a class="lp-btn lp-btn-primary" href={item.docsPath ?? '/docs/overview/'}>Read the docs</a>
       </aside>
     </section>
+
+    {playbook && (
+      <section class="lp-shell playbook-section" aria-labelledby="playbook-title">
+        <div class="playbook-head" data-motion="reveal">
+          <p class="lp-eyebrow">{playbook.eyebrow}</p>
+          <h2 id="playbook-title">{playbook.title}</h2>
+          <p>{playbook.lead}</p>
+        </div>
+        <div class="playbook-grid">
+          {playbook.cards.map((card, index) => (
+            <article class="playbook-card" data-motion="reveal" style={`--lp-i:${index}`}>
+              <div class="playbook-visual" aria-hidden="true">
+                <img class="playbook-art" src={industryArt[card.art]} alt="" width="960" height="640" loading="lazy" decoding="async" />
+                <span class="playbook-scan"></span>
+                {card.logos.map((itemLogo) => (
+                  <span class="playbook-logo" style={`--x:${itemLogo.x}%; --y:${itemLogo.y}%; --float-delay:${itemLogo.delay ?? 0}ms`} title={itemLogo.label}>
+                    <img src={itemLogo.src} alt="" width="20" height="20" loading="lazy" decoding="async" />
+                  </span>
+                ))}
+                <span class="playbook-caption"><i></i>{card.caption}</span>
+              </div>
+              <div class="playbook-copy">
+                <h3>{card.title}</h3>
+                <p>{card.description}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
 
     <section class="lp-shell example-section" aria-labelledby="example-brief-title" data-motion="reveal">
       <div class="example-copy">
@@ -225,6 +257,111 @@ const schemas = [
   .boundary-prereqs ul { margin-bottom: 0; }
   .boundary-card li { position: relative; padding-left: 20px; color: var(--lp-ink); font-size: 13px; line-height: 1.45; }
   .boundary-card li::before { content: '✓'; position: absolute; left: 0; color: var(--lp-accent); font-weight: 600; }
+  .playbook-section { padding-block: 6px 66px; }
+  .playbook-head { max-width: 780px; margin-bottom: 30px; }
+  .playbook-head h2 { margin: 0; font-size: clamp(36px, 5vw, 58px); line-height: 1.02; letter-spacing: -.05em; text-wrap: balance; }
+  .playbook-head p:not(.lp-eyebrow) { max-width: 680px; margin: 16px 0 0; color: var(--lp-ink2); font-size: 16px; line-height: 1.65; }
+  .playbook-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .playbook-card {
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+    border: 1px solid color-mix(in srgb, var(--lp-ink) 9%, transparent);
+    border-radius: 22px;
+    background: var(--lp-card);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--lp-ink) 3%, transparent);
+    transition: transform 240ms cubic-bezier(.22,1,.36,1), border-color 240ms cubic-bezier(.22,1,.36,1), box-shadow 240ms cubic-bezier(.22,1,.36,1);
+  }
+  .playbook-visual {
+    position: relative;
+    aspect-ratio: 1.55;
+    margin: 10px 10px 0;
+    overflow: hidden;
+    border-radius: 16px;
+    background: #f7f1e8;
+    isolation: isolate;
+  }
+  .playbook-art {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    transform: scale(1.035);
+    transition: transform 560ms cubic-bezier(.22,1,.36,1), filter 560ms cubic-bezier(.22,1,.36,1);
+  }
+  .playbook-scan {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,.34) 46%, transparent 64%);
+    transform: translateX(-120%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .playbook-logo {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid rgba(31, 26, 46, .1);
+    border-radius: 12px;
+    background: rgba(255,255,255,.88);
+    box-shadow: 0 12px 30px rgba(31, 26, 46, .16), inset 0 1px rgba(255,255,255,.9);
+    backdrop-filter: blur(10px);
+    transform: translateZ(0);
+    animation: playbook-float 3.8s ease-in-out infinite;
+    animation-delay: var(--float-delay);
+  }
+  .playbook-logo img { width: 20px; height: 20px; object-fit: contain; display: block; }
+  .playbook-caption {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: calc(100% - 24px);
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid rgba(31,26,46,.1);
+    border-radius: 999px;
+    background: rgba(255,255,255,.78);
+    color: #29243d;
+    font: 600 10px/1 var(--lp-font-mono);
+    letter-spacing: .04em;
+    backdrop-filter: blur(12px);
+  }
+  .playbook-caption i { width: 6px; height: 6px; border-radius: 99px; background: #6c5cff; box-shadow: 0 0 0 3px rgba(108,92,255,.13); }
+  .playbook-copy { padding: 20px 20px 22px; }
+  .playbook-copy h3 { margin: 0 0 8px; color: var(--lp-ink); font-size: 20px; line-height: 1.18; letter-spacing: -.03em; }
+  .playbook-copy p { margin: 0; color: var(--lp-ink2); font-size: 13.5px; line-height: 1.58; }
+  @keyframes playbook-float {
+    0%, 100% { transform: translate3d(0,0,0); }
+    50% { transform: translate3d(0,-5px,0); }
+  }
+  @media (hover: hover) {
+    .playbook-card:hover {
+      transform: translateY(-4px);
+      border-color: color-mix(in srgb, var(--lp-accent) 32%, var(--lp-line));
+      box-shadow: 0 18px 42px -26px color-mix(in srgb, var(--lp-ink) 34%, transparent), 0 0 0 1px color-mix(in srgb, var(--lp-accent) 8%, transparent);
+    }
+    .playbook-card:hover .playbook-art { transform: scale(1.085); filter: saturate(1.08); }
+    .playbook-card:hover .playbook-scan { opacity: 1; transform: translateX(120%); transition: transform 760ms cubic-bezier(.22,1,.36,1), opacity 80ms linear; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .playbook-card, .playbook-art, .playbook-scan { transition: none; }
+    .playbook-logo { animation: none; }
+  }
+  @media (max-width: 980px) { .playbook-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  @media (max-width: 620px) {
+    .playbook-grid { grid-template-columns: 1fr; }
+    .playbook-copy h3 { font-size: 19px; }
+  }
+
   .example-section { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: 28px; padding-block: 8px 56px; }
   .example-copy h2 { margin: 0; font-size: clamp(32px, 4.8vw, 52px); line-height: 1.02; letter-spacing: -.048em; }
   .example-copy p:not(.lp-eyebrow) { margin: 18px 0 0; color: var(--lp-ink2); font-size: 15px; line-height: 1.65; }
