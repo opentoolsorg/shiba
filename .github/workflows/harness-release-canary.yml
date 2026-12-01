@@ -1,0 +1,47 @@
+name: Harness release canary
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Every six hours; keep this separate from the credential-bearing isolated
+    # canary so the untrusted CLI smoke runs with no secrets at all.
+    - cron: "23 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shiba-harness-release-canary-v1
+  cancel-in-progress: false
+
+jobs:
+  newest-release-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.22.3'
+      - name: Create the isolated smoke user and protected evidence directory
+        run: |
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin shiba-canary 2>/dev/null || id shiba-canary >/dev/null
+          install -d -m 700 "$RUNNER_TEMP/harness-release-evidence"
+      - name: Smoke-test newest opencode, Claude Code, and Codex npm releases
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: node scripts/harness-release-smoke.mjs "$RUNNER_TEMP/harness-release-evidence/canary.json" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER"
+      - name: Stop leftover isolated smoke processes
+        if: ${{ always() }}
+        run: sudo pkill -u shiba-canary 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() }}
+        with:
+          name: harness-release-canary-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/harness-release-evidence/canary.json
+          if-no-files-found: error
+          retention-days: 30

@@ -4,7 +4,7 @@ import { meterSandboxRun } from "../sandbox-metering.js";
 import { resolveInstanceType, type InstanceType } from "../instance-type.js";
 import { evaluateUsageBudget } from "../usage-budget.js";
 import type { V1Context } from "./context.js";
-import { readRun } from "./runs.js";
+import { readAllRuns, readRun } from "./runs.js";
 
 const DAY_MS = 86_400_000;
 const micros = (usd: number | undefined) => Math.round((usd ?? 0) * 1_000_000);
@@ -29,10 +29,7 @@ export function threadUsage(run: DelegatedRun, policy?: UsageBudgetPolicy, now =
 }
 
 async function listRuns(ctx: V1Context): Promise<DelegatedRun[] | Response> {
-  const response = await ctx.forward("GET", "/api/runs");
-  if (!response.ok) return response;
-  const { runs } = await response.json() as { runs?: DelegatedRun[] };
-  return Array.isArray(runs) ? runs : [];
+  return readAllRuns(ctx);
 }
 
 export async function handleBilling(ctx: V1Context): Promise<Response | null> {

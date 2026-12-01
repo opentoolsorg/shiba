@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@cloudflare/nimbus-docs": "0.19.2",
+    "@hugeicons/core-free-icons": "^4.4.0",
     "@iconify-json/ph": "^1.2.2",
     "@readme/httpsnippet": "11.4.0",
     "@scalar/openapi-parser": "0.28.12",

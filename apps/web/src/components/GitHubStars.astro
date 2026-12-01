@@ -29,19 +29,24 @@ import { GITHUB_REPOSITORY_URL } from '../lib/github-stars';
     gap: 9px;
     min-height: 44px;
     padding: 8px 10px;
-    border: 1px solid var(--hairline);
-    background: var(--card);
-    color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--accent) 72%, transparent);
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
     text-decoration: none;
     font: 500 11px/1.5 'Geist Mono', monospace;
     white-space: nowrap;
   }
   .github-icon { flex: none; }
-  .github-stars-meta { display: inline-flex; align-items: center; gap: 4px; border-left: 1px solid var(--hairline); padding-left: 8px; }
+  .github-stars-meta { display: inline-flex; align-items: center; gap: 4px; border-left: 1px solid color-mix(in srgb, currentColor 26%, transparent); padding-left: 8px; }
   .github-stars-count { min-width: 3ch; font-variant-numeric: tabular-nums; }
   .github-stars:focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; }
   @media (hover: hover) and (pointer: fine) {
-    .github-stars:hover { background: var(--panel-2); border-color: var(--border); }
+    .github-stars:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  }
+  @media (max-width: 920px) {
+    .github-stars { gap: 0; padding-inline: 11px; }
+    .github-stars-meta { display: none; }
   }
   @media (max-width: 400px) {
     .github-stars { gap: 6px; padding-inline: 7px; }
