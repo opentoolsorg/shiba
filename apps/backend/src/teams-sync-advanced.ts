@@ -124,7 +124,7 @@ export const TEAMS_ADVANCED_CAPABILITIES = {
   },
 } as const;
 
-export type TeamsAdvancedCapabilityName = keyof typeof TEAMS_ADVANCED_CAPABILITIES;
+type TeamsAdvancedCapabilityName = keyof typeof TEAMS_ADVANCED_CAPABILITIES;
 
 export class TeamsAdvancedError extends Error {
   constructor(
@@ -617,26 +617,6 @@ export async function revokeTeamsDmConsent(env: Db, input: TeamsDmLifecycleInput
 
 function consentWhereSql(alias: string): string {
   return `${alias}.status='active' AND ${alias}.dm_opt_in=1 AND ${alias}.dm_consent_at IS NOT NULL AND ${alias}.dm_revoked_at IS NULL AND ${alias}.token_cipher IS NOT NULL AND ${alias}.token_key_id IS NOT NULL`;
-}
-
-export async function pauseTeamsDmLink(env: Db, tenantId: string, workspaceId: string, dmLinkId: string, now = Date.now(), error: string | null = null): Promise<boolean> {
-  const result = await env.AGENT_AUDIT.prepare(
-    "UPDATE sync_dm_links SET state='paused', last_error=?, updated_at=? WHERE tenant_id=? AND workspace_id=? AND dm_link_id=? AND active=1 AND state<>'unlinked'",
-  )
-    .bind(error, now, tenantId, workspaceId, dmLinkId)
-    .run();
-  return Number(result.meta?.changes ?? 0) === 1;
-}
-
-export async function resumeTeamsDmLink(env: Db, tenantId: string, workspaceId: string, dmLinkId: string, now = Date.now()): Promise<boolean> {
-  const result = await env.AGENT_AUDIT.prepare(
-    `UPDATE sync_dm_links SET state=CASE WHEN history_complete=1 THEN 'syncing' ELSE 'history' END, last_error=NULL, updated_at=?
-     WHERE tenant_id=? AND workspace_id=? AND dm_link_id=? AND active=1 AND state='paused'
-       AND EXISTS (SELECT 1 FROM sync_member_accounts a WHERE a.member_account_id=sync_dm_links.member_account_id AND ${consentWhereSql("a")})`,
-  )
-    .bind(now, tenantId, workspaceId, dmLinkId)
-    .run();
-  return Number(result.meta?.changes ?? 0) === 1;
 }
 
 export interface TeamsDmExternalMember {
@@ -1728,62 +1708,6 @@ async function pollLinkWithCredential(
 }
 
 /** Poll one existing DM link with a fresh delegated credential. */
-export async function pollTeamsDmLink(env: Env, dmLinkId: string, deps: {
-  fetchImpl?: Fetch;
-  now?: () => number;
-  crypto?: TeamsSecretCrypto;
-  r2?: R2Bucket;
-  maxMessagePagesPerLink?: number;
-  maxAttachmentBytes?: number;
-} = {}): Promise<TeamsDmLinkPollSummary> {
-  const context = await loadLinkContext(env, dmLinkId);
-  if (!context) {
-    return {
-      dmLinkId,
-      status: "blocked",
-      messagesCreated: 0,
-      messagesUpdated: 0,
-      messagesDeleted: 0,
-      duplicates: 0,
-      reactionsChanged: 0,
-      attachmentsMirrored: 0,
-      attachmentsSkipped: 0,
-      attachmentsFailed: 0,
-      historyComplete: false,
-      hasMoreLive: false,
-      hasMoreHistory: false,
-      error: "Teams DM link not found.",
-    };
-  }
-  const account = {
-    memberAccountId: String(context.link.member_account_id),
-    tenantId: String(context.link.tenant_id),
-    workspaceId: String(context.link.workspace_id),
-    connectionId: String(context.link.connection_id),
-    externalUserId: String(context.link.account_external_user_id),
-    tokenKeyId: String(context.link.token_key_id ?? ""),
-    tokenCipher: String(context.link.token_cipher ?? ""),
-  };
-  // The joined row does not select token fields from the member account under those names; query them explicitly.
-  const memberSecret = await one<Row>(env, "SELECT token_key_id,token_cipher FROM sync_member_accounts WHERE member_account_id=?", [account.memberAccountId]);
-  account.tokenKeyId = String(memberSecret?.token_key_id ?? "");
-  account.tokenCipher = String(memberSecret?.token_cipher ?? "");
-  if (!account.tokenKeyId || !account.tokenCipher) {
-    return { ...await pollLinkUnavailable(env, context, "Teams member credential is unavailable."), dmLinkId };
-  }
-  const credential = await ensureTeamsDelegatedCredential(env, account, { fetchImpl: deps.fetchImpl, now: deps.now, crypto: deps.crypto });
-  if (!("accessToken" in credential)) {
-    return { ...await pollLinkUnavailable(env, context, credential.reason), dmLinkId };
-  }
-  return pollLinkWithCredential(env, context, credential.accessToken, {
-    fetchImpl: deps.fetchImpl ?? fetch,
-    now: deps.now ?? Date.now,
-    r2: deps.r2,
-    maxMessagePagesPerLink: deps.maxMessagePagesPerLink,
-    maxAttachmentBytes: deps.maxAttachmentBytes,
-  });
-}
-
 async function pollLinkUnavailable(env: Db, context: LinkContext, reason: string): Promise<TeamsDmLinkPollSummary> {
   const now = Date.now();
   const dmLinkId = String(context.link.dm_link_id);

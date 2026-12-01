@@ -22,7 +22,6 @@ export function slackMemberScopesFor(input: Pick<SlackSyncMemberBegin, "dmConsen
 export function slackMemberHasDmScopes(scopes: readonly string[]): boolean {
   return DM_SCOPES.every((scope) => scopes.includes(scope));
 }
-export function slackMemberDmScopeRequirements(): string[] { return [...DM_SCOPES]; }
 export interface SlackSyncMemberOAuthDeps { fetch?: typeof fetch }
 
 async function oauthAccess(body: URLSearchParams, deps: SlackSyncMemberOAuthDeps): Promise<Record<string, unknown>> {

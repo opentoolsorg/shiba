@@ -39,16 +39,3 @@ export async function ensureExternalDmMirror(env: Db, input: {
   return { dmLinkId, roomId };
 }
 
-export async function ensureExternalDmAuthor(env: Db, input: {
-  tenantId: string; workspaceId: string; roomId: string; dmLinkId: string; provider: "slack" | "teams"; externalWorkspaceId: string; externalUserId: string; displayName?: string | null; now: number;
-}): Promise<{ userId: string; actorId: string }> {
-  const prefix = input.provider === "slack" ? "slack" : "teams";
-  const userId = `${prefix}:${input.externalWorkspaceId}:${input.externalUserId}`;
-  const actorId = `${prefix}:${input.dmLinkId}:${input.externalUserId}`;
-  await env.AGENT_AUDIT.prepare(
-    `INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,profile_version,created_at)
-     VALUES (?,?,?,?,?,?, 'human','member','active','["room.read"]',NULL,?)
-     ON CONFLICT(tenant_id,workspace_id,room_id,actor_id) DO UPDATE SET display_name=excluded.display_name`,
-  ).bind(input.tenantId, input.workspaceId, input.roomId, userId, input.displayName ?? `${prefix} user ${input.externalUserId}`, actorId, input.now).run();
-  return { userId, actorId };
-}

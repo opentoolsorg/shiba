@@ -381,12 +381,6 @@ export async function outboundById(env: Db, outboundId: string) {
 }
 
 
-export async function listDmLinksForConnection(env: Db, tenantId: string, workspaceId: string, connectionId: string): Promise<SlackSyncDmLink[]> {
-  const rows = await all(env,
-    "SELECT * FROM sync_dm_links WHERE tenant_id=? AND workspace_id=? AND connection_id=? AND active=1 ORDER BY updated_at DESC LIMIT 100",
-    [tenantId, workspaceId, connectionId]);
-  return rows.map(dmLinkRow);
-}
 export async function listDmLinksForUser(env: Db, tenantId: string, workspaceId: string, userId: string, provider: "slack" | "teams" = "slack"): Promise<SlackSyncDmLink[]> {
   const rows = await all(env,
     "SELECT * FROM sync_dm_links WHERE tenant_id=? AND workspace_id=? AND provider=? AND user_id=? AND active=1 ORDER BY updated_at DESC LIMIT 100",
@@ -395,9 +389,6 @@ export async function listDmLinksForUser(env: Db, tenantId: string, workspaceId:
 }
 export async function dmLinkByRoom(env: Db, tenantId: string, workspaceId: string, roomId: string) {
   return await one(env, "SELECT * FROM sync_dm_links WHERE tenant_id=? AND workspace_id=? AND room_id=? AND active=1", [tenantId, workspaceId, roomId]);
-}
-export async function dmLinkById(env: Db, dmLinkId: string) {
-  return await one(env, "SELECT * FROM sync_dm_links WHERE dm_link_id=?", [dmLinkId]);
 }
 export async function upsertDmLink(env: Db, input: {
   dmLinkId?: string; tenantId: string; workspaceId: string; provider: "slack" | "teams"; connectionId: string; memberAccountId: string;
@@ -446,23 +437,12 @@ export async function setDmConsent(env: Db, input: {tenantId:string;workspaceId:
     ]);
   }
 }
-export async function pauseDmLinksForMember(env: Db, memberAccountId: string, now: number, error: string) {
-  await env.AGENT_AUDIT.batch([
-    env.AGENT_AUDIT.prepare("UPDATE sync_dm_links SET state='paused',last_error=?,updated_at=? WHERE member_account_id=? AND active=1 AND state<>'unlinked'").bind(error,now,memberAccountId),
-    env.AGENT_AUDIT.prepare("UPDATE sync_outbound_operations SET status='blocked',error=?,updated_at=? WHERE member_account_id=? AND status IN ('pending','sending')").bind(error,now,memberAccountId),
-  ]);
-}
 export async function dueDmPollAccounts(env: Db, provider: "slack"|"teams", now: number, limit = 5) {
   return await all(env,
     `SELECT * FROM sync_member_accounts WHERE provider=? AND status='active' AND dm_opt_in=1 AND token_cipher IS NOT NULL
        AND COALESCE(dm_last_poll_at,0)< ? ORDER BY COALESCE(dm_last_poll_at,0) ASC LIMIT ?`,
     [provider, now - 240_000, limit]);
 }
-export async function markDmAccountPolled(env: Db, memberAccountId: string, now: number, cursor: string | null, error: string | null) {
-  await env.AGENT_AUDIT.prepare("UPDATE sync_member_accounts SET dm_last_poll_at=?,dm_poll_cursor=COALESCE(?,dm_poll_cursor),dm_last_error=?,updated_at=? WHERE member_account_id=?")
-    .bind(now,cursor,error,now,memberAccountId).run();
-}
-
 export async function queueOutboundOperation(env: Db, input: {
   tenantId:string;workspaceId:string;provider:"slack"|"teams";connectionId:string;linkId?:string|null;dmLinkId?:string|null;roomId:string;messageId:string;memberAccountId:string;
   externalChannelId:string;externalMessageId?:string|null;kind:"edit"|"delete"|"reaction_add"|"reaction_remove"|"attachment";operationKey:string;payload:unknown;now:number;
@@ -471,28 +451,4 @@ export async function queueOutboundOperation(env: Db, input: {
     `INSERT OR IGNORE INTO sync_outbound_operations (operation_id,tenant_id,workspace_id,provider,connection_id,link_id,dm_link_id,room_id,message_id,member_account_id,external_channel_id,external_message_id,kind,operation_key,payload_json,status,created_at,updated_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending',?,?)`,
   ).bind(`sop_${randomHex(12)}`,input.tenantId,input.workspaceId,input.provider,input.connectionId,input.linkId??null,input.dmLinkId??null,input.roomId,input.messageId,input.memberAccountId,input.externalChannelId,input.externalMessageId??null,input.kind,input.operationKey,JSON.stringify(input.payload),input.now,input.now).run();
-}
-export async function pendingOutboundOperations(env: Db, limit = 20) {
-  return await all(env,"SELECT * FROM sync_outbound_operations WHERE status='pending' ORDER BY created_at LIMIT ?",[limit]);
-}
-export async function claimOutboundOperation(env: Db, operationId: string, now: number) {
-  const result = await env.AGENT_AUDIT.prepare("UPDATE sync_outbound_operations SET status='sending',updated_at=? WHERE operation_id=? AND status='pending'").bind(now,operationId).run();
-  return Number(result.meta?.changes??0)===1;
-}
-export async function finishOutboundOperation(env: Db, operationId: string, patch: {status:"sent"|"failed"|"unknown"|"blocked"|"unsupported";error?:string|null;now:number;externalMessageId?:string|null}) {
-  await env.AGENT_AUDIT.prepare("UPDATE sync_outbound_operations SET status=?,error=?,external_message_id=COALESCE(?,external_message_id),updated_at=?,sent_at=CASE WHEN ?='sent' THEN ? ELSE sent_at END WHERE operation_id=?")
-    .bind(patch.status,patch.error??null,patch.externalMessageId??null,patch.now,patch.status,patch.now,operationId).run();
-}
-export async function recordAttachment(env: Db, input: {
-  tenantId:string;workspaceId:string;provider:"slack"|"teams";connectionId:string;linkId?:string|null;dmLinkId?:string|null;roomId:string;messageId:string;direction:"inbound"|"outbound";
-  externalMessageId?:string|null;externalFileId?:string|null;fileName:string;mime:string;sizeBytes:number;sha256?:string|null;r2Key?:string|null;status:"pending"|"mirrored"|"skipped"|"failed"|"deleted";error?:string|null;now:number;
-}) {
-  await env.AGENT_AUDIT.prepare(
-    `INSERT INTO sync_attachments (attachment_id,tenant_id,workspace_id,provider,connection_id,link_id,dm_link_id,room_id,message_id,direction,external_message_id,external_file_id,file_name,mime,size_bytes,sha256,r2_key,status,error,created_at,updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-     ON CONFLICT(tenant_id,workspace_id,provider,external_message_id,external_file_id) DO UPDATE SET sha256=COALESCE(excluded.sha256,sync_attachments.sha256),r2_key=COALESCE(excluded.r2_key,sync_attachments.r2_key),status=excluded.status,error=excluded.error,updated_at=excluded.updated_at`,
-  ).bind(`satt_${randomHex(12)}`,input.tenantId,input.workspaceId,input.provider,input.connectionId,input.linkId??null,input.dmLinkId??null,input.roomId,input.messageId,input.direction,input.externalMessageId??null,input.externalFileId??null,input.fileName,input.mime,input.sizeBytes,input.sha256??null,input.r2Key??null,input.status,input.error??null,input.now,input.now).run();
-}
-export async function listAttachmentsForMessage(env: Db, tenantId: string, workspaceId: string, roomId: string, messageId: string) {
-  return await all(env,"SELECT attachment_id,direction,file_name,mime,size_bytes,sha256,status,error,created_at,updated_at FROM sync_attachments WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=? ORDER BY created_at",[tenantId,workspaceId,roomId,messageId]);
 }
