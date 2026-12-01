@@ -94,7 +94,7 @@ jobs:
     timeout-minutes: 30
   verify-shiba:
     if: "${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'verify:shiba') }}"
-    needs: check
+    needs: biome-knip
     # The pinned Playwright 1.55.1 browser/dependency map supports Ubuntu 24.04.
     # Keep runner image upgrades separate from browser-version upgrades.
     runs-on: ubuntu-24.04
@@ -114,6 +114,7 @@ jobs:
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             turbo-${{ runner.os }}-
+          lookup-only: true
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .verify/playwright-browsers
@@ -121,12 +122,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Install Playwright Chromium (verify-shiba)
-        run: |
-          npm install --prefix .cursor/skills/verify-shiba --no-save
-          PLAYWRIGHT_BROWSERS_PATH="$PWD/.verify/playwright-browsers" \
-            npx --prefix .cursor/skills/verify-shiba playwright install-deps chromium
-          PLAYWRIGHT_BROWSERS_PATH="$PWD/.verify/playwright-browsers" \
-            npx --prefix .cursor/skills/verify-shiba playwright install chromium
+        run: bash .cursor/skills/verify-shiba/scripts/install-playwright-ci.sh
       - name: verify-shiba (mock GitHub)
         env:
           VERIFY_GITHUB: mock

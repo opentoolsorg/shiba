@@ -33,9 +33,11 @@ test("the dependency consistency check runs in the fast validation lane", () => 
   assert.match(jobBody("biome-knip"), /run: pnpm check:deps/);
 });
 
-test("expensive lanes stop early when a cheaper prerequisite fails", () => {
+test("browser verification starts after the cheap gate without serializing behind check", () => {
   assert.match(jobBody("check"), /^ {4}needs: biome-knip$/m);
-  assert.match(jobBody("verify-shiba"), /^ {4}needs: check$/m);
+  assert.match(jobBody("verify-shiba"), /^ {4}needs: biome-knip$/m);
+  assert.doesNotMatch(jobBody("verify-shiba"), /^ {4}needs: check$/m);
+  assert.match(jobBody("verify-shiba"), /lookup-only: true/);
 });
 
 test("verify-shiba is separately opt-in and ci:deferred is an explicit gate decision", () => {
