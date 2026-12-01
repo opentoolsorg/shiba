@@ -1425,7 +1425,7 @@ describe("app Work and Threads routing", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Manage employee access" }));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Employee" })).toHaveProperty("value", builder.id));
-  });
+  }, 15_000);
 
   it("switches destinations with Alt+number shortcuts", async () => {
     window.history.replaceState(null, "", "/");

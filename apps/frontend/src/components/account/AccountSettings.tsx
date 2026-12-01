@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { authClient } from "../../auth-client";
 import { AUTH_CLIENT_TIMEOUT_MS, withAuthTimeout } from "../../auth-timeout";
+import { unsubscribeFromWebPush } from "../../webpush";
 import type { WhoamiWire } from "../../live-status";
 import { LoadErrorState } from "../LoadErrorState";
 import { Card } from "../settings-ui";
@@ -146,6 +147,7 @@ export function AccountSettings({
     try {
       if (onSignOut) await onSignOut();
       else {
+        await unsubscribeFromWebPush().catch(() => {});
         await authClient.signOut().catch(() => {});
         window.location.reload();
       }
