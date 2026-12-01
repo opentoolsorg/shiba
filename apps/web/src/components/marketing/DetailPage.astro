@@ -2,7 +2,7 @@
 import '../../styles/landing.css';
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import type { MarketingItem } from '../../data/marketing-catalogs';
-import { INDUSTRY_PLAYBOOKS, industryArt } from '../../data/industry-playbooks';
+import { INDUSTRY_PLAYBOOKS } from '../../data/industry-playbooks';
 
 interface Props {
   item: MarketingItem;
@@ -125,14 +125,70 @@ const schemas = [
         <div class="playbook-grid">
           {playbook.cards.map((card, index) => (
             <article class="playbook-card" data-motion="reveal" style={`--lp-i:${index}`}>
-              <div class="playbook-visual">
-                <img class="playbook-art" src={industryArt[card.art]} alt="" width="960" height="640" loading="lazy" decoding="async" />
-                <span class="playbook-scan"></span>
-                {card.logos.map((itemLogo) => (
-                  <span class="playbook-logo" style={`--x:${itemLogo.x}%; --y:${itemLogo.y}%; --float-delay:${itemLogo.delay ?? 0}ms`} title={itemLogo.label}>
-                    <img src={itemLogo.src} alt={itemLogo.label} width="20" height="20" loading="lazy" decoding="async" />
-                  </span>
-                ))}
+              <div class="playbook-visual" data-art={card.art}>
+                <div class="mock-window">
+                  <div class="mock-toolbar">
+                    <span class="mock-dots"><i></i><i></i><i></i></span>
+                    <strong>{card.art === 'briefing' ? 'Employee brief' : card.art === 'project' ? 'Workspace draft' : card.art === 'invoice' ? 'Invoice draft' : card.art === 'records' ? 'Evidence packet' : card.art === 'finance' ? 'Finance queue' : 'Campaign draft'}</strong>
+                    <em>Review required</em>
+                  </div>
+                  <div class="mock-sources" aria-label="Illustrative connected context">
+                    {card.logos.map((itemLogo) => (
+                      <span class="mock-source" title={itemLogo.label}>
+                        <img src={itemLogo.src} alt={itemLogo.label} width="18" height="18" loading="lazy" decoding="async" />
+                      </span>
+                    ))}
+                  </div>
+                  <div class="mock-body">
+                    {card.art === 'briefing' && (
+                      <div class="mock-brief">
+                        <div class="mock-summary">
+                          <span>Today</span>
+                          <strong>3 decisions need review</strong>
+                          <small>Evidence linked · assumptions marked</small>
+                        </div>
+                        <div class="mock-lines"><i style="--w:92%"></i><i style="--w:74%"></i><i style="--w:84%"></i></div>
+                        <div class="mock-approval"><span>Approval queue</span><b>02</b></div>
+                      </div>
+                    )}
+                    {card.art === 'project' && (
+                      <div class="mock-project">
+                        <div class="mock-ticket"><span>SHB-128</span><strong>Scoped implementation brief</strong></div>
+                        <div class="mock-diff"><span class="mock-add">+42</span><span class="mock-del">−11</span><em>checks ready</em></div>
+                        <div class="mock-progress"><i style="--w:68%"></i></div>
+                        <div class="mock-lines compact"><i style="--w:88%"></i><i style="--w:62%"></i></div>
+                      </div>
+                    )}
+                    {card.art === 'invoice' && (
+                      <div class="mock-invoice">
+                        <div class="mock-invoice-head"><span>Invoice draft</span><strong>$1,280.00</strong></div>
+                        <div class="mock-table"><span>Approved work</span><b>$940</b><span>Expenses</span><b>$340</b></div>
+                        <div class="mock-payment">Payment link prepared · not sent</div>
+                      </div>
+                    )}
+                    {card.art === 'records' && (
+                      <div class="mock-records">
+                        <div class="mock-doc-head"><b>Research synthesis</b><span>12 sources</span></div>
+                        <div class="mock-lines"><i style="--w:95%"></i><i style="--w:70%"></i><i style="--w:82%"></i></div>
+                        <div class="mock-tags"><span>verified</span><span>quote</span><span>open question</span></div>
+                      </div>
+                    )}
+                    {card.art === 'finance' && (
+                      <div class="mock-finance">
+                        <div class="mock-ledger"><span>Current</span><b>$4.2k</b><i></i></div>
+                        <div class="mock-ledger"><span>Due soon</span><b>$1.8k</b><i></i></div>
+                        <div class="mock-ledger warning"><span>Needs decision</span><b>$620</b><i></i></div>
+                      </div>
+                    )}
+                    {card.art === 'growth' && (
+                      <div class="mock-growth">
+                        <div class="mock-composer"><span>Campaign angle</span><strong>Proof-led launch note</strong><div class="mock-lines compact"><i style="--w:94%"></i><i style="--w:58%"></i></div></div>
+                        <div class="mock-channels"><span>LinkedIn</span><span>X</span><span>Email</span></div>
+                      </div>
+                    )}
+                  </div>
+                  <div class="mock-footer"><span>Prepared artifact</span><strong>No external action</strong></div>
+                </div>
                 <span class="playbook-caption"><i></i>{card.caption}</span>
               </div>
               <div class="playbook-copy">
@@ -281,41 +337,6 @@ const schemas = [
     background: #f7f1e8;
     isolation: isolate;
   }
-  .playbook-art {
-    width: 100%;
-    height: 100%;
-    display: block;
-    object-fit: cover;
-    transform: scale(1.035);
-    transition: transform 560ms cubic-bezier(.22,1,.36,1), filter 560ms cubic-bezier(.22,1,.36,1);
-  }
-  .playbook-scan {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,.34) 46%, transparent 64%);
-    transform: translateX(-120%);
-    opacity: 0;
-    pointer-events: none;
-  }
-  .playbook-logo {
-    position: absolute;
-    left: var(--x);
-    top: var(--y);
-    z-index: 2;
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    border: 1px solid rgba(31, 26, 46, .1);
-    border-radius: 12px;
-    background: rgba(255,255,255,.88);
-    box-shadow: 0 12px 30px rgba(31, 26, 46, .16), inset 0 1px rgba(255,255,255,.9);
-    backdrop-filter: blur(10px);
-    transform: translateZ(0);
-    animation: playbook-float 3.8s ease-in-out infinite;
-    animation-delay: var(--float-delay);
-  }
-  .playbook-logo img { width: 20px; height: 20px; object-fit: contain; display: block; }
   .playbook-caption {
     position: absolute;
     left: 12px;
@@ -336,25 +357,74 @@ const schemas = [
     backdrop-filter: blur(12px);
   }
   .playbook-caption i { width: 6px; height: 6px; border-radius: 99px; background: #6c5cff; box-shadow: 0 0 0 3px rgba(108,92,255,.13); }
+  .playbook-visual { position: relative; display: flex; min-height: 218px; padding: 13px; background: radial-gradient(circle at 22% 12%, rgba(108,92,255,.13), transparent 32%), linear-gradient(145deg, #f5f2ff, #eef2f7 54%, #f8f6f1); }
+  .mock-window { position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid rgba(31,26,46,.12); border-radius: 15px; background: rgba(255,255,255,.93); box-shadow: 0 18px 42px rgba(31,26,46,.14), inset 0 1px rgba(255,255,255,.92); }
+  .mock-toolbar { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 11px; border-bottom: 1px solid rgba(31,26,46,.09); background: #fff; }
+  .mock-dots { display: inline-flex; gap: 4px; }
+  .mock-dots i { width: 7px; height: 7px; border-radius: 999px; background: #d7d2e6; }
+  .mock-toolbar strong { max-width: 46%; overflow: hidden; color: #29243d; font-size: 10.5px; font-weight: 650; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+  .mock-toolbar em { margin-left: auto; padding: 3px 6px; border-radius: 999px; background: #f0edff; color: #5848df; font: 650 8px/1 var(--lp-font-mono); font-style: normal; letter-spacing: .06em; text-transform: uppercase; }
+  .mock-sources { position: absolute; top: 40px; right: 9px; z-index: 3; display: flex; }
+  .mock-source { display: grid; place-items: center; width: 27px; height: 27px; margin-left: -5px; border: 1px solid rgba(31,26,46,.1); border-radius: 9px; background: #fff; box-shadow: 0 5px 14px rgba(31,26,46,.12); }
+  .mock-source:first-child { margin-left: 0; }
+  .mock-source img { width: 16px; height: 16px; object-fit: contain; display: block; }
+  .mock-body { flex: 1; padding: 13px 12px 10px; background: linear-gradient(180deg, rgba(250,249,255,.72), rgba(244,246,250,.9)); }
+  .mock-footer { display: flex; align-items: center; justify-content: space-between; min-height: 29px; padding: 0 10px; border-top: 1px solid rgba(31,26,46,.08); background: rgba(255,255,255,.82); }
+  .mock-footer span, .mock-footer strong { font: 650 8px/1 var(--lp-font-mono); letter-spacing: .07em; text-transform: uppercase; }
+  .mock-footer span { color: #746e87; }
+  .mock-footer strong { color: #5848df; }
+  .mock-brief, .mock-project, .mock-invoice, .mock-records, .mock-finance, .mock-growth { display: flex; flex-direction: column; gap: 9px; height: 100%; }
+  .mock-summary, .mock-ticket, .mock-invoice-head, .mock-doc-head, .mock-composer { border: 1px solid rgba(31,26,46,.09); border-radius: 10px; background: #fff; box-shadow: 0 4px 12px rgba(31,26,46,.05); }
+  .mock-summary { display: grid; gap: 3px; width: 72%; padding: 9px; }
+  .mock-summary span, .mock-ticket span, .mock-invoice-head span, .mock-doc-head span, .mock-composer > span { color: #756f88; font: 650 8px/1.3 var(--lp-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+  .mock-summary strong, .mock-ticket strong, .mock-composer strong { color: #29243d; font-size: 12px; line-height: 1.25; letter-spacing: -.02em; }
+  .mock-summary small { color: #756f88; font-size: 9px; }
+  .mock-lines { display: grid; gap: 6px; margin-top: 2px; }
+  .mock-lines i { display: block; width: var(--w); height: 6px; border-radius: 999px; background: linear-gradient(90deg, #ddd9e9, #efedf6); }
+  .mock-lines.compact { gap: 5px; margin-top: 7px; }
+  .mock-lines.compact i { height: 5px; }
+  .mock-approval { display: flex; align-items: center; justify-content: space-between; width: 58%; margin-top: auto; padding: 7px 8px; border: 1px solid rgba(88,72,223,.18); border-radius: 9px; background: #f2efff; }
+  .mock-approval span { color: #5848df; font: 650 8px/1 var(--lp-font-mono); text-transform: uppercase; }
+  .mock-approval b { color: #29243d; font-size: 11px; }
+  .mock-ticket { display: grid; gap: 4px; width: 76%; padding: 9px; }
+  .mock-diff { display: flex; align-items: center; gap: 6px; }
+  .mock-diff span, .mock-diff em { padding: 4px 6px; border-radius: 7px; font: 700 9px/1 var(--lp-font-mono); font-style: normal; }
+  .mock-add { background: #e8f8ef; color: #147c45; }
+  .mock-del { background: #fff0f0; color: #b4232f; }
+  .mock-diff em { background: #eceaf8; color: #5848df; }
+  .mock-progress { overflow: hidden; width: 82%; height: 7px; border-radius: 999px; background: #e5e1ed; }
+  .mock-progress i { display: block; width: var(--w); height: 100%; border-radius: inherit; background: linear-gradient(90deg, #6c5cff, #8b7cff); }
+  .mock-invoice-head { display: flex; justify-content: space-between; align-items: center; padding: 9px; }
+  .mock-invoice-head strong { color: #29243d; font-size: 15px; letter-spacing: -.03em; }
+  .mock-table { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; width: 78%; padding: 8px 9px; border-radius: 9px; background: rgba(255,255,255,.72); }
+  .mock-table span { color: #756f88; font-size: 9px; }
+  .mock-table b { color: #29243d; font-size: 9px; text-align: right; }
+  .mock-payment { width: max-content; margin-top: auto; padding: 6px 8px; border-radius: 999px; background: #e8f8ef; color: #147c45; font: 650 8px/1 var(--lp-font-mono); text-transform: uppercase; }
+  .mock-doc-head { display: flex; justify-content: space-between; align-items: center; width: 82%; padding: 8px 9px; }
+  .mock-doc-head b { color: #29243d; font-size: 11px; }
+  .mock-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; }
+  .mock-tags span, .mock-channels span { padding: 5px 7px; border: 1px solid rgba(31,26,46,.09); border-radius: 999px; background: #fff; color: #5f5973; font: 650 8px/1 var(--lp-font-mono); }
+  .mock-ledger { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 3px; overflow: hidden; padding: 8px 9px; border: 1px solid rgba(31,26,46,.08); border-radius: 9px; background: #fff; }
+  .mock-ledger + .mock-ledger { margin-top: -2px; }
+  .mock-ledger span { color: #756f88; font-size: 9px; }
+  .mock-ledger b { color: #29243d; font-size: 10px; }
+  .mock-ledger i { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #6c5cff; }
+  .mock-ledger.warning i { background: #e49b22; }
+  .mock-composer { padding: 9px; }
+  .mock-composer strong { display: block; margin-top: 3px; }
+  .mock-channels { display: flex; gap: 5px; margin-top: auto; }
   .playbook-copy { padding: 20px 20px 22px; }
   .playbook-copy h3 { margin: 0 0 8px; color: var(--lp-ink); font-size: 20px; line-height: 1.18; letter-spacing: -.03em; }
   .playbook-copy p { margin: 0; color: var(--lp-ink2); font-size: 13.5px; line-height: 1.58; }
-  @keyframes playbook-float {
-    0%, 100% { transform: translate3d(0,0,0); }
-    50% { transform: translate3d(0,-5px,0); }
-  }
   @media (hover: hover) {
     .playbook-card:hover {
       transform: translateY(-4px);
       border-color: color-mix(in srgb, var(--lp-accent) 32%, var(--lp-line));
       box-shadow: 0 18px 42px -26px color-mix(in srgb, var(--lp-ink) 34%, transparent), 0 0 0 1px color-mix(in srgb, var(--lp-accent) 8%, transparent);
     }
-    .playbook-card:hover .playbook-art { transform: scale(1.085); filter: saturate(1.08); }
-    .playbook-card:hover .playbook-scan { opacity: 1; transform: translateX(120%); transition: transform 760ms cubic-bezier(.22,1,.36,1), opacity 80ms linear; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .playbook-card, .playbook-art, .playbook-scan { transition: none; }
-    .playbook-logo { animation: none; }
+    .playbook-card { transition: none; }
   }
   @media (max-width: 980px) { .playbook-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
   @media (max-width: 620px) {
