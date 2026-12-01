@@ -29,6 +29,24 @@ current binding matters:
 architecture uses the role names above. Do not claim either binding has been
 renamed until the code and Durable Object migration actually land.
 
+The room/coding orchestrator now exposes its run/approval control slice through
+`agents/orchestrator-operations.ts`. Each operation declares its authority
+`level`, state-changing `effect`, allowed `callers`, and hard `ceiling`; the
+same definition drives the authenticated HTTP route and the MCP/tool exposure.
+The first migrated slice covers queue/list/read/cancel/archive/clear runs and
+list/resolve approvals. Run listing is hard-capped for interactive readers;
+usage, billing, activity, and v1 aggregate readers use explicit offset pages so
+a capped first page is never treated as complete. UI/operator callers preserve
+the existing archive-without-cancel lifecycle, while agent/MCP principals may
+archive only terminal runs they own. MCP cancel/archive calls return only a
+mutation acknowledgement; run detail still requires `runs:read`. Queue
+idempotency keys use an exact encoded scoped receipt namespace separate from
+legacy `queue:` keys; a legacy receipt replays only when the frozen approval
+proves the same queueing owner. Approval resolution remains UI-only because deciding an
+approval is a human act; there is still no MCP approve tool. The rest of the
+orchestrator is not yet behind the layer and must migrate in behavior-sized
+slices rather than file moves.
+
 ## Architectural spine
 
 ```text

@@ -67,18 +67,31 @@ export async function handleUsage(request: Request, env: Env): Promise<Response 
  * usage and billing aggregate those records — the DO's write surface is untouched.
  */
 export async function readStoreRuns(request: Request, env: Env, stub: { fetch(request: Request): Promise<Response> }): Promise<DelegatedRun[] | Response> {
-  const runsRequest = new Request(new URL("/api/runs", request.url), { method: "GET", headers: request.headers });
+  const headers = new Headers(request.headers);
   // Same strip as handleRuns: the clone carries the caller's headers into
   // the DO, where X-Agent-Principal (queuedBy + the /api/spine filter) and
   // X-Shiba-Intake (the local-runtime voucher) read as worker-vouched. This
   // lane forwards a read, never credentials — an inbound copy is a forgery.
-  runsRequest.headers.delete(AGENT_PRINCIPAL_HEADER);
-  runsRequest.headers.delete(LOCAL_INTAKE_HEADER);
-  runsRequest.headers.delete("content-length");
-  runsRequest.headers.delete("content-type");
-  await signInternalRequest(runsRequest, env);
-  const runsResponse = await stub.fetch(runsRequest);
-  if (!runsResponse.ok) return runsResponse;
-  const body = (await runsResponse.json()) as { runs?: DelegatedRun[] };
-  return Array.isArray(body.runs) ? body.runs : [];
+  headers.delete(AGENT_PRINCIPAL_HEADER);
+  headers.delete(LOCAL_INTAKE_HEADER);
+  headers.delete("content-length");
+  headers.delete("content-type");
+  const runs: DelegatedRun[] = [];
+  for (let offset = 0, pages = 0; pages < 1000; pages += 1) {
+    const pageUrl = new URL("/api/runs", request.url);
+    pageUrl.searchParams.set("offset", String(offset));
+    const pageRequest = new Request(pageUrl, { method: "GET", headers });
+    await signInternalRequest(pageRequest, env);
+    const runsResponse = await stub.fetch(pageRequest);
+    if (!runsResponse.ok) return runsResponse;
+    const body = (await runsResponse.json()) as { runs?: DelegatedRun[]; hasMore?: boolean; nextOffset?: number };
+    const page = Array.isArray(body.runs) ? body.runs : [];
+    runs.push(...page);
+    if (body.hasMore !== true) return runs;
+    if (!Number.isInteger(body.nextOffset) || Number(body.nextOffset) <= offset) {
+      return Response.json({ error: "Run registry pagination did not advance." }, { status: 502 });
+    }
+    offset = Number(body.nextOffset);
+  }
+  return Response.json({ error: "Run registry pagination exceeded its safety bound." }, { status: 502 });
 }

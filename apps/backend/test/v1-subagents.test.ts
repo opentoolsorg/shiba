@@ -21,7 +21,7 @@ function fixture(path: string, options: { records?: DelegatedRun[]; visible?: De
   const request = new Request(`https://worker.test/api/v1${path}`, { method: options.method ?? "GET" });
   const forward = vi.fn(async (_method: string, route: string) => {
     if (options.failure) return Response.json({ error: "store unavailable" }, { status: options.failure });
-    if (route === "/api/runs") return Response.json({ runs: options.visible ?? records });
+    if (route === "/api/runs" || route.startsWith("/api/runs?")) return Response.json({ runs: options.visible ?? records, hasMore: false });
     const id = decodeURIComponent(route.slice("/api/runs/".length));
     const run = records.find((item) => item.runId === id);
     return run ? Response.json({ run }) : Response.json({ error: "Run not found." }, { status: 404 });

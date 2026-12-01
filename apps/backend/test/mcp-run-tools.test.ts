@@ -110,6 +110,7 @@ describe("registerRunTools", () => {
         baseBranch: "dev",
         publishPullRequest: true,
         testCommand: ["pnpm", "test"],
+        commandId: "mcp-queue-1",
         kind: "email_send", // must not reach the orchestrator
       },
       agent,
@@ -133,9 +134,19 @@ describe("registerRunTools", () => {
     expect(orchestrator.state.pendingApprovals?.[0]?.kind ?? "run").toBe("run");
     expect(route.names).toEqual(["default"]);
 
+    const replayed = await registry.invoke(
+      "queue_run",
+      { repoUrl: "https://github.com/o/r", task: "fix the flaky test", baseBranch: "dev", publishPullRequest: true, testCommand: ["pnpm", "test"], commandId: "mcp-queue-1" },
+      agent,
+    );
+    expect(data(replayed).approvalId).toBe(approvalId);
+    expect(data(replayed).deduped).toBe(true);
+    expect(route.names).toEqual(["default", "default"]);
+    expect(orchestrator.state.pendingApprovals).toHaveLength(1);
+
     const listed = await registry.invoke("list_approvals", {}, agent);
     expect((data(listed).approvals as Array<{ approvalId: string }>).map((a) => a.approvalId)).toEqual([approvalId]);
-    expect(outcomes()).toEqual(["queue_run:pending_approval", "list_approvals:ok"]);
+    expect(outcomes()).toEqual(["queue_run:pending_approval", "queue_run:pending_approval", "list_approvals:ok"]);
   });
 
   it("refuses a token without sandbox:exec before reaching the orchestrator", async () => {
@@ -164,6 +175,41 @@ describe("registerRunTools", () => {
     expect(outcomes()).toEqual(["run_status:denied", "queue_run:denied"]);
   });
 
+  it("cancel_run and archive_run return only mutation acknowledgements to exec-only tokens", async () => {
+    const { orchestrator, registry } = setup();
+    const execOnly: TokenRecord = { ...agent, scopes: ["sandbox:exec"] };
+    orchestrator.setState({
+      runs: [{
+        ...createRun({
+          runId: "owned-run",
+          sandboxId: "s-owned-run",
+          repoUrl: "https://github.com/o/r",
+          task: "secret task text",
+          baseBranch: "main",
+          publishPullRequest: false,
+          queuedBy: "claude-code",
+        }),
+        status: "running",
+        diff: "secret diff",
+        summary: "secret summary",
+      }],
+    });
+
+    const cancelled = await registry.invoke("cancel_run", { runId: "owned-run" }, execOnly);
+    expect(cancelled.isError).toBeUndefined();
+    expect(data(cancelled)).toEqual({ ok: true, runId: "owned-run" });
+
+    const archived = await registry.invoke("archive_run", { runId: "owned-run" }, execOnly);
+    expect(archived.isError).toBeUndefined();
+    expect(data(archived)).toEqual({ ok: true, runId: "owned-run" });
+
+    const serialized = JSON.stringify([data(cancelled), data(archived)]);
+    expect(serialized).not.toMatch(/secret task text|secret diff|secret summary|"run"|status/);
+    const read = await registry.invoke("run_status", { runId: "owned-run" }, execOnly);
+    expect(read.isError).toBe(true);
+    expect((read.content[0] as { text: string }).text).toContain('missing scope "runs:read"');
+  });
+
   it("refuses an invalid repo via the orchestrator's own validation", async () => {
     const { orchestrator, registry, outcomes } = setup();
     for (const repoUrl of ["https://gitlab.com/o/r", "not a url", 42]) {
@@ -185,6 +231,10 @@ describe("registerRunTools", () => {
         { threadKey: "default", approvalId: "e1", repoUrl: "a@x.dev", task: "send", kind: "email_send", payload: { body_text: "secret" }, status: "pending", createdAt: Date.now() },
       ],
     });
+    const activeArchive = await registry.invoke("archive_run", { runId: "r1" }, agent);
+    expect(activeArchive.isError).toBe(true);
+    expect((activeArchive.content[0] as { text: string }).text).toContain("Agent principals can archive only terminal runs");
+
     const listed = await registry.invoke("list_runs", { limit: 2 }, agent);
     expect((data(listed).runs as Array<{ runId: string }>).map((r) => r.runId)).toEqual(["r3", "r2"]);
     const one = await registry.invoke("run_status", { runId: "r2" }, agent);
@@ -198,13 +248,13 @@ describe("registerRunTools", () => {
     registerEmailTools(registry, env);
     registerMemoryTools(registry, env);
     const names = registry.tools().map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(["queue_run", "run_status", "list_runs", "list_approvals"]));
+    expect(names).toEqual(expect.arrayContaining(["queue_run", "run_status", "list_runs", "list_approvals", "cancel_run", "archive_run"]));
     expect(names.filter((n) => /approve|decide|resolve/i.test(n))).toEqual([]);
     expect(
       Object.fromEntries(
-        registry.tools().filter((t) => ["queue_run", "run_status", "list_runs", "list_approvals"].includes(t.name)).map((t) => [t.name, t.scope]),
+        registry.tools().filter((t) => ["queue_run", "run_status", "list_runs", "list_approvals", "cancel_run", "archive_run"].includes(t.name)).map((t) => [t.name, t.scope]),
       ),
-    ).toEqual({ queue_run: "sandbox:exec", run_status: "runs:read", list_runs: "runs:read", list_approvals: "runs:read" });
+    ).toEqual({ queue_run: "sandbox:exec", cancel_run: "sandbox:exec", archive_run: "sandbox:exec", run_status: "runs:read", list_runs: "runs:read", list_approvals: "runs:read" });
   });
 
   it("scopes runs and approvals to the calling principal", async () => {
@@ -261,5 +311,15 @@ describe("registerRunTools", () => {
       }),
     );
     expect(foreignCancel.status).toBe(404);
+
+    // The same operation contract is exposed to scoped MCP callers: the owner
+    // may cancel and later archive its own run, while the foreign principal
+    // remains hidden at the DO boundary above.
+    const cancelled = await registry.invoke("cancel_run", { runId }, agent);
+    expect(cancelled.isError).toBeUndefined();
+    expect(data(cancelled)).toEqual({ ok: true, runId });
+    const archived = await registry.invoke("archive_run", { runId }, agent);
+    expect(archived.isError).toBeUndefined();
+    expect(data(archived)).toEqual({ ok: true, runId });
   });
 });

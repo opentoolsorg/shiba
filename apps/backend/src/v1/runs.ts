@@ -165,3 +165,21 @@ export async function handleRuns(ctx: V1Context): Promise<Response | null> {
   const queued = await response.json() as { approvalId?: string };
   return Response.json({ ok: true, result: { threadId: id, status: "waiting", approvalId: queued.approvalId } }, { status: 202 });
 }
+
+/** Read every visible run through the DO's explicit offset pages; aggregates must never consume a truncated first page as complete. */
+export async function readAllRuns(ctx: V1Context): Promise<DelegatedRun[] | Response> {
+  const runs: DelegatedRun[] = [];
+  for (let offset = 0, pages = 0; pages < 1000; pages += 1) {
+    const response = await ctx.forward("GET", `/api/runs?offset=${offset}`);
+    if (!response.ok) return response;
+    const body = await response.json() as { runs?: DelegatedRun[]; hasMore?: boolean; nextOffset?: number };
+    const page = Array.isArray(body.runs) ? body.runs : [];
+    runs.push(...page);
+    if (body.hasMore !== true) return runs;
+    if (!Number.isInteger(body.nextOffset) || Number(body.nextOffset) <= offset) {
+      return Response.json({ ok: false, error: "run_pagination_stalled" }, { status: 502 });
+    }
+    offset = Number(body.nextOffset);
+  }
+  return Response.json({ ok: false, error: "run_pagination_limit" }, { status: 502 });
+}

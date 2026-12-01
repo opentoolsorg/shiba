@@ -47,6 +47,7 @@ import { publicRunMessage, runTimedOut } from "./public-error.js";
 import { rejectCrossSiteDashboardMutation } from "./request-auth.js";
 import { reviewerTask } from "./review/prompt.js";
 import { v1RunQueueBody } from "./v1/run-intake.js";
+import { readAllRuns } from "./v1/runs.js";
 
 export interface V1RouteDeps {
   authorize?: (request: Request, env: Env) => Promise<V1Principal | null>;
@@ -227,9 +228,8 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
   };
   const path = id ? `/api/runs/${encodeURIComponent(id)}` : "/api/runs";
   if (request.method === "GET" && !id) {
-    const response = await forward("GET", path);
-    if (!response.ok) return response;
-    const { runs } = await response.json() as { runs: DelegatedRun[] };
+    const runs = await readAllRuns(ctx);
+    if (runs instanceof Response) return runs;
     return Response.json(resource === "reviews"
       ? { reviews: runs.filter((run) => laneForRun(run) === "needs_review" && run.archivedAt === undefined).map(v1Thread) }
       : { threads: runs.map(v1Thread) });
