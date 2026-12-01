@@ -65,6 +65,45 @@ export const slackSyncMemberAccountSchema = z.object({
 });
 export type SlackSyncMemberAccount = z.infer<typeof slackSyncMemberAccountSchema>;
 
+/** Browser-safe DM mirror metadata. It identifies the private Shiba room, not the external participants. */
+export const slackSyncDmLinkSchema = z.object({
+  dmLinkId: z.string(),
+  connectionId: z.string(),
+  memberAccountId: z.string(),
+  externalConversationId: z.string(),
+  externalConversationName: z.string().nullable(),
+  roomId: z.string(),
+  state: slackSyncLinkStateSchema,
+  historyPercent: z.number().int().min(0).max(100),
+  historyComplete: z.boolean(),
+  retryAfterAt: z.number().int().nullable(),
+  lastEventAt: z.number().int().nullable(),
+  lastPolledAt: z.number().int().nullable(),
+  lastError: z.string().nullable(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+  unlinkedAt: z.number().int().nullable(),
+});
+export type SlackSyncDmLink = z.infer<typeof slackSyncDmLinkSchema>;
+
+export const slackSyncHealthSchema = z.object({
+  eventVolume24h: z.number().int().nonnegative(),
+  inboundBacklog: z.number().int().nonnegative(),
+  inboundDead: z.number().int().nonnegative(),
+  outboundPending: z.number().int().nonnegative(),
+  outboundUnknown: z.number().int().nonnegative(),
+  outboundBlocked: z.number().int().nonnegative(),
+  operationPending: z.number().int().nonnegative(),
+  operationUnsupported: z.number().int().nonnegative(),
+  rateLimitedLinks: z.number().int().nonnegative(),
+  pausedLinks: z.number().int().nonnegative(),
+  dmLinksTotal: z.number().int().nonnegative(),
+  dmLinksPaused: z.number().int().nonnegative(),
+  lastEventAt: z.number().int().nullable(),
+  remediation: z.array(z.string()),
+});
+export type SlackSyncHealth = z.infer<typeof slackSyncHealthSchema>;
+
 export const slackSyncOutboundStatusSchema = z.enum(["pending", "sending", "sent", "failed", "unknown", "blocked"]);
 export type SlackSyncOutboundStatus = z.infer<typeof slackSyncOutboundStatusSchema>;
 export const slackSyncOutboundSchema = z.object({
@@ -88,6 +127,8 @@ export const slackSyncStateSchema = z.object({
   links: z.array(slackSyncChannelLinkSchema),
   memberAccount: slackSyncMemberAccountSchema.nullable(),
   outbound: z.array(slackSyncOutboundSchema),
+  dmLinks: z.array(slackSyncDmLinkSchema).optional(),
+  health: slackSyncHealthSchema.optional(),
 });
 export type SlackSyncState = z.infer<typeof slackSyncStateSchema>;
 
@@ -101,16 +142,26 @@ export const slackSyncLinkCreateSchema = z.object({
   channelName: z.string().min(1).max(160).optional(),
   history: z.boolean().optional(),
 });
+export const teamsSyncLinkCreateSchema = slackSyncLinkCreateSchema.extend({
+  teamId: z.string().min(1).max(128),
+});
 export const slackSyncSettingsSchema = z.object({ autoLink: z.boolean() });
 export const slackSyncBackfillSchema = z.object({ resume: z.boolean().optional() });
 export const slackSyncMemberBeginSchema = z.object({
   requestId: z.string().min(1).max(64),
   consent: z.literal(true),
+  dmConsent: z.boolean().optional(),
 });
 export const slackSyncMemberDecisionSchema = z.object({
   requestId: z.string().min(1).max(64),
   action: z.enum(["disconnect"]),
   consent: z.literal(true),
 });
+export const slackSyncDmConsentSchema = z.object({
+  requestId: z.string().min(1).max(64),
+  enabled: z.boolean(),
+  consent: z.literal(true),
+});
+export type SlackSyncDmConsent = z.infer<typeof slackSyncDmConsentSchema>;
 
 export type SlackSyncMemberBegin = z.infer<typeof slackSyncMemberBeginSchema>;

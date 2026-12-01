@@ -108,6 +108,24 @@ describe("authenticated collaboration rooms", () => {
     ).toBe(2);
   });
 
+  it("does not allow owners to widen provider DM mirror rooms", async () => {
+    const f = fixture();
+    const created = await json<{ room: { roomId: string } }>(
+      await f.send("/rooms", "POST", { title: "Teams private chat", visibility: "private" }),
+    );
+    const roomId = created.room.roomId;
+    const now = Date.now();
+    f.sqlite.prepare("INSERT INTO sync_connections (connection_id,tenant_id,workspace_id,provider,external_workspace_id,installation_id,status,auto_link,connected_by_user_id,connected_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("conn_mirror", "self-hosted", "default", "teams", "tenant1", "teams:install", "connected", 0, "owner@example.test", now, now);
+    f.sqlite.prepare("INSERT INTO sync_member_accounts (member_account_id,tenant_id,workspace_id,provider,connection_id,external_workspace_id,user_id,native_account_id,external_user_id,scopes_json,status,dm_opt_in,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("mem_mirror", "self-hosted", "default", "teams", "conn_mirror", "tenant1", "owner@example.test", "native-owner", "teams-user", "[]", "active", 1, now, now);
+    f.sqlite.prepare("INSERT INTO sync_dm_links (dm_link_id,tenant_id,workspace_id,provider,connection_id,member_account_id,user_id,external_conversation_id,room_id,state,active,history_percent,history_complete,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("dm_mirror", "self-hosted", "default", "teams", "conn_mirror", "mem_mirror", "owner@example.test", "chat1", roomId, "syncing", 1, 0, 0, now, now);
+    expect((await f.send(`/rooms/${roomId}/members`, "POST", { userId: "teammate@example.test" }))?.status).toBe(403);
+    expect((await f.send(`/rooms/${roomId}/agents`, "POST", { profileId: "agent1", profileVersion: 1 }))?.status).toBe(403);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_memberships WHERE room_id=?").get(roomId)!.count).toBe(1);
+  });
+
   it("denies unauthenticated users, nonmembers, and cross-tenant room reads", async () => {
     const f = fixture();
     const room = await json<{ room: { roomId: string } }>(

@@ -102,6 +102,7 @@ Open the row that matches the task. Do not preload the full set.
 ## Channel synchronization summary
 
 Slack and Teams synchronization are workspace integration lanes, not agent execution lanes. Both use provider-authenticated ingress, durable raw-event storage before side effects, cursor-based backfill, deterministic platform message identity, linked-room mapping, exact outbound echo suppression, and revocation fences. Slack uses signed Events API deliveries; Teams uses Graph subscription lookup plus per-link random client state. Member reply-as-self is a separate delegated user grant, never the application or bot credential. Agent/system messages are not mirrored outward.
+ Opt-in direct-message and mutation mirroring is application-fenced per consenting member in private rooms; attachments stay in bounded private storage, outbound mutations use durable idempotent operations, and sync health exposes backlog, pause, and remediation state without credential material.
 
 Use [Channel acceptance matrix](docs/architecture/channel-acceptance.md) for behavior/invariant detail and [Security and authority model](docs/architecture/security-model.md) for credential ownership. Those notes are canonical; this section is only the routing summary.
 

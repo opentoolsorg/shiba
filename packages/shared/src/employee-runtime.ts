@@ -69,6 +69,13 @@ export const employeeRuntimeMemoryDeleteSchema = z.object({
 });
 export type EmployeeRuntimeMemoryDeleteRequest = z.infer<typeof employeeRuntimeMemoryDeleteSchema>;
 
+/** One-way promotion of an actor-private thread memory into employee/workspace scope. */
+export const employeeRuntimeMemoryPromoteSchema = z.object({
+  memoryId: z.string().trim().min(1).max(128),
+  conversationId: z.string().trim().min(1).max(128),
+}).strict();
+export type EmployeeRuntimeMemoryPromoteRequest = z.infer<typeof employeeRuntimeMemoryPromoteSchema>;
+
 export const employeeRuntimeMemoryUndoSchema = z.object({
   conversationId: z.string().trim().min(1).max(128).default("default"),
 }).strict();
@@ -169,6 +176,25 @@ export interface EmployeeRuntimeDelegationLineage {
   employeePath: string[];
 }
 
+export interface EmployeeRuntimeDelegationCancellationFailure {
+  delegationId: string;
+  childEmployeeId: string;
+  childConversationId: string;
+  childExecutionId?: string;
+  error: string;
+}
+
+export interface EmployeeRuntimeDelegationReceipt {
+  childExecutionId?: string;
+  outcome: "completed" | "blocked" | "failed" | "cancelled";
+  answerHash?: string;
+  recordedAt: number;
+  cancellation?: {
+    propagated: boolean;
+    failures: EmployeeRuntimeDelegationCancellationFailure[];
+  };
+}
+
 export interface EmployeeRuntimeDelegation {
   id: string;
   conversationId: string;
@@ -176,12 +202,15 @@ export interface EmployeeRuntimeDelegation {
   childEmployeeId: string;
   childConversationId: string;
   childExecutionId?: string;
-  status: "pending" | "completed" | "blocked" | "failed";
+  status: "pending" | "completed" | "blocked" | "failed" | "cancelled";
   task: string;
   lineage: EmployeeRuntimeDelegationLineage;
   permissionCeiling: string[];
   result?: string;
   error?: string;
+  cancelledAt?: number;
+  cancellationReason?: string;
+  receipt?: EmployeeRuntimeDelegationReceipt;
   createdAt: number;
   updatedAt: number;
 }

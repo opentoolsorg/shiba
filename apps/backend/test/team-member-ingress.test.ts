@@ -252,11 +252,12 @@ describe("full Worker ingress for restricted native team members", () => {
     const pending = f.sqlite.prepare("SELECT * FROM sync_member_oauth").get()!;
     expect(pending).toMatchObject({ connection_id: "conn1", request_id: "req-teams-oauth", state: "pending" });
     expect(pending.input_hash).toMatch(/^[a-f0-9]{64}$/);
-    expect(JSON.parse(String(pending.scopes_json))).toEqual(["offline_access", "openid", "profile", "User.Read", "ChannelMessage.Send"]);
+    const expectedMemberScopes = ["offline_access", "openid", "profile", "User.Read", "ChannelMessage.Send", "ChannelMessage.ReadWrite"];
+    expect(JSON.parse(String(pending.scopes_json))).toEqual(expectedMemberScopes);
 
     const graphFetch = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const url = String(input);
-      if (url.includes("login.microsoftonline.com")) return Response.json({ access_token: "teams-access", refresh_token: "teams-refresh" });
+      if (url.includes("login.microsoftonline.com")) return Response.json({ access_token: "teams-access", refresh_token: "teams-refresh", scope: expectedMemberScopes.join(" ") });
       if (url.includes("graph.microsoft.com")) return Response.json({ id: "graph-user", displayName: "Member" });
       throw new Error(`Unexpected network access: ${url}`);
     });

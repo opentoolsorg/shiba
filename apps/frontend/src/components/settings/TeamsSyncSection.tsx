@@ -20,6 +20,7 @@ export function TeamsSyncSection({ workspaceId }: { workspaceId: string }): JSX.
   const [state, setState] = useState<SlackSyncState | null>(null);
   const [rooms, setRooms] = useState<Array<{ roomId: string; title: string }>>([]);
   const [roomId, setRoomId] = useState("");
+  const [teamId, setTeamId] = useState("");
   const [channelId, setChannelId] = useState("");
   const [channelName, setChannelName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export function TeamsSyncSection({ workspaceId }: { workspaceId: string }): JSX.
       if (payload.authorizationUrl) window.location.assign(payload.authorizationUrl); else await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } finally { setBusy(false); }
   };
-  const link = async (event: FormEvent) => { event.preventDefault(); await post("/api/teams/sync/links", { roomId, channelId: channelId.trim(), ...(channelName.trim() ? { channelName: channelName.trim() } : {}), history: true }); setChannelId(""); setChannelName(""); };
+  const link = async (event: FormEvent) => { event.preventDefault(); await post("/api/teams/sync/links", { roomId, teamId: teamId.trim(), channelId: channelId.trim(), ...(channelName.trim() ? { channelName: channelName.trim() } : {}), history: true }); setTeamId(""); setChannelId(""); setChannelName(""); };
   const connection = state?.connection ?? null;
   return <Card>
     <div className="border-b border-[var(--border-1)] px-5 py-4">
@@ -65,11 +66,12 @@ export function TeamsSyncSection({ workspaceId }: { workspaceId: string }): JSX.
         </div> : null}
       </div>
       {connection?.status === "connected" ? <>
-        {state?.canManage ? <form onSubmit={(event) => void link(event)} className="grid gap-2 rounded-lg border border-[var(--border-1)] p-3 md:grid-cols-[1fr_1fr_1fr_auto]">
+        {state?.canManage ? <form onSubmit={(event) => void link(event)} className="grid gap-2 rounded-lg border border-[var(--border-1)] p-3 md:grid-cols-[1fr_1fr_1fr_1fr_auto]">
           <select aria-label="Shiba room" value={roomId} onChange={(event) => setRoomId(event.target.value)} className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]">{rooms.map((room) => <option key={room.roomId} value={room.roomId}>{room.title}</option>)}</select>
+          <input aria-label="Teams team ID" value={teamId} onChange={(event) => setTeamId(event.target.value)} placeholder="00000000-0000-0000-0000-000000000000" className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]" />
           <input aria-label="Teams channel ID" value={channelId} onChange={(event) => setChannelId(event.target.value)} placeholder="19:abcdef@thread.tacv2" className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]" />
           <input aria-label="Teams channel name" value={channelName} onChange={(event) => setChannelName(event.target.value)} placeholder="General (optional)" className="rounded-md border border-[var(--border-2)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--fg)]" />
-          <button type="submit" disabled={busy || !roomId || !channelId.trim()} className="rounded-md bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--primary-foreground)] disabled:opacity-50">Link channel</button>
+          <button type="submit" disabled={busy || !roomId || !teamId.trim() || !channelId.trim()} className="rounded-md bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--primary-foreground)] disabled:opacity-50">Link channel</button>
         </form> : null}
         <div className="space-y-2">{(state?.links ?? []).map((item) => <div key={item.linkId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-1)] px-3 py-2">
           <div className="min-w-0"><div className="text-xs font-medium text-[var(--fg)]">{item.externalChannelName ?? item.externalChannelId}</div><div className="text-[11px] text-[var(--muted-foreground-2)]">{item.state} · history {item.historyPercent}%{item.retryAfterAt && item.retryAfterAt > Date.now() ? " · rate limited" : ""}{item.lastError ? ` · ${item.lastError}` : ""}</div></div>
@@ -79,6 +81,19 @@ export function TeamsSyncSection({ workspaceId }: { workspaceId: string }): JSX.
           <div><div className="text-xs font-medium text-[var(--fg)]">Reply as yourself</div><div className="text-xs text-[var(--muted-foreground-2)]">{state?.memberAccount?.status === "active" ? `Connected as Teams user ${state.memberAccount.externalUserId}` : "Connect your Teams account so room replies are sent as you."}</div></div>
           {state?.memberAccount?.status === "active" ? <button type="button" disabled={busy} onClick={() => void post("/api/teams/sync/member/disconnect", { requestId: rid(), action: "disconnect", consent: true })} className="rounded-md border border-[var(--border-2)] px-3 py-2 text-xs text-[var(--fg)]">Disconnect account</button> : <button type="button" disabled={busy} onClick={() => void post("/api/teams/sync/member/begin", { requestId: rid(), consent: true })} className="rounded-md bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--primary-foreground)] disabled:opacity-50">Connect Teams account</button>}
         </div>
+        {state?.memberAccount?.status === "active" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-3 py-3">
+          <div className="max-w-xl"><div className="text-xs font-medium text-[var(--fg)]">Direct-message sync</div><div className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{state.memberAccount.dmOptIn ? "Enabled only for your account. Teams chats are copied into private rooms visible to you, not the workspace." : "Off by default. Enabling it reauthorizes your Teams account with delegated chat read/write scope and starts near-live polling; Microsoft does not provide per-chat OAuth grants."}</div></div>
+          {state.memberAccount.dmOptIn ? <button type="button" disabled={busy} onClick={() => void post("/api/teams/sync/member/dm", { requestId: rid(), enabled: false, consent: true })} className="rounded-md border border-[var(--destructive)]/30 px-3 py-2 text-xs text-[var(--destructive)]">Revoke DM sync</button> : <button type="button" disabled={busy} onClick={() => void post("/api/teams/sync/member/dm/begin", { requestId: rid(), enabled: true, consent: true })} className="rounded-md border border-[var(--border-2)] px-3 py-2 text-xs text-[var(--fg)] disabled:opacity-50">Enable DM sync</button>}
+        </div> : null}
+        {(state?.dmLinks?.length ?? 0) > 0 ? <div className="rounded-lg border border-[var(--border-1)] px-3 py-2 text-[11px] text-[var(--muted-foreground-2)]">{state?.dmLinks?.length} private DM mirror{state?.dmLinks?.length === 1 ? "" : "s"} · {(state?.dmLinks ?? []).filter((item) => item.state === "syncing").length} syncing</div> : null}
+        {state?.health ? <section className="rounded-lg border border-[var(--border-1)] px-3 py-3" aria-label="Teams sync health">
+          <div className="text-xs font-medium text-[var(--fg)]">Sync health</div>
+          <div className="mt-2 grid gap-2 text-[11px] text-[var(--muted-foreground-2)] sm:grid-cols-3">
+            <span>{state.health.eventVolume24h} events / 24h</span><span>{state.health.inboundBacklog} inbound backlog</span><span>{state.health.outboundPending + state.health.operationPending} outbound pending</span>
+            <span>{state.health.rateLimitedLinks} rate limited</span><span>{state.health.pausedLinks} paused links</span><span>{state.health.outboundUnknown} uncertain deliveries</span>
+          </div>
+          {state.health.remediation.length > 0 ? <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">{state.health.remediation.slice(0, 3).map((item) => <li key={item}>{item}</li>)}</ul> : null}
+        </section> : null}
         {(state?.outbound ?? []).filter((item) => item.status !== "sent").length > 0 ? <section className="space-y-2" aria-label="Pending outbound replies">
           <div className="text-xs font-medium text-[var(--fg)]">Pending outbound replies</div>
           {(state?.outbound ?? []).filter((item) => item.status !== "sent").slice(0, 3).map((item) => <div key={item.outboundId} className="rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-3 py-2">

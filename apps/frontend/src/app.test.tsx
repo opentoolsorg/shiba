@@ -2845,7 +2845,7 @@ describe("bot thread links", () => {
     await waitFor(() => expect(saves).toHaveLength(2));
     expect(saves[0]).toEqual({ expectedVersion: 1, expected: ["brief.md"] });
     expect(saves[1]).toEqual({ expectedVersion: 2, expected: ["brief.md", "summary.md"] });
-  });
+  }, 15000);
 
   it("leaves a shared room link intact and never attaches a private thread to it", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");

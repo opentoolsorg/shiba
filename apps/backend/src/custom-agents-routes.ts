@@ -160,7 +160,7 @@ export async function handleCustomAgents(
   }
 
   const runtimeRoute = url.pathname.match(
-    /^\/api\/custom-agents\/([^/]+)\/runtime\/(chat\/stream\/resume|chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|memory\/undo|routines|routines\/delete|cancel|clear|recover)\/?$/,
+    /^\/api\/custom-agents\/([^/]+)\/runtime\/(chat\/stream\/resume|chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|memory\/promote|memory\/undo|routines|routines\/delete|cancel|clear|recover)\/?$/,
   );
   if (runtimeRoute) {
     let runtimeAgentId: string;
@@ -182,11 +182,13 @@ export async function handleCustomAgents(
               ? "memory-update"
               : runtimeRoute[2] === "memory/delete"
                 ? "memory-delete"
-                : runtimeRoute[2] === "memory/undo"
-                  ? "memory-undo"
-                  : runtimeRoute[2] === "routines/delete"
-                    ? "routine-delete"
-                    : runtimeRoute[2]!;
+                : runtimeRoute[2] === "memory/promote"
+                  ? "memory-promote"
+                  : runtimeRoute[2] === "memory/undo"
+                    ? "memory-undo"
+                    : runtimeRoute[2] === "routines/delete"
+                      ? "routine-delete"
+                      : runtimeRoute[2]!;
     return handleEmployeeRuntimeRequest(request, env, auth, runtimeAgentId, action);
   }
 
