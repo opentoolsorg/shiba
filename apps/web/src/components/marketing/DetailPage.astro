@@ -125,12 +125,12 @@ const schemas = [
         <div class="playbook-grid">
           {playbook.cards.map((card, index) => (
             <article class="playbook-card" data-motion="reveal" style={`--lp-i:${index}`}>
-              <div class="playbook-visual" aria-hidden="true">
+              <div class="playbook-visual">
                 <img class="playbook-art" src={industryArt[card.art]} alt="" width="960" height="640" loading="lazy" decoding="async" />
                 <span class="playbook-scan"></span>
                 {card.logos.map((itemLogo) => (
                   <span class="playbook-logo" style={`--x:${itemLogo.x}%; --y:${itemLogo.y}%; --float-delay:${itemLogo.delay ?? 0}ms`} title={itemLogo.label}>
-                    <img src={itemLogo.src} alt="" width="20" height="20" loading="lazy" decoding="async" />
+                    <img src={itemLogo.src} alt={itemLogo.label} width="20" height="20" loading="lazy" decoding="async" />
                   </span>
                 ))}
                 <span class="playbook-caption"><i></i>{card.caption}</span>

@@ -34,3 +34,9 @@ test('homepage hero is centered and flows directly into the interactive dashboar
   assert.ok(page.indexOf('class="hero-copy"') < page.indexOf('<ThemedScreenshot />'));
   assert.match(page, /data-surface-tab="dashboard"|ThemedScreenshot/);
 });
+
+test('playbook integration names and captions remain available to screen readers', () => {
+  const detail = readFileSync(new URL('../src/components/marketing/DetailPage.astro', import.meta.url), 'utf8');
+  assert.equal(detail.includes('class="playbook-visual" aria-hidden="true"'), false);
+  assert.match(detail, /alt=\{itemLogo\.label\}/);
+});
