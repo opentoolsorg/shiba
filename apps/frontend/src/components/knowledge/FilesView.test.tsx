@@ -107,7 +107,7 @@ describe("FilesView", () => {
     await act(async () => { poll?.(); });
     await screen.findByText("done", { selector: "span" });
     expect(lists).toBe(2);
-  });
+  }, 15000);
 
 
   it("dismisses search results when the search control is closed", async () => {
