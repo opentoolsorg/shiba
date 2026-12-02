@@ -1,0 +1,15 @@
+---
+import MarketingPage from '../layouts/MarketingPage.astro';
+const title = 'Status — Shiba';
+const description = 'Current honest Shiba product status: deployed prototype, open source, approval-first, with measured production metrics not yet published.';
+---
+<MarketingPage title={title} description={description} path="/status/" breadcrumbs={[{name:'Home',path:'/'},{name:'Status',path:'/status/'}]}>
+  <main class="shell py-16 max-w-4xl">
+    <p class="eyebrow">Status</p><h1>Deployed prototype.</h1>
+    <p class="lead">This page is intentionally static and conservative. Shiba is open source and the product surface is deployed, but public uptime, incident, and performance metrics are not published yet because they are not measured here.</p>
+    <div class="mt-10 grid gap-4">
+      <article class="border border-[var(--line)] rounded-[var(--r-md)] bg-[var(--card)] p-5"><h2 class="text-xl">What is true today</h2><ul class="mt-3 list-disc pl-5 text-[var(--ink-2)] space-y-2"><li>The repository is public under AGPL-3.0-only.</li><li>The product uses approval-before-execution for sandbox work.</li><li>The marketing site and app deployment are under active development.</li></ul></article>
+      <article class="border border-[var(--line)] rounded-[var(--r-md)] bg-[var(--card)] p-5"><h2 class="text-xl">What we do not claim</h2><ul class="mt-3 list-disc pl-5 text-[var(--ink-2)] space-y-2"><li>No uptime percentage is shown because it is not measured on this page.</li><li>No enterprise support, SLA, or production-readiness guarantee is implied.</li><li>No unattended approval or persistent-login computer mode is claimed.</li></ul></article>
+    </div>
+  </main>
+</MarketingPage>

@@ -1,0 +1,26 @@
+---
+import MarketingPage from '../layouts/MarketingPage.astro';
+const title = 'Pricing — Shiba';
+const description = 'Shiba is free open-source software. Optional hosted workspace credits are prepaid whole-dollar top-ups from $5 to $500 and are debited by measured run cost.';
+---
+<MarketingPage title={title} description={description} path="/pricing/" breadcrumbs={[{name:'Home',path:'/'},{name:'Pricing',path:'/pricing/'}]}>
+  <main class="shell py-16 max-w-5xl">
+    <p class="eyebrow">Pricing</p>
+    <h1>Free software. Metered runtime credits.</h1>
+    <p class="lead">Shiba is AGPL-3.0 open-source software. You can self-host it without paying Shiba for the software. The hosted workspace credit system is prepaid and usage-based: credits are whole-dollar top-ups from $5 to $500, and spend is the measured cost of your runs since billing started.</p>
+    <div class="grid md:grid-cols-3 gap-4 mt-10">
+      <article class="border border-[var(--line)] rounded-[var(--r-md)] bg-[var(--card)] p-6 shadow-[var(--shadow-soft)]"><p class="eyebrow">Software</p><h2 class="text-3xl mt-2">$0</h2><p>Open source under AGPL-3.0-only. Hosting, Cloudflare resources, model usage, and your own infrastructure are separate costs.</p></article>
+      <article class="border border-[var(--line)] rounded-[var(--r-md)] bg-[var(--card)] p-6 shadow-[var(--shadow-soft)]"><p class="eyebrow">Top-up</p><h2 class="text-3xl mt-2">$5–$500</h2><p>Whole-dollar prepaid credits through Stripe Checkout when billing is configured. No subscription tier is required by the software.</p></article>
+      <article class="border border-[var(--line)] rounded-[var(--r-md)] bg-[var(--card)] p-6 shadow-[var(--shadow-soft)]"><p class="eyebrow">Spend</p><h2 class="text-3xl mt-2">Per run</h2><p>Each prepaid credit pays for measured run usage. A settled run debits its measured cost once from the append-only workspace ledger. Stripe refunds remove the corresponding unused credit amount; credits do not expire in the current ledger implementation.</p></article>
+    </div>
+    <section class="mt-12 border border-[var(--line)] rounded-[var(--r-md)] bg-[var(--panel)] p-6">
+      <h2 class="text-2xl">What this does not include</h2>
+      <ul class="mt-4 space-y-2 text-[var(--ink-2)] list-disc pl-5">
+        <li>No seat pricing, team-size tiers, or invented enterprise package.</li>
+        <li>No automatic approval, publishing, or external action. Human approval remains separate.</li>
+        <li>No promise that hosting or model usage is free; those costs depend on your deployment and providers.</li>
+      </ul>
+    </section>
+    <div class="mt-10 flex gap-3 flex-wrap"><a class="button" href="https://app.tryshiba.dev/tasks/">Open app</a><a class="button button-outline" href="/docs/self-hosting/">Self-host Shiba</a></div>
+  </main>
+</MarketingPage>

@@ -1,0 +1,12 @@
+---
+import MarketingPage from '../layouts/MarketingPage.astro';
+const title = 'Changelog — Shiba';
+const description = 'Release and product changes for Shiba, linked to the public repository while the first packaged release process is still being established.';
+---
+<MarketingPage title={title} description={description} path="/changelog/" breadcrumbs={[{name:'Home',path:'/'},{name:'Changelog',path:'/changelog/'}]}>
+  <main class="shell py-16 max-w-4xl">
+    <p class="eyebrow">Changelog</p><h1>Public changes.</h1>
+    <p class="lead">The canonical changelog is the repository history and GitHub release list. The npm package lane is intentionally not claimed here until a release is actually published.</p>
+    <article class="mt-10 border border-[var(--line)] rounded-[var(--r-md)] bg-[var(--card)] p-6"><h2 class="text-2xl">Unreleased / current development</h2><p class="mt-3">Active launch work includes installation documentation, approval-first product surfaces, marketplace discovery, and deployment hardening. Verify exact changes in the public commit history rather than relying on generated marketing copy.</p><p class="mt-4"><a class="button button-outline" href="https://github.com/opentoolsorg/shiba/releases" target="_blank" rel="noopener noreferrer">GitHub releases ↗</a> <a class="button button-outline" href="https://github.com/opentoolsorg/shiba/commits/main" target="_blank" rel="noopener noreferrer">Commit history ↗</a></p></article>
+  </main>
+</MarketingPage>
