@@ -343,6 +343,18 @@ export const MARKETING_NAV_MENUS: MarketingNavMenu[] = [
 				title: 'Catalog',
 				items: [
 					{
+						title: 'Employee templates',
+						description: 'Reviewed role briefs',
+						href: '/integrations/#marketplace-employee-templates',
+						icon: BookOpen01Icon,
+					},
+					{
+						title: 'Plugin packages',
+						description: 'Static manifest imports',
+						href: '/integrations/#marketplace-plugin-packages',
+						icon: LibraryIcon,
+					},
+					{
 						title: 'App catalog',
 						description: 'Available app entries',
 						href: '/integrations/#app-catalog',
@@ -359,6 +371,12 @@ export const MARKETING_NAV_MENUS: MarketingNavMenu[] = [
 						description: 'Reusable instructions',
 						href: '/integrations/#skill-templates',
 						icon: BookOpen01Icon,
+					},
+					{
+						title: 'Memory sources',
+						description: 'Facts and private context',
+						href: '/integrations/#marketplace-memory-sources',
+						icon: BrainIcon,
 					},
 					{
 						title: 'Planned tools',

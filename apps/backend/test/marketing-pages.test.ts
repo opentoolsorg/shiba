@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CURATED_MCP_VENDORS, INTEGRATION_CATALOG } from "@shiba/shared";
+import { AGENT_TEMPLATES, CURATED_MCP_VENDORS, INTEGRATION_CATALOG } from "@shiba/shared";
 import { describe, expect, it } from "vitest";
 import { SKILL_LIBRARY } from "../src/skill-library/index.js";
 
@@ -83,6 +83,22 @@ describe.skipIf(!built)("new marketing pages", () => {
     expect(html).toContain("Catalog entries, not connected accounts.");
     expect(html).toContain("Skills do not connect accounts.");
     expect(html).toContain("No automatic execution or publishing.");
+    expect(html).toContain("A marketplace of capabilities.");
+    expect(html).toContain("No automatic authority.");
+    expect(html).toContain(`${AGENT_TEMPLATES.length} role briefs`);
+    for (const fragment of ["marketplace-employee-templates", "marketplace-plugin-packages", "marketplace-memory-sources"]) {
+      expect(html).toContain(`id="${fragment}"`);
+    }
+    for (const copy of [
+      "Agent package imports",
+      "Memory and private sources",
+      "Nothing is installed, connected, executed, or granted before review.",
+      "Memory is inspectable and forgettable; it is not a marketplace plugin yet.",
+    ]) {
+      expect(html).toContain(copy);
+    }
+    expect(html).toContain('id="catalog-filter"');
+    expect(html).toContain("Showing all catalog entries.");
   });
 
   it("publishes distinct, canonical and indexable story and signup pages with light and dark theme support", () => {

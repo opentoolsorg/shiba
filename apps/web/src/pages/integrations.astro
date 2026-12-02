@@ -7,6 +7,7 @@ import '../styles/landing.css';
 import { INTEGRATION_CATALOG } from '../../../../packages/shared/src/integration-catalog';
 import { CURATED_MCP_VENDORS } from '../../../../packages/shared/src/curated-mcp-vendors';
 import { SKILL_LIBRARY } from '../../../backend/src/skill-library';
+import { AGENT_TEMPLATES } from '../../../../packages/shared/src/agent-templates';
 
 
 const repoUrl = 'https://github.com/opentoolsorg/shiba';
@@ -41,6 +42,77 @@ const workflows = [
   },
 ];
 
+
+const marketplaceCategories = [
+  {
+    id: 'marketplace-employee-templates',
+    eyebrow: 'Templates',
+    title: 'Employee templates',
+    count: `${AGENT_TEMPLATES.length} role briefs`,
+    status: 'Available',
+    copy: 'Start from reviewed role instructions, expected deliverables, and approval boundaries. Adapt the brief before giving it work.',
+    action: 'Use templates',
+    href: '/docs/templates/',
+  },
+  {
+    id: 'marketplace-plugin-packages',
+    eyebrow: 'Plugins',
+    title: 'Agent package imports',
+    count: 'Static JSON',
+    status: 'Declarative only',
+    copy: 'Paste OpenClaw, Hermes, Grok, or ChatGPT-style plugin manifests and review a translated employee bundle. Package code never runs.',
+    action: 'Import safely',
+    href: '/docs/templates/#static-agent-package-manifests',
+  },
+  {
+    id: 'marketplace-skill-templates',
+    eyebrow: 'Skills',
+    title: 'Skill templates',
+    count: `${SKILL_LIBRARY.length} draft workflows`,
+    status: 'Private drafts',
+    copy: 'Install reusable instructions as private drafts, review the exact text, then attach them deliberately to an employee.',
+    action: 'Review skills',
+    href: '#skill-templates',
+  },
+  {
+    id: 'marketplace-mcp-presets',
+    eyebrow: 'MCP',
+    title: 'Remote MCP presets',
+    count: `${CURATED_MCP_VENDORS.length} server presets`,
+    status: 'Configure + test',
+    copy: 'Add vendor-documented remote MCP servers, connect the account yourself, discover tools, and grant only the required scope.',
+    action: 'Configure MCP',
+    href: '#mcp-presets',
+  },
+  {
+    id: 'marketplace-app-catalog',
+    eyebrow: 'Connectors',
+    title: 'Workspace connectors',
+    count: `${INTEGRATION_CATALOG.length} app entries`,
+    status: 'Connect explicitly',
+    copy: 'Browse setup paths for the tools your team uses. Catalog entries are not connected accounts or proof of vendor acceptance.',
+    action: 'Browse connectors',
+    href: '#app-catalog',
+  },
+  {
+    id: 'marketplace-memory-sources',
+    eyebrow: 'Memory',
+    title: 'Memory and private sources',
+    count: 'Built in',
+    status: 'User controlled',
+    copy: 'Add manual facts, private sources, and employee working memory. Memory is inspectable and forgettable; it is not a marketplace plugin yet.',
+    action: 'Manage memory',
+    href: '/docs/context-and-memory/',
+  },
+];
+
+const trustModel = [
+  ['Reviewed catalog', 'Built-in templates, skills, MCP presets, and connector entries ship in the AGPL source you can inspect.'],
+  ['Static imports', 'A pasted plugin manifest becomes a reviewable bundle. Hooks, commands, scripts, installers, stdio servers, secrets, and package code are rejected or ignored.'],
+  ['Explicit connection', 'Remote MCP and connectors still require setup, sign-in, discovery, connection tests, and scoped employee grants.'],
+  ['Human approval', 'A template, skill, plugin package, memory source, connector, or schedule never authorizes execution or publication by itself.'],
+];
+
 const boundaries = [
   {
     title: 'Approval is its own decision',
@@ -62,16 +134,16 @@ const boundaries = [
 ---
 
 <MarketingPage
-  title="Integrations — Shiba AI Employees"
-  description="Plan how Shiba fits the tools your team uses: illustrative workflows, a catalog of planned tools, and the approval boundaries that keep every run in your hands."
+  title="Capability marketplace — templates, plugins, skills, MCP and connectors | Shiba"
+  description="Browse Shiba employee templates, static plugin package imports, reusable skills, remote MCP presets, connectors, memory sources, and the approval boundaries that keep every connection explicit."
   path="/integrations/"
   breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Integrations', path: '/integrations/' }]}
 >
   <div class="landing">
     <section class="lp-shell hero" data-motion="hero" aria-labelledby="integrations-title">
       <p class="lp-eyebrow">Your workspace, on your terms</p>
-      <h1 id="integrations-title">Your tools.<br /><span class="accent">Your AI employee.</span></h1>
-      <p class="hero-copy">Browse app integrations, remote MCP server presets, and reusable skills. Configure access in your workspace and keep the decision to run in your own hands.</p>
+      <h1 id="integrations-title">A marketplace of capabilities.<br /><span class="accent">No automatic authority.</span></h1>
+      <p class="hero-copy">Browse employee templates, declarative plugin packages, reusable skills, remote MCP presets, workspace connectors, and memory sources. Connect only what your installation needs; every listing stays separate from access, execution, and approval.</p>
       <div class="actions">
         <a class="lp-btn lp-btn-primary" href="#directory">Explore the directory <span aria-hidden="true">↓</span></a>
         <a class="lp-btn lp-btn-secondary" href="/docs/configuration/">Read the setup guide <span aria-hidden="true">↗</span></a>
@@ -90,7 +162,49 @@ const boundaries = [
         <div class="tool-chip chip-e">Your configured AI tool</div>
         <div class="tool-chip chip-f">Schedule · a request</div>
       </figure>
-      <p class="caption">Conceptual illustration, not a connection-status view. Browse app catalog entries, MCP presets, and draft skills below. None of these listings indicates a connected account. A request never replaces human approval.</p>
+      <p class="caption">Conceptual illustration, not a connection-status view. Catalog entries, static imports, memory sources, MCP presets, and skills do not indicate a connected account. A request never replaces human approval.</p>
+    </section>
+
+
+    <section class="lp-shell marketplace" aria-labelledby="marketplace-title">
+      <div class="marketplace-head" data-motion="reveal">
+        <div>
+          <p class="lp-eyebrow">Capability marketplace</p>
+          <h2 class="lp-h2" id="marketplace-title">Add capability.<br />Keep authority separate.</h2>
+        </div>
+        <p>Shiba borrows the useful part of a plugin marketplace: one place to discover capabilities. It does not copy the dangerous part: silent code execution, automatic account access, or install-means-approved behavior.</p>
+      </div>
+      <div class="marketplace-grid">
+        {marketplaceCategories.map((item) => (
+          <article id={item.id} class="marketplace-card lp-card-lift" data-motion="reveal">
+            <div class="marketplace-card-top"><span>{item.eyebrow}</span><strong>{item.status}</strong></div>
+            <h3>{item.title}</h3>
+            <p class="marketplace-count">{item.count}</p>
+            <p>{item.copy}</p>
+            {item.href.startsWith('#') ? <a href={item.href}>{item.action} <span aria-hidden="true">↓</span></a> : <a href={item.href}>{item.action} <span aria-hidden="true">→</span></a>}
+          </article>
+        ))}
+      </div>
+      <div class="import-preview" data-motion="reveal">
+        <div class="import-copy">
+          <p class="eyebrow">STATIC PLUGIN PACKAGE IMPORT</p>
+          <h3>Hermes-style package in. Reviewed Shiba employee out.</h3>
+          <p>Paste declarative <code>plugin.json</code> and optional remote <code>mcp.json</code> metadata in the dashboard. Shiba translates instructions and requirements into its normal employee-bundle review screen. Nothing is installed, connected, executed, or granted before review.</p>
+          <a class="text-link" href="/docs/templates/#static-agent-package-manifests">Read the import contract <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="import-card" role="img" aria-label="Illustrative static plugin manifest translated into a reviewed Shiba employee bundle">
+          <div class="import-file">
+            <span>plugin.json</span>
+            <code>{"{ name, instructions }"}</code>
+          </div>
+          <div class="import-arrow" aria-hidden="true">↓</div>
+          <div class="import-result">
+            <strong>Review translated bundle</strong>
+            <span>Instructions · requirements · warnings · digest</span>
+            <em>No code executed · no account connected</em>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="lp-band" aria-labelledby="workflows-title">
@@ -122,6 +236,14 @@ const boundaries = [
     </section>
 
     <div class="lp-shell directory-content">
+
+    <div class="directory-toolbar" aria-label="Filter capability catalog">
+      <label class="catalog-search">Search capabilities
+        <input id="catalog-filter" type="search" placeholder="Search templates, skills, MCP, connectors…" autocomplete="off" />
+      </label>
+      <p id="catalog-filter-status" role="status">Showing all catalog entries.</p>
+    </div>
+
     <nav class="intro-links directory-nav" aria-label="Integration directory sections">
       <a class="text-link" href="#app-catalog">{INTEGRATION_CATALOG.length} app entries</a>
       <a class="text-link" href="#mcp-presets">{CURATED_MCP_VENDORS.length} MCP presets</a>
@@ -133,7 +255,7 @@ const boundaries = [
       <div class="catalog-heading"><div><p class="eyebrow">APP DIRECTORY</p><h2 id="app-catalog-title">Tools for your team's work</h2></div><p class="catalog-meta">Catalog entries, not connected accounts. OpenConnector availability depends on your deployment.</p></div>
       <div class="integration-grid">
         {INTEGRATION_CATALOG.map((app) => (
-          <article class="integration-card lp-card-lift">
+          <article class="integration-card lp-card-lift" data-catalog-card data-search={(app.name + " " + app.summary).toLowerCase()}>
             <div class="card-heading"><IntegrationLogos providerKey={app.id} /><h3>{app.name}</h3></div>
             <p class="card-description">{app.summary}</p>
             <div class="card-bottom"><p class="verification">{app.openConnectorServiceIds?.length ? 'OpenConnector catalog mapping · requires service availability and account connection.' : app.kind === 'mcp' ? 'MCP catalog entry · requires server setup and authorization.' : app.kind === 'webhook' ? 'Webhook setup path · configure and verify in your workspace.' : 'Native setup path · verify access in your workspace.'} Not evidence of a live-tested account.</p><a class="docs-link" href={app.docsUrl}>Provider reference <span aria-hidden="true">↗</span></a></div>
@@ -146,7 +268,7 @@ const boundaries = [
       <div class="catalog-heading"><div><p class="eyebrow">REMOTE MCP SERVERS</p><h2 id="mcp-presets-title">Bring tools into a task</h2></div><p class="catalog-meta">Curated server presets, not automatic connections. Sign-in depends on deployment and vendor support.</p></div>
       <div class="integration-grid">
         {CURATED_MCP_VENDORS.map((vendor) => (
-          <article class="integration-card lp-card-lift">
+          <article class="integration-card lp-card-lift" data-catalog-card data-search={(vendor.name + " remote mcp server").toLowerCase()}>
             <div class="card-heading"><IntegrationLogos providerKey={vendor.catalogId} /><h3>{vendor.name}</h3></div>
             <p class="card-description">Configure the {vendor.name} remote MCP preset in your workspace, then authorize the account and tools you want to use.</p>
             <div class="card-bottom"><p class="verification">Requires configuration and a connection test. Sensitive actions still need approval.</p><a class="docs-link" href={vendor.docsUrl}>Server documentation <span aria-hidden="true">↗</span></a></div>
@@ -159,7 +281,7 @@ const boundaries = [
       <div class="catalog-heading"><div><p class="eyebrow">REUSABLE WORKFLOWS</p><h2 id="skill-templates-title">Start with a skill template</h2></div><p class="catalog-meta">Install from the workspace skill library as a draft, review the instructions, then select it for a task. Skills do not connect accounts.</p></div>
       <div class="integration-grid">
         {SKILL_LIBRARY.map((skill) => (
-          <article class="integration-card lp-card-lift">
+          <article class="integration-card lp-card-lift" data-catalog-card data-search={(skill.name + " " + skill.summary + " skill template").toLowerCase()}>
             <div class="card-heading"><h3>{skill.name}</h3></div>
             <p class="card-description">{skill.summary}</p>
             <div class="card-bottom"><p class="verification">Draft workflow template · review before use. No automatic execution or publishing.</p><a class="docs-link" href="/docs/skills/">Skill setup guide <span aria-hidden="true">→</span></a></div>
@@ -171,6 +293,21 @@ const boundaries = [
     </div>
 
     <PlannedCatalog />
+
+
+    <section class="lp-shell trust-model" aria-labelledby="trust-model-title">
+      <div class="section-head" data-motion="reveal">
+        <div>
+          <p class="lp-eyebrow">Marketplace trust model</p>
+          <h2 class="lp-h2" id="trust-model-title">Discovery is useful.<br />Silent install is not.</h2>
+        </div>
+      </div>
+      <div class="trust-model-grid">
+        {trustModel.map(([title, copy]) => (
+          <article data-motion="reveal"><h3>{title}</h3><p>{copy}</p></article>
+        ))}
+      </div>
+    </section>
 
     <section class="lp-band" aria-labelledby="boundaries-title">
       <div class="lp-shell lp-section trust-grid" data-motion="reveal">
@@ -208,9 +345,58 @@ const boundaries = [
 <script>
   import { initLandingMotion } from '../lib/landing-motion';
   initLandingMotion();
+
+  const filter = document.getElementById('catalog-filter');
+  const status = document.getElementById('catalog-filter-status');
+  const cards = Array.from(document.querySelectorAll('[data-catalog-card]'));
+  filter?.addEventListener('input', () => {
+    if (!(filter instanceof HTMLInputElement)) return;
+    const query = filter.value.trim().toLowerCase();
+    let shown = 0;
+    for (const card of cards) {
+      const match = !query || (card.getAttribute('data-search') || card.textContent || '').toLowerCase().includes(query);
+      if (card instanceof HTMLElement) card.hidden = !match;
+      if (match) shown += 1;
+    }
+    if (status) status.textContent = query ? `Showing ${shown} matching catalog ${shown === 1 ? 'entry' : 'entries'}.` : 'Showing all catalog entries.';
+  });
 </script>
 
 <style>
+
+  .marketplace { padding-block: 72px 56px; }
+  .marketplace-head { display: grid; grid-template-columns: 1.2fr .8fr; gap: 32px; align-items: end; margin-bottom: 32px; }
+  .marketplace-head > p { margin: 0; color: var(--lp-ink2); font-size: 16px; line-height: 1.65; max-width: 520px; }
+  .marketplace-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .marketplace-card { display: flex; flex-direction: column; min-height: 260px; padding: 24px; border: 1px solid var(--lp-line); border-radius: 22px; background: var(--lp-card); }
+  .marketplace-card-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; font: 10px var(--lp-font-mono); text-transform: uppercase; letter-spacing: .1em; color: var(--lp-accent); }
+  .marketplace-card-top strong { color: var(--lp-ink); font-weight: 500; }
+  .marketplace-card h3 { margin: 22px 0 0; font-size: 26px; line-height: 1.12; letter-spacing: -.03em; }
+  .marketplace-count { margin: 8px 0 14px; color: var(--lp-accent); font: 11px var(--lp-font-mono); text-transform: uppercase; letter-spacing: .08em; }
+  .marketplace-card p:not(.marketplace-count) { color: var(--lp-ink2); font-size: 14px; line-height: 1.6; }
+  .marketplace-card a { margin-top: auto; display: inline-flex; align-items: center; min-height: 44px; color: var(--lp-accent); font: 500 12px/1.5 'Geist Mono', monospace; text-decoration: underline; text-underline-offset: 4px; }
+  .import-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center; margin-top: 40px; padding: 28px; border: 1px solid var(--lp-line2); border-radius: 24px; background: var(--lp-panel); }
+  .import-copy h3 { margin: 0 0 12px; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.08; letter-spacing: -.04em; }
+  .import-copy p:not(.eyebrow) { color: var(--lp-ink2); line-height: 1.65; }
+  .import-copy code { font: .92em var(--lp-font-mono); }
+  .import-card { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); box-shadow: var(--lp-shadow); }
+  .import-file, .import-result { border: 1px solid var(--lp-line2); border-radius: 12px; padding: 14px; }
+  .import-file { display: flex; justify-content: space-between; gap: 16px; color: var(--lp-ink2); font: 12px var(--lp-font-mono); }
+  .import-arrow { text-align: center; color: var(--lp-accent); font-size: 22px; }
+  .import-result { display: grid; gap: 5px; background: var(--lp-raised); }
+  .import-result strong { color: var(--lp-ink); }
+  .import-result span, .import-result em { color: var(--lp-ink2); font-size: 12px; line-height: 1.5; }
+  .import-result em { font-style: normal; color: var(--lp-accent); }
+  .directory-toolbar { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 24px; padding: 18px; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); }
+  .catalog-search { display: grid; gap: 7px; flex: 1; max-width: 520px; color: var(--lp-ink); font: 11px var(--lp-font-mono); text-transform: uppercase; letter-spacing: .08em; }
+  .catalog-search input { min-height: 46px; border: 1px solid var(--lp-line2); border-radius: 999px; background: var(--lp-raised); color: var(--lp-ink); padding: 0 16px; font: 14px 'Geist', sans-serif; }
+  .catalog-search input:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
+  #catalog-filter-status { margin: 0; color: var(--lp-ink2); font-size: 13px; }
+  .trust-model { padding-block: 64px; }
+  .trust-model-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .trust-model-grid article { padding: 22px; border-top: 2px solid var(--lp-ink); background: var(--lp-card); }
+  .trust-model-grid h3 { margin: 0 0 10px; font-size: 17px; }
+  .trust-model-grid p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.6; }
 
   .directory-content { padding-block: 48px; }
   .directory-nav { display: flex; flex-wrap: wrap; gap: 24px; padding-bottom: 32px; }
@@ -229,8 +415,8 @@ const boundaries = [
   .card-bottom { margin-top: auto; }
   .verification { font-size: 13px; }
   .docs-link { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-top: 1px solid var(--lp-line); font-size: 13px; }
-  @media (max-width: 900px) { .integration-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .catalog-heading { grid-template-columns: 1fr; } }
-  @media (max-width: 600px) { .integration-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .integration-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .catalog-heading, .marketplace-head, .import-preview { grid-template-columns: 1fr; } .marketplace-grid, .trust-model-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .integration-grid, .marketplace-grid, .trust-model-grid { grid-template-columns: 1fr; } .directory-toolbar { align-items: stretch; flex-direction: column; } }
 
   .tool-chip { display: flex; align-items: center; gap: 8px; }
 
