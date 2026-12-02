@@ -129,12 +129,25 @@ jobs:
             if ($found) { $exe = $found.FullName }
           }
           if (-not (Test-Path $exe)) { throw 'Installed shiba.exe was not found.' }
-          $process = Start-Process -FilePath $exe -PassThru
+          $debugPort = 9223
+          $process = Start-Process -FilePath $exe -ArgumentList "--remote-debugging-port=$debugPort" -PassThru
           Start-Sleep -Seconds 12
           $running = Get-Process -Id $process.Id -ErrorAction SilentlyContinue
           if (-not $running) { throw 'Shiba exited during the first 12 seconds after install.' }
+          $targets = $null
+          foreach ($attempt in 1..10) {
+            try {
+              $targets = Invoke-RestMethod -Uri "http://127.0.0.1:$debugPort/json/list" -TimeoutSec 2
+              if ($targets) { break }
+            } catch {
+              Start-Sleep -Seconds 1
+            }
+          }
+          $setupTarget = $targets | Where-Object { $_.url -like 'file://*setup.html*' } | Select-Object -First 1
+          if (-not $setupTarget) { throw 'The first-run setup window did not load setup.html.' }
           Stop-Process -Id $process.Id -Force
           Write-Output "Installed and launched $exe"
+          Write-Output "First-run setup target loaded: $($setupTarget.url)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
