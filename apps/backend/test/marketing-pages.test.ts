@@ -87,10 +87,14 @@ describe.skipIf(!built)("new marketing pages", () => {
 
   it("publishes distinct, canonical and indexable story and signup pages with light and dark theme support", () => {
     const why = page("why-shiba/index.html");
+    const essay = page("blog/why-i-built-shiba/index.html");
     const waitlist = page("waitlist/index.html");
     expect(why).toContain('href="https://tryshiba.dev/why-shiba/"');
     expect(waitlist).toContain('href="https://tryshiba.dev/waitlist/"');
-    expect(why).toContain("Choosing a tool");
+    expect(why).toContain("AI employees without surrendering the company.");
+    expect(why).toContain("Three claims you can inspect");
+    expect(essay).toContain("Choosing a tool");
+    expect(essay).toContain("I wanted background execution");
     expect(why).not.toMatch(/cloudroom/i);
     expect(waitlist).toContain('id="waitlist-form"');
     expect(waitlist).toContain('name="consent"');
@@ -100,8 +104,8 @@ describe.skipIf(!built)("new marketing pages", () => {
     expect(waitlist).toContain("theme-toggle-btn");
     expect(why).toContain("theme-toggle-btn");
     expect(waitlist).toContain("shiba-theme");
-    // Founder-voice narrative body copy, not just layout chrome.
-    expect(why).toContain("I wanted background execution");
+    // Founder-voice narrative body copy lives on the blog essay; the buyer page keeps the licence claim.
+    expect(essay).toContain("I wanted background execution");
     expect(why).toContain("AGPL-3.0-only");
   });
 });

@@ -18,6 +18,11 @@ export async function GET() {
 	const entries: Array<{ path: string; lastmod?: string }> = [
 		{ path: '/' },
 		{ path: '/why-shiba/' },
+		{ path: '/pricing/' },
+		{ path: '/licensing/' },
+		{ path: '/security/' },
+		{ path: '/compare/viktor/' },
+		{ path: '/blog/why-i-built-shiba/' },
 		{ path: '/about/' },
 		{ path: '/waitlist/' },
 		{ path: '/network/' },
