@@ -76,7 +76,7 @@ For one run, capture:
 1. Model request id, gateway route, input/output token counts, cost from the ledger.
 2. The per-run egress allowlist in force (`SHIBA_SANDBOX_EGRESS_ALLOWLIST`, `config/flags.ts:110`).
 3. A call to a host **not** on the allowlist → capture the refusal verbatim.
-4. `env` dumped **inside** the sandbox, grepped for the provider key prefix → expect `0` hits.
+4. A credential-absence check **inside** the sandbox that emits only names and a boolean (`credentialHits: 0`) — never a matching line. A grep that prints the key leaks it exactly when the check matters. Recipe: `00-architecture-decisions.md` §C.
 
 Emit one JSON artifact:
 
@@ -94,7 +94,7 @@ Emit one JSON artifact:
 Run the harness against the live deployment and write `docs/verification/live-model-2026-12-07.md`: the artifact, the ledger row, wall-clock per run, and the cold-start number.
 
 - **Accept:** request id + refusal + zero credential hits + ledger row in one document, with the commit SHA.
-- **Read:** if the provider is not `cloudflare`, the document must open with the downgrade line — "egress is not edge-enforced on this provider" — and Day 6 must not claim it.
+- **Read:** if the provider is not `cloudflare`, LT-10 is **NOT RUN** (not "passed"), gate Check 3 is scored partial/failed, and the document must open with the downgrade line — "egress is not edge-enforced on this provider" — and Day 6 must not claim it.
 - **Commit:** `d3(proof): live model call evidence`
 
 ## 4. 24-hour clock

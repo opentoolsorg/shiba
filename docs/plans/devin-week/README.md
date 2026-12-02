@@ -52,7 +52,7 @@ Every day uses the same clock shape, which is why 24 hours is usable rather than
 
 ## How to use this folder
 
-1. Read `../2026-12-02-devin-7-day-dispatch.md` once — kickoff prompt, branch/worktree convention, shared-file contention table.
+1. Read [`00-architecture-decisions.md`](00-architecture-decisions.md) once — 8 ADRs, the live-test matrix, the credential-check rule, the egress-fallback contract, and the manifest-inspection recipe. Then `../2026-12-02-30-day-plan.md` for scope.
 2. Give Devin **one day file at a time**, plus `surface-track.md` from day 4. A session that reads all eight plans work it is not cleared to do.
 3. Each day file starts with a `Start state` block. If a check differs, stop and report before writing code.
 4. Each day ends with a `Handoff` section naming the exact values the next day consumes — that is the contract between sessions.
@@ -71,3 +71,17 @@ Not "out because it does not fit" — out because doing it in a week produces so
 ## The invariant every day repeats
 
 Approval is pre-dispatch and hash-bound. No lane may add an auto-approve path, an approve-over-MCP verb, approval reuse, or a credential inside a container. A lane that believes it needs one has misread its ticket — it stops and says which.
+
+## Appendix — the seven site changes, with the reason
+
+Folded here from the retired draft so there is one place for it.
+
+| # | Change | Why | Where |
+|---|---|---|---|
+| 1 | Primary CTA enters the product; self-host secondary | Neither hero button currently shows the product | `index.astro:93-94` |
+| 2 | The gate gets a hash and a timestamp above the fold | "Approved before it runs — here is the hash" is the claim no competitor can copy | hero + run doc |
+| 3 | Install line on the landing page | A technical buyer decides in 15 seconds whether this is real | second screen |
+| 4 | Real prepaid prices, no tiers | Seat-based competitors cannot match per-run debit; invented tiers erase the difference | `/pricing` |
+| 5 | Capability matrix over "works with Slack/Teams/web" | Naming the gap buys more trust than implying parity | `/docs/channels` |
+| 6 | "What this does not do" | No preserved logins, no unattended approvals, no SSO | below pricing |
+| 7 | One label per destination | "Open app" in nav + "Self-host" in hero reads as two products | nav + hero + docs |

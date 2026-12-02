@@ -61,11 +61,15 @@ L3 starts immediately, in parallel with the human publish. L1 and L3 touch disjo
 mkdir -p /tmp/e && cd /tmp/e
 npx --yes @shiba/selfhost@latest --plan
 npx --yes @shiba/selfhost@latest --dir /tmp/shiba-probe
-node -e "const m=require('/tmp/e/node_modules/@shiba/selfhost/lib/release-manifest.json');console.log(m)"
+# npx runs from its own cache; it does NOT create node_modules here.
+cd /tmp && rm -rf shiba-pkg && mkdir shiba-pkg && cd shiba-pkg
+npm pack @shiba/selfhost@latest
+tar -xOf shiba-selfhost-*.tgz package/lib/release-manifest.json | head -20
 cd /Users/princepal/shiba && pnpm selfhost:smoke
 ```
 
 - Manifest must show `version: "0.1.0"`, `url` = the `v0.1.0` release asset, and a `sha256` that matches the `.sha256` file on the release.
+- If there is **no** manifest (the manual `npm publish` path does not write one — only the release workflow does), record "manifest absent — manual publish path", and treat `--plan` + a successful `--dir` install as the acceptance. See `00-architecture-decisions.md` §F.
 - Write `docs/verification/install-2026-12-03.md` with the raw output of all four commands.
 - **Accept:** `--plan` exits 0 and prints a plan without a repo checkout; manifest version == tag; smoke passes.
 - **Never:** edit the CLI, the manifest, or the smoke script to make this pass.
