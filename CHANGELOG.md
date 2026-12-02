@@ -15,6 +15,10 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- MCP server-mode collaboration reads: scoped `list_rooms` and `read_messages`
+  tools on the existing `/mcp` gateway, plus dashboard approval links in
+  `queue_run` and run approval listings. Approval remains human-only; there is
+  no MCP approve verb.
 - Employee runtime operation controls: bounded delegation, cancellation fencing,
   memory promotion, inspectable employee memory, workspace goal/plan ledgers,
   and honest employee readiness state.
