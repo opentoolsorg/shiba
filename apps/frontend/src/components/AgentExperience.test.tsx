@@ -37,20 +37,23 @@ describe("agent sidebar", () => {
 });
 
 describe("agent sidebar entry point", () => {
-  it("opens the bot's own page and panel when a host supplies the bot entry point", () => {
+  it("expands the bot row without opening its page even when a host supplies a bot entry point", () => {
     const onOpenAgent = vi.fn();
     render(<AgentSidebar agents={[agent]} threads={threads} selectedId="bound" onOpenThread={vi.fn()} onNewThread={vi.fn()} onManage={vi.fn()} onOpenAgent={onOpenAgent} />);
     fireEvent.click(screen.getAllByRole("button", { name: /Research bot/ })[0]!);
-    expect(onOpenAgent).toHaveBeenCalledWith(agent);
+    expect(onOpenAgent).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Competitor brief" })).toBeTruthy();
   });
 
-  it("falls back to the bot's newest thread when no bot entry point is supplied", () => {
+  it("expands the bot row without opening its newest thread", () => {
     const onOpenThread = vi.fn();
     render(<AgentSidebar agents={[agent]} threads={threads} selectedId="bound" onOpenThread={onOpenThread} onNewThread={vi.fn()} onManage={vi.fn()} />);
     fireEvent.click(screen.getAllByRole("button", { name: /Research bot/ })[0]!);
-    expect(onOpenThread).toHaveBeenCalledWith("bound");
+    expect(onOpenThread).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Competitor brief" })).toBeTruthy();
   });
 });
+
 
 describe("agent conversation", () => {
   it("starts a shared conversation only after a click, without transferring private participants or history", () => {
