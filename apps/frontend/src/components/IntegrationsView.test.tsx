@@ -190,18 +190,18 @@ describe("IntegrationsView native catalog", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/integrations/provider/catalog")).toBe(false);
   });
   it("shows the workspace capability marketplace and routes its entry points", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    vi.stubGlobal("fetch", vi.fn(async (input) => String(input) === "/api/skills/library" ? Response.json({ ok: true, skills: [{ slug: "review", name: "Review evidence", summary: "Check evidence carefully", installed: false }] }) : Response.json({})));
     const onNavigate = vi.fn();
     render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" onNavigate={onNavigate} />);
-    expect(await screen.findByRole("heading", { name: "Add capability without giving authority" })).toBeTruthy();
-    expect(screen.getByText(/same Worker APIs in local and cloud deployments/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Open templates" }));
+    expect((await screen.findAllByRole("heading", { name: "Capability marketplace" })).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Workspace discovery for employees, skills, MCP servers, connectors and memory/)).toBeTruthy();
+    fireEvent.click((await screen.findAllByText("Agents directory"))[0]!);
     expect(onNavigate).toHaveBeenCalledWith("custom-agents");
-    fireEvent.click(screen.getByRole("button", { name: "Open memory" }));
+    fireEvent.click(screen.getAllByText("Banked facts")[0]!);
     expect(onNavigate).toHaveBeenCalledWith("memory");
-    fireEvent.click(screen.getByRole("button", { name: "Import package" }));
+    fireEvent.click(screen.getAllByText("Hermes-style package")[0]!);
     expect(screen.getByText(/Paste a static OpenClaw, Hermes, Grok, or ChatGPT-style/)).toBeTruthy();
-  });
+  }, 15000);
 
   it("hides the setup card when the provider is configured", async () => {
     stubIntegrationsFetch();

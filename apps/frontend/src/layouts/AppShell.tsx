@@ -1,4 +1,4 @@
-import { BookOpen, Brain, ChevronDown, FileText, Folder, Images, LayoutGrid } from "lucide-react";
+import { Blocks, BookOpen, Bot, Brain, ChevronDown, FileText, Folder, Images, LayoutGrid, Plug, Server, Sparkles, UserCheck, Users } from "lucide-react";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { type AppNavView, areaForView, navigationLabel } from "../app-navigation";
 
@@ -9,6 +9,13 @@ interface ShellNavigation {
 }
 const ShellNavigationContext = createContext<ShellNavigation | null>(null);
 const AREA_VIEW_ICONS: Partial<Record<AppNavView, typeof FileText>> = {
+  "custom-agents": Bot,
+  "chief-of-staff": UserCheck,
+  "employee-tools": Blocks,
+  providers: Plug,
+  skills: Sparkles,
+  agents: Server,
+  team: Users,
   memory: Brain,
   files: FileText,
   notes: BookOpen,
@@ -42,7 +49,7 @@ export function AppAreaNavigation() {
         onClick={() => setOpen((value) => !value)}
         className="shiba-area-disclosure"
       >
-        <span className="min-w-0 flex-1 truncate">More in {area.label}</span>
+        <span className="min-w-0 flex-1 truncate">{area.label} directory</span>
         <ChevronDown className={`size-3.5 shrink-0 motion-safe:transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       {open ? area.views.map((view) => {

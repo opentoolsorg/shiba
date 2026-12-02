@@ -14,6 +14,7 @@ import { type SetupStatus, useMailboxes, useSetupStatus } from "../live-status";
 import { useSavedSkills } from "../saved";
 import type { AppNavView } from "./AppNavRail";
 import { CapabilityCatalog, type CapabilityCatalogItem } from "./CapabilityCatalog";
+import { CapabilityMarketplaceCatalog } from "./CapabilityMarketplaceCatalog";
 import { GmailConnection } from "./GmailConnection";
 import { IntegrationsSetupCard } from "./IntegrationsSetupCard";
 import { LoadErrorState } from "./LoadErrorState";
@@ -155,7 +156,7 @@ function linearChip(linear: SetupStatus["linear"] | undefined, loading: boolean)
   return <ToneChip tone="neutral" label="Not set up" />;
 }
 
-type IntegrationTab = "skills" | "mcp" | "connectors" | "logins" | "templates" | "plugins" | "memory";
+type IntegrationTab = "marketplace" | "skills" | "mcp" | "connectors" | "logins" | "templates" | "plugins" | "memory";
 
 interface IntegrationsViewProps {
   onNavigate?: (view: AppNavView) => void;
@@ -198,36 +199,32 @@ function WorkspaceCapabilityMarketplace({ workspaceId, onNavigate }: { workspace
   const [message, setMessage] = useState("");
   const open = (view: AppNavView) => () => onNavigate?.(view);
   const scrollToConnectors = () => document.getElementById("workspace-connectors")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  const cards: Array<{ title: string; copy: string; action: string; run: () => void; disabled?: boolean }> = [
-    { title: "Employee templates", copy: "Review role briefs in the Agents catalog, then hire and configure them deliberately.", action: "Open templates", run: open("custom-agents"), disabled: !onNavigate },
-    { title: "Plugin packages", copy: "Paste static Hermes, OpenClaw, Grok, or ChatGPT-style manifests and review a translated employee bundle.", action: showPluginImport ? "Hide package import" : "Import package", run: () => setShowPluginImport((shown) => !shown) },
-    { title: "Skills", copy: "Install reusable instructions as drafts, review the exact text, then activate and attach them explicitly.", action: "Open skills", run: open("skills"), disabled: !onNavigate },
-    { title: "MCP servers", copy: "Configure remote servers, test discovery, and grant scoped employee access separately.", action: "Open MCP", run: open("agents"), disabled: !onNavigate },
-    { title: "Connectors", copy: "Connect workspace apps in this page. Connection status never grants employee access by itself.", action: "Review connectors", run: scrollToConnectors },
-    { title: "Memory", copy: "Add inspectable facts and private sources. Memory is built in and user-controlled, not a plugin runtime.", action: "Open memory", run: open("memory"), disabled: !onNavigate },
-  ];
-  return <section aria-labelledby="workspace-marketplace-title" className="px-4 pt-4">
-    <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Capability marketplace</p>
-          <h2 id="workspace-marketplace-title" className="mt-1 text-lg font-semibold text-[var(--fg)]">Add capability without giving authority</h2>
-          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">Templates, packages, skills, MCP servers, connectors, and memory use the same Worker APIs in local and cloud deployments. Connecting or importing never authorizes execution by itself.</p>
+  return <section aria-labelledby="workspace-marketplace-title" className="min-w-0">
+    <h2 id="workspace-marketplace-title" className="sr-only">Capability marketplace</h2>
+    <CapabilityMarketplaceCatalog
+      workspaceId={workspaceId}
+      scopeLabel="Workspace"
+      onOpenAgents={open("custom-agents")}
+      onOpenSkills={open("skills")}
+      onOpenMcp={open("agents")}
+      onOpenConnectors={scrollToConnectors}
+      onOpenMemory={open("memory")}
+      onImportPlugin={() => setShowPluginImport(true)}
+    />
+    {showPluginImport ? <div className="mx-auto max-w-[920px] px-10 pb-8 max-lg:px-6 max-md:px-3.5">
+      <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold">Import a static agent package</h3>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">Paste declarative manifest metadata only. Package code, hooks, scripts, installers, secrets, and stdio servers never run.</p>
+          </div>
+          <button type="button" onClick={() => setShowPluginImport(false)} className="min-h-9 border border-[var(--border-1)] px-2.5 text-xs">Close</button>
         </div>
-      </div>
-      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {cards.map((card) => <article key={card.title} className="flex min-h-36 flex-col rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-3">
-          <h3 className="text-sm font-semibold">{card.title}</h3>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{card.copy}</p>
-          <button type="button" onClick={card.run} disabled={card.disabled} aria-expanded={card.title === "Plugin packages" ? showPluginImport : undefined} className="mt-auto inline-flex min-h-11 items-center justify-center border border-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary)] disabled:opacity-50">{card.action}</button>
-        </article>)}
-      </div>
-      {showPluginImport ? <div className="mt-4 border-t border-[var(--border-1)] pt-4">
-        {message ? <p role="status" className="mb-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{message}</p> : null}
+        {message ? <p role="status" className="mt-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{message}</p> : null}
         {bundleRecipe ? <EmployeeBundleReview workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`Imported archived bot with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
-        <AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} />
-      </div> : null}
-    </div>
+        <div className="mt-3"><AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} /></div>
+      </div>
+    </div> : null}
   </section>;
 }
 
@@ -369,6 +366,7 @@ function PersonalIntegrationsView({
       if (val === "templates") return "templates";
       if (val === "plugins") return "plugins";
       if (val === "memory") return "memory";
+      if (val === "marketplace") return "marketplace";
     }
     return "connectors";
   });
@@ -723,6 +721,7 @@ function PersonalIntegrationsView({
 
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
   const tabMeta: Record<IntegrationTab, { crumb: string; title: string; copy: string }> = {
+    marketplace: { crumb: "Marketplace", title: "Capability marketplace", copy: "Browse employee templates, static plugin imports, skills, MCP servers, connectors, and memory without granting authority." },
     templates: { crumb: "Templates", title: "Employee templates", copy: "Review role briefs here, then open the agent directory to hire and configure the employee. Templates never start work by themselves." },
     plugins: { crumb: "Plugins", title: "Static plugin packages", copy: "Paste Hermes, OpenClaw, Grok, or ChatGPT-style declarative manifests. Shiba translates metadata into a reviewed employee bundle; package code never runs." },
     skills: { crumb: "Skills", title: "Skills", copy: "Review the instructions and saved procedures available to your agents." },
@@ -778,7 +777,7 @@ function PersonalIntegrationsView({
       </header>
 
       <div ref={bodyRef} className="min-h-0 min-w-0 w-full flex-1 flex flex-col h-full overflow-hidden bg-[var(--bg)] text-[var(--fg)]">
-        <div className="min-w-0 border-b border-[var(--border-1)] bg-[var(--panel)] px-4 py-6 shrink-0 flex flex-col items-start justify-between gap-4 lg:px-8 lg:flex-row lg:gap-6">
+        {activeTab !== "marketplace" ? <div className="min-w-0 border-b border-[var(--border-1)] bg-[var(--panel)] px-4 py-6 shrink-0 flex flex-col items-start justify-between gap-4 lg:px-8 lg:flex-row lg:gap-6">
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-semibold text-[var(--fg)] text-balance flex items-center gap-2">
               <span>{tabMeta[activeTab].title}</span>
@@ -824,14 +823,14 @@ function PersonalIntegrationsView({
               {showCapabilityCatalog ? "Back to integration catalog" : "Browse capability catalog"}
             </button>
           </div> : null}
-        </div>
-        <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--border-1)] bg-[var(--panel)] px-4 lg:px-8" role="tablist" aria-label="Integration category">
+        </div> : null}
+        {activeTab !== "marketplace" ? <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--border-1)] bg-[var(--panel)] px-4 lg:px-8" role="tablist" aria-label="Integration category">
           {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['connectors', 'Connectors'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => selectTab(id)} className={`min-h-11 shrink-0 border-b-2 px-3 text-xs font-semibold transition-colors ${activeTab === id ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-[var(--muted-foreground-2)] hover:text-[var(--fg)]"}`}>
               {label}
             </button>
           ))}
-        </div>
+        </div> : null}
         {activeTab === "connectors" && !showCapabilityCatalog && showSetupDetails ? (
           <section aria-labelledby="connection-management-heading" className="mx-4 mt-4 shrink-0 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)] lg:mx-8">
             <h3 id="connection-management-heading" className="text-sm font-semibold text-[var(--fg)]">Connection management</h3>
@@ -844,7 +843,19 @@ function PersonalIntegrationsView({
             ) : null}
           </section>
         ) : null}
-        {activeTab === "templates" ? (
+        {activeTab === "marketplace" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <CapabilityMarketplaceCatalog
+              scopeLabel={scope === "workspace" ? "Workspace" : "Personal"}
+              onOpenAgents={() => onNavigate?.("custom-agents")}
+              onOpenSkills={() => selectTab("skills")}
+              onOpenMcp={() => selectTab("mcp")}
+              onOpenConnectors={() => selectTab("connectors")}
+              onOpenMemory={() => selectTab("memory")}
+              onImportPlugin={() => selectTab("plugins")}
+            />
+          </div>
+        ) : activeTab === "templates" ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
             <div className="mx-auto max-w-6xl">
               <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
