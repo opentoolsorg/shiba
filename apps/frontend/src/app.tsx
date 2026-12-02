@@ -137,7 +137,7 @@ import { SETTINGS_SECTION_LABELS } from "./components/settings-sections";
 import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
 import { useTheme } from "./components/ThemeProvider";
 import { Tooltip } from "./components/Tooltip";
-import { extractPendingApprovals, extractCompletedDiff, parseRepoName, readPromptParam, runsListUrl, statusChipClass, statusLabel } from "./ui-helpers";
+import { extractPendingApprovals, extractCompletedDiff, parseRepoName, readPromptParam, runsListUrl, statusLabel } from "./ui-helpers";
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useApprovalsState } from "./state/approvals";
 import { useWorkspaceEvents } from "./state/workspace-events";
@@ -4312,18 +4312,18 @@ function employeeConversationRoomTitle(name: string): string {
                     ) : null}
                     <span
                       className={conversationMode === "chat"
-                        ? "text-[10px] font-mono font-bold uppercase tracking-wider border border-[var(--primary)]/40 text-[var(--primary)] px-2 py-0.5 shrink-0"
-                        : `text-[10px] font-mono font-bold uppercase tracking-wider border px-2 py-0.5 shrink-0 ${statusChipClass(liveSession?.status ?? "ready")}`}
+                        ? "text-[10px] font-mono uppercase tracking-wide text-[var(--muted-foreground-2)] px-1 py-0.5 shrink-0"
+                        : `text-[10px] font-mono uppercase tracking-wide px-1 py-0.5 shrink-0 text-[var(--muted-foreground-2)]`}
                     >
                       {conversationMode === "chat" ? "Chat only" : statusLabel(liveSession?.status ?? "ready")}
                     </span>
                   </div>
 
-                  <div className="hidden md:flex items-center gap-4 text-xs font-mono text-[var(--muted-foreground-2)] shrink-0">
+                  <div className="hidden md:flex items-center gap-3 text-[10px] font-mono text-[var(--muted-foreground-2)] shrink-0">
                     <Tooltip content="Tool runs currently in flight" side="bottom">
                       <span className="cursor-default">
                         <span className="text-[var(--muted-foreground-2)]">Active</span>{" "}
-                        <span className="text-[var(--primary)] font-bold">{toolRuns.length}</span>
+                        <span className="text-[var(--muted-foreground-1)]">{toolRuns.length}</span>
                       </span>
                     </Tooltip>
                     <Tooltip content="Actions waiting for human approval" side="bottom">
@@ -4332,8 +4332,8 @@ function employeeConversationRoomTitle(name: string): string {
                         <span
                           className={
                             pendingApprovals.length + visibleStoredApprovals.length > 0
-                              ? "font-bold text-[var(--warning-fg)]"
-                              : "font-bold text-[var(--muted-foreground-2)]"
+                              ? "text-[var(--warning-fg)]"
+                              : "text-[var(--muted-foreground-1)]"
                           }
                         >
                           {pendingApprovals.length + visibleStoredApprovals.length}
@@ -4343,7 +4343,7 @@ function employeeConversationRoomTitle(name: string): string {
                     <Tooltip content="Retained runs in this workspace" side="bottom">
                       <span className="cursor-default">
                         <span className="text-[var(--muted-foreground-2)]">Runs</span>{" "}
-                        <span className="text-[var(--fg)] font-bold">{allRuns.length}</span>
+                        <span className="text-[var(--muted-foreground-1)]">{allRuns.length}</span>
                       </span>
                     </Tooltip>
                   </div>
