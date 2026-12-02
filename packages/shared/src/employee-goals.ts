@@ -1,12 +1,14 @@
 import { z } from "zod";
-import { isSafeDeliverablePath, MAX_EXPECTED_DELIVERABLES } from "./deliverables.js";
+import { isSafeDeliverablePath, MAX_EXPECTED_DELIVERABLES, type RunDeliverable } from "./deliverables.js";
+import type { RunStatus } from "./runs.js";
 
 /**
  * Workspace goal/planning ledger wire contracts.
  *
- * A goal is a planning and visibility object. These shapes carry scope and
- * evidence references only: they are not approvals, they do not queue work, and
- * a role/template/connection label inside them is never permission.
+ * A goal is a planning, lineage, and visibility object. These shapes carry
+ * scope and evidence references only: they are not approvals, execution does
+ * not start when they are written, and a role/template/connection label inside
+ * them is never permission.
  */
 
 export const EMPLOYEE_GOAL_STATES = [
@@ -226,6 +228,11 @@ export const employeeGoalHandoffLinkInputSchema = z.object({
 }).strict();
 export type EmployeeGoalHandoffLinkInput = z.infer<typeof employeeGoalHandoffLinkInputSchema>;
 
+export const employeeGoalExecutionRequestSchema = z.object({
+  expectedRevision: z.number().int().positive(),
+}).strict();
+export type EmployeeGoalExecutionRequest = z.infer<typeof employeeGoalExecutionRequestSchema>;
+
 export interface EmployeeGoal {
   goalId: string;
   orgId: string;
@@ -285,12 +292,23 @@ export interface EmployeeGoalReadiness {
   reasons: EmployeeGoalReadinessReason[];
 }
 
+export interface EmployeeGoalExecution {
+  approvalId: string;
+  runId: string;
+  state: "approval_pending" | "approval_rejected" | "running" | "awaiting_review" | "completed" | "failed" | "cancelled" | "unavailable";
+  runStatus?: RunStatus;
+  summary?: string;
+  error?: string;
+  deliverables?: RunDeliverable[];
+}
+
 export interface EmployeeGoalDetail {
   goal: EmployeeGoal;
   currentPlan: EmployeeGoalPlanVersion;
   planVersions: EmployeeGoalPlanVersion[];
   links: EmployeeGoalTaskLink[];
   readiness: EmployeeGoalReadiness;
+  execution?: EmployeeGoalExecution;
 }
 
 export interface EmployeeGoalListItem {

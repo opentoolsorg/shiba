@@ -5,9 +5,11 @@ import { createCustomAgent } from "../src/custom-agents-store.js";
 import {
   cancelEmployeeGoal,
   createEmployeeGoal,
+  linkEmployeeGoalExecution,
   linkEmployeeGoalHandoff,
   listEmployeeGoals,
   readEmployeeGoalDetail,
+  reconcileEmployeeGoalExecutionState,
   updateEmployeeGoalPlan,
 } from "../src/employee-goals-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -154,6 +156,51 @@ describe("employee goal store", () => {
     const teamScoped = { orgId: teamOrg, workspaceId: "ws_0123456789abcdef01234567" };
     await expect(createEmployeeGoal(f.env, teamScoped, alice, input(teamEmployee.id, { parentGoalId: parent.goal.goalId })))
       .rejects.toMatchObject({ status: 404, code: "parent_goal_not_found" });
+  });
+
+
+  it("links one exact approval/run pair atomically and dedupes the same retry", async () => {
+    const f = await fixture();
+    const created = await createEmployeeGoal(f.env, personal, alice, input(f.employee.id), 1_000);
+    const linked = await linkEmployeeGoalExecution(f.env, personal, created.goal.goalId, alice, {
+      expectedRevision: created.goal.revision,
+      approvalId: "approval-1",
+      runId: "agent-tool:approval-1",
+    }, 2_000);
+    expect(linked.deduped).toBe(false);
+    expect(linked.detail.goal.state).toBe("awaiting_approval");
+    expect(linked.detail.goal.revision).toBe(2);
+    expect(linked.detail.links).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "approval", approvalId: "approval-1" }),
+      expect.objectContaining({ kind: "run", runId: "agent-tool:approval-1" }),
+    ]));
+
+    const retry = await linkEmployeeGoalExecution(f.env, personal, created.goal.goalId, alice, {
+      expectedRevision: created.goal.revision,
+      approvalId: "approval-1",
+      runId: "agent-tool:approval-1",
+    }, 3_000);
+    expect(retry.deduped).toBe(true);
+    expect(retry.detail.goal.revision).toBe(2);
+    expect(retry.detail.links).toHaveLength(2);
+
+    await expect(linkEmployeeGoalExecution(f.env, personal, created.goal.goalId, alice, {
+      expectedRevision: created.goal.revision,
+      approvalId: "approval-2",
+      runId: "agent-tool:approval-2",
+    }, 4_000)).rejects.toMatchObject({ status: 409, code: "goal_execution_conflict" });
+
+    const returnedToPlanning = await reconcileEmployeeGoalExecutionState(
+      f.env, personal, created.goal.goalId, retry.detail.goal.revision, "planning", 5_000,
+    );
+    const second = await linkEmployeeGoalExecution(f.env, personal, created.goal.goalId, alice, {
+      expectedRevision: returnedToPlanning.goal.revision,
+      approvalId: "approval-2",
+      runId: "agent-tool:approval-2",
+    }, 6_000);
+    expect(second.detail.links).toHaveLength(4);
+    expect(second.detail.links.at(-2)).toEqual(expect.objectContaining({ kind: "approval", approvalId: "approval-2" }));
+    expect(second.detail.links.at(-1)).toEqual(expect.objectContaining({ kind: "run", runId: "agent-tool:approval-2" }));
   });
 
   it("links only an existing handoff in the same collaboration workspace", async () => {

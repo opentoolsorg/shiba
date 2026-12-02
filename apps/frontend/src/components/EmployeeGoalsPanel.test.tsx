@@ -114,7 +114,55 @@ describe("EmployeeGoalsPanel", () => {
       executionLimits: {},
     });
     expect(body).not.toHaveProperty("roleTemplateId");
-    expect(screen.getByText(/never starts work, mints approval, publishes, or grants access/)).toBeTruthy();
+    expect(screen.getByText(/no sandbox starts until a human approves that card/)).toBeTruthy();
+  });
+
+
+  it("requests approval-backed execution for a ready personal artifact-workspace goal", async () => {
+    const readyDetail = detail({
+      links: [],
+      readiness: { state: "ready", reasons: [] },
+    });
+    let currentDetail = readyDetail;
+    const frozenApproval = {
+      approvalId: "approval-1", threadKey: "owner@example.test", repoUrl: "", task: "Frozen goal task", createdAt: 3_000,
+      status: "pending", kind: "run", customAgentVersion: 3, expectedDeliverables: ["research/report.md", "research/sources.json"],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/approvals" && init?.method === "POST") return Response.json({ result: "approved" });
+      if (url === "/api/approvals") return Response.json({ approvals: [frozenApproval] });
+      if (init?.method === "POST" && url.endsWith("/execute")) {
+        currentDetail = {
+          ...readyDetail,
+          goal: { ...readyDetail.goal, state: "awaiting_approval", revision: 5 },
+          links: [
+            { linkId: "egl_a", goalId: "ego_1", kind: "approval", approvalId: "approval-1", createdByUserId: "owner@example.test", createdAt: 3_000 },
+            { linkId: "egl_r", goalId: "ego_1", kind: "run", runId: "agent-tool:approval-1", createdByUserId: "owner@example.test", createdAt: 3_000 },
+          ],
+          execution: { approvalId: "approval-1", runId: "agent-tool:approval-1", state: "approval_pending", runStatus: "pending" },
+        };
+        return Response.json(currentDetail);
+      }
+      if (url.includes("/api/employee-goals/ego_1")) return Response.json(currentDetail);
+      return Response.json({ goals: [{ goal: readyDetail.goal, readiness: readyDetail.readiness }] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await openGoals();
+    const button = await screen.findByRole("button", { name: "Request approval to execute" });
+    fireEvent.click(button);
+    expect(await screen.findByText(/Execution state:/)).toBeTruthy();
+    expect(screen.getByText("approval_pending")).toBeTruthy();
+    const execute = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith("/execute") && init?.method === "POST");
+    expect(String(execute?.[0])).toBe("/api/employee-goals/ego_1/execute");
+    expect(JSON.parse(String(execute?.[1]?.body))).toEqual({ expectedRevision: 4 });
+    expect(screen.getAllByText("research/report.md").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Awaiting captured file").length).toBeGreaterThan(0);
+    const approve = await screen.findByRole("button", { name: "Approve" });
+    fireEvent.click(approve);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url === "/api/approvals" && init?.method === "POST")).toBe(true));
+    const decision = fetchMock.mock.calls.find(([url, init]) => url === "/api/approvals" && init?.method === "POST");
+    expect(JSON.parse(String(decision?.[1]?.body))).toEqual({ threadKey: "owner@example.test", approvalId: "approval-1", approved: true });
   });
 
   it("saves plan edits as a new immutable version using the current CAS revision", async () => {

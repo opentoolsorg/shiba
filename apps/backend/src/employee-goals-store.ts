@@ -17,6 +17,7 @@ import {
   type EmployeeGoalHandoffLinkInput,
   type EmployeeGoalPlanUpdateInput,
   type EmployeeGoalPlanVersion,
+  type EmployeeGoalState,
   type EmployeeGoalTaskLink,
 } from "@shiba/shared";
 import { COLLAB_TENANT_ID } from "./collaboration-store.js";
@@ -345,7 +346,7 @@ export async function readEmployeeGoalDetail(
   const currentPlan = planVersions.find((plan) => plan.version === goal.currentPlanVersion);
   if (!currentPlan) return null;
   const linkRows = await db.prepare(
-    `SELECT * FROM employee_goal_links WHERE tenant_id=? AND org_id=? AND workspace_id=? AND goal_id=? ORDER BY created_at, link_id LIMIT ?`,
+    `SELECT * FROM employee_goal_links WHERE tenant_id=? AND org_id=? AND workspace_id=? AND goal_id=? ORDER BY created_at, rowid LIMIT ?`,
   ).bind(COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), goalId, EMPLOYEE_GOAL_LIMITS.linksPerGoal).all<LinkRow>();
   const links = (linkRows.results ?? []).map(linkFromRow).filter((link): link is EmployeeGoalTaskLink => link !== null);
   return { goal, currentPlan, planVersions, links };
@@ -461,5 +462,96 @@ export async function linkEmployeeGoalHandoff(
   }
   const detail = await readEmployeeGoalDetail(env, scope, goalId);
   if (!detail) throw new EmployeeGoalError("Goal link could not be read back.", 500, "goal_readback_failed");
+  return detail;
+}
+
+
+export interface EmployeeGoalExecutionLinkInput {
+  expectedRevision: number;
+  approvalId: string;
+  runId: string;
+}
+
+export async function linkEmployeeGoalExecution(
+  env: AuditEnv,
+  scope: EmployeeGoalScope,
+  goalId: string,
+  actorUserId: string,
+  input: EmployeeGoalExecutionLinkInput,
+  now = Date.now(),
+): Promise<{ detail: Omit<EmployeeGoalDetail, "readiness">; deduped: boolean }> {
+  const db = requireStore(env);
+  const existing = await readEmployeeGoalDetail(env, scope, goalId);
+  if (!existing) throw new EmployeeGoalError("Goal not found.", 404, "goal_not_found");
+  const approvalLinked = existing.links.some((link) => link.kind === "approval" && link.approvalId === input.approvalId);
+  const runLinked = existing.links.some((link) => link.kind === "run" && link.runId === input.runId);
+  if (approvalLinked && runLinked) return { detail: existing, deduped: true };
+  if (approvalLinked !== runLinked) {
+    throw new EmployeeGoalError("The retained execution lineage is incomplete; read the goal again before retrying.", 409, "goal_execution_conflict");
+  }
+  if (existing.goal.state !== "planning" && existing.goal.state !== "blocked") {
+    throw new EmployeeGoalError("Goal execution has already been requested or the goal is closed.", 409, "goal_execution_conflict");
+  }
+  const approvalLinkId = `egl_${randomHex(12)}`;
+  const runLinkId = `egl_${randomHex(12)}`;
+  const nextRevision = input.expectedRevision + 1;
+  try {
+    const goalWhere = `tenant_id=? AND org_id=? AND workspace_id=? AND goal_id=?`;
+    const aliasedGoalWhere = `goal.tenant_id=? AND goal.org_id=? AND goal.workspace_id=? AND goal.goal_id=?`;
+    const results = await db.batch([
+      db.prepare(
+        `UPDATE employee_goals SET state='awaiting_approval', revision=revision+1, updated_at=?
+         WHERE ${goalWhere} AND revision=? AND state IN ('planning','blocked')`,
+      ).bind(now, COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), goalId, input.expectedRevision),
+      db.prepare(
+        `INSERT INTO employee_goal_links (tenant_id,org_id,workspace_id,goal_id,link_id,kind,reference_id,created_by_user_id,created_at)
+         SELECT ?,?,?,?,?,'approval',?,?,?
+         WHERE EXISTS(SELECT 1 FROM employee_goals goal WHERE ${aliasedGoalWhere} AND goal.revision=? AND goal.updated_at=?)
+           AND (SELECT COUNT(*) FROM employee_goal_links existing WHERE existing.tenant_id=? AND existing.org_id=? AND existing.goal_id=?) + 2 <= ?`,
+      ).bind(
+        COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), goalId, approvalLinkId, input.approvalId, actorUserId, now,
+        COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), goalId, nextRevision, now,
+        COLLAB_TENANT_ID, scope.orgId, goalId, EMPLOYEE_GOAL_LIMITS.linksPerGoal,
+      ),
+      db.prepare(
+        `INSERT INTO employee_goal_links (tenant_id,org_id,workspace_id,goal_id,link_id,kind,reference_id,created_by_user_id,created_at)
+         SELECT ?,?,?,?,?,'run',?,?,?
+         WHERE EXISTS(SELECT 1 FROM employee_goal_links linked WHERE linked.tenant_id=? AND linked.org_id=? AND linked.goal_id=? AND linked.kind='approval' AND linked.reference_id=?)`,
+      ).bind(
+        COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), goalId, runLinkId, input.runId, actorUserId, now,
+        COLLAB_TENANT_ID, scope.orgId, goalId, input.approvalId,
+      ),
+    ]);
+    if (!changed(results[0]) || !changed(results[1]) || !changed(results[2])) {
+      throw new EmployeeGoalError("Goal not found, already executing, at its link capacity, or its revision changed.", 409, "goal_revision_conflict");
+    }
+  } catch (error) {
+    if (error instanceof EmployeeGoalError) throw error;
+    if (error instanceof Error && /constraint|unique/i.test(error.message)) {
+      throw new EmployeeGoalError("That approval or run is already linked to this goal.", 409, "goal_execution_conflict");
+    }
+    throw error;
+  }
+  const detail = await readEmployeeGoalDetail(env, scope, goalId);
+  if (!detail) throw new EmployeeGoalError("Goal execution link could not be read back.", 500, "goal_readback_failed");
+  return { detail, deduped: false };
+}
+
+export async function reconcileEmployeeGoalExecutionState(
+  env: AuditEnv,
+  scope: EmployeeGoalScope,
+  goalId: string,
+  expectedRevision: number,
+  state: EmployeeGoalState,
+  now = Date.now(),
+): Promise<Omit<EmployeeGoalDetail, "readiness">> {
+  const db = requireStore(env);
+  await db.prepare(
+    `UPDATE employee_goals SET state=?, revision=revision+1, updated_at=?
+     WHERE tenant_id=? AND org_id=? AND workspace_id=? AND goal_id=? AND revision=?
+       AND state<>? AND state NOT IN ('completed','failed','cancelled')`,
+  ).bind(state, now, COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), goalId, expectedRevision, state).run();
+  const detail = await readEmployeeGoalDetail(env, scope, goalId);
+  if (!detail) throw new EmployeeGoalError("Goal could not be read back after execution reconciliation.", 500, "goal_readback_failed");
   return detail;
 }

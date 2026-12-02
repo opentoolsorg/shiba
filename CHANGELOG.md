@@ -15,6 +15,11 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Personal artifact-workspace employee goals can request execution through
+  the ordinary frozen human approval flow, retain exact approval/run lineage,
+  and reflect deliverable review state back on the goal. Team workspace,
+  repository, and supplied-events goal execution remain explicitly unavailable
+  in this slice.
 - Employee runtime operation controls: bounded delegation, cancellation fencing,
   memory promotion, inspectable employee memory, workspace goal/plan ledgers,
   and honest employee readiness state.
