@@ -18,6 +18,7 @@ const selfHosted = document.getElementById("self-hosted");
 const fields = document.getElementById("self-hosted-fields");
 const input = document.getElementById("url");
 const button = form.querySelector("button");
+const buttonLabel = button.textContent;
 const hostedUrl = document.getElementById("hosted-url");
 
 // Origin main considers "the hosted product"; the page never invents one.
@@ -69,11 +70,30 @@ input.addEventListener("input", () => {
   if (error.textContent) setError("");
 });
 
+// Match the browser behavior people expect: a bare host means secure HTTPS.
+// Scheme-like input is left unchanged so validation can reject non-HTTP(S)
+// schemes instead of hiding them inside another https:// prefix.
+function normalizeServerAddress(value) {
+  const trimmed = value.trim();
+  if (/^https?:/i.test(trimmed)) return trimmed;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+function bareLoopbackAddress(value) {
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?#]|$)/i.test(value.trim());
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (button.disabled) return;
   setError("");
-  const target = selfHosted.checked ? input.value.trim() : hostedOrigin;
+  if (selfHosted.checked && bareLoopbackAddress(input.value) && !/^https?:/i.test(input.value.trim())) {
+    setError("For a local server, include http:// or https:// before the loopback address.");
+    input.focus();
+    return;
+  }
+  const target = selfHosted.checked ? normalizeServerAddress(input.value) : hostedOrigin;
   if (!target) {
     setError("Enter the address of your Shiba server.");
     return;
@@ -83,8 +103,10 @@ form.addEventListener("submit", async (event) => {
     input.focus();
     return;
   }
+  if (selfHosted.checked) input.value = target;
   input.disabled = true;
   button.disabled = true;
+  button.textContent = "Connecting…";
   try {
     const result = await window.shibaSetup.setUrl(target);
     if (result && !result.ok) {
@@ -95,5 +117,6 @@ form.addEventListener("submit", async (event) => {
   } finally {
     input.disabled = false;
     button.disabled = false;
+    button.textContent = buttonLabel;
   }
 });
