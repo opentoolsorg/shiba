@@ -409,12 +409,12 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           <div aria-live="polite" className={`min-h-0 flex-1 overflow-y-auto px-1 py-3 ${main ? "" : "max-h-72"}`}>
             {loading && visible.length === 0 ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading runtime chat…</p> : null}
             {emptyThread ? (
-              <div className={`flex h-full flex-col items-center px-6 py-10 text-center ${main ? "justify-center" : "min-h-56 justify-center"}`}>
+              <div className={`flex h-full flex-col items-center px-6 py-3 text-center ${main ? "justify-center" : "min-h-56 justify-center"}`}>
                 <AgentAvatar id={employee?.id ?? agentId} name={displayName} role={displayRole} mascotPreset={employee?.mascotPreset} look={employee?.look} avatar={employee?.avatar} size={92} decorative />
-                <p className="shiba-agent-display mt-6 max-w-xl text-balance text-[clamp(30px,4vw,42px)] leading-[1.12] text-[var(--fg)]">{displayName}</p>
+                <p className="shiba-agent-display mt-4 max-w-xl text-balance text-[clamp(26px,3.4vw,36px)] leading-[1.12] text-[var(--fg)]">{displayName}</p>
                 <p className="mt-3 max-w-md text-sm leading-6 text-[var(--muted-foreground-1)]">No runtime messages yet. Ask a question that does not require execution.</p>
-                <p className="mt-7 max-w-md text-xs leading-5 text-[var(--muted-foreground-2)]">Chat stays lightweight. Sandbox work starts only after the exact request is approved.</p>
-                <div role="group" className="mt-6 flex max-w-lg flex-col items-center justify-center gap-1.5" aria-label="Conversation starters">
+                <p className="mt-4 max-w-md text-xs leading-5 text-[var(--muted-foreground-2)]">Chat stays lightweight. Sandbox work starts only after the exact request is approved.</p>
+                <div role="group" className="mt-4 flex max-w-lg flex-col items-center justify-center gap-1.5" aria-label="Conversation starters">
                   {CHAT_STARTERS.map((starter) => (
                     <button
                       key={starter}
