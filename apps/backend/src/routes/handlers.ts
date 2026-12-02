@@ -55,6 +55,7 @@ import { handleOrgSandboxSettings } from "../org-sandbox-routes.js";
 import { handleOrgModelKeys } from "../org-model-keys-routes.js";
 import { metaResponse } from "./metadata.js";
 import { handleRuns } from "../runs-routes.js";
+import { handleRecordedSkillDraft } from "../recorded-skill-routes.js";
 import { handleSwarm } from "../swarm-routes.js";
 import { handleDenRoutes } from "../den-routes.js";
 import { handleUsage } from "../usage-routes.js";
@@ -531,6 +532,10 @@ export const handlers = {
   async slackCanvasResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleSlackCanvas(request, env);
+  },
+  async recordedSkillResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleRecordedSkillDraft(request, env);
   },
   async runsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

@@ -597,6 +597,20 @@ describe("approvalEvidenceFor + runInputHash", () => {
     expect(queued.approval?.inputHash).toBe(runInputHash(withSkill));
   });
 
+  it("keeps a skill-attached run gated: the skill is template input, never execution authority", () => {
+    const skillPins = [{ skillId: `skill-${"b".repeat(24)}`, version: 1, name: "Recorded workflow" }];
+    const withSkill = { ...INPUT, skillPins };
+    const queued = apply(null, queue({ input: withSkill })).run!;
+    expectError(queued, { type: "start", commandId: "skill-start", runId: "r1", at: 4_000 }, "approval_required");
+    const approved = apply(
+      queued,
+      { type: "approve", commandId: "skill-approve", runId: "r1", approval: evidence({ inputHash: runInputHash(withSkill) }), at: 4_100 },
+      pointer(),
+    ).run!;
+    const started = apply(approved, { type: "start", commandId: "skill-start", runId: "r1", at: 4_200 }, pointer());
+    expect(started.events[0]).toMatchObject({ type: "run.started" });
+  });
+
   it("start/approve reject evidence hashed for a different target; queue replay rejects a mismatched target", () => {
     const local = { ...INPUT, runtime: "local" as const };
     const run = apply(null, queue({ input: { ...local, targetMachineId: "m-1" } })).run!;

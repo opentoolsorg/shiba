@@ -31,6 +31,12 @@ Use **Run-attached skills** when a repository or artifact task needs a specific 
 
 Editing creates a new version that needs review and activation again. A source URL records where instructions came from; it does not install a tool or grant access to that source.
 
+## Save a completed run as a draft
+
+On a completed run, choose **Save as skill** to compile the retained tool and browser steps into a preview. Check the actions, placeholders, and instructions before saving. The saved skill starts as a draft and still needs review and activation before it can be attached.
+
+The compiler removes credential-shaped values, cookies, tokens, and sensitive fields. User-specific values become placeholders that must be supplied fresh for the next run. A recorded skill is only a template: attaching it queues a new run, and that run still needs its own human approval before anything executes.
+
 ## Find and manage saved skills
 
 Current skills are saved to your signed-in account or selected workspace, rather than only to this browser. If a skill is missing, check the account, workspace, skill type, and whether it is disabled or archived.

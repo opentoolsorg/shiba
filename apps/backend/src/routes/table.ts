@@ -188,6 +188,15 @@ export const ROUTES: readonly RouteEntry[] = [
     handlers.outputArchiveResponse,
   ),
   route(
+    "recordedSkillResponse",
+    "authenticated",
+    "POST",
+    "^/api/runs/[^/]+/skill-draft/?$",
+    "session",
+    handlers.recordedSkillResponse,
+    "Compiles a completed owner/session run into a draft skill; replay remains approval-gated.",
+  ),
+  route(
     "slackInstallationResponse",
     "authenticated",
     "*",

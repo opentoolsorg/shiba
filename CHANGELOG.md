@@ -15,6 +15,10 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Completed runs can be saved as compiled skill drafts from the dashboard. The
+  compile preview parameterizes user-specific values, removes credential-shaped
+  values before storage, and saves only a draft that still needs review,
+  activation, and a fresh run approval before replay.
 - MCP server-mode collaboration reads: scoped `list_rooms` and `read_messages`
   tools on the existing `/mcp` gateway, plus dashboard approval links in
   `queue_run` and run approval listings. Approval remains human-only; there is
