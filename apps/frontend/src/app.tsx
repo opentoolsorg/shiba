@@ -99,6 +99,7 @@ import { DiffView } from "./components/DiffView";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
 import { ApprovalsView } from "./components/ApprovalsView";
+import { OperationalInboxView } from "./components/OperationalInboxView";
 import { InboxTab } from "./components/InboxTab";
 import { IntegrationsView } from "./components/IntegrationsView";
 import { BrowserPanel } from "./components/BrowserPanel";
@@ -3934,7 +3935,23 @@ function employeeConversationRoomTitle(name: string): string {
               onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }} />
           ) : personalOnlyNotice ? (
             <section className="m-4 min-w-0 border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--fg)]" aria-label="Personal workspace feature"><h1 className="text-xl font-medium">Open this feature in your personal workspace</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">This view uses personal or deployment settings. Team messages, context and results stay in the selected team’s shared chat and Work views.</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Switch to personal workspace</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => openView("threads")}>Open team chat</button></section>
-          ) : mainView === "inbox" ? null : mainView === "work" ? (
+          ) : mainView === "inbox" ? null : mainView === "operations" ? (
+            <OperationalInboxView
+              workspaceId={teamWorkspaceId || undefined}
+              onOpenApprovals={() => openView("approvals")}
+              onOpenAutomation={(id) => { setSelectedAutomationId(id ?? null); openView("automations"); }}
+              onOpenRun={(runId) => {
+                applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "steps" }, "push");
+                openView("work");
+              }}
+              onOpenHandoff={(roomId, handoffId) => {
+                setSharedRoomId(roomId);
+                setSharedHandoffId(handoffId);
+                openView(teamWorkspaceId ? "threads" : "collaboration");
+              }}
+              onOpenActivity={() => openView("activity")}
+            />
+          ) : mainView === "work" ? (
             <div className="flex min-h-0 flex-1 p-3 gap-3 overflow-hidden">
               <div id="work-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                 {teamWorkspaceId ? <aside className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3 text-xs"><p>Plan your first team task with optional role and employee choices. Saved drafts start no work.</p><button type="button" disabled={authMode !== "better-auth"} className="min-h-11 border border-[var(--line)] px-3 disabled:opacity-50" onClick={() => setShowFirstRun(true)}>{authMode === "better-auth" ? "Set up a team task" : "Saved setup requires email sign-in"}</button></aside> : null}

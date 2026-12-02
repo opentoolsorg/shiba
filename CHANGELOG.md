@@ -15,6 +15,10 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Unified operational inbox at `/operations/`: a read-only triage view aggregating
+  pending approvals, failed or stalled automation occurrences, stalled delegations,
+  stale active runs, and leaked sandbox processes, with links back to the owning
+  operational surfaces.
 - Authenticated voice synthesis through `POST /api/voice/speak`, with explicit
   `TTS_PROVIDER` selection, Cloudflare Workers AI MP3 output, bounded input, and
   an opaque SHA-256 text/voice cache in R2.

@@ -7923,6 +7923,22 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (url.pathname === "/internal/session-teardown") {
       return this.handleInternalSessionTeardown(request, url);
     }
+    if (url.pathname === "/internal/operational-state" && request.method === "GET") {
+      await this.reclaimRunsForRead();
+      return Response.json({
+        runs: this.store.list().map((run) => ({
+          runId: run.runId,
+          task: run.task,
+          status: run.status,
+          createdAt: run.createdAt,
+          updatedAt: run.updatedAt,
+          ...(run.archivedAt !== undefined ? { archivedAt: run.archivedAt } : {}),
+          ...(run.checkpoint !== undefined ? { checkpoint: run.checkpoint } : {}),
+          sandboxId: run.sandboxId,
+        })),
+        processes: Object.values(this.state?.leakedContainers ?? {}),
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
     if (
       (url.pathname === "/internal/den/snapshot" || url.pathname === "/internal/captain/snapshot") &&
       request.method === "GET"

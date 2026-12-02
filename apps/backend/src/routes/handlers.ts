@@ -10,6 +10,7 @@ import { handleOnboardingProgress } from "../onboarding-progress.js";
 import { handleTeamWorkspaces } from "../team-workspaces-routes.js";
 import { handlePrimaryBot } from "../collaboration-primary-bot-routes.js";
 import { handleTeamWork } from "../team-work-routes.js";
+import { handleOperationalInbox } from "../operational-inbox-routes.js";
 import { handleEmployeeBundles } from "../employee-bundles-routes.js";
 import { handleReasonNetwork } from "../reason-network/routes.js";
 import { handleSubscriptionAuth } from "../auth-routes.js";
@@ -249,6 +250,10 @@ export const handlers = {
   async teamModelResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return (await import("../team-model-routes.js")).handleTeamModelSessions(request, env);
+  },
+  async operationalInboxResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleOperationalInbox(request, env);
   },
   async workResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
