@@ -7,6 +7,7 @@
 | **Cadence** | One card = one branch = one PR, merged same day. |
 | **Hard rule** | The approval gate is not negotiable. Pre-dispatch, hash-bound, human-only. No unattended runs, no "always allow", no MCP approve verb, no credential inside a container, no `SHIBA_*` default changes. |
 | **Source of truth** | This file. If a fact here is wrong, fix it in the same PR as the code. |
+| **Devin dispatch** | `docs/plans/2026-12-02-devin-7-day-dispatch.md` — the same week expressed as 24-hour sub-agent lanes with paste-ready tickets |
 
 ---
 
