@@ -99,6 +99,10 @@ describe.skipIf(!built)("new marketing pages", () => {
     }
     expect(html).toContain('id="catalog-filter"');
     expect(html).toContain("Showing all catalog entries.");
+    expect(html).toContain("Same marketplace.");
+    expect(html).toContain("Same deployment boundary.");
+    expect(html).toContain("A local self-hosted installation and a cloud deployment use the same authenticated APIs");
+    expect(html).toContain("grant only scoped employee access");
   });
 
   it("publishes distinct, canonical and indexable story and signup pages with light and dark theme support", () => {

@@ -106,6 +106,15 @@ const marketplaceCategories = [
   },
 ];
 
+const connectionFlows = [
+  ['Templates', 'Open Agents, review the role brief, hire or adapt it, configure model and repository access, then approve each task before work starts.'],
+  ['Plugin packages', 'Paste static manifest JSON, inspect the translated instructions and requirements, optionally import an archived bot and draft skills, then configure recommendations separately.'],
+  ['Skills', 'Install a curated skill as a draft, read the exact instructions, activate it deliberately, and attach it to selected work.'],
+  ['MCP', 'Add a remote server preset or custom server, authenticate it yourself, test and discover tools, then grant only scoped employee access.'],
+  ['Connectors', 'Choose an app entry, complete provider setup or OAuth where supported, verify the connection, and keep employee permissions separate.'],
+  ['Memory', 'Add facts and private sources in Memory. Recall stays inspectable and forgettable; templates and plugin packages do not copy private memory silently.'],
+];
+
 const trustModel = [
   ['Reviewed catalog', 'Built-in templates, skills, MCP presets, and connector entries ship in the AGPL source you can inspect.'],
   ['Static imports', 'A pasted plugin manifest becomes a reviewable bundle. Hooks, commands, scripts, installers, stdio servers, secrets, and package code are rejected or ignored.'],
@@ -203,6 +212,20 @@ const boundaries = [
             <span>Instructions · requirements · warnings · digest</span>
             <em>No code executed · no account connected</em>
           </div>
+        </div>
+      </div>
+      <div class="connection-model" data-motion="reveal">
+        <div class="section-head">
+          <div>
+            <p class="lp-eyebrow">Local and cloud connection model</p>
+            <h2 class="lp-h2">Same marketplace.<br />Same deployment boundary.</h2>
+          </div>
+          <p>The dashboard marketplace is served by your own Shiba Worker. A local self-hosted installation and a cloud deployment use the same authenticated APIs, review screens, connection tests, and approval gates.</p>
+        </div>
+        <div class="connection-flow-grid">
+          {connectionFlows.map(([title, copy]) => (
+            <article><h3>{title}</h3><p>{copy}</p></article>
+          ))}
         </div>
       </div>
     </section>
@@ -392,6 +415,13 @@ const boundaries = [
   .catalog-search input { min-height: 46px; border: 1px solid var(--lp-line2); border-radius: 999px; background: var(--lp-raised); color: var(--lp-ink); padding: 0 16px; font: 14px 'Geist', sans-serif; }
   .catalog-search input:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
   #catalog-filter-status { margin: 0; color: var(--lp-ink2); font-size: 13px; }
+  .connection-model { margin-top: 48px; }
+  .connection-model .section-head { display: grid; grid-template-columns: 1.1fr .9fr; gap: 28px; align-items: end; margin-bottom: 22px; }
+  .connection-model .section-head > p { margin: 0; color: var(--lp-ink2); line-height: 1.65; }
+  .connection-flow-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .connection-flow-grid article { min-height: 150px; padding: 20px; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); }
+  .connection-flow-grid h3 { margin: 0 0 10px; font-size: 17px; }
+  .connection-flow-grid p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.6; }
   .trust-model { padding-block: 64px; }
   .trust-model-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .trust-model-grid article { padding: 22px; border-top: 2px solid var(--lp-ink); background: var(--lp-card); }
@@ -415,8 +445,8 @@ const boundaries = [
   .card-bottom { margin-top: auto; }
   .verification { font-size: 13px; }
   .docs-link { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-top: 1px solid var(--lp-line); font-size: 13px; }
-  @media (max-width: 900px) { .integration-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .catalog-heading, .marketplace-head, .import-preview { grid-template-columns: 1fr; } .marketplace-grid, .trust-model-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 600px) { .integration-grid, .marketplace-grid, .trust-model-grid { grid-template-columns: 1fr; } .directory-toolbar { align-items: stretch; flex-direction: column; } }
+  @media (max-width: 900px) { .integration-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .catalog-heading, .marketplace-head, .import-preview { grid-template-columns: 1fr; } .marketplace-grid, .trust-model-grid, .connection-flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .integration-grid, .marketplace-grid, .trust-model-grid, .connection-flow-grid { grid-template-columns: 1fr; } .connection-model .section-head { grid-template-columns: 1fr; } .directory-toolbar { align-items: stretch; flex-direction: column; } }
 
   .tool-chip { display: flex; align-items: center; gap: 8px; }
 

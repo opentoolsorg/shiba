@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
 import { ChevronRight, Search } from "lucide-react";
-import type { AcpProvidersSnapshot, McpCapabilityDirectoryEntry, McpCapabilityInvocationReceipt, TeamWorkspaceRole } from "@shiba/shared";
+import { AGENT_TEMPLATES, type AcpProvidersSnapshot, type AgentPackageTranslationNotice, type EmployeeBundle, type McpCapabilityDirectoryEntry, type McpCapabilityInvocationReceipt, type TeamWorkspaceRole } from "@shiba/shared";
 import { type SetupStatus, useMailboxes, useSetupStatus } from "../live-status";
 import { useSavedSkills } from "../saved";
 import type { AppNavView } from "./AppNavRail";
@@ -39,6 +39,8 @@ import { FounderReconciliationSchedules } from "./FounderReconciliationSchedules
 import { FounderReconciliationAutomaticSlack } from "./FounderReconciliationAutomaticSlack";
 import { FounderStripeAutomaticSlack } from "./FounderStripeAutomaticSlack";
 import { BrowserLoginVault } from "./BrowserLoginVault";
+import { AgentPackageManifestImport } from "./AgentPackageManifestImport";
+import { EmployeeBundleReview } from "./EmployeeBundleReview";
 
 function IntegrationRow({
   name,
@@ -153,10 +155,12 @@ function linearChip(linear: SetupStatus["linear"] | undefined, loading: boolean)
   return <ToneChip tone="neutral" label="Not set up" />;
 }
 
+type IntegrationTab = "skills" | "mcp" | "connectors" | "logins" | "templates" | "plugins" | "memory";
+
 interface IntegrationsViewProps {
   onNavigate?: (view: AppNavView) => void;
   onOpenSettings?: (section: "connected-apps") => void;
-  initialTab?: "skills" | "mcp" | "connectors";
+  initialTab?: IntegrationTab;
   actorId?: string | null;
   nativeSession?: boolean;
   scope?: Scope;
@@ -310,7 +314,7 @@ function PersonalIntegrationsView({
   const [setupSearch, setSetupSearch] = useState("");
   const [libraryCatalog, setLibraryCatalog] = useState<Array<{ slug: string; name: string; summary: string; installed: boolean }>>([]);
   const [spacesCatalog, setSpacesCatalog] = useState<Array<{ id: string; name: string; template: string }>>([]);
-  const [activeTab, setActiveTab] = useState<"skills" | "mcp" | "connectors" | "logins">(() => {
+  const [activeTab, setActiveTab] = useState<IntegrationTab>(() => {
     if (initialTab) return initialTab;
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -319,10 +323,16 @@ function PersonalIntegrationsView({
       if (val === "mcp" || val === "mcps") return "mcp";
       if (val === "connectors" || val === "integrations") return "connectors";
       if (val === "logins") return "logins";
+      if (val === "templates") return "templates";
+      if (val === "plugins") return "plugins";
+      if (val === "memory") return "memory";
     }
     return "connectors";
   });
-  const selectTab = (tab: "skills" | "mcp" | "connectors" | "logins") => {
+  const [bundleRecipe, setBundleRecipe] = useState<EmployeeBundle | null>(null);
+  const [manifestNotice, setManifestNotice] = useState<AgentPackageTranslationNotice | null>(null);
+  const [marketplaceMessage, setMarketplaceMessage] = useState("");
+  const selectTab = (tab: IntegrationTab) => {
     setActiveTab(tab);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -669,7 +679,16 @@ function PersonalIntegrationsView({
   }), [loading, status?.channels, discord.loading, discord.status]);
 
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
-  const sectionCrumb = activeTab === "skills" ? "Skills" : activeTab === "mcp" ? "MCP Servers" : activeTab === "logins" ? "Saved logins" : "Connectors";
+  const tabMeta: Record<IntegrationTab, { crumb: string; title: string; copy: string }> = {
+    templates: { crumb: "Templates", title: "Employee templates", copy: "Review role briefs here, then open the agent directory to hire and configure the employee. Templates never start work by themselves." },
+    plugins: { crumb: "Plugins", title: "Static plugin packages", copy: "Paste Hermes, OpenClaw, Grok, or ChatGPT-style declarative manifests. Shiba translates metadata into a reviewed employee bundle; package code never runs." },
+    skills: { crumb: "Skills", title: "Skills", copy: "Review the instructions and saved procedures available to your agents." },
+    mcp: { crumb: "MCP Servers", title: "MCP servers", copy: "Review configured MCP servers and their available tools." },
+    connectors: { crumb: "Connectors", title: "Connect your workspace", copy: "Connect apps, review their tools, then decide which agents may use them." },
+    logins: { crumb: "Saved logins", title: "Saved logins", copy: "Review browser login vault entries available to approved employee work." },
+    memory: { crumb: "Memory", title: "Memory sources", copy: "Memory is built into Shiba, inspectable, editable, and forgettable. Add facts and private sources in Memory; they are not third-party plugin packages." },
+  };
+  const sectionCrumb = tabMeta[activeTab].crumb;
   const crumbs = [scopeCrumb, "Extensions", sectionCrumb];
 
   return (
@@ -719,10 +738,10 @@ function PersonalIntegrationsView({
         <div className="min-w-0 border-b border-[var(--border-1)] bg-[var(--panel)] px-4 py-6 shrink-0 flex flex-col items-start justify-between gap-4 lg:px-8 lg:flex-row lg:gap-6">
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-semibold text-[var(--fg)] text-balance flex items-center gap-2">
-              <span>{activeTab === "connectors" ? "Connect your workspace" : activeTab === "mcp" ? "MCP servers" : "Skills"}</span>
+              <span>{tabMeta[activeTab].title}</span>
             </h2>
             <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--muted-foreground-2)] text-pretty">
-              {activeTab === "connectors" ? "Connect apps, review their tools, then decide which agents may use them." : activeTab === "mcp" ? "Review configured MCP servers and their available tools." : "Review the instructions and saved procedures available to your agents."}
+              {tabMeta[activeTab].copy}
             </p>
           </div>
           {activeTab === "connectors" ? <div className="flex min-w-0 w-full flex-wrap gap-2 lg:w-auto lg:max-w-[60%] lg:justify-end">
@@ -764,7 +783,7 @@ function PersonalIntegrationsView({
           </div> : null}
         </div>
         <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--border-1)] bg-[var(--panel)] px-4 lg:px-8" role="tablist" aria-label="Integration category">
-          {([['skills', 'Skills'], ['mcp', 'MCP servers'], ['connectors', 'Connectors'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
+          {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['connectors', 'Connectors'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => selectTab(id)} className={`min-h-11 shrink-0 border-b-2 px-3 text-xs font-semibold transition-colors ${activeTab === id ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-[var(--muted-foreground-2)] hover:text-[var(--fg)]"}`}>
               {label}
             </button>
@@ -782,7 +801,50 @@ function PersonalIntegrationsView({
             ) : null}
           </section>
         ) : null}
-        {activeTab === "logins" ? (
+        {activeTab === "templates" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
+            <div className="mx-auto max-w-6xl">
+              <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
+                <h3 className="text-sm font-semibold">Hire from reviewed role briefs</h3>
+                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">These are the same templates available in the Agents directory. Hiring creates configuration only; model access, tools, repositories, schedules, and execution still require explicit setup and approval.</p>
+                <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {AGENT_TEMPLATES.map((template) => (
+                    <article key={template.id} className="flex min-h-44 flex-col rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-4">
+                      <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--muted-foreground-2)]">{template.categories[0]}</span></div>
+                      <p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{template.description}</p>
+                      <p className="mt-3 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{template.skills.slice(0, 3).join(" · ") || "Role instructions"}</p>
+                      <button type="button" onClick={() => onNavigate?.("custom-agents")} className="mt-auto inline-flex min-h-11 items-center justify-center border border-[var(--primary)] px-3 pt-0 text-xs font-semibold text-[var(--primary)] disabled:opacity-50" disabled={!onNavigate}>Open in Agents</button>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : activeTab === "plugins" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
+            <div className="mx-auto max-w-4xl rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
+              <h3 className="text-sm font-semibold">Import a static agent package</h3>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">Works the same in a local self-hosted Worker and a cloud deployment because translation uses the same authenticated `/api/employee-bundles/manifest-preview` route. Remote MCP entries are requirements only until you connect and grant them separately.</p>
+              {marketplaceMessage ? <p role="status" className="mt-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{marketplaceMessage}</p> : null}
+              {bundleRecipe ? <EmployeeBundleReview recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMarketplaceMessage(`Imported archived bot with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
+              <AgentPackageManifestImport onTranslated={(recipe, notice) => { setMarketplaceMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} />
+            </div>
+          </div>
+        ) : activeTab === "memory" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
+            <div className="mx-auto grid max-w-5xl gap-4 md:grid-cols-3">
+              {[
+                ["Banked facts", "Add manual facts, edit them, search recall, and forget them when they should no longer shape employee work."],
+                ["Private sources", "Connect files, notes, and source material through the existing knowledge surfaces instead of installing memory code."],
+                ["Employee working memory", "Runtime memory stays inspectable through Shiba and is not copied silently by a template or plugin bundle."],
+              ].map(([title, copy]) => <article key={title} className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]"><h3 className="text-sm font-semibold">{title}</h3><p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{copy}</p></article>)}
+              <div className="md:col-span-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-4">
+                <p className="text-xs text-[var(--muted-foreground-2)]">Memory is built in and user-controlled. It is available in local and cloud deployments through the same Worker memory APIs; there is no third-party memory plugin runtime yet.</p>
+                <button type="button" onClick={() => onNavigate?.("memory")} disabled={!onNavigate} className="mt-3 min-h-11 border border-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary)] disabled:opacity-50">Open Memory</button>
+              </div>
+            </div>
+          </div>
+        ) : activeTab === "logins" ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
             <BrowserLoginVault key={actorId ?? "personal"} />
           </div>

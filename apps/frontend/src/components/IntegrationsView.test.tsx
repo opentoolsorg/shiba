@@ -457,4 +457,52 @@ describe("IntegrationsView capability catalog", () => {
     expect(nav.textContent).toContain("Connectors");
     expect(screen.getByRole("button", { name: /Search connectors/i })).toBeTruthy();
   });
+
+  it("links template marketplace cards into the working Agents catalog", async () => {
+    stubIntegrationsFetch();
+    const onNavigate = vi.fn();
+    render(<IntegrationsView onNavigate={onNavigate} initialTab="templates" />);
+    expect(await screen.findByRole("heading", { name: "Hire from reviewed role briefs" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Open in Agents" }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "Open in Agents" })[0]!);
+    expect(onNavigate).toHaveBeenCalledWith("custom-agents");
+  });
+
+  it("translates plugin package manifests through the same reviewed bundle API used locally and in cloud", async () => {
+    const base = stubIntegrationsFetch();
+    const recipe = {
+      format: "shiba.employee-bundle.v2", audience: "personal",
+      profile: { name: "Research assistant", instructions: "Research carefully.", expectedDeliverables: [], provenance: { kind: "catalog", id: "plugin.json", revision: "1" } },
+      skills: [], requirements: [], routines: [],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith("/api/employee-bundles/")) return Response.json({
+        recipe, previewId: "ebp-preview", digest: "d".repeat(64), expiresAt: Date.now() + 60_000,
+        translation: { sourceFormat: "hermes", remoteMcp: [], warnings: ["Import is static and declarative."], unsupported: [] },
+      });
+      return base(input, init);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<IntegrationsView initialTab="plugins" />);
+    expect(await screen.findByText(/local self-hosted Worker and a cloud deployment/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Import agent package manifest"));
+    fireEvent.change(screen.getByLabelText("Agent package manifest JSON"), { target: { value: JSON.stringify({ name: "Research assistant", instructions: "Research carefully." }) } });
+    fireEvent.click(screen.getByRole("button", { name: "Review translated bundle" }));
+    expect(await screen.findByText(/Review digest:/)).toBeTruthy();
+    expect(screen.getByText(/Nothing has been created, connected, or executed yet/)).toBeTruthy();
+    const manifestCall = fetchMock.mock.calls.find(([url]) => String(url) === "/api/employee-bundles/manifest-preview");
+    expect(manifestCall).toBeTruthy();
+    expect(JSON.parse(String(manifestCall?.[1]?.body))).toMatchObject({ manifestPath: "plugin.json", manifest: { name: "Research assistant" } });
+  });
+
+  it("explains built-in memory and routes to the working Memory surface", async () => {
+    stubIntegrationsFetch();
+    const onNavigate = vi.fn();
+    render(<IntegrationsView onNavigate={onNavigate} initialTab="memory" />);
+    expect(await screen.findByRole("heading", { name: "Banked facts" })).toBeTruthy();
+    expect(screen.getByText(/no third-party memory plugin runtime yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open Memory" }));
+    expect(onNavigate).toHaveBeenCalledWith("memory");
+  });
 });
