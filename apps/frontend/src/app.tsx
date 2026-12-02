@@ -4210,7 +4210,7 @@ function employeeConversationRoomTitle(name: string): string {
                     setMainView("work");
                   } : undefined}
                   workspaceLabel={teamWorkspace?.name ?? "Personal"}
-                  threadAccessory={!threadHasWork && sessionApiAvailable && activeWebSession && selectedSessionId !== "default" ? (
+                  threadAccessory={sessionApiAvailable && activeWebSession && selectedSessionId !== "default" ? (
                     <ThreadTitleEditor key={selectedSessionId} sessionId={selectedSessionId} name={activeWebSession.name} onRenamed={(renamed) => setWebSessions((current) => applyThreadRename(current, renamed))} />
                   ) : undefined}
                   actions={[

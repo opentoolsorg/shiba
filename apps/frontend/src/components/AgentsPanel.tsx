@@ -71,7 +71,7 @@ interface AgentRow {
 }
 
 const rowAction =
-  "flex size-11 shrink-0 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] sm:size-8 touch:size-11";
+  "flex size-11 shrink-0 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] sm:size-8 sm:pointer-events-none sm:group-focus-within:pointer-events-auto sm:group-hover:pointer-events-auto touch:size-11";
 
 /** Secondary panel for Agents: the default chief of staff plus every custom agent, each with its threads. */
 export function AgentsPanel({
@@ -327,7 +327,7 @@ export function AgentsPanel({
                         title={newThreadDisabledReason ?? `New thread with ${row.name}`}
                         disabled={Boolean(newThreadDisabledReason)}
                         onClick={() => onNewThread?.(undefined)}
-                        className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full text-[var(--muted-foreground-2)] opacity-100 transition-opacity hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40 sm:size-8 sm:opacity-0 sm:group-focus-within/chief:opacity-100 sm:group-hover/chief:opacity-100"
+                        className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full text-[var(--muted-foreground-2)] opacity-100 transition-opacity hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40 sm:size-8 sm:pointer-events-none sm:opacity-0 sm:group-focus-within/chief:pointer-events-auto sm:group-focus-within/chief:opacity-100 sm:group-hover/chief:pointer-events-auto sm:group-hover/chief:opacity-100"
                       >
                         <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
                       </button>
@@ -357,7 +357,7 @@ export function AgentsPanel({
                     aria-controls={threadsId}
                     disabled={revealMatches}
                     onClick={toggleExpanded}
-                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-default"
+                    className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-default ${row.id.startsWith("unavailable:") ? "" : "sm:group-focus-within:mr-[104px] sm:group-hover:mr-[104px]"}`}
                   >
                     <AgentAvatar
                       id={row.id}
