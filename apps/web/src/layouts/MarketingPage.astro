@@ -2,7 +2,7 @@
 import '../styles/tailwind.css';
 // design.md tokens (--paper, --navy, --ink, …) are declared in this layout's
 // scoped <style>, so descendants need the shared sheet imported here rather
-// than per-page — a page-level import would compile but resolve to no tokens.
+// than per-page. A page-level import would compile but resolve to no tokens.
 import '../styles/blog.css';
 import MarketingNav from '../components/marketing/MarketingNav.astro';
 
@@ -31,7 +31,7 @@ const {
 	schema,
 	breadcrumbs = [{ name: 'Home', path: '/' }],
 	ogImage = '/assets/og/shiba-employees-v2.png',
-	ogImageAlt = 'Shiba — Your AI employees. Your final say. Customizable robot employees for engineering, marketing, research and operations; self-hosted in your Cloudflare account, with approval before every run.',
+	ogImageAlt = 'The workspace for your AI employees. Hire AI employees you own. Approve every move. Every run leaves a receipt.',
 	noindex = false,
 } = Astro.props;
 const canonical = new URL(path, 'https://tryshiba.dev').href;
@@ -207,7 +207,7 @@ const finalSchemas = schema
               <span class="wordmark-name text-lg text-[var(--ink)]">Shiba</span>
             </div>
             <p class="text-xs text-[var(--ink-2)] max-w-sm leading-relaxed">
-              AI employees for the work behind your company: engineering, design, marketing, sales, operations and finance. Free to self-host; hosting and model usage cost extra. Repository work starts after you approve it.
+              The workspace for your AI employees. Hire AI employees you own. Approve every move. Every run leaves a receipt.
             </p>
             <div class="flex items-center gap-2 text-[11px] text-[var(--ink-2)]">
               <span class="w-1.5 h-1.5 footer-ok-dot"></span>
@@ -217,7 +217,10 @@ const finalSchemas = schema
           <div class="space-y-3 text-xs">
             <div class="footer-h text-[var(--ink)]">Product</div>
             <ul class="space-y-2 text-[var(--ink-2)]">
-              <li><a href="/why-shiba/" class="hover:text-[var(--navy)] transition-colors">Why I'm building Shiba</a></li>
+              <li><a href="/why-shiba/" class="hover:text-[var(--navy)] transition-colors">Why Shiba</a></li>
+              <li><a href="/pricing/" class="hover:text-[var(--navy)] transition-colors">Pricing</a></li>
+              <li><a href="/licensing/" class="hover:text-[var(--navy)] transition-colors">Licensing</a></li>
+              <li><a href="/security/" class="hover:text-[var(--navy)] transition-colors">Security</a></li>
               <li><a href="/about/" class="hover:text-[var(--navy)] transition-colors">Goal &amp; milestones</a></li>
               <li><a href="/blog/" class="hover:text-[var(--navy)] transition-colors">Blog</a></li>
               <li><a href="/network/" class="hover:text-[var(--navy)] transition-colors">Network</a></li>
@@ -253,7 +256,7 @@ const finalSchemas = schema
         </div>
         <div class="statusbar">
           <div class="statuscell">© 2026 SHIBA · AGPL-3.0 LICENSE</div>
-          <div class="statuscell">YOUR TEAM · YOUR FINAL SAY</div>
+          <div class="statuscell">THE WORKSPACE FOR YOUR AI EMPLOYEES</div>
           <div class="statuscell status-links">
             <a href="/privacy/">Privacy</a>
             <a href="/terms/">Terms</a>

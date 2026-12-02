@@ -1,0 +1,61 @@
+---
+import MarketingPage from '../../layouts/MarketingPage.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  eyebrow: string;
+  heading: string;
+  lead: string;
+  schema?: Record<string, unknown> | Array<Record<string, unknown>>;
+}
+
+const { title, description, path, eyebrow, heading, lead, schema } = Astro.props;
+---
+<MarketingPage title={title} description={description} path={path} schema={schema} breadcrumbs={[{ name: 'Home', path: '/' }, { name: heading, path }]}>
+  <div class="sales-page">
+    <section class="sales-hero shell">
+      <p class="sales-eyebrow">{eyebrow}</p>
+      <h1>{heading}</h1>
+      <p class="sales-lead">{lead}</p>
+    </section>
+    <div class="sales-body shell">
+      <slot />
+    </div>
+  </div>
+</MarketingPage>
+
+<style>
+  .sales-page { background: var(--paper); color: var(--ink); }
+  .sales-hero { padding-block: clamp(70px, 9vw, 118px) clamp(42px, 6vw, 72px); border-bottom: 1px solid var(--line); }
+  .sales-eyebrow { margin: 0 0 18px; color: var(--navy); font: 600 11px/1.4 'Geist Mono', monospace; letter-spacing: .14em; text-transform: uppercase; }
+  .sales-hero h1 { max-width: 920px; margin: 0; font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: .98; letter-spacing: -.055em; font-weight: 500; text-wrap: balance; }
+  .sales-lead { max-width: 720px; margin: 26px 0 0; color: var(--ink-2); font-size: clamp(1.05rem, 1.8vw, 1.25rem); line-height: 1.65; text-wrap: pretty; }
+  .sales-body { padding-block: clamp(44px, 7vw, 86px); }
+  .sales-body :global(section) { margin-bottom: clamp(38px, 6vw, 64px); }
+  .sales-body :global(h2) { margin: 0 0 18px; font-size: clamp(1.8rem, 3.4vw, 2.7rem); line-height: 1.08; letter-spacing: -.035em; font-weight: 500; text-wrap: balance; }
+  .sales-body :global(h3) { margin: 0 0 10px; font-size: 1.05rem; line-height: 1.3; letter-spacing: -.01em; }
+  .sales-body :global(p) { color: var(--ink-2); line-height: 1.7; }
+  .sales-body :global(.sales-grid) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .sales-body :global(.sales-grid.two) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sales-body :global(.sales-card) { padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: var(--shadow-soft); }
+  .sales-body :global(.sales-card.featured) { border-color: color-mix(in srgb, var(--navy) 42%, var(--line)); box-shadow: 0 20px 50px color-mix(in srgb, var(--navy) 10%, transparent); }
+  .sales-body :global(.sales-price) { margin: 18px 0 12px; color: var(--ink); font-size: 1.7rem; letter-spacing: -.03em; font-weight: 600; }
+  .sales-body :global(.sales-list) { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--ink-2); line-height: 1.55; }
+  .sales-body :global(.sales-list li) { padding-left: 20px; position: relative; }
+  .sales-body :global(.sales-list li::before) { content: ''; position: absolute; left: 0; top: .68em; width: 7px; height: 7px; border-radius: 99px; background: var(--navy); }
+  .sales-body :global(.sales-table-wrap) { overflow-x: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: var(--shadow-soft); }
+  .sales-body :global(table) { width: 100%; border-collapse: collapse; min-width: 680px; }
+  .sales-body :global(th), .sales-body :global(td) { padding: 17px 18px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.55; }
+  .sales-body :global(th) { color: var(--ink); font-size: .82rem; letter-spacing: .05em; text-transform: uppercase; }
+  .sales-body :global(td) { color: var(--ink-2); font-size: .95rem; }
+  .sales-body :global(tr:last-child td) { border-bottom: 0; }
+  .sales-body :global(.sales-note) { padding: 18px 20px; border-left: 3px solid var(--navy); background: color-mix(in srgb, var(--navy) 6%, transparent); border-radius: 0 14px 14px 0; }
+  .sales-body :global(.sales-actions) { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+  .sales-body :global(.sales-actions a) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 600; }
+  .sales-body :global(.sales-actions a:first-child) { border-color: var(--navy); background: var(--navy); color: var(--paper); }
+  @media (max-width: 850px) {
+    .sales-body :global(.sales-grid), .sales-body :global(.sales-grid.two) { grid-template-columns: 1fr; }
+  }
+</style>

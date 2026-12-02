@@ -1,0 +1,91 @@
+---
+import SalesPage from '../../components/marketing/SalesPage.astro';
+
+const description = 'An honest comparison of Shiba AI employee workspace and Viktor across hosting, keys, auditability, licensing, and control.';
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Shiba AI employee workspace compared with Viktor',
+  description,
+  url: 'https://tryshiba.dev/compare/viktor/',
+};
+---
+<SalesPage
+  title="Shiba AI employee workspace compared with Viktor"
+  description={description}
+  path="/compare/viktor/"
+  eyebrow="Comparison"
+  heading="Shiba compared with Viktor."
+  lead="This page compares operating models, not claims about quality. Viktor and other hosted products can be the right choice when a managed service is the priority. Shiba is for teams that want ownership, inspectable source, and approval-first control."
+  schema={schema}
+>
+  <section aria-labelledby="table-title">
+    <h2 id="table-title">Operating model comparison</h2>
+    <div class="sales-table-wrap">
+      <table>
+        <thead>
+          <tr><th>Area</th><th>Viktor</th><th>Shiba AI employee workspace</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Hosting</td>
+            <td>Hosted product operated by the vendor. Confirm current deployment options in Viktor's own documentation.</td>
+            <td>Open-source self-hosting today. A managed Cloud Team plan is planned but not yet live.</td>
+          </tr>
+          <tr>
+            <td>Keys and credentials</td>
+            <td>Credential handling depends on the vendor platform and plan.</td>
+            <td>Provider keys stay in configured operator lanes. Repository containers do not receive general provider or GitHub credentials.</td>
+          </tr>
+          <tr>
+            <td>Approval model</td>
+            <td>Review Viktor's product documentation for its exact approval and autonomy controls.</td>
+            <td>No sandbox or employee task starts before a human approves the exact frozen input.</td>
+          </tr>
+          <tr>
+            <td>Audit and evidence</td>
+            <td>Audit access depends on what the hosted product exposes.</td>
+            <td>Source is inspectable, and runs are designed to leave receipts for authority, execution, output, and verification.</td>
+          </tr>
+          <tr>
+            <td>Licence</td>
+            <td>Vendor terms apply.</td>
+            <td>AGPL-3.0-only for open source. Commercial licensing is planned separately with pricing still marked TODO(price).</td>
+          </tr>
+          <tr>
+            <td>Operational burden</td>
+            <td>The vendor carries more of the service operation.</td>
+            <td>You carry deployment, access, provider, cost, and incident responsibility when self-hosting.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sales-note">This comparison avoids feature-by-feature claims because vendor products change. Confirm current Viktor capabilities against its own documentation before making a buying decision.</p>
+  </section>
+
+  <section aria-labelledby="fit-title">
+    <h2 id="fit-title">Where each can fit</h2>
+    <div class="sales-grid two">
+      <article class="sales-card">
+        <h3>Choose a hosted product when</h3>
+        <ul class="sales-list">
+          <li>You want the vendor to operate the service.</li>
+          <li>You accept the vendor's data, credential, and audit model.</li>
+          <li>You prefer convenience over infrastructure control.</li>
+        </ul>
+      </article>
+      <article class="sales-card">
+        <h3>Choose Shiba when</h3>
+        <ul class="sales-list">
+          <li>You need approval before execution.</li>
+          <li>You want source you can inspect and fork.</li>
+          <li>You want credentials, infrastructure, and evidence under your control.</li>
+        </ul>
+      </article>
+    </div>
+    <div class="sales-actions">
+      <a href="/security/">Review Shiba security</a>
+      <a href="/pricing/">See Shiba pricing paths</a>
+    </div>
+  </section>
+</SalesPage>

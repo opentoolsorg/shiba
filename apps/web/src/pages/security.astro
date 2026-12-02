@@ -1,0 +1,97 @@
+---
+import SalesPage from '../components/marketing/SalesPage.astro';
+
+const description = 'Shiba AI employee workspace security: approval before execution, key handling, scoped egress, receipts, and honest gaps.';
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Shiba AI employee workspace security',
+  description,
+  url: 'https://tryshiba.dev/security/',
+};
+---
+<SalesPage
+  title="Shiba AI employee workspace security"
+  description={description}
+  path="/security/"
+  eyebrow="Security"
+  heading="Approval is the control plane."
+  lead="Shiba is built around a narrow rule. Work can be prepared by software, but execution waits for a human decision. Keys, repositories, and external effects stay bounded by explicit authority."
+  schema={schema}
+>
+  <section aria-labelledby="controls-title">
+    <h2 id="controls-title">Implemented controls</h2>
+    <div class="sales-grid">
+      <article class="sales-card">
+        <h3>Approval gate</h3>
+        <p>Queueing work creates an approval. The execution sandbox does not start before a person approves the exact frozen input. Rejection leaves the work unexecuted.</p>
+      </article>
+      <article class="sales-card">
+        <h3>Frozen input</h3>
+        <p>The reviewer can inspect the task, target, runtime, route, required files, publishing choice, expiry, and hash-bound input before deciding.</p>
+      </article>
+      <article class="sales-card">
+        <h3>Receipts</h3>
+        <p>Runs preserve evidence about authority, execution state, output references, verification results, and remaining gaps. A receipt is evidence for its own run, not a general reliability claim.</p>
+      </article>
+      <article class="sales-card">
+        <h3>Credential boundary</h3>
+        <p>Provider credentials are not written into repository containers. The approved runtime receives only the access pattern designed for that lane.</p>
+      </article>
+      <article class="sales-card">
+        <h3>Scoped repository access</h3>
+        <p>GitHub access is scoped to the approved repository path. Approval for one repository is not general permission over the account.</p>
+      </article>
+      <article class="sales-card">
+        <h3>Inspectable source</h3>
+        <p>The public AGPL codebase lets operators inspect the control flow instead of relying only on vendor copy.</p>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="egress-title">
+    <h2 id="egress-title">Keys and egress</h2>
+    <div class="sales-grid two">
+      <article class="sales-card">
+        <h3>Model keys</h3>
+        <p>Model and subscription credentials belong to configured provider lanes. They are attached through the Worker or the operator runtime rather than exposed as general sandbox environment variables.</p>
+      </article>
+      <article class="sales-card">
+        <h3>GitHub tokens</h3>
+        <p>GitHub access is constrained by the approved repository scope and must not be printed in logs, clone URLs, user interface responses, or sandbox output.</p>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="not-implemented-title">
+    <h2 id="not-implemented-title">What is not implemented yet</h2>
+    <div class="sales-card">
+      <ul class="sales-list">
+        <li>No dated live cloud coding run is claimed yet.</li>
+        <li>No independent security audit is claimed.</li>
+        <li>No SOC 2, ISO, or enterprise compliance certification is claimed.</li>
+        <li>No guarantee is made that every integration has equal capability or verification depth.</li>
+        <li>Managed Cloud Team security operations are not yet available because that plan is not yet live.</li>
+      </ul>
+    </div>
+    <p class="sales-note">Read the current verification evidence before using Shiba for important work. A deployed prototype is not the same as production proof.</p>
+  </section>
+
+  <section aria-labelledby="operator-title">
+    <h2 id="operator-title">Operator responsibilities</h2>
+    <div class="sales-grid two">
+      <article class="sales-card">
+        <h3>You control access</h3>
+        <p>Choose who can sign in, which repositories can be approved, which provider lanes exist, and who may publish or connect external systems.</p>
+      </article>
+      <article class="sales-card">
+        <h3>You verify evidence</h3>
+        <p>Review the exact approval, inspect output, read failures, and decide whether the result is safe to use. Shiba keeps evidence visible. It does not remove judgment.</p>
+      </article>
+    </div>
+    <div class="sales-actions">
+      <a href="/docs/security/">Read the operator security guide</a>
+      <a href="https://github.com/opentoolsorg/shiba/tree/main/docs/verification" target="_blank" rel="noopener noreferrer">Inspect verification evidence</a>
+    </div>
+  </section>
+</SalesPage>

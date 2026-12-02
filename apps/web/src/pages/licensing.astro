@@ -1,0 +1,75 @@
+---
+import SalesPage from '../components/marketing/SalesPage.astro';
+
+const description = 'Shiba AI employee workspace licensing: what AGPL-3.0-only permits, what a commercial licence removes, and why both use the same code.';
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Shiba AI employee workspace licensing',
+  description,
+  url: 'https://tryshiba.dev/licensing/',
+};
+---
+<SalesPage
+  title="Shiba AI employee workspace licensing"
+  description={description}
+  path="/licensing/"
+  eyebrow="Licensing"
+  heading="Open code. Clear boundaries."
+  lead="Shiba is AGPL-3.0-only. You can inspect, run, modify, and self-host it. A commercial licence is for organizations that need different terms. It is the same code, not a hidden edition."
+  schema={schema}
+>
+  <section aria-labelledby="agpl-title">
+    <h2 id="agpl-title">What AGPL-3.0-only permits</h2>
+    <div class="sales-grid two">
+      <article class="sales-card">
+        <h3>You can</h3>
+        <ul class="sales-list">
+          <li>Run Shiba for yourself or your company.</li>
+          <li>Inspect and modify the source code.</li>
+          <li>Self-host the workspace on your own infrastructure.</li>
+          <li>Share modifications under the same licence.</li>
+        </ul>
+      </article>
+      <article class="sales-card">
+        <h3>You must</h3>
+        <ul class="sales-list">
+          <li>Keep the AGPL-3.0-only licence terms.</li>
+          <li>Make corresponding source available when required.</li>
+          <li>Preserve notices and licence information.</li>
+          <li>Follow the licence when offering a modified service.</li>
+        </ul>
+      </article>
+    </div>
+    <p>This page is a product summary, not legal advice. The license text in the repository controls.</p>
+  </section>
+
+  <section aria-labelledby="commercial-title">
+    <h2 id="commercial-title">What a commercial licence removes</h2>
+    <div class="sales-table-wrap">
+      <table>
+        <thead>
+          <tr><th>Question</th><th>AGPL-3.0-only</th><th>Commercial licence</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Code access</td><td>Open source in the public repository.</td><td>The same codebase under separate terms.</td></tr>
+          <tr><td>Copyleft duty</td><td>Applies when the licence requires it.</td><td>Removed under the commercial agreement.</td></tr>
+          <tr><td>Internal use</td><td>Permitted.</td><td>Permitted.</td></tr>
+          <tr><td>Modified hosted service</td><td>Source obligations can apply.</td><td>Handled by the commercial agreement.</td></tr>
+          <tr><td>White-label use</td><td>Not granted beyond AGPL rights.</td><td>Available only by agreement.</td></tr>
+          <tr><td>Price</td><td>Free software.</td><td>TODO(price).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="same-code-title">
+    <h2 id="same-code-title">The same code, no feature split</h2>
+    <p>The commercial licence changes legal rights. It does not move approval controls, credential handling, sandbox isolation, or receipts behind a proprietary fork. Security behavior should remain inspectable in the same public codebase.</p>
+    <p class="sales-note">Commercial licence and white-label pricing are open decisions. Contact the maintainer before relying on either path.</p>
+    <div class="sales-actions">
+      <a href="https://github.com/opentoolsorg/shiba/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Read AGPL-3.0-only</a>
+      <a href="/pricing/">See pricing paths</a>
+    </div>
+  </section>
+</SalesPage>

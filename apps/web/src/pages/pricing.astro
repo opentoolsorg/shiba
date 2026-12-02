@@ -1,0 +1,102 @@
+---
+import SalesPage from '../components/marketing/SalesPage.astro';
+
+const description = 'Shiba AI employee workspace pricing for self-hosting, Cloud Team, agency pilots, commercial licensing, and white-label use.';
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Shiba AI employee workspace pricing',
+  description,
+  url: 'https://tryshiba.dev/pricing/',
+};
+---
+<SalesPage
+  title="Shiba AI employee workspace pricing"
+  description={description}
+  path="/pricing/"
+  eyebrow="Pricing"
+  heading="Own the workspace. Choose the support you need."
+  lead="Shiba is free to self-host under AGPL-3.0-only. Paid options are for teams that want help operating it, a pilot for client work, or rights outside the AGPL. Prices are not final until Prince confirms them."
+  schema={schema}
+>
+  <section aria-labelledby="plans-title">
+    <h2 id="plans-title">Plans and license paths</h2>
+    <div class="sales-grid">
+      <article class="sales-card">
+        <h3>Self-host</h3>
+        <p class="sales-price">Free software</p>
+        <p>Run the same open-source code in infrastructure you control. You pay for hosting, model usage, and your own operations.</p>
+        <ul class="sales-list">
+          <li>AGPL-3.0-only source code</li>
+          <li>Approval gate and receipts</li>
+          <li>Cloudflare or your own deployment target</li>
+          <li>Community support through GitHub</li>
+        </ul>
+      </article>
+      <article class="sales-card featured">
+        <h3>Cloud Team</h3>
+        <p class="sales-price">TODO(price)</p>
+        <p>A managed team workspace is planned for operators who do not want to run the control plane themselves.</p>
+        <ul class="sales-list">
+          <li>Managed workspace planned</li>
+          <li>Approval-first operation remains required</li>
+          <li>Usage and model spend pass through transparently</li>
+          <li>Availability is not yet claimed</li>
+        </ul>
+      </article>
+      <article class="sales-card">
+        <h3>Agency pilot</h3>
+        <p class="sales-price">TODO(price)</p>
+        <p>A guided pilot for agencies testing supervised AI employees with a small number of client workflows.</p>
+        <ul class="sales-list">
+          <li>Implementation review</li>
+          <li>Workflow selection support</li>
+          <li>Approval and evidence operating model</li>
+          <li>Limited pilot scope</li>
+        </ul>
+      </article>
+      <article class="sales-card">
+        <h3>Commercial licence</h3>
+        <p class="sales-price">TODO(price)</p>
+        <p>For companies that need rights outside AGPL-3.0-only while using the same codebase.</p>
+        <ul class="sales-list">
+          <li>Same product code</li>
+          <li>No copyleft obligation under the commercial terms</li>
+          <li>Annual licensing planned</li>
+          <li>Exact floor pending</li>
+        </ul>
+      </article>
+      <article class="sales-card">
+        <h3>White-label</h3>
+        <p class="sales-price">TODO(price)</p>
+        <p>For agencies or platforms that need Shiba under their own brand with a commercial agreement.</p>
+        <ul class="sales-list">
+          <li>Brand removal rights by agreement</li>
+          <li>Commercial licence required</li>
+          <li>Deployment support optional</li>
+          <li>Exact floor pending</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="costs-title">
+    <h2 id="costs-title">What you still pay for</h2>
+    <div class="sales-grid two">
+      <article class="sales-card">
+        <h3>Infrastructure</h3>
+        <p>Cloudflare resources, containers, storage, bandwidth, and any server you operate are your cost. The exact amount depends on usage and deployment choices.</p>
+      </article>
+      <article class="sales-card">
+        <h3>Models and providers</h3>
+        <p>Model use is billed by the provider or subscription lane you connect. Shiba does not claim a flat model cost because task size and provider choice change the result.</p>
+      </article>
+    </div>
+    <p class="sales-note">Cloud Team, agency pilot, commercial licensing, and white-label pricing are open decisions. They are marked <code>TODO(price)</code> in source until Prince confirms them.</p>
+    <div class="sales-actions">
+      <a href="/docs/self-hosting/">Self-host the workspace</a>
+      <a href="/licensing/">Read licensing</a>
+      <a href="/security/">Review security</a>
+    </div>
+  </section>
+</SalesPage>

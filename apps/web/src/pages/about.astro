@@ -16,7 +16,7 @@ const milestones = [
 ];
 ---
 <MarketingPage
-  title="About Shiba — Goal and Milestones"
+  title="About Shiba AI employee workspace: Goal and milestones"
   description="The goal and roadmap behind Shiba: owned AI employees, human approval before execution, and customizable robot teammates."
   path="/about/"
   breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'About', path: '/about/' }]}
@@ -26,6 +26,7 @@ const milestones = [
       <p class="lp-eyebrow">About Shiba</p>
       <h1>Build an AI workforce<br /><span>you actually own.</span></h1>
       <p class="about-lead">Shiba exists for teams who want capable AI employees without handing control of their work, credentials, or decisions to a closed hosted platform.</p>
+      <p class="about-essay"><a href="/blog/why-i-built-shiba/">Read the founder essay: Why I built Shiba</a></p>
       <div class="about-robots" aria-hidden="true">
         <RobotAvatar character="engineering" size="mark" />
         <RobotAvatar character="marketing" size="mark" />
@@ -79,6 +80,9 @@ const milestones = [
   }
   .about-hero h1 span { color: var(--lp-accent); }
   .about-lead { max-width: 650px; margin: 0 auto; color: var(--lp-ink2); font-size: 18px; line-height: 1.6; text-wrap: pretty; }
+  .about-essay { margin: 20px auto 0; }
+  .about-essay a { color: var(--lp-accent); font-weight: 600; text-decoration: none; }
+  .about-essay a:hover { text-decoration: underline; }
   .about-robots { display: flex; justify-content: center; margin-top: 36px; }
   .about-robots svg { width: 76px; height: 76px; margin-left: -12px; filter: drop-shadow(0 12px 24px rgba(23,23,23,.08)); }
   .about-robots svg:first-child { margin-left: 0; }

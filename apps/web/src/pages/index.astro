@@ -6,15 +6,15 @@ import ThemedScreenshot from '../components/landing/ThemedScreenshot.astro';
 import MarketingPage from '../layouts/MarketingPage.astro';
 
 const repoUrl = 'https://github.com/opentoolsorg/shiba';
-const title = 'Shiba — Build an AI Workforce You Actually Own';
+const title = 'Shiba AI employees: Hire AI employees you own. Approve every move.';
 const description =
-  'Hire AI employees you own. Approve every move. Shiba is open source and runs on your own servers, on Cloudflare or anywhere you deploy. Brief code, design, marketing and ops work, review the plan, and nothing runs until you approve.';
+  'The workspace for your AI employees. Hire AI employees you own. Approve every move. Every run leaves a receipt. Shiba is open source and runs on your own servers.';
 
 const schema = [
   {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'Shiba',
+    name: 'Shiba AI employee workspace',
     url: 'https://tryshiba.dev/',
     description,
     applicationCategory: 'BusinessApplication',
@@ -25,9 +25,10 @@ const schema = [
     featureList: [
       'AI employees for engineering, marketing, research and operations work',
       'Approval before every proposed run',
+      'Receipts for every run',
       'Self-hosted on your own servers',
       'Repository tasks and configured private file workspaces',
-      'Open source under AGPL-3.0',
+      'Open source under AGPL-3.0-only',
     ],
   },
 ];
@@ -39,7 +40,7 @@ const steps = [
 ];
 
 const rows = [
-  { k: 'Source code', a: 'Closed, or source-available', b: 'Open source, AGPL-3.0' },
+  { k: 'Source code', a: 'Closed, or source-available', b: 'Open source, AGPL-3.0-only' },
   { k: 'Where it runs', a: 'The vendor’s cloud', b: 'Your own servers' },
   { k: 'Before it acts', a: 'Varies; often a setting you must find', b: 'Approval on every proposed run' },
   { k: 'If the vendor changes', a: 'You follow their roadmap or leave', b: 'Fork it. You hold the code and the data' },
@@ -58,14 +59,14 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     span: 'bento-lead',
     eyebrow: 'The gate',
     t: 'Nothing runs until you say so.',
-    d: 'Every proposed run arrives as a reviewable request: the task, the workspace, and the exact actions it wants to take. Approve it or reject it — that decision is always yours.',
+    d: 'Every proposed run arrives as a reviewable request: the task, the workspace, and the exact actions it wants to take. Approve it or reject it. That decision is always yours.',
     mock: true,
   },
   { span: 'bento-half', eyebrow: 'Ownership', t: 'Runs on your servers', d: 'Self-hosted on Cloudflare or anywhere you deploy. Credentials, artifacts, and workspace state stay in your installation.' },
-  { span: 'bento-half', eyebrow: 'Team system', t: 'A workforce, not a chatbot', d: 'Built-in engineering, marketing, research and operations employees — each a brief you can inspect and shape.', img: true },
+  { span: 'bento-half', eyebrow: 'Team system', t: 'A workforce, not a chatbot', d: 'Built-in engineering, marketing, research and operations employees. Each is a brief you can inspect and shape.', img: true },
   { span: 'bento-third', eyebrow: 'Context', t: 'Work in the right place', d: 'Repositories for code. Private workspaces for file deliverables.' },
   { span: 'bento-third', eyebrow: 'Audit trail', t: 'Evidence, not vibes', d: 'Every run reports what changed, which checks ran, and what still needs your eyes.' },
-  { span: 'bento-third', eyebrow: 'Source', t: 'Open by license', d: 'AGPL-3.0. Read what the agent can do before you trust it — or fork it.' },
+  { span: 'bento-third', eyebrow: 'Source', t: 'Open by license', d: 'AGPL-3.0. Read what the agent can do before you trust it, or fork it.' },
 ];
 ---
 <MarketingPage title={title} description={description} path="/" schema={schema}>
@@ -73,13 +74,13 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     <section class="hero" aria-labelledby="home-title">
       <div class="lp-shell hero-inner" data-motion="hero">
         <div class="hero-copy">
-          <p class="hero-proof">Open source · AGPL-3.0 · Self-hosted</p>
+          <p class="hero-proof">Open source · AGPL-3.0-only · Self-hosted</p>
           <h1 id="home-title" class="hero-title">
-            <span class="hero-title-line">Hire AI employees</span>
-            <span class="hero-title-line hero-accent">you actually own.</span>
+            <span class="hero-title-line">Hire AI employees you own.</span>
+            <span class="hero-title-line hero-accent">Approve every move.</span>
           </h1>
           <p class="hero-lead">
-            Shiba runs code, design, marketing and operations work on infrastructure you control. Brief the work, review the plan, and approve every execution.
+            Every run leaves a receipt. Shiba runs code, design, marketing and operations work on infrastructure you control. Brief the work, review the exact input, and approve or reject it before execution.
           </p>
           <div class="hero-connect" aria-label="Supported model providers">
             <span>Connect</span>
@@ -89,7 +90,8 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
             <span class="provider-chip">AI Gateway</span>
           </div>
           <div class="hero-actions">
-            <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open the app</a>
+            <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open app</a>
+            <a class="lp-btn lp-btn-secondary" href="/pricing/">Pricing</a>
             <a class="lp-btn lp-btn-secondary" href="/docs/self-hosting/">Self-host Shiba</a>
             <a class="lp-btn lp-btn-secondary" href={repoUrl} target="_blank" rel="noopener noreferrer">Star on GitHub <span aria-hidden="true">↗</span></a>
           </div>
@@ -110,7 +112,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
           <article><strong>0</strong><span>sandboxes before approval</span></article>
           <article><strong>1</strong><span>repository scope per coding run</span></article>
           <article><strong>4</strong><span>built-in employee templates</span></article>
-          <article><strong>100%</strong><span>source available under AGPL-3.0</span></article>
+          <article><strong>100%</strong><span>source available under AGPL-3.0-only</span></article>
         </div>
         <div class="platform-strip" aria-label="Platform and workspace surfaces">
           <span>Runs on Cloudflare</span>
@@ -224,7 +226,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
         <h2 id="cta-title" class="cta-title">Give the next task a clear place to start.</h2>
         <p class="cta-lead">Free to self-host. Your servers, your repository, your approval.</p>
         <div class="cta-actions">
-          <a class="lp-btn cta-btn cta-btn-solid" href="https://app.tryshiba.dev/tasks/">Open the app</a>
+          <a class="lp-btn cta-btn cta-btn-solid" href="https://app.tryshiba.dev/tasks/">Open app</a>
           <a class="lp-btn cta-btn cta-btn-outline" href="/docs/self-hosting/">Self-hosting guide</a>
           <a class="lp-btn cta-btn cta-btn-outline" href={repoUrl} target="_blank" rel="noopener noreferrer">View on GitHub <span aria-hidden="true">↗</span></a>
         </div>

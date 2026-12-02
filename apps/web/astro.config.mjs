@@ -6,8 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 const nimbusConfig = defineNimbusConfig({
   site: 'https://tryshiba.dev',
-  title: 'Shiba',
-  description: 'AI employees for the work behind your company.',
+  title: 'Shiba AI employee workspace',
+  description: 'The workspace for your AI employees.',
   github: 'https://github.com/opentoolsorg/shiba',
   api: [{ collection: 'api', spec: '../backend/src/v1/openapi.json' }],
   sidebar: { items: [
