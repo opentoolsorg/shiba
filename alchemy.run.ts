@@ -402,6 +402,7 @@ export const Worker = Cloudflare.Worker("Worker", {
         ? { image: process.env.SANDBOX_IMAGE }
         : { context: "./apps/backend", dockerfile: "./apps/backend/Dockerfile" }),
       instanceType: "standard-2",
+      schedulingPolicy: "durable_object",
       maxInstances: isPreview ? 1 : 10,
     }),
 
