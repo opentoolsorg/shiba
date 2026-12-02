@@ -30,7 +30,7 @@ Shiba is an open-source workspace for AI employees doing company work: engineeri
 
 Describe the outcome. Review the exact proposed input. Approve or reject it before execution. Shiba returns durable output you can inspect: a code change, campaign draft, account brief, operating checklist, research table, or budget draft using figures you supply. Publication to GitHub, Slack, email, or another external system requires separate authority.
 
-**Status: deployed prototype, not production-ready.** No live end-to-end cloud coding run is claimed. `tryshiba.dev` serves the static landing and docs site. `app.tryshiba.dev` serves the Worker dashboard and API. The Worker deploy proves provisioning and serving, not a live coding run. `docs/verification/verification.md` records local typecheck, lint, test, and build evidence. The backend remains a prototype until a dated run meets the P2 acceptance bar in `docs/plans/plan.md` §15.
+**Status: deployed prototype, not production-ready.** No live end-to-end cloud run is claimed. `tryshiba.dev` serves the static landing and docs site. `app.tryshiba.dev` serves the Worker dashboard and API. The Worker deploy proves provisioning and serving, not a live coding run. `docs/verification/verification.md` records local typecheck, lint, test, and build evidence. The backend remains a prototype until a dated run meets the P2 acceptance bar in `docs/plans/plan.md` §15.
 
 ## Three claims, with proof
 
@@ -135,6 +135,14 @@ pnpm dev
 - Use `pnpm shiba dev` when you also need local secrets, D1 migrations, a sandbox image build, and containers.
 - In `.dev.vars`, set `GITHUB_TOKEN` scoped to the approved repository and `MODEL_CREDENTIAL_KEY` for encrypted provider tokens. Add provider sign-ins from the dashboard.
 - Task flow: compose a task, approve the exact delegation card, inspect the result, then separately approve publication.
+
+Runtime contract:
+
+- The deployment fallback harness is `AGENT_HARNESS`. The OpenCode default coding model is `google/gemini-3.5-flash-lite`.
+- Subscription lanes are explicit and opt-in. Anthropic consumer Free/Pro/Max credentials are not routed as a general hosted-agent credential.
+- The pinned run contract includes `opencode-ai@1.18.31`, `@cloudflare/sandbox@1.0.1`, and `wrangler@4.140.0`.
+- The Cloudflare container ceiling is `standard-4`: 4 vCPU, 12 GiB memory, and 20 GB disk.
+- Signature-authenticated ingress includes `/api/slack/events`, `/api/slack/command`, and `/api/github/webhook`. Slack approval remains fail-closed through `SLACK_APPROVERS`.
 
 Preview the setup with `pnpm shiba dev --dry-run`. Full local gate: `pnpm typecheck && pnpm lint && pnpm test && pnpm docs:check && pnpm build`.
 
