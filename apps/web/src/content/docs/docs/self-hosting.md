@@ -23,7 +23,7 @@ Shiba is not an offline inference package: it does not ship model weights or a l
 | **Cloudflare products enabled** | Workers, Durable Objects, **Containers**, Workers AI, KV, R2, D1, Vectorize, Browser Rendering (optional screenshots), Email Sending (optional mailbox) |
 | **AI Gateway** with **BYOK** | Provider keys live in the gateway; the sandbox never receives real provider credentials |
 
-Shiba currently configures **`INSTANCE_TYPE=standard-1`** in its deployment defaults. Container sizes and platform limits are separate choices; check [Containers limits](https://developers.cloudflare.com/containers/platform/limits/) before changing the configuration. This is not a hosted “128 GB machine” product; size tasks accordingly.
+Shiba currently configures **`INSTANCE_TYPE=standard-2`** in its deployment defaults because the current sandbox image does not fit in the smaller 8 GB `standard-1` disk allocation. Container sizes and platform limits are separate choices; check [Containers limits](https://developers.cloudflare.com/containers/platform/limits/) before changing the configuration. This is not a hosted “128 GB machine” product; size tasks accordingly.
 
 ## Cloudflare account setup (first time)
 

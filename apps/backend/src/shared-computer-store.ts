@@ -95,8 +95,8 @@ export async function prepareSharedComputer(env: SharedComputerEnv, owner: Works
   const binding = persistedBinding({ workspaceId: owner.workspaceId, roomId: input.roomId, roomCreatedAt: room.createdAt, roomOwner: room.createdByUserId, visibility: room.visibility, owner, funder, participants });
   const contract: SharedComputerContract = { policy: SHARED_COMPUTER_POLICY, purpose: "offline-human-desktop", image: policy.image!, roomId: input.roomId,
     ownerId: owner.userId, funderId: funder.userId, viewers: input.viewers.map((v) => v.userId).sort(), controllers: [...input.controllers].sort(), expiresAt: input.expiresAt,
-    maxSessions: 1, instance: "standard-1", width: 1024, height: 768, resources: { vcpu: 0.5, memoryMiB: 4096, diskMB: 8000 }, limits: LIMIT, internet: false, credentials: null, sources: [],
-    estimatedContainerOverageUsd: Math.ceil((input.expiresAt - now) * 0.00002056) / 1000,
+    maxSessions: 1, instance: "standard-2", width: 1024, height: 768, resources: { vcpu: 1, memoryMiB: 6144, diskMB: 12000 }, limits: LIMIT, internet: false, credentials: null, sources: [],
+    estimatedContainerOverageUsd: Math.ceil((input.expiresAt - now) * 0.00003584) / 1000,
     estimateNotice: "Resource estimate only; excludes account base charges, Workers, DO, storage and billing-unit rounding." };
   const requestHash = await hashToolArgs(input), digest = await hashToolArgs({ binding, contract });
   const previous = await env.AGENT_AUDIT.prepare("SELECT * FROM shared_computer_sessions WHERE workspace_id=? AND owner_account_id=? AND request_id=?").bind(owner.workspaceId, owner.accountId, input.requestId).first<ComputerRow>();

@@ -78,8 +78,8 @@ describe("separate native-funded offline shared computer, real SQLite/DO with fa
     expect((await f.call(`/sessions/${draft.id}/start`, { ...f.review(draft), sharedDisplayConsent: true })).response.status).toBe(403);
     expect((await f.call(`/sessions/${draft.id}/fund`, { ...f.review(draft), billingConsent: true })).response.status).toBe(403);
     const funded = await f.fund(draft); expect(f.starts).toHaveLength(0); const running = await f.start(funded);
-    expect(running).toMatchObject({ state: "running", consumed: true, contract: { internet: false, credentials: null, sources: [], purpose: "offline-human-desktop" } });
-    expect(f.starts).toEqual([{ image: IMAGE, instance: "standard-1", enableInternet: false, env: { SHIBA_COMPUTER_EXPIRES_AT: String(funded.contract.expiresAt) }, labels: { purpose: "offline-desktop", session: running.id } }]);
+    expect(running).toMatchObject({ state: "running", consumed: true, contract: { internet: false, credentials: null, sources: [], purpose: "offline-human-desktop", instance: "standard-2", resources: { vcpu: 1, memoryMiB: 6144, diskMB: 12000 } } });
+    expect(f.starts).toEqual([{ image: IMAGE, instance: "standard-2", enableInternet: false, env: { SHIBA_COMPUTER_EXPIRES_AT: String(funded.contract.expiresAt) }, labels: { purpose: "offline-desktop", session: running.id } }]);
     await f.call(`/sessions/${funded.id}/start`, { ...f.review(funded), sharedDisplayConsent: true }); expect(f.starts).toHaveLength(1);
   });
   it("does not let a workspace manager or room agent confer deployment billing", async () => {

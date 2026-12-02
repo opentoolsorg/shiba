@@ -71,7 +71,7 @@ export class ComputerSession extends DurableObject<SharedComputerEnv> {
     this.#assertLive();
     // No Worker env, credential, host mount, existing CLI process or egress
     // interceptor is passed. The image contains a fail-closed expiry watchdog.
-    container.start({ image: contract.image, instance: "standard-1", enableInternet: false,
+    container.start({ image: contract.image, instance: "standard-2", enableInternet: false,
       env: { SHIBA_COMPUTER_EXPIRES_AT: String(contract.expiresAt) }, labels: { purpose: "offline-desktop", session: id } });
     try {
       await container.setInactivityTimeout(30_000);
