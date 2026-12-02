@@ -145,6 +145,7 @@ const PATHS = [
   "/api/billing/checkout",
   "/api/billing/stripe/webhook",
   "/api/voice/transcribe",
+  "/api/voice/speak",
   "/api/activity",
   "/api/screenshots/one",
   "/api/e2e-evidence/run/file",
