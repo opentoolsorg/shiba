@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { EmployeeRuntimeExecution, EmployeeRuntimeMessage } from "@shiba/shared";
+import type { EmployeeRuntimeDelegation, EmployeeRuntimeExecution, EmployeeRuntimeMessage } from "@shiba/shared";
 import { BotRuntimeChat } from "./BotRuntimeChat";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -58,7 +58,7 @@ describe("BotRuntimeChat", () => {
     fireEvent.change(screen.getByLabelText(/Runtime message/), { target: { value: "hello?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
     expect(await screen.findByText("Hello there")).toBeTruthy();
-    expect(screen.getByLabelText("Runtime tool activity").textContent).toContain("tool_search");
+    expect(screen.getByLabelText("Runtime tool activity").textContent).toContain("tool search");
     await waitFor(() => expect(stateReads).toBeGreaterThan(1));
     const stream = calls.find((call) => call.path.includes("/runtime/chat/stream"));
     expect(JSON.parse(String(stream?.init?.body))).toEqual({ conversationId: "thread-1", message: "hello?", mode: "chat" });
@@ -139,6 +139,32 @@ describe("BotRuntimeChat", () => {
     expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("second thread draft");
   });
 
+  it("appends a conversation starter without erasing an unsent draft", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ conversationId: "thread-1", messages: [], memories: [], executions: [] })));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    const box = screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "Please keep this draft" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Explain what this employee can help with" }));
+    expect(box.value).toBe("Please keep this draft\n\nExplain what this employee can help with");
+  });
+
+  it("constrains long unbroken message tokens and composer growth", async () => {
+    const token = "x".repeat(240);
+    vi.stubGlobal("fetch", vi.fn(async () => json({
+      conversationId: "thread-1",
+      messages: [{ ...user, content: token }],
+      memories: [],
+      executions: [],
+    })));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" variant="main" />);
+    const bubble = await screen.findByText(token);
+    expect(bubble.className).toContain("max-w-full");
+    expect(bubble.className).toContain("[overflow-wrap:anywhere]");
+    const box = screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement;
+    expect(box.className).toContain("max-h-64");
+    expect(box.parentElement?.className).toContain("shrink-0");
+  });
+
   it("keeps an oversized draft in the composer instead of posting it", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
@@ -212,6 +238,24 @@ describe("BotRuntimeChat", () => {
     await waitFor(() => expect(screen.queryByText("Interrupted runtime work needs recovery.")).toBeNull());
   });
 
+  it("surfaces delegated employee work with its status, task, and permission ceiling", async () => {
+    const delegation: EmployeeRuntimeDelegation = {
+      id: "del_1", conversationId: "thread-1", parentExecutionId: "run_1", childEmployeeId: "child-1", childConversationId: "child-thread-1",
+      status: "completed", task: "Research the release-risk tradeoffs", result: "status: completed\nEvidence: inspected the runtime path\nDelegation stayed inside the approval boundary.",
+      lineage: { delegationId: "del_1", rootDelegationId: "del_1", parentDelegationId: null, hop: 1, employeePath: ["agent-1", "child-1"] },
+      permissionCeiling: ["employee.invoke"], createdAt: 1, updatedAt: 2,
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => json({ conversationId: "thread-1", messages: [user, assistant], memories: [], executions: [], delegations: [delegation] })));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" employeeNames={{ "child-1": "Research Analyst" }} />);
+    const activity = await screen.findByLabelText("Employee delegation activity");
+    expect(activity.textContent).toContain("Research Analyst");
+    expect(activity.textContent).toContain("completed");
+    expect(activity.textContent).toContain("Research the release-risk tradeoffs");
+    expect(activity.textContent).toContain("1 inherited permission");
+    expect(activity.textContent).toContain("child cannot widen access");
+    expect(activity.textContent).toContain("Delegation stayed inside the approval boundary.");
+  });
+
   it("cancels the active streamed execution against the exact thread", async () => {
     const streamControl: { current: ReadableStreamDefaultController<Uint8Array> | null } = { current: null };
     const cancelBodies: Array<Record<string, unknown>> = [];
@@ -236,6 +280,7 @@ describe("BotRuntimeChat", () => {
     fireEvent.change(screen.getByLabelText(/Runtime message/), { target: { value: "hello?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop generating" }));
+    expect(screen.getByLabelText("Current employee activity").textContent).toContain("checkpoint inference");
     await waitFor(() => expect(cancelBodies).toEqual([{ executionId: "run_1", conversationId: "thread-1" }]));
     streamControl.current?.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "error", error: "Employee execution was cancelled.", execution: { ...execution, status: "cancelled" } })}\n\n`));
     streamControl.current?.close();

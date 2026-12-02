@@ -89,6 +89,12 @@ typography:
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: -0.02em
+  agentDisplay:
+    fontFamily: '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif'
+    fontSize: 32px
+    fontWeight: 400
+    lineHeight: 1.2
+    letterSpacing: -0.01em
   body:
     fontFamily: Geist
     fontSize: 14px
@@ -221,7 +227,9 @@ Use Geist for interface and display text. Use Geist Mono for paths, machine
 facts, keyboard hints, compact labels, timestamps, and status metadata. Shiba
 keeps Geist rather than adopting another product's typeface; the Rerun-inspired
 part of the system is its hierarchy, spacing, card structure, and motion
-discipline.
+discipline. Employee names in conversation empty states and employee detail
+heroes may use the system-serif `agentDisplay` face as a quiet conversational
+voice; body copy, controls, navigation, and metadata remain Geist.
 
 Use only weights 400, 500, and 600. Headings are compact and never heavier than
 600. Marketing may use stronger scale and spacing, but it must keep the same

@@ -100,6 +100,13 @@ code, pre, kbd, samp, .font-mono {
   font-family: var(--font-display);
 }
 
+/* Employee conversation display names use the canonical agentDisplay token. */
+.shiba-agent-display {
+  font-family: var(--font-agent-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
 /* Dot-grid background utility - disabled for clean app shell */
 .dot-grid {
   background-image: none;
@@ -977,7 +984,7 @@ select:focus-visible,
 .shiba-app-rail-nav .shiba-app-rail-button { width: 40px; height: 32px; flex-direction: column; gap: 0; }
 .shiba-app-rail-label { font-size: 10px; font-weight: 500; line-height: 1.2; }
 .shiba-app-rail-badge { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 5px; background: var(--warning-subtle); color: var(--warning-fg); font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.shiba-destination-panel { width: var(--shiba-context-w); min-width: var(--shiba-context-w); background: var(--panel); border-right: 1px solid var(--border-1); border-radius: 0; }
+.shiba-destination-panel { width: var(--shiba-context-w); min-width: var(--shiba-context-w); background: var(--sidebar-surface); border-right: 0; border-radius: 0; }
 .shiba-app-rail { background: var(--panel); }
 .shiba-content-card { border: 1px solid var(--border-1); border-radius: var(--shiba-card-radius); background: var(--card); box-shadow: var(--shiba-elev-1); }
 .shiba-app-shell { --shiba-context-w: 272px; --shiba-shell-gap: 12px; }

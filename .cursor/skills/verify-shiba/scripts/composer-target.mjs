@@ -44,8 +44,8 @@ export async function openAppView(page, view) {
 
 export async function openEmployeeThread(page, employeeName, threadName) {
   const panel = page.getByRole("complementary", { name: "Employees", exact: true });
-  const expand = panel.getByRole("button", { name: `Expand ${employeeName}`, exact: true });
-  const collapse = panel.getByRole("button", { name: `Collapse ${employeeName}`, exact: true });
+  const expand = panel.getByRole("button", { name: `Expand ${employeeName} threads`, exact: true });
+  const collapse = panel.getByRole("button", { name: `Collapse ${employeeName} threads`, exact: true });
   await expand.or(collapse).waitFor({ state: "visible" });
   if (await expand.isVisible()) await expand.click();
   await panel.getByRole("group", { name: `${employeeName} threads`, exact: true })
