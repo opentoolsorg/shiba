@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useId, useRef, useState } from "react";
+import { type JSX, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ChevronRight, MoreHorizontal, PanelRight, Users } from "lucide-react";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { EmployeeRole } from "../employee-templates";
@@ -24,6 +24,7 @@ export function AgentChatHeader({
   sideQuestion,
   onOpenTaskDetails,
   thread,
+  threadAccessory,
 }: {
   agent: { id: string; name: string; role?: EmployeeRole; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice };
   participants: readonly AgentChatParticipant[];
@@ -36,6 +37,7 @@ export function AgentChatHeader({
   sideQuestion?: { employeeId: string; threadId: string };
   /** The open thread, so a reloaded or linked conversation says which one it is. */
   thread?: { name: string; state?: "idle" | "working" | "waiting" };
+  threadAccessory?: ReactNode;
 }): JSX.Element {
   const [open, setOpen] = useState<OpenMenu>(null);
   const rootRef = useRef<HTMLElement>(null);
@@ -102,6 +104,7 @@ export function AgentChatHeader({
         </ol>
       </nav>
       <div className="flex shrink-0 items-center gap-1">
+        {threadAccessory}
         {onOpenTaskDetails ? <button type="button" onClick={onOpenTaskDetails} className={iconButton}>Task details</button> : null}
         {sideQuestion ? <SideQuestion key={`${sideQuestion.employeeId}:${sideQuestion.threadId}`} {...sideQuestion} /> : null}
         {actions.length ? (

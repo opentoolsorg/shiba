@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Activity, Bot, Check, Copy, Eraser, LoaderCircle, Network, Plus, Send, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { Activity, Bot, Check, ChevronDown, Copy, Eraser, LoaderCircle, Network, Plus, Send, ShieldCheck, Users } from "lucide-react";
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
@@ -369,24 +369,27 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   }, [delegationToolActive, load]);
 
   const emptyThread = !loading && visible.length === 0;
+  const showOperatingContext = visible.length > 0 || executions.length > 0 || Boolean(conversationSummary) || toolEvents.length > 0 || delegations.length > 0 || activeExecution !== null;
 
   return (
     <div className={`flex min-h-0 flex-col ${main ? "flex-1" : ""}`}>
-      <section className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 pb-2" aria-label="Chat mode boundary">
-        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
-          <Sparkles className="size-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-52 flex-1 flex-col">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="text-xs font-medium text-[var(--fg)]">Employee conversation</p>
-            <span className="rounded-full bg-[var(--panel)] px-2 py-0.5 text-[10px] text-[var(--muted-foreground-2)]">No sandbox</span>
-            <span className="rounded-full bg-[var(--panel)] px-2 py-0.5 text-[10px] text-[var(--muted-foreground-2)]">Approval-gated work</span>
-          </div>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+      <section className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-1 text-[11px] leading-5 text-[var(--muted-foreground-2)]" aria-label="Chat mode boundary">
+        <details className="group min-w-52 flex-1">
+          <summary className="flex min-h-7 cursor-pointer list-none items-center gap-1.5 transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 truncate">
+              <span className="font-medium text-[var(--muted-foreground-1)]">Employee conversation</span>
+              <span aria-hidden="true"> · </span>
+              <span>No sandbox</span>
+              <span aria-hidden="true"> · </span>
+              <span>Approval-gated work</span>
+            </span>
+            <ChevronDown className="size-3 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <p className="max-w-2xl pb-1 pl-4 leading-5">
             Lightweight Chat mode uses this employee's identity, instructions, and runtime memory directly. It does not create a repository, sandbox, or coding harness.
           </p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">
+        </details>
+        <span className="inline-flex shrink-0 items-center gap-1.5" role="status" aria-label="Runtime status">
           {activeExecution ? <LoaderCircle className="size-3 animate-spin text-[var(--primary)]" aria-hidden="true" /> : <span className="size-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />}
           {runtimeStatus}
         </span>
@@ -404,17 +407,16 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         </div>
       ) : null}
 
-      <div className={main ? "mt-3 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 xl:grid-cols-[minmax(0,1fr)_300px]" : "mt-3 flex flex-col gap-3"}>
+      <div className={main ? `mt-1 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 ${showOperatingContext ? "xl:grid-cols-[minmax(0,1fr)_300px]" : ""}` : "mt-1 flex flex-col gap-3"}>
         <div className="flex min-h-0 min-w-0 flex-col">
           <div aria-live="polite" className={`min-h-0 flex-1 overflow-y-auto px-1 py-3 ${main ? "" : "max-h-72"}`}>
             {loading && visible.length === 0 ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading runtime chat…</p> : null}
             {emptyThread ? (
               <div className={`flex h-full flex-col items-center px-6 py-3 text-center ${main ? "justify-center" : "min-h-56 justify-center"}`}>
-                <AgentAvatar id={employee?.id ?? agentId} name={displayName} role={displayRole} mascotPreset={employee?.mascotPreset} look={employee?.look} avatar={employee?.avatar} size={92} decorative />
+                <AgentAvatar id={employee?.id ?? agentId} name={displayName} role={displayRole} mascotPreset={employee?.mascotPreset} look={employee?.look} avatar={employee?.avatar} size={72} decorative />
                 <p className="shiba-agent-display mt-4 max-w-xl text-balance text-[clamp(26px,3.4vw,36px)] leading-[1.12] text-[var(--fg)]">{displayName}</p>
-                <p className="mt-3 max-w-md text-sm leading-6 text-[var(--muted-foreground-1)]">No runtime messages yet. Ask a question that does not require execution.</p>
-                <p className="mt-4 max-w-md text-xs leading-5 text-[var(--muted-foreground-2)]">Chat stays lightweight. Sandbox work starts only after the exact request is approved.</p>
-                <div role="group" className="mt-4 flex max-w-lg flex-col items-center justify-center gap-1.5" aria-label="Conversation starters">
+                <p className="mt-3 max-w-2xl text-[13px] leading-6 text-[var(--muted-foreground-1)]">No runtime messages yet. Chat stays lightweight; sandbox work starts only after the exact request is approved.</p>
+                <div role="group" className="mt-3 flex max-w-2xl flex-row flex-wrap items-center justify-center gap-x-1 gap-y-1" aria-label="Conversation starters">
                   {CHAT_STARTERS.map((starter) => (
                     <button
                       key={starter}
@@ -423,7 +425,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                         if (!draft.trim()) setDraft(starter);
                         else if (!draft.includes(starter)) setDraft(`${draft}\n\n${starter}`);
                       }}
-                      className="inline-flex min-h-11 items-center rounded-full px-3 text-xs text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      className="inline-flex min-h-11 items-center rounded-full px-2.5 text-[11px] text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11"
                     >
                       {starter}
                     </button>
@@ -480,16 +482,16 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 <span className="sr-only">{busy || activeExecution ? "Sending…" : "Send runtime message"}</span>
               </button>
             </div>
-            <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-1">
-              <span className="hidden font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-3)] sm:inline-flex">Chat only · no sandbox · {contextPercent}% context · {draft.length.toLocaleString()}/{EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()}</span>
-              <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 px-3 pb-1.5 pt-0.5">
+              <span className="hidden font-mono text-[10px] text-[var(--muted-foreground-3)] sm:inline-flex">{contextPercent}% context · {draft.length.toLocaleString()}/{EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()}</span>
+              <div className="ml-auto flex flex-wrap items-center gap-1">
                 {confirmingClear ? (
                   <>
                     <button type="button" disabled={busy || activeExecution !== null} onClick={() => void clear()} className="min-h-11 rounded-full border border-[var(--destructive)] px-3 text-[11px] font-medium text-[var(--destructive)] disabled:opacity-50">Confirm clear</button>
-                    <button type="button" onClick={() => setConfirmingClear(false)} className={`${QUIET_BUTTON} border border-[var(--border-1)] bg-[var(--card)] text-xs`}>Keep conversation</button>
+                    <button type="button" onClick={() => setConfirmingClear(false)} className={`${QUIET_BUTTON} text-xs sm:min-h-8 touch:min-h-11`}>Keep conversation</button>
                   </>
                 ) : (
-                  <button type="button" disabled={busy || activeExecution !== null || messages.length === 0} onClick={() => setConfirmingClear(true)} className={`${QUIET_BUTTON} gap-1.5 border border-[var(--border-1)] bg-[var(--card)] text-xs disabled:opacity-50`}>
+                  <button type="button" disabled={busy || activeExecution !== null || messages.length === 0} onClick={() => setConfirmingClear(true)} className={`${QUIET_BUTTON} gap-1.5 px-2 text-[11px] disabled:opacity-50 sm:min-h-8 touch:min-h-11`}>
                     <Eraser className="size-3.5" aria-hidden="true" />
                     Clear runtime conversation
                   </button>
@@ -499,7 +501,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           </div>
         </div>
 
-        <aside className={main ? "flex min-h-0 flex-col gap-3 overflow-y-auto xl:max-h-full" : "flex flex-col gap-3"} aria-label="Employee operating context">
+        {showOperatingContext ? <aside className={main ? "flex min-h-0 flex-col gap-3 overflow-y-auto xl:max-h-full" : "flex flex-col gap-3"} aria-label="Employee operating context">
           <section className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]">
             <div className="flex items-center gap-2 text-[10px] text-[var(--muted-foreground-2)]" role="group" aria-label="Runtime context monitor">
               <ShieldCheck className="size-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
@@ -593,7 +595,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
               </ol>
             </section>
           ) : null}
-        </aside>
+        </aside> : null}
       </div>
     </div>
   );
