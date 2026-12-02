@@ -39,6 +39,7 @@ import { handleCapabilityCatalog } from "../capability-catalog-routes.js";
 import { handleApiKeys } from "../api-keys-routes.js";
 import { handleOutboundWebhooks } from "../webhooks/routes.js";
 import { handleCustomAgents } from "../custom-agents-routes.js";
+import { handleEmployeeGoals } from "../employee-goals-routes.js";
 import { handleEmployeeTools } from "../employee-tool-routes.js";
 import { handleSkills } from "../skills-routes.js";
 import { handleSpaces } from "../spaces-routes.js";
@@ -352,6 +353,10 @@ export const handlers = {
   async customAgentsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleCustomAgents(request, env);
+  },
+  async employeeGoalsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleEmployeeGoals(request, env);
   },
   async employeeToolsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -745,9 +750,11 @@ export const handlers = {
     if (url.pathname.startsWith("/agents/")) {
       const route = url.pathname.match(/^\/agents\/coding-orchestrator\/([^/]+)(?:\/(.*))?$/);
       if (!route) return Response.json({ error: "Not found." }, { status: 404 });
+      const encodedName = route[1];
+      if (!encodedName) return Response.json({ error: "Invalid agent name." }, { status: 400 });
       let name: string;
       try {
-        name = decodeURIComponent(route[1]!);
+        name = decodeURIComponent(encodedName);
       } catch {
         return Response.json({ error: "Invalid agent name." }, { status: 400 });
       }

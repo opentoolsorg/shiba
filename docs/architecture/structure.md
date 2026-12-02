@@ -59,7 +59,7 @@ Workspace → Member → Employee profile/version → Goal → Plan → Task
 |---|---|
 | **Workspace** | Shared boundary for people, employees, context, integrations, work, memory, and audit. Has explicit membership, roles, and human ownership. |
 | **Employee** | Durable identity with instructions, responsibilities, skills, model/runtime bindings, allowed resources/tools, versioned configuration, and readiness state. Hiring/configuring does not start work. |
-| **Goal** | Owner-led outcome with success criteria, scope, and lead employee. |
+| **Goal** | Owner-led outcome with success criteria, scope, materials, deliverable contract, execution limits, and lead employee pinned to a profile version. The lane 1 ledger is planning/visibility state, not execution authority. |
 | **Plan/task** | Human-reviewable decomposition. Tasks can belong to people or employees and can produce child goals/tasks when authorized. |
 | **Approval** | Exact frozen authority: actor, employee version, target, action, resources, expiry, and limits. Generic consent is not execution authority. |
 | **Run/attempt** | Durable execution lineage with events, cancellation, retry, receipts, and parent/child relationships. |
@@ -87,6 +87,7 @@ authority.
 | **Presentation** | `apps/frontend`, `apps/web`, `apps/docs` | Dashboard, public docs, marketing surfaces. Frontend is built by turbo into `apps/backend/public`; Cloudflare Workers Assets serves it. |
 | **Ingress/API** | `apps/backend/src/index.ts`, `routes/`, channel ingress | Authentication, workspace selection, REST/RPC, Slack/Teams/Discord/Telegram/email/webhook/MCP ingress. |
 | **Employee runtime** | `apps/backend/src/employee-runtime-do.ts`, `employee-runtime-store.ts`, `employee-runtime-routes.ts` | Provider-independent actor-private conversation state, memory, routines, execution checkpoints, stream cursors, cancellation, recovery, turn guards, memory review/undo, inspectable memory projections, and lightweight tool turns. |
+| **Goal planning ledger** | `apps/backend/src/employee-goals-store.ts`, `employee-goals-routes.ts`, `role-journey-contracts.ts`, `apps/frontend/src/components/EmployeeGoalsPanel.tsx` | Workspace-scoped employee goals, immutable plan versions, links to existing work/lineage, and honest readiness explanation. This layer performs no execution, approval minting, publication, or permission grants. |
 | **Room/coding orchestration** | `apps/backend/src/agents/orchestrator.ts` | Shared-room conversation, goal/plan/task interpretation, approval queue, delegation, and run lineage. Current implementation `CodingOrchestrator`. |
 | **Run execution control** | `apps/backend/src/agents/opencode-agent.ts`, sandbox/run modules | Structured execution envelope, progress/events, result envelopes. Conceptual Run Execution Agent; current implementation `OpenCodeAgent`. |
 | **Authority and policy** | approvals, workspace/employee access, tool policy, funding/receipt modules | Decide whether a run/action is executable, what exact resources it may use, and whether a result may be published. |

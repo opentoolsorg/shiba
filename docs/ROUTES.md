@@ -72,6 +72,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | apiKeysResponse | authenticated | `*` | `^/api/api-keys$` | bearer | Session or scoped API bearer, verified by org resolver. |
 | outboundWebhooksResponse | authenticated | `*` | `^/api/webhooks` | session |  |
 | customAgentsResponse | authenticated | `*` | `^/api/custom-agents` | bearer | Session or scoped API bearer, verified by org resolver. |
+| employeeGoalsResponse | authenticated | `*` | `^/api/employee-goals(?:/\|$)` | session | Human dashboard session only; goal ledger never accepts automation bearer identities. |
 | employeeToolsResponse | authenticated | `*` | `^/api/employee-tools` | bearer | Session or scoped API bearer, verified by org resolver. |
 | reasonNetworkResponse | authenticated | `*` | `^/api/reason-network(?:/\|$)` | session |  |
 | skillLibraryResponse | authenticated | `*` | `^/api/skills/library` | bearer | Session or scoped API bearer, verified by org resolver. |
