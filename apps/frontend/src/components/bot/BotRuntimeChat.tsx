@@ -368,6 +368,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     return () => window.clearInterval(timer);
   }, [delegationToolActive, load]);
 
+  const emptyThread = !loading && visible.length === 0;
+
   return (
     <div className={`flex min-h-0 flex-col ${main ? "flex-1" : ""}`}>
       <section className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 pb-2" aria-label="Chat mode boundary">
@@ -406,7 +408,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         <div className="flex min-h-0 min-w-0 flex-col">
           <div aria-live="polite" className={`min-h-0 flex-1 overflow-y-auto px-1 py-3 ${main ? "" : "max-h-72"}`}>
             {loading && visible.length === 0 ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading runtime chat…</p> : null}
-            {!loading && visible.length === 0 ? (
+            {emptyThread ? (
               <div className={`flex h-full flex-col items-center px-6 py-10 text-center ${main ? "justify-center" : "min-h-56 justify-center"}`}>
                 <AgentAvatar id={employee?.id ?? agentId} name={displayName} role={displayRole} mascotPreset={employee?.mascotPreset} look={employee?.look} avatar={employee?.avatar} size={92} decorative />
                 <p className="shiba-agent-display mt-6 max-w-xl text-balance text-[clamp(30px,4vw,42px)] leading-[1.12] text-[var(--fg)]">{displayName}</p>
