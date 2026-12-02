@@ -3380,6 +3380,7 @@ function employeeConversationRoomTitle(name: string): string {
   const hasLegacyChatHistory = chat.messages.some((message) => (message.metadata as { shibaMode?: unknown } | undefined)?.shibaMode !== "work");
   const runtimeMainEmployee = !teamWorkspaceId && botPage === "chat" && conversationMode === "chat" && activeEmployee && sessionCustomAgentId === activeEmployee.id && selectedSessionId !== DEFAULT_THREAD_ID && !hasLegacyChatHistory && videoHandoffScope !== composerScope ? activeEmployee : null;
   const mentionableAgents = customAgentRecords.map((record) => ({ id: record.id, name: record.config.name, mascotPreset: record.config.mascotPreset, look: record.config.look, avatar: record.config.avatar, role: employeeRole(record.slug, record.config.roleTemplateId) }));
+  const employeeNameById = useMemo(() => Object.fromEntries(customAgentRecords.map((record) => [record.id, record.config.name])), [customAgentRecords]);
   const showEmployeeOnboarding = !teamWorkspaceId && !restrictedTeamMember && !employeeOnboardingDismissed && !threadsLoading && !customAgentsLoading && !customAgentsError && sessionApiAvailable && customAgentRecords.length === 0 && webSessions.every((session) => session.id === "default") && sessions.every((session) => session.id === "default") && !threadHasWork;
 
   const activeSandboxCount = useMemo(() => {
@@ -3515,7 +3516,7 @@ function employeeConversationRoomTitle(name: string): string {
           setInitialEmployeeId(id);
           openView("custom-agents");
         }}
-        onOpenAgent={mainView === "threads" ? undefined : openBotPanel}
+        onOpenAgent={openBotPanel}
         onSelectThread={(id) => { void handleSelectSession(id); openView("threads"); }}
         onSelectRun={openRunInAnalytics}
         onNewThread={(agentId) => { void startSidebarAgentThread(customAgentRecords.find((profile) => profile.id === agentId)); }}
@@ -4209,6 +4210,9 @@ function employeeConversationRoomTitle(name: string): string {
                     setMainView("work");
                   } : undefined}
                   workspaceLabel={teamWorkspace?.name ?? "Personal"}
+                  threadAccessory={!threadHasWork && sessionApiAvailable && activeWebSession && selectedSessionId !== "default" ? (
+                    <ThreadTitleEditor key={selectedSessionId} sessionId={selectedSessionId} name={activeWebSession.name} onRenamed={(renamed) => setWebSessions((current) => applyThreadRename(current, renamed))} />
+                  ) : undefined}
                   actions={[
                     ...(sessionsCollapsed ? [{ label: "Show sidebar", onSelect: toggleSessionsCollapsed }] : []),
                     { label: "Start shared conversation", onSelect: () => { setNotice("Choose a team workspace, then start a shared conversation. Your private messages are not copied."); openView("team"); } },
@@ -4216,7 +4220,6 @@ function employeeConversationRoomTitle(name: string): string {
                   ]}
                 />
                 {showEmployeeOnboarding ? <div className="max-h-[65vh] shrink-0 overflow-y-auto"><EmployeeOnboarding onSelect={setupEmployee} onSkip={dismissEmployeeOnboarding} /></div> : null}
-                {!threadHasWork && sessionApiAvailable && activeWebSession && selectedSessionId !== "default" ? <div className="shrink-0 px-4 py-2"><ThreadTitleEditor key={selectedSessionId} sessionId={selectedSessionId} name={activeWebSession.name} onRenamed={(renamed) => setWebSessions((current) => applyThreadRename(current, renamed))} /></div> : null}
                 {/* Keep the existing session actions on nonempty threads. */}
                 <div className={`${threadHasWork ? "flex" : "hidden"} border-b border-[var(--border-1)] bg-[var(--card)]/60 px-3 sm:px-5 xl:px-6 py-2.5 items-center justify-between gap-3 shrink-0`}>
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -4483,7 +4486,7 @@ function employeeConversationRoomTitle(name: string): string {
                 {runtimeMainEmployee ? (
                   <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 py-4 sm:px-5 xl:px-8">
                     <ConversationModeSwitch value={conversationMode} onChange={setConversationMode} disabled={false} />
-                    <BotRuntimeChat key={`${runtimeMainEmployee.id}:${selectedSessionId}`} agentId={runtimeMainEmployee.id} workspaceId={teamWorkspaceId || undefined} conversationId={selectedSessionId} variant="main" draft={task} onDraftChange={setTask} />
+                    <BotRuntimeChat key={`${runtimeMainEmployee.id}:${selectedSessionId}`} agentId={runtimeMainEmployee.id} workspaceId={teamWorkspaceId || undefined} conversationId={selectedSessionId} variant="main" draft={task} onDraftChange={setTask} employeeNames={employeeNameById} employee={{ ...chatAgent, slug: runtimeMainEmployee.slug, roleTemplateId: runtimeMainEmployee.config.roleTemplateId }} />
                   </div>
                 ) : null}
 
