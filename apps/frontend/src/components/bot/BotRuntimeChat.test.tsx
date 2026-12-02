@@ -54,7 +54,8 @@ describe("BotRuntimeChat", () => {
       throw new Error(`unexpected fetch ${path}`);
     }));
     render(<BotRuntimeChat agentId="agent-1" workspaceId={workspaceId} conversationId="thread-1" />);
-    expect(await screen.findByText(/No runtime messages yet/)).toBeTruthy();
+    expect(await screen.findByText(/Ask a question, draft a plan/)).toBeTruthy();
+    expect(screen.queryByLabelText("Employee operating context")).toBeNull();
     fireEvent.change(screen.getByLabelText(/Runtime message/), { target: { value: "hello?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
     expect(await screen.findByText("Hello there")).toBeTruthy();
@@ -64,7 +65,7 @@ describe("BotRuntimeChat", () => {
     expect(JSON.parse(String(stream?.init?.body))).toEqual({ conversationId: "thread-1", message: "hello?", mode: "chat" });
     expect(new Headers(stream?.init?.headers).get("X-Shiba-Workspace")).toBe(workspaceId);
     expect(screen.queryByText(/sandbox setup/i)).toBeNull();
-    expect(screen.getByText(/Lightweight Chat mode uses/).parentElement?.className).toContain("flex-col");
+    expect(screen.getByText(/Chat mode · sandbox work needs approval/)).toBeTruthy();
   });
 
   it("does not resume routine or recovery executions that have no durable stream", async () => {
