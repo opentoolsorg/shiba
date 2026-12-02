@@ -19,8 +19,9 @@ event name to Shiba's same-origin `/api/observability` endpoint.
 | `SHIBA_ANALYTICS` | `none` | Set `posthog` to send anonymous dashboard-opened and coding-run outcome events |
 | `POSTHOG_HOST` | unset | Explicit HTTPS PostHog collector origin; hosted and self-hosted collectors work |
 | `POSTHOG_API_KEY` | unset | Worker secret: PostHog project ingestion key, not a personal API key |
-| `SHIBA_OPEN_TELEMETRY` | `0` | Set `1` to export `shiba.lifecycle.events` counters using OTLP/HTTP JSON |
+| `SHIBA_OPEN_TELEMETRY` | `0` | Set `1` to export `shiba.lifecycle.events` counters and approval-gated run traces using OTLP/HTTP JSON |
 | `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | unset | Full HTTPS collector URL, including `/v1/metrics`; no query string or embedded credentials |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | unset | Full HTTPS collector URL, including `/v1/traces`; no query string or embedded credentials. Langfuse uses `/api/public/otel/v1/traces` |
 | `OTEL_EXPORTER_OTLP_HEADERS` | unset | Optional Worker secret: comma-separated, URL-encoded header pairs, e.g. `Authorization=Bearer%20your-token` |
 
 For Alchemy, set these in the ignored root `.env` or use `pnpm bootstrap`.
@@ -38,6 +39,16 @@ repository names, URLs, user IDs, email addresses, cookies or headers are export
 PostHog gets a new random identifier per event, with profiles and GeoIP disabled;
 there is no autocapture, session replay, browser storage or cross-event identity.
 This supports aggregate counts, not per-user funnels or retention reporting.
+
+Run traces use one OTLP trace per approved run. The trace id is the run identity
+encoded in the fixed-width hexadecimal form OTLP requires (`agent-tool:<uuid>`
+uses that UUID directly); every span also carries the exact run id, approval id,
+and approval input hash when present. Spans cover the run, its approval, the
+sandbox delegate tool call, harness-reported model usage and tool events, and
+external publication effects. Span attributes are limited to ids, hashes,
+statuses, model or harness names, token counts and durations; prompts, task
+content, file paths, repository names, diffs, logs, user identifiers, cookies
+and headers are not exported.
 Dashboard activity honors the browser's Do Not Track setting; error counters
 remain independent of activity analytics.
 
@@ -45,8 +56,10 @@ Reporting is best-effort: each destination has a two-second timeout, redirects
 are refused, and failures never fail the task or request. Worker background
 deliveries use `waitUntil`; the dashboard limits itself to ten events per signed-in
 mount and the ingress reuses the existing rate-limit binding with a separate key.
-There is no durable telemetry queue or retry, automatic distributed tracing,
-source-map upload, or sandbox console capture. The Sentry inbound automation
+There is no durable telemetry queue or retry, source-map upload, or sandbox
+console capture. Trace delivery is bounded in memory per run, fire-and-forget,
+and collector failures never fail or block the approval, run, tool, model, or
+publication path. The Sentry inbound automation
 webhook is unchanged and is unrelated to this reporting adapter.
 
 ## Runtime settings
