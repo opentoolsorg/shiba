@@ -122,11 +122,11 @@ export function EmployeeOnboarding({ onSelect, onSkip }: { onSelect: (template: 
     try { await onSelect(template); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not set up this agent. Try again."); }
     finally { pending.current = false; setBusy(null); }
   };
-  return <section aria-label="Set up your AI employees" className="w-full border-b border-[var(--border-1)] bg-[var(--bg)] px-6 py-8 text-[var(--fg)]">
-    <div className="mx-auto max-w-5xl">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-medium">Set up your AI employees</h2><p className="mt-2 text-sm text-[var(--muted-foreground-2)]">Choose a role to start a thread. Work stays a draft until you approve.</p></div><button type="button" disabled={busy !== null} className={quietButton} onClick={onSkip}>Skip for now</button></div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{EMPLOYEE_TEMPLATES.map((template) => <button type="button" key={template.id} disabled={busy !== null} aria-pressed={busy === template.id} onClick={() => void choose(template)} className="min-h-28 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 text-left hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-60"><BaseAvatar id={template.id} name={template.label} role={template.id} size={48} decorative className="mb-3" /><span className="block text-sm font-medium">{busy === template.id ? `Setting up ${template.label.toLowerCase()}…` : template.label}</span><span className="mt-1 block text-xs leading-relaxed text-[var(--muted-foreground-2)]">{template.description}</span></button>)}</div>
-      {error ? <p role="alert" className="mt-4 text-sm text-[var(--destructive)]">{error}</p> : null}
+  return <section aria-label="Set up your AI employees" className="w-full border-b border-[var(--border-1)] bg-[var(--bg)] px-4 py-4 text-[var(--fg)] sm:px-6">
+    <div className="mx-auto max-w-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><div><h2 className="text-base font-medium">Set up your AI employees</h2><p className="mt-1 text-xs leading-5 text-[var(--muted-foreground-2)]">Choose a role to start a thread. Work stays a draft until you approve.</p></div><button type="button" disabled={busy !== null} className={quietButton} onClick={onSkip}>Skip for now</button></div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{EMPLOYEE_TEMPLATES.map((template) => <button type="button" key={template.id} disabled={busy !== null} aria-pressed={busy === template.id} onClick={() => void choose(template)} className="flex min-h-11 items-start gap-2.5 rounded-[var(--radius-card-sm)] bg-[var(--surface-muted)]/60 p-2.5 text-left transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-60"><BaseAvatar id={template.id} name={template.label} role={template.id} size={28} decorative className="mt-0.5 shrink-0" /><span className="min-w-0"><span className="block text-xs font-medium leading-5">{busy === template.id ? `Setting up ${template.label.toLowerCase()}…` : template.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-[var(--muted-foreground-2)]">{template.description}</span></span></button>)}</div>
+      {error ? <p role="alert" className="mt-3 text-xs text-[var(--destructive)]">{error}</p> : null}
     </div>
   </section>;
 }
@@ -292,6 +292,8 @@ export function AgentDetailsPanel({
   const [libraryNotice, setLibraryNotice] = useState<{ tone: BotNoticeTone; text: string } | null>(null);
   const [deliverables, setDeliverables] = useState<string[]>(() => [...(agent?.config.expectedDeliverables ?? [])]);
   const [openInstructionsSignal, setOpenInstructionsSignal] = useState(0);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const descriptionId = useId();
   const savedInstructions = agent?.config.instructions ?? "";
   const linkedFileIds = useMemo(() => botLibraryFileIds(agent?.config), [agent?.config]);
   const toolPolicy = useBotToolPolicy(agent?.id);
@@ -306,6 +308,7 @@ export function AgentDetailsPanel({
       setSaveNotice(null);
       setLibraryNotice(null);
       setOpenInstructionsSignal(0);
+      setDescriptionExpanded(false);
     }
     // A directory refresh must never discard what this person is typing, and it
     // must not overwrite a draft this panel has not saved yet. Only an unchanged
@@ -348,6 +351,7 @@ export function AgentDetailsPanel({
 
   const activeRuns = runs.filter((run) => run.status === "running" || run.status === "pending");
   const currentObjective = activeRuns[0]?.task ?? null;
+  const description = agent ? (instructions || template?.description || "Add a description") : (template?.description || DEFAULT_AGENT_DESCRIPTION);
 
   const advanced = [
     { label: "Harness", value: agent?.config.harness ?? "Workspace default" },
@@ -363,69 +367,84 @@ export function AgentDetailsPanel({
       aria-label="Agent details"
       className="flex w-full min-w-0 shrink-0 flex-col border-t border-[var(--border-1)] bg-[var(--chrome)] p-5 text-[var(--fg)] xl:w-[370px] xl:overflow-y-auto xl:border-t-0"
     >
-      <button type="button" className={`${QUIET_BUTTON} self-end`} aria-label="Close agent details" onClick={onClose}>
-        <X aria-hidden="true" className="size-4" />
-      </button>
-
-      <div className="flex flex-col items-center gap-3 pb-5 pt-1 text-center">
-        <AgentAvatar agentId={agent?.id} name={name} mascotPreset={agent?.config.mascotPreset} avatar={agent?.config.avatar} look={agent?.config.look} slug={agent?.slug} role={role} large />
-        <div className="flex flex-col items-center gap-1">
-          <h2 className="shiba-agent-display text-2xl leading-tight">{name}</h2>
-          <p className="text-xs font-medium text-[var(--muted-foreground-2)]">
+      <div className="flex items-start gap-3 pb-4 pt-1">
+        <div className="shrink-0 pt-0.5">
+          <AgentAvatar agentId={agent?.id} name={name} mascotPreset={agent?.config.mascotPreset} avatar={agent?.config.avatar} look={agent?.config.look} slug={agent?.slug} role={role} size={44} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2">
+            <h2 className="shiba-agent-display min-w-0 flex-1 truncate text-[24px] leading-tight">{name}</h2>
+            {agent ? null : <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-3)]">Pinned</span>}
+          </div>
+          <p className="mt-1 truncate text-[11px] text-[var(--muted-foreground-2)]">
             {workspaceName ? `${workspaceName} · ` : ""}
             {ownerName ? `${ownerName} · ` : ""}
             {agent ? employeeRoleLabel(role) : "Shiba"} · Runs on {agent?.config.harness ?? "workspace default"}
           </p>
-          {agent ? null : <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Pinned</p>}
-        </div>
-        {directoryLoading ? (
-          <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading this bot…</p>
-        ) : (
-          <div className="w-full">
-            <p className="line-clamp-4 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--muted-foreground-2)]">
-              {agent ? (instructions || template?.description || "Add a description") : (template?.description || DEFAULT_AGENT_DESCRIPTION)}
-            </p>
-            {canEdit ? (
-              <button
-                type="button"
-                onClick={() => { setActiveTab("details"); setOpenInstructionsSignal((value) => value + 1); }}
-                className="mt-1 inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-[11px] text-[var(--primary)] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-              >
-                Edit description
-              </button>
-            ) : null}
-            {agent ? null : (
-              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-                Shiba is the workspace's default agent. It follows the workspace instructions and model defaults, and its
-                threads stay in this workspace.
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+          {directoryLoading ? (
+            <p role="status" className="mt-2 text-[11px] text-[var(--muted-foreground-2)]">Loading this bot…</p>
+          ) : (
+            <>
+              <div className="mt-2">
+                <p
+                  id={descriptionId}
+                  data-agent-description
+                  className={`${descriptionExpanded ? "whitespace-pre-wrap" : "truncate"} break-words text-xs leading-relaxed text-[var(--muted-foreground-2)]`}
+                >
+                  {description}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <button
+                    type="button"
+                    aria-expanded={descriptionExpanded}
+                    aria-controls={descriptionId}
+                    onClick={() => setDescriptionExpanded((expanded) => !expanded)}
+                    className="inline-flex min-h-9 items-center rounded-md px-1 text-[11px] text-[var(--muted-foreground-1)] underline-offset-2 hover:text-[var(--fg)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                  >
+                    {descriptionExpanded ? "Show less" : "Show more"}
+                  </button>
+                  {canEdit ? (
+                    <button
+                      type="button"
+                      onClick={() => { setActiveTab("details"); setOpenInstructionsSignal((value) => value + 1); }}
+                      className="inline-flex min-h-9 items-center rounded-md px-1 text-[11px] text-[var(--primary)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                    >
+                      Edit description
+                    </button>
+                  ) : null}
+                </div>
+                <div className={`${descriptionExpanded ? "mt-1 flex flex-col gap-2" : "hidden"} text-[11px] leading-relaxed text-[var(--muted-foreground-2)]`}>
+                  {agent ? null : (
+                    <p>
+                      Shiba is the workspace's default agent. It follows the workspace instructions and model defaults, and its
+                      threads stay in this workspace.
+                    </p>
+                  )}
+                  <p>Delegation and runtime chat may be visible in the conversation. Sandbox execution still starts only after explicit human approval.</p>
+                </div>
+              </div>
 
-      <section aria-label="Agent operating state" className="mb-4 w-full rounded-xl bg-[var(--surface-muted)] p-3 text-left">
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Status</p>
-            <p className="mt-1 text-xs font-medium text-[var(--fg)]">{activeRuns.length ? `${activeRuns.length} working` : "Ready"}</p>
-          </div>
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Approvals</p>
-            <p className="mt-1 text-xs font-medium text-[var(--fg)]">{pendingApprovals ? `${pendingApprovals} waiting` : "None waiting"}</p>
-          </div>
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Runs</p>
-            <p className="mt-1 text-xs font-medium text-[var(--fg)]">{runs.length} recent</p>
-          </div>
+              <section aria-label="Agent operating state" className="mt-3 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+                <p>
+                  {activeRuns.length ? `${activeRuns.length} working` : "Ready"}
+                  <span aria-hidden="true"> · </span>
+                  {pendingApprovals ? `${pendingApprovals} waiting` : "None waiting"}
+                  <span aria-hidden="true"> · </span>
+                  {runs.length} recent
+                </p>
+                {currentObjective ? (
+                  <p className="mt-1 truncate">
+                    Working on <span className="text-[var(--fg)]">{currentObjective}</span>
+                  </p>
+                ) : null}
+              </section>
+            </>
+          )}
         </div>
-        {currentObjective ? (
-          <p className="mt-3 rounded-lg bg-[var(--panel)] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-            Working on <span className="font-medium text-[var(--fg)]">{currentObjective}</span>
-          </p>
-        ) : null}
-        <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">Delegation and runtime chat may be visible in the conversation. Sandbox execution still starts only after explicit human approval.</p>
-      </section>
+        <button type="button" className={`${QUIET_BUTTON} -mr-2 shrink-0`} aria-label="Close agent details" onClick={onClose}>
+          <X aria-hidden="true" className="size-4" />
+        </button>
+      </div>
 
       <BotTabList active={activeTab} onChange={setActiveTab} />
 
@@ -482,7 +501,7 @@ export function AgentDetailsPanel({
       </div>
 
       {agent ? (
-        <button type="button" className={`${viewButtonClass} mt-4 w-full`} onClick={onEdit}>Manage agents</button>
+        <button type="button" className={`${QUIET_BUTTON} mt-3 w-full justify-start px-2 text-xs`} onClick={onEdit}>Manage agents</button>
       ) : null}
     </aside>
   );

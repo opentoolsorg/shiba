@@ -85,7 +85,12 @@ describe("agent conversation", () => {
     const instructions = "Only review my supplied evidence; do not research competitors.";
     render(<AgentDetailsPanel agent={{ ...agent, config: { ...agent.config, instructions } }} onClose={vi.fn()} onEdit={vi.fn()} />);
     const panel = screen.getByRole("complementary", { name: "Agent details" });
-    expect(panel.querySelector(".line-clamp-4")?.textContent).toBe(instructions);
+    expect(panel.querySelector("[data-agent-description]")?.textContent).toBe(instructions);
+    const expand = screen.getByRole("button", { name: "Show more" });
+    expect(expand.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(expand);
+    expect(screen.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded")).toBe("true");
+    expect(panel.querySelector("[data-agent-description]")?.className).toContain("whitespace-pre-wrap");
     expect(within(screen.getByRole("region", { name: "Agent information" })).getAllByText(instructions).length).toBeGreaterThan(0);
     expect(screen.queryByText(research.description)).toBeNull();
   });
@@ -174,6 +179,8 @@ describe("agent conversation", () => {
     expect(panel.className).not.toContain("absolute");
     expect(panel.className).toContain("w-full");
     expect(panel.className).toContain("xl:w-[370px]");
+    const operatingState = screen.getByRole("region", { name: "Agent operating state" });
+    expect(operatingState.textContent?.replace(/\s+/g, " ").trim()).toBe("Ready · None waiting · 0 recent");
     const details = screen.getByRole("region", { name: "Agent information" });
     for (const label of ["Model", "Instructions", "Tools", "Advanced"]) expect(within(details).getByText(label)).toBeTruthy();
     expect(within(details).getAllByText("Workspace default").length).toBeGreaterThan(0);
