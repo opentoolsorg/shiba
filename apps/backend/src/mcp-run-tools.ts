@@ -5,7 +5,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { orchestratorFor, orchestratorNameFor } from "./platform/do-resolver.js";
 import { orgIdForRecord, type TokenRecord } from "./agent-tokens.js";
-import { AGENT_PRINCIPAL_HEADER, type RunMutationResult } from "@shiba/shared";
+import { AGENT_PRINCIPAL_HEADER, approvalLinkFor, type RunMutationResult } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { signInternalRequest } from "./edge-identity.js";
 import {
@@ -76,7 +76,8 @@ function projectResult(operation: OrchestratorOperationDefinition, body: Record<
       approvalId,
       // resolveApproval mints the run as `agent-tool:<approvalId>`.
       runId: `agent-tool:${approvalId}`,
-      note: "Nothing runs until a human approves this in the dashboard or Slack. After approval, poll run_status with runId.",
+      approvalLink: approvalLinkFor(approvalId),
+      note: "Nothing runs until a human approves this at approvalLink in the dashboard, or through the existing Slack approval lane. After approval, poll run_status with runId.",
       ...(body.deduped === true ? { deduped: true } : {}),
     };
   }
@@ -89,8 +90,10 @@ function projectResult(operation: OrchestratorOperationDefinition, body: Record<
   if (operation.id === "approval.list") {
     // Email approvals freeze message bodies — those stay behind email scopes.
     const runsOnly = (list: unknown) =>
-      (Array.isArray(list) ? (list as Array<{ kind?: string }>) : []).filter((approval) => (approval.kind ?? "run") === "run");
-    return { approvals: runsOnly(body.approvals), decided: runsOnly(body.decided) };
+      (Array.isArray(list) ? (list as Array<{ kind?: string; approvalId?: unknown }>) : []).filter((approval) => (approval.kind ?? "run") === "run");
+    const withLinks = (list: unknown) => runsOnly(list).map((approval) =>
+      typeof approval.approvalId === "string" ? { ...approval, approvalLink: approvalLinkFor(approval.approvalId) } : approval);
+    return { approvals: withLinks(body.approvals), decided: withLinks(body.decided) };
   }
   return body;
 }
