@@ -8,7 +8,7 @@ The useful question is not "which of these should Shiba clone" — it is **which
 
 ## 1. Verdict in one paragraph
 
-Shiba already owns the hard, unglamorous part every one of those 2,798 plugins assumes someone else built: an approval spine that binds a frozen hash before dispatch, memory with real scopes (personal / employee / team), agent delegation with budgets and handoffs, a remote MCP server for outside agents, and channel adapters that declare their capabilities honestly. What it lacks is **reach**: voice out, deeper importer coverage, client packaging around the existing MCP server, trace export, meeting capture, and any extension surface a third party could publish to. Most remaining items are 2–6 day builds on top of the existing Durable Objects — except the extension surface, which is a quarter, not a week.
+Shiba already owns the hard, unglamorous part every one of those 2,798 plugins assumes someone else built: an approval spine that binds a frozen hash before dispatch, memory with real scopes (personal / employee / team), agent delegation with budgets and handoffs, a remote MCP server for outside agents, and channel adapters that declare their capabilities honestly. What it lacks is **reach**: deeper importer coverage, memory/wiki visibility, replayable skills, meeting capture, realtime voice, and any extension surface a third party could publish to. The remaining items are mostly 2–6 day builds on top of the existing Durable Objects — except the extension surface, which is a quarter, not a week.
 
 ---
 
@@ -27,12 +27,12 @@ Shiba already owns the hard, unglamorous part every one of those 2,798 plugins a
 | MCP client (consume tools) | mcp connectors, tavily, apify | `external-mcp.ts`, `mcp-registry.ts`, `external-mcp-oauth.ts` | **Have** |
 | MCP **server** (be used by others) | `mcp-serve` — Claude Code/Cursor/Codex can read and message your agent | `/mcp` streamable-HTTP gateway with bearer/OAuth auth, scoped run/memory/email tools, `queue_run → pending_approval`, and deliberately no approve tool | **Have** — remaining work is client validation/packaging |
 | Voice in (STT) | fish-audio, hermes-speech, hermes-talk | `/api/voice/transcribe`, `@cf/openai/whisper-large-v3-turbo` (`voice-routes.ts:5`) | **Partial** |
-| Voice out (TTS), realtime calls | 66 voice plugins, WhatsApp voice, Meet join+speak | none | **Missing** (3 days TTS, 2 weeks realtime) |
+| Voice out (TTS), realtime calls | 66 voice plugins, WhatsApp voice, Meet join+speak | `/api/voice/speak`, `TTS_PROVIDER`, Workers AI Aura MP3 output, R2 cache keyed by exact text+voice; no realtime calls | **Partial** — TTS **Have**, realtime missing (2 weeks) |
 | Meeting capture + summaries | `google-meet`, `teams-pipeline` (Graph webhook → transcript → summary) | Teams adapter is post/edit/download only; no join, no transcript | **Missing** (1 week) |
 | Channel breadth | Feishu, WeChat, QQ, WhatsApp, Home Assistant | Slack, Discord, Teams (post/edit/download), Telegram (no history), Email (post-only) | **Partial** — and honest about it |
 | Automations / cron | 198 automation plugins | cron (5-min floor), GitHub, Slack, webhook, `run_when`, URL watches — **all ending in a pending approval** | **Have** (deliberate constraint) |
 | Observe-with-approval messaging | `hermes-telegram-business` — drafts, you tap Send | this is the product: every effect is approval-gated, every channel | **Have** — marketplace cites it as one plugin, Shiba is built on it |
-| Trace export (OTel / Langfuse) | `hermes_otel`, `langfuse`, `hermes-telemetry` | `observability.ts` — operator-configured HTTPS destinations, dashboard events; no spans, no per-turn trace | **Partial** (3 days) |
+| Trace export (OTel / Langfuse) | `hermes_otel`, `langfuse`, `hermes-telemetry` | `observability.ts` + `run-trace.ts` — operator-configured OTLP traces, run id as trace id, approval id as attribute, run/tool/model/effect spans | **Have** |
 | Inbox: everything in flight | `inbox` (failed cron, stalled delegations, orphaned processes) | `needs-you-suggestions`, approvals queue; no single operational view | **Partial** (2 days) |
 | Agent importers | `agent-importers` (Claude Code, Codex, Cursor, OpenClaw, Grok Bot) | paste-only static manifest translator for OpenClaw/Hermes/Grok/ChatGPT-style packages into reviewed employee bundles; executable/stdio features are refused | **Partial** (1–2 days to deepen coverage) |
 | Security review of a repo | `hermes-security` (threat model, parallel review, reachability) | none; the approval gate protects effects, not code review | **Missing** (4 days) |
@@ -56,19 +56,18 @@ Shiba already exposes itself to Claude Code and other Streamable HTTP MCP client
 - Acceptance: each client lists the tools, `queue_run` returns a pending approval id, and no approve verb exists. Approval remains a human dashboard/Slack operation.
 - Why it matters: it makes Shiba addressable from the IDE your buyer already uses, which is the cheapest distribution you have.
 
-### 3.2 Voice out — 3 days
-You already transcribe (`voice-routes.ts`). Speak.
+### 3.2 Voice out follow-through — 1 day
+Basic speech synthesis now exists (`voice-tts.ts`, `/api/voice/speak`, Workers AI Aura, exact text+voice R2 cache). Finish product reach rather than rebuilding it.
 
-- `TTS_PROVIDER` flag + one adapter interface (`speak(text, voiceId) → audio/mpeg`), first implementation on Workers AI or ElevenLabs, selected like `SHIBA_SANDBOX_PROVIDER`.
-- Route: `POST /api/voice/speak`, cached by hash of (text, voice) in R2 to keep cost sane.
-- Deliver audio as an attachment in the same channel the request came from (Slack upload, web player).
+- Verify deployment configuration and first-party channel delivery end to end: Slack upload, dashboard/web playback, and error copy when `TTS_PROVIDER` is unset.
+- Add provider adapters only when a customer requires non-Cloudflare voices.
+- Realtime calls remain a separate two-week build.
 - Acceptance: a Slack request gets an audio reply; the same text twice hits the R2 cache; no key leaves the Worker.
 
-### 3.3 Trace export — 3 days
-`observability.ts` already posts operator-configured events. Add spans.
+### 3.3 Trace export validation — 0.5 day
+`observability.ts` + `run-trace.ts` now emit operator-configured OTLP/JSON spans: one per run/tool/model/effect, `run_id` as trace id, and `approval_id` as an attribute.
 
-- Emit OTLP/JSON: one span per run, one per tool call, one per model call, with `run_id` as trace id and `approval_id` as an attribute.
-- Destination stays operator-configured (the existing `httpsEndpoint()` guard is the right shape — https, no credentials in URL).
+- Remaining work is a live Langfuse/OTel collector verification and operator troubleshooting note.
 - Acceptance: a run in Langfuse shows approval → tool → model → effect in order, with the same hashes as the run doc.
 
 ### 3.4 Agent importers — 1–2 days
@@ -121,5 +120,5 @@ A plugin manifest + install + sandboxed tool boundary is the marketplace's real 
 ## 6. Evidence notes
 
 - Marketplace counts and plugin descriptions read from the catalog page on 2 Dec 2026; categories and per-category totals are quoted, not estimated.
-- Shiba claims cite files in this tree: `voice-routes.ts:5` (Whisper model), `memory-scope.ts` / `memory-do.ts` / `memory-routes.ts`, `external-mcp.ts` / `mcp-registry.ts`, `mcp-routes.ts` / `mcp-gateway.ts` / `mcp-run-tools.ts` and `apps/web/src/content/docs/docs/mcp.md` (the existing MCP server), `agent-package-import.ts` / `AgentPackageManifestImport.tsx` (the static importer), `observability.ts` (`httpsEndpoint` guard), `learning-routes.ts`, `skill-library/`, `platform/workflows.ts:22,44,76`.
+- Shiba claims cite files in this tree: `voice-routes.ts:5` (Whisper model), `memory-scope.ts` / `memory-do.ts` / `memory-routes.ts`, `external-mcp.ts` / `mcp-registry.ts`, `mcp-routes.ts` / `mcp-gateway.ts` / `mcp-run-tools.ts` and `apps/web/src/content/docs/docs/mcp.md` (the existing MCP server), `agent-package-import.ts` / `AgentPackageManifestImport.tsx` (the static importer), `observability.ts` / `run-trace.ts` (`httpsEndpoint` guard, OTLP spans), `voice-tts.ts` / `/api/voice/speak`, `learning-routes.ts`, `skill-library/`, `platform/workflows.ts:22,44,76`.
 - No Shiba file matches `wiki` — the memory wiki does not exist in any form.
