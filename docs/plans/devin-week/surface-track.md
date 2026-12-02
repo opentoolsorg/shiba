@@ -1,6 +1,6 @@
 # Surface track — Block 3 compressed into days 4–7
 
-Block 3 of the 30-day plan (Days 21–30: 28 → 6 destinations, Home inbox, employee page, approval parity, route retirement, agent presence, multiplayer invariants) runs **in parallel** with the proof track on days 4–7. It touches a different half of the repo, so it does not contend with the live-stack work: the proof track owns `apps/backend` runtime, secrets and the scratch repo; this track owns `apps/frontend` navigation, the room approval card, and docs routes.
+The surface work (28 → 6 destinations, Home inbox, employee page, approval parity, route retirement, agent presence, multiplayer invariants) runs **in parallel** with the proof track on days 4–7. It touches a different half of the repo, so it does not contend with the live-stack work: the proof track owns `apps/backend` runtime, secrets and the scratch repo; this track owns `apps/frontend` navigation, the room approval card, and docs routes.
 
 **Why this fits in the same week:** the constraint was never the 24 hours, it was the *dependency chain* — today a 24-hour day removes the calendar block, and four concurrent lanes give you 672 lane-hours of ceiling against roughly 240 hours of planned work. See the capacity table in `README.md`.
 
@@ -29,7 +29,40 @@ S7 and S8 do not depend on S2 — they can start on day 6 if a lane frees up, bu
 
 **Accept:** a committed table with all 28 `APP_NAV_ITEMS` ids, each classified keep / merge / tab / delete, each with a destination; zero orphans; delete list reviewed by the human before any code.
 
-The mapping is already drafted in the 30-day plan, Appendix A. This lane re-verifies it against the live `app-navigation.ts` (line 37) — views drift — and produces the diff if the list changed.
+Re-verify the table below against the live `app-navigation.ts` (line 37) — views drift — and produce the diff if the list changed. Every id gets exactly one destination; there are no orphans.
+
+| # | Current id | Label | Current area | New home | Action |
+|---|---|---|---|---|---|
+| 1 | `work` | Work | Work | **Work** | keep (default) |
+| 2 | `tasks` | Tasks | Work | Work ▸ Tasks | tab |
+| 3 | `threads` | Threads | Chat | **Chat** | keep (default) |
+| 4 | `diff` | Pull requests | Work | Work ▸ Pull requests | tab |
+| 5 | `automations` | Automations | Settings | Work ▸ Automations | move + tab |
+| 6 | `dashboard` | Dashboard | Work | — | **delete** (Home replaces it) |
+| 7 | `activity` | Activity | Settings | Settings ▸ Audit log | move + tab |
+| 8 | `analytics` | Analytics | Settings | Settings ▸ Usage | move + tab |
+| 9 | `approvals` | Approvals | Work | — | **delete as destination**; Home inbox + inline card |
+| 10 | `swarm` | Swarm | Work | Work ▸ Runs | rename + tab |
+| 11 | `collaboration` | Collaboration | Chat | Chat ▸ Rooms | merge |
+| 12 | `team` | Team | Team | **Team** | keep (default) |
+| 13 | `providers` | Providers | Team | Settings ▸ Providers | move |
+| 14 | `skills` | Skills | Team | Knowledge ▸ Skills | move + tab |
+| 15 | `spaces` | Spaces | Knowledge | — | **freeze** (hidden, off by default) |
+| 16 | `custom-agents` | Agents | Team | **Team** ▸ Roster | keep as default |
+| 17 | `chief-of-staff` | Chief of Staff | Team | — | **delete** (becomes a Home card) |
+| 18 | `employee-tools` | Tool policy | Team | Team ▸ Employee ▸ Tools | tab on the person |
+| 19 | `agents` | MCP | Team | Settings ▸ Integrations ▸ MCP | move |
+| 20 | `inbox` | Mailbox | Settings | Settings ▸ Email | move |
+| 21 | `memory` | Memory | Knowledge | **Knowledge** | keep (default) |
+| 22 | `files` | Files | Knowledge | Knowledge ▸ Files | tab |
+| 23 | `notes` | Notes | Knowledge | Knowledge ▸ Notes | tab |
+| 24 | `projects` | Projects | Knowledge | Knowledge ▸ Projects | tab |
+| 25 | `outputs` | Outputs | Knowledge | Work ▸ Outputs | move + tab |
+| 26 | `integrations` | Integrations | Settings | Settings ▸ Integrations | tab |
+| 27 | `remote` | Remote Access | Settings | Settings ▸ Remote access | tab |
+| 28 | `settings` | Settings | Settings | **Settings** | keep (default) |
+
+**Resulting rail:** Home · Chat · Work · Team · Knowledge · Settings. `home` is a new view id replacing `dashboard` as the landing page; `/` resolves to it.
 
 - **Never:** delete a view from the union before its destination exists in the rail.
 - **Never:** mark anything "later". Later is how a rail of 6 ships with 28 routes.

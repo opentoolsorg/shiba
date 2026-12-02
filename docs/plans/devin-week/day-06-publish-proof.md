@@ -53,7 +53,7 @@ Then cut a 25-second version for the hero.
 
 ### D6-L2 — Write the run doc · agent · 3 h · depends L1
 
-Use this structure (it matches the template in the 7-day plan's Appendix A):
+Use this structure exactly — it is the template every run doc in this week follows:
 
 ```md
 # Live run — 2026-12-09 — <one-line shape>

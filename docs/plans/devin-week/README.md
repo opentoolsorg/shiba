@@ -1,12 +1,12 @@
 # Devin week — index
 
-Seven days × 24 hours × 4 parallel lanes. The 30-day plan's scope fits because the calendar block is gone (you are working the full 24), and the two halves of the repo — proof and surface — no longer compete for the same hours.
+Seven days × 24 hours × 4 parallel lanes. The three blocks of the monthly scope fit because the calendar block is gone (you are working the full 24), and the two halves of the repo — proof and surface — no longer compete for the same hours.
 
 ## Capacity, stated honestly
 
 | | Value |
 |---|---|
-| Planned work (30-day plan, Blocks 1–3) | ≈ 240 engineer-hours |
+| Planned work (install + proof + surface, all three blocks) | ≈ 240 engineer-hours |
 | Wall clock available | 7 days × 24 h = **168 h** |
 | Concurrent lanes | **4** (3 + 1 human gate) |
 | Lane-hour ceiling | 168 × 4 = **672 h** |
@@ -52,7 +52,7 @@ Every day uses the same clock shape, which is why 24 hours is usable rather than
 
 ## How to use this folder
 
-1. Read [`00-architecture-decisions.md`](00-architecture-decisions.md) once — 8 ADRs, the live-test matrix, the credential-check rule, the egress-fallback contract, and the manifest-inspection recipe. Then `../2026-12-02-30-day-plan.md` for scope.
+1. Read [`00-architecture-decisions.md`](00-architecture-decisions.md) once — 8 ADRs, the live-test matrix, the credential-check rule, the egress-fallback contract, and the manifest-inspection recipe. That file is the scope: the day cards below are the schedule.
 2. Give Devin **one day file at a time**, plus `surface-track.md` from day 4. A session that reads all eight plans work it is not cleared to do.
 3. Each day file starts with a `Start state` block. If a check differs, stop and report before writing code.
 4. Each day ends with a `Handoff` section naming the exact values the next day consumes — that is the contract between sessions.
@@ -62,11 +62,11 @@ Every day uses the same clock shape, which is why 24 hours is usable rather than
 
 Not "out because it does not fit" — out because doing it in a week produces something worse than not doing it:
 
-- **Persistent computer with preserved logins** — a deliberate refusal and the differentiator. Building it converts your only defensible claim into the thing competitors' own docs warn about.
-- **Teams history/upload parity** — the channel matrix tells the truth instead (day 7).
-- **Plans, seats, allowances** — the prepaid ledger works; a pricing page is enough.
-- **License migration** — decided day 7, migrated never this week.
-- **Auto-approve / "always allow"** — never.
+- **Persistent computer with preserved logins** — a deliberate refusal and the differentiator. *Trigger to revisit:* a named design partner makes it a deal-breaker, and the security story is rewritten first. Until then it stays off.
+- **Teams history/upload parity** — the channel matrix tells the truth instead (day 7). *Trigger:* a Teams customer asks, and the adapter's rejections can be lifted without pretending parity.
+- **Plans, seats, allowances** — the prepaid ledger works; a pricing page is enough. *Trigger:* a buyer asks for committed spend.
+- **License migration** — decided day 7, migrated never this week. *Trigger:* whichever §13 blocker the decision records.
+- **Auto-approve / "always allow"** — never. A trigger does not exist.
 
 ## The invariant every day repeats
 

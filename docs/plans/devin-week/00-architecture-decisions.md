@@ -151,3 +151,20 @@ If the manifest is absent — which happens on a manual `npm publish`, because o
 1. The installer still resolves the source URL from the package version, and reads the checksum from the release's `.sha256` sidecar. The artifact can still install.
 2. Record "manifest absent — manual publish path" in the evidence doc, and verify the install by actually running `--plan` and `--dir`.
 3. `--plan` plus a successful install is the acceptance; the manifest is corroboration, not the gate.
+
+---
+
+## G. Command recipes
+
+| Purpose | Command |
+|---|---|
+| Release (stamps version, tags, publishes the installer) | **Actions → Release** with `version` + `channel`; preview locally: `node scripts/release.mjs plan 0.1.0 stable` |
+| Installer smoke | `pnpm selfhost:smoke` |
+| Bootstrap a deployment | `pnpm bootstrap` (→ `scripts/setup.mjs`); `--dry-run` first |
+| Deploy the worker | `pnpm deploy:alchemy` (→ `scripts/deploy.mjs`) |
+| Live provider tests | `pnpm test:live` |
+| Acceptance suite | `pnpm test:acceptance` |
+| Route table drift | `pnpm routes:check` (regenerate: `pnpm routes:generate`) |
+| Docs checks | `pnpm docs:check` |
+| Full CI parity | `pnpm typecheck && pnpm lint && pnpm lint:imports && pnpm check:ci && pnpm build && pnpm test:built && pnpm check:deploy` |
+| Tail a deployment | `wrangler tail --config apps/backend/wrangler.jsonc` |
