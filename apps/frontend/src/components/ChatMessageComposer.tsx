@@ -134,7 +134,7 @@ export function ChatMessageComposer({
             onSubmit(event, { computerRunId });
           } else onSubmit(event);
         }}
-        className="w-full [container-type:inline-size] rounded-[28px] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--sh-overlay)] flex flex-col px-2 py-2 relative group focus-within:border-[var(--ring)] transition-colors"
+        className="w-full [container-type:inline-size] rounded-[var(--radius-card-lg)] border border-[var(--input-border)] bg-[var(--input)] shadow-none flex flex-col px-2 py-2 relative group focus-within:border-[var(--ring)] transition-colors"
       >
         {queue && queue.items.length > 0 ? (
           <div role="group" aria-label="Queued messages" data-testid="chat-queue" className="flex flex-col gap-0.5 border-b border-[var(--line)] pb-2">
@@ -183,7 +183,7 @@ export function ChatMessageComposer({
             title={onAttach ? "Add to message" : "Attachments are not available in Chat yet"}
             disabled={!onAttach}
             onClick={onAttach}
-            className="mb-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40"
+            className="mb-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40 touch:size-11"
           >
             <Plus aria-hidden="true" className="size-4" />
           </button>
@@ -209,16 +209,16 @@ export function ChatMessageComposer({
             <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-1 px-1 pb-1 pt-1 text-[var(--muted-foreground-1)] [@container(max-width:42rem)]:justify-end">
-          <div className="flex min-w-0 flex-wrap items-center gap-1">
+        <div className="flex items-center gap-1 overflow-x-auto px-1 pb-0.5 pt-1 text-[var(--muted-foreground-1)]">
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
               aria-label={voice.recording ? "Stop voice input" : "Voice input"}
               disabled={busy || streaming || voice.busy}
               onClick={voice.toggle}
-              className="inline-flex items-center justify-center size-11 rounded-full hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50"
+              className="inline-flex size-9 items-center justify-center rounded-full hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 touch:size-11"
             >
-              <Mic aria-hidden="true" className={`size-4 ${voice.recording ? "text-[var(--destructive)]" : ""}`} />
+              <Mic aria-hidden="true" className={`size-3.5 ${voice.recording ? "text-[var(--destructive)]" : ""}`} />
             </button>
             <button
               type="button"
@@ -226,14 +226,14 @@ export function ChatMessageComposer({
               aria-haspopup={onMention ? "menu" : undefined}
               aria-expanded={onMention ? Boolean(mentionOpen) : undefined}
               onClick={onMention}
-              className="inline-flex items-center justify-center size-11 rounded-full hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="inline-flex size-9 items-center justify-center rounded-full hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:size-11"
             >
-              <AtSign aria-hidden="true" className="size-4" />
+              <AtSign aria-hidden="true" className="size-3.5" />
             </button>
           </div>
-          <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {onToggleLookup && lookups.length ? (
-              <div role="group" aria-label="Tools for this message" className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <div role="group" aria-label="Tools for this message" className="flex shrink-0 items-center gap-1">
                 {lookups.map((lookup) => {
                   const Icon = lookup.id === "browser" ? Monitor : lookup.id === "web_search" ? Globe2 : BookOpen;
                   return (
@@ -249,13 +249,13 @@ export function ChatMessageComposer({
                         } It stays on for later Chat messages until you turn it off.`
                         : lookup.unavailableReason}
                       onClick={() => onToggleLookup(lookup.id)}
-                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11 ${
+                      className={`inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11 ${
                         lookup.on
                           ? "bg-[var(--primary-soft)] text-[var(--primary)]"
-                          : "bg-[var(--surface-muted)] text-[var(--muted-foreground-1)] hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
+                          : "bg-[var(--surface-muted)]/50 text-[var(--muted-foreground-1)] hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
                       }`}
                     >
-                      <Icon aria-hidden="true" className="size-3.5" />
+                      <Icon aria-hidden="true" className="size-3" />
                       {lookup.label}
                     </button>
                   );
@@ -269,14 +269,14 @@ export function ChatMessageComposer({
                 value={createChoice ?? ""}
                 onChange={(event) => onCreateChange(CREATE_CHOICES.find((choice) => choice === event.target.value))}
                 disabled={busy || streaming}
-                className="min-h-11 max-w-full rounded-full bg-[var(--surface-muted)] px-3 text-xs font-medium text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50"
+                className="min-h-8 max-w-full rounded-full border border-transparent bg-[var(--surface-muted)]/50 px-2.5 text-[11px] font-medium text-[var(--muted-foreground-1)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 touch:min-h-11"
               >
                 <option value="">Create: None</option>
                 {CREATE_CHOICES.map((choice) => <option key={choice} value={choice}>{choice.charAt(0).toUpperCase() + choice.slice(1)}</option>)}
               </select>
             ) : null}
           </div>
-          <span className="sr-only min-w-0 text-[10px] font-mono text-[var(--muted-foreground-3)] [@container(min-width:42rem)]:not-sr-only">
+          <span className="sr-only min-w-0 shrink-0 whitespace-nowrap text-[10px] font-mono text-[var(--muted-foreground-3)] [@container(min-width:42rem)]:not-sr-only">
             {streaming ? (
               <span role="status" aria-live="polite" className="inline-flex items-center gap-1.5">
                 <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
@@ -286,13 +286,13 @@ export function ChatMessageComposer({
               ? `CHAT MODE · ${lookups.filter((lookup) => lookup.on).map((lookup) => lookup.id === "browser" ? "BROWSER" : `${lookup.label.toUpperCase()} LOOKUP`).join(" + ")}`
               : "CHAT MODE"}
           </span>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             {failed ? (
               <button
                 type="button"
                 onClick={onRetry}
                 disabled={busy || streaming}
-                className="inline-flex min-h-11 items-center px-3 text-xs font-medium text-[var(--muted-foreground-1)] hover:text-[var(--fg)] rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-8 items-center rounded-full px-2 text-[11px] font-medium text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11"
                 aria-label="Retry response"
               >
                 Retry response
@@ -302,7 +302,7 @@ export function ChatMessageComposer({
               <button
                 type="button"
                 onClick={onStop}
-                className="inline-flex min-h-11 items-center gap-1.5 px-3 text-xs font-medium text-[var(--muted-foreground-1)] hover:bg-[var(--destructive-soft)] hover:text-[var(--destructive)] rounded-full transition-colors"
+                className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-[var(--muted-foreground-1)] hover:bg-[var(--destructive-soft)] hover:text-[var(--destructive)] transition-colors touch:min-h-11"
                 aria-label="Stop response"
               >
                 <Square className="size-3" aria-hidden="true" />
@@ -313,22 +313,22 @@ export function ChatMessageComposer({
         </div>
         {children}
         {computerRunId ? (
-          <label key={computerRunId} className="flex min-h-11 items-center gap-2 border-t border-[var(--line)] pt-2 text-xs text-[var(--ink)]">
+          <label key={computerRunId} className="flex min-h-9 items-center gap-2 border-t border-[var(--line)] px-1 pt-1.5 text-[11px] text-[var(--muted-foreground-1)] touch:min-h-11">
             <input type="checkbox" name="useComputer" disabled={busy || streaming} />
             Use this run’s cloud computer for this message
           </label>
         ) : null}
         {onPrepareWork ? (
-          <aside aria-label="Turn this draft into work" className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3 text-xs text-[var(--ink-2)]">
-            <p className="min-w-0 flex-1 basis-48">Ready to delegate? Review this draft’s target, employee and instructions in Work. Execution requires human approval.</p>
+          <aside aria-label="Turn this draft into work" className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--line)] px-1 pt-2 text-[11px] leading-4 text-[var(--muted-foreground-2)]">
+            <p className="min-w-0 flex-1 basis-56">Ready to delegate? Review this draft’s target, employee and instructions in Work. Execution requires human approval.</p>
             <button type="button" onClick={onPrepareWork} disabled={busy || streaming || !value.trim()}
-              className="min-h-11 shrink-0 border border-[var(--line)] bg-[var(--paper)] px-3 text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--navy)]">
+              className="min-h-8 shrink-0 rounded-[var(--radius-control)] px-2 font-medium text-[var(--primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11">
               Review as work
             </button>
           </aside>
         ) : null}
       </form>
-      <p className="mt-2 text-center text-xs text-[var(--muted-foreground-2)]">
+      <p className="mt-1.5 text-center text-[11px] leading-4 text-[var(--muted-foreground-3)]">
         {agentName} can make mistakes. Check important info.
       </p>
     </div>

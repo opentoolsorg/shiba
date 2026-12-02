@@ -72,32 +72,32 @@ export function ConversationWorkspaceHeading({
   const targetStatusNode =
     mode === "chat" ? (
       <div
-        className="flex min-w-0 items-center gap-1.5 text-[11px] font-mono text-[#71717a] dark:text-zinc-400"
+        className="flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-[var(--muted-foreground-2)]"
         role="status"
         aria-label="Chat mode, task tools disabled"
       >
-        <span className="shrink-0 uppercase tracking-[0.08em]">Chat</span>
+        <span className="shrink-0">Chat</span>
         <span aria-hidden="true">·</span>
         <MessageCircle aria-hidden="true" className="size-3 shrink-0" />
         <span className="truncate">Conversation · no task tools</span>
       </div>
     ) : appToolsWork ? (
       <div
-        className="flex min-w-0 items-center gap-1.5 text-[11px] font-mono text-[#71717a] dark:text-zinc-400"
+        className="flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-[var(--muted-foreground-2)]"
         role="status"
         aria-label="Next task target: Connected app tools"
       >
-        <span className="shrink-0 uppercase tracking-[0.08em]">Next task</span>
+        <span className="shrink-0">Next task</span>
         <span aria-hidden="true">·</span>
         <span className="truncate">Connected app tools · granted resources</span>
       </div>
     ) : (
       <div
-        className="flex min-w-0 items-center gap-1.5 text-[11px] font-mono text-[#71717a] dark:text-zinc-400"
+        className="flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-[var(--muted-foreground-2)]"
         role="status"
         aria-label={`Next task target: ${execution}, ${targetKind}, ${target}`}
       >
-        <span className="shrink-0 uppercase tracking-[0.08em]">Next task</span>
+        <span className="shrink-0">Next task</span>
         <span aria-hidden="true">·</span>
         <ExecutionIcon aria-hidden="true" className="size-3 shrink-0" />
         <span className="shrink-0">{execution}</span>
@@ -113,7 +113,7 @@ export function ConversationWorkspaceHeading({
   if (crumbs && crumbs.length > 0) {
     return (
       <header
-        className={`h-12 min-h-[48px] w-full px-4 flex items-center justify-between select-none shrink-0 border-b border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-zinc-900 ${className}`.trim()}
+        className={`h-12 min-h-[48px] w-full px-4 flex items-center justify-between select-none shrink-0 border-b border-[var(--border-1)] bg-[var(--card)] ${className}`.trim()}
       >
         {/* Left: sidebar toggle + breadcrumbs */}
         <div className="flex items-center gap-2.5 min-w-0">
@@ -128,7 +128,7 @@ export function ConversationWorkspaceHeading({
                 onClick={onToggleSidebar}
                 aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                 aria-expanded={!sidebarCollapsed}
-                className="size-7 rounded-md flex items-center justify-center text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400"
+                className="size-7 rounded-md flex items-center justify-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
               >
                 <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -143,7 +143,7 @@ export function ConversationWorkspaceHeading({
                   <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
                     {idx > 0 ? (
                       <ChevronRight
-                        className="size-3.5 text-[#a1a1aa] dark:text-zinc-600 shrink-0"
+                        className="size-3.5 text-[var(--muted-foreground-3)] shrink-0"
                         strokeWidth={1.5}
                         aria-hidden="true"
                       />
@@ -151,8 +151,8 @@ export function ConversationWorkspaceHeading({
                     <span
                       className={
                         isLast
-                          ? "text-[14px] font-semibold text-[#0a0a0a] dark:text-zinc-100 truncate"
-                          : "text-[14px] text-[#71717a] dark:text-zinc-400 truncate"
+                          ? "text-[14px] font-semibold text-[var(--fg)] truncate"
+                          : "text-[14px] text-[var(--muted-foreground-1)] truncate"
                       }
                       aria-current={isLast ? "page" : undefined}
                     >
@@ -164,7 +164,7 @@ export function ConversationWorkspaceHeading({
             </ol>
           </nav>
 
-          <span className="text-[#d4d4d8] dark:text-zinc-700 select-none">|</span>
+          <span className="text-[var(--border-strong)] select-none">|</span>
           <div className="hidden sm:flex min-w-0">{targetStatusNode}</div>
         </div>
 
@@ -180,7 +180,7 @@ export function ConversationWorkspaceHeading({
   // Compact heading mode (default)
   return (
     <div className={`min-w-0 flex flex-col gap-0.5 select-none ${className}`.trim()}>
-      <h1 className="text-base font-semibold text-[#0a0a0a] dark:text-zinc-100 tracking-tight truncate">
+      <h1 className="text-base font-semibold text-[var(--fg)] tracking-tight truncate">
         {title}
       </h1>
       {targetStatusNode}
