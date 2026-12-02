@@ -29,13 +29,17 @@
   #error { color: #b00020; margin-top: 12px; min-height: 1em; line-height: 1.5; font-weight: 600; }
   #error:empty { margin-top: 0; }
   .hint { color: #666; font-size: 12px; line-height: 1.5; margin: 6px 0 0; }
+  .next { margin-top: 18px; border-top: 1px solid #ddd; padding-top: 14px; }
+  .next h2 { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #666; margin: 0 0 8px; }
+  .next ol { margin: 0; padding-left: 20px; color: #555; font-size: 12px; line-height: 1.6; }
   .choice:hover { border-color: #888; }
   @media (prefers-reduced-motion: no-preference) {
     .choice, button { transition: border-color 150ms ease-out, background-color 150ms ease-out; }
   }
   @media (prefers-color-scheme: dark) {
     body { background: #111; color: #eee; }
-    .lede, .hint, .choice .sub, legend { color: #aaa; }
+    .lede, .hint, .choice .sub, legend, .next h2, .next ol { color: #aaa; }
+    .next { border-top-color: #444; }
     .choice { border-color: #444; }
     .choice:has(input:checked) { border-color: #eee; box-shadow: 2px 2px 0 rgba(255, 255, 255, .2); }
     .choice input { accent-color: #eee; }
@@ -82,6 +86,14 @@
     </div>
     <button type="submit">Continue</button>
   </form>
+  <section class="next" aria-labelledby="next-title">
+    <h2 id="next-title">What happens next</h2>
+    <ol>
+      <li>Sign in on the server you choose.</li>
+      <li>Connect a provider or pair a computer.</li>
+      <li>Approve the first run before anything executes.</li>
+    </ol>
+  </section>
   <div id="error" role="alert" aria-live="assertive"></div>
   <p class="hint">This window stores only the server address. Your account, provider credentials, and approvals stay in the dashboard.</p>
 </main>
