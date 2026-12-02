@@ -46,6 +46,9 @@ export async function ensureSharedComputerSchema(env: SharedComputerEnv) {
 }
 export function computerContract(row: ComputerRow): SharedComputerContract { return JSON.parse(row.contract_json); }
 export function computerBinding(row: ComputerRow): ComputerBinding { return JSON.parse(row.binding_json); }
+export function approvedComputerProfile(contract: SharedComputerContract) {
+  return contract.instance === "standard-2" && contract.resources.vcpu === 1 && contract.resources.memoryMiB === 6144 && contract.resources.diskMB === 12000;
+}
 function changed(result: D1Result) { if (result.meta.changes !== 1) throw new SharedComputerError("shared_computer_authority_or_version_changed"); }
 
 /** Only persisted, digest-checked bindings enter this expression. All identities are UUID-bound. */
@@ -136,6 +139,7 @@ export async function fundSharedComputer(env: SharedComputerEnv, member: Workspa
 }
 export async function claimComputerStart(env: SharedComputerEnv, member: WorkspaceNativeMember, row: ComputerRow, digest: string) {
   if (computerBinding(row).owner.accountId !== member.accountId || row.digest !== digest || row.state !== "funded") throw new SharedComputerError("shared_computer_owner_review_required", 403);
+  if (!approvedComputerProfile(computerContract(row))) throw new SharedComputerError("shared_computer_creation_not_approved", 403);
   await assertComputerCurrent(env, row, member); const actor = membershipSql(member);
   try { changed(await updateGuarded(env, "shared_computer_sessions", { state: "starting", consumed: 1, version: row.version + 1, updated_at: Date.now() },
     `id=? AND version=? AND digest=? AND state='funded' AND consumed=0 AND json_extract(contract_json,'$.expiresAt')>${COMPUTER_DB_NOW} AND ${actor.sql}

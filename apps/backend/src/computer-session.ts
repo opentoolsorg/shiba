@@ -5,7 +5,7 @@ import { hashToolArgs } from "./mcp-gateway.js";
 import { computerInputArgv } from "./shared-computer-runtime.js";
 import { verifyComputerOperation, type ComputerOperation } from "./shared-computer-auth.js";
 import { nativeWorkspaceAccountSql } from "./workspace-native-authority.js";
-import { assertComputerCurrent, computerBinding, computerContract, computerSourceSql, COMPUTER_DB_NOW, readComputerRow, requireComputerPolicy, SharedComputerError, type ComputerRow, type SharedComputerEnv } from "./shared-computer-store.js";
+import { approvedComputerProfile, assertComputerCurrent, computerBinding, computerContract, computerSourceSql, COMPUTER_DB_NOW, readComputerRow, requireComputerPolicy, SharedComputerError, type ComputerRow, type SharedComputerEnv } from "./shared-computer-store.js";
 
 const DISPLAY = ":1";
 const MAX_PROCESS_BYTES = 4096;
@@ -63,7 +63,7 @@ export class ComputerSession extends DurableObject<SharedComputerEnv> {
     const container = this.#bound(id); this.#assertLive(); this.#once("operation", operation.id);
     const row = await readComputerRow(this.env, operation.workspaceId, id), contract = computerContract(row);
     if (computerBinding(row).owner.accountId !== operation.accountId || computerBinding(row).owner.userId !== operation.actorId) throw new SharedComputerError("shared_computer_owner_required", 403);
-    if (row.state !== "starting" || row.version !== expectedVersion || row.digest !== digest || row.consumed !== 1 || contract.purpose !== "offline-human-desktop" || container.images.computer !== contract.image) throw new SharedComputerError("shared_computer_creation_not_approved", 403);
+    if (row.state !== "starting" || row.version !== expectedVersion || row.digest !== digest || row.consumed !== 1 || contract.purpose !== "offline-human-desktop" || container.images.computer !== contract.image || !approvedComputerProfile(contract)) throw new SharedComputerError("shared_computer_creation_not_approved", 403);
     this.#once("start", id); // durable before any allocation; uncertain calls never restart
     await this.ctx.storage.put("session-id", id); await this.ctx.storage.setAlarm(Math.min(Date.now() + 1000, contract.expiresAt));
     await assertComputerCurrent(this.env, row); requireComputerPolicy(this.env, contract.image);
