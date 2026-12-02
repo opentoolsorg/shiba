@@ -19,7 +19,7 @@ Shiba is not an offline inference package: it does not ship model weights or a l
 | --- | --- |
 | **Node.js 22.23.4+** and **pnpm 10+** | Monorepo toolchain (`package.json` `engines`) |
 | **Workers Paid** plan | Containers, Durable Objects, and Sandbox usage |
-| **Docker-compatible engine** | `wrangler dev` / deploy builds the pinned `apps/backend/Dockerfile` image |
+| **Docker-compatible engine** | Required only when building the pinned `apps/backend/Dockerfile` image locally; a pre-pushed `SANDBOX_IMAGE` can deploy without Docker, but code execution still needs the container service |
 | **Cloudflare products enabled** | Workers, Durable Objects, **Containers**, Workers AI, KV, R2, D1, Vectorize, Browser Rendering (optional screenshots), Email Sending (optional mailbox) |
 | **AI Gateway** with **BYOK** | Provider keys live in the gateway; the sandbox never receives real provider credentials |
 
@@ -104,7 +104,8 @@ The unscoped npm package `shiba` is unrelated; do not use `npx shiba`. The scope
 ```sh
 pnpm install
 pnpm typecheck && pnpm test && pnpm build
-pnpm run bootstrap   # writes .env, builds, lock-first install or normal upgrade deploy
+pnpm run bootstrap --dry-run   # prints planned resources without writes
+pnpm run bootstrap             # writes .env, builds, lock-first install or normal upgrade deploy
 ```
 
 Re-deploy: `pnpm run deploy:alchemy`. Preview plan: `pnpm deploy:preview`. Details: [Launch](/docs/launch/) and [Deployment](/docs/deployment/).
