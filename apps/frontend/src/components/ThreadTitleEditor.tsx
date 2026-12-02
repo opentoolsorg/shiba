@@ -81,7 +81,7 @@ export function ThreadTitleEditor({
         aria-label="Rename thread"
         aria-expanded={editing}
         onClick={() => { setDraft(name); setError(null); setEditing((open) => !open); }}
-        className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 py-1 text-[11px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] sm:min-h-0 touch:min-h-11"
+        className="min-h-11 rounded-lg px-2 py-1 text-[11px] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11"
       >
         Rename
       </button>
@@ -92,7 +92,7 @@ export function ThreadTitleEditor({
           onKeyDown={(event) => {
             if (event.key === "Escape" && !busy) { event.stopPropagation(); setEditing(false); }
           }}
-          className="absolute left-0 top-full z-30 mt-2 w-64 rounded-[var(--radius-button)] border border-[var(--border-2)] bg-[var(--panel)] p-3 shadow-[var(--sh-overlay)]"
+          className="absolute left-0 top-full z-30 mt-2 w-64 rounded-[var(--radius-button)] border border-[var(--border-2)] bg-[var(--panel)] p-3 shadow-[var(--sh-overlay)] sm:left-auto sm:right-0"
         >
           <label className="flex flex-col gap-1 text-xs text-[var(--fg)]">
             Thread name

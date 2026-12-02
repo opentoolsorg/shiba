@@ -5,10 +5,10 @@ import { ChevronDown } from "lucide-react";
 export type Scope = "personal" | "workspace";
 
 const iconButton =
-  "size-9 rounded-md flex items-center justify-center text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "size-11 rounded-md flex items-center justify-center text-[var(--muted-foreground-2)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:size-9 touch:size-11";
 
-export function PanelIconButton({ label, onClick, children }: { label: string; onClick?: () => void; children: ReactNode }): JSX.Element {
-  return <button type="button" aria-label={label} title={label} onClick={onClick} className={iconButton}>{children}</button>;
+export function PanelIconButton({ label, onClick, children, quiet = false }: { label: string; onClick?: () => void; children: ReactNode; quiet?: boolean }): JSX.Element {
+  return <button type="button" aria-label={label} title={label} onClick={onClick} className={`${iconButton} ${quiet ? "panel-quiet-action" : ""}`}>{children}</button>;
 }
 
 /** ~265px context panel: title row, optional scope switch, then content. */
@@ -35,7 +35,7 @@ export function ContextPanel({ title, actions, children, className = "", scope }
       <AppAreaNavigation />
       <div className="flex shrink-0 items-center justify-between min-h-12 px-4 py-2">
         <h2 className="text-[15px] font-semibold tracking-tight text-[#0a0a0a] dark:text-zinc-100">{title}</h2>
-        <div className="flex items-center gap-1">{actions}</div>
+        <div className="panel-action-cluster flex items-center gap-1">{actions}</div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4">{children}</div>
     </aside>
