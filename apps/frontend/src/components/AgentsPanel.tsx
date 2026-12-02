@@ -188,13 +188,13 @@ export function AgentsPanel({
   const actions = (
     <>
       {onNewChat ? (
-        <PanelIconButton label="New chat" onClick={onNewChat}>
-          <MessageSquare className="size-4" strokeWidth={1.75} aria-hidden="true" />
+        <PanelIconButton label="New chat" onClick={onNewChat} quiet>
+          <MessageSquare className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
         </PanelIconButton>
       ) : null}
       {onSearchAll ? (
-        <PanelIconButton label="Search all" onClick={onSearchAll}>
-          <Command className="size-4" strokeWidth={1.75} aria-hidden="true" />
+        <PanelIconButton label="Search all" onClick={onSearchAll} quiet>
+          <Command className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
         </PanelIconButton>
       ) : null}
       <PanelIconButton

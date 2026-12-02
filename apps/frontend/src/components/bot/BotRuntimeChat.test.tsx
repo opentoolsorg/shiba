@@ -64,7 +64,10 @@ describe("BotRuntimeChat", () => {
     expect(JSON.parse(String(stream?.init?.body))).toEqual({ conversationId: "thread-1", message: "hello?", mode: "chat" });
     expect(new Headers(stream?.init?.headers).get("X-Shiba-Workspace")).toBe(workspaceId);
     expect(screen.queryByText(/sandbox setup/i)).toBeNull();
-    expect(screen.getByText(/Lightweight Chat mode uses/).parentElement?.className).toContain("flex-col");
+    const boundary = screen.getByText("Employee conversation").closest("section");
+    expect(boundary?.textContent).toContain("No sandbox");
+    expect(boundary?.textContent).toContain("Approval-gated work");
+    expect(boundary?.textContent).toContain("Lightweight Chat mode uses");
   });
 
   it("does not resume routine or recovery executions that have no durable stream", async () => {

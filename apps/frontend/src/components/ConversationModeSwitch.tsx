@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { MessageCircle, Workflow } from "lucide-react";
+import { ChevronDown, MessageCircle, Workflow } from "lucide-react";
 import type { ConversationMode } from "../conversation-mode";
 
 export function ConversationModeSwitch({
@@ -24,7 +24,7 @@ export function ConversationModeSwitch({
       };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-3 py-2 sm:px-5 xl:px-8 shrink-0">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 sm:px-5 xl:px-8 shrink-0">
       <div role="tablist" aria-label="Conversation mode" className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] p-1">
         <button
           type="button"
@@ -32,7 +32,7 @@ export function ConversationModeSwitch({
           aria-selected={value === "chat"}
           disabled={disabled}
           onClick={() => onChange("chat")}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${value === "chat" ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11 ${value === "chat" ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`}
         >
           <MessageCircle className="size-4" aria-hidden="true" />
           Chat
@@ -43,19 +43,22 @@ export function ConversationModeSwitch({
           aria-selected={value === "work"}
           disabled={disabled}
           onClick={() => onChange("work")}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${value === "work" ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11 ${value === "work" ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`}
         >
           <Workflow className="size-4" aria-hidden="true" />
           Work
         </button>
       </div>
-      <div className="min-w-56 flex-1">
-        <p className="text-xs font-medium text-[var(--fg)]">{copy.title}</p>
-        <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">{copy.body}</p>
-      </div>
-      <span className="hidden rounded-full bg-[var(--surface-muted)] px-2.5 py-1 font-mono text-[10px] tracking-wide text-[var(--muted-foreground-3)] sm:inline-flex">
-        {copy.status}
-      </span>
+      <details className="group min-w-44 flex-1 text-[11px]">
+        <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 text-[11px] leading-5 text-[var(--muted-foreground-2)] transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1 truncate font-medium text-[var(--muted-foreground-1)]">{copy.title}</span>
+          <ChevronDown className="size-3 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="pb-1 pl-2 leading-5 text-[var(--muted-foreground-2)]">
+          <p>{copy.body}</p>
+          <p className="mt-0.5 font-mono text-[10px] lowercase text-[var(--muted-foreground-3)]">{copy.status}</p>
+        </div>
+      </details>
     </div>
   );
 }
