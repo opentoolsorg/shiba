@@ -15,6 +15,25 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Employee runtime operation controls: bounded delegation, cancellation fencing,
+  memory promotion, inspectable employee memory, workspace goal/plan ledgers,
+  and honest employee readiness state.
+- Slack and Teams channel synchronization, including advanced synchronization
+  controls and channel-neutral publication approval behavior across Teams,
+  Discord, Telegram, email, and Slack.
+- Human-controlled browser and computer-use lanes: live browser inspection,
+  browser profile and masked-secret lifecycle controls, cloud computer takeover
+  handoff, configurable run desktops with recordings, an optional Docker
+  executor for local runner nodes, and outbound agent host control seams.
+- Mobile v1 API facade, mobile app-core device seams, and SDK architecture
+  seams for the mobile application surface.
+- Cross-platform desktop packaging and first-run onboarding evidence: Linux
+  AppImage packaging, macOS DMG install smoke validation, Windows NSIS install
+  smoke validation, clearer activation guidance, connecting state, and safer
+  server-address normalization.
+- Memory, file, archive, automation, and routine controls covering manual memory
+  facts, archived note/file restore, file creation/editing, schedule editing,
+  one-shot routine runs, and resumable account-needing runs.
 - Scoped `@shiba/selfhost` npm installer and release source artifacts: exact
   version download, SHA-256 verification, safe extraction, resumable non-secret
   install state, pinned dependency install, bootstrap delegation, D1 migration

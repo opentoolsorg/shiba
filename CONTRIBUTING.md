@@ -57,7 +57,7 @@ Pull requests do not spend CI runner minutes when opened or updated. A maintaine
 | `verify:shiba` | Runs the slow browser verification lane in addition to core validation. |
 | `ci:deferred` | Explicitly defers `verify-shiba` for the PR after maintainer review. It never skips `build:validate` core validation. |
 | `skip:check` | Overrides optional validation/deploy labels so browser, desktop, image, and preview lanes skip for a fast pass. It never skips `build:validate` core validation. |
-| `desktop:validate` | Runs the macOS/Electron desktop lane and the Windows installer build/install smoke lane when changed files need them. |
+| `desktop:validate` | Runs the macOS/Electron desktop lane, including DMG install and first-run smoke validation, and the Windows installer build/install smoke lane when changed files need them. |
 | `image:validate` | Builds and verifies changed sandbox or offline-computer images. |
 | `preview:deploy` | Deploys the isolated same-repository PR preview described in `docs/DEPLOY.md`. |
 
