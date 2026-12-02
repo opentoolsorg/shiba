@@ -389,7 +389,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             Lightweight Chat mode uses this employee's identity, instructions, and runtime memory directly. It does not create a repository, sandbox, or coding harness.
           </p>
         </details>
-        <span className="inline-flex shrink-0 items-center gap-1.5" aria-label="Runtime status">
+        <span className="inline-flex shrink-0 items-center gap-1.5" role="status" aria-label="Runtime status">
           {activeExecution ? <LoaderCircle className="size-3 animate-spin text-[var(--primary)]" aria-hidden="true" /> : <span className="size-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />}
           {runtimeStatus}
         </span>
