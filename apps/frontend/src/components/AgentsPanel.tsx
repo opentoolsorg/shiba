@@ -71,7 +71,7 @@ interface AgentRow {
 }
 
 const rowAction =
-  "flex size-11 shrink-0 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]";
+  "flex size-11 shrink-0 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] sm:size-8 touch:size-11";
 
 /** Secondary panel for Agents: the default chief of staff plus every custom agent, each with its threads. */
 export function AgentsPanel({
@@ -183,6 +183,11 @@ export function AgentsPanel({
     ...matchingRows.filter((row) => row.agent && pinned.includes(row.id)),
     ...matchingRows.filter((row) => row.id !== DEFAULT_AGENT_ID && !row.id.startsWith("unavailable:") && !(row.agent && pinned.includes(row.id))),
   ];
+  const activeThreadAgent = threads.find((thread) => thread.id === active);
+  const activeThreadAgentId = activeThreadAgent ? threadAgentId(activeThreadAgent) : "";
+  const activeRow = rows.find((row) => row.id === active)
+    ?? rows.find((row) => activeThreadAgentId && row.id === activeThreadAgentId)
+    ?? null;
   const sortedRuns = [...runs].sort((a, b) => b.updatedAt - a.updatedAt);
   const recentRuns = sortedRuns.slice(0, 8);
   const selectedRun = sortedRuns.find((run) => run.id === active);
@@ -258,6 +263,23 @@ export function AgentsPanel({
       ) : null}
 
       <div className="flex flex-1 flex-col overflow-y-auto">
+        {activeRow ? (
+          <section aria-label="Current employee" className="mx-1 mb-3 rounded-xl border border-[var(--border-1)] bg-[var(--card)] px-3 py-4 text-center shadow-[var(--sh-plate)]">
+            <div className="flex justify-center">
+              <AgentAvatar
+                id={activeRow.id === DEFAULT_AGENT_ID ? DEFAULT_AGENT_ID : activeRow.id}
+                name={activeRow.name}
+                mascotPreset={activeRow.agent?.config.mascotPreset}
+                avatar={activeRow.agent?.config.avatar}
+                look={activeRow.agent?.config.look}
+                role={activeRow.agent ? employeeRole(activeRow.agent.slug, activeRow.agent.config.roleTemplateId) : undefined}
+                size={48}
+                decorative
+              />
+            </div>
+            <p className="mt-2 truncate text-sm font-medium text-[var(--fg)]">{activeRow.name}</p>
+          </section>
+        ) : null}
         {threadsLoading ? <p role="status" aria-live="polite" className="px-2 py-2 text-xs text-[var(--muted-foreground-2)]">Loading threads…</p> : null}
         {loading && agents.length === 0 ? (
           <ul aria-label="Loading employees" aria-busy="true" className="flex flex-col gap-1 px-2 py-1">

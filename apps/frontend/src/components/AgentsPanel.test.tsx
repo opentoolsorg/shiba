@@ -117,7 +117,7 @@ describe("AgentsPanel", () => {
       />,
     );
 
-    expect(screen.getByText("Research Partner")).toBeTruthy();
+    expect(screen.getAllByText("Research Partner").length).toBeGreaterThan(0);
     expect(screen.getByText("Engineering Lead")).toBeTruthy();
     expect(document.querySelector(".agent-avatar[data-employee-role]")).toBeTruthy();
     expect(screen.getAllByText("Alice · Personal chief of staff").length).toBeGreaterThan(0);
@@ -485,7 +485,7 @@ describe("AgentsPanel", () => {
     expect(screen.queryByText("Research Partner")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Close search" }));
-    expect(screen.getByText("Research Partner")).toBeTruthy();
+    expect(screen.getAllByText("Research Partner").length).toBeGreaterThan(0);
   });
 
   it("groups archived employee threads without a Shiba new-thread action", () => {
