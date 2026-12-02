@@ -1,4 +1,4 @@
-import { CheckSquare, ChevronRight, Command, MessageSquare, Network, Pin, Plus, Search, Sliders, X } from "lucide-react";
+import { CheckSquare, ChevronRight, Command, MessageSquare, Network, PanelRight, Pin, Plus, Search, Sliders, X } from "lucide-react";
 import { type JSX, useId, useState } from "react";
 import type { WebThread } from "../agent-threads";
 import { threadAgentId } from "../agent-threads";
@@ -380,6 +380,17 @@ export function AgentsPanel({
                       aria-hidden="true"
                     />
                   </button>
+                  {row.agent && onOpenAgent ? (
+                    <button
+                      type="button"
+                      aria-label={`Open ${row.name} details`}
+                      title={`Open ${row.name} details`}
+                      onClick={() => onOpenAgent(row.id)}
+                      className={`${rowAction} opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100`}
+                    >
+                      <PanelRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  ) : null}
                   {row.agent ? (
                     <button
                       type="button"

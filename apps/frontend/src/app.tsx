@@ -3516,7 +3516,7 @@ function employeeConversationRoomTitle(name: string): string {
           setInitialEmployeeId(id);
           openView("custom-agents");
         }}
-        onOpenAgent={mainView === "threads" ? undefined : openBotPanel}
+        onOpenAgent={openBotPanel}
         onSelectThread={(id) => { void handleSelectSession(id); openView("threads"); }}
         onSelectRun={openRunInAnalytics}
         onNewThread={(agentId) => { void startSidebarAgentThread(customAgentRecords.find((profile) => profile.id === agentId)); }}
