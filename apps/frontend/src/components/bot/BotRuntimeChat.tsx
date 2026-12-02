@@ -51,7 +51,7 @@ function toolLabel(name: string): string {
 function delegationTone(status: EmployeeRuntimeDelegation["status"]): string {
   if (status === "completed") return "border-[var(--border-1)] bg-[var(--success-subtle)] text-[var(--success-fg)]";
   if (status === "pending") return "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]";
-  if (status === "failed") return "border-[var(--border-1)] bg-[var(--destructive-soft)] text-[var(--destructive-text)]";
+  if (status === "failed") return "border-[var(--border-1)] bg-[var(--destructive-soft)] text-[var(--destructive-fg)]";
   return "border-[var(--border-1)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]";
 }
 
