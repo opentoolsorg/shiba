@@ -460,7 +460,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             </div>
           ) : null}
 
-          <div className="mt-2 shrink-0 overflow-hidden rounded-[28px] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--sh-overlay)]">
+          <div className="sticky bottom-3 z-10 mt-2 shrink-0 overflow-hidden rounded-[28px] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--sh-overlay)]">
             <div className="flex shrink-0 items-end gap-1 px-2 py-2">
               <button type="button" aria-label="Add to message" title="Attachments are not available in runtime chat yet" disabled className="mb-0.5 inline-flex size-11 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--muted-foreground-1)] opacity-40">
                 <Plus className="size-4" aria-hidden="true" />
