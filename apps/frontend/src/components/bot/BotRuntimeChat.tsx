@@ -520,7 +520,6 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 <span className="h-1.5 min-w-10 flex-1 overflow-hidden rounded-full bg-[var(--card)]" role="progressbar" aria-label="Unsummarized runtime context" aria-valuemin={0} aria-valuemax={EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} aria-valuenow={Math.min(liveContextMessages, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES)}>
                   <span className="block h-full rounded-full bg-[var(--primary)] transition-[width] duration-200" style={{ width: `${contextPercent}%` }} />
                 </span>
-                <span className="hidden xl:inline">{conversationSummary ? `${conversationSummary.messageCount} earlier messages compacted into working memory.` : "Older messages compact automatically."}</span>
               </div>
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 {confirmingClear ? (

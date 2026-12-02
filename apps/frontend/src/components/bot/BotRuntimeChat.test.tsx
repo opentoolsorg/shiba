@@ -210,7 +210,6 @@ describe("BotRuntimeChat", () => {
     expect(screen.getByText("User prefers concise launch updates.")).toBeTruthy();
     expect(screen.getByLabelText("Runtime context monitor").textContent).toContain("0/36 unsummarized");
     expect(screen.getByRole("progressbar", { name: "Unsummarized runtime context" }).getAttribute("aria-valuenow")).toBe("0");
-    expect(screen.getByText("26 earlier messages compacted into working memory.")).toBeTruthy();
   });
 
   it("recovers interrupted work against the selected thread", async () => {
