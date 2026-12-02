@@ -1,29 +1,72 @@
 # Devin week — index
 
-Seven day files, one per day, each self-contained enough to hand to a Devin session or a sub-agent fleet without reading the others.
+Seven days × 24 hours × 4 parallel lanes. The 30-day plan's scope fits because the calendar block is gone (you are working the full 24), and the two halves of the repo — proof and surface — no longer compete for the same hours.
 
-| Day | File | Outcome | Lanes |
+## Capacity, stated honestly
+
+| | Value |
+|---|---|
+| Planned work (30-day plan, Blocks 1–3) | ≈ 240 engineer-hours |
+| Wall clock available | 7 days × 24 h = **168 h** |
+| Concurrent lanes | **4** (3 + 1 human gate) |
+| Lane-hour ceiling | 168 × 4 = **672 h** |
+| Realistic yield (contention, review, waiting on live gates) | 45–55% → **300–370 h** |
+| Verdict | Fits with ~25–40% margin, **only if** the two tracks stay on disjoint files |
+
+That last clause is the whole plan. If a lane edits a file another lane owns, the margin disappears into rebases. The contention table is not bureaucracy; it is the schedule.
+
+## Two tracks
+
+| Track | Files | Days | Outcome |
 |---|---|---|---|
-| 1 | [`day-01-publish.md`](day-01-publish.md) | Installer published; docs no longer disagree with `engines` | 5 (1 human) |
-| 2 | [`day-02-install-and-front-door.md`](day-02-install-and-front-door.md) | ≤ 6 commands to a running worker; hero CTA enters the product | 6 (1 human) |
-| 3 | [`day-03-live-stack.md`](day-03-live-stack.md) | Deployed worker, live model call, egress refusal, zero credentials in container | 4 (1 human) |
-| 4 | [`day-04-real-effects.md`](day-04-real-effects.md) | Signed capsule, PR bound to an approval hash, mutated replay refused | 3 |
-| 5 | [`day-05-chained-journey.md`](day-05-chained-journey.md) | One command, one run id, two runs with identical artifact shapes | 3 |
-| 6 | [`day-06-publish-proof.md`](day-06-publish-proof.md) | Video, run doc, verification entry, three linked claims | 4 (1 human) |
-| 7 | [`day-07-gate-and-handoff.md`](day-07-gate-and-handoff.md) | Verdict with numbers, license call, channel matrix, handoff | 4 (1 human) |
+| **A — proof** | `apps/backend`, `apps/web`, release pipeline, live account | 1–7 | Installable, provable, published |
+| **B — surface** | `apps/frontend` navigation, Home, employee page, approval card parity | 4–7 | 28 → 6 destinations, approvals in the inbox, presence from the room DO |
+
+Track B starts on day 4 because its first lane (S1, the IA map) is docs-only and needs the human's delete-list review, which competes with nothing. From day 5 the two tracks run side by side.
+
+## Day files
+
+| Day | File | Track A | Track B | Lanes |
+|---|---|---|---|---|
+| 1 | [`day-01-publish.md`](day-01-publish.md) | Publish, docs truth | — | 5 (1 human) |
+| 2 | [`day-02-install-and-front-door.md`](day-02-install-and-front-door.md) | ≤ 6 commands, hero CTA, pricing, status | — | 6 (1 human) |
+| 3 | [`day-03-live-stack.md`](day-03-live-stack.md) | Deploy, container binding, egress refusal | — | 4 (1 human) |
+| 4 | [`day-04-real-effects.md`](day-04-real-effects.md) | Capsule, approval-bound PR, mutation refusal | S1 IA map | 4 |
+| 5 | [`day-05-chained-journey.md`](day-05-chained-journey.md) | One command, two identical runs | S2 rail → S3 inbox | 5 |
+| 6 | [`day-06-publish-proof.md`](day-06-publish-proof.md) | Video, run doc, linked claims | S3 finish, S4 employee page, S5 parity | 7 (1 human) |
+| 7 | [`day-07-gate-and-handoff.md`](day-07-gate-and-handoff.md) | Verdict, license, channel matrix | S6 routes, S7 presence, S8 invariants | 7 (1 human) |
+
+Track B detail: [`surface-track.md`](surface-track.md) — eight lanes with acceptance commands, merge order, and the one rule that keeps it honest: **S2 (rail), S3 (Home), S6 (retirement) merge in the same window.** A 6-item rail with 22 live routes is not a finished nav, it is two navigations.
+
+## Merged 24-hour schedule
+
+Every day uses the same clock shape, which is why 24 hours is usable rather than aspirational:
+
+| Block | Hours | What happens |
+|---|---|---|
+| Gate | H0–H1 | Human-only work first: token, account, recording, verdict. Lanes that need it are blocked, not stalled. |
+| Lanes | H1–H12 | Parallel, disjoint files. Track A and Track B never touch the same file in the same block. |
+| Integrate | H12–H15 | Merge in order docs → `apps/web` → `apps/frontend` → `apps/backend`, `pnpm typecheck` after each. |
+| Verify | H15–H19 | The day's live tests, one run, artifacts saved to `docs/verification/`. |
+| Buffer | H19–H24 | Overrun lives here. This is what stops a bad day eating the next one. |
 
 ## How to use this folder
 
-1. Read `../2026-12-02-devin-7-day-dispatch.md` once — it holds the kickoff prompt, the branch/worktree convention, and the shared-file contention table.
-2. Give Devin **one day file at a time**, not the folder. A session that reads all seven starts work it is not cleared to do.
-3. Each day file starts with a `Start state` block of commands. If any check differs, the session stops and reports before writing code.
-4. Each day ends with a `Handoff` section naming the exact values the next day consumes. That section is the contract between sessions.
+1. Read `../2026-12-02-devin-7-day-dispatch.md` once — kickoff prompt, branch/worktree convention, shared-file contention table.
+2. Give Devin **one day file at a time**, plus `surface-track.md` from day 4. A session that reads all eight plans work it is not cleared to do.
+3. Each day file starts with a `Start state` block. If a check differs, stop and report before writing code.
+4. Each day ends with a `Handoff` section naming the exact values the next day consumes — that is the contract between sessions.
+5. Track B lanes are additive to the day files, not a replacement. If both must land and only one can, **Track A wins**: an unproven product with a perfect nav is still unproven.
 
-## Scope, stated once
+## What is still genuinely out
 
-In: publish, install, live stack, real effects, chained journey, published proof, gate.
+Not "out because it does not fit" — out because doing it in a week produces something worse than not doing it:
 
-Out, with reasons: the 28 → 6 destination collapse (a two-week job — half of it ships two navigations), the agent-presence rewrite (needs a dogfood day inside a hibernating Durable Object), Teams history/upload parity, plans and seats, preserved logins, auto-approve.
+- **Persistent computer with preserved logins** — a deliberate refusal and the differentiator. Building it converts your only defensible claim into the thing competitors' own docs warn about.
+- **Teams history/upload parity** — the channel matrix tells the truth instead (day 7).
+- **Plans, seats, allowances** — the prepaid ledger works; a pricing page is enough.
+- **License migration** — decided day 7, migrated never this week.
+- **Auto-approve / "always allow"** — never.
 
 ## The invariant every day repeats
 

@@ -5,6 +5,7 @@
 | **Window** | Mon 7 Dec 2026 · 24 h budget |
 | **Lanes** | 3 agent lanes |
 | **Hard limit** | One run id owns every artifact. No manual copy between approval and PR. No re-trigger path that skips a new approval. |
+| **Parallel track** | S2 (6-item rail) → S3 (Home inbox) — see `surface-track.md` |
 
 ## 0. Start state
 

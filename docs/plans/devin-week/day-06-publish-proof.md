@@ -5,6 +5,7 @@
 | **Window** | Tue 8 Dec 2026 · 24 h budget |
 | **Lanes** | 4 — 1 human recording, 3 agent lanes |
 | **Hard limit** | No cut across the approval boundary. No claim without a link. No caveat deleted before its scoped replacement is in place. |
+| **Parallel track** | S3 finish, S4 (employee page), S5 (approval parity) — see `surface-track.md` |
 
 ## 0. Start state
 

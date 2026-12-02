@@ -5,6 +5,7 @@
 | **Window** | Sun 6 Dec 2026 · 24 h budget |
 | **Lanes** | 3 agent lanes, serialized |
 | **Hard limit** | Approval precedes dispatch, always. A mutated retry must be refused by the hash comparison, not by a policy check. |
+| **Parallel track** | S1 (IA map, docs-only) — see `surface-track.md` |
 
 ## 0. Start state
 

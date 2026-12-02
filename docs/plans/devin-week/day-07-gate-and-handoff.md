@@ -5,6 +5,7 @@
 | **Window** | Wed 9 Dec 2026 · 24 h budget |
 | **Lanes** | 4 — 1 human verdict, 3 agent lanes |
 | **Hard limit** | The verdict is measured, not summarised. Activity is not evidence. |
+| **Parallel track** | S6 (retire 22 routes), S7 (agent presence), S8 (multiplayer invariants) — see `surface-track.md` |
 
 ## 0. Start state
 
@@ -67,6 +68,16 @@ curl -s https://tryshiba.dev | grep -c "app.tryshiba.dev"   # one primary CTA ta
 ```
 - Three above-fold claims, three links, each resolves.
 - Every `/pricing` figure traced to `file:line`.
+
+### Check 5 — Surface (only if Track B ran)
+```bash
+pnpm vitest run app-navigation      # includes the "rail length is 6" assertion
+pnpm routes:check                   # route table matches the tree
+```
+- Rail renders 6 at 390/1440; `/` approves a pending run in one click; zero dead routes in the built-site crawl.
+
+### Check 6 — Multiplayer (only if Track B ran)
+- Conflicting-instruction card fires; per-invoker authority test green; memory-scope refusal test green; agent presence comes from the room DO behind `SHIBA_AGENT_PRESENCE_V2`.
 
 ## 4. Tickets
 
@@ -146,7 +157,9 @@ Generate `/docs/channels` from the adapters' declared capabilities, not from mem
 
 ## 7. Done checklist
 
-- [ ] Week gate doc: four rows, four numbers
+- [ ] Week gate doc: four rows, four numbers (six if Track B ran)
+- [ ] Surface: rail 6, one-click approval from `/`, zero dead routes
+- [ ] Multiplayer: three invariant tests green, presence behind the flag
 - [ ] License decision + trigger
 - [ ] `/docs/channels` live with a parity test
 - [ ] `2027-01-review.md` and `backlog.md` committed
