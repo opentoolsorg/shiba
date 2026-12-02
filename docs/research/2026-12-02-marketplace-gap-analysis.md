@@ -8,7 +8,7 @@ The useful question is not "which of these should Shiba clone" — it is **which
 
 ## 1. Verdict in one paragraph
 
-Shiba already owns the hard, unglamorous part every one of those 2,798 plugins assumes someone else built: an approval spine that binds a frozen hash before dispatch, memory with real scopes (personal / employee / team), agent delegation with budgets and handoffs, and channel adapters that declare their capabilities honestly. What it lacks is **reach**: voice out, importers, server mode, trace export, meeting capture, and any extension surface a third party could publish to. Those are all 2–6 day builds on top of the existing Durable Objects — except the extension surface, which is a quarter, not a week.
+Shiba already owns the hard, unglamorous part every one of those 2,798 plugins assumes someone else built: an approval spine that binds a frozen hash before dispatch, memory with real scopes (personal / employee / team), agent delegation with budgets and handoffs, a remote MCP server for outside agents, and channel adapters that declare their capabilities honestly. What it lacks is **reach**: voice out, deeper importer coverage, client packaging around the existing MCP server, trace export, meeting capture, and any extension surface a third party could publish to. Most remaining items are 2–6 day builds on top of the existing Durable Objects — except the extension surface, which is a quarter, not a week.
 
 ---
 
@@ -25,7 +25,7 @@ Shiba already owns the hard, unglamorous part every one of those 2,798 plugins a
 | Record a workflow → replayable skill | `workflow-record` (record clicks, `/learn` → skill) | no recorder; learning-routes tunes prompts, not actions | **Missing** (5 days) |
 | Delegation with model routing | `advanced-delegation` (model_map, profile_routes), `hermes-teammates` | five delegation roles with per-role model pins, depth-0 handoff roots, `remainingBudget 4` | **Have** |
 | MCP client (consume tools) | mcp connectors, tavily, apify | `external-mcp.ts`, `mcp-registry.ts`, `external-mcp-oauth.ts` | **Have** |
-| MCP **server** (be used by others) | `mcp-serve` — Claude Code/Cursor/Codex can read and message your agent | none; Shiba only consumes MCP | **Missing** (2 days) |
+| MCP **server** (be used by others) | `mcp-serve` — Claude Code/Cursor/Codex can read and message your agent | `/mcp` streamable-HTTP gateway with bearer/OAuth auth, scoped run/memory/email tools, `queue_run → pending_approval`, and deliberately no approve tool | **Have** — remaining work is client validation/packaging |
 | Voice in (STT) | fish-audio, hermes-speech, hermes-talk | `/api/voice/transcribe`, `@cf/openai/whisper-large-v3-turbo` (`voice-routes.ts:5`) | **Partial** |
 | Voice out (TTS), realtime calls | 66 voice plugins, WhatsApp voice, Meet join+speak | none | **Missing** (3 days TTS, 2 weeks realtime) |
 | Meeting capture + summaries | `google-meet`, `teams-pipeline` (Graph webhook → transcript → summary) | Teams adapter is post/edit/download only; no join, no transcript | **Missing** (1 week) |
@@ -34,7 +34,7 @@ Shiba already owns the hard, unglamorous part every one of those 2,798 plugins a
 | Observe-with-approval messaging | `hermes-telegram-business` — drafts, you tap Send | this is the product: every effect is approval-gated, every channel | **Have** — marketplace cites it as one plugin, Shiba is built on it |
 | Trace export (OTel / Langfuse) | `hermes_otel`, `langfuse`, `hermes-telemetry` | `observability.ts` — operator-configured HTTPS destinations, dashboard events; no spans, no per-turn trace | **Partial** (3 days) |
 | Inbox: everything in flight | `inbox` (failed cron, stalled delegations, orphaned processes) | `needs-you-suggestions`, approvals queue; no single operational view | **Partial** (2 days) |
-| Agent importers | `agent-importers` (Claude Code, Codex, Cursor, OpenClaw, Grok Bot) | none | **Missing** (4 days) |
+| Agent importers | `agent-importers` (Claude Code, Codex, Cursor, OpenClaw, Grok Bot) | paste-only static manifest translator for OpenClaw/Hermes/Grok/ChatGPT-style packages into reviewed employee bundles; executable/stdio features are refused | **Partial** (1–2 days to deepen coverage) |
 | Security review of a repo | `hermes-security` (threat model, parallel review, reachability) | none; the approval gate protects effects, not code review | **Missing** (4 days) |
 | Generative UI in replies | `hermes-genui` (charts, KPI cards, forms inside the answer) | 426 `.tsx` components, but agent output is markdown | **Missing** (1 week) |
 | Desktop shell | 490 desktop plugins | Electron app exists | **Have** |
@@ -47,12 +47,13 @@ Shiba already owns the hard, unglamorous part every one of those 2,798 plugins a
 
 Ordered by (deal impact) ÷ (cost), and none of it touches the approval gate.
 
-### 3.1 MCP server mode — 2 days
-Expose Shiba to Cursor, Claude Code and Codex the way `mcp-serve` does.
+### 3.1 Productize the existing MCP server — 1 day
+Shiba already exposes itself to Claude Code and other Streamable HTTP MCP clients through `/mcp`; do not build a second server.
 
-- New `apps/backend/src/mcp-serve.ts`: a stdio + HTTP MCP endpoint exposing `list_rooms`, `read_messages`, `queue_run` (which returns `pending_approval`), `approve` **only as a link** — not a verb that executes.
-- Reuse `v1/mcp.ts` auth and `external-mcp.ts` schemas; do not invent a second protocol layer.
-- Acceptance: Claude Code lists the tools, `queue_run` returns a pending approval id, and an `approve` attempt over MCP is refused by design (`no MCP approve tool` is already a stated invariant).
+- Existing surface: `apps/backend/src/mcp-routes.ts` + `mcp-gateway.ts` + `mcp-run-tools.ts`, documented in `apps/web/src/content/docs/docs/mcp.md`.
+- Existing contract: scoped bearer/OAuth principals; `queue_run` returns `{ status: "pending_approval", approvalId, runId }`; there is deliberately no MCP approve tool.
+- Remaining work: live-verify Claude Code, Cursor, and Codex client setup; capture exact client configuration screenshots; close any compatibility bugs; publish a short reciprocal-connectors guide.
+- Acceptance: each client lists the tools, `queue_run` returns a pending approval id, and no approve verb exists. Approval remains a human dashboard/Slack operation.
 - Why it matters: it makes Shiba addressable from the IDE your buyer already uses, which is the cheapest distribution you have.
 
 ### 3.2 Voice out — 3 days
@@ -70,12 +71,13 @@ You already transcribe (`voice-routes.ts`). Speak.
 - Destination stays operator-configured (the existing `httpsEndpoint()` guard is the right shape — https, no credentials in URL).
 - Acceptance: a run in Langfuse shows approval → tool → model → effect in order, with the same hashes as the run doc.
 
-### 3.4 Agent importers — 4 days
-`shiba import-agent --from claude|cursor|codex|openclaw` → an employee bundle.
+### 3.4 Agent importers — 1–2 days
+The paste-only static translator already exists (`agent-package-import.ts` + `AgentPackageManifestImport`). Deepen it instead of starting from zero.
 
-- You already have bundle export/import outside the workspace: reuse that schema.
+- Add first-class Claude Code/Codex/Cursor fixtures and exact manifest coverage where formats differ; keep the existing no-code-execution invariant.
 - Map: instructions → employee instructions, tools → tool policy grants (all default to *needs approval*), skills → skill library drafts, memory → a personal memory scope with a provenance marker.
-- Acceptance: importing a Claude Code setup produces a draft employee, no tool grant auto-approved, and the import report lists what was dropped and why.
+- Optional CLI wrapper: `shiba import-agent --from claude|cursor|codex|openclaw` writes the same reviewed employee-bundle preview as the dashboard flow.
+- Acceptance: importing a Claude Code setup produces a draft employee, no tool grant auto-approved, executable/stdio features are explicitly dropped, and the import report lists what was dropped and why.
 
 ### 3.5 Memory wiki — 3 days
 The one memory feature users can see.
@@ -112,12 +114,12 @@ A plugin manifest + install + sandboxed tool boundary is the marketplace's real 
 
 ## 5. If you only do one thing
 
-**MCP server mode (3.1).** Two days, no new surface, no new trust story — and it puts Shiba inside the editor where the technical buyer already works, with the approval card as the first thing they see from it.
+**Productize the existing MCP server (3.1).** One day, no new trust story — and it puts Shiba inside the editor where the technical buyer already works, with the approval card as the first thing they see from it. If new build scope is required rather than validation/packaging, choose voice out next.
 
 ---
 
 ## 6. Evidence notes
 
 - Marketplace counts and plugin descriptions read from the catalog page on 2 Dec 2026; categories and per-category totals are quoted, not estimated.
-- Shiba claims cite files in this tree: `voice-routes.ts:5` (Whisper model), `memory-scope.ts` / `memory-do.ts` / `memory-routes.ts`, `external-mcp.ts` / `mcp-registry.ts`, `observability.ts` (`httpsEndpoint` guard), `learning-routes.ts`, `skill-library/`, `platform/workflows.ts:22,44,76`.
+- Shiba claims cite files in this tree: `voice-routes.ts:5` (Whisper model), `memory-scope.ts` / `memory-do.ts` / `memory-routes.ts`, `external-mcp.ts` / `mcp-registry.ts`, `mcp-routes.ts` / `mcp-gateway.ts` / `mcp-run-tools.ts` and `apps/web/src/content/docs/docs/mcp.md` (the existing MCP server), `agent-package-import.ts` / `AgentPackageManifestImport.tsx` (the static importer), `observability.ts` (`httpsEndpoint` guard), `learning-routes.ts`, `skill-library/`, `platform/workflows.ts:22,44,76`.
 - No Shiba file matches `wiki` — the memory wiki does not exist in any form.
