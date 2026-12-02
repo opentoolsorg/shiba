@@ -11,7 +11,7 @@ If email is your immediate goal, choose **Setup Guide â†’ deployment checklist â
 
 ## Local prerequisites
 
-- Node.js 22.13.0 or newer and pnpm 10 or newer (see root `package.json`).
+- Node.js 22.23.4 or newer and pnpm 10 or newer (see root `package.json`).
 - Docker-compatible engine for building/running the configured Sandbox image.
 - Cloudflare account and access to the Workers, Durable Objects, Workers AI, Containers/Sandbox and other configured resources for deployment. Eligibility, limits, and pricing vary; check current Cloudflare documentation.
 
