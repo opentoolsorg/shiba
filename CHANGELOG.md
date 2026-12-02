@@ -15,6 +15,12 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Meeting capture foundation: authenticated manual transcript intake accepts pasted
+  text or uploaded WebVTT/plain text, a workflow-owned summarization step produces
+  structured draft artifacts, and optional channel delivery is gated by an exact
+  meeting-summary publication approval. Teams Graph transcript webhook setup is
+  documented but not implemented because the current Teams adapter cannot fetch
+  transcripts.
 - MCP server-mode collaboration reads: scoped `list_rooms` and `read_messages`
   tools on the existing `/mcp` gateway, plus dashboard approval links in
   `queue_run` and run approval listings. Approval remains human-only; there is

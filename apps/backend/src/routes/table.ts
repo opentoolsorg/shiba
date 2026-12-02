@@ -862,6 +862,15 @@ export const ROUTES: readonly RouteEntry[] = [
     handlers.billingResponse,
   ),
   route(
+    "meetingResponse",
+    "model",
+    "*",
+    "^/api/meetings(?:/.*)?$",
+    "session",
+    handlers.meetingResponse,
+    "Manual transcript intake creates a workflow-owned draft; any channel post is a separate exact-payload approval.",
+  ),
+  route(
     "voiceResponse",
     "model",
     "*",

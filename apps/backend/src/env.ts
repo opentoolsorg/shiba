@@ -671,6 +671,8 @@ export interface Env {
   SLACK_IMPORT_WORKFLOW?: Workflow;
   SLACK_MEDIA_WORKFLOW?: Workflow<import("./slack-media-output.js").SlackMediaWorkflowInput>;
   AUTOMATION_RUN_WORKFLOW?: Workflow;
+  MEETING_SUMMARY_WORKFLOW?: Workflow<import("./meeting-capture.js").MeetingSummaryWorkflowInput>;
+  MEETING_SUMMARY_MODEL?: string;
   /** General file storage (WS07); distinct from run-scoped ARTIFACTS. */
   FILES?: R2Bucket;
   /** Workspace-scoped live update fan-out (hibernatable WebSockets). */

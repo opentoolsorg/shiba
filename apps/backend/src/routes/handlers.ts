@@ -60,6 +60,7 @@ import { handleDenRoutes } from "../den-routes.js";
 import { handleUsage } from "../usage-routes.js";
 import { handleWorkspaceBilling } from "../workspace-billing-routes.js";
 import { handleVoiceRoutes } from "../voice-routes.js";
+import { handleMeetingRequest } from "../meeting-routes.js";
 import { handleScreenshot } from "../screenshots-routes.js";
 import { handleE2eEvidence } from "../e2e-evidence-routes.js";
 import { handleDevOAuthLoopback } from "../dev-oauth-loopback-routes.js";
@@ -555,6 +556,10 @@ export const handlers = {
   async voiceResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleVoiceRoutes(request, env);
+  },
+  async meetingResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env, url } = context;
+    return handleMeetingRequest(request, env, url);
   },
   async activityResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

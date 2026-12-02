@@ -392,6 +392,10 @@ export const Worker = Cloudflare.Worker("Worker", {
     className: "AutomationRunWorkflow",
     workflowName: `shiba-automation-run${resSuffix}`,
   }),
+  MEETING_SUMMARY_WORKFLOW: Cloudflare.Workflow("MeetingSummaryWorkflow", {
+    className: "MeetingSummaryWorkflow",
+    workflowName: `shiba-meeting-summary${resSuffix}`,
+  }),
 
     // wrangler durable_objects.bindings Sandbox + containers[0]: the
     // Container decl is the DO namespace binding plus its container app.
