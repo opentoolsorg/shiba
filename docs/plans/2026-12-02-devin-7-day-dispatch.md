@@ -9,6 +9,7 @@ Companion to `docs/plans/2026-12-02-7-day-execution-plan.md`. That file says **w
 | **Hard limit** | The approval gate is pre-dispatch and hash-bound. No lane may add an auto-approve path, an approve-over-MCP verb, approval reuse, or a credential inside a container. A lane that needs one has misread its ticket. |
 | **Second limit** | This week compresses the 30-day plan's **Block 1 (install) and Block 2 (proof)**. Block 3 — 28 → 6 destinations, presence rewrite, route retirement — is **not in scope** and must not be attempted. Half of it ships two navigations. |
 | **Third limit** | Nothing is claimed before it is measured. Every number that lands on the site has a run doc or a ledger row behind it. |
+| **Day files** | `docs/plans/devin-week/` — one self-contained file per day (start state, lanes, tickets, 24 h clock, verification, failure playbook, handoff). Hand a session one file, not the folder. |
 
 ---
 
