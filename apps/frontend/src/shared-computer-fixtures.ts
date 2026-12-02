@@ -41,7 +41,7 @@ export function sharedComputerFixture(): {
       internet: false,
       credentials: null,
       sources: [],
-      estimatedContainerOverageUsd: 0.007,
+      estimatedContainerOverageUsd: 0.011,
       estimateNotice:
         "Resource estimate only; excludes account base charges, Workers, DO, storage and billing-unit rounding.",
     },
