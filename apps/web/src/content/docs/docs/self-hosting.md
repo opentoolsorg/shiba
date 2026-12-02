@@ -15,13 +15,25 @@ Shiba is not an offline inference package: it does not ship model weights or a l
 
 ## Prerequisites
 
+**Required before bootstrap**
+
 | Requirement | Why |
 | --- | --- |
 | **Node.js 22.23.4+** and **pnpm 10+** | Monorepo toolchain (`package.json` `engines`) |
 | **Workers Paid** plan | Containers, Durable Objects, and Sandbox usage |
-| **Docker-compatible engine** | Required only when building the pinned `apps/backend/Dockerfile` image locally; a pre-pushed `SANDBOX_IMAGE` can deploy without Docker, but code execution still needs the container service |
 | **Cloudflare products enabled** | Workers, Durable Objects, **Containers**, Workers AI, KV, R2, D1, Vectorize, Browser Rendering (optional screenshots), Email Sending (optional mailbox) |
+
+**Created or reconciled by bootstrap**
+
+D1, KV, R2, Vectorize, Containers, Queues, Workflows, the Worker, Durable Objects, and Access when `ACCESS_EMAILS` plus `WORKERS_SUBDOMAIN` are configured. Alchemy reconciles existing resources; it does not duplicate them on a re-run.
+
+**Optional or conditional**
+
+| Requirement | Why |
+| --- | --- |
+| **Docker-compatible engine** | Required only when building the pinned `apps/backend/Dockerfile` image locally; a pre-pushed `SANDBOX_IMAGE` can deploy without Docker, but code execution still needs the container service |
 | **AI Gateway** with **BYOK** | Provider keys live in the gateway; the sandbox never receives real provider credentials |
+| **GitHub PAT / integration credentials** | Only for repository publishing, Slack, Teams, Discord, Telegram, email, or other lanes you enable |
 
 Shiba currently configures **`INSTANCE_TYPE=standard-2`** in its deployment defaults because the current sandbox image does not fit in the smaller 8 GB `standard-1` disk allocation. Container sizes and platform limits are separate choices; check [Containers limits](https://developers.cloudflare.com/containers/platform/limits/) before changing the configuration. This is not a hosted “128 GB machine” product; size tasks accordingly.
 
