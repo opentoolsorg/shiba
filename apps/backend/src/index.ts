@@ -73,6 +73,7 @@ export {
   SlackImportWorkflow,
   AutomationRunWorkflow,
   SlackMediaWorkflow,
+  MeetingSummaryWorkflow,
 };
 export { assertLiveCodingModel } from "./coding-model.js";
 // Kept public for consumers that import the auth surface from the entry.
