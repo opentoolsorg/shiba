@@ -83,7 +83,7 @@ console.log("\n== Optional monitoring (non-secret choices only) ==");
 for (const [name, hint, fallback] of [
   ["SHIBA_ERROR_REPORTING", "none or sentry", "none"],
   ["SHIBA_ANALYTICS", "none or posthog", "none"],
-  ["SHIBA_OPEN_TELEMETRY", "1 to export lifecycle metrics; 0 keeps them off", "0"],
+  ["SHIBA_OPEN_TELEMETRY", "1 to export lifecycle metrics and run traces; 0 keeps them off", "0"],
 ]) {
   await ask(name, hint, env[name] ?? fallback);
 }

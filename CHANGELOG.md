@@ -19,6 +19,10 @@ How to use this file:
   pending approvals, failed or stalled automation occurrences, stalled delegations,
   stale active runs, and leaked sandbox processes, with links back to the owning
   operational surfaces.
+- MCP server-mode collaboration reads: scoped `list_rooms` and `read_messages`
+  tools on the existing `/mcp` gateway, plus dashboard approval links in
+  `queue_run` and run approval listings. Approval remains human-only; there is
+  no MCP approve verb.
 - Authenticated voice synthesis through `POST /api/voice/speak`, with explicit
   `TTS_PROVIDER` selection, Cloudflare Workers AI MP3 output, bounded input, and
   an opaque SHA-256 text/voice cache in R2.

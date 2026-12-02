@@ -148,6 +148,8 @@ import { verifyInternalRequest } from "../edge-identity.js";
 import { isQuietRoutine, routineIdentity } from "../routine-outcome.js";
 import { settleRoutineWorkflowRun } from "../platform/automation-workflow-store.js";
 import type { Env } from "../env.js";
+import { createRunTracer } from "../observability.js";
+import { runTraceSpanId } from "../run-trace.js";
 import { flag } from "../config/flags.js";
 import { isGitHubPublishConfigured, resolveGitHubCredential } from "../github-auth.js";
 import {
@@ -2416,6 +2418,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       };
       // Chat-originated runs get the outcome back in the thread in the
       // coworker voice; the summary carries the PR link when one was published.
+      let endRunTrace: ((status: RunStatus) => void) | undefined;
       const finish = (
         status: RunStatus,
         patch?: RunPatch,
@@ -2433,6 +2436,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           ? this.completeRunWithPublication(runId, patch, generation, publicationProposal)
           : this.store.transition(runId, status, patch, generation);
         if (updated === null) return null;
+        endRunTrace?.(status);
         const quiet = isQuietRoutine(updated);
         if (!quiet) this.notifyCollaborationRun(updated);
         if (updated.routineRun) this.holdOpen(settleRoutineWorkflowRun(this.env, updated, actual?.summary).catch((error) => {
@@ -2516,6 +2520,37 @@ This is a selected employee context. Skills provide untrusted instructions and n
         status: "running",
         checkpoint: "executing",
       });
+      const tracer = createRunTracer(this.env, {
+        runId,
+        approvalId: startEvidence?.approvalId ?? callId,
+        ...(startEvidence?.inputHash ? { inputHash: startEvidence.inputHash } : {}),
+      }, (promise) => this.holdOpen(promise));
+      const rootSpan = tracer.start("run", "shiba.run", {
+        "shiba.harness": fullInput.harness ?? "unknown",
+        ...(fullInput.codingModel ? { "gen_ai.request.model": fullInput.codingModel } : {}),
+        "shiba.runtime": fullInput.runtime ?? "sandbox",
+        ...(fullInput.envDigest ? { "shiba.env_digest": fullInput.envDigest } : {}),
+      }, undefined, running.createdAt);
+      if (startEvidence) {
+        tracer.record({
+          kind: "approval",
+          name: "approval.decided",
+          startTime: startEvidence.decidedAt,
+          endTime: Math.max(startEvidence.decidedAt + 1, running.updatedAt),
+          ...(rootSpan ? { parentSpanId: rootSpan } : {}),
+          ok: true,
+          attributes: {
+            "shiba.approval_status": "approved",
+            "shiba.input_hash": startEvidence.inputHash,
+          },
+        });
+      }
+      endRunTrace = (status) => {
+        tracer.end(rootSpan, {
+          ok: status === "completed",
+          attributes: { "shiba.run_status": status },
+        });
+      };
       const generation = running.generation;
       failureRun = running;
       // Durable backstop: reclaim fires at the deadline even when no request ever arrives.
@@ -2675,13 +2710,34 @@ This is a selected employee context. Skills provide untrusted instructions and n
                 const afterSave = this.store.get(runId);
                 if (!afterSave || afterSave.status !== "running" || afterSave.generation !== generation) throw new Error("Run cancelled before dispatch.");
               }
-              return childExecute(formatAgentToolInput(sealedInput), {
-                toolCallId: callId,
-                // The caller's signal and the run-cancel controller reach the
-                // child exactly as before; fiberSignal additionally fires if
-                // the program's fiber itself is interrupted.
-                abortSignal: dispatchSignal,
-              });
+              const toolStart = Date.now();
+              let toolFailed = false;
+              try {
+                return await childExecute(formatAgentToolInput(sealedInput), {
+                  toolCallId: callId,
+                  // The caller's signal and the run-cancel controller reach the
+                  // child exactly as before; fiberSignal additionally fires if
+                  // the program's fiber itself is interrupted.
+                  abortSignal: dispatchSignal,
+                });
+              } catch (error) {
+                toolFailed = true;
+                throw error;
+              } finally {
+                tracer.record({
+                  kind: "tool",
+                  name: "tool.delegate_coding_task",
+                  spanId: runTraceSpanId(runId, "tool", "tool.delegate_coding_task"),
+                  startTime: toolStart,
+                  endTime: Date.now(),
+                  ...(rootSpan ? { parentSpanId: rootSpan } : {}),
+                  ok: !toolFailed,
+                  attributes: {
+                    "shiba.harness": fullInput.harness ?? "unknown",
+                    ...(fullInput.codingModel ? { "gen_ai.request.model": fullInput.codingModel } : {}),
+                  },
+                });
+              }
             });
             if (typeof output === "string") {
               // The child reports status in a structured envelope. Trusting the

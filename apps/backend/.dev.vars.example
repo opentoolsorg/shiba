@@ -6,6 +6,7 @@
 # POSTHOG_API_KEY=
 # SHIBA_OPEN_TELEMETRY=0
 # OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=
+# OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=
 # OTEL_EXPORTER_OTLP_HEADERS=
 
 # Copy to .dev.vars for local development. Never commit real credentials.
