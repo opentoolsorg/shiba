@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { validateEmployeeBundle } from "@shiba/shared";
 
 const authState = vi.hoisted(() => ({ dashboard: false, account: '["better-auth","owner-a"]' }));
 const tokenState = vi.hoisted(() => ({ principal: "agent-a", orgId: "self-hosted", scopes: ["runs:read", "sandbox:exec"] as string[] }));
@@ -49,6 +50,7 @@ vi.mock("agents/routing", () => ({
 
 import type { Env } from "../src/env.js";
 import { createCustomAgent, getCustomAgentById } from "../src/custom-agents-store.js";
+import { importEmployeeBundle, previewEmployeeBundle } from "../src/employee-bundles-store.js";
 import { handleEmployeeTools } from "../src/employee-tool-routes.js";
 import { createEmployeeRunTools } from "../src/employee-run-tools.js";
 import {
@@ -100,6 +102,42 @@ describe("employee tool local workflow", () => {
     tokenState.scopes = ["runs:read", "sandbox:exec"];
     orchestrator.requests.length = 0;
     orchestrator.sessions.length = 0;
+  });
+
+  it("cannot execute an imported otherwise-auto read grant before exact human approval", async () => {
+    const d1 = customAgentD1();
+    const bindings = { AGENT_AUDIT: d1.database, CodingOrchestrator: {}, DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
+    const capabilityId = "mcp:shiba:knowledge_search";
+    const recipe = validateEmployeeBundle({
+      format: "shiba.employee-bundle.v2", audience: "personal",
+      profile: { name: "Imported researcher", instructions: "Search approved knowledge only.", expectedDeliverables: [] },
+      skills: [], requirements: [], routines: [], notes: [],
+      toolGrants: [{ source: "knowledge_search", capabilityId, approval: "needs-approval" }],
+    });
+    const preview = await previewEmployeeBundle(bindings, "self-hosted", "owner@example.test", recipe);
+    const imported = await importEmployeeBundle(bindings, "self-hosted", "owner@example.test", { ...preview, expectedDigest: preview.digest, importId: "import-exec-gate" });
+    expect(imported).toMatchObject({ profileState: "archived_pending_review", toolGrantsState: "needs_approval", toolGrantCount: 1 });
+    expect(d1.sqlite.prepare("SELECT level FROM employee_tool_levels WHERE employee_id=? AND capability_id=?").get(imported.employeeId, capabilityId)).toEqual({ level: "ask" });
+    expect(d1.sqlite.prepare("SELECT COUNT(*) AS n FROM employee_tool_grants WHERE employee_id=?").get(imported.employeeId)).toEqual({ n: 0 });
+
+    // Represent the separate human restore/review step; import itself never does this.
+    d1.sqlite.prepare("UPDATE org_custom_agents SET archived_at=NULL WHERE id=?").run(imported.employeeId);
+    authState.dashboard = true;
+    expect((await handleEmployeeTools(policyRequest(imported.employeeId, { [capabilityId]: ["workspace"] }), bindings))?.status).toBe(200);
+    authState.dashboard = false;
+    tokenState.scopes = ["knowledge:read"];
+    const args = { query: "needle" };
+    const pending = await handleEmployeeTools(callRequest(imported.employeeId, "knowledge_search", args), bindings);
+    expect(pending?.status).toBe(202);
+    const { approvalId } = await pending!.json() as { approvalId: string };
+
+    authState.dashboard = true;
+    expect((await handleEmployeeTools(new Request(`https://x/api/employee-tools/approvals/${approvalId}`, {
+      method: "POST", headers: { "content-type": "application/json", "CF-Access-Authenticated-User-Email": "owner@example.test" },
+      body: JSON.stringify({ employeeId: imported.employeeId, approved: true }),
+    }), bindings))?.status).toBe(200);
+    authState.dashboard = false;
+    expect((await handleEmployeeTools(callRequest(imported.employeeId, "knowledge_search", args), bindings))?.status).toBe(200);
   });
 
   it.each([true, false])("binds the selected integration connection before version mutation (current: %s)", async (current) => {

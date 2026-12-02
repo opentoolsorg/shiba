@@ -30,6 +30,9 @@ catalogs:
     wrangler:
       specifier: 4.140.0
       version: 4.140.0
+    yaml:
+      specifier: 2.9.1
+      version: 2.9.1
     zod:
       specifier: 4.6.7
       version: 4.6.7
@@ -115,7 +118,7 @@ importers:
         specifier: 'catalog:'
         version: 4.140.0(@cloudflare/workers-types@5.20261002.1)(@types/node@24.13.6)
       yaml:
-        specifier: ^2.9.1
+        specifier: 'catalog:'
         version: 2.9.1
 
   apps/acp-server:
@@ -202,9 +205,15 @@ importers:
       postal-mime:
         specifier: 2.7.6
         version: 2.7.6
+      smol-toml:
+        specifier: 1.9.1
+        version: 1.9.1
       workers-ai-provider:
         specifier: 4.0.0
         version: 4.0.0(@ai-sdk/anthropic@4.0.61(zod@4.6.7))(@ai-sdk/openai@4.0.73(zod@4.6.7))(@ai-sdk/provider@4.0.15)(ai@7.0.102(patch_hash=8cfaf6e5a40d601aaf28f227567b40b03f6c2297ecc3a8c1be40268b821cee63)(zod@4.6.7))
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7

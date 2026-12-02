@@ -15,6 +15,12 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Agent definition import for Claude Code, Codex, Cursor, and OpenClaw source
+  files. The employees area can paste or upload static definitions, review the
+  parsed employee bundle and untranslated-field notes, then create only an
+  archived draft employee; imported tool grants are mapped as Ask/needs-approval
+  capabilities and never as active connection, resource, sandbox, or autonomous
+  execution authority.
 - Authenticated voice synthesis through `POST /api/voice/speak`, with explicit
   `TTS_PROVIDER` selection, Cloudflare Workers AI MP3 output, bounded input, and
   an opaque SHA-256 text/voice cache in R2.

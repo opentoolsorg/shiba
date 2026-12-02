@@ -1,6 +1,6 @@
 import { shiba } from "../shiba-client.js";
 import { useEffect, useMemo, useState, type JSX } from "react";
-import { AGENT_TEMPLATES, validateAgentTemplate, validateEmployeeBundle, type AgentPackageTranslationNotice, type CustomAgentConfig, type EmployeeBundle } from "@shiba/shared";
+import { AGENT_TEMPLATES, validateAgentTemplate, validateEmployeeBundle, type AgentDefinitionTranslationNotice, type AgentPackageTranslationNotice, type CustomAgentConfig, type EmployeeBundle } from "@shiba/shared";
 import { EmployeeBundleExport, EmployeeBundleReview } from "./EmployeeBundleReview";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { AgentAvatar } from "./AgentAvatar";
@@ -8,6 +8,7 @@ import { Search, ArrowUpRight } from "lucide-react";
 import { McpServerList } from "./marketplace/McpServerList";
 import { ShareEmployeeSection } from "./marketplace/ShareEmployeeSection";
 import { AgentPackageManifestImport } from "./AgentPackageManifestImport";
+import { AgentDefinitionImport } from "./AgentDefinitionImport";
 import { TemplateDetailDialog } from "./marketplace/TemplateDetailDialog";
 
 function capabilities(template: (typeof AGENT_TEMPLATES)[number]): string[] {
@@ -30,7 +31,7 @@ export function AgentTemplatesCatalog({ onUse, workspaceId, onReviewToolPolicy }
   const [myTemplates, setMyTemplates] = useState<(typeof AGENT_TEMPLATES)[number][]>([]);
   const [myLoading, setMyLoading] = useState(false);
   const [bundleRecipe, setBundleRecipe] = useState<EmployeeBundle | null>(null);
-  const [manifestNotice, setManifestNotice] = useState<AgentPackageTranslationNotice | null>(null);
+  const [manifestNotice, setManifestNotice] = useState<AgentPackageTranslationNotice | AgentDefinitionTranslationNotice | null>(null);
   const [exportProfile, setExportProfile] = useState<{ employeeId: string; expectedVersion: number } | null>(null);
   const [myProfiles, setMyProfiles] = useState<Record<string, { employeeId: string; expectedVersion: number; codingModel?: string; config: CustomAgentConfig }>>({});
   const categories = ["all", "product", "engineering", "ops", "community", "my"];
@@ -148,6 +149,7 @@ export function AgentTemplatesCatalog({ onUse, workspaceId, onReviewToolPolicy }
     {exportProfile ? <EmployeeBundleExport key={`${workspaceId ?? "personal"}:${exportProfile.employeeId}`} workspaceId={workspaceId} {...exportProfile} onClose={() => setExportProfile(null)}/> : null}
     <ShareEmployeeSection />
     {detail ? <TemplateDetailDialog template={detail} busy={busy} message={message} onHire={() => void clone(detail).then((created) => { if (created) setDetail(null); })} onCopy={() => void copy(detail)} onClose={() => setDetail(null)} /> : null}
+    <AgentDefinitionImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setExportProfile(null); setBundleRecipe(recipe); setManifestNotice(notice); setMessage("Review the parsed agent definition before importing. Every tool grant remains approval-required; nothing has been created or connected yet."); }} />
     <AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setExportProfile(null); setBundleRecipe(recipe); setManifestNotice(notice); setMessage("Review the translated bundle before importing. Nothing has been created or connected yet."); }} />
     <details className="mt-4 border-t border-[var(--border-1)] pt-3"><summary className="cursor-pointer text-xs font-semibold">Paste import</summary><p className="my-2 text-xs text-[var(--muted-foreground-2)]">Paste a Shiba template pack or complete employee bundle. Complete bundles require an instruction and skill review before creating an archived bot. Legacy packs create bot configuration only; their skill and plugin names are recommendations.</p><textarea aria-label="Template pack JSON" value={importText} onChange={(event) => setImportText(event.target.value)} rows={5} className="w-full border border-[var(--border-1)] bg-[var(--bg)] p-2 font-mono text-xs" placeholder="Paste template pack or employee bundle JSON"/><button type="button" disabled={busy || !importText.trim()} onClick={() => void importPack()} className="mt-2 min-h-11 border border-[var(--primary)] px-3 py-1.5 text-xs disabled:opacity-50">{busy ? "Importing…" : "Create bot from pack"}</button></details>
     </>}</div>
