@@ -39,6 +39,14 @@ Every preview store, queue, workflow and container name ends in `-pr-<number>`. 
 
 ---
 
+## Sandbox container sizing and image workflow credentials
+
+The run sandbox defaults to **`INSTANCE_TYPE=standard-3`** (2 vCPU, 8 GiB memory, 16 GB disk). On 2026-12-02 the pinned amd64 image measured about **12.6 GB unpacked across image layers**; `standard-1` (8 GB) cannot unpack it and `standard-2` (12 GB) is still too small. The sizing regression in `apps/backend/test/deploy-config-wiring.test.ts` keeps the configured instance disk aligned with `SANDBOX_RESOURCES` and requires at least **2 GB of image-size headroom** before runtime writes such as the repository clone, package installation, caches, and scratch files. Recheck the image's unpacked size when changing `apps/backend/Dockerfile`; do not assume compressed registry size is the disk requirement. The separate shared human desktop contract remains fixed at `standard-1` because it uses the separate computer image and contract.
+
+`.github/workflows/build-sandbox-image.yml` builds and pushes the dogfood sandbox image. Its `CLOUDFLARE_API_TOKEN` Actions secret must be a Cloudflare API token scoped to the target account with **Account → Containers → Edit** (API permission group `Workers Containers Write`). **Containers Read is insufficient** because the workflow generates push credentials and pushes to `registry.cloudflare.com`. `CLOUDFLARE_ACCOUNT_ID` must name the same account. No zone permission is required. **User → User Details → Read** is optional; without it Wrangler prints a diagnostic about being unable to retrieve the user email, but the build can still push. The workflow preflights the Containers metadata endpoint and generation of a one-minute push credential before the multi-gigabyte build, discarding the credential response without logging it.
+
+---
+
 ## Pre-deploy gate (every release)
 
 From the repository root:

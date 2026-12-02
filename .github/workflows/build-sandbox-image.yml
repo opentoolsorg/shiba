@@ -62,6 +62,34 @@ jobs:
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Preflight Containers registry permission
+        if: steps.inputs.outputs.changed == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
+          remediation='Recreate or rotate the CLOUDFLARE_API_TOKEN Actions secret with account-level Containers Edit (API permission group Workers Containers Write) for this account; Containers Read cannot push. User Details Read is optional and only improves Wrangler diagnostics.'
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "$api/containers/me" || true)
+          if [ "$status" != "200" ]; then
+            echo "::error::Cloudflare Containers preflight failed with HTTP $status before the image build. $remediation"
+            exit 1
+          fi
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -X POST \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H 'Content-Type: application/json' \
+            --data '{"expiration_minutes":1,"permissions":["push"]}' \
+            "$api/containers/registries/registry.cloudflare.com/credentials" || true)
+          if [ "$status" != "200" ]; then
+            echo "::error::Cloudflare Containers push-credential preflight failed with HTTP $status before the image build. $remediation"
+            exit 1
+          fi
+          echo "Cloudflare Containers push preflight passed."
       - name: Build and push sandbox image to Cloudflare registry
         id: image
         if: steps.inputs.outputs.changed == 'true'

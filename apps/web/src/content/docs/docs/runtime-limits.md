@@ -12,7 +12,7 @@ Check current [Workers pricing](https://developers.cloudflare.com/workers/platfo
 | Control | Current behavior |
 | --- | --- |
 | Orchestrator run policy | Five active runs by default; ten with `SHIBA_ELEVATED_CONCURRENCY` enabled. |
-| Cloud container configuration | `standard-1`, with up to ten instances in the deployment configuration. |
+| Cloud container configuration | `standard-3`, with up to ten instances in the deployment configuration. |
 | `SHIBA_DAILY_CONTAINER_BUDGET_USD` | Optional threshold enabled only by a positive finite number; it blocks new starts when recorded, harness-reported usage reaches that amount. Zero, negative, and non-finite values do not enable the threshold. |
 | Automation request budget | Defaults to 20 requests per automation per UTC day. |
 

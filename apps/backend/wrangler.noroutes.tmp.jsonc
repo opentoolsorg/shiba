@@ -28,7 +28,7 @@
     "CODING_MODEL": "google/gemini-3.5-flash-lite",
     "RUNTIME": "sandbox",
     // Must match containers.instance_type. Deploy-time size knob.
-    "INSTANCE_TYPE": "standard-1",
+    "INSTANCE_TYPE": "standard-3",
     // Public hostname of this Worker (e.g. "shiba.example.com") — used to
     // mint sandbox preview URLs and absolute screenshot links for PRs.
     // Empty = PR screenshot capture disabled (capture fails safe, never fails the run).
@@ -146,7 +146,7 @@
       "class_name": "Sandbox",
       "name": "shiba-ai-coworker-sandbox",
       "image": "./Dockerfile",
-      "instance_type": "standard-1",
+      "instance_type": "standard-3",
       "max_instances": 5,
     },
   ],

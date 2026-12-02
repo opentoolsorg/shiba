@@ -6,7 +6,7 @@ describe("parseSandboxProviderConfig", () => {
     const parsed = parseSandboxProviderConfig({}, "cloudflare");
     expect(parsed.id).toBe("cloudflare");
     const opts = parsed.options as CloudflareProviderOptions;
-    expect(opts.instanceType).toBe("standard-1");
+    expect(opts.instanceType).toBe("standard-3");
     expect(opts.timeoutMs).toBe(900_000);
   });
 

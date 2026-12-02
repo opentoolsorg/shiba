@@ -78,7 +78,7 @@ webhook is unchanged and is unrelated to this reporting adapter.
 | `ROLE_MODEL_MAP` | unset | JSON map pinning a harness+model per delegation role, e.g. `{"fixer":{"harness":"opencode","model":"opencode-go/deepseek-v3.2"}}` |
 | `ROLE_MODEL__ORCHESTRATOR` / `__EXPLORER` / `__FIXER` / `__REVIEWER` / `__DESIGNER` | unset | Per-role pin as `"harness/model"` or bare `"harness"` — consulted when the map has no entry for that role |
 | `RUNTIME` | `sandbox` | Runtime adapter; current default is Cloudflare Sandbox |
-| `INSTANCE_TYPE` | `standard-1` | Configured Cloudflare container size |
+| `INSTANCE_TYPE` | `standard-3` | Configured Cloudflare container size |
 | `SHIBA_ELEVATED_CONCURRENCY` | unset | Raises the orchestrator policy cap from five to ten active runs; deployment container capacity is a separate limit |
 | `SHIBA_DAILY_CONTAINER_BUDGET_USD` | unset | Blocks new starts at a configured harness-reported usage threshold, not a full invoice cap |
 | `REQUIRE_ACCESS` | Wrangler default unset; live Alchemy stages set `1` | Enable the Access identity lane at the Worker boundary; built-in Better Auth is a separate configured lane. Without either identity system, only loopback development hosts bypass authentication |

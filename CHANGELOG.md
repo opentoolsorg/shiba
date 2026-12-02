@@ -49,6 +49,9 @@ How to use this file:
   stable vs edge channels, source-release artifact publication, scoped npm
   dist-tags, and this changelog. See `docs/RELEASES.md`.
 
+### Fixed
+- Cloud sandbox containers now default to `standard-3` so the current multi-harness image can unpack within the instance disk with documented runtime headroom.
+
 ### Changed
 - Self-hosted Alchemy bootstrap now applies the append-only D1 migration history
   with the same deployment credential; wrangler rollback installs use the new

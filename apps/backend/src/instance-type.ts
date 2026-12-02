@@ -8,7 +8,7 @@ export const INSTANCE_TYPES = ["lite", "basic", "standard-1", "standard-2", "sta
 
 export type InstanceType = (typeof INSTANCE_TYPES)[number];
 
-export const DEFAULT_INSTANCE_TYPE: InstanceType = "standard-1";
+export const DEFAULT_INSTANCE_TYPE: InstanceType = "standard-3";
 
 export function resolveInstanceType(raw: string | undefined): InstanceType {
   if (raw === undefined || raw === "") return DEFAULT_INSTANCE_TYPE;

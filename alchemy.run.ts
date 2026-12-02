@@ -252,7 +252,7 @@ export const Worker = Cloudflare.Worker("Worker", {
     SHIBA_CURSOR_SUBSCRIPTION: "0",
     SHIBA_ANTIGRAVITY_SUBSCRIPTION: "0",
     // Must match the Sandbox container's instanceType.
-    INSTANCE_TYPE: "standard-1",
+    INSTANCE_TYPE: "standard-3",
     // Public hostname for preview URLs + absolute screenshot links (T33).
     // Preview stages use their validated workers.dev host, never the live origin.
     WORKER_HOSTNAME: workerHost,
@@ -401,7 +401,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       ...(process.env.SANDBOX_IMAGE
         ? { image: process.env.SANDBOX_IMAGE }
         : { context: "./apps/backend", dockerfile: "./apps/backend/Dockerfile" }),
-      instanceType: "standard-1",
+      instanceType: "standard-3",
       maxInstances: isPreview ? 1 : 10,
     }),
 

@@ -63,8 +63,9 @@ describe("budget policy and decisions", () => {
     expect(budget.today.remainingUsd).toBe(0);
     const daily = buildUsageReport([active], {}, { now, days: 2 });
     expect(daily.days).toHaveLength(2);
-    expect(daily.days[0]?.computeCpuSeconds).toBe(.5);
-    expect(daily.days[1]?.computeCpuSeconds).toBe(.5);
+    const expectedCpuSeconds = meterSandboxRun(active, now).cpuSeconds / 2;
+    expect(daily.days[0]?.computeCpuSeconds).toBeCloseTo(expectedCpuSeconds, 12);
+    expect(daily.days[1]?.computeCpuSeconds).toBeCloseTo(expectedCpuSeconds, 12);
   });
 
   it("excludes prior months, honors UTC month resets, and uses frozen end time", () => {

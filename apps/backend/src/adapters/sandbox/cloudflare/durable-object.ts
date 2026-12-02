@@ -6,6 +6,8 @@
 import { Files } from "@cloudflare/sandbox";
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../../../env.js";
+import { resolveInstanceType } from "../../../instance-type.js";
+import { SANDBOX_RESOURCES } from "../../../sandbox-metering.js";
 import type { EgressOverride } from "../../../harness/types.js";
 import { boundTail, redactSecrets } from "../../../security.js";
 import {
@@ -617,12 +619,10 @@ export class Sandbox extends DurableObject<Env> {
       if (this.ctx.storage.kv.get(RETIRED_KEY)) throw new Error("This sandbox attempt was retired.");
       return;
     }
-    const instanceType = (this.env.INSTANCE_TYPE?.trim() || "standard-1") as
-      | "lite"
-      | "standard-1"
-      | "standard-2"
-      | "standard-3"
-      | "standard-4";
+    const resolvedInstanceType = resolveInstanceType(this.env.INSTANCE_TYPE);
+    const instanceType = resolvedInstanceType === "basic"
+      ? { vcpu: SANDBOX_RESOURCES.basic.cpu, memoryMib: SANDBOX_RESOURCES.basic.ram * 1024, diskMb: SANDBOX_RESOURCES.basic.disk * 1000 }
+      : resolvedInstanceType;
     const snapshotId = await this.ctx.storage.get<string>("container-snapshot-id");
     if (this.ctx.storage.kv.get(RETIRED_KEY)) throw new Error("This sandbox attempt was retired.");
     this.ctx.storage.kv.put(JOURNAL_DEADLINES_KEY, {});

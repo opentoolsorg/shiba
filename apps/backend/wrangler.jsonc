@@ -102,7 +102,7 @@
     "SHIBA_CURSOR_SUBSCRIPTION": "0",
     "SHIBA_ANTIGRAVITY_SUBSCRIPTION": "0",
     // Sandbox SDK 1.0: passed to container start(); not a wrangler containers[] field.
-    "INSTANCE_TYPE": "standard-1",
+    "INSTANCE_TYPE": "standard-3",
     // Public hostname of this Worker (e.g. "shiba.example.com") — used to
     // mint sandbox preview URLs and absolute screenshot links for PRs.
     // Empty = PR screenshot capture disabled (capture fails safe, never fails the run).

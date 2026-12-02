@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CURATED_MCP_VENDORS } from "@shiba/shared";
 import { deploymentOAuthClientEnvKey } from "../src/external-mcp-oauth.js";
+import { parseSandboxProviderConfig } from "@shiba/sandbox";
+import { DEFAULT_INSTANCE_TYPE, resolveInstanceType } from "../src/instance-type.js";
+import { SANDBOX_RESOURCES } from "../src/sandbox-metering.js";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const WRANGLER = read("../wrangler.jsonc");
@@ -10,6 +13,16 @@ const SCHEMA = read("../../../.env.schema");
 const ENV_EXAMPLE = read("../../../.env.example");
 const ENV_TYPES = read("../src/env.ts");
 const WORKER_SECRETS = JSON.parse(read("../worker-secrets.json")) as { secrets: string[] };
+const NOROUTES_WRANGLER = read("../wrangler.noroutes.tmp.jsonc");
+const DOGFOOD_WRANGLER = read("../wrangler.dogfood.jsonc");
+
+function parseJsonc(text: string): { vars?: { INSTANCE_TYPE?: string }; containers?: Array<{ instance_type?: string }> } {
+  const uncommented = text.replace(/"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m.startsWith('"') ? m : ""));
+  return JSON.parse(uncommented.replace(/"(?:[^"\\]|\\.)*"|,(\s*[}\]])/g, (m, tail?: string) => tail ?? m)) as {
+    vars?: { INSTANCE_TYPE?: string };
+    containers?: Array<{ instance_type?: string }>;
+  };
+}
 
 function block(source: string, start: string): string {
   const from = source.indexOf(start);
@@ -34,6 +47,35 @@ describe("deploy config wiring", () => {
   // P7 #6: without keep_vars every wrangler deploy deletes dashboard-set vars.
   it("keeps dashboard-set vars across wrangler deploys", () => {
     expect(WRANGLER).toMatch(/^\s*"keep_vars": true,$/m);
+  });
+
+  it("locks the sandbox instance disk to metering and the image headroom floor", () => {
+    // 2026-12-02 measurement: the current image unpacks to about 12.6 GB of
+    // layer content. The configured disk must keep at least 2 GB free for the
+    // repository, package installation, and runtime scratch space.
+    const measuredUnpackedImageGb = 12.6;
+    const minimumHeadroomGb = 2;
+    const wrangler = parseJsonc(WRANGLER);
+    const instance = resolveInstanceType(wrangler.vars?.INSTANCE_TYPE);
+    expect(instance).toBe("standard-3");
+    expect(instance).toBe(DEFAULT_INSTANCE_TYPE);
+    expect(SANDBOX_RESOURCES[instance].disk).toBe(16);
+    expect(SANDBOX_RESOURCES[instance].disk - measuredUnpackedImageGb).toBeGreaterThanOrEqual(minimumHeadroomGb);
+    expect(SANDBOX_RESOURCES["standard-2"].disk - measuredUnpackedImageGb).toBeLessThan(minimumHeadroomGb);
+
+    for (const source of [DOGFOOD_WRANGLER, NOROUTES_WRANGLER]) {
+      const config = parseJsonc(source);
+      expect(resolveInstanceType(config.vars?.INSTANCE_TYPE)).toBe(instance);
+      for (const container of config.containers ?? []) {
+        if (container.instance_type !== undefined) expect(container.instance_type).toBe(instance);
+      }
+    }
+    expect(ALCHEMY).toContain(`INSTANCE_TYPE: "${instance}"`);
+    expect(ALCHEMY).toContain(`instanceType: "${instance}"`);
+
+    const provider = parseSandboxProviderConfig({}, "cloudflare");
+    expect(provider.id).toBe("cloudflare");
+    expect("instanceType" in provider.options ? provider.options.instanceType : undefined).toBe(instance);
   });
 
   it("declares LOADER in wrangler and alchemy (Code Mode)", () => {

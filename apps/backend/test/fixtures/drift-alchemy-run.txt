@@ -24,7 +24,7 @@ export const Worker = Cloudflare.Worker("Worker", {
     GATEWAY_ID: "default",
     ORCHESTRATOR_MODEL: "@cf/meta/llama-3.1-8b-instruct",
     CODING_MODEL: "google/gemini-3.5-flash-lite",
-    INSTANCE_TYPE: "standard-1",
+    INSTANCE_TYPE: "standard-3",
     ROGUE: "not-in-wrangler",
     AI: Cloudflare.Workers.AI(),
     CodingOrchestrator: Cloudflare.DurableObject("CodingOrchestrator", {
@@ -40,7 +40,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       name: "shiba-ai-coworker-sandbox",
       context: ".",
       dockerfile: "./Dockerfile",
-      instanceType: "standard-1",
+      instanceType: "standard-3",
       maxInstances: 5,
     }),
     GITHUB_TOKEN: secret("GITHUB_TOKEN"),
