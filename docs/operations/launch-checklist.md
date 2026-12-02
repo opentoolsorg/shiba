@@ -127,7 +127,7 @@ Other lanes **[LANE]**:
 Already pinned identical in both: `GATEWAY_ID=default`,
 `ORCHESTRATOR_MODEL=@cf/zai-org/glm-4.7-flash`,
 `CODING_MODEL=google/gemini-3.5-flash-lite`, `RUNTIME=sandbox`,
-`INSTANCE_TYPE=standard-1` (must equal containers `instance_type`),
+`INSTANCE_TYPE=standard-2` (must equal the Sandbox container `instanceType`),
 `WORKER_HOSTNAME=app.tryshiba.dev`.
 
 - [ ] `REQUIRE_ACCESS=1` — alchemy sets it automatically on live stages;
@@ -182,7 +182,7 @@ cd apps/backend && npx wrangler deploy
 cd apps/backend
 npx wrangler deployments list
 npx wrangler secret list          # confirm every §2 secret shows "Secret Text"
-npx wrangler containers list      # shiba-ai-coworker-sandbox, standard-1, max 5
+npx wrangler containers list      # shiba-ai-coworker-sandbox, standard-2, max 5
 ```
 
 Smoke tests against the live host:

@@ -253,7 +253,8 @@ test("actual native shared UI retains goal, thread, approved output and review a
     await page.getByLabel("Name", { exact: true }).fill("Native Fixture Researcher");
     const instructionsInput = page.getByLabel("Instructions", { exact: true });
     await instructionsInput.click();
-    await instructionsInput.pressSequentially("Use only supplied fixture facts. Produce the required report for human review.");
+    // Zero-delay key events can race controlled React inputs on a loaded runner.
+    await instructionsInput.pressSequentially("Use only supplied fixture facts. Produce the required report for human review.", { delay: 10 });
     await page.getByLabel("Required deliverables").fill("reports/native-fixture.md");
     // Employees no longer default to a coding harness; this one runs on the paired opencode computer.
     await page.getByLabel("Harness", { exact: true }).fill("opencode");

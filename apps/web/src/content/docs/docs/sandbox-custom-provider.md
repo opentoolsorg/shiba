@@ -77,7 +77,7 @@ Run the same suite built-in adapters use (`packages/sandbox/src/contract-suite.t
 | `SHIBA_SANDBOX_EGRESS_ALLOWLIST` | unset | Extra hosts merged on cloudflare egress pin |
 | `SHIBA_SANDBOX_ENV_PASSTHROUGH` | unset | `KEY=value,...` non-secret exec env |
 | `SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS` | off | Required for docker-local / computesdk / most custom |
-| `INSTANCE_TYPE` | `standard-1` | Cloudflare container size |
+| `INSTANCE_TYPE` | `standard-2` | Cloudflare container size |
 | `SHIBA_DOCKER_SANDBOX_IMAGE` | `shiba-sandbox:local` | docker-local |
 | `SHIBA_COMPUTESDK_PROVIDER` | required if computesdk | e2b, modal, daytona, … |
 

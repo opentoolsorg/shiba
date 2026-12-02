@@ -5,7 +5,7 @@ import { reportDashboardRenderError, startDashboardObservability } from "./obser
 let stop: (() => void) | undefined;
 afterEach(() => { stop?.(); stop = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const flush = async () => { await new Promise((resolve) => setTimeout(resolve, 0)); };
-const setup = (status = { errors: true, analytics: true, metrics: true }) => {
+const setup = (status = { errors: true, analytics: true, metrics: true, traces: false }) => {
   const fetcher = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) =>
     init?.method === "POST" ? new Response(null, { status: 204 }) : Response.json(status));
   vi.stubGlobal("fetch", fetcher);
@@ -15,7 +15,7 @@ const sent = (fetcher: ReturnType<typeof setup>) => fetcher.mock.calls.filter(([
 
 describe("dashboard observability", () => {
   it("installs nothing and sends nothing when disabled", async () => {
-    const fetcher = setup({ errors: false, analytics: false, metrics: false });
+    const fetcher = setup({ errors: false, analytics: false, metrics: false, traces: false });
     stop = startDashboardObservability();
     await flush();
     window.dispatchEvent(new Event("error"));
@@ -59,7 +59,7 @@ describe("dashboard observability", () => {
     await flush();
     expect(sent(fetcher)).toEqual([]);
     stop();
-    fetcher.mockResolvedValueOnce(Response.json({ errors: true, credentials: "private" }));
+    fetcher.mockResolvedValueOnce(Response.json({ errors: true, analytics: false, metrics: false, traces: false, credentials: "private" }));
     stop = startDashboardObservability();
     await flush();
     expect(sent(fetcher)).toEqual([]);

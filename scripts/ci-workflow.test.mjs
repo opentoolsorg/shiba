@@ -66,5 +66,7 @@ test("desktop and image lanes have separate cost opt-ins that skip:check can ove
   assert.match(desktopWorkflow, /desktop:validate/);
   assert.match(desktopWorkflow, /image:validate/);
   assert.match(desktopWorkflow, /skip:check/);
+  assert.match(desktopWorkflow, /desktop-windows:[\s\S]*runs-on: windows-latest/);
+  assert.match(desktopWorkflow, /hdiutil attach[\s\S]*setup\.html/);
   assert.doesNotMatch(desktopWorkflow, /build:validate/);
 });
