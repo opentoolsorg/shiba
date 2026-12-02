@@ -4103,6 +4103,12 @@ function employeeConversationRoomTitle(name: string): string {
               runs={retainedRuns}
               pendingApprovals={pendingApprovals}
               storedApprovals={visibleStoredApprovals}
+              decisions={decisions}
+              onDecideApproval={decideApproval}
+              storedDecisions={storedDecisions}
+              onDecideStoredApproval={decideStoredApproval}
+              claimConflicts={claimConflicts}
+              orchestratorName={orchestratorName}
               agents={agentPrincipals}
               workspaceId={teamWorkspaceId || undefined}
               currentActorId={orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : undefined}

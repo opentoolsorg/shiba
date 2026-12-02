@@ -4,7 +4,7 @@
  * it after the views became full pages — and is deleted.
  */
 import { type JSX } from "react";
-import { approvalLifecycle, describeRoute } from "@shiba/shared";
+import { approvalLifecycle, describeRoute, runInputHash } from "@shiba/shared";
 import { formatTimeAgo, statusChipClass, storedApprovalUsesCloudComputer } from "../ui-helpers";
 import type { StoredApproval } from "../types";
 import { RunOutputArchivePolicy } from "./RunOutputArchivePolicy";
@@ -74,6 +74,9 @@ export function StoredApprovalCard({
   showStages?: boolean;
 }): JSX.Element {
   const lifecycle = approvalLifecycle(approval, Date.now());
+  const inputHash = approval.kind === undefined || approval.kind === "run" || approval.kind === "budget_override"
+    ? runInputHash({ ...approval, baseBranch: approval.baseBranch ?? "main", publishPullRequest: approval.publishPullRequest ?? false })
+    : null;
   const frozen =
     approval.payload ??
     ({
@@ -191,6 +194,11 @@ export function StoredApprovalCard({
             <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("cancel")}>Cancel</button>
           </div>
         </div>
+      ) : null}
+      {inputHash ? (
+        <p className="mb-2 break-all font-mono text-[10px] text-[var(--muted-foreground-2)]">
+          Frozen input hash: {inputHash}
+        </p>
       ) : null}
       <pre className="font-mono text-[10px] text-[var(--muted-foreground-2)] bg-[var(--card)] p-2 rounded-[var(--radius-button)] border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-32 overflow-auto mb-2">
         {JSON.stringify(frozen, null, 2)}

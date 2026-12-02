@@ -40,7 +40,7 @@ describe("DashboardView", () => {
 
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeTruthy();
     expect(screen.getAllByText("Workspace").length).toBeGreaterThan(0);
-    expect(screen.getByText("Insights")).toBeTruthy();
+    expect(screen.getAllByText("Home").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Workspace" })).toBeTruthy();
     expect(screen.getByText("Connected")).toBeTruthy();
 
@@ -226,7 +226,7 @@ describe("Dashboard overview hierarchy", () => {
     onInspectRun: vi.fn(),
   };
 
-  it("puts the approval review ahead of setup without approving anything from the overview", () => {
+  it("puts the approval review ahead of setup and keeps exact inline decisions available", () => {
     const onNavigate = vi.fn();
     render(
       <DashboardView
@@ -241,7 +241,8 @@ describe("Dashboard overview hierarchy", () => {
     expect(screen.getByRole("heading", { name: "Your review comes first" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Review approvals" }));
     expect(onNavigate).toHaveBeenCalledWith("approvals");
-    expect(screen.queryByRole("button", { name: /^Approve$/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Approve$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Reject$/ })).toBeTruthy();
   });
 
   it("directs a blocked empty workspace to setup and never fabricates a success rate", () => {
