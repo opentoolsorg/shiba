@@ -380,7 +380,7 @@ function TeamWorkspaceSurface({
     >
       {/* Workspace header */}
       <header className="border-b border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-[#121214] px-6 py-5 shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-zinc-100 to-zinc-200 dark:from-zinc-800 dark:to-zinc-900 border border-[#e4e4e7] dark:border-zinc-700 text-[#0a0a0a] dark:text-zinc-100 font-semibold text-base shadow-2xs">
               {workspace?.name ? workspace.name.charAt(0).toUpperCase() : <Building2 className="size-5" aria-hidden="true" />}
@@ -420,7 +420,7 @@ function TeamWorkspaceSurface({
 
         {/* Workspace tabs */}
         {workspace ? (
-          <div role="group" aria-label="Workspace sections" className="flex items-center gap-1 overflow-x-auto border-t border-[#e4e4e7] dark:border-zinc-800 mt-5 pt-3 -mb-2">
+          <div role="group" aria-label="Workspace sections" className="mx-auto flex w-full max-w-4xl items-center gap-1 overflow-x-auto border-t border-[#e4e4e7] dark:border-zinc-800 mt-5 pt-3 -mb-2">
             {(
               [
                 { id: "people", label: "People", count: workspace.members.length },
@@ -450,7 +450,7 @@ function TeamWorkspaceSurface({
         ) : null}
       </header>
 
-      <div className="mx-auto grid w-full max-w-5xl gap-5 p-6">
+      <div className="mx-auto grid w-full max-w-4xl gap-5 p-6">
         {error ? (
           <p
             role="alert"
@@ -545,12 +545,12 @@ function TeamWorkspaceSurface({
           </div>
         ) : (
           <>
-            <section aria-label="Team coworker launchpad" className="border border-[var(--line)] bg-[var(--card)] p-4 text-[var(--ink)]">
-              <h3 className="font-serif text-xl">Your team, one coworker workspace</h3>
+            <section aria-label="Team coworker launchpad" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 text-[var(--fg)] shadow-[var(--sh-plate)]">
+              <h3 className="text-sm font-semibold">Workspace quick actions</h3>
               <p className="mt-1 text-xs text-[var(--ink-2)]">
                 Bring people, shared context, and Slack together. Your personal chats and credentials stay separate.
               </p>
-              <ol className="mt-4 grid min-w-0 gap-4 md:grid-cols-3">
+              <ol className="mt-3 grid min-w-0 gap-3 md:grid-cols-3">
                 <li className="min-w-0">
                   <h4 className="text-sm font-semibold">1. Bring your team</h4>
                   <p className="mt-1 text-xs text-[var(--ink-2)]">Workspace membership does not automatically grant access to every room.</p>

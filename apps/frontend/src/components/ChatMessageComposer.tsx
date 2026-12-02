@@ -1,4 +1,4 @@
-import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefObject, useRef } from "react";
+import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { ArrowUp, AtSign, BookOpen, Globe2, ListEnd, LoaderCircle, Mic, Monitor, Pencil, Plus, Square, X } from "lucide-react";
 import type { ChatLookupId, ChatLookupOption } from "../chat-lookups";
 import { useVoiceInput } from "../hooks/useVoiceInput";
@@ -77,10 +77,19 @@ export function ChatMessageComposer({
   children?: ReactNode;
 }): JSX.Element {
   const formRef = useRef<HTMLFormElement | null>(null);
+  const localTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const resolvedTextareaRef = textareaRef ?? localTextareaRef;
   const voice = useVoiceInput({
     disabled: busy || streaming,
     onTranscript: (text) => onChange(value.trim() ? `${value.trim()} ${text}` : text),
   });
+
+  useEffect(() => {
+    const area = resolvedTextareaRef.current;
+    if (!area) return;
+    area.style.height = "0px";
+    area.style.height = `${Math.min(area.scrollHeight, 160)}px`;
+  }, [resolvedTextareaRef, value]);
 
   // Queueing is the streaming-time path for a finished draft: the text leaves
   // the composer intact and waits its turn instead of interrupting the answer.
@@ -125,7 +134,7 @@ export function ChatMessageComposer({
             onSubmit(event, { computerRunId });
           } else onSubmit(event);
         }}
-        className="w-full [container-type:inline-size] rounded-2xl border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-composer)] flex flex-col p-3 sm:p-4 gap-2.5 relative group focus-within:border-[var(--ring)] transition-colors"
+        className="w-full [container-type:inline-size] rounded-[28px] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--sh-overlay)] flex flex-col px-2 py-2 relative group focus-within:border-[var(--ring)] transition-colors"
       >
         {queue && queue.items.length > 0 ? (
           <div role="group" aria-label="Queued messages" data-testid="chat-queue" className="flex flex-col gap-0.5 border-b border-[var(--line)] pb-2">
@@ -167,34 +176,47 @@ export function ChatMessageComposer({
           </div>
         ) : null}
         <label htmlFor="chat-message" className="sr-only">Message {agentName}</label>
+        <div className="flex items-end gap-1">
+          <button
+            type="button"
+            aria-label="Add to message"
+            title={onAttach ? "Add to message" : "Attachments are not available in Chat yet"}
+            disabled={!onAttach}
+            onClick={onAttach}
+            className="mb-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Plus aria-hidden="true" className="size-4" />
+          </button>
         <textarea
-          ref={textareaRef}
+          ref={resolvedTextareaRef}
           id="chat-message"
           aria-label={`Message ${agentName}`}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          rows={3}
+          rows={1}
           maxLength={8000}
-          className="w-full resize-none bg-transparent px-2 py-1 text-sm text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:opacity-60 min-h-[72px]"
+          className="max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-sm leading-5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:opacity-60"
         />
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pt-1 [@container(min-width:42rem)]:flex">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-label="Add to message"
-              onClick={onAttach}
-              className="inline-flex items-center justify-center size-11 rounded-full border border-[var(--border-1)] hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-            >
-              <Plus aria-hidden="true" className="size-4" />
-            </button>
+        <button
+              type="submit"
+              disabled={value.trim() === "" || (streaming ? !queue : busy)}
+              title={streaming && queue ? "Queue this message to send when the response finishes" : undefined}
+              className="inline-flex items-center justify-center size-11 rounded-full bg-[var(--primary)] text-[var(--primary-text)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 transition-all active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              aria-label={streaming && queue ? "Queue message" : "Send message"}
+          >
+            <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-1 px-1 pb-1 pt-1 text-[var(--muted-foreground-1)] [@container(max-width:42rem)]:justify-end">
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
             <button
               type="button"
               aria-label={voice.recording ? "Stop voice input" : "Voice input"}
               disabled={busy || streaming || voice.busy}
               onClick={voice.toggle}
-              className="inline-flex items-center justify-center size-11 rounded-full border border-[var(--border-1)] hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50"
+              className="inline-flex items-center justify-center size-11 rounded-full hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50"
             >
               <Mic aria-hidden="true" className={`size-4 ${voice.recording ? "text-[var(--destructive)]" : ""}`} />
             </button>
@@ -204,7 +226,7 @@ export function ChatMessageComposer({
               aria-haspopup={onMention ? "menu" : undefined}
               aria-expanded={onMention ? Boolean(mentionOpen) : undefined}
               onClick={onMention}
-              className="inline-flex items-center justify-center size-11 rounded-full border border-[var(--border-1)] hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="inline-flex items-center justify-center size-11 rounded-full hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             >
               <AtSign aria-hidden="true" className="size-4" />
             </button>
@@ -227,10 +249,10 @@ export function ChatMessageComposer({
                         } It stays on for later Chat messages until you turn it off.`
                         : lookup.unavailableReason}
                       onClick={() => onToggleLookup(lookup.id)}
-                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11 ${
+                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11 ${
                         lookup.on
-                          ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
-                          : "border-[var(--border-1)] text-[var(--muted-foreground-1)] hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
+                          ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                          : "bg-[var(--surface-muted)] text-[var(--muted-foreground-1)] hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
                       }`}
                     >
                       <Icon aria-hidden="true" className="size-3.5" />
@@ -247,7 +269,7 @@ export function ChatMessageComposer({
                 value={createChoice ?? ""}
                 onChange={(event) => onCreateChange(CREATE_CHOICES.find((choice) => choice === event.target.value))}
                 disabled={busy || streaming}
-                className="min-h-11 max-w-full rounded-full border border-[var(--border-1)] bg-[var(--card)] px-2 text-xs font-medium text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50"
+                className="min-h-11 max-w-full rounded-full bg-[var(--surface-muted)] px-3 text-xs font-medium text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50"
               >
                 <option value="">Create: None</option>
                 {CREATE_CHOICES.map((choice) => <option key={choice} value={choice}>{choice.charAt(0).toUpperCase() + choice.slice(1)}</option>)}
@@ -264,13 +286,13 @@ export function ChatMessageComposer({
               ? `CHAT MODE · ${lookups.filter((lookup) => lookup.on).map((lookup) => lookup.id === "browser" ? "BROWSER" : `${lookup.label.toUpperCase()} LOOKUP`).join(" + ")}`
               : "CHAT MODE"}
           </span>
-          <div className="col-start-2 row-start-1 ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1">
             {failed ? (
               <button
                 type="button"
                 onClick={onRetry}
                 disabled={busy || streaming}
-                className="inline-flex min-h-11 items-center border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--muted-foreground-1)] hover:text-[var(--fg)] rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-11 items-center px-3 text-xs font-medium text-[var(--muted-foreground-1)] hover:text-[var(--fg)] rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="Retry response"
               >
                 Retry response
@@ -280,22 +302,13 @@ export function ChatMessageComposer({
               <button
                 type="button"
                 onClick={onStop}
-                className="inline-flex min-h-11 items-center gap-1.5 border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--muted-foreground-1)] hover:text-[var(--destructive)] hover:border-[var(--destructive)] rounded-full transition-colors"
+                className="inline-flex min-h-11 items-center gap-1.5 px-3 text-xs font-medium text-[var(--muted-foreground-1)] hover:bg-[var(--destructive-soft)] hover:text-[var(--destructive)] rounded-full transition-colors"
                 aria-label="Stop response"
               >
                 <Square className="size-3" aria-hidden="true" />
                 Stop
               </button>
             ) : null}
-            <button
-              type="submit"
-              disabled={value.trim() === "" || (streaming ? !queue : busy)}
-              title={streaming && queue ? "Queue this message to send when the response finishes" : undefined}
-              className="inline-flex items-center justify-center size-11 rounded-full bg-[var(--primary)] text-[var(--primary-text)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 transition-all shadow-[var(--sh-plate)] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-              aria-label={streaming && queue ? "Queue message" : "Send message"}
-            >
-              <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />
-            </button>
           </div>
         </div>
         {children}
