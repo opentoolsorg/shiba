@@ -191,6 +191,46 @@ export function IntegrationsView(props: IntegrationsViewProps): JSX.Element {
   return <PersonalIntegrationsView {...props} />;
 }
 
+function WorkspaceCapabilityMarketplace({ workspaceId, onNavigate }: { workspaceId: string; onNavigate?: (view: AppNavView) => void }): JSX.Element {
+  const [showPluginImport, setShowPluginImport] = useState(false);
+  const [bundleRecipe, setBundleRecipe] = useState<EmployeeBundle | null>(null);
+  const [manifestNotice, setManifestNotice] = useState<AgentPackageTranslationNotice | null>(null);
+  const [message, setMessage] = useState("");
+  const open = (view: AppNavView) => () => onNavigate?.(view);
+  const scrollToConnectors = () => document.getElementById("workspace-connectors")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const cards: Array<{ title: string; copy: string; action: string; run: () => void; disabled?: boolean }> = [
+    { title: "Employee templates", copy: "Review role briefs in the Agents catalog, then hire and configure them deliberately.", action: "Open templates", run: open("custom-agents"), disabled: !onNavigate },
+    { title: "Plugin packages", copy: "Paste static Hermes, OpenClaw, Grok, or ChatGPT-style manifests and review a translated employee bundle.", action: showPluginImport ? "Hide package import" : "Import package", run: () => setShowPluginImport((shown) => !shown) },
+    { title: "Skills", copy: "Install reusable instructions as drafts, review the exact text, then activate and attach them explicitly.", action: "Open skills", run: open("skills"), disabled: !onNavigate },
+    { title: "MCP servers", copy: "Configure remote servers, test discovery, and grant scoped employee access separately.", action: "Open MCP", run: open("agents"), disabled: !onNavigate },
+    { title: "Connectors", copy: "Connect workspace apps in this page. Connection status never grants employee access by itself.", action: "Review connectors", run: scrollToConnectors },
+    { title: "Memory", copy: "Add inspectable facts and private sources. Memory is built in and user-controlled, not a plugin runtime.", action: "Open memory", run: open("memory"), disabled: !onNavigate },
+  ];
+  return <section aria-labelledby="workspace-marketplace-title" className="px-4 pt-4">
+    <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Capability marketplace</p>
+          <h2 id="workspace-marketplace-title" className="mt-1 text-lg font-semibold text-[var(--fg)]">Add capability without giving authority</h2>
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">Templates, packages, skills, MCP servers, connectors, and memory use the same Worker APIs in local and cloud deployments. Connecting or importing never authorizes execution by itself.</p>
+        </div>
+      </div>
+      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {cards.map((card) => <article key={card.title} className="flex min-h-36 flex-col rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-3">
+          <h3 className="text-sm font-semibold">{card.title}</h3>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{card.copy}</p>
+          <button type="button" onClick={card.run} disabled={card.disabled} aria-expanded={card.title === "Plugin packages" ? showPluginImport : undefined} className="mt-auto inline-flex min-h-11 items-center justify-center border border-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary)] disabled:opacity-50">{card.action}</button>
+        </article>)}
+      </div>
+      {showPluginImport ? <div className="mt-4 border-t border-[var(--border-1)] pt-4">
+        {message ? <p role="status" className="mb-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{message}</p> : null}
+        {bundleRecipe ? <EmployeeBundleReview workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`Imported archived bot with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
+        <AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} />
+      </div> : null}
+    </div>
+  </section>;
+}
+
 function WorkspaceIntegrationSettings(props: IntegrationsViewProps & { workspaceId: string }): JSX.Element {
   const [slackReturn] = useState(() => {
     if (typeof window === "undefined") return null;
@@ -212,7 +252,8 @@ function WorkspaceIntegrationSettings(props: IntegrationsViewProps & { workspace
   const [showCombinedSlack, setShowCombinedSlack] = useState(false);
   const [showStripeSlack, setShowStripeSlack] = useState(false);
   const [showBrowserLogins, setShowBrowserLogins] = useState(false);
-  return <div className="min-w-0 space-y-4">
+  return <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pb-4">
+    <WorkspaceCapabilityMarketplace workspaceId={props.workspaceId} onNavigate={props.onNavigate} />
     <section className="space-y-3 px-4 pt-4">
       <button type="button" aria-expanded={showBrowserLogins} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]" onClick={() => setShowBrowserLogins((shown) => !shown)}>
         {showBrowserLogins ? "Close browser logins" : "Browser logins"}
@@ -223,9 +264,11 @@ function WorkspaceIntegrationSettings(props: IntegrationsViewProps & { workspace
     <section className="px-4">
       <ChannelMatrix />
     </section>
-    <WorkspaceConnectorsPanel bindingInputs={UNREAD_PRIVATE_BINDINGS}
-    actorId={props.actorId} workspaceId={props.workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole}
-    allowPersonalScope={props.allowPersonalScope} onPersonalScope={props.onPersonalScope} />
+    <section id="workspace-connectors" aria-label="Workspace connectors">
+      <WorkspaceConnectorsPanel bindingInputs={UNREAD_PRIVATE_BINDINGS}
+      actorId={props.actorId} workspaceId={props.workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole}
+      allowPersonalScope={props.allowPersonalScope} onPersonalScope={props.onPersonalScope} />
+    </section>
     {props.workspaceRole === "owner" && props.actorId && <section ref={slackSetup} id="slack-installations" className="p-4">
       <button type="button" aria-expanded={showSlack} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowSlack((shown) => !shown)}>
         {showSlack ? "Close Slack installation setup" : "Manage Slack installations"}

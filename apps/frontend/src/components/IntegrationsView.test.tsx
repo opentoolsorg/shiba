@@ -189,6 +189,20 @@ describe("IntegrationsView native catalog", () => {
     expect(new Headers(catalogCall?.[1]?.headers).get("X-Shiba-Workspace")).toBe(META_WORKSPACE);
     expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/integrations/provider/catalog")).toBe(false);
   });
+  it("shows the workspace capability marketplace and routes its entry points", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const onNavigate = vi.fn();
+    render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" onNavigate={onNavigate} />);
+    expect(await screen.findByRole("heading", { name: "Add capability without giving authority" })).toBeTruthy();
+    expect(screen.getByText(/same Worker APIs in local and cloud deployments/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open templates" }));
+    expect(onNavigate).toHaveBeenCalledWith("custom-agents");
+    fireEvent.click(screen.getByRole("button", { name: "Open memory" }));
+    expect(onNavigate).toHaveBeenCalledWith("memory");
+    fireEvent.click(screen.getByRole("button", { name: "Import package" }));
+    expect(screen.getByText(/Paste a static OpenClaw, Hermes, Grok, or ChatGPT-style/)).toBeTruthy();
+  });
+
   it("hides the setup card when the provider is configured", async () => {
     stubIntegrationsFetch();
     render(<IntegrationsView />);
