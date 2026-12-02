@@ -404,7 +404,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         </div>
       ) : null}
 
-      <div className={main ? "mt-3 grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_300px]" : "mt-3 flex flex-col gap-3"}>
+      <div className={main ? "mt-3 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 xl:grid-cols-[minmax(0,1fr)_300px]" : "mt-3 flex flex-col gap-3"}>
         <div className="flex min-h-0 min-w-0 flex-col">
           <div aria-live="polite" className={`min-h-0 flex-1 overflow-y-auto px-1 py-3 ${main ? "" : "max-h-72"}`}>
             {loading && visible.length === 0 ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading runtime chat…</p> : null}
