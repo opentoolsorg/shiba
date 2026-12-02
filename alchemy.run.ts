@@ -201,6 +201,7 @@ export const Worker = Cloudflare.Worker("Worker", {
   env: {
     GATEWAY_ID: "default",
     CONNECTOR_PROVIDER: "openconnector",
+    TTS_PROVIDER: "cloudflare",
     VAULT_WRITE_V2: "0",
     SHIBA_PERSONAL_LOCAL_EXECUTION: "0",
     SHIBA_TEAM_MODEL_SESSIONS: "0",
@@ -622,6 +623,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "BETTER_AUTH_VERIFICATION_FROM",
       "GMAIL_REDIRECT_URI",
       "CONNECTOR_PROVIDER",
+      "TTS_PROVIDER",
       "OPEN_CONNECTOR_URL",
     ]),
   },

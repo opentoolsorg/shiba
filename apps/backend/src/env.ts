@@ -699,5 +699,7 @@ export interface Env {
   SHIBA_VIDEO_GENERATION?: string;
   /** Explicit opt-in backend; uses the signed-in owner’s personal Google key. */
   SHIBA_VIDEO_BACKEND?: string;
+  /** Speech synthesis provider for `/api/voice/speak`; empty or `none` disables the lane. */
+  TTS_PROVIDER?: string;
 
 }
