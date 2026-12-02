@@ -10,6 +10,7 @@ import { formatTimeAgo } from "../ui-helpers";
 import type { AppNavView } from "./AppNavRail";
 import { MemoriesLoadingState } from "./knowledge/MemoriesLoadingState";
 import { MemorySourcesView } from "./MemorySourcesView";
+import { MemoryWikiView } from "./MemoryWikiView";
 import { EmptyState, type Scope } from "./ui/ContextPanel";
 
 const FIELD =
@@ -76,7 +77,7 @@ function memoryDateLabel(timestamp: number): string {
   return date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 }
 
-export type MemoryViewMode = "facts" | "sessions" | "sources";
+export type MemoryViewMode = "facts" | "sessions" | "sources" | "wiki";
 
 export interface MemoryTabProps {
   initialViewMode?: MemoryViewMode;
@@ -341,7 +342,9 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
       ? "Banked Facts"
       : viewMode === "sources"
         ? "Workspace Sources"
-        : "Recorded Sessions";
+        : viewMode === "wiki"
+          ? "Wiki"
+          : "Recorded Sessions";
   const emptyFactsTitle = factFiltersActive
     ? "No facts match your filters"
     : searchActive
@@ -420,6 +423,17 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
           </button>
           <button
             type="button"
+            onClick={() => handleSelectView("wiki")}
+            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition-all  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
+              viewMode === "wiki"
+                ? "bg-white dark:bg-zinc-900 text-[#0a0a0a] dark:text-zinc-100 shadow-xs font-semibold"
+                : "text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100"
+            }`}
+          >
+            Wiki
+          </button>
+          <button
+            type="button"
             onClick={() => handleSelectView("sources")}
             className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition-all  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
               viewMode === "sources"
@@ -432,7 +446,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         </nav>
 
         {/* Search / Recall Bar */}
-        {showSearchInput || viewMode !== "sources" ? (
+        {viewMode !== "wiki" && (showSearchInput || viewMode !== "sources") ? (
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -574,6 +588,9 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             </button>
           </div>
         ) : null}
+
+        {/* Wiki View */}
+        {viewMode === "wiki" ? <MemoryWikiView /> : null}
 
         {/* Sources View */}
         {viewMode === "sources" ? (

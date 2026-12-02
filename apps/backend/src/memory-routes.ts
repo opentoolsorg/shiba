@@ -11,11 +11,42 @@ import {
   ownerMemoryStub,
 } from "./memory-do.js";
 import { readMemoryUpload } from "./owner-memory-ingestion.js";
+import { memoryWikiIndex, projectMemoryWiki, type MemoryWikiFactRow } from "./memory-wiki.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
 import { hasSameOriginIntent, methodNotAllowed } from "./route-utils.js";
 import { InputError } from "./security.js";
 
 const MEMORY_DO_BASE = "https://internal/internal/memory";
+const WIKI_MEMORY_LIMIT = 500;
+
+async function readWikiRows(env: Env, legacyAgent: string): Promise<Response | { facts: MemoryWikiFactRow[]; sessions: import("@shiba/shared").SessionRecord[] }> {
+  const query = new URLSearchParams({ agent: legacyAgent, limit: String(WIKI_MEMORY_LIMIT) });
+  const registry = memoryRegistryStub(env);
+  const [factsResponse, sessionsResponse] = await Promise.all([
+    registry.fetch(`${MEMORY_DO_BASE}/facts?${query.toString()}`),
+    registry.fetch(`${MEMORY_DO_BASE}/sessions?${query.toString()}`),
+  ]);
+  if (!factsResponse.ok || !sessionsResponse.ok) {
+    return Response.json({ error: "Memory wiki source rows are unavailable." }, { status: 502 });
+  }
+  const factsBody = await factsResponse.json().catch(() => ({})) as { facts?: unknown };
+  const sessionsBody = await sessionsResponse.json().catch(() => ({})) as { sessions?: unknown };
+  const facts = (Array.isArray(factsBody.facts) ? factsBody.facts : [])
+    .filter((fact): fact is MemoryWikiFactRow => typeof fact === "object" && fact !== null)
+    .filter((fact) => fact.agent === legacyAgent);
+  const sessions = (Array.isArray(sessionsBody.sessions) ? sessionsBody.sessions : [])
+    .filter((session): session is import("@shiba/shared").SessionRecord => typeof session === "object" && session !== null)
+    .filter((session) => session.agent === legacyAgent);
+  return { facts, sessions };
+}
+
+function decodePathSegment(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
 /** A pasted brief is small; bound it before the body is buffered. */
 const MAX_CONTEXT_IMPORT_BYTES = 64_000;
 
@@ -27,6 +58,10 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
   const ownerDownload = /^\/api\/memory\/sources\/[^/]+\/download$/.test(pathname);
   const ownerProjects = /^\/api\/memory\/projects(?:\/[^/]+)?$/.test(pathname);
   const ownerRecall = pathname === "/api/memory/recall";
+  const wikiIndex = pathname === "/api/memory/wiki";
+  const wikiSubject = /^\/api\/memory\/wiki\/subjects\/([^/]+)$/.exec(pathname)?.[1];
+  const wikiDay = /^\/api\/memory\/wiki\/daily\/([^/]+)$/.exec(pathname)?.[1];
+  const wiki = wikiIndex || wikiSubject !== undefined || wikiDay !== undefined;
   if (
     pathname !== "/api/memory/facts" &&
     pathname !== "/api/memory/sessions" &&
@@ -34,7 +69,8 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
     !ownerSources &&
     !ownerProjects &&
     !ownerRecall &&
-    !ownerDownload
+    !ownerDownload &&
+    !wiki
   ) {
     return null;
   }
@@ -115,11 +151,33 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
   // local `default` agent partition; it never expands to the global registry.
   const userId = await resolveUserId(request, env);
   const legacyAgent = userId ?? "default";
+  if (wiki && request.method !== "GET") return methodNotAllowed();
   if (legacyAgent === MEMORY_REGISTRY_NAME) {
     return Response.json(
       { error: "No owner-scoped legacy memory partition exists." },
       { status: 404 },
     );
+  }
+  if (wiki) {
+    const rows = await readWikiRows(env, legacyAgent);
+    if (rows instanceof Response) return rows;
+    const projection = projectMemoryWiki(rows.facts, rows.sessions);
+    if (wikiIndex) return Response.json(memoryWikiIndex(projection));
+    if (wikiSubject !== undefined) {
+      const id = decodePathSegment(wikiSubject);
+      const subject = projection.subjects.find((item) => item.id === id);
+      return subject
+        ? Response.json({ generatedAt: projection.generatedAt, subject })
+        : Response.json({ error: "Memory wiki subject not found." }, { status: 404 });
+    }
+    const date = decodePathSegment(wikiDay ?? "");
+    if (date === null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return Response.json({ error: "Memory wiki day not found." }, { status: 404 });
+    }
+    const day = projection.days.find((item) => item.date === date);
+    return day
+      ? Response.json({ generatedAt: projection.generatedAt, day })
+      : Response.json({ error: "Memory wiki day not found." }, { status: 404 });
   }
   if (factId !== undefined) {
     if (request.method !== "PATCH" && request.method !== "DELETE") return methodNotAllowed();

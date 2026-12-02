@@ -12,7 +12,7 @@
  *     The panel never fetches.
  */
 import type { JSX } from "react";
-import { Brain, Database, FolderGit2, History, RefreshCw, Search } from "lucide-react";
+import { BookOpen, Brain, Database, FolderGit2, History, RefreshCw, Search } from "lucide-react";
 import {
   ContextPanel,
   PanelGroup,
@@ -114,6 +114,12 @@ export function MemoryPanel({
           active={active === "sessions"}
           onClick={() => onSelect("sessions")}
           trailing={countBadge(counts.sessions)}
+        />
+        <PanelNavItem
+          icon={BookOpen}
+          label="Wiki"
+          active={active === "wiki"}
+          onClick={() => onSelect("wiki")}
         />
       </div>
 

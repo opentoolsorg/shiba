@@ -3,6 +3,7 @@ import {
   APP_AREAS,
   APP_NAV_ITEMS,
   areaForView,
+  pathForMemoryView,
   pathForView,
   readNavigationView,
 } from "./app-navigation";
@@ -31,6 +32,13 @@ describe("deployed navigation contracts", () => {
       expect(readNavigationView(path, `?tab=${id}`)).toBe(id);
       expect(readNavigationView(path, `?view=${id}`)).toBe(id);
     }
+  });
+  it("maps the memory wiki knowledge route without adding a navigation destination", () => {
+    expect(readNavigationView("/knowledge/wiki", "")).toBe("memory");
+    expect(readNavigationView("/knowledge/wiki/", "")).toBe("memory");
+    expect(pathForView("memory")).toBe("/memory/");
+    expect(pathForMemoryView("wiki")).toBe("/knowledge/wiki/");
+    expect(pathForMemoryView("facts")).toBe("/memory/");
   });
   it("keeps aliases, hosted space links, and path precedence", () => {
     expect(readNavigationView("/run-registry/", "")).toBe("analytics");

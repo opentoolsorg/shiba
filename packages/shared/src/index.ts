@@ -19,6 +19,7 @@ export * from "./mailbox.js";
 export * from "./mcp.js";
 export * from "./mcp-registry.js";
 export * from "./memory.js";
+export * from "./memory-wiki.js";
 export * from "./knowledge.js";
 export * from "./governance.js";
 export * from "./note-chat.js";

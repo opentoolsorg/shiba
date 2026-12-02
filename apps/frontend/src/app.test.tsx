@@ -1533,7 +1533,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Open this feature in your personal workspace" });
   });
 
-  it.each(["/inbox/", "/memory/"])("never fetches or shows personal %s data in a team workspace", async (path) => {
+  it.each(["/inbox/", "/memory/", "/knowledge/wiki/"])("never fetches or shows personal %s data in a team workspace", async (path) => {
     const id = `ws_${"f".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", path);
     const originalFetch = fetch;
