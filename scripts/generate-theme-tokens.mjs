@@ -128,6 +128,7 @@ ${colorLines}
   --overlay-blur: ${elevation.overlayBlur};
   --font-sans: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  --font-agent-display: ${design.typography.agentDisplay.fontFamily};
 ${radiusLines}
 ${spacingLines}
 ${motionLines}

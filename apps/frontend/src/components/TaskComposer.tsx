@@ -2011,7 +2011,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
 
   if (agentName) return <div className="flex min-h-0 flex-1 flex-col">
     {hero ? <div className="flex min-h-0 flex-1 flex-col overflow-y-auto"><AgentConversationEmpty name={agentName} agentId={selectedCustomAgent?.id} mascotPreset={selectedCustomAgent?.mascotPreset} look={selectedCustomAgent?.look} slug={selectedCustomAgent?.slug} role={selectedCustomAgent?.roleTemplateId} examples={examples} prefillDisabled={task.trim() !== ""} onPrefill={prefill} /></div> : null}
-    <div className="mx-auto mt-auto w-full max-w-[820px] shrink-0 px-4 pb-3 pt-3">{form}<p className="mt-3 text-center text-xs text-[var(--muted-foreground-2)]">Shiba can make mistakes. Check important info.</p></div>
+    <div className="mx-auto mt-auto w-full max-w-[820px] shrink-0 px-4 pb-3 pt-3">{form}<p className="mt-1.5 text-center text-[11px] leading-4 text-[var(--muted-foreground-3)]">Shiba can make mistakes. Check important info.</p></div>
   </div>;
 
   if (!hero) return form;
