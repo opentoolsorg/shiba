@@ -4957,6 +4957,10 @@ function employeeConversationRoomTitle(name: string): string {
                   onOpenConversation={teamWorkspaceId ? undefined : openBotPanel}
                   onOpenToolPolicy={teamWorkspaceId ? undefined : openEmployeeToolPolicy}
                   onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
+                  onOpenMemory={() => openView("memory")}
+                  onInspectRun={openRunInAnalytics}
+                  sharedTasks={sharedWork.tasks}
+                  runs={retainedRuns}
                 />
               </div>
             ) : (

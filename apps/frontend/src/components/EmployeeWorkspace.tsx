@@ -4,6 +4,9 @@ import { employeeRole, employeeRoleLabel } from "../employee-templates";
 import { AgentAvatar } from "./AgentAvatar";
 import { EmployeeGoalsPanel } from "./EmployeeGoalsPanel";
 import type { CustomAgentWire } from "./CustomAgentsView";
+import type { TeamWorkItem } from "../team-work-items";
+import type { RetainedRun } from "../types";
+import { formatTimeAgo, statusLabel } from "../ui-helpers";
 
 export interface EmployeeWorkspaceProps {
   employee: CustomAgentWire;
@@ -16,9 +19,13 @@ export interface EmployeeWorkspaceProps {
   /** Absent in team scope: the grant surface is not reachable there. */
   onOpenToolPolicy?: (employeeId: string) => void;
   onOpenOutputs?: (employeeId: string) => void;
+  onOpenMemory?: (employeeId: string) => void;
+  onInspectRun?: (runId: string) => void;
+  sharedTasks?: readonly TeamWorkItem[];
+  runs?: readonly RetainedRun[];
 }
 
-const TABS = [["conversation", "Conversation"], ["goals", "Goals"], ["role", "Role & workflow"], ["tools", "Tools & access"], ["outputs", "Outputs"]] as const;
+const TABS = [["conversation", "Conversation"], ["goals", "Goals"], ["role", "Role & workflow"], ["work", "Recent work"], ["memory", "Memory"], ["tools", "Tools"], ["access", "Access"], ["runs", "Runs"], ["outputs", "Outputs"]] as const;
 type TabId = (typeof TABS)[number][0];
 
 const MUTED = "text-[var(--muted-foreground-2)]";
@@ -47,15 +54,31 @@ function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
   return result?.employeeId === employeeId ? result.state : { status: "loading" };
 }
 
-export function EmployeeWorkspace({ employee, employees = [], actorId, workspaceId, onOpenConversation, onOpenToolPolicy, onOpenOutputs }: EmployeeWorkspaceProps): JSX.Element {
+export function EmployeeWorkspace({ employee, employees = [], actorId, workspaceId, onOpenConversation, onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, sharedTasks = [], runs = [] }: EmployeeWorkspaceProps): JSX.Element {
   const [tab, setTab] = useState<TabId>("conversation");
   const baseId = useId();
   const { config } = employee;
   const role = employeeRole(employee.slug, config.roleTemplateId);
   const department = config.department ?? departmentForRoleTemplate(config.roleTemplateId);
-  const policy = useActiveTools(employee.id, !workspaceId && tab === "tools");
+  const policy = useActiveTools(employee.id, !workspaceId);
   const manager = config.reportsTo?.kind === "agent" ? employees.find((item) => item.id === (config.reportsTo as { agentId: string }).agentId)?.config.name
     : config.reportsTo?.kind === "user" ? (config.reportsTo.userId === actorId ? "You" : config.reportsTo.userId) : undefined;
+  const actorKey = `agent:${employee.id}`;
+  const recentWork = sharedTasks
+    .filter((task) => task.assigneeActorId === actorKey || task.ownerId === actorKey || task.assigneeName === config.name)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 5);
+  const employeeRuns = runs
+    .filter((run) => run.customAgentId === employee.id)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 5);
+  const toolAuthority = workspaceId
+    ? "managed in a personal workspace; no access implied"
+    : policy.status === "loading"
+      ? "loading"
+      : policy.status === "failed"
+        ? "unavailable; no access implied"
+        : `${policy.tools.length} granted, ungranted tools require approval`;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -74,6 +97,7 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
         <h2 className="break-words font-[family-name:var(--font-display)] text-xl font-semibold tracking-tight text-[var(--fg)]">{config.name}</h2>
         <p className={`text-xs ${MUTED}`}>{[config.title, employeeRoleLabel(role)].filter(Boolean).join(" · ")}</p>
         {department && department.toLowerCase() !== employeeRoleLabel(role).toLowerCase() ? <p className={`text-xs capitalize ${MUTED}`}>{department} department</p> : null}
+        <p className={`mt-1 text-xs ${MUTED}`}>acts as: {actorId ?? "the invoking member"} · tools: {toolAuthority}</p>
       </div>
     </header>
     <div role="tablist" aria-label={`${config.name} workspace sections`} onKeyDown={onKeyDown} className="-mx-1 flex gap-1 overflow-x-auto border-b border-[var(--border-1)] px-1">
@@ -92,6 +116,13 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
         <div><dt className={MUTED}>Model</dt><dd className="break-words font-mono">{config.codingModel || "Workspace default"}</dd></div>
         <div><dt className={MUTED}>Reports to</dt><dd>{manager ?? "Not set"}</dd></div>
       </dl> : null}
+      {tab === "work" ? <>
+        {recentWork.length === 0 ? <p className={`text-xs ${MUTED}`}>No recent assigned work is visible in this scope.</p> : <ul aria-label="Recent work" className="flex flex-col gap-2">{recentWork.map((task) => <li key={task.id} className="rounded-[var(--radius-button)] border border-[var(--border-1)] p-3"><p className="break-words text-sm font-medium text-[var(--fg)]">{task.title}</p><p className={`mt-1 text-xs ${MUTED}`}>{task.status} · updated {formatTimeAgo(task.updatedAt)}</p></li>)}</ul>}
+      </> : null}
+      {tab === "memory" ? <>
+        <p className={`text-xs ${MUTED}`}>Memory is scoped. This page never widens personal, employee, or team memory access.</p>
+        {onOpenMemory ? <div><button type="button" className={ACTION} onClick={() => onOpenMemory(employee.id)}>Open employee memory</button></div> : <p className={`text-xs ${MUTED}`}>Memory is available in Knowledge for scopes you may read.</p>}
+      </> : null}
       {tab === "tools" ? <>
         <p className={`text-xs ${MUTED}`}>Hiring or connecting an employee never grants tool access.</p>
         {workspaceId ? <p className={`text-xs ${MUTED}`}>Tool grants are managed in a personal workspace.</p>
@@ -101,6 +132,16 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
           : <p className={`text-xs ${MUTED}`}>No active tool grants are configured.</p>}
         {onOpenToolPolicy && !workspaceId ? <div><button type="button" className={ACTION} onClick={() => onOpenToolPolicy(employee.id)}>Manage in Tool policy</button></div>
           : !workspaceId ? <p className={`text-xs ${MUTED}`}>Tool grants are managed in a personal workspace.</p> : null}
+      </> : null}
+      {tab === "access" ? <>
+        <dl className="grid gap-3 text-xs sm:grid-cols-2">
+          <div><dt className={MUTED}>Acts as</dt><dd className="break-all">{actorId ?? "the invoking member"}</dd></div>
+          <div><dt className={MUTED}>Tool authority</dt><dd>{toolAuthority}</dd></div>
+        </dl>
+        {onOpenToolPolicy && !workspaceId ? <div><button type="button" className={ACTION} onClick={() => onOpenToolPolicy(employee.id)}>Manage access</button></div> : null}
+      </> : null}
+      {tab === "runs" ? <>
+        {employeeRuns.length === 0 ? <p className={`text-xs ${MUTED}`}>No runs are visible for this employee in the current scope.</p> : <ul aria-label="Employee runs" className="flex flex-col gap-2">{employeeRuns.map((run) => <li key={run.runId} className="rounded-[var(--radius-button)] border border-[var(--border-1)] p-3"><p className="break-words text-sm font-medium text-[var(--fg)]">{run.task}</p><p className={`mt-1 text-xs ${MUTED}`}>{statusLabel(run.status)} · updated {formatTimeAgo(run.updatedAt)}</p>{onInspectRun ? <button type="button" className={`mt-2 ${ACTION}`} onClick={() => onInspectRun(run.runId)}>Open evidence bundle</button> : null}</li>)}</ul>}
       </> : null}
       {tab === "outputs" ? <>
         <p className={`text-xs ${MUTED}`}>Outputs and handoffs are listed in the Outputs page.</p>
