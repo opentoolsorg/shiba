@@ -41,9 +41,10 @@ async function jsonOrEmpty(response: Response | null): Promise<Record<string, un
 }
 
 async function orchestratorNames(env: Env, userId: string, orgId: string): Promise<string[]> {
-  const teamWorkspaceId = orgId.startsWith("team:") ? orgId.slice("team:".length) : undefined;
-  const sharedName = orchestratorNameFor(env, { workspaceId: teamWorkspaceId ?? DASHBOARD_ORG_ID });
-  if (teamWorkspaceId) return [sharedName];
+  // `scope.orgId` is the orchestrator workspace key used by the approvals
+  // fan-out (`team:<workspace>` in a team); do not strip the prefix here.
+  const sharedName = orchestratorNameFor(env, { workspaceId: orgId });
+  if (orgId !== DASHBOARD_ORG_ID) return [sharedName];
   const owner = userId.trim().toLowerCase() || ORCHESTRATOR_NAME;
   const names = new Set([owner, sharedName, ORCHESTRATOR_NAME]);
   if (owner !== ORCHESTRATOR_NAME) {
