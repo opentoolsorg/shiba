@@ -66,6 +66,7 @@ describe("executable artifact identity", () => {
   it("uses an executable filename electron-builder can emit on Linux and Windows", () => {
     expect(config).toMatch(/^executableName: shiba$/m);
     expect(config).toMatch(/^ {2}target: AppImage$/m);
+    expect(config).toMatch(/^win:\n(?: {2}.+\n)+/m);
   });
 });
 
@@ -112,6 +113,14 @@ describe("Linux desktop entry", () => {
     expect(entry).toContain(`StartupWMClass=${packageJson.desktopName}`);
     expect(entry).toContain("MimeType=x-scheme-handler/shiba;");
     expect(entry).toContain("Exec=AppRun %U");
+  });
+});
+
+describe("Windows installer", () => {
+  it("builds an x64 NSIS installer with explicit user-controlled install location", () => {
+    expect(config).toMatch(/^win:\n {2}target:\n {4}- target: nsis\n {6}arch: \[x64\]$/m);
+    expect(config).toMatch(/^ {2}oneClick: false$/m);
+    expect(config).toMatch(/^ {2}allowToChangeInstallationDirectory: true$/m);
   });
 });
 

@@ -59,6 +59,16 @@ linux:
   syncDesktopName: true
   # Keep the unsigned Linux artifact to the portable target we verify end-to-end.
   target: AppImage
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Shiba
 mac:
   extendInfo:
     NSMicrophoneUsageDescription: Shiba uses the microphone for voice input in the app.
