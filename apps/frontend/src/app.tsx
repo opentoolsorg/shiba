@@ -4279,7 +4279,7 @@ function employeeConversationRoomTitle(name: string): string {
                       >
                         <svg
                           aria-hidden="true"
-                          className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5"
+                          className="w-4 h-4 text-[var(--text-link)] shrink-0 mt-0.5"
                           fill="none"
                           viewBox="0 0 24 24"
                           stroke="currentColor"
@@ -4439,11 +4439,11 @@ function employeeConversationRoomTitle(name: string): string {
                   {firstRunProgress?.draftTask ? <section aria-label="Saved first task draft" className="mx-3 mt-3 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]">
                     <strong>{firstRunProgress.draftTask.preparedAt ? "First task draft saved" : "First task setup saved"}</strong>
                     <p className="mt-1 break-words">{firstRunProgress.draftTask.goal || "Continue shaping your first outcome."}</p>
-                    <div className="mt-2 flex flex-wrap gap-3"><button type="button" onClick={openFirstRun} className="text-[var(--primary)]">Review setup draft</button>{preparedOnboardingSelection ? <button type="button" onClick={() => applyOnboardingDraft(preparedOnboardingSelection)} className="text-[var(--primary)]">Use first task draft</button> : null}</div>
+                    <div className="mt-2 flex flex-wrap gap-3"><button type="button" onClick={openFirstRun} className="text-[var(--text-link)]">Review setup draft</button>{preparedOnboardingSelection ? <button type="button" onClick={() => applyOnboardingDraft(preparedOnboardingSelection)} className="text-[var(--text-link)]">Use first task draft</button> : null}</div>
                     <p className="mt-2 text-[var(--muted-foreground-2)]">Saved brief only. Employee configuration and access are checked before work starts.</p>
-                    {firstRunProgress.draftTask.employeeTemplateId && !firstRunProgress.draftTask.employeeId ? <button type="button" className="mt-2 text-[var(--primary)]" onClick={() => { setInitialEmployeeTemplateId(firstRunProgress.draftTask?.employeeTemplateId ?? null); openView("custom-agents"); }}>Configure suggested employee</button> : null}
+                    {firstRunProgress.draftTask.employeeTemplateId && !firstRunProgress.draftTask.employeeId ? <button type="button" className="mt-2 text-[var(--text-link)]" onClick={() => { setInitialEmployeeTemplateId(firstRunProgress.draftTask?.employeeTemplateId ?? null); openView("custom-agents"); }}>Configure suggested employee</button> : null}
                   </section> : null}
-                  {composerVisible && selectedOnboardingDraftRef ? <div role="group" aria-label="Selected first-task goal" className="mx-3 mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--fg)]"><span>First-task goal · v{selectedOnboardingDraftRef.version}{!activeOnboardingRef ? " · saved version needs review" : ""}</span><button type="button" onClick={() => setSelectedOnboardingDraftRef(null)} className="text-[var(--primary)]">Remove first-task goal link</button></div> : null}
+                  {composerVisible && selectedOnboardingDraftRef ? <div role="group" aria-label="Selected first-task goal" className="mx-3 mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--fg)]"><span>First-task goal · v{selectedOnboardingDraftRef.version}{!activeOnboardingRef ? " · saved version needs review" : ""}</span><button type="button" onClick={() => setSelectedOnboardingDraftRef(null)} className="text-[var(--text-link)]">Remove first-task goal link</button></div> : null}
                   {pendingOnboardingDraft ? <section role="alertdialog" aria-modal="false" aria-label="Replace unsent task" className="mx-3 mt-3 border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]"><p>Replace the unsent task with your saved first task draft?</p><div className="mt-2 flex gap-3"><button type="button" onClick={() => setPendingOnboardingDraft(null)}>Keep current task</button><button type="button" onClick={() => applyOnboardingDraft(pendingOnboardingDraft, true)}>Replace with saved draft</button></div></section> : null}
                   {conversationMode === "chat" && chat.messages.length > 0 ? (
                     <div className="flex justify-end px-3 sm:px-5 xl:px-8 pt-2">
@@ -4809,7 +4809,7 @@ function employeeConversationRoomTitle(name: string): string {
             <SpacesView />
           ) : mainView === "custom-agents" ? (
             <div className="flex min-h-0 flex-1 flex-col">
-              {firstRunProgress?.draftTask ? <section aria-label="Return to first task setup" className="border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-3 text-xs text-[var(--fg)]"><p>Configure and save an employee here. Then choose its saved version for your first task.</p><button type="button" className="mt-2 text-[var(--primary)]" onClick={() => { void updateFirstRunProgress({ action: "save-draft", draftTask: { currentStep: "employee" } }).then(() => { openFirstRun(); setJourneyStage("employee"); }).catch(() => setNotice("Setup could not be opened. Retry from your saved first task draft.")); }}>Choose saved employee in setup</button></section> : null}
+              {firstRunProgress?.draftTask ? <section aria-label="Return to first task setup" className="border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-3 text-xs text-[var(--fg)]"><p>Configure and save an employee here. Then choose its saved version for your first task.</p><button type="button" className="mt-2 text-[var(--text-link)]" onClick={() => { void updateFirstRunProgress({ action: "save-draft", draftTask: { currentStep: "employee" } }).then(() => { openFirstRun(); setJourneyStage("employee"); }).catch(() => setNotice("Setup could not be opened. Retry from your saved first task draft.")); }}>Choose saved employee in setup</button></section> : null}
             {workspaceEmployee ? (
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                 <button type="button" className="m-4 mb-0 min-h-11 self-start border border-[var(--border-1)] px-3 text-xs" onClick={() => setWorkspaceEmployee(null)}>Back to employees</button>

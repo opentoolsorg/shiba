@@ -138,7 +138,7 @@ export function DeliverablePreview({ src, path, downloadHref, bytes }: { src: st
             {office.label}{bytes !== undefined && ` · ${formatBytes(bytes)}`}
           </span>
         </span>
-        <Download aria-hidden="true" className="size-4 shrink-0 text-[var(--primary)]" />
+        <Download aria-hidden="true" className="size-4 shrink-0 text-[var(--text-link)]" />
       </a>
     );
   }
@@ -147,8 +147,8 @@ export function DeliverablePreview({ src, path, downloadHref, bytes }: { src: st
       <div className="flex flex-col gap-1">
         <iframe ref={frame} title={`Preview of ${path}`} src={withQuery(src, "inline=1")} sandbox="allow-scripts" referrerPolicy="no-referrer" className="h-80 w-full rounded border border-[var(--border-1)] bg-white" />
         <div className="flex gap-3 text-[11px]">
-          <button type="button" className="text-[var(--primary)] underline" onClick={() => void frame.current?.requestFullscreen?.()}>Open full screen</button>
-          <a className="text-[var(--primary)] underline" href={withQuery(src, "inline=1&print=1")} target="_blank" rel="noopener noreferrer">Print / Save as PDF</a>
+          <button type="button" className="text-[var(--text-link)] underline" onClick={() => void frame.current?.requestFullscreen?.()}>Open full screen</button>
+          <a className="text-[var(--text-link)] underline" href={withQuery(src, "inline=1&print=1")} target="_blank" rel="noopener noreferrer">Print / Save as PDF</a>
         </div>
       </div>
     );
@@ -157,7 +157,7 @@ export function DeliverablePreview({ src, path, downloadHref, bytes }: { src: st
     return (
       <div className="flex flex-col gap-1">
         <iframe title={`Preview of ${path}`} src={withQuery(src, "inline=1")} sandbox="" className="h-96 w-full rounded border border-[var(--border-1)]" />
-        {downloadHref && <a className="w-fit text-[11px] text-[var(--primary)] underline" href={downloadHref} download={path.split("/").pop()}>Download PDF</a>}
+        {downloadHref && <a className="w-fit text-[11px] text-[var(--text-link)] underline" href={downloadHref} download={path.split("/").pop()}>Download PDF</a>}
       </div>
     );
   }
@@ -172,7 +172,7 @@ export function DeliverablePreview({ src, path, downloadHref, bytes }: { src: st
           {extension === "md" ? <MarkdownPreview source={excerpt} /> : <pre>{excerpt}</pre>}
         </div>
       )}
-      {downloadHref && <a className="w-fit text-[11px] text-[var(--primary)] underline" href={downloadHref} download={path.split("/").pop()}>Download {path.split("/").pop()}</a>}
+      {downloadHref && <a className="w-fit text-[11px] text-[var(--text-link)] underline" href={downloadHref} download={path.split("/").pop()}>Download {path.split("/").pop()}</a>}
     </div>
   );
 }

@@ -50,7 +50,7 @@ export function McpCoworkerPanel({
           <button
             type="button"
             onClick={onOpenAgents}
-            className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--primary)] hover:border-[var(--primary)]/40"
+            className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] hover:border-[var(--accent-border)]/40"
           >
             Open Agents & MCP →
           </button>
@@ -65,7 +65,7 @@ export function McpCoworkerPanel({
           Connector URL: <code className="font-mono">{mcpUrl}</code> with header{" "}
           <code className="font-mono">Authorization: Bearer shb_…</code>. Wrong or expired tokens return plain{" "}
           <code className="font-mono">401</code> before any MCP traffic.{" "}
-          <a href="/docs/mcp/" className="text-[var(--primary)] hover:underline">
+          <a href="/docs/mcp/" className="text-[var(--text-link)] hover:underline">
             Pairing guide
           </a>
         </p>

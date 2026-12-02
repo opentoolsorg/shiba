@@ -442,7 +442,7 @@ export function AgentsPanel({
                 trailing={<span className="shrink-0 text-[10px] text-[var(--muted-foreground-2)]">{statusLabel(run.status)}</span>}
               />
             ))}
-            {onLoadMoreRuns ? <button type="button" onClick={onLoadMoreRuns} className="min-h-9 px-2 text-left text-xs text-[var(--primary)] hover:underline">Open all runs →</button> : null}
+            {onLoadMoreRuns ? <button type="button" onClick={onLoadMoreRuns} className="min-h-9 px-2 text-left text-xs text-[var(--text-link)] hover:underline">Open all runs →</button> : null}
           </PanelGroup>
         ) : null}
       </div>

@@ -195,7 +195,7 @@ function TaskRow({
       <div className="flex items-start gap-2.5">
         <span className={`mt-1.5 size-2 shrink-0 rounded-full ${isWorking ? "bg-[var(--primary)]" : "bg-[var(--muted-foreground-3)]"}`} aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <button type="button" onClick={open} className="block max-w-full truncate rounded text-left text-[13px] font-medium leading-5 text-[var(--fg)] hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2">
+          <button type="button" onClick={open} className="block max-w-full truncate rounded text-left text-[13px] font-medium leading-5 text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2">
             {item.title || "Untitled task"}
           </button>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[var(--muted-foreground-2)]">
@@ -206,7 +206,7 @@ function TaskRow({
           </div>
           {item.progressText ? (
             <div className="mt-2 flex items-center gap-1.5 text-[11px] leading-4 text-[var(--muted-foreground-2)]" data-testid="task-progress">
-              <LoaderCircle className={`size-3 shrink-0 text-[var(--primary)] ${isWorking ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
+              <LoaderCircle className={`size-3 shrink-0 text-[var(--text-link)] ${isWorking ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
               <span className="min-w-0 truncate">{item.progressText}</span>
             </div>
           ) : null}
@@ -508,7 +508,7 @@ export function TasksHomeView({
       <div className="mx-auto flex w-full max-w-[1180px] flex-col px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
         <section className="mx-auto w-full max-w-[720px] text-center">
           <div className="sr-only mb-4 items-center justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-3)]">
-            <CircleDot className="size-3 text-[var(--primary)]" aria-hidden="true" />
+            <CircleDot className="size-3 text-[var(--text-link)]" aria-hidden="true" />
             <span>Shiba team workspace</span>
           </div>
           <h1 className="shiba-agent-display text-[clamp(1.8rem,3.4vw,2.4rem)] leading-[1.08] tracking-[-0.02em] text-[var(--fg)]">
@@ -524,7 +524,7 @@ export function TasksHomeView({
             <ModelRouteCard modelRoute={setup.state.data.modelRoute} onConnect={onOpenProviders} />
           </div>
         ) : null}
-        <form onSubmit={(event) => { void submit(event); }} aria-label="Hand off work" aria-busy={busy || submitting} className="mx-auto mt-7 w-full max-w-[760px] rounded-[var(--radius-card-lg)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--shadow-card)] transition-colors focus-within:border-[var(--primary)]">
+        <form onSubmit={(event) => { void submit(event); }} aria-label="Hand off work" aria-busy={busy || submitting} className="mx-auto mt-7 w-full max-w-[760px] rounded-[var(--radius-card-lg)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--shadow-card)] transition-colors focus-within:border-[var(--accent-border)]">
           <label htmlFor="tasks-home-prompt" className="sr-only">What do you want done?</label>
           <textarea
             id="tasks-home-prompt"
@@ -565,7 +565,7 @@ export function TasksHomeView({
                 value={repoUrl}
                 onChange={(event) => { setRepoError(null); onRepoUrlChange(event.target.value); }}
                 placeholder="owner/repo or GitHub URL"
-                className="min-h-9 min-w-[10rem] flex-1 rounded-full border border-transparent bg-[var(--panel)] px-3 text-xs text-[var(--fg)] outline-none transition placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--primary)] focus:bg-[var(--input)] touch:min-h-11 sm:w-56 sm:flex-none"
+                className="min-h-9 min-w-[10rem] flex-1 rounded-full border border-transparent bg-[var(--panel)] px-3 text-xs text-[var(--fg)] outline-none transition placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--accent-border)] focus:bg-[var(--input)] touch:min-h-11 sm:w-56 sm:flex-none"
               />
             ) : (
               <span className="inline-flex min-h-9 max-w-[220px] items-center truncate rounded-full bg-[var(--panel)] px-3 font-mono text-[10px] text-[var(--muted-foreground-2)] touch:min-h-11" title={repoUrl}>
@@ -580,7 +580,7 @@ export function TasksHomeView({
                 disabled={!speechConstructor}
                 aria-label={listening ? "Stop voice input" : "Start voice input"}
                 title={speechConstructor ? (listening ? "Stop voice input" : "Voice input") : "Voice input is unavailable in this browser"}
-                className={`inline-flex size-9 items-center justify-center rounded-full text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--panel)] hover:text-[var(--fg)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:size-11 ${listening ? "bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary-soft)]" : ""}`}
+                className={`inline-flex size-9 items-center justify-center rounded-full text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--panel)] hover:text-[var(--fg)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:size-11 ${listening ? "bg-[var(--primary-soft)] text-[var(--text-link)] hover:bg-[var(--primary-soft)]" : ""}`}
               >
                 {listening ? <Check className="size-4" aria-hidden="true" /> : <Mic className="size-4" aria-hidden="true" />}
               </button>

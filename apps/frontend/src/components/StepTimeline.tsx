@@ -219,12 +219,12 @@ export function StepTimeline({
       {isStreaming ? (
         <li className="flex flex-col items-start">
           <div className="relative pl-9">
-            <span className="absolute left-0 top-0.5 w-6 h-6 rounded-[var(--radius-button)] bg-[var(--panel)] border border-[var(--primary)]/40 flex items-center justify-center">
+            <span className="absolute left-0 top-0.5 w-6 h-6 rounded-[var(--radius-button)] bg-[var(--panel)] border border-[var(--accent-border)]/40 flex items-center justify-center">
               <ShibaMark className="size-4" decorative />
             </span>
             <div className="bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] p-4 text-xs text-[var(--muted-foreground-2)] flex items-center gap-2 w-fit">
-              <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--primary)]" aria-hidden="true" />
-              <span className="text-[var(--primary)] font-semibold">Shiba is reasoning…</span>
+              <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
+              <span className="text-[var(--text-link)] font-semibold">Shiba is reasoning…</span>
             </div>
           </div>
         </li>
@@ -379,7 +379,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                   <RailIcon kind={waiting ? "approval" : "tool"} />
                 </span>
                 <div className="flex flex-wrap items-center gap-2 bg-[var(--panel)]/70 p-2.5 rounded-[var(--radius-button)] border border-[var(--border-1)] font-mono text-xs w-fit max-w-full">
-                  <span className="text-[var(--primary)] font-semibold bg-[var(--card)] px-2 py-0.5 rounded-[var(--radius-button)]">
+                  <span className="text-[var(--text-link)] font-semibold bg-[var(--card)] px-2 py-0.5 rounded-[var(--radius-button)]">
                     Ran {tool}
                   </span>
                   <span

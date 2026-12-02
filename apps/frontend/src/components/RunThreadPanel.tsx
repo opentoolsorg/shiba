@@ -46,7 +46,7 @@ export function RunThreadPanel(props: RunThreadPanelProps): JSX.Element {
             type="button"
             role="tab"
             aria-selected={tab === item.id}
-            className={`min-h-9 px-3 text-xs ${tab === item.id ? "border border-[var(--primary)] text-[var(--primary)]" : "border border-transparent text-[var(--muted-foreground-2)]"}`}
+            className={`min-h-9 px-3 text-xs ${tab === item.id ? "border border-[var(--accent-border)] text-[var(--text-link)]" : "border border-transparent text-[var(--muted-foreground-2)]"}`}
             onClick={() => onTabChange(item.id)}
           >
             {item.label}

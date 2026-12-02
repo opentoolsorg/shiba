@@ -28,7 +28,7 @@ export function OnboardingNudgeBanner({ status, onResume, onDismiss }: Onboardin
         </div>
       </details>
       {status.nextStep ? (
-        <button type="button" onClick={() => { if (status.nextStep) onResume(status.nextStep); }} className="min-h-8 shrink-0 rounded-md px-2 text-xs font-medium text-[var(--primary)] hover:bg-[var(--primary-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+        <button type="button" onClick={() => { if (status.nextStep) onResume(status.nextStep); }} className="min-h-8 shrink-0 rounded-md px-2 text-xs font-medium text-[var(--text-link)] hover:bg-[var(--primary-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
           Continue
         </button>
       ) : null}

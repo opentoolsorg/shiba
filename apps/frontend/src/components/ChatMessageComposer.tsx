@@ -251,7 +251,7 @@ export function ChatMessageComposer({
                       onClick={() => onToggleLookup(lookup.id)}
                       className={`inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11 ${
                         lookup.on
-                          ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                          ? "bg-[var(--primary-soft)] text-[var(--text-link)]"
                           : "bg-[var(--surface-muted)]/50 text-[var(--muted-foreground-1)] hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
                       }`}
                     >
@@ -322,7 +322,7 @@ export function ChatMessageComposer({
           <aside aria-label="Turn this draft into work" className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--line)] px-1 pt-2 text-[11px] leading-4 text-[var(--muted-foreground-2)]">
             <p className="min-w-0 flex-1 basis-56">Ready to delegate? Review this draft’s target, employee and instructions in Work. Execution requires human approval.</p>
             <button type="button" onClick={onPrepareWork} disabled={busy || streaming || !value.trim()}
-              className="min-h-8 shrink-0 rounded-[var(--radius-control)] px-2 font-medium text-[var(--primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11">
+              className="min-h-8 shrink-0 rounded-[var(--radius-control)] px-2 font-medium text-[var(--text-link)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11">
               Review as work
             </button>
           </aside>

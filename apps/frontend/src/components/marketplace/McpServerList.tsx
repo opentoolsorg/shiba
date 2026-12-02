@@ -2,7 +2,7 @@ import { CURATED_MCP_VENDORS } from "@shiba/shared";
 import type { JSX } from "react";
 
 const METHOD_LABEL = { oauth: "OAuth sign-in", bearer: "Bearer token" } as const;
-const link = "text-[var(--primary)] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]";
+const link = "text-[var(--text-link)] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
 /** Read-only view of the curated MCP presets (the data behind /api/v1/extensions/mcp/directory). */
 export function McpServerList({ personalScope = true }: { personalScope?: boolean } = {}): JSX.Element {
