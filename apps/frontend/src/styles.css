@@ -364,7 +364,7 @@ select:focus-visible,
 :root {
   --font-serif: "Geist", system-ui, sans-serif;
 
-  --shiba-rail-w: 60px;
+  --shiba-rail-w: 48px;
   --shiba-context-w: 265px;
   --shiba-detail-w: 510px;
   --shiba-shell-gap: 8px;
@@ -966,12 +966,12 @@ select:focus-visible,
   .shiba-agent-mascot[data-live="true"] .shiba-mascot-gaze {
     transform-box: fill-box;
     transform-origin: center;
-    animation: shiba-mascot-gaze 5.6s ease-in-out infinite;
+    animation: shiba-mascot-gaze 5.6s ease-in-out 1;
   }
   .shiba-agent-mascot[data-live="true"] .shiba-mascot-blink {
     transform-box: fill-box;
     transform-origin: center;
-    animation: shiba-mascot-blink 4.6s linear infinite;
+    animation: shiba-mascot-blink 4.6s linear 1;
   }
 }
 @keyframes shiba-mascot-gaze {
@@ -1010,7 +1010,7 @@ select:focus-visible,
 .shiba-destination-panel { width: var(--shiba-context-w); min-width: var(--shiba-context-w); background: var(--sidebar-surface); border-right: 1px solid var(--border-1); border-radius: 0; }
 .shiba-app-rail { background: var(--sidebar-surface); border-right: 1px solid var(--border-1); }
 .shiba-content-card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.shiba-app-shell { --shiba-context-w: 264px; --shiba-shell-gap: 0; }
+.shiba-app-shell { --shiba-context-w: 216px; --shiba-shell-gap: 0; }
 .shiba-app-shell .shiba-context-panel { background: var(--sidebar-surface); box-shadow: none; }
 .shiba-app-shell .shiba-nav-item { min-height: 40px; }
 .shiba-app-shell .shiba-context-panel > div:first-child { min-height: 32px; }

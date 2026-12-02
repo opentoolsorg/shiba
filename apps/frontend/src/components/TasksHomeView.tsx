@@ -507,11 +507,11 @@ export function TasksHomeView({
       </header>
       <div className="mx-auto flex w-full max-w-[1180px] flex-col px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
         <section className="mx-auto w-full max-w-[720px] text-center">
-          <div className="mb-4 flex items-center justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-3)]">
+          <div className="sr-only mb-4 items-center justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-3)]">
             <CircleDot className="size-3 text-[var(--primary)]" aria-hidden="true" />
             <span>Shiba team workspace</span>
           </div>
-          <h1 className="shiba-agent-display text-[clamp(2rem,4vw,3rem)] leading-[1.08] tracking-[-0.02em] text-[var(--fg)]">
+          <h1 className="shiba-agent-display text-[clamp(1.8rem,3.4vw,2.4rem)] leading-[1.08] tracking-[-0.02em] text-[var(--fg)]">
             Hand off the work.<br />Come back to an answer.
           </h1>
           <p className="mx-auto mt-3 max-w-[34rem] text-[13px] leading-6 text-[var(--muted-foreground-2)]">
