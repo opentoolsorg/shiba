@@ -19,6 +19,7 @@ employeeAccessResponse | authenticated | * | ^/api/governance/employees/[^/]+/ac
 adminFlagsResponse | authenticated | GET | ^/api/admin/flags$ | session | Deployment-operator read of the runtime flag registry; secret values are never exposed.
 observabilityResponse | authenticated | * | ^/api/observability$ | session |
 outputArchiveResponse | authenticated | * | ^/api/run-output-archives(?:/|$) | session |
+recordedSkillResponse | authenticated | POST | ^/api/runs/[^/]+/skill-draft/?$ | session | Compiles a completed owner/session run into a draft skill; replay remains approval-gated.
 slackInstallationResponse | authenticated | * | ^/api/slack/installations(?:/|$) | session |
 slackSyncEventsResponse | authenticated | * | ^/api/slack/sync/events$ | signature | Slack channel synchronization events; raw-body HMAC verified before durable processing.
 slackSyncResponse | authenticated | * | ^/api/slack/sync(?:/|$) | session | Workspace sync metadata and member account management; no token or ciphertext leaves the Worker.
