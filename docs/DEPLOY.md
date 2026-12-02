@@ -59,6 +59,16 @@ npx wrangler deploy --dry-run --config apps/backend/wrangler.jsonc
 
 ---
 
+## Voice synthesis configuration
+
+`POST /api/voice/speak` uses the existing Workers AI binding and the existing
+`FILES` R2 bucket. No new binding or migration is required. The checked-in
+deployment enables the Workers AI adapter with `TTS_PROVIDER=cloudflare`; set
+empty or `none` to disable it. Generated MP3 objects are cached under
+`voice-tts/<sha256>.mp3`, where the digest covers exactly the input text and
+effective voice id. Unknown provider values fail closed instead of silently
+selecting a provider.
+
 ## Staging Worker first (recommended)
 
 Use an isolated Alchemy stage so live hostnames and stores are never touched.

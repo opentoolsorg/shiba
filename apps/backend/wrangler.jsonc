@@ -51,6 +51,8 @@
     "EMPLOYEE_EMAIL_DOMAIN": "",
     // Set to "none" to opt out even if the service and tokens are configured.
     "CONNECTOR_PROVIDER": "openconnector",
+    // Speech synthesis uses Workers AI by default. Set empty or `none` to disable it.
+    "TTS_PROVIDER": "cloudflare",
     "VAULT_WRITE_V2": "0",
     "SHIBA_PERSONAL_LOCAL_EXECUTION": "0",
     "SHIBA_TEAM_MODEL_SESSIONS": "0",
