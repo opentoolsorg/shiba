@@ -32,6 +32,7 @@ const DASHBOARD_VIEW_IDS = [
   "agents",
   "inbox",
   "memory",
+  "operations",
   "files",
   "notes",
   "projects",
