@@ -191,7 +191,7 @@ function TaskRow({
         : "bg-[var(--section)] text-[var(--muted-foreground-1)]";
 
   return (
-    <article className="rounded-[var(--radius-card-sm)] border border-[color-mix(in_oklch,var(--border-1)_72%,transparent)] bg-[var(--card)] px-3 py-3 shadow-[var(--sh-plate)]" data-testid={`task-row-${item.id}`}>
+    <article className="rounded-lg px-2 py-3 transition-colors hover:bg-[var(--secondary)]" data-testid={`task-row-${item.id}`}>
       <div className="flex items-start gap-2.5">
         <span className={`mt-1.5 size-2 shrink-0 rounded-full ${isWorking ? "bg-[var(--primary)]" : "bg-[var(--muted-foreground-3)]"}`} aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -236,13 +236,13 @@ function TaskQueue({
   onOpenApproval?: (approvalId: string) => void;
 }): JSX.Element {
   return (
-    <section aria-label={title} className="rounded-[var(--radius-card)] bg-[var(--panel)] p-2">
+    <section aria-label={title} className="py-2">
       <header className="flex items-baseline justify-between px-2 pb-2 pt-1.5">
         <h2 className="text-xs font-semibold text-[var(--muted-foreground-1)]">{title}</h2>
         <span className="font-mono text-[10px] tabular-nums text-[var(--muted-foreground-3)]">{items.length}</span>
       </header>
       {items.length > 0 ? (
-        <div className="space-y-1.5">
+        <div className="divide-y divide-[var(--border-1)]">
           {items.map((item) => (
             <TaskRow key={item.id} item={item} onOpenRun={onOpenRun} onOpenApproval={onOpenApproval} />
           ))}
@@ -262,7 +262,7 @@ export interface NeedsYouSuggestion {
 function SuggestionCards({ items, onDo, onDismiss }: { items: NeedsYouSuggestion[]; onDo: (item: NeedsYouSuggestion) => void; onDismiss: (id: string) => void }): JSX.Element | null {
   if (items.length === 0) return null;
   return (
-    <section aria-label="Suggestions" className="mx-auto mt-6 w-full max-w-[760px] rounded-[var(--radius-card)] border border-[color-mix(in_oklch,var(--border-1)_72%,transparent)] bg-[var(--card)] p-2 shadow-[var(--sh-plate)]">
+    <section aria-label="Suggestions" className="mx-auto mt-6 w-full max-w-[760px] border-t border-[var(--border-1)] px-2 py-3">
       <header className="flex items-center px-2 pb-1 pt-1">
         <h2 className="text-xs font-semibold text-[var(--muted-foreground-1)]">Suggestions</h2>
       </header>
@@ -475,7 +475,7 @@ export function TasksHomeView({
   return (
     <main className="min-h-0 flex-1 overflow-y-auto bg-[var(--paper)]">
       {/* Top Header Bar for the tasks page */}
-      <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center justify-between border-b border-[var(--border-1)] bg-[var(--chrome)]/90 px-4 backdrop-blur sm:px-6">
+      <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center justify-between border-b border-[var(--border-1)] bg-[var(--bg)] px-4 sm:px-6">
         <div className="flex items-center gap-2.5">
           {onToggleAgents ? (
             <button
@@ -505,16 +505,16 @@ export function TasksHomeView({
           ) : null}
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-[1180px] flex-col px-4 pb-16 pt-10 sm:px-8 sm:pt-14 lg:pt-[7vh]">
+      <div className="mx-auto flex w-full max-w-[1180px] flex-col px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
         <section className="mx-auto w-full max-w-[720px] text-center">
           <div className="mb-4 flex items-center justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-3)]">
             <CircleDot className="size-3 text-[var(--primary)]" aria-hidden="true" />
             <span>Shiba team workspace</span>
           </div>
-          <h1 className="font-display text-[clamp(2.4rem,5vw,4rem)] leading-[0.98] tracking-[-0.02em] text-[var(--fg)]">
+          <h1 className="shiba-agent-display text-[clamp(2rem,4vw,3rem)] leading-[1.08] tracking-[-0.02em] text-[var(--fg)]">
             Hand off the work.<br />Come back to an answer.
           </h1>
-          <p className="mx-auto mt-4 max-w-[34rem] text-sm leading-6 text-[var(--muted-foreground-2)]">
+          <p className="mx-auto mt-3 max-w-[34rem] text-[13px] leading-6 text-[var(--muted-foreground-2)]">
             Put your agents side by side. They can work while you focus on what comes next.
           </p>
         </section>
