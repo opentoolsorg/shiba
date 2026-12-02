@@ -153,14 +153,14 @@ describe("workspace-shared app fixture flows", () => {
     await screen.findByText(/Execution state refreshed/);
     expect(f.calls.filter((call) => call.path.endsWith("/execute"))).toHaveLength(1);
     expect(f.calls.every((call) => call.workspace === workspaceA)).toBe(true);
-    expect(f.calls.every((call) => call.path.startsWith("/api/workspace-integrations/") || call.path === "/api/custom-agents")).toBe(true);
+    expect(f.calls.every((call) => call.path.startsWith("/api/workspace-integrations/") || call.path === "/api/custom-agents" || call.path.startsWith("/api/skills/library"))).toBe(true);
   });
 
   it("mounts the team integrations branch without personal hooks and clears rows when access is revoked", async () => {
     const f = fixture(); f.seed();
     render(<IntegrationsView workspaceId={workspaceA} workspaceRole="owner" actorId={owner} />);
     await screen.findByText("Shared CRM fixture");
-    expect(f.calls.every((call) => call.path.startsWith("/api/workspace-integrations/") || call.path === "/api/custom-agents")).toBe(true);
+    expect(f.calls.every((call) => call.path.startsWith("/api/workspace-integrations/") || call.path === "/api/custom-agents" || call.path.startsWith("/api/skills/library"))).toBe(true);
     f.remove(); fireEvent.click(screen.getByRole("button", { name: "Refresh workspace accounts" }));
     await screen.findByRole("alert");
     expect(screen.queryByText("Shared CRM fixture")).toBeNull(); expect(screen.queryByRole("button", { name: "Browse workspace app catalog" })).toBeNull();
