@@ -23,7 +23,7 @@ it("keeps stored unknown and cancelled thread statuses distinct", () => {
   expect(navStatusDotClass("completed")).toContain("success");
 });
 
-describe("five-area desktop shell", () => {
+describe("six-area desktop shell", () => {
   it.each(APP_NAV_ITEMS)("marks the area for $id and exposes its actual destinations", ({ id }) => {
     const onNavigate = vi.fn();
     render(
@@ -35,7 +35,7 @@ describe("five-area desktop shell", () => {
       </AppShell>,
     );
     const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(rail).getAllByRole("button")).toHaveLength(5);
+    expect(within(rail).getAllByRole("button")).toHaveLength(6);
     const area = areaForView(id);
     expect(
       within(rail).getByRole("button", { name: area.label }).getAttribute("aria-current"),
@@ -153,7 +153,7 @@ describe("mobile navigation", () => {
     const css = readFileSync(resolve(import.meta.dirname, "../styles.css"), "utf8");
     expect(css).toMatch(/\.shiba-navigation-sheet \{[^}]*width:\s*min\(340px,\s*calc\(100vw - 1rem\)\)/);
   });
-  it("makes every current view directly reachable and closes after selection", () => {
+  it("makes every primary destination directly reachable and closes after selection", () => {
     const onNavigate = vi.fn(),
       onClose = vi.fn();
     render(
@@ -161,7 +161,7 @@ describe("mobile navigation", () => {
     );
     const areas = screen.getByRole("navigation", { name: "Workspace areas" });
     for (const item of APP_NAV_ITEMS) {
-      fireEvent.click(within(areas).getByRole("button", { name: navigationLabel(item.id) }));
+      fireEvent.click(within(areas).getAllByRole("button", { name: navigationLabel(item.id) })[0]!);
       expect(onNavigate).toHaveBeenLastCalledWith(item.id);
     }
     expect(onClose).toHaveBeenCalledTimes(APP_NAV_ITEMS.length);

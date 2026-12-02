@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type JSX, type ComponentPropsWithRe
 import {
   FileText,
   HelpCircle,
+  Home,
   ListChecks,
   MessagesSquare,
   Moon,
@@ -100,6 +101,7 @@ export function navStatusDotClass(status: string, live?: boolean): string {
 }
 
 const AREA_ICONS = {
+  home: Home,
   work: ListChecks,
   chat: MessagesSquare,
   team: Users,

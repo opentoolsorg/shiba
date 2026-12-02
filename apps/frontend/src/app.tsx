@@ -1,7 +1,7 @@
 import { RepeatRoutineDialog } from "./components/RoutinesView";
 import { routineSourceFromRun, type RoutineSource } from "./routines";
 import { AppShell, AppAreaSidebar } from "./layouts/AppShell";
-import { pathForView, readNavigationView } from "./app-navigation";
+import { isAppNavView, navigationLabel, pathForView, readNavigationView } from "./app-navigation";
 import { connectedTaskDefault } from "./supported-task-routes";
 import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-search";
 /**
@@ -373,7 +373,7 @@ function toolRunInput(run: ToolRunRecord): Record<string, unknown> {
 }
 
 type MainView = AppNavView;
-const DEFAULT_VIEW: MainView = "tasks";
+const DEFAULT_VIEW: MainView = "home";
 /**
  * A bare /settings/ lands on Overview; an explicit ?section= deep-link keeps its section.
  * normalizeSettingsSection validates the requested section against the settings nav.
@@ -382,7 +382,7 @@ function settingsSectionFromSearch(search: string): string {
   return normalizeSettingsSection(new URLSearchParams(search).get("section") || "overview");
 }
 /** Views that work inside a team workspace; every other view is personal-only. */
-const TEAM_WORKSPACE_VIEWS: readonly string[] = ["dashboard", "team", "work", "threads", "collaboration", "custom-agents", "skills", "providers", "integrations", "files", "notes", "projects", "settings"];
+const TEAM_WORKSPACE_VIEWS: readonly string[] = ["home", "dashboard", "team", "work", "threads", "collaboration", "custom-agents", "skills", "providers", "integrations", "files", "notes", "projects", "settings"];
 
 // Room/run links retain precedence over a view selector, including legacy /app links.
 function viewFromUrl(): AppNavView | null {
@@ -1054,7 +1054,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   }, [sharedRoomScope]);
   const [sharedHandoffId, setSharedHandoffId] = useState<string | undefined>();
   const [sharedEmployeeId, setSharedEmployeeId] = useState<string | undefined>();
-  const sharedWork = useWorkTasks(signedIn ? orchestratorName : null, teamWorkspaceId, signedIn && (mainView === "work" || mainView === "dashboard" || mainView === "custom-agents"));
+  const sharedWork = useWorkTasks(signedIn ? orchestratorName : null, teamWorkspaceId, signedIn && (mainView === "work" || mainView === "dashboard" || mainView === "home" || mainView === "custom-agents"));
   useEffect(() => { setSharedHandoffId(undefined); setSharedEmployeeId(undefined); }, [teamWorkspaceId, orchestratorName]);
   const projectContexts = useProjectContexts(privateDataEnabled ? orchestratorName : null);
   useEffect(() => setProjectContextId(""), [signedIn, orchestratorName]);
@@ -1754,7 +1754,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView]);
   const approvalsEnabled =
-    privateDataEnabled && (mainView === "approvals" || mainView === "tasks" || mainView === "threads" || mainView === "dashboard" || mainView === "work" || mainView === "diff");
+    privateDataEnabled && (mainView === "approvals" || mainView === "tasks" || mainView === "threads" || mainView === "dashboard" || mainView === "home" || mainView === "work" || mainView === "diff");
   const workspaceEventsEnabled =
     Boolean(teamWorkspaceId) && (mainView === "tasks" || mainView === "work" || mainView === "threads");
   const workspaceLive = useWorkspaceEvents({
@@ -1801,7 +1801,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   }, [storedApprovals]);
   const agentPrincipals = useAgentPrincipals(
     refreshToken,
-    privateDataEnabled && (mainView === "tasks" || mainView === "threads" || mainView === "dashboard" || mainView === "work"),
+    privateDataEnabled && (mainView === "tasks" || mainView === "threads" || mainView === "dashboard" || mainView === "home" || mainView === "work"),
   );
 
   const toolRuns = useMemo(() => Object.values(runsById) as ToolRunRecord[], [runsById]);
@@ -3478,7 +3478,7 @@ function employeeConversationRoomTitle(name: string): string {
           : null;
 
   const panelProps = { scope, onScopeChange: handleScopeChange } as const;
-  const isNavId = (id: string): id is AppNavView => APP_NAV_ITEMS.some((item) => item.id === id);
+  const isNavId = (id: string): id is AppNavView => isAppNavView(id);
   const privateData = privateDataEnabled && sessionRegistryOwner === orchestratorName;
   const personalOnlyNotice = Boolean(teamWorkspaceId) && !TEAM_WORKSPACE_VIEWS.includes(mainView);
   const noMailboxCounts: Partial<MailboxCounts> = {};
@@ -3777,7 +3777,7 @@ function employeeConversationRoomTitle(name: string): string {
             <span className="shiba-workspace-indicator" aria-hidden="true">{teamWorkspaceId ? "T" : "P"}</span>
             <span className="truncate font-medium" title={teamWorkspaceId ? (teamWorkspace?.name ?? "Team workspace") : "Personal workspace"}>{teamWorkspaceId ? (teamWorkspace?.name ?? "Team workspace") : "Personal workspace"}</span>
             <span className="hidden text-[var(--muted-foreground-3)] sm:inline" aria-hidden="true">/</span>
-            <span className="hidden truncate text-[var(--muted-foreground-2)] sm:inline">{APP_NAV_ITEMS.find((item) => item.id === mainView)?.label ?? "Threads"}</span>
+            <span className="hidden truncate text-[var(--muted-foreground-2)] sm:inline">{navigationLabel(mainView)}</span>
           </div>
           <div className="ml-auto flex items-center gap-1.5">
             <Tooltip content="Command menu" shortcut="⌘K" side="bottom">
@@ -4097,7 +4097,7 @@ function employeeConversationRoomTitle(name: string): string {
               agentsOpen={!sessionsCollapsed}
             />
             </div>
-          ) : mainView === "dashboard" ? (
+          ) : (mainView === "dashboard" || mainView === "home") ? (
 
             <DashboardView
               runs={retainedRuns}

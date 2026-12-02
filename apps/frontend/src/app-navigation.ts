@@ -1,4 +1,5 @@
 export type AppNavView =
+  | "home"
   | "work"
   | "dashboard"
   | "tasks"
@@ -35,6 +36,21 @@ export interface AppNavItem {
 }
 
 export const APP_NAV_ITEMS: AppNavItem[] = [
+  { id: "home", label: "Home", description: "Needs you, working now, and recent completions" },
+  { id: "threads", label: "Chat", description: "Conversations and live sessions" },
+  { id: "work", label: "Work", description: "Tasks, runs, automations, and outputs" },
+  { id: "custom-agents", label: "Team", description: "Employees, members, access, and agents" },
+  { id: "memory", label: "Knowledge", description: "Memory, files, notes, projects, and skills" },
+  { id: "settings", label: "Settings", description: "Deployment, integrations, and operator settings" },
+];
+
+/**
+ * Every routable dashboard view. APP_NAV_ITEMS is only the six primary rail
+ * destinations; legacy/detail destinations remain reachable here until their
+ * replacement tabs exist and route retirement lands.
+ */
+export const APP_NAV_DESTINATIONS: AppNavItem[] = [
+  { id: "home", label: "Home", description: "Needs you, working now, and recent completions" },
   { id: "work", label: "Work", description: "Tasks, Board & Timeline" },
   { id: "tasks", label: "Tasks", description: "Agent task queues & handoff" },
   { id: "threads", label: "Threads", description: "Conversations & Live Sessions" },
@@ -45,11 +61,7 @@ export const APP_NAV_ITEMS: AppNavItem[] = [
   { id: "analytics", label: "Analytics", description: "Usage & Run Insights" },
   { id: "approvals", label: "Approvals", description: "Review & Decision Queue" },
   { id: "swarm", label: "Swarm", description: "Run Lanes, Modes & Share Links" },
-  {
-    id: "collaboration",
-    label: "Collaboration",
-    description: "Private rooms for people and agents",
-  },
+  { id: "collaboration", label: "Collaboration", description: "Private rooms for people and agents" },
   { id: "team", label: "Team", description: "Workspaces, members and invitations" },
   { id: "providers", label: "Providers", description: "Connect AI Coding Agents" },
   { id: "skills", label: "Skills", description: "Your Saved Skills" },
@@ -64,41 +76,38 @@ export const APP_NAV_ITEMS: AppNavItem[] = [
   { id: "notes", label: "Notes", description: "Markdown notes with slash commands" },
   { id: "projects", label: "Projects", description: "Group files and notes" },
   { id: "outputs", label: "Outputs", description: "Run deliverables and generated media" },
-  {
-    id: "integrations",
-    label: "Integrations",
-    description: "Providers, Channels & Platform Services",
-  },
+  { id: "integrations", label: "Integrations", description: "Providers, Channels & Platform Services" },
   { id: "remote", label: "Remote Access", description: "Paired Local Computers & Daemon Fleet" },
   { id: "settings", label: "Settings", description: "Deployment & Operator Settings" },
 ];
 
-export type AppArea = "work" | "chat" | "team" | "knowledge" | "settings";
+export type AppArea = "home" | "work" | "chat" | "team" | "knowledge" | "settings";
 export const APP_AREAS: readonly {
   id: AppArea;
   label: string;
   defaultView: AppNavView;
   views: readonly AppNavView[];
 }[] = [
+  { id: "home", label: "Home", defaultView: "home", views: ["home"] },
+  { id: "chat", label: "Chat", defaultView: "threads", views: ["threads", "collaboration"] },
   {
     id: "work",
     label: "Work",
     defaultView: "work",
-    views: ["work", "tasks", "approvals", "diff", "swarm", "dashboard"],
+    views: ["work", "tasks", "approvals", "diff", "swarm", "automations", "outputs", "dashboard"],
   },
-  { id: "chat", label: "Chat", defaultView: "threads", views: ["threads", "collaboration"] },
   {
     id: "team",
     label: "Team",
     defaultView: "custom-agents",
-    views: ["custom-agents", "chief-of-staff", "employee-tools", "providers", "skills", "agents", "team"],
+    views: ["custom-agents", "chief-of-staff", "employee-tools", "providers", "agents", "team"],
   },
-  { id: "knowledge", label: "Knowledge", defaultView: "memory", views: ["memory", "files", "notes", "projects", "outputs", "spaces"] },
+  { id: "knowledge", label: "Knowledge", defaultView: "memory", views: ["memory", "skills", "spaces", "files", "notes", "projects"] },
   {
     id: "settings",
     label: "Settings",
     defaultView: "settings",
-    views: ["settings", "integrations", "inbox", "automations", "activity", "analytics", "remote"],
+    views: ["settings", "integrations", "inbox", "activity", "analytics", "remote"],
   },
 ];
 export function areaForView(view: AppNavView) {
@@ -107,12 +116,13 @@ export function areaForView(view: AppNavView) {
   return area;
 }
 const VIEW_ALIASES: Record<string, AppNavView> = {
+  dashboard: "home",
   "run-registry": "analytics",
   orchestrator: "activity",
   mailbox: "inbox",
 };
 export function isAppNavView(raw: string | null): raw is AppNavView {
-  return APP_NAV_ITEMS.some((item) => item.id === raw);
+  return APP_NAV_DESTINATIONS.some((item) => item.id === raw);
 }
 function readView(raw: string | null): AppNavView | null {
   const view = raw ? (VIEW_ALIASES[raw] ?? raw) : null;
@@ -131,7 +141,9 @@ export function readNavigationView(pathname: string, search: string): AppNavView
     ["list", "board", "timeline", "organization"].includes(params.get("view") ?? "")
   )
     return "work";
-  return pathView ?? readView(params.get("tab")) ?? readView(params.get("view"));
+  const selected = pathView ?? readView(params.get("tab")) ?? readView(params.get("view"));
+  if (selected) return selected;
+  return ["/", "/app", "/app/"].includes(pathname) ? "home" : null;
 }
 
 /** Destination labels distinguish a surface from its containing area. */
@@ -142,5 +154,5 @@ export function navigationLabel(view: AppNavView): string {
     team: "Members",
     collaboration: "Rooms",
   };
-  return labels[view] ?? APP_NAV_ITEMS.find((item) => item.id === view)?.label ?? view;
+  return labels[view] ?? APP_NAV_DESTINATIONS.find((item) => item.id === view)?.label ?? view;
 }
