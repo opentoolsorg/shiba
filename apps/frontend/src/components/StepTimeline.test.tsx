@@ -42,4 +42,32 @@ describe("child run observations", () => {
     expect(screen.getByText("run_123")).toBeTruthy();
     expect(screen.getAllByText("running").length).toBeGreaterThan(0);
   });
+
+  it("keeps nested and overflow payload fields inspectable", () => {
+    const body = JSON.stringify({
+      kind: "tool_result",
+      status: "completed",
+      answer: { command: "pnpm typecheck" },
+      warnings: ["Do not deploy"],
+      one: 1,
+      two: 2,
+      three: 3,
+      four: 4,
+      five: 5,
+      six: 6,
+      hiddenOverflow: "still inspectable",
+    });
+    render(<StepTimeline
+      messages={[{ id: "structured", role: "assistant", parts: [{ type: "text", text: body }] }]}
+      isStreaming={false}
+      pendingApprovals={[]}
+      decisions={{}}
+      onDecideApproval={vi.fn()}
+    />);
+
+    const disclosure = screen.getByText("Full payload").closest("details");
+    expect(disclosure?.textContent).toContain("pnpm typecheck");
+    expect(disclosure?.textContent).toContain("Do not deploy");
+    expect(disclosure?.textContent).toContain("still inspectable");
+  });
 });

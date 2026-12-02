@@ -112,6 +112,14 @@ function StructuredPayload({ payload, compact = false }: { payload: Record<strin
           ))}
         </dl>
       ) : null}
+      <details className="mt-2">
+        <summary className="min-h-11 cursor-pointer select-none text-[11px] font-medium text-[var(--muted-foreground-2)] transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-8">
+          Full payload
+        </summary>
+        <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-control)] border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[11px] leading-4 text-[var(--muted-foreground-1)]">
+          {JSON.stringify(payload, null, 2)}
+        </pre>
+      </details>
     </div>
   );
 }
