@@ -228,6 +228,7 @@ const ROUTES: RouteCase[] = [
   get("/api/sandboxes/sbx_1/info", 401, "sandbox-routes"),
   post("/api/sandboxes/sbx_1/exec", 401, "sandbox-routes"),
   post("/api/voice/transcribe", 401, "voice-routes"),
+  post("/api/voice/speak", 401, "voice-routes"),
   get("/api/screenshots/sh_1", 401, "screenshots-routes"),
   get("/api/e2e-evidence/ev_1/report.json", 401, "e2e-evidence-routes"),
   get("/api/sessions", 401, "sessions-routes"),

@@ -60,6 +60,7 @@ webhook is unchanged and is unrelated to this reporting adapter.
 | `CODEX_MODEL` | `openai/gpt-5.3-codex` | Codex default model |
 | `GROK_MODEL` | `xai/grok-4.6` | Grok default model; medium reasoning effort |
 | `PI_MODEL` | `anthropic/claude-sonnet-4-6` | Pi default model |
+| `TTS_PROVIDER` | `cloudflare` | Workers AI speech synthesis for `POST /api/voice/speak`; empty or `none` disables voice synthesis |
 | `AGENT_HARNESS` | `opencode` | Deployment fallback; a task can select a harness explicitly |
 | `SLACK_AGENT_HARNESS` | `AGENT_HARNESS`, then `claude-code` | Harness for Slack-originated runs (mentions, DMs, /shiba) |
 | `SHIBA_CLAUDE_SUBSCRIPTION` | `0` in wrangler defaults | Set `1` to enable the deprecated `claude-subscription` harness — may violate Anthropic terms; prefer API Claude Code or explicitly paired local Claude Code ([model auth](/docs/model-auth/)) |

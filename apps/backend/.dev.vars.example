@@ -191,6 +191,8 @@
 
 # Use the HTTP fallback locally, or set CONNECTOR_PROVIDER=none to opt out.
 CONNECTOR_PROVIDER=openconnector
+# Voice synthesis provider (wrangler defaults to cloudflare; empty or none disables /api/voice/speak)
+# TTS_PROVIDER=cloudflare
 # OPEN_CONNECTOR_URL=
 # OPEN_CONNECTOR_ADMIN_TOKEN=
 # OPEN_CONNECTOR_RUNTIME_TOKEN=

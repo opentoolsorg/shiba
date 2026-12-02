@@ -25,6 +25,8 @@
     "EMPLOYEE_EMAIL_DOMAIN": "",
     "AGENT_HARNESS": "opencode",
     "CONNECTOR_PROVIDER": "openconnector",
+    // Speech synthesis uses Workers AI by default. Set empty or `none` to disable it.
+    "TTS_PROVIDER": "cloudflare",
     "SHIBA_PERSONAL_LOCAL_EXECUTION": "0",
     "SHIBA_TEAM_MODEL_SESSIONS": "0",
     "SHIBA_SHARED_COMPUTER": "0",
