@@ -15,6 +15,9 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Authenticated voice synthesis through `POST /api/voice/speak`, with explicit
+  `TTS_PROVIDER` selection, Cloudflare Workers AI MP3 output, bounded input, and
+  an opaque SHA-256 text/voice cache in R2.
 - Employee runtime operation controls: bounded delegation, cancellation fencing,
   memory promotion, inspectable employee memory, workspace goal/plan ledgers,
   and honest employee readiness state.
