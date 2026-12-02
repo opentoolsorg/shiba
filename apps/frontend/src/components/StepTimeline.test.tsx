@@ -20,7 +20,26 @@ describe("child run observations", () => {
     const disclosure = screen.getByText(warning).closest("details");
     expect(disclosure).not.toBeNull();
     expect(disclosure?.hasAttribute("open")).toBe(false);
-    expect(screen.getByText(body)).toBeTruthy();
+    expect(screen.queryByText(body)).toBeNull();
+    expect(screen.getByText("run result")).toBeTruthy();
+    expect(screen.getAllByText("completed").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Copy agent reply" })).toBeTruthy();
+  });
+
+
+  it("renders observation JSON as compact structured fields instead of raw JSON", () => {
+    const body = '{"kind":"child_run_observation","runId":"run_123","status":"running"}';
+    render(<StepTimeline
+      messages={[{ id: "observation", role: "assistant", parts: [{ type: "text", text: body }] }]}
+      isStreaming={false}
+      pendingApprovals={[]}
+      decisions={{}}
+      onDecideApproval={vi.fn()}
+    />);
+
+    expect(screen.queryByText(body)).toBeNull();
+    expect(screen.getByText("child run observation")).toBeTruthy();
+    expect(screen.getByText("run_123")).toBeTruthy();
+    expect(screen.getAllByText("running").length).toBeGreaterThan(0);
   });
 });

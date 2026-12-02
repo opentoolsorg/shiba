@@ -59,6 +59,63 @@ function splitUntrustedChildRunData(text: string): { warning: string; body: stri
   return { warning: UNTRUSTED_CHILD_RUN_WARNING, body: text.slice(prefix.length) };
 }
 
+
+function humanizeKind(kind: string): string {
+  return kind.replace(/[_.-]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function parseStructuredPayload(text: string): Record<string, unknown> | null {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return null;
+  try {
+    const value = JSON.parse(trimmed) as unknown;
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+    return value as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function scalarPayloadEntries(payload: Record<string, unknown>): [string, string][] {
+  return Object.entries(payload).flatMap(([key, value]) => {
+    if (key === "kind") return [];
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      return [[humanizeKind(key), String(value)] as [string, string]];
+    }
+    if (value == null) return [];
+    if (Array.isArray(value)) return [[humanizeKind(key), `${value.length} item${value.length === 1 ? "" : "s"}`] as [string, string]];
+    if (typeof value === "object") return [[humanizeKind(key), "Nested data"] as [string, string]];
+    return [];
+  }).slice(0, 7);
+}
+
+function StructuredPayload({ payload, compact = false }: { payload: Record<string, unknown>; compact?: boolean }) {
+  const kind = typeof payload.kind === "string" ? humanizeKind(payload.kind) : "Structured data";
+  const status = typeof payload.status === "string" ? payload.status
+    : typeof payload.state === "string" ? payload.state
+    : typeof payload.result === "string" ? payload.result
+    : null;
+  const entries = scalarPayloadEntries(payload);
+  return (
+    <div className={`rounded-[var(--radius-control)] border border-[var(--border-1)] bg-[var(--surface-muted)]/60 ${compact ? "p-2" : "p-3"}`}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5">
+        <span className="font-medium text-[var(--fg)]">{kind}</span>
+        {status ? <span className="rounded-full bg-[var(--secondary)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted-foreground-2)]">{status}</span> : null}
+      </div>
+      {entries.length > 0 ? (
+        <dl className="mt-2 grid gap-x-4 gap-y-1 text-[11px] leading-4 sm:grid-cols-2">
+          {entries.map(([key, value]) => (
+            <div key={key} className="min-w-0">
+              <dt className="inline text-[var(--muted-foreground-3)]">{key}: </dt>
+              <dd className="inline break-words text-[var(--muted-foreground-1)]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
+  );
+}
+
 function RailIcon({ kind }: { kind: "tool" | "text" | "approval" }) {
   if (kind === "text") {
     return <ShibaMark className="size-4" decorative />;
@@ -249,16 +306,28 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                         {untrustedChildRun.warning}
                       </summary>
                       {untrustedChildRun.body ? (
-                        <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-control)] bg-[var(--surface-muted)] p-2 font-mono text-[11px] leading-5 text-[var(--muted-foreground-1)]">
-                          {untrustedChildRun.body}
-                        </pre>
+                        (() => {
+                          const payload = parseStructuredPayload(untrustedChildRun.body);
+                          return payload ? (
+                            <div className="mt-2"><StructuredPayload payload={payload} compact /></div>
+                          ) : (
+                            <p className="mt-2 rounded-[var(--radius-control)] bg-[var(--surface-muted)] p-2 text-[11px] leading-5 text-[var(--muted-foreground-2)]">
+                              Child run observation payload unavailable or malformed.
+                            </p>
+                          );
+                        })()
                       ) : null}
                     </details>
                   ) : (
                     <div className="min-w-0 flex-1 py-1 text-[var(--fg)]">
-                      <pre className="whitespace-pre-wrap font-sans text-sm break-words leading-relaxed">
-                        {text}
-                      </pre>
+                      {(() => {
+                        const payload = parseStructuredPayload(text);
+                        return payload ? <StructuredPayload payload={payload} /> : (
+                          <pre className="whitespace-pre-wrap font-sans text-sm break-words leading-relaxed">
+                            {text}
+                          </pre>
+                        );
+                      })()}
                     </div>
                   )}
                   <MessageCopyButton text={text} label="Copy agent reply" />
@@ -327,9 +396,14 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                     <summary className="cursor-pointer text-[11px] font-mono text-[var(--muted-foreground-2)] hover:text-[var(--fg)] transition-colors select-none">
                       Output
                     </summary>
-                    <pre className="mt-1 whitespace-pre-wrap font-mono text-xs text-[var(--muted-foreground-2)] bg-[var(--card)] p-3 rounded-[var(--radius-button)] border border-[var(--border-1)] max-h-56 overflow-auto">
-                      {output}
-                    </pre>
+                    {(() => {
+                      const payload = parseStructuredPayload(output);
+                      return payload ? <div className="mt-1"><StructuredPayload payload={payload} compact /></div> : (
+                        <pre className="mt-1 whitespace-pre-wrap font-mono text-xs text-[var(--muted-foreground-2)] bg-[var(--card)] p-3 rounded-[var(--radius-button)] border border-[var(--border-1)] max-h-56 overflow-auto">
+                          {output}
+                        </pre>
+                      );
+                    })()}
                   </details>
                 ) : null}
                 {waiting && pendingApproval ? (

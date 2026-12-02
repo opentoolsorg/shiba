@@ -4220,139 +4220,10 @@ function employeeConversationRoomTitle(name: string): string {
                   ]}
                 />
                 {showEmployeeOnboarding ? <div className="max-h-[65vh] shrink-0 overflow-y-auto"><EmployeeOnboarding onSelect={setupEmployee} onSkip={dismissEmployeeOnboarding} /></div> : null}
-                {/* Keep the existing session actions on nonempty threads. */}
-                <div className={`${threadHasWork ? "flex" : "hidden"} border-b border-[var(--border-1)] bg-[var(--card)]/60 px-3 sm:px-5 xl:px-6 py-2.5 items-center justify-between gap-3 shrink-0`}>
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {/* Desktop sidebar toggle button */}
-                    <Tooltip
-                      content={sessionsCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                      shortcut="⌘B"
-                      side="bottom"
-                    >
-                      <button
-                        type="button"
-                        onClick={toggleSessionsCollapsed}
-                        aria-label={sessionsCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                        aria-expanded={!sessionsCollapsed}
-                        className="hidden lg:flex w-7 h-7 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] items-center justify-center transition-colors shrink-0"
-                      >
-                        <svg
-                          aria-hidden="true"
-                          className="w-4 h-4"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          {sessionsCollapsed ? (
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={1.8}
-                              d="M13 5l7 7-7 7M5 5l7 7-7 7"
-                            />
-                          ) : (
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={1.8}
-                              d="M11 19l-7-7 7-7m8 14l-7-7 7-7"
-                            />
-                          )}
-                        </svg>
-                      </button>
-                    </Tooltip>
-
-                    {/* Mobile open sessions button */}
-                    <Tooltip content="Open sessions drawer" side="bottom">
-                      <button
-                        type="button"
-                        onClick={() => setMobileSessionsOpen(true)}
-                        aria-label="Open sessions"
-                        className="lg:hidden w-7 h-7 touch:w-11 touch:h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] flex items-center justify-center transition-colors shrink-0"
-                      >
-                        <svg
-                          aria-hidden="true"
-                          className="w-4 h-4"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={1.8}
-                            d="M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4M15 4h4a1 1 0 011 1v14a1 1 0 01-1 1h-4M12 4v16"
-                          />
-                        </svg>
-                      </button>
-                    </Tooltip>
-
-                    <Tooltip content="Shiba Coding Agent" side="bottom">
-                      <span className="shrink-0 cursor-default">
-                        <ShibaMark className="size-6" decorative />
-                      </span>
-                    </Tooltip>
-<ConversationWorkspaceHeading
-                      title={appToolsWork && conversationMode === "work" ? activeWebSession?.name ?? "New app task" : liveSession ? liveSession.title : "New coding task"}
-                      mode={conversationMode}
-                      appToolsWork={appToolsWork}
-                      executionTargetKind={executionTargetKind}
-                      runTarget={runTarget}
-                      repoUrl={repoUrl}
-                      artifactWorkspaceName={artifactWorkspaceName}
-                      machineName={localComputers.find((computer) => computer.machineId === selectedLocalMachineId)?.hostname}
-                    />
-                    {threadHasWork && sessionApiAvailable && activeWebSession && selectedSessionId !== "default" ? (
-                      <ThreadTitleEditor
-                        key={selectedSessionId}
-                        sessionId={selectedSessionId}
-                        name={activeWebSession.name}
-                        onRenamed={(renamed) => setWebSessions((current) => applyThreadRename(current, renamed))}
-                      />
-                    ) : null}
-                    <span
-                      className={conversationMode === "chat"
-                        ? "text-[10px] font-mono font-bold uppercase tracking-wider border border-[var(--primary)]/40 text-[var(--primary)] px-2 py-0.5 shrink-0"
-                        : `text-[10px] font-mono font-bold uppercase tracking-wider border px-2 py-0.5 shrink-0 ${statusChipClass(liveSession?.status ?? "ready")}`}
-                    >
-                      {conversationMode === "chat" ? "Chat only" : statusLabel(liveSession?.status ?? "ready")}
-                    </span>
-                  </div>
-
-                  <div className="hidden md:flex items-center gap-4 text-xs font-mono text-[var(--muted-foreground-2)] shrink-0">
-                    <Tooltip content="Tool runs currently in flight" side="bottom">
-                      <span className="cursor-default">
-                        <span className="text-[var(--muted-foreground-2)]">Active</span>{" "}
-                        <span className="text-[var(--primary)] font-bold">{toolRuns.length}</span>
-                      </span>
-                    </Tooltip>
-                    <Tooltip content="Actions waiting for human approval" side="bottom">
-                      <span className="cursor-default">
-                        <span className="text-[var(--muted-foreground-2)]">Approvals</span>{" "}
-                        <span
-                          className={
-                            pendingApprovals.length + visibleStoredApprovals.length > 0
-                              ? "font-bold text-[var(--warning-fg)]"
-                              : "font-bold text-[var(--muted-foreground-2)]"
-                          }
-                        >
-                          {pendingApprovals.length + visibleStoredApprovals.length}
-                        </span>
-                      </span>
-                    </Tooltip>
-                    <Tooltip content="Retained runs in this workspace" side="bottom">
-                      <span className="cursor-default">
-                        <span className="text-[var(--muted-foreground-2)]">Runs</span>{" "}
-                        <span className="text-[var(--fg)] font-bold">{allRuns.length}</span>
-                      </span>
-                    </Tooltip>
-                  </div>
-                </div>
-
                 {/* PENDING APPROVALS STRIP */}
                 {pendingApprovalCount > 0 ||
                 approvalAnnouncement ? (
-                  <div className="bg-[var(--card)] border-b border-[var(--border-1)] px-3 sm:px-5 xl:px-6 py-3 flex items-center justify-between gap-3 shadow-[var(--sh-card)] z-10 shrink-0">
+                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-1)] px-3 py-2 sm:px-5 xl:px-6">
                     <p
                       className="text-sm font-medium text-[var(--fg)]"
                       role="status"
@@ -4389,7 +4260,7 @@ function employeeConversationRoomTitle(name: string): string {
                       <button
                         type="button"
                         onClick={() => setMainView("approvals")}
-                        className="shrink-0 text-xs font-semibold text-[var(--warning-fg)] border border-[color-mix(in_oklch,var(--warning-fg)_40%,transparent)] bg-[color-mix(in_oklch,var(--warning-fg)_10%,transparent)] hover:bg-[var(--warning-fg)]/15 rounded-[var(--radius-button)] px-3 py-1.5 touch:min-h-11 transition-colors"
+                        className="min-h-9 shrink-0 rounded-[var(--radius-button)] px-3 text-xs font-medium text-[var(--warning-fg)] transition-colors hover:bg-[var(--secondary)] touch:min-h-11"
                       >
                         Review
                       </button>
@@ -4467,8 +4338,8 @@ function employeeConversationRoomTitle(name: string): string {
                   </div>
                 ) : null}
 
-                <details className={`${runtimeMainEmployee ? "hidden " : ""}mx-3 mt-3 shrink-0 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)]/70 px-3 py-2 sm:mx-5 xl:mx-8`}>
-                  <summary className="cursor-pointer select-none text-xs font-medium text-[var(--muted-foreground-1)]">
+                <details className={`${runtimeMainEmployee ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}>
+                  <summary className="cursor-pointer select-none text-[11px] font-medium text-[var(--muted-foreground-3)] transition-colors hover:text-[var(--fg)]">
                     Task history · {taskHistoryItems.length}
                   </summary>
                   <div className="mt-3 max-h-[35vh] overflow-y-auto">
@@ -4549,7 +4420,7 @@ function employeeConversationRoomTitle(name: string): string {
                   className={
                     chat.messages.length === 0 && !reviewThreadId
                       ? `flex flex-col min-h-0 ${conversationMode === "chat" ? "flex-auto xl:flex-1" : "flex-1"}`
-                      : "border-t border-[var(--border-1)] bg-[var(--card)]/60 px-3 sm:px-5 xl:px-8 pt-3 sm:pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))] shrink-0"
+                      : "shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
                   }
                   style={runtimeMainEmployee ? { display: "none" } : undefined}
                 >

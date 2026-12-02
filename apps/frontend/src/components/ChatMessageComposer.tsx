@@ -134,7 +134,7 @@ export function ChatMessageComposer({
             onSubmit(event, { computerRunId });
           } else onSubmit(event);
         }}
-        className="w-full [container-type:inline-size] rounded-[var(--radius-card-lg)] border border-[var(--input-border)] bg-[var(--input)] shadow-none flex flex-col px-2 py-2 relative group focus-within:border-[var(--ring)] transition-colors"
+        className="w-full [container-type:inline-size] rounded-[var(--radius-card-lg)] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--shadow-card)] flex flex-col px-2 py-2 relative group focus-within:border-[var(--ring)] transition-colors"
       >
         {queue && queue.items.length > 0 ? (
           <div role="group" aria-label="Queued messages" data-testid="chat-queue" className="flex flex-col gap-0.5 border-b border-[var(--line)] pb-2">
