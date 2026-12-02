@@ -27,6 +27,7 @@ export const SCOPES = [
   "memory:write",
   "knowledge:read",
   "runs:read",
+  "rooms:read",
   "sandbox:exec",
   "mcp:external",
   "integrations:read",

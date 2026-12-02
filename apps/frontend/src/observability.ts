@@ -1,7 +1,7 @@
 import type { DashboardObservation } from "@shiba/shared";
 import { z } from "zod";
 
-const statusSchema = z.strictObject({ errors: z.boolean(), analytics: z.boolean(), metrics: z.boolean() });
+const statusSchema = z.strictObject({ errors: z.boolean(), analytics: z.boolean(), metrics: z.boolean(), traces: z.boolean() });
 let reportRenderError: (() => void) | undefined;
 
 export function reportDashboardRenderError(): void {

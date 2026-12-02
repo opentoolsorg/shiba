@@ -132,6 +132,7 @@ const READ_TIER_SCOPES: readonly Scope[] = [
   "memory:read",
   "knowledge:read",
   "runs:read",
+  "rooms:read",
   "integrations:read",
 ];
 const WRITE_TIER_ADDITIONS: readonly Scope[] = ["email:draft", "memory:write"];
@@ -162,7 +163,7 @@ function expandScopes(input: readonly string[]): Scope[] | null {
 
 function grantAccessForScopes(scopes: readonly Scope[]): "read" | "write" | "full" {
   if (scopes.some((scope) => ![
-    "gmail:read", "email:read", "memory:read", "knowledge:read", "runs:read", "integrations:read",
+    "gmail:read", "email:read", "memory:read", "knowledge:read", "runs:read", "rooms:read", "integrations:read",
     "email:draft", "memory:write",
   ].includes(scope))) return "full";
   if (scopes.some((scope) => scope === "email:draft" || scope === "memory:write")) return "write";

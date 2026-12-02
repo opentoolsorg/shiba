@@ -15,7 +15,8 @@ import {
   type ToolSet,
 } from "ai";
 import type { Env } from "../env.js";
-import { recordRunOutcome } from "../observability.js";
+import { createRunTracer, recordRunOutcome, type RunTracer } from "../observability.js";
+import { runTraceSpanId } from "../run-trace.js";
 import { flag } from "../config/flags.js";
 import { publishFilesAsPullRequest } from "../github.js";
 import {
@@ -317,6 +318,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
         let journalPublisher: Awaited<ReturnType<typeof createRunJournalPublisher>> | undefined;
         let recoveryStore: ExecutionRecoveryStore | undefined;
         let executionInput: CodingTaskInput | undefined;
+        let runTrace: RunTracer | undefined;
         let recovering = false;
         // T42: the adapter and the publish step append milestones here;
         // the result envelope carries them back to the orchestrator.
@@ -347,6 +349,13 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
             ? [{ role: "user", text: typeof savedInput === "string" ? savedInput : JSON.stringify(savedInput) }]
             : this.messages.map((message) => ({ role: message.role, text: messageText(message) })));
           executionInput = input;
+          const traceRunId = input.runId ?? `agent-tool:${input.dispatchApprovalId ?? input.sandboxId}`;
+          runTrace = createRunTracer(this.env, {
+            runId: traceRunId,
+            ...(input.dispatchApprovalId ? { approvalId: input.dispatchApprovalId } : {}),
+            ...(input.dispatchInputHash ? { inputHash: input.dispatchInputHash } : {}),
+            ...(input.dispatchEnvelopeHash ? { envelopeHash: input.dispatchEnvelopeHash } : {}),
+          }, (promise) => (this.ctx as DurableObjectState | undefined)?.waitUntil?.(promise));
           if (input.personalExecution && (verifyStandinEnabled(this.env) ||
             !await revalidatePersonalExecutionSnapshot(this.env, input.personalExecution))) {
             throw new Error("Personal execution cannot use a stand-in or an expired account grant.");
@@ -489,6 +498,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
               signal,
               signals: runSignals,
               approvedInput: input,
+              trace: runTrace,
               ...(recovery ? { recovery } : {}),
               ...(recoveryStore ? {
                 onPrepared: async (capsule: PreparedRuntimeExecution) => {
@@ -608,7 +618,25 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
             checkCancelled();
           }
           if (result.status === "completed" && publishPullRequest && input.deferPullRequestPublish !== true) {
-            const published = await this.publishResult(input, result, signal);
+            const publishStart = Date.now();
+            let publishFailed = false;
+            let published: Awaited<ReturnType<OpenCodeAgent["publishResult"]>>;
+            try {
+              published = await this.publishResult(input, result, signal);
+            } catch (error) {
+              publishFailed = true;
+              throw error;
+            } finally {
+              runTrace?.record({
+                kind: "effect",
+                name: "effect.pull_request_publish",
+                startTime: publishStart,
+                endTime: Date.now(),
+                ok: !publishFailed,
+                parentSpanId: runTraceSpanId(traceRunId, "tool", "tool.delegate_coding_task"),
+                attributes: { "shiba.effect": "pull_request_publish" },
+              });
+            }
             pullUrl = published.pullUrl;
             screenshotUrl = published.screenshotUrl;
             browserE2eManifestUrl = published.browserE2eManifestUrl;
