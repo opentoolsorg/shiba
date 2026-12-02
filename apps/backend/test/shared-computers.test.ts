@@ -7,6 +7,7 @@ import { handleSharedComputers } from "../src/shared-computer-routes.js";
 import { computerInputArgv } from "../src/shared-computer-runtime.js";
 import { readComputerRow, type SharedComputerEnv } from "../src/shared-computer-store.js";
 import { signComputerOperation } from "../src/shared-computer-auth.js";
+import { hashToolArgs } from "../src/mcp-gateway.js";
 import { createTeamWorkspace, createTeamWorkspaceInvitation, acceptTeamWorkspaceInvitation, getTeamWorkspaceMembership } from "../src/team-workspaces-store.js";
 import { createCollaborationRoom, addCollaborationMember, humanActorId } from "../src/collaboration-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -78,9 +79,21 @@ describe("separate native-funded offline shared computer, real SQLite/DO with fa
     expect((await f.call(`/sessions/${draft.id}/start`, { ...f.review(draft), sharedDisplayConsent: true })).response.status).toBe(403);
     expect((await f.call(`/sessions/${draft.id}/fund`, { ...f.review(draft), billingConsent: true })).response.status).toBe(403);
     const funded = await f.fund(draft); expect(f.starts).toHaveLength(0); const running = await f.start(funded);
-    expect(running).toMatchObject({ state: "running", consumed: true, contract: { internet: false, credentials: null, sources: [], purpose: "offline-human-desktop" } });
-    expect(f.starts).toEqual([{ image: IMAGE, instance: "standard-1", enableInternet: false, env: { SHIBA_COMPUTER_EXPIRES_AT: String(funded.contract.expiresAt) }, labels: { purpose: "offline-desktop", session: running.id } }]);
+    expect(running).toMatchObject({ state: "running", consumed: true, contract: { internet: false, credentials: null, sources: [], purpose: "offline-human-desktop", instance: "standard-2", resources: { vcpu: 1, memoryMiB: 6144, diskMB: 12000 } } });
+    expect(f.starts).toEqual([{ image: IMAGE, instance: "standard-2", enableInternet: false, env: { SHIBA_COMPUTER_EXPIRES_AT: String(funded.contract.expiresAt) }, labels: { purpose: "offline-desktop", session: running.id } }]);
     await f.call(`/sessions/${funded.id}/start`, { ...f.review(funded), sharedDisplayConsent: true }); expect(f.starts).toHaveLength(1);
+  });
+  it("rejects a pre-deploy standard-1 contract without consuming its start approval", async () => {
+    const f = await fixture(), funded = await f.fund();
+    const row = f.sqlite.prepare("SELECT binding_json,contract_json FROM shared_computer_sessions WHERE id=?").get(funded.id) as { binding_json: string; contract_json: string };
+    const binding = JSON.parse(row.binding_json), contract = JSON.parse(row.contract_json);
+    contract.instance = "standard-1"; contract.resources = { vcpu: 0.5, memoryMiB: 4096, diskMB: 8000 }; contract.estimatedContainerOverageUsd = 0.007;
+    const digest = await hashToolArgs({ binding, contract });
+    f.sqlite.prepare("UPDATE shared_computer_sessions SET contract_json=?,digest=? WHERE id=?").run(JSON.stringify(contract), digest, funded.id);
+    auth.user = OWNER;
+    const result = await f.call(`/sessions/${funded.id}/start`, { expectedVersion: funded.version, digest, reviewed: true, sharedDisplayConsent: true });
+    expect(result.response.status).toBe(403); expect(f.starts).toHaveLength(0);
+    expect(f.sqlite.prepare("SELECT state,consumed FROM shared_computer_sessions WHERE id=?").get(funded.id)).toEqual({ state: "funded", consumed: 0 });
   });
   it("does not let a workspace manager or room agent confer deployment billing", async () => {
     const f = await fixture(); expect((await f.call("/sessions/prepare", { ...f.input, fundingMember: f.input.viewers[0] })).response.status).toBe(409);

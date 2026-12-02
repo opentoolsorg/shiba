@@ -201,6 +201,7 @@ export const Worker = Cloudflare.Worker("Worker", {
   env: {
     GATEWAY_ID: "default",
     CONNECTOR_PROVIDER: "openconnector",
+    TTS_PROVIDER: "cloudflare",
     VAULT_WRITE_V2: "0",
     SHIBA_PERSONAL_LOCAL_EXECUTION: "0",
     SHIBA_TEAM_MODEL_SESSIONS: "0",
@@ -211,6 +212,7 @@ export const Worker = Cloudflare.Worker("Worker", {
     SHIBA_OPEN_TELEMETRY: "0",
     POSTHOG_HOST: "",
     OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "",
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "",
     SHIBA_SHARED_COMPUTER: "0",
     SHIBA_SHARED_COMPUTER_IMAGE: "",
     FOUNDER_AUTOMATIC_READS_ENABLED: "false",
@@ -252,7 +254,7 @@ export const Worker = Cloudflare.Worker("Worker", {
     SHIBA_CURSOR_SUBSCRIPTION: "0",
     SHIBA_ANTIGRAVITY_SUBSCRIPTION: "0",
     // Must match the Sandbox container's instanceType.
-    INSTANCE_TYPE: "standard-1",
+    INSTANCE_TYPE: "standard-2",
     // Public hostname for preview URLs + absolute screenshot links (T33).
     // Preview stages use their validated workers.dev host, never the live origin.
     WORKER_HOSTNAME: workerHost,
@@ -401,7 +403,8 @@ export const Worker = Cloudflare.Worker("Worker", {
       ...(process.env.SANDBOX_IMAGE
         ? { image: process.env.SANDBOX_IMAGE }
         : { context: "./apps/backend", dockerfile: "./apps/backend/Dockerfile" }),
-      instanceType: "standard-1",
+      instanceType: "standard-2",
+      schedulingPolicy: "durable_object",
       maxInstances: isPreview ? 1 : 10,
     }),
 
@@ -526,6 +529,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "SHIBA_OPEN_TELEMETRY",
       "POSTHOG_HOST",
       "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+      "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
       "AUTOMATIONS_ENABLED",
       "VAULT_WRITE_V2",
       "AGENT_HARNESS",
@@ -621,6 +625,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "BETTER_AUTH_VERIFICATION_FROM",
       "GMAIL_REDIRECT_URI",
       "CONNECTOR_PROVIDER",
+      "TTS_PROVIDER",
       "OPEN_CONNECTOR_URL",
     ]),
   },

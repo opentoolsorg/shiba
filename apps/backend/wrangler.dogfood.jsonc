@@ -25,6 +25,8 @@
     "EMPLOYEE_EMAIL_DOMAIN": "",
     "AGENT_HARNESS": "opencode",
     "CONNECTOR_PROVIDER": "openconnector",
+    // Speech synthesis uses Workers AI by default. Set empty or `none` to disable it.
+    "TTS_PROVIDER": "cloudflare",
     "SHIBA_PERSONAL_LOCAL_EXECUTION": "0",
     "SHIBA_TEAM_MODEL_SESSIONS": "0",
     "SHIBA_SHARED_COMPUTER": "0",
@@ -64,7 +66,7 @@
     "SHIBA_CODEX_DEVICE_AUTH": "0",
     "SHIBA_CURSOR_SUBSCRIPTION": "0",
     "SHIBA_ANTIGRAVITY_SUBSCRIPTION": "0",
-    "INSTANCE_TYPE": "standard-1",
+    "INSTANCE_TYPE": "standard-2",
     "WORKER_HOSTNAME": "",
     "BETTER_AUTH_URL": "https://shiba-ai-coworker-dogfood.opentoolsorg.workers.dev",
     "ROLE_MODEL_MAP": "{\"orchestrator\":{\"harness\":\"codex\",\"model\":\"openai/gpt-6-sol\"},\"explorer\":{\"harness\":\"codex\",\"model\":\"openai/gpt-6-sol\"},\"fixer\":{\"harness\":\"claude-code\",\"model\":\"anthropic/claude-sonnet-5-5\"},\"reviewer\":{\"harness\":\"opencode\",\"model\":\"opencode-go/gpt-6.1-sol\"},\"designer\":{\"harness\":\"claude-code\",\"model\":\"anthropic/claude-opus-5-5\"}}"

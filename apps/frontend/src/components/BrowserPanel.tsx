@@ -29,8 +29,8 @@ const STATUS = {
   paused: { label: "Paused", tone: "pending" },
   closed: { label: "Closed", tone: "neutral" },
 } as const;
-const BUTTON = "min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--ink)] [@media(hover:hover)]:hover:bg-[var(--panel-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50";
-const FIELD = "min-h-11 min-w-0 border border-[var(--input-line)] bg-[var(--paper)] px-2 text-xs text-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+const BUTTON = "inline-flex min-h-9 touch:min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-transparent bg-transparent px-2.5 text-[11px] font-medium text-[var(--muted-foreground-1)] [@media(hover:hover)]:hover:bg-[var(--secondary)] [@media(hover:hover)]:hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50";
+const FIELD = "min-h-9 touch:min-h-11 min-w-0 rounded-[var(--radius-control)] border border-[var(--input-border)] bg-[var(--input)] px-2 text-xs text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
 const KEYS = ["Enter", "Tab", "Escape", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"] as const;
 const POLL_MS = 1750;
 
@@ -176,19 +176,32 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
 
   return (
     <section aria-labelledby={titleId} data-browser-expanded={active && expanded ? "" : undefined}
-      className="mx-3 mt-3 max-h-[35dvh] min-w-0 shrink-0 overflow-y-auto overscroll-contain border border-[var(--line)] bg-[var(--card)] sm:mx-5 sm:max-h-[44dvh] xl:mx-8">
-      <div className="sticky top-0 z-[1] flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-[var(--card)] px-3 py-2.5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 id={titleId} className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-            <Monitor className="size-4 shrink-0" aria-hidden="true" /> Browser
+      className={active
+        ? "mx-3 mt-3 max-h-[35dvh] min-w-0 shrink-0 overflow-y-auto overscroll-contain rounded-[var(--radius-card-sm)] border border-[var(--border-1)] bg-[var(--card)] sm:mx-5 sm:max-h-[44dvh] xl:mx-8"
+        : "mx-3 mt-2 min-w-0 shrink-0 overflow-hidden sm:mx-5 xl:mx-8"}>
+      <div className={active
+        ? "sticky top-0 z-[1] flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-[var(--card)] px-3 py-2"
+        : "flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 py-1"}>
+        <div className={active ? "flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1" : "flex min-w-0 flex-1 items-center gap-x-2 gap-y-1"}>
+          <h2 id={titleId} className={active
+            ? "inline-flex items-center gap-1.5 text-xs font-medium text-[var(--fg)]"
+            : "inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--muted-foreground-1)]"}>
+            <Monitor className={active ? "size-3.5 shrink-0" : "size-3 shrink-0"} aria-hidden="true" /> Browser
           </h2>
-          <div role="status">
-            {frame ? <ToneChip {...STATUS[frame.state]} /> : <ToneChip tone="neutral" label={offline ? "Unavailable" : "Checking…"} />}
+          <div role="status" className={active ? "" : "inline-flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground-2)]"}>
+            {active ? (
+              frame ? <ToneChip {...STATUS[frame.state]} /> : <ToneChip tone="neutral" label={offline ? "Unavailable" : "Checking…"} />
+            ) : (
+              <>
+                <span className="size-1.5 rounded-full bg-[var(--muted-foreground-3)]" aria-hidden="true" />
+                <span>{frame ? STATUS[frame.state].label : offline ? "Unavailable" : "Checking…"}</span>
+              </>
+            )}
           </div>
-          {frame?.state === "none" ? <p className="text-xs text-[var(--ink-2)]">Turn on Browser in Chat and ask Shiba to open a site.</p> : null}
-          {frame?.state === "closed" ? <p className="text-xs text-[var(--ink-2)]">Ask Shiba to open a site to start a new session.</p> : null}
+          {frame?.state === "none" ? <p className={active ? "text-xs text-[var(--muted-foreground-1)]" : "min-w-0 flex-1 truncate text-[11px] text-[var(--muted-foreground-3)]"}>Turn on Browser in Chat and ask Shiba to open a site.</p> : null}
+          {frame?.state === "closed" ? <p className={active ? "text-xs text-[var(--muted-foreground-1)]" : "min-w-0 flex-1 truncate text-[11px] text-[var(--muted-foreground-3)]"}>Ask Shiba to open a site to start a new session.</p> : null}
         </div>
-        {active ? <div className="flex flex-wrap gap-2">
+        {active ? <div className="flex flex-wrap gap-1">
           {controlling ? (
             <>
               <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "handback" }); }}>Hand back</button>
@@ -210,18 +223,18 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
           </button>
         </div> : null}
       </div>
-      {offline ? <p role="alert" className="px-3 pb-3 text-xs text-[var(--ink-2)]">The browser couldn’t be reached. This panel will retry automatically.</p> : null}
-      {actionError ? <p role="alert" className="px-3 pb-3 text-xs text-[var(--destructive-fg)]">The browser didn’t accept that action. Check its current state and try again.</p> : null}
+      {offline ? <p role="alert" className={active ? "px-3 pb-2 text-[11px] text-[var(--muted-foreground-1)]" : "px-1 pb-1 text-[11px] text-[var(--muted-foreground-1)]"}>The browser couldn’t be reached. This panel will retry automatically.</p> : null}
+      {actionError ? <p role="alert" className={active ? "px-3 pb-2 text-[11px] text-[var(--destructive-fg)]" : "px-1 pb-1 text-[11px] text-[var(--destructive-fg)]"}>The browser didn’t accept that action. Check its current state and try again.</p> : null}
       {active ? (
         <div>
-          <div className="flex min-w-0 flex-wrap justify-between gap-2 border-t border-[var(--line)] px-3 py-2 text-xs">
-            <div className="min-w-0 break-all text-[var(--ink-2)]"><span className="sr-only">Current URL: </span>{frame.url ?? "Waiting for browser address…"}</div>
-            {frame.state === "paused" ? <p className="text-[var(--ink)]">{controlling ? frame.recording ? "You’re recording a demonstration. Secrets you type are masked." : "You’re in control. Shiba is paused." : "Shiba is paused while a person controls the browser."}</p> : null}
-            {frame.skillId ? <p className="text-[var(--ink)]">Demo drafted as a disabled skill ({frame.steps ?? 0} steps). Review it in Skills before enabling.</p> : null}
+          <div className="flex min-w-0 flex-wrap justify-between gap-2 border-t border-[var(--border-1)] px-3 py-2 text-[11px]">
+            <div className="min-w-0 break-all text-[var(--muted-foreground-1)]"><span className="sr-only">Current URL: </span>{frame.url ?? "Waiting for browser address…"}</div>
+            {frame.state === "paused" ? <p className="text-[var(--fg)]">{controlling ? frame.recording ? "You’re recording a demonstration. Secrets you type are masked." : "You’re in control. Shiba is paused." : "Shiba is paused while a person controls the browser."}</p> : null}
+            {frame.skillId ? <p className="text-[var(--fg)]">Demo drafted as a disabled skill ({frame.steps ?? 0} steps). Review it in Skills before enabling.</p> : null}
           </div>
           <div id={previewId} hidden={!expanded}>
           {expanded && image ? (
-            <div className="grid justify-items-center border-t border-[var(--line)] bg-[var(--panel-2)]">
+            <div className="grid justify-items-center border-t border-[var(--border-1)] bg-[var(--surface-muted)]">
               {controlling ? <button type="button" aria-label="Click the browser viewport; keyboard activation clicks the center" className="min-w-0 max-w-full cursor-crosshair focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ring)]"
                 onClick={(event) => {
                   const bounds = viewport.current?.getBoundingClientRect();
@@ -230,11 +243,11 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
                   if (point) void send({ action: "input", input: { kind: "click", x: point.x, y: point.y } });
                 }}>{image}</button> : image}
             </div>
-          ) : expanded ? <p className="border-t border-[var(--line)] px-3 py-4 text-xs text-[var(--ink-2)]">Waiting for a browser frame…</p> : null}
+          ) : expanded ? <p className="border-t border-[var(--border-1)] px-3 py-3 text-[11px] text-[var(--muted-foreground-1)]">Waiting for a browser frame…</p> : null}
           {expanded && controlling ? (
-            <div className="flex flex-wrap items-end gap-3 border-t border-[var(--line)] p-3">
+            <div className="flex flex-wrap items-end gap-3 border-t border-[var(--border-1)] p-3">
               <form className="flex min-w-0 flex-1 basis-64 items-end gap-2" onSubmit={sendText} autoComplete="off">
-                <label className="grid min-w-0 flex-1 gap-1 text-xs text-[var(--ink-2)]">Text to send
+                <label className="grid min-w-0 flex-1 gap-1 text-[11px] text-[var(--muted-foreground-1)]">Text to send
                   <input name="browser-text" type="password" className={FIELD} autoComplete="new-password" spellCheck={false} maxLength={2000} required />
                 </label>
                 <button type="submit" className={BUTTON} disabled={busy}>Send text</button>
@@ -244,7 +257,7 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
                 const key = new FormData(event.currentTarget).get("key");
                 if (typeof key === "string") void send({ action: "input", input: { kind: "key", key } });
               }}>
-                <label className="grid gap-1 text-xs text-[var(--ink-2)]">Key to press
+                <label className="grid gap-1 text-[11px] text-[var(--muted-foreground-1)]">Key to press
                   <select name="key" className={FIELD}>{KEYS.map((key) => <option key={key}>{key}</option>)}</select>
                 </label>
                 <button type="submit" className={BUTTON} disabled={busy}>Send key</button>

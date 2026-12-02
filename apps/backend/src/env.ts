@@ -20,6 +20,7 @@ export interface Env {
   POSTHOG_API_KEY?: string;
   SHIBA_OPEN_TELEMETRY?: string;
   OTEL_EXPORTER_OTLP_METRICS_ENDPOINT?: string;
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?: string;
   OTEL_EXPORTER_OTLP_HEADERS?: string;
   /** Cloudflare-provided immutable version metadata, never supplied by a caller. */
   CF_VERSION_METADATA?: { id: string; tag: string; timestamp: string };
@@ -699,5 +700,7 @@ export interface Env {
   SHIBA_VIDEO_GENERATION?: string;
   /** Explicit opt-in backend; uses the signed-in owner’s personal Google key. */
   SHIBA_VIDEO_BACKEND?: string;
+  /** Speech synthesis provider for `/api/voice/speak`; empty or `none` disables the lane. */
+  TTS_PROVIDER?: string;
 
 }
