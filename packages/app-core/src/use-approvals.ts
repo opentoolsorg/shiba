@@ -1,8 +1,9 @@
+import type { ApprovalListResponse } from "@shiba/sdk";
 import { useCallback } from "react";
 import { useAppCoreClient } from "./client.js";
 import { type AsyncResourceState, useAsyncResource } from "./resource.js";
 
-export type ApprovalList = { approvals?: unknown[]; decided?: unknown[] };
+export type ApprovalList = ApprovalListResponse;
 export type UseApprovalsResult = {
   state: AsyncResourceState<ApprovalList>;
   refresh: () => void;

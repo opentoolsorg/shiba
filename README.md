@@ -173,7 +173,7 @@ Still manual: add provider keys or subscriptions, create the Slack app from `sla
 
 ## Architecture and safety
 
-The pnpm monorepo contains a Cloudflare Worker backend, React dashboard, Astro docs/marketing site, shared wire contracts, sandbox runtime packages, and an Electron desktop prototype.
+The pnpm monorepo contains a Cloudflare Worker backend, React dashboard, Expo mobile approval scaffold, Astro docs/marketing site, shared wire contracts, sandbox runtime packages, and an Electron desktop prototype.
 
 Core invariants:
 

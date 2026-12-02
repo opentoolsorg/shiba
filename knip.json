@@ -75,6 +75,18 @@
       "entry": ["src/index.ts", "test/**/*.test.ts", "test/helpers.ts", "public/**/*"],
       "project": ["src/**/*.ts", "test/**/*.ts", "public/**/*.js"]
     },
+    "apps/mobile": {
+      "entry": [
+        "index.ts",
+        "app.json",
+        "metro.config.cjs",
+        "babel.config.cjs",
+        "vitest.config.ts",
+        "test/**/*.test.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx}", "test/**/*.ts", "index.ts", "*.cjs", "vitest.config.ts"],
+      "ignoreDependencies": ["@babel/core"]
+    },
     "packages/shared": {
       "entry": [
         "src/index.ts"

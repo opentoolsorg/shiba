@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Shiba",
+    "slug": "shiba-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "shiba",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "platforms": ["ios", "android"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.tryshiba.shiba"
+    },
+    "android": {
+      "package": "dev.tryshiba.shiba"
+    },
+    "extra": {
+      "artifactStatus": "development-scaffold"
+    }
+  }
+}

@@ -27,6 +27,10 @@ How to use this file:
   executor for local runner nodes, and outbound agent host control seams.
 - Mobile v1 API facade, mobile app-core device seams, and SDK architecture
   seams for the mobile application surface.
+- `apps/mobile`: an Expo React Native development scaffold that redeems
+  single-use pairing codes, stores and rotates revocable device credentials in
+  native secure storage, and exposes an explicit mobile approval inbox. It is
+  not a signed store artifact and does not claim native push delivery.
 - Cross-platform desktop packaging and first-run onboarding evidence: Linux
   AppImage packaging, macOS DMG install smoke validation, Windows NSIS install
   smoke validation, clearer activation guidance, connecting state, and safer
@@ -48,6 +52,10 @@ How to use this file:
 - Tagged releases: `scripts/release.mjs`, the `release.yml` one-button workflow,
   stable vs edge channels, source-release artifact publication, scoped npm
   dist-tags, and this changelog. See `docs/RELEASES.md`.
+
+### Security
+- SDK error redaction now covers compact device access JWTs and `shdr_`
+  device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Changed
 - Self-hosted Alchemy bootstrap now applies the append-only D1 migration history

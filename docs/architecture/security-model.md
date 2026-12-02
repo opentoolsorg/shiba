@@ -72,6 +72,8 @@ validation cannot pin DNS answers; strict anti-rebinding control belongs in an
 operator egress policy if a deployment needs it. APNs/FCM/Expo remain reserved
 future channel ids.
 
+The `apps/mobile` Expo scaffold consumes only this paired-device boundary. It stores the access/refresh credential family in native secure storage, refreshes through a single-flight rotation path so predecessor tokens are not replayed, renders the exact frozen approval input needed for informed review without reintroducing sealed environment ciphertext, fails closed for unknown approval kinds, and requires explicit approve/reject interaction. Revoking the device is the authoritative reverse action before local credential deletion. Native APNs/FCM/Expo push is still absent; the scaffold must not imply alert delivery parity with dashboard Web Push.
+
 ## Authority planes
 
 | Plane | Examples | Rule |
