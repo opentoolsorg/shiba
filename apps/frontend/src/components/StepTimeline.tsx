@@ -185,7 +185,6 @@ const UserMessageRow = memo(function UserMessageRow({
         <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
       </div>
       <div className="group flex max-w-[92%] items-end gap-1 md:max-w-[85%]">
-        <MessageCopyButton text={message.parts.map(partText).filter((text): text is string => text !== null).join("\n\n")} label="Copy your message" />
         <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-2xl rounded-tr-md bg-[var(--surface-subtle)] p-4 font-medium text-[var(--fg)]">
           {message.parts.map((part, index) => {
             const text = partText(part);
