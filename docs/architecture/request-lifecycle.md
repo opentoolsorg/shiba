@@ -37,6 +37,23 @@ channel-delivered work follow the same control shape.
   does not grant permission to publish, send, merge, post, purchase, or mutate an
   external system.
 
+## Current goal-ledger boundary
+
+`/api/employee-goals` owns workspace-scoped goal, plan, readiness, and lineage
+records. For a ready personal artifact-workspace goal, `POST
+/api/employee-goals/:id/execute` freezes the current goal outcome, materials,
+success criteria, plan version, employee profile version, and required output
+paths into the ordinary `/api/runs` approval intake. The minted approval remains
+the only execution authority; no sandbox starts when the goal is created,
+edited, or linked. After queueing, the ledger records the exact approval and
+deterministic run id, projects run/deliverable review state back onto the goal,
+and returns rejected approvals to planning for a new immutable plan version.
+
+This is a narrow vertical slice. Team-workspace goal execution still uses
+approved shared-room handoffs, repository and supplied-events lanes are not
+goal-executable through this route, publication remains separately authorized,
+and semantic quality still requires human review.
+
 ## Lane differences
 
 | Lane | Starts after approval with | Must return |
