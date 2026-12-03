@@ -255,6 +255,8 @@ export interface Env {
   SHIBA_PERSONAL_LOCAL_EXECUTION?: string;
   /** Explicit operator-funded, bounded native team text turns. Default off. */
   SHIBA_TEAM_MODEL_SESSIONS?: string;
+  /** Server-derived collaboration agent realtime presence. Exactly "1" enables; default off. */
+  SHIBA_AGENT_PRESENCE_V2?: string;
   /** Exact supported Workers AI model; changes invalidate prior funding grants. */
   SHIBA_TEAM_MODEL_MODEL?: string;
   /** Reason Network local companion dispatch is explicitly disabled unless set to "1". */

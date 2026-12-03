@@ -73,12 +73,17 @@ function makeDeps(overrides: Partial<TelegramDeps> = {}) {
   });
   const runBodies: Record<string, unknown>[] = [];
   const approvalBodies: Record<string, unknown>[] = [];
+  let lastThreadKey = "";
   const stub: OrchestratorStub = {
     fetch: async (request: Request) => {
       const url = request.url;
+      if (request.method === "GET" && url.endsWith("/api/approvals")) {
+        return Response.json({ approvals: [{ threadKey: lastThreadKey || `telegram:${CHAT_ID}`, approvalId: APPROVAL_ID, repoUrl: REPO, task: "fix it", status: "pending", createdAt: 1 }, { threadKey: lastThreadKey || `telegram:${CHAT_ID}`, approvalId: `pr-publish:agent-tool:${APPROVAL_ID}`, repoUrl: REPO, task: "publish", status: "pending", createdAt: 1, kind: "pr_publish", payload: { sha256: "a".repeat(64) } }], decided: [] });
+      }
       const body = (await request.json()) as Record<string, unknown>;
       if (url.endsWith("/api/runs")) {
         runBodies.push(body);
+        lastThreadKey = typeof body.threadKey === "string" ? body.threadKey : lastThreadKey;
         return Response.json({ ok: true, approvalId: APPROVAL_ID });
       }
       approvalBodies.push(body);
@@ -366,6 +371,7 @@ describe("handleTelegramWebhook callbacks", () => {
       approved: true,
       decidedBy: "telegram:42",
       source: "telegram",
+      expectedInputHash: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
     const answered = calls.find((c) => c.method === "answerCallbackQuery");
     expect(answered?.body.text).toBe("Approved — run starting.");
@@ -390,6 +396,7 @@ describe("handleTelegramWebhook callbacks", () => {
       approved: true,
       decidedBy: "telegram:42",
       source: "telegram",
+      expectedInputHash: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
   });
 
@@ -461,16 +468,13 @@ describe("handleTelegramWebhook callbacks", () => {
 
   it("still answers the callback when the card edit fails", async () => {
     const calls: BotCall[] = [];
-    const deps: TelegramDeps = {
+    const { deps } = makeDeps({
       call: async (method: string, body: Record<string, unknown>) => {
         calls.push({ method, body });
         if (method === "editMessageText") throw new Error("message is not modified");
         return { ok: true };
       },
-      resolveOrchestrator: async () => ({
-        fetch: async () => Response.json({ result: "approved" }),
-      }),
-    };
+    });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const response = await handleTelegramWebhook(

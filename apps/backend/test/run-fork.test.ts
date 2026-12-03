@@ -13,6 +13,7 @@ import {
   applySpineEvent,
   decideRunTransition,
   runInputHash,
+  storedApprovalInputHash,
   type QueuedRunInput,
   type Receipt,
   type ReceiptKind,
@@ -81,11 +82,11 @@ const forkBody = (parentRunId: string, body: Record<string, unknown> = {}, princ
     body: JSON.stringify(body),
   });
 
-const resolveBody = (approvalId: string) =>
+const resolveBody = (instance: CodingOrchestrator, approvalId: string) =>
   new Request("https://internal/api/approvals", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "U1" }),
+    body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "U1", expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never) }),
   });
 
 /** Mint a real run on the host, then stamp checkpoint signals onto it. */
@@ -242,7 +243,7 @@ describe("POST /api/runs/<id>/fork", () => {
     expect((forked[0]!.payload as { forkedFrom: unknown }).forkedFrom).toEqual(body.forkedFrom);
 
     // Approving mints the sibling run with lineage on the record.
-    const resolved = await instance.onRequest(resolveBody(body.approvalId));
+    const resolved = await instance.onRequest(resolveBody(instance, body.approvalId));
     expect(resolved.status).toBe(200);
     const child = instance.state.runs.find((r) => r.runId !== "run-parent");
     expect(child).toBeDefined();
@@ -307,7 +308,7 @@ describe("POST /api/runs/<id>/fork", () => {
     await seedParent(instance, true);
     const res = await instance.onRequest(forkBody("run-parent"));
     const { approvalId } = (await res.json()) as { approvalId: string };
-    await instance.onRequest(resolveBody(approvalId));
+    await instance.onRequest(resolveBody(instance, approvalId));
     const listed = (await (
       await instance.onRequest(new Request("https://internal/api/runs"))
     ).json()) as { runs: Array<{ runId: string; forkedFrom?: { runId: string } }> };

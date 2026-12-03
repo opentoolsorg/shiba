@@ -237,6 +237,13 @@ const DEFINITIONS = [
     description: "Video generation is disabled unless explicitly enabled.",
   },
   {
+    name: "SHIBA_AGENT_PRESENCE_V2",
+    source: "var",
+    default: "0",
+    description:
+      "Exactly \"1\" publishes server-derived collaboration agent presence (working/waiting-on-approval/idle) on room realtime sockets. Default off preserves human-only presence.",
+  },
+  {
     name: "VAULT_KEYRING",
     source: "secret",
     description:

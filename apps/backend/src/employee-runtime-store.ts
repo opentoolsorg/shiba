@@ -312,6 +312,20 @@ export class EmployeeRuntimeStore {
     if (!existing || String(existing.sql).includes("'personal'")) return;
     const legacy = `${table}_scope_legacy`;
     this.exec(`ALTER TABLE ${table} RENAME TO ${legacy}`);
+    // The rebuild SELECTs columns the legacy table may predate; add them
+    // additively to the legacy copy before the INSERT..SELECT, or init fails
+    // on older production tables (no such column: topic).
+    const legacyColumns = (): string[] => this.exec(`PRAGMA table_info(${legacy})`).map((row) => String(row.name));
+    const ensureLegacyColumn = (column: string, ddl: string): void => {
+      if (!legacyColumns().includes(column)) this.exec(`ALTER TABLE ${legacy} ADD COLUMN ${ddl}`);
+    };
+    if (table === "employee_runtime_memories") {
+      ensureLegacyColumn("topic", "topic TEXT");
+      ensureLegacyColumn("origin", "origin TEXT NOT NULL DEFAULT 'manual'");
+    } else {
+      ensureLegacyColumn("retired_at", "retired_at INTEGER");
+      ensureLegacyColumn("undo_of", "undo_of TEXT");
+    }
     if (table === "employee_runtime_memories") {
       this.exec(`CREATE TABLE employee_runtime_memories(
         id TEXT PRIMARY KEY,
@@ -444,9 +458,11 @@ export class EmployeeRuntimeStore {
     if (overflow > 0) {
       const placeholders = protectedMemoryIds.map(() => "?").join(",");
       const exclusion = protectedMemoryIds.length ? `AND id NOT IN (${placeholders})` : "";
+      const overflowPartitionSql = scope === "personal" ? `AND scope='personal' AND conversation_id=?` : `AND scope=?`;
+      const overflowPartitionParam = scope === "personal" ? (input.conversationId ?? "") : scope;
       const deletable = Number(this.exec(
-        `SELECT COUNT(*) AS n FROM employee_runtime_memories WHERE essential=0 ${exclusion}`,
-        ...protectedMemoryIds,
+        `SELECT COUNT(*) AS n FROM employee_runtime_memories WHERE essential=0 ${exclusion} ${overflowPartitionSql}`,
+        ...protectedMemoryIds, overflowPartitionParam,
       )[0]?.n ?? 0);
       if (deletable < overflow) {
         throw new InputError("Memory storage is full; adding this memory would evict a protected source memory.");
@@ -467,7 +483,7 @@ export class EmployeeRuntimeStore {
     );
     this.exec(`INSERT INTO employee_runtime_memory_fts(memory_id,content) VALUES(?,?)`, memory.id, memory.content);
     this.appendMemoryJournal({ action: "create", memory: null, after: memory, actor: memory.origin ?? "manual", now });
-    this.pruneMemories([...protectedMemoryIds, memory.id]);
+    this.pruneMemories([...protectedMemoryIds, memory.id], { scope, conversationId: memory.conversationId });
     return memory;
   }
 
@@ -544,10 +560,22 @@ export class EmployeeRuntimeStore {
     return rows.map(rowToMemory);
   }
 
-  private pruneMemories(protectedMemoryIds: readonly string[] = []): void {
+  private pruneMemories(protectedMemoryIds: readonly string[] = [], partition?: { scope: string; conversationId?: string }): void {
     const protectedIds = [...new Set(protectedMemoryIds)];
     const placeholders = protectedIds.map(() => "?").join(",");
     const exclusion = protectedIds.length ? `AND id NOT IN (${placeholders})` : "";
+    // A write may only evict memory inside its own scope partition: personal
+    // writes prune only their own conversation, employee writes only employee
+    // memory, team writes only team memory. Narrower-scope callers must never
+    // delete wider memory as a side effect of writing.
+    const partitionSql = partition
+      ? partition.scope === "personal"
+        ? `AND scope='personal' AND conversation_id=?`
+        : `AND scope=?`
+      : "";
+    const partitionParams: Array<string | number | boolean | null> = partition
+      ? [partition.scope === "personal" ? (partition.conversationId ?? "") : partition.scope]
+      : [];
     const essentialCount = Number(this.exec(`SELECT COUNT(*) AS n FROM employee_runtime_memories WHERE essential=1`)[0]?.n ?? 0);
     const protectedNonessential = protectedIds.length
       ? Number(this.exec(
@@ -557,12 +585,12 @@ export class EmployeeRuntimeStore {
       : 0;
     const keepNonessential = Math.max(0, MAX_MEMORIES - essentialCount - protectedNonessential);
     const kept = new Set(this.exec(
-      `SELECT id FROM employee_runtime_memories WHERE essential=0 ${exclusion} ORDER BY updated_at DESC,rowid DESC LIMIT ?`,
-      ...protectedIds, keepNonessential,
+      `SELECT id FROM employee_runtime_memories WHERE essential=0 ${exclusion} ${partitionSql} ORDER BY updated_at DESC,rowid DESC LIMIT ?`,
+      ...protectedIds, ...partitionParams, keepNonessential,
     ).map((row) => String(row.id)));
     const candidates = this.exec(
-      `SELECT id FROM employee_runtime_memories WHERE essential=0 ${exclusion}`,
-      ...protectedIds,
+      `SELECT id FROM employee_runtime_memories WHERE essential=0 ${exclusion} ${partitionSql}`,
+      ...protectedIds, ...partitionParams,
     );
     for (const row of candidates) {
       const memoryId = String(row.id);

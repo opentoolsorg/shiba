@@ -5,6 +5,7 @@ import {
   buildDecisionData,
   parseChatThreadName,
   parseDecisionData,
+  storedApprovalInputHash,
 } from "@shiba/shared";
 import {
   CARD_TASK_LIMIT,
@@ -33,18 +34,28 @@ function env(overrides: Record<string, unknown> = {}) {
 
 /** Orchestrator stub whose fetch records the parsed request body. */
 function fakeOrchestrator(response: { status?: number; body: unknown }) {
-  const requests: { url: string; body: Record<string, unknown> }[] = [];
+  const requests: { url: string; method: string; body?: Record<string, unknown> }[] = [];
+  const storedApproval = {
+    threadKey: "discord:777",
+    approvalId: APPROVAL_ID,
+    repoUrl: REPO,
+    task: "fix it",
+    status: "pending",
+    createdAt: 1,
+  };
   const stub: OrchestratorStub = {
     fetch: async (request: Request) => {
       requests.push({
         url: request.url,
-        body: (await request.json()) as Record<string, unknown>,
+        method: request.method,
+        ...(request.method === "POST" ? { body: (await request.json()) as Record<string, unknown> } : {}),
       });
+      if (request.method === "GET") return Response.json({ approvals: [storedApproval] });
       return Response.json(response.body, { status: response.status ?? 200 });
     },
   };
   const resolve: ResolveOrchestrator = async () => stub;
-  return { requests, resolve };
+  return { requests, resolve, storedApproval };
 }
 
 describe("buildChatThreadName / parseChatThreadName", () => {
@@ -331,16 +342,18 @@ describe("decideChatApproval", () => {
   };
 
   it("posts the decision and resolves on an approved result", async () => {
-    const { requests, resolve } = fakeOrchestrator({ body: { result: "approved" } });
+    const { requests, resolve, storedApproval } = fakeOrchestrator({ body: { result: "approved" } });
     const result = await decideChatApproval(env(), input, resolve);
     expect(result).toEqual({ ok: true, approved: true, requestedApproved: true });
-    expect(requests[0]!.url).toBe("https://internal/api/approvals");
-    expect(requests[0]!.body).toEqual({
+    expect(requests[0]).toMatchObject({ url: "https://internal/api/approvals", method: "GET" });
+    expect(requests[1]).toMatchObject({ url: "https://internal/api/approvals", method: "POST" });
+    expect(requests[1]!.body).toEqual({
       threadKey: "discord:777",
       approvalId: APPROVAL_ID,
       approved: true,
       decidedBy: "discord:42",
       source: "discord",
+      expectedInputHash: storedApprovalInputHash(storedApproval as never),
     });
   });
 

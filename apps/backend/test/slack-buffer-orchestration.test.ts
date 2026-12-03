@@ -120,11 +120,11 @@ async function startApprovedRun(instance: CodingOrchestrator): Promise<{ approva
     body: JSON.stringify({ threadKey: THREAD, repoUrl: REPO, task: "Fix the login issue", publishPullRequest: false }),
   }));
   expect(queued.status).toBe(200);
-  const { approvalId } = await queued.json() as { approvalId: string };
+  const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
   expect(mocks.execute).not.toHaveBeenCalled();
   const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ threadKey: THREAD, approvalId, approved: true, decidedBy: "U1", source: "slack" }),
+    body: JSON.stringify({ threadKey: THREAD, approvalId, approved: true, decidedBy: "U1", source: "slack", expectedInputHash: approvalInputHash }),
   }));
   expect(approved.status).toBe(200);
   await vi.waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());

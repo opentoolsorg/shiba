@@ -15,6 +15,7 @@
  * The handler acks within Slack's 3s window and does the dispatch behind
  * `ctx.waitUntil` when a context is provided.
  */
+import { APPROVAL_STALE_HASH_REFUSAL, approvalPresentation } from "@shiba/shared";
 import type { Env } from "./env.js";
 import type { ApprovalKind } from "./pending-approvals.js";
 import { redactSecrets } from "./security.js";
@@ -37,6 +38,8 @@ export const EMPLOYEE_REJECT_ACTION_ID = "employee_reject";
 export interface ApprovalPointer {
   threadKey: string;
   approvalId: string;
+  /** Frozen input hash for hash-bound approvals. Legacy cards may omit it. */
+  inputHash?: string;
 }
 
 export interface SlackApprovalEnv {
@@ -67,7 +70,11 @@ export interface ExecutionContextLike {
 
 /** Encode a pointer for a button value. Pointer only — no task content. */
 export function buildApprovalValue(pointer: ApprovalPointer): string {
-  return JSON.stringify({ threadKey: pointer.threadKey, approvalId: pointer.approvalId });
+  return JSON.stringify({
+    threadKey: pointer.threadKey,
+    approvalId: pointer.approvalId,
+    ...(pointer.inputHash ? { inputHash: pointer.inputHash } : {}),
+  });
 }
 
 /** Decode a button value back to a pointer. Throws on anything else. */
@@ -81,11 +88,13 @@ export function parseApprovalValue(value: string): ApprovalPointer {
   if (typeof parsed !== "object" || parsed === null) {
     throw new Error("Invalid approval value: not a pointer.");
   }
-  const { threadKey, approvalId } = parsed as Record<string, unknown>;
+  const { threadKey, approvalId, inputHash } = parsed as Record<string, unknown>;
   if (typeof threadKey !== "string" || threadKey === "" || typeof approvalId !== "string" || approvalId === "") {
     throw new Error("Invalid approval value: pointer requires threadKey and approvalId.");
   }
-  return { threadKey, approvalId };
+  if (inputHash !== undefined && (typeof inputHash !== "string" || !/^[a-f0-9]{64}$/.test(inputHash)))
+    throw new Error("Invalid approval value: inputHash must be a SHA-256 hex digest.");
+  return { threadKey, approvalId, ...(typeof inputHash === "string" ? { inputHash } : {}) };
 }
 
 export interface ApprovalCardInput extends ApprovalPointer {
@@ -110,6 +119,12 @@ export interface ApprovalCardInput extends ApprovalPointer {
   harness?: string;
   /** Test command as argv — shown so the human approves it too. */
   testCommand?: string[];
+  /** Canonical requester shown on every approval surface. */
+  actor?: string;
+  /** Hash of the exact frozen run input, when the approval kind has one. */
+  inputHash?: string;
+  /** Canonical expiry timestamp shown on every approval surface. */
+  expiresAt?: number;
 }
 
 function safeCanvasUrl(value: string | undefined): value is string {
@@ -169,20 +184,40 @@ function clipTask(task: string): string {
  * it, so it carries the same requester the mrkdwn headline does
  * rather than the bare action phrase.
  */
+export function slackApprovalPresentation(input: ApprovalCardInput): ReturnType<typeof approvalPresentation> {
+  return approvalPresentation({
+    actor: input.actor ?? input.agent ?? input.employeeLabel ?? (input.kind === "email_send" || input.kind === "email_delete" ? input.repoUrl : input.threadKey),
+    target: input.workspaceLabel ?? input.repoUrl,
+    action: input.task,
+    inputHash: input.inputHash,
+    expiresAt: input.expiresAt,
+  });
+}
+
+function escapedPresentationLines(input: ApprovalCardInput, markdown: boolean): string {
+  return slackApprovalPresentation(input).fields.map((field) => {
+    const value = field.id === "action" ? clipTask(field.value) : field.value;
+    return markdown ? `*${field.label}:* ${escapeMrkdwn(value)}` : `${field.label}: ${escapeMrkdwn(value)}`;
+  }).join("\n");
+}
+
+function approvalSupplementText(input: ApprovalCardInput, markdown: boolean): string {
+  const label = (text: string) => markdown ? `*${text}:*` : `${text}:`;
+  const canvasUrl = safeCanvasUrl(input.canvasUrl) ? input.canvasUrl : undefined;
+  return (input.employeeLabel ? `\n${label("Bot")} ${escapeMrkdwn(input.employeeLabel)}` : "") +
+    (input.harness ? `\n${label("Agent")} ${escapeMrkdwn(input.harness)}` : "") +
+    (input.computer ? "\nUses a cloud computer." : "") +
+    (input.testCommand?.length ? `\n${label("Tests")} ${escapeMrkdwn(input.testCommand.join(" "))}` : "") +
+    (input.kind === "pr_publish" ? `\n${label("External Action")} Push this frozen snapshot and publish its pull request.` : input.publishPullRequest ? "\nPublication requested. A separate approval is required after the changes are ready." : "") +
+    (canvasUrl
+      ? markdown
+        ? `\n<${escapeMrkdwn(canvasUrl)}|${input.liveCanvas ? "Live Web Canvas" : "Open Shiba"}>`
+        : `\n${input.liveCanvas ? "Live Web Canvas" : "Open Shiba"}: ${escapeMrkdwn(canvasUrl)}`
+      : "");
+}
+
 export function approvalCardText(input: ApprovalCardInput): string {
-  const isEmail = input.kind === "email_send" || input.kind === "email_delete";
-  const testCommand = input.testCommand?.length
-    ? `\nTests: ${escapeMrkdwn(input.testCommand.join(" "))}`
-    : "";
-  return isEmail
-    ? `${escapeMrkdwn(input.agent ?? input.repoUrl)} requests ${escapeMrkdwn(input.task)}`
-    : `Approval requested\nTarget Workspace: ${escapeMrkdwn(input.workspaceLabel ?? input.repoUrl)}\nTask Summary: ${escapeMrkdwn(clipTask(input.task))}` +
-        (input.employeeLabel ? `\nBot: ${escapeMrkdwn(input.employeeLabel)}` : "") +
-        (input.harness ? `\nAgent: ${escapeMrkdwn(input.harness)}` : "") +
-        (input.computer ? "\nUses a cloud computer." : "") +
-        testCommand +
-        (input.kind === "pr_publish" ? "\nExternal Action: Push this frozen snapshot and publish its pull request." : input.publishPullRequest ? "\nPublication requested. A separate approval is required after the changes are ready." : "") +
-        (safeCanvasUrl(input.canvasUrl) ? `\n${input.liveCanvas ? "Live Web Canvas" : "Open Shiba"}: ${escapeMrkdwn(input.canvasUrl)}` : "");
+  return `Approval requested\n${escapedPresentationLines(input, false)}${approvalSupplementText(input, false)}`;
 }
 
 /**
@@ -198,20 +233,9 @@ export function approvalCardText(input: ApprovalCardInput): string {
  * inject `<!channel>`-style mentions or mangled formatting.
  */
 export function buildApprovalBlocks(input: ApprovalCardInput): unknown[] {
-  const value = buildApprovalValue({ threadKey: input.threadKey, approvalId: input.approvalId });
-  const isEmail = input.kind === "email_send" || input.kind === "email_delete";
-  const testCommand = input.testCommand?.length
-    ? `\n*Tests:* ${escapeMrkdwn(input.testCommand.join(" "))}`
-    : "";
-  const headline = isEmail
-    ? `*${escapeMrkdwn(input.agent ?? input.repoUrl)}* requests ${escapeMrkdwn(input.task)}`
-    : `*Approval requested*\n*Target Workspace:* ${escapeMrkdwn(input.workspaceLabel ?? input.repoUrl)}\n*Task Summary:* ${escapeMrkdwn(clipTask(input.task))}` +
-        (input.employeeLabel ? `\n*Bot:* ${escapeMrkdwn(input.employeeLabel)}` : "") +
-        (input.harness ? `\n*Agent:* ${escapeMrkdwn(input.harness)}` : "") +
-        (input.computer ? "\nUses a cloud computer." : "") +
-        testCommand +
-        (input.kind === "pr_publish" ? "\n*External Action:* Push this frozen snapshot and publish its pull request." : input.publishPullRequest ? "\nPublication requested. A separate approval is required after the changes are ready." : "") +
-        (safeCanvasUrl(input.canvasUrl) ? `\n<${escapeMrkdwn(input.canvasUrl)}|${input.liveCanvas ? "Live Web Canvas" : "Open Shiba"}>` : "");
+  const value = buildApprovalValue({ threadKey: input.threadKey, approvalId: input.approvalId, ...(input.inputHash ? { inputHash: input.inputHash } : {}) });
+  const presentation = slackApprovalPresentation(input);
+  const headline = `*Approval requested*\n${escapedPresentationLines(input, true)}${approvalSupplementText(input, true)}`;
   return [
     {
       type: "section",
@@ -230,8 +254,8 @@ export function buildApprovalBlocks(input: ApprovalCardInput): unknown[] {
     {
       type: "actions",
       elements: [
-        { type: "button", text: { type: "plain_text", text: "Approve Action" }, style: "primary", action_id: APPROVE_ACTION_ID, value },
-        { type: "button", text: { type: "plain_text", text: "Reject" }, style: "danger", action_id: REJECT_ACTION_ID, value },
+        { type: "button", text: { type: "plain_text", text: presentation.approveLabel }, style: "primary", action_id: APPROVE_ACTION_ID, value },
+        { type: "button", text: { type: "plain_text", text: presentation.denyLabel }, style: "danger", action_id: REJECT_ACTION_ID, value },
       ],
     },
   ];
@@ -259,6 +283,9 @@ export async function postSlackPublicationApproval(
     publishPullRequest: true,
     ...(input.canvasUrl ? { canvasUrl: input.canvasUrl } : {}),
     ...(input.liveCanvas ? { liveCanvas: true } : {}),
+    ...(input.actor ? { actor: input.actor } : {}),
+    ...(input.inputHash ? { inputHash: input.inputHash } : {}),
+    ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
   };
   const blocks = buildApprovalBlocks(card);
   // A thread in a channel shared outside the workspace holds its cards in one
@@ -558,6 +585,7 @@ async function dispatchToOrchestrator(
         approved,
         decidedBy: userId,
         source: "slack",
+        ...(pointer.inputHash ? { expectedInputHash: pointer.inputHash } : {}),
       }),
     }),
   );
@@ -568,7 +596,10 @@ async function dispatchToOrchestrator(
     body = {};
   }
   if (!response.ok) {
-    throw new Error(`Approval dispatch failed (${response.status}).`);
+    const error = typeof body === "object" && body !== null && typeof (body as { error?: unknown }).error === "string"
+      ? (body as { error: string }).error
+      : "";
+    throw new Error(error || `Approval dispatch failed (${response.status}).`);
   }
   const result =
     typeof body === "object" && body !== null && typeof (body as { result?: unknown }).result === "string"
@@ -751,9 +782,12 @@ export async function handleSlackInteract(
   // in Slack rather than vanish into an unhandled rejection.
   const reported = work.catch((error: unknown) => {
     log.error("Slack approval dispatch failed", redactSecrets(String(error)));
+    const message = error instanceof Error && error.message === APPROVAL_STALE_HASH_REFUSAL
+      ? APPROVAL_STALE_HASH_REFUSAL
+      : `The ${approvedRun ? "approval" : "rejection"} could not be recorded. Contact the installation administrator.`;
     return respondEphemeral(
       interaction.responseUrl,
-      `The ${approvedRun ? "approval" : "rejection"} could not be recorded. Contact the installation administrator.`,
+      message,
       deps.respond,
     );
   });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
+import { storedApprovalInputHash } from "@shiba/shared";
 import type {
   EmployeeGoalDetail,
   EmployeeGoalExecutionLaneKind,
@@ -178,7 +179,13 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
     try {
       const response = await fetch("/api/approvals", {
         method: "POST", credentials: "same-origin", cache: "no-store", headers: headers(workspaceId, true),
-        body: JSON.stringify({ threadKey: approval.threadKey, approvalId: approval.approvalId, approved }),
+        body: JSON.stringify({
+          threadKey: approval.threadKey, approvalId: approval.approvalId, approved,
+          // Bind the decision to the frozen inputs the card rendered, exactly
+          // like the canonical dashboard path; without it these approvals are
+          // not hash-bound.
+          ...(storedApprovalInputHash(approval) ? { expectedInputHash: storedApprovalInputHash(approval) ?? undefined } : {}),
+        }),
       });
       const body = await readJson<{ result?: string }>(response);
       if (!response.ok || body.result === "unknown") throw new Error(body.error ?? "Approval decision failed.");
