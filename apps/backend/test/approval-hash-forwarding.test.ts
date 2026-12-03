@@ -73,3 +73,32 @@ it("publication approvals never yield a verifiable input hash", () => {
   };
   expect(storedApprovalInputHash(run as never)).toMatch(/^[a-f0-9]{64}$/);
 });
+
+it("frozenRunHash matches the frontend-emitted hash for budget_override approvals", async () => {
+  // Contract-parity regression: the frontend emits storedApprovalInputHash as
+  // expectedInputHash through the dashboard adapter; the resolver compares it
+  // against OrchestratorApprovals.frozenRunHash. Before the fix, frozenRunHash
+  // returned undefined for budget_override, making every such decision a
+  // permanent 409 — the same failure shape as the pr_publish artifact hash.
+  const { OrchestratorApprovals } = await import("../src/agents/orchestrator-approvals.js");
+  const budgetOverride = {
+    approvalId: "budget-override:run-1:1", threadKey: "default", status: "pending" as const,
+    createdAt: 1, kind: "budget_override" as const, budgetHoldRunId: "run-1",
+    repoUrl: "https://github.com/o/r", task: "implement the feature",
+  };
+  const state = { pendingApprovals: [budgetOverride] };
+  const approvals = new OrchestratorApprovals(() => state as never, () => undefined);
+  const frozen = approvals.frozenRunHash(budgetOverride.approvalId);
+  const frontendEmitted = storedApprovalInputHash(budgetOverride as never);
+  expect(frontendEmitted).toMatch(/^[a-f0-9]{64}$/);
+  expect(frozen).toBe(frontendEmitted);
+  // and the run-kind contract is unchanged
+  const runApproval = { ...budgetOverride, kind: "run" as const, approvalId: "run-approval-1" };
+  state.pendingApprovals.push(runApproval as never);
+  expect(approvals.frozenRunHash(runApproval.approvalId)).toBe(storedApprovalInputHash(runApproval as never));
+  // pr_publish still carries no verifiable hash on either end
+  const publication = { ...budgetOverride, kind: "pr_publish" as const, approvalId: "pr-publish:run-1" };
+  state.pendingApprovals.push(publication as never);
+  expect(approvals.frozenRunHash(publication.approvalId)).toBeUndefined();
+  expect(storedApprovalInputHash(publication as never)).toBeNull();
+});
