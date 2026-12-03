@@ -17,6 +17,16 @@ const source = z.object({
   revision: text(64),
 }).strict();
 
+/** A portable tool grant request. It is never active authority: no connection,
+ * resource, or autonomous approval level can be represented here. */
+export const employeeBundleToolGrantSchema = z.object({
+  source: text(160),
+  capabilityId: z.string().regex(/^mcp:shiba:[a-z][a-z0-9._-]{0,88}$/).optional(),
+  approval: z.literal("needs-approval"),
+  note: text(240).optional(),
+}).strict();
+export type EmployeeBundleToolGrant = z.infer<typeof employeeBundleToolGrantSchema>;
+
 /** Portable instructions and setup requirements, never authority or executable extensions. */
 export const EmployeeBundleSchema = z.object({
   format: z.enum([EMPLOYEE_BUNDLE_FORMAT_V1, EMPLOYEE_BUNDLE_FORMAT]),
@@ -55,6 +65,9 @@ export const EmployeeBundleSchema = z.object({
     configurationRequired: z.array(text(120)).max(10).default([]),
     enabled: z.literal(false),
   }).strict()).max(10).default([]),
+  toolGrants: z.array(employeeBundleToolGrantSchema).max(50).default([]),
+  /** Conservative import notes for fields the source format did not map. */
+  notes: z.array(text(500)).max(50).default([]),
 }).strict();
 
 export type EmployeeBundle = z.infer<typeof EmployeeBundleSchema>;
@@ -98,4 +111,6 @@ export interface EmployeeBundleImportResult {
   skillState: "draft";
   requirementsState: "unconfigured";
   routinesState: "descriptions_only";
+  toolGrantsState: "needs_approval";
+  toolGrantCount: number;
 }

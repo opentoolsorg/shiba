@@ -15,6 +15,12 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Agent definition import for Claude Code, Codex, Cursor, and OpenClaw source
+  files. The employees area can paste or upload static definitions, review the
+  parsed employee bundle and untranslated-field notes, then create only an
+  archived draft employee; imported tool grants are mapped as Ask/needs-approval
+  capabilities and never as active connection, resource, sandbox, or autonomous
+  execution authority.
 - Personal artifact-workspace employee goals can request execution through
   the ordinary frozen human approval flow, retain exact approval/run lineage,
   and reflect deliverable review state back on the goal. Team workspace,
