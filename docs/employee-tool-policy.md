@@ -21,6 +21,17 @@ Write approvals are bound to employee ID/version, actor, exact payload, resource
 
 Each native action has an Ask / Auto / Off level per employee, stored in `employee_tool_levels` (migrations `0071` and `0082`) and set with `PUT /api/employee-tools/:id/levels` by an authenticated person with manage access (API keys and agent tokens are refused). Reads default to Auto and writes to Ask. Off refuses dispatch with `employee_tool_off` and removes the action from the run catalog. Ask on a read sends it through the same exact-payload approval and one-shot claim as a write. `queue_run`, `integrations.execute` and `send_email` allow only Ask and Off; a stored level that is no longer allowed is read as Ask. The mailbox send and sandbox start approvals remain separate.
 
+Imported employee bundles can carry source-format tool grant requests (for
+example from Claude Code, Codex, Cursor, or OpenClaw definitions). Those entries
+are portable review metadata, not active authority. Import maps recognized
+native capabilities into the employee's selected capability set only with an
+explicit per-employee Ask level in `employee_tool_levels`; it creates no active
+connection/resource grant and does not connect accounts, activate integrations,
+start a sandbox, or approve a payload. Source-native tools without a Shiba
+capability remain review notes with no executable capability. After a person
+separately restores/configures the archived employee, the same exact-payload
+approval and connection generation rules apply before dispatch.
+
 Queueing a coding run and admitting an employee into a collaboration room both require the employee's current profile version and a live resource grant for every configured app-tool scope. An Off level removes the action from the run catalog and refuses its calls without blocking that admission.
 
 `GET /policy` returns `levels` with each action's allowed levels, its default, and `suggestStanding` once two one-time approvals were decided in 14 days. A decision with `alwaysApprove: true` approves the call and sets the tool to Auto when Auto is allowed and the decider can manage the employee. `GET /api/employee-tools/approvals?view=history` lists decisions visible to the same audience as the original request, with `levelAtDecision` and `levelAtExecution`.

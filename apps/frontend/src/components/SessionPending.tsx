@@ -14,7 +14,7 @@ export function SessionPending({ onRetry }: { onRetry?: () => void } = {}): JSX.
       </aside>
       <main className="flex min-w-0 flex-1 flex-col p-5 sm:p-8">
         <p role="status" className="text-sm text-[var(--muted-foreground-2)]">{slow ? "Your session check is taking longer than usual…" : "Checking your session…"}</p>
-        {slow && onRetry ? <button type="button" onClick={onRetry} className="mt-3 min-h-11 w-fit rounded border border-[var(--border-1)] px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]">Retry session check</button> : null}
+        {slow && onRetry ? <button type="button" onClick={onRetry} className="mt-3 min-h-11 w-fit rounded border border-[var(--border-1)] px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Retry session check</button> : null}
         <div aria-hidden="true" className="mt-8 flex min-h-0 flex-1 flex-col gap-6">
           <div className="h-9 w-48 max-w-full bg-[var(--secondary)]" />
           <div className="h-32 w-full max-w-3xl border border-[var(--border-1)] bg-[var(--card)]" />

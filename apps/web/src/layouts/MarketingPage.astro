@@ -145,7 +145,11 @@ const finalSchemas = schema
         root.classList.add('nav-js');
         root.dataset.themePreference = manual ? 'manual' : 'system';
         function applyTheme() {
-          var theme = root.dataset.themePreference === 'system' ? (systemTheme.matches ? 'dark' : 'light') : stored;
+          // Dark is the default when nothing is stored; an explicit 'system'
+          // choice still follows the OS.
+          var theme = root.dataset.themePreference === 'system'
+            ? (stored === 'system' ? (systemTheme.matches ? 'dark' : 'light') : 'dark')
+            : stored;
           root.dataset.theme = theme;
           document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
             meta.setAttribute('content', theme === 'dark' ? '#07070a' : '#f3f4f8');

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EmployeeBundleSchema, MAX_EMPLOYEE_BUNDLE_BYTES } from "@shiba/shared";
+import { EmployeeBundleSchema, MAX_EMPLOYEE_BUNDLE_BYTES, type AgentDefinitionTranslation } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
 import { resolveOrgForApiRequest } from "./org-request-auth.js";
@@ -9,6 +9,7 @@ import {
   EmployeeBundleError, exportEmployeeBundle, importEmployeeBundle, previewEmployeeBundle,
 } from "./employee-bundles-store.js";
 import { AgentPackageImportError, translateAgentPackage } from "./agent-package-import.js";
+import { agentDefinitionTranslationNotice, translateAgentDefinition } from "./agent-definition-import.js";
 
 const ExportSchema = z.object({
   employeeId: z.string().min(1).max(100), expectedVersion: z.number().int().positive(),
@@ -49,7 +50,7 @@ async function boundedJson(request: Request): Promise<unknown> {
 export async function handleEmployeeBundles(request: Request, env: Env): Promise<Response | null> {
   const path = new URL(request.url).pathname;
   if (!path.startsWith("/api/employee-bundles")) return null;
-  if (!/^\/api\/employee-bundles\/(export|preview|import|manifest-preview)$/.test(path)) return json({ error: "not_found" }, 404);
+  if (!/^\/api\/employee-bundles\/(export|preview|import|manifest-preview|definition-preview)$/.test(path)) return json({ error: "not_found" }, 404);
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const auth = await resolveOrgForApiRequest(request, env);
   if (auth instanceof Response) return auth;
@@ -75,6 +76,20 @@ export async function handleEmployeeBundles(request: Request, env: Env): Promise
       const translation = translateAgentPackage(body);
       const preview = await previewEmployeeBundle(env, auth.orgId, ownerId, translation.recipe);
       return json({ ok: true, ...preview, translation: { ...translation, recipe: undefined, remoteMcp: translation.remoteMcp } });
+    }
+    if (path.endsWith("/definition-preview")) {
+      let translation: AgentDefinitionTranslation;
+      try {
+        translation = translateAgentDefinition(body);
+      } catch (error) {
+        if (error instanceof z.ZodError) return json({ error: "invalid_agent_definition" }, 400);
+        const message = error instanceof Error ? error.message : "Invalid agent definition.";
+        return json({ error: message.length > 500 ? `${message.slice(0, 497)}...` : message }, 400);
+      }
+      if (translation.recipe.profile.harness && !Object.hasOwn(HARNESSES, translation.recipe.profile.harness))
+        return json({ error: "unsupported_harness" }, 400);
+      const preview = await previewEmployeeBundle(env, auth.orgId, ownerId, translation.recipe);
+      return json({ ok: true, ...preview, translation: agentDefinitionTranslationNotice(translation) });
     }
     const input = ImportSchema.parse(body);
     const parsed = EmployeeBundleSchema.parse(input.recipe);

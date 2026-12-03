@@ -119,6 +119,8 @@ describe("registerRunTools", () => {
     const { approvalId, runId, status } = data(result);
     expect(status).toBe("pending_approval");
     expect(runId).toBe(`agent-tool:${String(approvalId)}`);
+    expect(data(result).approvalLink).toBe(`/links/approvals/${encodeURIComponent(String(approvalId))}`);
+    expect(orchestrator.state.runs).toEqual([]);
     expect(orchestrator.state.pendingApprovals).toEqual([
       expect.objectContaining({
         approvalId,
@@ -146,6 +148,7 @@ describe("registerRunTools", () => {
 
     const listed = await registry.invoke("list_approvals", {}, agent);
     expect((data(listed).approvals as Array<{ approvalId: string }>).map((a) => a.approvalId)).toEqual([approvalId]);
+    expect((data(listed).approvals as Array<{ approvalLink?: string }>)[0]?.approvalLink).toBe(`/links/approvals/${encodeURIComponent(String(approvalId))}`);
     expect(outcomes()).toEqual(["queue_run:pending_approval", "queue_run:pending_approval", "list_approvals:ok"]);
   });
 

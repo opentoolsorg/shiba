@@ -112,7 +112,7 @@ export function WebhooksSettingsPanel(): JSX.Element {
             Add subscription
           </button>
           {secret ? (
-            <p className="text-xs font-mono text-[var(--primary)] break-all">Signing secret (copy now): {secret}</p>
+            <p className="text-xs font-mono text-[var(--text-link)] break-all">Signing secret (copy now): {secret}</p>
           ) : null}
         </div>
       </Card>

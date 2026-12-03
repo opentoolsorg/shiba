@@ -31,7 +31,7 @@ Use product-role names in architecture and implementation names only where the c
 | Architecture role | Current implementation | Meaning |
 | --- | --- | --- |
 | **Employee Runtime** | `EmployeeRuntime` Durable Object | Provider-independent per-employee boundary for actor-private conversation state, working memory, routines, cancellation, recovery, resumable streams, lightweight inference/tool turns, and bounded inference-only employee delegation. It never edits a repository or directly performs external effects. |
-| **Goal/Plan Ledger** | D1 tables behind `/api/employee-goals` | Workspace-scoped planning and visibility records: owner, lead employee pinned to an immutable profile version, materials, deliverable contract, success criteria, limits, immutable plan versions, lineage links, and computed readiness. It never queues work, mints approvals, or grants authority. |
+| **Goal/Plan Ledger** | D1 tables behind `/api/employee-goals` | Workspace-scoped planning and visibility records: owner, lead employee pinned to an immutable profile version, materials, deliverable contract, success criteria, limits, immutable plan versions, lineage links, and computed readiness. A personal artifact-workspace goal may request execution through the existing run intake; that request only mints the normal frozen human approval and records approval/run lineage. The ledger itself never starts work or grants authority. |
 | **Room/Coding Orchestrator** | `CodingOrchestrator` Durable Object | Shared-room and repository-run spine: planning, approval queue, run lineage, delegation, and events. It coordinates room and repository work while `EmployeeRuntime` owns employee identity, conversation, memory, recovery, and lightweight execution state. |
 | **Run Execution Agent** | `OpenCodeAgent` Durable Object | Optional sandbox-side execution child. Despite the historical implementation name, it coordinates the selected harness/runtime and makes no model product decisions of its own. |
 | **Harness** | `opencode`, `claude-code`, `codex`, ACP lanes, etc. | A pluggable coding CLI/transport inside the repository execution lane, not the center of the product and not required for ordinary employee chat. |
@@ -53,7 +53,13 @@ mutation acknowledgement; run detail still requires `runs:read`. Queue
 idempotency keys use an exact encoded scoped receipt namespace separate from
 legacy `queue:` keys; a legacy receipt replays only when the frozen approval
 proves the same queueing owner. Approval resolution remains UI-only because deciding an
-approval is a human act; there is still no MCP approve tool. The rest of the
+approval is a human act; there is still no MCP approve tool. MCP `queue_run` and
+run approval listings expose only the credential-free `/links/approvals/<id>`
+dashboard link for that human act. The server-mode collaboration read surface
+(`mcp-serve.ts`) is registered on the same `/mcp` gateway, uses the `rooms:read`
+scope, resolves static tokens to their exact principal and OAuth clients to the
+consenting owner, and then reuses room membership, workspace, and Slack-audience
+checks; it does not create a deployment-wide room reader. The rest of the
 orchestrator is not yet behind the layer and must migrate in behavior-sized
 slices rather than file moves.
 

@@ -86,7 +86,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
           connections separate (for example <span className="font-mono">stripe:prod</span>).
         </p>
         <div className="mt-3"><RoleCapabilityFilter value={role} onChange={setRole} label="MCP presets for role" /></div>
-        <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">After sign-in, <a href="/agents/" className="text-[var(--primary)] underline">discover and review exact tools</a>, then <a href="/employee-tools/" className="text-[var(--primary)] underline">grant selected employee resources</a>. Saved credentials alone do not enable employee tools. Workspace visibility does not grant tool access.</p>
+        <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">After sign-in, <a href="/agents/" className="text-[var(--text-link)] underline">discover and review exact tools</a>, then <a href="/employee-tools/" className="text-[var(--text-link)] underline">grant selected employee resources</a>. Saved credentials alone do not enable employee tools. Workspace visibility does not grant tool access.</p>
         <button type="button" disabled={busy !== null} className="mt-3 min-h-11 border border-[var(--border-1)] px-3 text-xs" onClick={() => void run("refresh", async () => {}, "Connection status refreshed.")}>Refresh connection status</button>
       </div>
       {error ? <p className="px-4 py-2 text-xs text-[var(--danger-fg)]">{error}</p> : null}
@@ -112,7 +112,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                   <button
                     type="button"
                     disabled={busy !== null}
-                    className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[10px] hover:border-[var(--primary)] disabled:opacity-50"
+                    className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[10px] hover:border-[var(--accent-border)] disabled:opacity-50"
                     onClick={() =>
                       void run(`revoke-${connection.id}`, async () => {
                         await request(`/api/v1/mcp/servers/${connection.id}/revoke`, { method: "POST", body: "{}" });
@@ -167,7 +167,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             {vendor.connectionMethods.includes("oauth") ? <button
               type="button"
               disabled={busy !== null}
-              className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-1.5 text-[10px] font-mono hover:border-[var(--primary)] disabled:opacity-50"
+              className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-1.5 text-[10px] font-mono hover:border-[var(--accent-border)] disabled:opacity-50"
               onClick={() =>
                 void run(
                   `oauth-${vendor.catalogId}`,
@@ -210,7 +210,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             <button
               type="button"
               disabled={busy !== null || !vendor.connectionMethods.includes("bearer") || !(bearer[vendor.catalogId] ?? "").trim()}
-              className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-1.5 text-[10px] font-mono hover:border-[var(--primary)] disabled:opacity-50"
+              className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-1.5 text-[10px] font-mono hover:border-[var(--accent-border)] disabled:opacity-50"
               onClick={() =>
                 void run(
                   `bearer-${vendor.catalogId}`,

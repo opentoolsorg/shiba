@@ -20,9 +20,9 @@ test("canonical theme tokens match the design contract", () => {
     "#7CB342",
     "#f59e0b",
     "#d97757",
-    "#07070a",
-    "#050507",
-    "#17171d",
+    "#09090b",
+    "#060607",
+    "#111113",
     "#f3f4f8",
   ]) {
     assert.ok(tokens.includes(value), `tokens.css contains ${value}`);

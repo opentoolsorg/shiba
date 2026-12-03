@@ -865,9 +865,10 @@ export const ROUTES: readonly RouteEntry[] = [
     "voiceResponse",
     "model",
     "*",
-    "^/api/voice/transcribe$",
+    "^/api/voice/(?:transcribe|speak)$",
     "session",
     handlers.voiceResponse,
+    "Speech synthesis is bounded, explicit-provider inference; cached MP3s use opaque text/voice hashes and publication remains separately approved.",
   ),
   route("activityResponse", "model", "*", "^/api/activity$", "session", handlers.activityResponse),
   route(

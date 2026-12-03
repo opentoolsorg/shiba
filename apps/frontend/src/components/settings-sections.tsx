@@ -109,7 +109,7 @@ function ViewLink({
     <button
       type="button"
       onClick={() => onNavigate(view)}
-      className="self-start text-xs font-semibold text-[var(--primary)] transition-colors hover:text-[var(--primary)]"
+      className="self-start text-xs font-semibold text-[var(--text-link)] transition-colors hover:text-[var(--text-link)]"
     >
       {label} →
     </button>
@@ -119,7 +119,7 @@ function ViewLink({
 /** Jump to another settings section. */
 function SectionLink({ label, onClick }: { label: string; onClick: () => void }): JSX.Element {
   return (
-    <button type="button" onClick={onClick} className="min-h-11 self-start text-xs font-semibold text-[var(--primary)]">
+    <button type="button" onClick={onClick} className="min-h-11 self-start text-xs font-semibold text-[var(--text-link)]">
       {label} →
     </button>
   );
@@ -588,7 +588,7 @@ function AccountSection({ onSignOut }: { onSignOut?: () => Promise<void> }): JSX
         <div className="flex items-center gap-3 px-4 py-3.5">
           <span
             aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-button)] border border-[var(--primary)]/40 bg-[var(--primary-soft)] text-sm font-bold uppercase text-[var(--primary)]"
+            className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-button)] border border-[var(--accent-border)]/40 bg-[var(--primary-soft)] text-sm font-bold uppercase text-[var(--text-link)]"
           >
             {identity.agent.slice(0, 2)}
           </span>
@@ -633,9 +633,9 @@ function AppearanceSection(): JSX.Element {
               key={option.id}
               data-active={active || undefined}
               className={
-                "flex cursor-pointer flex-col items-start gap-1 rounded-[var(--radius-button)] border px-3 py-3 text-left transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-[var(--primary)] " +
+                "flex cursor-pointer flex-col items-start gap-1 rounded-[var(--radius-button)] border px-3 py-3 text-left transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ring)] " +
                 (active
-                  ? "border-[var(--primary)]/50 bg-[var(--primary-soft)] shadow-[var(--sh-card)]"
+                  ? "border-[var(--accent-border)]/50 bg-[var(--primary-soft)] shadow-[var(--sh-card)]"
                   : "border-[var(--border-1)] bg-[var(--bg)] hover:border-[var(--border-2)] hover:bg-[var(--panel)]")
               }
             >
@@ -652,7 +652,7 @@ function AppearanceSection(): JSX.Element {
                   {option.glyph}
                 </span>
                 {active ? (
-                  <span aria-hidden="true" className="text-xs font-bold text-[var(--primary)]">
+                  <span aria-hidden="true" className="text-xs font-bold text-[var(--text-link)]">
                     ✓
                   </span>
                 ) : null}
@@ -821,7 +821,7 @@ function SandboxOrgSettingsSection({
                 type="button"
                 disabled={saving}
                 onClick={() => void save()}
-                className="self-start text-[11px] font-semibold text-[var(--primary)] border border-[var(--primary)]/30 px-2.5 py-1 rounded-[var(--radius-button)]"
+                className="self-start text-[11px] font-semibold text-[var(--text-link)] border border-[var(--accent-border)]/30 px-2.5 py-1 rounded-[var(--radius-button)]"
               >
                 {saving ? "Saving…" : "Save org default"}
               </button>
@@ -1128,7 +1128,7 @@ export function SettingsSectionBody({
               <p className="mt-1 text-xs leading-relaxed text-[var(--fg)]">{flag.summary}</p>
               <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{flag.setup}</p>
               <details className="mt-2 text-xs text-[var(--muted-foreground-2)]">
-                <summary className="min-h-11 flex cursor-pointer items-center font-medium text-[var(--primary)]">
+                <summary className="min-h-11 flex cursor-pointer items-center font-medium text-[var(--text-link)]">
                   Setup details for admins
                 </summary>
                 <div className="space-y-1 border-l-2 border-[var(--border-1)] py-1 pl-3">
@@ -1150,7 +1150,7 @@ export function SettingsSectionBody({
               <div className="mt-1 text-xs leading-relaxed text-[var(--fg)]">{flag.summary}</div>
               <div className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{flag.effect}</div>
               <details className="mt-2 text-xs text-[var(--muted-foreground-2)]">
-                <summary className="min-h-11 flex cursor-pointer items-center font-medium text-[var(--primary)]">
+                <summary className="min-h-11 flex cursor-pointer items-center font-medium text-[var(--text-link)]">
                   Setup details for admins
                 </summary>
                 <code className="block border-l-2 border-[var(--border-1)] py-1 pl-3 font-mono text-[11px] text-[var(--fg)]">
@@ -1235,12 +1235,12 @@ function RepositoriesSection({
             onChange={(event) => { setDraft(event.target.value); setError(null); }}
             placeholder="owner/repo or full GitHub URL"
             aria-label="New repository URL"
-            className="min-h-11 min-w-0 flex-1 bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]/40 placeholder-[var(--muted-foreground-3)]/60 transition-colors sm:min-h-0 touch:min-h-11"
+            className="min-h-11 min-w-0 flex-1 bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[var(--primary)]/40 placeholder-[var(--muted-foreground-3)]/60 transition-colors sm:min-h-0 touch:min-h-11"
           />
           <button
             type="button"
             onClick={add}
-            className="min-h-11 text-[11px] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] border border-[var(--primary)]/15 text-[var(--primary)] font-medium py-1.5 px-3 rounded-[var(--radius-button)] transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
+            className="min-h-11 text-[11px] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] border border-[var(--accent-border)]/15 text-[var(--text-link)] font-medium py-1.5 px-3 rounded-[var(--radius-button)] transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
           >
             Save repo
           </button>
