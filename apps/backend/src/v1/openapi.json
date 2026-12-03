@@ -3,7 +3,7 @@
   "info": {
     "title": "Shiba public API",
     "version": "1.0.0",
-    "description": "Self-hosted /api/v1 surface with stable resource names. Authentication is surface-specific: org-scoped API keys (Bearer shk_\u2026), OAuth access tokens, paired-device JWTs (Bearer shd_\u2026), and same-origin dashboard cookies are accepted according to each operation. Exact-thread SSE may instead use a short-lived stream ticket query capability minted by an authenticated caller. Paired-device credentials never receive API-key administration scope."
+    "description": "Self-hosted /api/v1 surface with stable resource names. Authentication is surface-specific: org-scoped API keys (Bearer shk_…), OAuth access tokens, paired-device JWTs (Bearer shd_…), and same-origin dashboard cookies are accepted according to each operation. Exact-thread SSE may instead use a short-lived stream ticket query capability minted by an authenticated caller. Paired-device credentials never receive API-key administration scope."
   },
   "servers": [
     {
