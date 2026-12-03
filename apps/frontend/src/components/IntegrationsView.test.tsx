@@ -196,10 +196,13 @@ describe("IntegrationsView native catalog", () => {
     expect((await screen.findAllByRole("heading", { name: "Capability marketplace" })).length).toBeGreaterThan(0);
     expect(screen.getByText(/Workspace discovery for employees, skills, MCP servers, connectors and memory/)).toBeTruthy();
     fireEvent.click((await screen.findAllByText("Agents directory"))[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Open capability" }));
     expect(onNavigate).toHaveBeenCalledWith("custom-agents");
     fireEvent.click(screen.getAllByText("Banked facts")[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Open capability" }));
     expect(onNavigate).toHaveBeenCalledWith("memory");
     fireEvent.click(screen.getAllByText("Hermes-style package")[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Open package import" }));
     expect(screen.getByText(/Paste a static OpenClaw, Hermes, Grok, or ChatGPT-style/)).toBeTruthy();
   }, 15000);
 
