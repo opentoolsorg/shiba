@@ -5,8 +5,9 @@
  * ciphertext at rest, never crosses the wire, and reaches the endpoint only
  * through the run whose frozen route carries the pin.
  */
+
+import { customEndpointWireModel, parseCustomEndpointModel } from "@shiba/shared";
 import { describe, expect, it } from "vitest";
-import { parseCustomEndpointModel, customEndpointWireModel } from "@shiba/shared";
 import {
   createCustomEndpoint,
   deleteCustomEndpoint,
@@ -16,15 +17,15 @@ import {
   revalidateCustomEndpointRoute,
   validateCustomEndpointBaseURL,
 } from "../src/custom-endpoints.js";
-import { forwardCustomEndpoint, forwardDeepSeek, type EgressEnv } from "../src/egress.js";
+import { type EgressEnv, forwardCustomEndpoint, forwardDeepSeek } from "../src/egress.js";
+import { allowedHostsFor, resolveHarness } from "../src/harness/index.js";
 import { buildOpencodeConfig } from "../src/harness/opencode.js";
-import { resolveHarness, allowedHostsFor } from "../src/harness/index.js";
-import { resolveCustomCodingRoute, revalidateCodingRoute } from "../src/model-policy.js";
 import type { ApprovedRoute } from "../src/model-connections.js";
-import { dispatchOutboundRequest } from "../src/sandbox/outbound-dispatch.js";
-import { loadOutboundConfig } from "../src/sandbox/outbound-config.js";
-import { readUserProviderSecret, customEndpointSecretKind } from "../src/user-provider-keys.js";
+import { resolveCustomCodingRoute, revalidateCodingRoute } from "../src/model-policy.js";
 import { DUMMY_PROVIDER_KEY } from "../src/provider-gateway.js";
+import { loadOutboundConfig } from "../src/sandbox/outbound-config.js";
+import { dispatchOutboundRequest } from "../src/sandbox/outbound-dispatch.js";
+import { customEndpointSecretKind, readUserProviderSecret } from "../src/user-provider-keys.js";
 
 class FakeKV {
   readonly map = new Map<string, string>();
@@ -154,8 +155,12 @@ describe("custom endpoint model strings", () => {
   });
 
   it("strips the connection segment for the wire model", () => {
-    expect(customEndpointWireModel("custom/ep_ab12cd34ef56/gemini-2.5-flash")).toBe("custom/gemini-2.5-flash");
-    expect(customEndpointWireModel("custom/ep_ab12cd34ef56/anthropic/claude-3")).toBe("custom/anthropic/claude-3");
+    expect(customEndpointWireModel("custom/ep_ab12cd34ef56/gemini-2.5-flash")).toBe(
+      "custom/gemini-2.5-flash",
+    );
+    expect(customEndpointWireModel("custom/ep_ab12cd34ef56/anthropic/claude-3")).toBe(
+      "custom/anthropic/claude-3",
+    );
     expect(customEndpointWireModel("deepseek/deepseek-chat")).toBe("deepseek/deepseek-chat");
   });
 });
@@ -169,7 +174,9 @@ describe("connect/list/delete roundtrip", () => {
     // No KV value anywhere holds the plaintext key.
     expect([...kv.map.values()].some((value) => value.includes(ENDPOINT_INPUT.key))).toBe(false);
     // The encrypted key reads back through the per-user vault lane only.
-    expect(await readUserProviderSecret(deployment, "ada", customEndpointSecretKind(record.id))).toBe(ENDPOINT_INPUT.key);
+    expect(
+      await readUserProviderSecret(deployment, "ada", customEndpointSecretKind(record.id)),
+    ).toBe(ENDPOINT_INPUT.key);
     // The metadata record carries no key field at all.
     const metadataKey = `user_custom_endpoint:${encodeURIComponent("ada")}:${record.id}`;
     expect(kv.map.get(metadataKey)).toBeDefined();
@@ -185,7 +192,9 @@ describe("connect/list/delete roundtrip", () => {
     const { deployment, record } = await connectedEndpoint(kv);
     expect(await listCustomEndpoints(deployment, "bob")).toEqual([]);
     expect(await getCustomEndpoint(deployment, "bob", record.id)).toBeNull();
-    expect(await readUserProviderSecret(deployment, "bob", customEndpointSecretKind(record.id))).toBeNull();
+    expect(
+      await readUserProviderSecret(deployment, "bob", customEndpointSecretKind(record.id)),
+    ).toBeNull();
   });
 
   it("delete removes both the record and the secret", async () => {
@@ -194,15 +203,24 @@ describe("connect/list/delete roundtrip", () => {
     await deleteCustomEndpoint(deployment, "ada", record.id);
     expect(await getCustomEndpoint(deployment, "ada", record.id)).toBeNull();
     expect(await listCustomEndpoints(deployment, "ada")).toEqual([]);
-    expect(await readUserProviderSecret(deployment, "ada", customEndpointSecretKind(record.id))).toBeNull();
+    expect(
+      await readUserProviderSecret(deployment, "ada", customEndpointSecretKind(record.id)),
+    ).toBeNull();
     expect([...kv.map.keys()].filter((key) => key.includes(record.id))).toEqual([]);
   });
 
   it("rejects invalid input at connect time", async () => {
     const kv = new FakeKV();
     const deployment = env(kv);
-    await expect(createCustomEndpoint(deployment, "ada", { ...ENDPOINT_INPUT, baseURL: "http://x.example.com" })).rejects.toThrow(/https/);
-    await expect(createCustomEndpoint(deployment, "ada", { ...ENDPOINT_INPUT, key: "short" })).rejects.toThrow();
+    await expect(
+      createCustomEndpoint(deployment, "ada", {
+        ...ENDPOINT_INPUT,
+        baseURL: "http://x.example.com",
+      }),
+    ).rejects.toThrow(/https/);
+    await expect(
+      createCustomEndpoint(deployment, "ada", { ...ENDPOINT_INPUT, key: "short" }),
+    ).rejects.toThrow();
     expect(kv.map.size).toBe(0);
   });
 });
@@ -236,13 +254,21 @@ describe("route resolution freeze", () => {
     const { record } = await connectedEndpoint(kv);
     const pin = endpointPinFor({ ...record, label: "x", createdAt: 0 } as never);
     expect(() =>
-      resolveCustomCodingRoute({ model: "custom/ep_00112233445566/x", harness: "opencode-acp" }, pin, 0),
+      resolveCustomCodingRoute(
+        { model: "custom/ep_00112233445566/x", harness: "opencode-acp" },
+        pin,
+        0,
+      ),
     ).toThrow(/does not match/);
     expect(() =>
       resolveCustomCodingRoute({ model: `custom/${record.id}/x`, harness: "opencode" }, pin, 0),
     ).toThrow(/opencode-acp/);
     expect(() =>
-      resolveCustomCodingRoute({ model: "openrouter/anthropic/claude", harness: "opencode-acp" }, pin, 0),
+      resolveCustomCodingRoute(
+        { model: "openrouter/anthropic/claude", harness: "opencode-acp" },
+        pin,
+        0,
+      ),
     ).toThrow(/custom\/<connection-id>/);
   });
 
@@ -252,12 +278,21 @@ describe("route resolution freeze", () => {
     const route = customRoute(record);
     expect(await revalidateCustomEndpointRoute(deployment, "ada", route)).toBeNull();
     // Snapshot revalidation passes on consistency, not the catalog.
-    expect(revalidateCodingRoute({ connections: [], policy: { version: 0, models: {}, updatedAt: 0 }, connectionOrder: [] }, route)).toBeNull();
+    expect(
+      revalidateCodingRoute(
+        { connections: [], policy: { version: 0, models: {}, updatedAt: 0 }, connectionOrder: [] },
+        route,
+      ),
+    ).toBeNull();
     // Wrong user fails closed.
-    expect(await revalidateCustomEndpointRoute(deployment, "bob", route)).toMatch(/no longer exists/);
+    expect(await revalidateCustomEndpointRoute(deployment, "bob", route)).toMatch(
+      /no longer exists/,
+    );
     // Deletion fails closed.
     await deleteCustomEndpoint(deployment, "ada", record.id);
-    expect(await revalidateCustomEndpointRoute(deployment, "ada", route)).toMatch(/no longer exists/);
+    expect(await revalidateCustomEndpointRoute(deployment, "ada", route)).toMatch(
+      /no longer exists/,
+    );
   });
 
   it("revalidation fails closed when the key is missing though metadata survives", async () => {
@@ -287,11 +322,14 @@ describe("buildOpencodeConfig for a frozen custom route", () => {
     expect(config.model).toBe("custom/gemini-2.5-flash");
     expect(config.enabled_providers).toEqual(["custom"]);
     expect(config.autoupdate).toBe(false);
-    const provider = (config.provider as Record<string, Record<string, unknown> | undefined>).custom;
+    const provider = (config.provider as Record<string, Record<string, unknown> | undefined>)
+      .custom;
     if (!provider) throw new Error("missing custom provider block");
     expect(provider.npm).toBe("@ai-sdk/openai-compatible");
     expect(provider.models).toEqual({ "gemini-2.5-flash": { name: "gemini-2.5-flash" } });
-    expect((provider.options as Record<string, unknown>).baseURL).toBe("https://inference.example.com/v1");
+    expect((provider.options as Record<string, unknown>).baseURL).toBe(
+      "https://inference.example.com/v1",
+    );
     expect((provider.options as Record<string, unknown>).apiKey).toBe(DUMMY_PROVIDER_KEY);
     expect(JSON.stringify(config)).not.toContain(ENDPOINT_INPUT.key);
   });
@@ -354,24 +392,28 @@ describe("harness selection for custom models", () => {
       codingModel: `custom/${record.id}/gemini-2.5-flash`,
       route,
     } as never);
-    expect(overrides).toEqual([{
-      host: "inference.example.com",
-      handler: "customEndpoint",
-      params: {
-        connectionId: record.id,
-        baseURL: "https://inference.example.com/v1",
+    expect(overrides).toEqual([
+      {
         host: "inference.example.com",
+        handler: "customEndpoint",
+        params: {
+          connectionId: record.id,
+          baseURL: "https://inference.example.com/v1",
+          host: "inference.example.com",
+        },
       },
-    }]);
+    ]);
     // Without the frozen pin there is no override — the host stays unreachable.
-    expect(acp.egressOverrides?.({
-      repoUrl: "https://github.com/example/repo",
-      task: "t",
-      baseBranch: "main",
-      publishPullRequest: false,
-      sandboxId: "s",
-      codingModel: "deepseek/deepseek-chat",
-    } as never)).toEqual([]);
+    expect(
+      acp.egressOverrides?.({
+        repoUrl: "https://github.com/example/repo",
+        task: "t",
+        baseBranch: "main",
+        publishPullRequest: false,
+        sandboxId: "s",
+        codingModel: "deepseek/deepseek-chat",
+      } as never),
+    ).toEqual([]);
   });
 });
 
@@ -443,12 +485,16 @@ describe("custom endpoint egress", () => {
       const post = () => new Request(url, { method: "POST", body: "{}" });
       // A run whose allowlist never carried the host: denied at the gate.
       const noHost = loadOutboundConfig({
-        initiatorUserId: "ada", allowedHosts: ["api.deepseek.com"], outboundByHost: {},
+        initiatorUserId: "ada",
+        allowedHosts: ["api.deepseek.com"],
+        outboundByHost: {},
       });
       expect((await dispatchOutboundRequest(post(), deployment, noHost)).status).toBe(403);
       // A run with the host but no outbound rule: denied.
       const noRule = loadOutboundConfig({
-        initiatorUserId: "ada", allowedHosts: ["inference.example.com"], outboundByHost: {},
+        initiatorUserId: "ada",
+        allowedHosts: ["inference.example.com"],
+        outboundByHost: {},
       });
       expect((await dispatchOutboundRequest(post(), deployment, noRule)).status).toBe(403);
       // A run with the rule but no initiator: no key can be chosen.
@@ -467,20 +513,34 @@ describe("custom endpoint egress", () => {
     const kv = new FakeKV();
     const { deployment, record } = await connectedEndpoint(kv);
     const response = await forwardCustomEndpoint(
-      new Request("https://inference.example.com/v1/chat/completions", { method: "POST", body: "{}" }),
+      new Request("https://inference.example.com/v1/chat/completions", {
+        method: "POST",
+        body: "{}",
+      }),
       deployment,
       {
         initiatorUserId: "ada",
-        params: { connectionId: record.id, baseURL: "https://inference.example.com/v1", host: "evil.example.com" },
+        params: {
+          connectionId: record.id,
+          baseURL: "https://inference.example.com/v1",
+          host: "evil.example.com",
+        },
       },
     );
     expect(response.status).toBe(403);
     const wrongPort = await forwardCustomEndpoint(
-      new Request("https://inference.example.com:8443/v1/chat/completions", { method: "POST", body: "{}" }),
+      new Request("https://inference.example.com:8443/v1/chat/completions", {
+        method: "POST",
+        body: "{}",
+      }),
       deployment,
       {
         initiatorUserId: "ada",
-        params: { connectionId: record.id, baseURL: "https://inference.example.com/v1", host: "inference.example.com" },
+        params: {
+          connectionId: record.id,
+          baseURL: "https://inference.example.com/v1",
+          host: "inference.example.com",
+        },
       },
     );
     expect(wrongPort.status).toBe(403);
@@ -497,7 +557,9 @@ describe("custom endpoint egress", () => {
     }) as typeof fetch;
     try {
       const config = configFor("inference.example.com", record);
-      const request = new Request("https://inference.example.com/v1/models?key=abc&page=2", { method: "GET" });
+      const request = new Request("https://inference.example.com/v1/models?key=abc&page=2", {
+        method: "GET",
+      });
       expect((await dispatchOutboundRequest(request, deployment, config)).status).toBe(200);
       expect(seenUrl).not.toContain("key=abc");
       expect(seenUrl).toContain("page=2");
@@ -520,7 +582,8 @@ describe("fixed provider regression", () => {
     } as never);
     expect(config.model).toBe("deepseek/deepseek-chat");
     expect(config.enabled_providers).toEqual(["deepseek"]);
-    const provider = (config.provider as Record<string, Record<string, unknown> | undefined>).deepseek;
+    const provider = (config.provider as Record<string, Record<string, unknown> | undefined>)
+      .deepseek;
     if (!provider) throw new Error("missing deepseek provider block");
     expect((provider.options as Record<string, unknown>).baseURL).toBe("https://api.deepseek.com");
     // The fixed forwarder shape still routes through forwardProvider.

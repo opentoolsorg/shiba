@@ -41,7 +41,10 @@ export const DEFAULT_ALLOWED_HOSTS = [
 ];
 
 export const DEFAULT_OUTBOUND_BY_HOST: Record<string, OutboundHostRule> = {
-  "generativelanguage.googleapis.com": { kind: "builtin", host: "generativelanguage.googleapis.com" },
+  "generativelanguage.googleapis.com": {
+    kind: "builtin",
+    host: "generativelanguage.googleapis.com",
+  },
   "api.anthropic.com": { kind: "builtin", host: "api.anthropic.com" },
   "api.openai.com": { kind: "builtin", host: "api.openai.com" },
   "openrouter.ai": { kind: "builtin", host: "openrouter.ai" },
@@ -73,10 +76,12 @@ export function loadOutboundConfig(raw: unknown): OutboundConfig {
     ? (raw as OutboundConfig).allowedHosts.filter((h): h is string => typeof h === "string")
     : defaultOutboundConfig().allowedHosts;
   const outboundByHost =
-    typeof (raw as OutboundConfig).outboundByHost === "object" && (raw as OutboundConfig).outboundByHost !== null
+    typeof (raw as OutboundConfig).outboundByHost === "object" &&
+    (raw as OutboundConfig).outboundByHost !== null
       ? { ...(raw as OutboundConfig).outboundByHost }
       : defaultOutboundConfig().outboundByHost;
-  const orgId = typeof (raw as OutboundConfig).orgId === "string" ? (raw as OutboundConfig).orgId : undefined;
+  const orgId =
+    typeof (raw as OutboundConfig).orgId === "string" ? (raw as OutboundConfig).orgId : undefined;
   const gatewayByokAlias =
     typeof (raw as OutboundConfig).gatewayByokAlias === "string"
       ? (raw as OutboundConfig).gatewayByokAlias
@@ -86,7 +91,8 @@ export function loadOutboundConfig(raw: unknown): OutboundConfig {
     outboundByHost,
     ...(orgId ? { orgId } : {}),
     ...(typeof (raw as OutboundConfig).initiatorUserId === "string"
-      ? { initiatorUserId: (raw as OutboundConfig).initiatorUserId } : {}),
+      ? { initiatorUserId: (raw as OutboundConfig).initiatorUserId }
+      : {}),
     ...(gatewayByokAlias ? { gatewayByokAlias } : {}),
   };
 }

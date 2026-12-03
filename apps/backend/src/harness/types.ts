@@ -163,7 +163,11 @@ export function providerOf(model: string): string | null {
  * old hard-coded `google/*` rejection (B11). Users may point at any provider
  * their harness and their gateway both understand.
  */
-export function assertSupportedModel(harnessName: AgentHarnessName, supported: readonly string[], model: string): string {
+export function assertSupportedModel(
+  harnessName: AgentHarnessName,
+  supported: readonly string[],
+  model: string,
+): string {
   const provider = providerOf(model);
   if (provider === null) {
     throw new Error(
@@ -224,8 +228,10 @@ export type HarnessEvent =
 /** Human-readable one-liner for a usage event's `text` slot. */
 export function describeUsage(usage: RunUsage): string {
   const parts: string[] = [];
-  if (usage.inputTokens !== undefined) parts.push(`${usage.inputTokens.toLocaleString("en-US")} in`);
-  if (usage.outputTokens !== undefined) parts.push(`${usage.outputTokens.toLocaleString("en-US")} out`);
+  if (usage.inputTokens !== undefined)
+    parts.push(`${usage.inputTokens.toLocaleString("en-US")} in`);
+  if (usage.outputTokens !== undefined)
+    parts.push(`${usage.outputTokens.toLocaleString("en-US")} out`);
   if (usage.costUsd !== undefined) parts.push(`$${usage.costUsd.toFixed(4)}`);
   return parts.length > 0 ? `usage: ${parts.join(" / ")}` : "usage reported";
 }
@@ -292,18 +298,24 @@ export function verifyRunOutcome(
   capabilities: Pick<HarnessCapabilities, "canRunTests">,
 ): VerificationOutcome {
   if (result.status !== "completed") return { ok: true };
-  if (result.changedFiles.length === 0 && result.diff.trim() === "" && !isEphemeralWorkspace(input.executionTarget) &&
-      !(input.routineRun && (result.routineOutcome?.noUpdate || result.routineOutcome?.failureReason))) {
+  if (
+    result.changedFiles.length === 0 &&
+    result.diff.trim() === "" &&
+    !isEphemeralWorkspace(input.executionTarget) &&
+    !(input.routineRun && (result.routineOutcome?.noUpdate || result.routineOutcome?.failureReason))
+  ) {
     return {
       ok: false,
-      reason: "Run exited 0 but produced no file changes — refusing to report a no-op as completed.",
+      reason:
+        "Run exited 0 but produced no file changes — refusing to report a no-op as completed.",
     };
   }
   if (input.testCommand !== undefined && input.testCommand.length > 0) {
     if (!capabilities.canRunTests) {
       return {
         ok: false,
-        reason: "testCommand was declared but this harness cannot run tests — refusing to report unverified success.",
+        reason:
+          "testCommand was declared but this harness cannot run tests — refusing to report unverified success.",
       };
     }
     // Receipts record the shell-joined command — compare the parsed receipt, not substrings.
@@ -342,7 +354,10 @@ export interface AgentHarness {
    */
   egressHosts(model: string): string[];
   /** The config file(s) to write, or null when the harness is configured by env alone. */
-  configFile(input: CodingTaskInput, sandboxId: string): HarnessConfigFile | HarnessConfigFile[] | null;
+  configFile(
+    input: CodingTaskInput,
+    sandboxId: string,
+  ): HarnessConfigFile | HarnessConfigFile[] | null;
   /** Container env. Provider keys here are always the dummy key. */
   env(input: CodingTaskInput, configPath: string | null): Record<string, string>;
   buildArgv(input: CodingTaskInput, workdir: string): string[];

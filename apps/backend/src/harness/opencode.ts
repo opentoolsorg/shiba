@@ -7,26 +7,42 @@
  * and the container env. A second harness (T22) implements AgentHarness
  * beside this one; nothing here is OpenCode-specific by accident.
  */
+
+import { customEndpointWireModel, parseCustomEndpointModel, type RunUsage } from "@shiba/shared";
 import type { CodingTaskInput, CodingTaskResult } from "../opencode-input.js";
 import { DUMMY_PROVIDER_KEY } from "../provider-gateway.js";
-import { sanitizedEventText, type HarnessTextSanitizer } from "./event-sanitizer.js";
+import { type HarnessTextSanitizer, sanitizedEventText } from "./event-sanitizer.js";
 import {
+  type AgentHarness,
   assertSupportedModel,
   describeUsage,
+  type HarnessCapabilities,
+  type HarnessConfigFile,
+  type HarnessEvent,
   PROVIDER_HOSTS,
   PROVIDER_KEY_ENV,
-  type AgentHarness,
-  type HarnessConfigFile,
-  type HarnessCapabilities,
-  type HarnessEvent,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
-import { customEndpointWireModel, parseCustomEndpointModel, type RunUsage } from "@shiba/shared";
 
 /** OpenCode is multi-provider; the gateway decides which are actually reachable. */
-export const OPENCODE_PROVIDERS = ["google", "anthropic", "openai", "xai", "opencode-go", "openrouter", "groq", "github-copilot", "kimi-code", "meta",
-  "deepseek", "zai", "minimax", "qwen", "mistral"] as const;
+export const OPENCODE_PROVIDERS = [
+  "google",
+  "anthropic",
+  "openai",
+  "xai",
+  "opencode-go",
+  "openrouter",
+  "groq",
+  "github-copilot",
+  "kimi-code",
+  "meta",
+  "deepseek",
+  "zai",
+  "minimax",
+  "qwen",
+  "mistral",
+] as const;
 
 /**
  * Providers OpenCode reaches through @ai-sdk/openai-compatible. The base URL
@@ -39,7 +55,10 @@ const OPENAI_COMPATIBLE_PROVIDERS: Partial<Record<string, { name: string; baseUR
   deepseek: { name: "DeepSeek", baseURL: "https://api.deepseek.com" },
   zai: { name: "Z.ai", baseURL: "https://api.z.ai/api/paas/v4" },
   minimax: { name: "MiniMax", baseURL: "https://api.minimax.io/v1" },
-  qwen: { name: "Qwen (DashScope)", baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1" },
+  qwen: {
+    name: "Qwen (DashScope)",
+    baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+  },
   mistral: { name: "Mistral", baseURL: "https://api.mistral.ai/v1" },
 };
 
@@ -61,7 +80,10 @@ export class OpenCodeErrorEvent extends Error {
  * newline-delimited JSON; anything else is surfaced as an honest error.
  * Error events throw OpenCodeErrorEvent so callers can propagate them.
  */
-export function parseOpencodeEvent(line: string, sanitize?: HarnessTextSanitizer): HarnessEvent | null {
+export function parseOpencodeEvent(
+  line: string,
+  sanitize?: HarnessTextSanitizer,
+): HarnessEvent | null {
   const trimmed = line.trim();
   if (!trimmed) return null;
   let event: unknown;
@@ -103,12 +125,17 @@ function stepFinishUsage(part: Record<string, unknown>): RunUsage | undefined {
   if (typeof tokens === "object" && tokens !== null) {
     const counts = tokens as Record<string, unknown>;
     const num = (key: string): number =>
-      typeof counts[key] === "number" && Number.isFinite(counts[key] as number) ? (counts[key] as number) : 0;
-    const cache = typeof counts.cache === "object" && counts.cache !== null
-      ? (counts.cache as Record<string, unknown>)
-      : {};
+      typeof counts[key] === "number" && Number.isFinite(counts[key] as number)
+        ? (counts[key] as number)
+        : 0;
+    const cache =
+      typeof counts.cache === "object" && counts.cache !== null
+        ? (counts.cache as Record<string, unknown>)
+        : {};
     const cacheNum = (key: string): number =>
-      typeof cache[key] === "number" && Number.isFinite(cache[key] as number) ? (cache[key] as number) : 0;
+      typeof cache[key] === "number" && Number.isFinite(cache[key] as number)
+        ? (cache[key] as number)
+        : 0;
     const input = num("input") + cacheNum("read") + cacheNum("write");
     const output = num("output") + num("reasoning");
     if (input > 0) usage.inputTokens = input;
@@ -117,14 +144,18 @@ function stepFinishUsage(part: Record<string, unknown>): RunUsage | undefined {
   if (typeof part.cost === "number" && Number.isFinite(part.cost) && part.cost >= 0) {
     usage.costUsd = part.cost;
   }
-  return usage.inputTokens !== undefined || usage.outputTokens !== undefined || usage.costUsd !== undefined
+  return usage.inputTokens !== undefined ||
+    usage.outputTokens !== undefined ||
+    usage.costUsd !== undefined
     ? usage
     : undefined;
 }
 
 function summarizeUnknown(record: Record<string, unknown>): string {
   const type = typeof record.type === "string" ? record.type : "event";
-  const keys = Object.keys(record).filter((key) => key !== "type" && key !== "part").slice(0, 6);
+  const keys = Object.keys(record)
+    .filter((key) => key !== "type" && key !== "part")
+    .slice(0, 6);
   return keys.length ? `${type} (${keys.join(", ")})` : type;
 }
 
@@ -174,10 +205,13 @@ export function buildOpencodeConfig(input: CodingTaskInput): Record<string, unkn
     autoupdate: false,
     provider: {
       [provider]: {
-        ...(compatible ? {
-          npm: "@ai-sdk/openai-compatible", name: compatible.name,
-          models: { [model.slice(model.indexOf("/") + 1)]: { name: compatible.name } },
-        } : {}),
+        ...(compatible
+          ? {
+              npm: "@ai-sdk/openai-compatible",
+              name: compatible.name,
+              models: { [model.slice(model.indexOf("/") + 1)]: { name: compatible.name } },
+            }
+          : {}),
         options: {
           apiKey: DUMMY_PROVIDER_KEY,
           ...(compatible ? { baseURL: compatible.baseURL } : {}),
@@ -212,14 +246,18 @@ export function buildOpencodeArgv(input: CodingTaskInput, workdir: string): stri
  * the pin as params. The handler re-validates destination and attaches the
  * initiating user's key — the container only ever holds the dummy.
  */
-export function customEndpointEgressOverrides(input: CodingTaskInput): { host: string; handler: string; params?: Record<string, string> }[] {
+export function customEndpointEgressOverrides(
+  input: CodingTaskInput,
+): { host: string; handler: string; params?: Record<string, string> }[] {
   const pin = input.route?.customEndpoint;
   if (pin === undefined) return [];
-  return [{
-    host: pin.host,
-    handler: "customEndpoint",
-    params: { connectionId: pin.connectionId, baseURL: pin.baseURL, host: pin.host },
-  }];
+  return [
+    {
+      host: pin.host,
+      handler: "customEndpoint",
+      params: { connectionId: pin.connectionId, baseURL: pin.baseURL, host: pin.host },
+    },
+  ];
 }
 
 export class OpenCodeHarness implements AgentHarness {
@@ -265,15 +303,29 @@ export class OpenCodeHarness implements AgentHarness {
   }
   /** T43 declared capabilities — the gates read this, not the name. */
   capabilities(_model?: string): HarnessCapabilities {
-    return { streamsText: true, emitsToolCalls: true, supportsResume: true, supportsSteering: false, supportsFileAttachments: false, canRunTests: true, supportsConversationRollback: false, execAllowlist: [["pnpm","test"],["npm","test"],["bun","test"],["pnpm","vitest","run"],["npx","vitest","run"]],
-      supportedRuntimes: ["sandbox", "local"] };
+    return {
+      streamsText: true,
+      emitsToolCalls: true,
+      supportsResume: true,
+      supportsSteering: false,
+      supportsFileAttachments: false,
+      canRunTests: true,
+      supportsConversationRollback: false,
+      execAllowlist: [
+        ["pnpm", "test"],
+        ["npm", "test"],
+        ["bun", "test"],
+        ["pnpm", "vitest", "run"],
+        ["npx", "vitest", "run"],
+      ],
+      supportedRuntimes: ["sandbox", "local"],
+    };
   }
 
   /** Deterministic outcome check — gates the completed claim (T43/T46 feed). */
   async verify(input: CodingTaskInput, result: CodingTaskResult): Promise<VerificationOutcome> {
     return verifyRunOutcome(input, result, this.capabilities(input.codingModel));
   }
-
 }
 
 export const opencodeHarness = new OpenCodeHarness();

@@ -24,16 +24,16 @@
  */
 import type { CodingTaskInput, CodingTaskResult } from "../opencode-input.js";
 import { DUMMY_PROVIDER_KEY } from "../provider-gateway.js";
-import { sanitizedEventText, type HarnessTextSanitizer } from "./event-sanitizer.js";
+import { type HarnessTextSanitizer, sanitizedEventText } from "./event-sanitizer.js";
 import {
-  assertSupportedModel,
-  PROVIDER_HOSTS,
-  PROVIDER_KEY_ENV,
   type AgentHarness,
   type AgentHarnessName,
-  type HarnessConfigFile,
+  assertSupportedModel,
   type HarnessCapabilities,
+  type HarnessConfigFile,
   type HarnessEvent,
+  PROVIDER_HOSTS,
+  PROVIDER_KEY_ENV,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
@@ -102,7 +102,9 @@ export interface AcpHarnessSpec {
    * frozen host through the customEndpoint handler). Mirrors the optional
    * AgentHarness method; absent lanes declare no swaps.
    */
-  readonly egressOverrides?: (input: CodingTaskInput) => { host: string; handler: string; params?: Record<string, string> }[];
+  readonly egressOverrides?: (
+    input: CodingTaskInput,
+  ) => { host: string; handler: string; params?: Record<string, string> }[];
 }
 
 export class AcpEventError extends Error {
@@ -128,7 +130,11 @@ export function acpDriverPath(sandboxId: string): string {
 }
 
 /** Parse one NDJSON line the shared driver printed. */
-export function parseAcpDriverEvent(line: string, agent: string, sanitize?: HarnessTextSanitizer): HarnessEvent | null {
+export function parseAcpDriverEvent(
+  line: string,
+  agent: string,
+  sanitize?: HarnessTextSanitizer,
+): HarnessEvent | null {
   const trimmed = line.trim();
   if (!trimmed) return null;
   let event: unknown;

@@ -14,20 +14,21 @@
  * link-local, or internal hosts. The frozen route carries the normalized
  * baseURL and host; neither is ever derived from model text at runtime.
  */
+
+import type { ApprovedRoute } from "@shiba/shared";
 import {
+  type CustomEndpointConnection,
   isCustomEndpointConnection,
   isCustomEndpointId,
-  type CustomEndpointConnection,
 } from "@shiba/shared";
 import type { Env } from "./env.js";
 import {
+  assertPastableSecret,
   customEndpointSecretKind,
   deleteUserProviderSecret,
   putUserProviderSecret,
   readUserProviderSecret,
-  assertPastableSecret,
 } from "./user-provider-keys.js";
-import type { ApprovedRoute } from "@shiba/shared";
 
 const METADATA_PREFIX = "user_custom_endpoint:";
 const MAX_LABEL_LENGTH = 80;
@@ -109,10 +110,20 @@ function isPrivateIPv4(nums: number[]): boolean {
 }
 
 function isPrivateIPv6(pieces: number[]): boolean {
-  const [p0, p1, p2, p3, p4, p5, p6, p7] = pieces as [number, number, number, number, number, number, number, number];
+  const [p0, p1, p2, p3, p4, p5, p6, p7] = pieces as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
   // ::1 loopback and :: unspecified
   if (pieces.every((p) => p === 0)) return true;
-  if (p0 === 0 && p1 === 0 && p2 === 0 && p3 === 0 && p4 === 0 && p5 === 0 && p6 === 0 && p7 === 1) return true;
+  if (p0 === 0 && p1 === 0 && p2 === 0 && p3 === 0 && p4 === 0 && p5 === 0 && p6 === 0 && p7 === 1)
+    return true;
   // fc00::/7 unique-local
   if ((p0 & 0xfe00) === 0xfc00) return true;
   // fe80::/10 link-local
@@ -188,13 +199,17 @@ export function validateCustomEndpointBaseURL(raw: string): ValidatedEndpointBas
     throw new Error("The base URL must use https — keys are attached to these requests.");
   }
   if (url.username !== "" || url.password !== "") {
-    throw new Error("The base URL must not carry a username or password — paste the key in the key field.");
+    throw new Error(
+      "The base URL must not carry a username or password — paste the key in the key field.",
+    );
   }
   if (url.search !== "" || url.hash !== "") {
     throw new Error("The base URL must not carry query parameters or a fragment.");
   }
   if (isForbiddenEndpointHost(url.hostname)) {
-    throw new Error("The base URL host must be a public endpoint — not localhost, a private address, or an internal host.");
+    throw new Error(
+      "The base URL host must be a public endpoint — not localhost, a private address, or an internal host.",
+    );
   }
   if (url.port !== "") {
     const port = Number(url.port);
@@ -204,7 +219,9 @@ export function validateCustomEndpointBaseURL(raw: string): ValidatedEndpointBas
   }
   const path = url.pathname.replace(/\/+$/, "");
   const portPart = url.port === "" ? "" : `:${url.port}`;
-  const hostPart = url.hostname.includes(":") ? `[${url.hostname.replace(/^\[|\]$/g, "")}]` : url.hostname;
+  const hostPart = url.hostname.includes(":")
+    ? `[${url.hostname.replace(/^\[|\]$/g, "")}]`
+    : url.hostname;
   const baseURL = `https://${hostPart}${portPart}${path}`;
   return { baseURL, host: url.hostname.toLowerCase(), port: url.port, pathPrefix: path };
 }
@@ -278,13 +295,19 @@ function parseMetadata(raw: string | null): CustomEndpointConnection | null {
 }
 
 /** One user's connections, oldest first. Key material is never read here. */
-export async function listCustomEndpoints(env: KeyEnv, userId: string): Promise<CustomEndpointConnection[]> {
+export async function listCustomEndpoints(
+  env: KeyEnv,
+  userId: string,
+): Promise<CustomEndpointConnection[]> {
   if (!env.AGENT_TOKENS) return [];
   const prefix = metadataPrefix(userId);
   const names: string[] = [];
   let cursor: string | undefined;
   do {
-    const listed = await env.AGENT_TOKENS.list({ prefix, ...(cursor !== undefined ? { cursor } : {}) });
+    const listed = await env.AGENT_TOKENS.list({
+      prefix,
+      ...(cursor !== undefined ? { cursor } : {}),
+    });
     names.push(...listed.keys.map((key) => key.name));
     cursor = listed.list_complete ? undefined : listed.cursor;
   } while (cursor !== undefined);
@@ -303,18 +326,28 @@ export async function getCustomEndpoint(
   connectionId: string,
 ): Promise<CustomEndpointConnection | null> {
   if (!env.AGENT_TOKENS || !isCustomEndpointId(connectionId)) return null;
-  return parseMetadata(await env.AGENT_TOKENS.get(metadataKey(userId, connectionId), { type: "text" }));
+  return parseMetadata(
+    await env.AGENT_TOKENS.get(metadataKey(userId, connectionId), { type: "text" }),
+  );
 }
 
 /** Delete both the metadata record and the encrypted key. Idempotent. */
-export async function deleteCustomEndpoint(env: KeyEnv, userId: string, connectionId: string): Promise<void> {
+export async function deleteCustomEndpoint(
+  env: KeyEnv,
+  userId: string,
+  connectionId: string,
+): Promise<void> {
   if (!env.AGENT_TOKENS || !isCustomEndpointId(connectionId)) return;
   await env.AGENT_TOKENS.delete(metadataKey(userId, connectionId));
   await deleteUserProviderSecret(env, userId, customEndpointSecretKind(connectionId));
 }
 
 /** The normalized endpoint pin a frozen route carries — derived only from the stored record. */
-export function endpointPinFor(record: CustomEndpointConnection): { connectionId: string; baseURL: string; host: string } {
+export function endpointPinFor(record: CustomEndpointConnection): {
+  connectionId: string;
+  baseURL: string;
+  host: string;
+} {
   const validated = validateCustomEndpointBaseURL(record.baseURL);
   return { connectionId: record.id, baseURL: validated.baseURL, host: validated.host };
 }
@@ -348,7 +381,11 @@ export async function revalidateCustomEndpointRoute(
   if (current.baseURL !== pin.baseURL || current.host !== pin.host) {
     return "The approved custom endpoint changed since approval.";
   }
-  const secret = await readUserProviderSecret(env, userId, customEndpointSecretKind(pin.connectionId));
+  const secret = await readUserProviderSecret(
+    env,
+    userId,
+    customEndpointSecretKind(pin.connectionId),
+  );
   if (secret === null) {
     return "The approved custom endpoint key is missing — reconnect it in Settings → Providers.";
   }

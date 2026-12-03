@@ -1,5 +1,3 @@
-import type { PersonalExecutionSnapshot } from "./personal-execution.js";
-import { onboardingRunFields, type OnboardingRunFields } from "./onboarding.js";
 /**
  * Pure run-lifecycle decider (PLAN.md §18.1, T40). Transition legality is a
  * pure function of the run record, the approval pointer, and the command —
@@ -19,16 +17,22 @@ import { onboardingRunFields, type OnboardingRunFields } from "./onboarding.js";
  * input hash of the run's frozen fields. Evidence attaches at queue (the
  * approval-resolve path) or via `approve`; `start` re-asserts it.
  */
-import type { ApprovalEvidence, PendingApproval, RunInputFields } from "./approvals.js";
+import type {
+  ApprovalEvidence,
+  PendingApproval,
+  RunInputFields,
+  SkillExecutionPin,
+} from "./approvals.js";
 import { runInputHash } from "./approvals.js";
-import type { SkillExecutionPin } from "./approvals.js";
-import type { RuntimeSelection } from "./local-runtime.js";
-import type { ExecutionTarget } from "./execution-target.js";
-import type { ApprovedRoute } from "./model.js";
-import { MAX_RECEIPTS } from "./receipts.js";
-import type { Receipt, ReceiptKind } from "./receipts.js";
-import type { RunAttachment } from "./run-attachments.js";
 import type { ComputerDisplay } from "./computer.js";
+import type { ExecutionTarget } from "./execution-target.js";
+import type { RuntimeSelection } from "./local-runtime.js";
+import type { ApprovedRoute } from "./model.js";
+import { type OnboardingRunFields, onboardingRunFields } from "./onboarding.js";
+import type { PersonalExecutionSnapshot } from "./personal-execution.js";
+import type { Receipt, ReceiptKind } from "./receipts.js";
+import { MAX_RECEIPTS } from "./receipts.js";
+import type { RunAttachment } from "./run-attachments.js";
 import type { RunErrorCode } from "./run-errors.js";
 import { terminalStatusForError } from "./run-errors.js";
 import type { DelegatedRun, ForkLineage, RunPatch } from "./runs.js";
@@ -100,22 +104,67 @@ export interface QueuedRunInput extends OnboardingRunFields {
 
 export type RunCommand =
   | { type: "archive"; commandId: string; runId: string; at: number }
-  | { type: "queue"; commandId: string; runId: string; input: QueuedRunInput; approval?: ApprovalEvidence; at: number }
+  | {
+      type: "queue";
+      commandId: string;
+      runId: string;
+      input: QueuedRunInput;
+      approval?: ApprovalEvidence;
+      at: number;
+    }
   | { type: "approve"; commandId: string; runId: string; approval: ApprovalEvidence; at: number }
-  | { type: "start"; commandId: string; runId: string; approvalEvidence?: ApprovalEvidence; at: number }
+  | {
+      type: "start";
+      commandId: string;
+      runId: string;
+      approvalEvidence?: ApprovalEvidence;
+      at: number;
+    }
   | { type: "finish"; commandId: string; runId: string; patch: RunPatch; at: number }
-  | { type: "fail"; commandId: string; runId: string; patch: RunPatch & { errorCode: RunErrorCode }; at: number }
-  | { type: "abort"; commandId: string; runId: string; reason: string; patch?: RunPatch; at: number }
+  | {
+      type: "fail";
+      commandId: string;
+      runId: string;
+      patch: RunPatch & { errorCode: RunErrorCode };
+      at: number;
+    }
+  | {
+      type: "abort";
+      commandId: string;
+      runId: string;
+      reason: string;
+      patch?: RunPatch;
+      at: number;
+    }
   | { type: "cancel"; commandId: string; runId: string; patch?: RunPatch; at: number }
   | { type: "reclaim"; commandId: string; runId: string; deadlineMs: number; at: number };
 
 export type RunEvent =
   | { type: "run.archived"; commandId: string; at: number; replayed?: boolean }
   | { type: "run.queued"; commandId: string; at: number; run: DelegatedRun; replayed?: boolean }
-  | { type: "run.approved"; commandId: string; at: number; approval: ApprovalEvidence; replayed?: boolean }
-  | { type: "run.started"; commandId: string; at: number; approval?: ApprovalEvidence; replayed?: boolean }
+  | {
+      type: "run.approved";
+      commandId: string;
+      at: number;
+      approval: ApprovalEvidence;
+      replayed?: boolean;
+    }
+  | {
+      type: "run.started";
+      commandId: string;
+      at: number;
+      approval?: ApprovalEvidence;
+      replayed?: boolean;
+    }
   | { type: "run.completed"; commandId: string; at: number; patch: RunPatch; replayed?: boolean }
-  | { type: "run.failed"; commandId: string; at: number; status: "error" | "unknown"; patch: RunPatch; replayed?: boolean }
+  | {
+      type: "run.failed";
+      commandId: string;
+      at: number;
+      status: "error" | "unknown";
+      patch: RunPatch;
+      replayed?: boolean;
+    }
   | { type: "run.aborted"; commandId: string; at: number; patch: RunPatch; replayed?: boolean }
   | { type: "run.cancelled"; commandId: string; at: number; patch?: RunPatch; replayed?: boolean }
   | { type: "run.reclaimed"; commandId: string; at: number; patch: RunPatch; replayed?: boolean };
@@ -174,15 +223,21 @@ function hashMatchesRun(evidence: ApprovalEvidence, run: RunInputFields): boolea
       task: run.task,
       baseBranch: run.baseBranch,
       publishPullRequest: run.publishPullRequest,
-      ...(run.reviewAfterPublish !== undefined ? { reviewAfterPublish: run.reviewAfterPublish } : {}),
+      ...(run.reviewAfterPublish !== undefined
+        ? { reviewAfterPublish: run.reviewAfterPublish }
+        : {}),
       ...(run.reviewOf !== undefined ? { reviewOf: run.reviewOf } : {}),
       ...(run.route !== undefined ? { route: run.route } : {}),
       ...(run.authAccount !== undefined ? { authAccount: run.authAccount } : {}),
       ...(run.runtime !== undefined ? { runtime: run.runtime } : {}),
       ...(run.targetMachineId !== undefined ? { targetMachineId: run.targetMachineId } : {}),
-      ...(run.personalExecution !== undefined ? { personalExecution: structuredClone(run.personalExecution) } : {}),
+      ...(run.personalExecution !== undefined
+        ? { personalExecution: structuredClone(run.personalExecution) }
+        : {}),
       ...(run.testCommand !== undefined ? { testCommand: run.testCommand } : {}),
-      ...(run.expectedDeliverables !== undefined ? { expectedDeliverables: [...run.expectedDeliverables] } : {}),
+      ...(run.expectedDeliverables !== undefined
+        ? { expectedDeliverables: [...run.expectedDeliverables] }
+        : {}),
       ...(run.forkedFrom !== undefined ? { forkedFrom: run.forkedFrom } : {}),
       ...(run.parentRunId !== undefined ? { parentRunId: run.parentRunId } : {}),
       ...(run.subagentPath !== undefined ? { subagentPath: run.subagentPath } : {}),
@@ -196,9 +251,15 @@ function hashMatchesRun(evidence: ApprovalEvidence, run: RunInputFields): boolea
       ...(run.computerDisplay !== undefined ? { computerDisplay: run.computerDisplay } : {}),
       ...(run.sandboxProvider !== undefined ? { sandboxProvider: run.sandboxProvider } : {}),
       ...(run.customAgentId !== undefined ? { customAgentId: run.customAgentId } : {}),
-      ...(run.collaborationHandoffId !== undefined ? { collaborationHandoffId: run.collaborationHandoffId } : {}),
-      ...(run.customAgentVersion !== undefined ? { customAgentVersion: run.customAgentVersion } : {}),
-      ...(run.employeeToolPolicyVersion !== undefined ? { employeeToolPolicyVersion: run.employeeToolPolicyVersion } : {}),
+      ...(run.collaborationHandoffId !== undefined
+        ? { collaborationHandoffId: run.collaborationHandoffId }
+        : {}),
+      ...(run.customAgentVersion !== undefined
+        ? { customAgentVersion: run.customAgentVersion }
+        : {}),
+      ...(run.employeeToolPolicyVersion !== undefined
+        ? { employeeToolPolicyVersion: run.employeeToolPolicyVersion }
+        : {}),
       ...(run.skillPins !== undefined ? { skillPins: run.skillPins } : {}),
       ...(run.attachments?.length ? { attachments: run.attachments } : {}),
     })
@@ -220,16 +281,27 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
 
   switch (command.type) {
     case "archive": {
-      if (run === null) return rejected("run_not_found", `Cannot archive missing run ${command.runId}.`);
-      return { events: [{ type: "run.archived", commandId: command.commandId, at,
-        ...(run.archivedAt !== undefined ? { replayed: true } : {}),
-      }] };
+      if (run === null)
+        return rejected("run_not_found", `Cannot archive missing run ${command.runId}.`);
+      return {
+        events: [
+          {
+            type: "run.archived",
+            commandId: command.commandId,
+            at,
+            ...(run.archivedAt !== undefined ? { replayed: true } : {}),
+          },
+        ],
+      };
     }
     case "queue": {
       if (run === null) {
         const approval = command.approval;
         if (approval !== undefined && !hashMatchesRun(approval, command.input)) {
-          return rejected("approval_mismatch", `Approval evidence for ${command.runId} does not cover the queued input.`);
+          return rejected(
+            "approval_mismatch",
+            `Approval evidence for ${command.runId} does not cover the queued input.`,
+          );
         }
         // T48: a run may only resume against the account-scoped home the
         // conversation started on — the decider owns the check, not the UI.
@@ -237,42 +309,85 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
           command.input.continuesKey !== undefined &&
           command.input.continuationKey !== command.input.continuesKey
         ) {
-          return rejected("input_conflict", `Run ${command.runId} cannot resume: continuation key ${JSON.stringify(command.input.continuationKey)} does not match the conversation's ${JSON.stringify(command.input.continuesKey)}.`);
+          return rejected(
+            "input_conflict",
+            `Run ${command.runId} cannot resume: continuation key ${JSON.stringify(command.input.continuationKey)} does not match the conversation's ${JSON.stringify(command.input.continuesKey)}.`,
+          );
         }
         const queued: DelegatedRun = {
           runId: command.runId,
           sandboxId: command.input.sandboxId,
           ...onboardingRunFields(command.input),
           repoUrl: command.input.repoUrl,
-          ...(command.input.executionTarget !== undefined ? { executionTarget: command.input.executionTarget } : {}),
-          ...(command.input.outputArchive !== undefined ? { outputArchive: { ...command.input.outputArchive } } : {}),
+          ...(command.input.executionTarget !== undefined
+            ? { executionTarget: command.input.executionTarget }
+            : {}),
+          ...(command.input.outputArchive !== undefined
+            ? { outputArchive: { ...command.input.outputArchive } }
+            : {}),
           ...(command.input.routineRun ? { routineRun: { ...command.input.routineRun } } : {}),
           task: command.input.task,
           baseBranch: command.input.baseBranch,
           publishPullRequest: command.input.publishPullRequest,
-          ...(command.input.reviewAfterPublish !== undefined ? { reviewAfterPublish: command.input.reviewAfterPublish } : {}),
+          ...(command.input.reviewAfterPublish !== undefined
+            ? { reviewAfterPublish: command.input.reviewAfterPublish }
+            : {}),
           ...(command.input.reviewOf !== undefined ? { reviewOf: command.input.reviewOf } : {}),
-          ...(command.input.reviewRoundId !== undefined ? { reviewRoundId: command.input.reviewRoundId } : {}),
+          ...(command.input.reviewRoundId !== undefined
+            ? { reviewRoundId: command.input.reviewRoundId }
+            : {}),
           ...(command.input.queuedBy !== undefined ? { queuedBy: command.input.queuedBy } : {}),
           ...(command.input.orgId !== undefined ? { orgId: command.input.orgId } : {}),
-          ...(command.input.sandboxProvider !== undefined ? { sandboxProvider: command.input.sandboxProvider } : {}),
-          ...(command.input.customAgentId !== undefined ? { customAgentId: command.input.customAgentId } : {}),
-          ...(command.input.collaborationHandoffId !== undefined ? { collaborationHandoffId: command.input.collaborationHandoffId } : {}),
-          ...(command.input.customAgentVersion !== undefined ? { customAgentVersion: command.input.customAgentVersion } : {}),
-          ...(command.input.employeeToolPolicyVersion !== undefined ? { employeeToolPolicyVersion: command.input.employeeToolPolicyVersion } : {}),
-          ...(command.input.skillPins !== undefined ? { skillPins: command.input.skillPins.map((pin) => ({ ...pin })) } : {}),
+          ...(command.input.sandboxProvider !== undefined
+            ? { sandboxProvider: command.input.sandboxProvider }
+            : {}),
+          ...(command.input.customAgentId !== undefined
+            ? { customAgentId: command.input.customAgentId }
+            : {}),
+          ...(command.input.collaborationHandoffId !== undefined
+            ? { collaborationHandoffId: command.input.collaborationHandoffId }
+            : {}),
+          ...(command.input.customAgentVersion !== undefined
+            ? { customAgentVersion: command.input.customAgentVersion }
+            : {}),
+          ...(command.input.employeeToolPolicyVersion !== undefined
+            ? { employeeToolPolicyVersion: command.input.employeeToolPolicyVersion }
+            : {}),
+          ...(command.input.skillPins !== undefined
+            ? { skillPins: command.input.skillPins.map((pin) => ({ ...pin })) }
+            : {}),
           ...(command.input.route !== undefined ? { route: command.input.route } : {}),
-          ...(command.input.continuationKey !== undefined ? { continuationKey: command.input.continuationKey } : {}),
-          ...(command.input.authAccount !== undefined ? { authAccount: command.input.authAccount } : {}),
+          ...(command.input.continuationKey !== undefined
+            ? { continuationKey: command.input.continuationKey }
+            : {}),
+          ...(command.input.authAccount !== undefined
+            ? { authAccount: command.input.authAccount }
+            : {}),
           ...(command.input.runtime !== undefined ? { runtime: command.input.runtime } : {}),
-          ...(command.input.targetMachineId !== undefined ? { targetMachineId: command.input.targetMachineId } : {}),
-      ...(command.input.personalExecution !== undefined ? { personalExecution: structuredClone(command.input.personalExecution) } : {}),
-          ...(command.input.testCommand !== undefined ? { testCommand: command.input.testCommand } : {}),
-          ...(command.input.expectedDeliverables !== undefined ? { expectedDeliverables: [...command.input.expectedDeliverables] } : {}),
-          ...(command.input.forkedFrom !== undefined ? { forkedFrom: command.input.forkedFrom } : {}),
-          ...(command.input.parentRunId !== undefined ? { parentRunId: command.input.parentRunId } : {}),
-          ...(command.input.subagentPath !== undefined ? { subagentPath: command.input.subagentPath } : {}),
-          ...(command.input.subagentSandbox !== undefined ? { subagentSandbox: command.input.subagentSandbox } : {}),
+          ...(command.input.targetMachineId !== undefined
+            ? { targetMachineId: command.input.targetMachineId }
+            : {}),
+          ...(command.input.personalExecution !== undefined
+            ? { personalExecution: structuredClone(command.input.personalExecution) }
+            : {}),
+          ...(command.input.testCommand !== undefined
+            ? { testCommand: command.input.testCommand }
+            : {}),
+          ...(command.input.expectedDeliverables !== undefined
+            ? { expectedDeliverables: [...command.input.expectedDeliverables] }
+            : {}),
+          ...(command.input.forkedFrom !== undefined
+            ? { forkedFrom: command.input.forkedFrom }
+            : {}),
+          ...(command.input.parentRunId !== undefined
+            ? { parentRunId: command.input.parentRunId }
+            : {}),
+          ...(command.input.subagentPath !== undefined
+            ? { subagentPath: command.input.subagentPath }
+            : {}),
+          ...(command.input.subagentSandbox !== undefined
+            ? { subagentSandbox: command.input.subagentSandbox }
+            : {}),
           ...(command.input.captainId !== undefined ? { captainId: command.input.captainId } : {}),
           ...(command.input.role !== undefined ? { role: command.input.role } : {}),
           ...(command.input.envNames !== undefined ? { envNames: command.input.envNames } : {}),
@@ -280,7 +395,9 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
           ...(command.input.envSealed !== undefined ? { envSealed: command.input.envSealed } : {}),
           ...(command.input.runSetup === true ? { runSetup: true } : {}),
           ...(command.input.computer === true ? { computer: true } : {}),
-          ...(command.input.computerDisplay !== undefined ? { computerDisplay: command.input.computerDisplay } : {}),
+          ...(command.input.computerDisplay !== undefined
+            ? { computerDisplay: command.input.computerDisplay }
+            : {}),
           ...(command.input.attachments?.length ? { attachments: command.input.attachments } : {}),
           ...(approval !== undefined ? { approval } : {}),
           status: "pending",
@@ -336,7 +453,8 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
           run.collaborationHandoffId === command.input.collaborationHandoffId &&
           run.customAgentVersion === command.input.customAgentVersion &&
           run.employeeToolPolicyVersion === command.input.employeeToolPolicyVersion &&
-          JSON.stringify(onboardingRunFields(run)) === JSON.stringify(onboardingRunFields(command.input)) &&
+          JSON.stringify(onboardingRunFields(run)) ===
+            JSON.stringify(onboardingRunFields(command.input)) &&
           JSON.stringify(run.skillPins ?? []) === JSON.stringify(command.input.skillPins ?? []) &&
           sameRoute &&
           run.continuationKey === command.input.continuationKey &&
@@ -345,10 +463,14 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
           run.authAccount === command.input.authAccount &&
           run.runtime === command.input.runtime &&
           run.targetMachineId === command.input.targetMachineId &&
-          JSON.stringify(run.personalExecution) === JSON.stringify(command.input.personalExecution) &&
-          JSON.stringify(run.testCommand ?? []) === JSON.stringify(command.input.testCommand ?? []) &&
-          JSON.stringify(run.expectedDeliverables) === JSON.stringify(command.input.expectedDeliverables) &&
-          JSON.stringify(run.forkedFrom ?? null) === JSON.stringify(command.input.forkedFrom ?? null) &&
+          JSON.stringify(run.personalExecution) ===
+            JSON.stringify(command.input.personalExecution) &&
+          JSON.stringify(run.testCommand ?? []) ===
+            JSON.stringify(command.input.testCommand ?? []) &&
+          JSON.stringify(run.expectedDeliverables) ===
+            JSON.stringify(command.input.expectedDeliverables) &&
+          JSON.stringify(run.forkedFrom ?? null) ===
+            JSON.stringify(command.input.forkedFrom ?? null) &&
           run.parentRunId === command.input.parentRunId &&
           run.subagentPath === command.input.subagentPath &&
           run.subagentSandbox === command.input.subagentSandbox &&
@@ -359,43 +481,84 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
           (run.computer === true) === (command.input.computer === true) &&
           JSON.stringify(run.attachments ?? []) === JSON.stringify(command.input.attachments ?? []);
         if (sameInput) {
-          return { events: [{ type: "run.queued", commandId: command.commandId, at, run, replayed: true }] };
+          return {
+            events: [{ type: "run.queued", commandId: command.commandId, at, run, replayed: true }],
+          };
         }
-        return rejected("input_conflict", `Run ${command.runId} already exists with a different input.`);
+        return rejected(
+          "input_conflict",
+          `Run ${command.runId} already exists with a different input.`,
+        );
       }
-      return rejected("run_exists", `Cannot queue ${command.runId}: run ${run.runId} occupies this machine.`);
+      return rejected(
+        "run_exists",
+        `Cannot queue ${command.runId}: run ${run.runId} occupies this machine.`,
+      );
     }
 
     case "approve": {
-      if (run === null) return rejected("run_not_found", `Cannot approve missing run ${command.runId}.`);
-      if (isTerminalStatus(run.status)) return rejected("terminal", `Run ${run.runId} is ${run.status}.`);
-      if (run.status !== "pending") return rejected("illegal_transition", `Run ${run.runId} is ${run.status}, not pending.`);
+      if (run === null)
+        return rejected("run_not_found", `Cannot approve missing run ${command.runId}.`);
+      if (isTerminalStatus(run.status))
+        return rejected("terminal", `Run ${run.runId} is ${run.status}.`);
+      if (run.status !== "pending")
+        return rejected("illegal_transition", `Run ${run.runId} is ${run.status}, not pending.`);
       if (state.approval !== undefined && state.approval !== null) {
         const pointer = state.approval;
         if (pointer.approvalId !== command.approval.approvalId) {
-          return rejected("approval_mismatch", `Evidence names ${command.approval.approvalId}; pointer is ${pointer.approvalId}.`);
+          return rejected(
+            "approval_mismatch",
+            `Evidence names ${command.approval.approvalId}; pointer is ${pointer.approvalId}.`,
+          );
         }
         if (pointer.status !== "approved") {
-          return rejected("approval_required", `Approval ${pointer.approvalId} is ${pointer.status}, not approved.`);
+          return rejected(
+            "approval_required",
+            `Approval ${pointer.approvalId} is ${pointer.status}, not approved.`,
+          );
         }
         if (pointer.decidedBy !== undefined && pointer.decidedBy !== command.approval.decidedBy) {
-          return rejected("approval_mismatch", `Evidence names approver ${command.approval.decidedBy}; pointer says ${pointer.decidedBy}.`);
+          return rejected(
+            "approval_mismatch",
+            `Evidence names approver ${command.approval.decidedBy}; pointer says ${pointer.decidedBy}.`,
+          );
         }
       }
       if (!hashMatchesRun(command.approval, run)) {
-        return rejected("approval_mismatch", `Approval evidence for ${run.runId} does not cover the run's frozen input.`);
+        return rejected(
+          "approval_mismatch",
+          `Approval evidence for ${run.runId} does not cover the run's frozen input.`,
+        );
       }
       if (run.approval !== undefined) {
         if (evidenceMatches(run.approval, command.approval)) {
-          return { events: [{ type: "run.approved", commandId: command.commandId, at, approval: run.approval, replayed: true }] };
+          return {
+            events: [
+              {
+                type: "run.approved",
+                commandId: command.commandId,
+                at,
+                approval: run.approval,
+                replayed: true,
+              },
+            ],
+          };
         }
-        return rejected("approval_mismatch", `Run ${run.runId} already carries different approval evidence.`);
+        return rejected(
+          "approval_mismatch",
+          `Run ${run.runId} already carries different approval evidence.`,
+        );
       }
-      return { events: [{ type: "run.approved", commandId: command.commandId, at, approval: command.approval }] };
+      return {
+        events: [
+          { type: "run.approved", commandId: command.commandId, at, approval: command.approval },
+        ],
+      };
     }
 
     case "start": {
-      if (run === null) return rejected("run_not_found", `Cannot start missing run ${command.runId}.`);
+      if (run === null)
+        return rejected("run_not_found", `Cannot start missing run ${command.runId}.`);
       // Evidence comes from the command's assertion, falling back to what
       // the run already carries — either way one must exist to start.
       const evidence = command.approvalEvidence ?? run.approval;
@@ -404,64 +567,115 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
         return rejected("approval_required", `Run ${run.runId} carries no approval evidence.`);
       }
       if (run.status === "running") {
-        if (stored !== undefined && evidenceMatches(stored, evidence) && pointerApproves(state, evidence.approvalId)) {
-          return { events: [{ type: "run.started", commandId: command.commandId, at, replayed: true }] };
+        if (
+          stored !== undefined &&
+          evidenceMatches(stored, evidence) &&
+          pointerApproves(state, evidence.approvalId)
+        ) {
+          return {
+            events: [{ type: "run.started", commandId: command.commandId, at, replayed: true }],
+          };
         }
-        return rejected("illegal_transition", `Run ${run.runId} is already running under different evidence.`);
+        return rejected(
+          "illegal_transition",
+          `Run ${run.runId} is already running under different evidence.`,
+        );
       }
-      if (isTerminalStatus(run.status)) return rejected("terminal", `Run ${run.runId} is ${run.status}.`);
-      if (run.status !== "pending") return rejected("illegal_transition", `Run ${run.runId} is ${run.status}, not pending.`);
+      if (isTerminalStatus(run.status))
+        return rejected("terminal", `Run ${run.runId} is ${run.status}.`);
+      if (run.status !== "pending")
+        return rejected("illegal_transition", `Run ${run.runId} is ${run.status}, not pending.`);
       // The gate: evidence must cover the run's frozen input and, when the
       // pointer is supplied, still read approved for the same approvalId.
       if (!hashMatchesRun(evidence, run)) {
-        return rejected("approval_mismatch", `Start evidence for ${run.runId} does not cover the run's frozen input.`);
+        return rejected(
+          "approval_mismatch",
+          `Start evidence for ${run.runId} does not cover the run's frozen input.`,
+        );
       }
       if (stored !== undefined && !evidenceMatches(stored, evidence)) {
-        return rejected("approval_mismatch", `Start evidence disagrees with the evidence stored on run ${run.runId}.`);
+        return rejected(
+          "approval_mismatch",
+          `Start evidence disagrees with the evidence stored on run ${run.runId}.`,
+        );
       }
       if (stored === undefined) {
         if (state.approval === undefined || state.approval === null) {
-          return rejected("approval_required", `Run ${run.runId} carries no approval evidence and no pointer was supplied.`);
+          return rejected(
+            "approval_required",
+            `Run ${run.runId} carries no approval evidence and no pointer was supplied.`,
+          );
         }
-        if (state.approval.approvalId !== evidence.approvalId || state.approval.status !== "approved") {
-          return rejected("approval_required", `No approved pointer ${evidence.approvalId} authorizes run ${run.runId}.`);
+        if (
+          state.approval.approvalId !== evidence.approvalId ||
+          state.approval.status !== "approved"
+        ) {
+          return rejected(
+            "approval_required",
+            `No approved pointer ${evidence.approvalId} authorizes run ${run.runId}.`,
+          );
         }
       }
       if (!pointerApproves(state, evidence.approvalId)) {
-        return rejected("approval_required", `Approval ${evidence.approvalId} no longer reads approved.`);
+        return rejected(
+          "approval_required",
+          `Approval ${evidence.approvalId} no longer reads approved.`,
+        );
       }
       return {
-        events: [{
-          type: "run.started",
-          commandId: command.commandId,
-          at,
-          // A pointer-only authorization stamps the evidence onto the run so
-          // later checks (reclaim, replayed starts) don't re-need it.
-          ...(run.approval === undefined ? { approval: evidence } : {}),
-        }],
+        events: [
+          {
+            type: "run.started",
+            commandId: command.commandId,
+            at,
+            // A pointer-only authorization stamps the evidence onto the run so
+            // later checks (reclaim, replayed starts) don't re-need it.
+            ...(run.approval === undefined ? { approval: evidence } : {}),
+          },
+        ],
       };
     }
 
     case "finish": {
-      if (run === null) return rejected("run_not_found", `Cannot finish missing run ${command.runId}.`);
-      if (isTerminalStatus(run.status)) return rejected("terminal", `Run ${run.runId} is already ${run.status}.`);
-      if (run.status !== "running") return rejected("illegal_transition", `Run ${run.runId} is ${run.status}; only a running run can complete.`);
-      return { events: [{ type: "run.completed", commandId: command.commandId, at, patch: command.patch }] };
+      if (run === null)
+        return rejected("run_not_found", `Cannot finish missing run ${command.runId}.`);
+      if (isTerminalStatus(run.status))
+        return rejected("terminal", `Run ${run.runId} is already ${run.status}.`);
+      if (run.status !== "running")
+        return rejected(
+          "illegal_transition",
+          `Run ${run.runId} is ${run.status}; only a running run can complete.`,
+        );
+      return {
+        events: [{ type: "run.completed", commandId: command.commandId, at, patch: command.patch }],
+      };
     }
 
     case "fail": {
-      if (run === null) return rejected("run_not_found", `Cannot fail missing run ${command.runId}.`);
-      if (isTerminalStatus(run.status)) return rejected("terminal", `Run ${run.runId} is already ${run.status}.`);
+      if (run === null)
+        return rejected("run_not_found", `Cannot fail missing run ${command.runId}.`);
+      if (isTerminalStatus(run.status))
+        return rejected("terminal", `Run ${run.runId} is already ${run.status}.`);
       const status = terminalStatusForError(command.patch.errorCode);
       if (status === "cancelled") {
-        return { events: [{ type: "run.cancelled", commandId: command.commandId, at, patch: command.patch }] };
+        return {
+          events: [
+            { type: "run.cancelled", commandId: command.commandId, at, patch: command.patch },
+          ],
+        };
       }
-      return { events: [{ type: "run.failed", commandId: command.commandId, at, status, patch: command.patch }] };
+      return {
+        events: [
+          { type: "run.failed", commandId: command.commandId, at, status, patch: command.patch },
+        ],
+      };
     }
 
     case "abort": {
-      if (run === null) return rejected("run_not_found", `Cannot abort missing run ${command.runId}.`);
-      if (isTerminalStatus(run.status)) return rejected("terminal", `Run ${run.runId} is already ${run.status}.`);
+      if (run === null)
+        return rejected("run_not_found", `Cannot abort missing run ${command.runId}.`);
+      if (isTerminalStatus(run.status))
+        return rejected("terminal", `Run ${run.runId} is already ${run.status}.`);
       return {
         events: [
           {
@@ -475,31 +689,47 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
     }
 
     case "cancel": {
-      if (run === null) return rejected("run_not_found", `Cannot cancel missing run ${command.runId}.`);
+      if (run === null)
+        return rejected("run_not_found", `Cannot cancel missing run ${command.runId}.`);
       if (!isActiveStatus(run.status)) {
         // Cancellation wins races but cannot rewrite history: a settled run
         // answers the replayed intent unchanged.
-        return { events: [{ type: "run.cancelled", commandId: command.commandId, at, replayed: true }] };
+        return {
+          events: [{ type: "run.cancelled", commandId: command.commandId, at, replayed: true }],
+        };
       }
-      return { events: [{ type: "run.cancelled", commandId: command.commandId, at, ...(command.patch !== undefined ? { patch: command.patch } : {}) }] };
+      return {
+        events: [
+          {
+            type: "run.cancelled",
+            commandId: command.commandId,
+            at,
+            ...(command.patch !== undefined ? { patch: command.patch } : {}),
+          },
+        ],
+      };
     }
 
     case "reclaim": {
-      if (run === null) return rejected("run_not_found", `Cannot reclaim missing run ${command.runId}.`);
-      if (isTerminalStatus(run.status)) return rejected("terminal", `Run ${run.runId} is already ${run.status}.`);
+      if (run === null)
+        return rejected("run_not_found", `Cannot reclaim missing run ${command.runId}.`);
+      if (isTerminalStatus(run.status))
+        return rejected("terminal", `Run ${run.runId} is already ${run.status}.`);
       if (!isActiveStatus(run.status) || at - run.updatedAt <= command.deadlineMs) {
         return rejected("not_stale", `Run ${run.runId} has not exceeded its deadline.`);
       }
       return {
-        events: [{
-          type: "run.reclaimed",
-          commandId: command.commandId,
-          at,
-          patch: {
-            error: `Run exceeded its ${Math.round(command.deadlineMs / 60000)}-minute deadline and was reclaimed; side effects are unverified — it may have pushed or opened a PR.`,
-            errorCode: "outcome_unknown",
+        events: [
+          {
+            type: "run.reclaimed",
+            commandId: command.commandId,
+            at,
+            patch: {
+              error: `Run exceeded its ${Math.round(command.deadlineMs / 60000)}-minute deadline and was reclaimed; side effects are unverified — it may have pushed or opened a PR.`,
+              errorCode: "outcome_unknown",
+            },
           },
-        }],
+        ],
       };
     }
   }
@@ -508,7 +738,13 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
 /** Receipt-materializer seam: backend supplies the secret-redacting one. */
 export type MakeReceipt = (kind: ReceiptKind, message: string, at: number) => Receipt;
 
-function pushReceipt(run: DelegatedRun, kind: ReceiptKind, message: string, at: number, make: MakeReceipt): void {
+function pushReceipt(
+  run: DelegatedRun,
+  kind: ReceiptKind,
+  message: string,
+  at: number,
+  make: MakeReceipt,
+): void {
   const next = [...(run.receipts ?? []), make(kind, message, at)];
   run.receipts = next.length <= MAX_RECEIPTS ? next : next.slice(next.length - MAX_RECEIPTS);
 }
@@ -523,7 +759,10 @@ function applyPatch(run: DelegatedRun, patch: RunPatch | undefined): void {
   if (patch.artifactBundle !== undefined) run.artifactBundle = { ...patch.artifactBundle };
   if (patch.deliverables !== undefined) {
     run.deliverables = patch.deliverables.map((item) => ({
-      path: item.path, mediaType: item.mediaType, bytes: item.bytes, sha256: item.sha256,
+      path: item.path,
+      mediaType: item.mediaType,
+      bytes: item.bytes,
+      sha256: item.sha256,
       ...(item.artifactId ? { artifactId: item.artifactId } : {}),
       ...(item.version ? { version: item.version } : {}),
       ...(item.sourceRunId ? { sourceRunId: item.sourceRunId } : {}),
@@ -533,7 +772,8 @@ function applyPatch(run: DelegatedRun, patch: RunPatch | undefined): void {
   }
   if (patch.pullUrl !== undefined) run.pullUrl = patch.pullUrl;
   if (patch.screenshotUrl !== undefined) run.screenshotUrl = patch.screenshotUrl;
-  if (patch.browserE2eManifestUrl !== undefined) run.browserE2eManifestUrl = patch.browserE2eManifestUrl;
+  if (patch.browserE2eManifestUrl !== undefined)
+    run.browserE2eManifestUrl = patch.browserE2eManifestUrl;
   if (patch.receipts !== undefined) run.receipts = patch.receipts;
   if (patch.sandboxId !== undefined) run.sandboxId = patch.sandboxId;
   if (patch.signals !== undefined) run.signals = patch.signals;
@@ -590,7 +830,13 @@ export function applyRunEvents(
         run.status = "completed";
         run.updatedAt = event.at;
         run.generation += 1;
-        pushReceipt(run, "submit", event.patch.error ?? event.patch.summary ?? "completed", event.at, make);
+        pushReceipt(
+          run,
+          "submit",
+          event.patch.error ?? event.patch.summary ?? "completed",
+          event.at,
+          make,
+        );
         break;
       }
       case "run.failed": {
@@ -599,7 +845,13 @@ export function applyRunEvents(
         run.status = event.status;
         run.updatedAt = event.at;
         run.generation += 1;
-        pushReceipt(run, "error", event.patch.error ?? event.patch.summary ?? event.status, event.at, make);
+        pushReceipt(
+          run,
+          "error",
+          event.patch.error ?? event.patch.summary ?? event.status,
+          event.at,
+          make,
+        );
         break;
       }
       case "run.aborted": {
@@ -608,7 +860,13 @@ export function applyRunEvents(
         run.status = "aborted";
         run.updatedAt = event.at;
         run.generation += 1;
-        pushReceipt(run, "error", event.patch.error ?? event.patch.summary ?? "aborted", event.at, make);
+        pushReceipt(
+          run,
+          "error",
+          event.patch.error ?? event.patch.summary ?? "aborted",
+          event.at,
+          make,
+        );
         break;
       }
       case "run.cancelled": {
@@ -631,7 +889,8 @@ export function applyRunEvents(
     }
   }
   // T68: a finished run never dispatches again, so its sealed env is not retained.
-  if (run !== null && isTerminalStatus(run.status) && run.envSealed !== undefined) delete run.envSealed;
+  if (run !== null && isTerminalStatus(run.status) && run.envSealed !== undefined)
+    delete run.envSealed;
   return run;
 }
 

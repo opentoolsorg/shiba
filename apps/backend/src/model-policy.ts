@@ -11,24 +11,31 @@
  * connection, or a model outside the connection's namespace throws *before*
  * the approval card is minted — never inside a container.
  */
-import { HARNESS_REASONING_EFFORTS, parseCustomEndpointModel, type ReasoningEffort } from "@shiba/shared";
+import {
+  HARNESS_REASONING_EFFORTS,
+  parseCustomEndpointModel,
+  type ReasoningEffort,
+} from "@shiba/shared";
 import type { Env } from "./env.js";
 import { HARNESS_NAMES } from "./harness/index.js";
 import { modelConfigStub } from "./model-config-do.js";
 import {
-  EMPTY_POLICY,
-  orderConnections,
-  reconcileConnectionOrder,
-  validateConnectionModel,
   type ApprovedRoute,
   type Connection,
+  EMPTY_POLICY,
+  orderConnections,
   type Purpose,
   type PurposePolicy,
+  reconcileConnectionOrder,
+  validateConnectionModel,
 } from "./model-connections.js";
 import { soleReadyConnection } from "./model-defaults.js";
-import { assertConnectionEligibleForRun, type RunInitiatorContext } from "./subscription-routing.js";
-import { DEFAULT_ORCHESTRATOR_MODEL } from "./session-distill.js";
 import { log } from "./obs/log.js";
+import { DEFAULT_ORCHESTRATOR_MODEL } from "./session-distill.js";
+import {
+  assertConnectionEligibleForRun,
+  type RunInitiatorContext,
+} from "./subscription-routing.js";
 
 export interface ModelConfigSnapshot {
   connections: Connection[];
@@ -36,7 +43,11 @@ export interface ModelConfigSnapshot {
   connectionOrder: string[];
 }
 
-const EMPTY_SNAPSHOT: ModelConfigSnapshot = { connections: [], policy: EMPTY_POLICY, connectionOrder: [] };
+const EMPTY_SNAPSHOT: ModelConfigSnapshot = {
+  connections: [],
+  policy: EMPTY_POLICY,
+  connectionOrder: [],
+};
 
 /**
  * Read the catalog + policy. Fails open to the empty snapshot: a missing or
@@ -58,7 +69,9 @@ export async function readModelConfig(env: Pick<Env, "ModelConfig">): Promise<Mo
     const policyBody = policyRes.ok
       ? ((await policyRes.json().catch(() => ({}))) as { policy?: PurposePolicy })
       : {};
-    const connections = Array.isArray(connectionsBody.connections) ? connectionsBody.connections : [];
+    const connections = Array.isArray(connectionsBody.connections)
+      ? connectionsBody.connections
+      : [];
     const connectionOrder = reconcileConnectionOrder(
       connections,
       Array.isArray(connectionsBody.connectionOrder) ? connectionsBody.connectionOrder : [],
@@ -73,9 +86,7 @@ export async function readModelConfig(env: Pick<Env, "ModelConfig">): Promise<Mo
       connectionOrder,
     };
   } catch (error) {
-    log.warn(
-      `model config read failed: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    log.warn(`model config read failed: ${error instanceof Error ? error.message : String(error)}`);
     return EMPTY_SNAPSHOT;
   }
 }
@@ -91,18 +102,31 @@ export async function readModelConfig(env: Pick<Env, "ModelConfig">): Promise<Mo
  */
 export function resolveCodingRoute(
   snapshot: ModelConfigSnapshot,
-  requested: { connectionId?: string | null; model: string; harness: string; reasoningEffort?: ReasoningEffort },
+  requested: {
+    connectionId?: string | null;
+    model: string;
+    harness: string;
+    reasoningEffort?: ReasoningEffort;
+  },
   initiator?: RunInitiatorContext,
 ): ApprovedRoute {
   const effort = requested.reasoningEffort;
-  if (effort !== undefined && !(HARNESS_REASONING_EFFORTS[requested.harness] ?? []).includes(effort)) {
-    throw new Error(`Harness "${requested.harness}" does not support reasoning effort "${effort}".`);
+  if (
+    effort !== undefined &&
+    !(HARNESS_REASONING_EFFORTS[requested.harness] ?? []).includes(effort)
+  ) {
+    throw new Error(
+      `Harness "${requested.harness}" does not support reasoning effort "${effort}".`,
+    );
   }
   const effortField = effort !== undefined ? { reasoningEffort: effort } : {};
   let connectionId = requested.connectionId ?? null;
   if (connectionId === null) {
     const sole = soleReadyConnection(snapshot);
-    if (sole !== null && validateConnectionModel(sole, requested.model, requested.harness) === null) {
+    if (
+      sole !== null &&
+      validateConnectionModel(sole, requested.model, requested.harness) === null
+    ) {
       connectionId = sole.id;
     }
   }
@@ -150,8 +174,13 @@ export function resolveCustomCodingRoute(
   policyVersion: number,
 ): ApprovedRoute {
   const effort = requested.reasoningEffort;
-  if (effort !== undefined && !(HARNESS_REASONING_EFFORTS[requested.harness] ?? []).includes(effort)) {
-    throw new Error(`Harness "${requested.harness}" does not support reasoning effort "${effort}".`);
+  if (
+    effort !== undefined &&
+    !(HARNESS_REASONING_EFFORTS[requested.harness] ?? []).includes(effort)
+  ) {
+    throw new Error(
+      `Harness "${requested.harness}" does not support reasoning effort "${effort}".`,
+    );
   }
   if (requested.harness !== "opencode-acp") {
     throw new Error("Custom endpoints run on the opencode-acp harness.");
@@ -186,7 +215,10 @@ export function resolveCustomCodingRoute(
  * check validates the pin's internal consistency; the async credential and
  * existence recheck happens at the dispatch gate (revalidateCustomEndpointRoute).
  */
-export function revalidateCodingRoute(snapshot: ModelConfigSnapshot, route: ApprovedRoute): string | null {
+export function revalidateCodingRoute(
+  snapshot: ModelConfigSnapshot,
+  route: ApprovedRoute,
+): string | null {
   if (route.customEndpoint !== undefined) {
     const parsed = parseCustomEndpointModel(route.modelId);
     if (
@@ -215,7 +247,12 @@ export function revalidateCodingRoute(snapshot: ModelConfigSnapshot, route: Appr
 export function resolvePurposeModel(
   policy: PurposePolicy,
   purpose: Exclude<Purpose, "coding" | "intent" | "quality">,
-  env: { ORCHESTRATOR_MODEL?: string; REVIEW_MODEL?: string; PLAN_MODEL?: string; UI_MODEL?: string },
+  env: {
+    ORCHESTRATOR_MODEL?: string;
+    REVIEW_MODEL?: string;
+    PLAN_MODEL?: string;
+    UI_MODEL?: string;
+  },
 ): string {
   const PURPOSE_ENV_KEYS = {
     orchestrator: "ORCHESTRATOR_MODEL",
@@ -226,7 +263,9 @@ export function resolvePurposeModel(
     ui: "UI_MODEL",
   } as const;
   const envKey = PURPOSE_ENV_KEYS[purpose];
-  return policy.models[purpose] ?? env[envKey] ?? env.ORCHESTRATOR_MODEL ?? DEFAULT_ORCHESTRATOR_MODEL;
+  return (
+    policy.models[purpose] ?? env[envKey] ?? env.ORCHESTRATOR_MODEL ?? DEFAULT_ORCHESTRATOR_MODEL
+  );
 }
 
 /** Harness names the catalog may reference — re-exported for route modules. */

@@ -5,7 +5,7 @@
  * is encrypted into the per-user vault lane at connect; list never returns
  * key material; delete removes both the record and the secret.
  */
-import { isCustomEndpointId, type CustomEndpointsSnapshot } from "@shiba/shared";
+import { type CustomEndpointsSnapshot, isCustomEndpointId } from "@shiba/shared";
 import {
   createCustomEndpoint,
   deleteCustomEndpoint,
@@ -13,7 +13,11 @@ import {
 } from "./custom-endpoints.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
 import type { Env } from "./env.js";
-import { rejectCrossSiteDashboardMutation, requireJsonContentType, resolveRequestIdentity } from "./request-auth.js";
+import {
+  rejectCrossSiteDashboardMutation,
+  requireJsonContentType,
+  resolveRequestIdentity,
+} from "./request-auth.js";
 import { methodNotAllowed } from "./route-utils.js";
 import { InputError } from "./security.js";
 
@@ -24,7 +28,9 @@ async function userFor(request: Request, env: Env): Promise<string> {
   return userId !== null && userId.trim() !== "" ? userId.trim() : "default";
 }
 
-async function readCreateBody(request: Request): Promise<{ label: string; baseURL: string; key: string; defaultModel?: string }> {
+async function readCreateBody(
+  request: Request,
+): Promise<{ label: string; baseURL: string; key: string; defaultModel?: string }> {
   const text = await request.text();
   let body: unknown;
   try {
@@ -38,10 +44,16 @@ async function readCreateBody(request: Request): Promise<{ label: string; baseUR
   const record = body as Record<string, unknown>;
   for (const key of Object.keys(record)) {
     if (!ALLOWED_CREATE_KEYS.has(key.toLowerCase())) {
-      throw new InputError(`Unknown field ${JSON.stringify(key)} — expected label, baseURL, key, and optionally defaultModel.`);
+      throw new InputError(
+        `Unknown field ${JSON.stringify(key)} — expected label, baseURL, key, and optionally defaultModel.`,
+      );
     }
   }
-  if (typeof record.label !== "string" || typeof record.baseURL !== "string" || typeof record.key !== "string") {
+  if (
+    typeof record.label !== "string" ||
+    typeof record.baseURL !== "string" ||
+    typeof record.key !== "string"
+  ) {
     throw new InputError("label, baseURL, and key are required strings.");
   }
   if (record.defaultModel !== undefined && typeof record.defaultModel !== "string") {
@@ -61,7 +73,11 @@ function jsonError(error: unknown): Response {
   }
   const message = error instanceof Error ? error.message : "Custom endpoint request failed.";
   // Validation failures from the store are user input problems, not server faults.
-  const status = /base URL|model id|Paste the key|Name the endpoint|not configured|not ready/.test(message) ? 400 : 500;
+  const status = /base URL|model id|Paste the key|Name the endpoint|not configured|not ready/.test(
+    message,
+  )
+    ? 400
+    : 500;
   return Response.json({ error: message }, { status });
 }
 
@@ -72,7 +88,10 @@ function snapshotResponse(endpoints: CustomEndpointsSnapshot["endpoints"], statu
 
 export async function handleCustomEndpoints(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname !== "/api/custom-endpoints" && !url.pathname.startsWith("/api/custom-endpoints/")) {
+  if (
+    url.pathname !== "/api/custom-endpoints" &&
+    !url.pathname.startsWith("/api/custom-endpoints/")
+  ) {
     return null;
   }
   try {
@@ -92,7 +111,10 @@ export async function handleCustomEndpoints(request: Request, env: Env): Promise
       if (jsonOnly) return jsonOnly;
       const input = await readCreateBody(request);
       const record = await createCustomEndpoint(env, userId, input);
-      return Response.json({ endpoint: record }, { status: 201, headers: { "Cache-Control": "no-store" } });
+      return Response.json(
+        { endpoint: record },
+        { status: 201, headers: { "Cache-Control": "no-store" } },
+      );
     }
     const match = /^\/api\/custom-endpoints\/([A-Za-z0-9_]+)$/.exec(url.pathname);
     if (match === null || !isCustomEndpointId(match[1])) {

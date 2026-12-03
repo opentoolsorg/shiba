@@ -6,29 +6,29 @@ import type { EgressEnv, OutboundHandlerCtx } from "../egress.js";
 import {
   denyUnscopedGitHub,
   forwardAnthropic,
+  forwardAntigravityUser,
   forwardClaudeSubscription,
   forwardCodexPlan,
   forwardCodexSubscription,
-  forwardAntigravityUser,
+  forwardCopilot,
   forwardCursorSubscription,
   forwardCursorUser,
+  forwardCustomEndpoint,
+  forwardDeepSeek,
   forwardGitHubScoped,
   forwardGoogle,
-  forwardDeepSeek,
-  forwardOpenAI,
-  forwardOpenRouter,
   forwardGroq,
-  forwardCopilot,
   forwardKimi,
   forwardMeta,
-  forwardZai,
   forwardMiniMax,
-  forwardQwen,
   forwardMistral,
+  forwardOpenAI,
   forwardOpenCodeGo,
+  forwardOpenRouter,
+  forwardQwen,
   forwardXAI,
   forwardXaiUser,
-  forwardCustomEndpoint,
+  forwardZai,
 } from "../egress.js";
 import type { NamedOutboundHandler, OutboundConfig, OutboundHostRule } from "./outbound-config.js";
 
@@ -114,7 +114,9 @@ export async function dispatchOutboundRequest(
   const url = new URL(request.url);
   const hostname = url.hostname.toLowerCase();
   if (!hostAllowed(config, hostname)) {
-    return new Response(`${hostname} is not in the allowed host list for this sandbox.`, { status: 403 });
+    return new Response(`${hostname} is not in the allowed host list for this sandbox.`, {
+      status: 403,
+    });
   }
   const rule = ruleForHost(config, hostname);
   if (!rule) {
@@ -125,11 +127,17 @@ export async function dispatchOutboundRequest(
     if (!forward) {
       return new Response("Invalid provider destination.", { status: 403 });
     }
-    return forward(request, env, config.orgId || config.initiatorUserId || config.gatewayByokAlias ? {
-      ...(config.orgId ? { orgId: config.orgId } : {}),
-      ...(config.initiatorUserId ? { initiatorUserId: config.initiatorUserId } : {}),
-      ...(config.gatewayByokAlias ? { gatewayByokAlias: config.gatewayByokAlias } : {}),
-    } : undefined);
+    return forward(
+      request,
+      env,
+      config.orgId || config.initiatorUserId || config.gatewayByokAlias
+        ? {
+            ...(config.orgId ? { orgId: config.orgId } : {}),
+            ...(config.initiatorUserId ? { initiatorUserId: config.initiatorUserId } : {}),
+            ...(config.gatewayByokAlias ? { gatewayByokAlias: config.gatewayByokAlias } : {}),
+          }
+        : undefined,
+    );
   }
   const handler = namedHandler(rule.handler);
   const ctx: OutboundHandlerCtx = {

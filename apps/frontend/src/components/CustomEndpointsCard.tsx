@@ -4,8 +4,7 @@ import { StatusNotice } from "./surface";
 
 const INPUT =
   "mt-1 w-full border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[11px] text-[var(--fg)]";
-const LABEL =
-  "font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-2)]";
+const LABEL = "font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-2)]";
 const PRIMARY =
   "inline-flex min-h-9 touch:min-h-11 items-center rounded-full bg-[var(--primary)] px-4 py-2 font-mono text-[11px] font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40";
 const SECONDARY =
@@ -146,7 +145,9 @@ export function CustomEndpointsCard(): JSX.Element {
               className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-transparent bg-[var(--surface-subtle)]"
             >
               <header className="flex items-center justify-between gap-3 px-4 py-3">
-                <h4 className="truncate text-[13px] font-semibold text-[var(--fg)]">{endpoint.label}</h4>
+                <h4 className="truncate text-[13px] font-semibold text-[var(--fg)]">
+                  {endpoint.label}
+                </h4>
                 <button
                   type="button"
                   className={SECONDARY}
@@ -248,7 +249,12 @@ export function CustomEndpointsCard(): JSX.Element {
           </label>
         </div>
         <div className="flex items-center gap-3">
-          <button type="submit" className={PRIMARY} disabled={!canConnect} data-testid="custom-endpoint-connect">
+          <button
+            type="submit"
+            className={PRIMARY}
+            disabled={!canConnect}
+            data-testid="custom-endpoint-connect"
+          >
             {busy ? "Working…" : "Connect endpoint"}
           </button>
           <p className="text-[11px] text-[var(--muted-foreground-2)]">
