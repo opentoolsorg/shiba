@@ -72,7 +72,7 @@ function IntegrationRow({
           href={action.href}
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--primary)] transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/5 sm:self-center"
+          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[var(--accent-border)]/40 hover:bg-[var(--accent)]/5 sm:self-center"
         >
           {action.label}
         </a>
@@ -80,7 +80,7 @@ function IntegrationRow({
         <button
           type="button"
           onClick={action.onClick}
-          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--primary)] transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/5 sm:self-center"
+          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[var(--accent-border)]/40 hover:bg-[var(--accent)]/5 sm:self-center"
         >
           {action.label}
         </button>
@@ -765,7 +765,7 @@ function PersonalIntegrationsView({
         </div>
         <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--border-1)] bg-[var(--panel)] px-4 lg:px-8" role="tablist" aria-label="Integration category">
           {([['skills', 'Skills'], ['mcp', 'MCP servers'], ['connectors', 'Connectors'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => selectTab(id)} className={`min-h-11 shrink-0 border-b-2 px-3 text-xs font-semibold transition-colors ${activeTab === id ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-[var(--muted-foreground-2)] hover:text-[var(--fg)]"}`}>
+            <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => selectTab(id)} className={`min-h-11 shrink-0 border-b-2 px-3 text-xs font-semibold transition-colors ${activeTab === id ? "border-[var(--accent-border)] text-[var(--text-link)]" : "border-transparent text-[var(--muted-foreground-2)] hover:text-[var(--fg)]"}`}>
               {label}
             </button>
           ))}

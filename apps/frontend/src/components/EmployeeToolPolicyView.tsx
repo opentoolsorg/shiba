@@ -40,8 +40,8 @@ const CAPABILITIES: { id: Capability; label: string; scope: string; description:
   { id: "send_email", label: "Send email", scope: "email:send", description: "Send using an explicitly granted mailbox. Requires exact-payload approval.", resource: "Mailbox ID" },
 ];
 const ROLES: Role[] = ["owner", "admin", "operator", "member", "viewer"];
-const FIELD = "w-full border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--fg)] focus:border-[var(--primary)] focus:outline-none";
-const BUTTON = "border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs font-mono text-[var(--fg)] hover:border-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50";
+const FIELD = "w-full border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--fg)] focus:border-[var(--accent-border)] focus:outline-none";
+const BUTTON = "border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs font-mono text-[var(--fg)] hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-50";
 
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({})) as T & { error?: string };
@@ -330,12 +330,12 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
                   const allowed = level.allowedLevels.includes(value);
                   return <button key={value} type="button" role="radio" aria-checked={level.level === value} disabled={busy || !allowed}
                     title={allowed ? LEVEL_HINTS[value] : "Coding run requests and external writes always need a per-call approval."}
-                    className={`${BUTTON} min-w-14 py-1 ${level.level === value ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
+                    className={`${BUTTON} min-w-14 py-1 ${level.level === value ? "border-[var(--accent-border)] text-[var(--text-link)]" : ""}`}
                     onClick={() => void changeLevel(capability.id, value)}>{LEVEL_LABELS[value]}</button>;
                 })}
                 <span className="text-[10px] text-[var(--muted-foreground-2)]">{LEVEL_HINTS[level.level]}{level.level === level.defaultLevel ? " (default)" : ""}</span>
               </div>
-              {level.suggestStanding ? <div className="flex flex-wrap items-center gap-2 border-l-2 border-[var(--primary)] pl-3 text-xs text-[var(--fg)]">
+              {level.suggestStanding ? <div className="flex flex-wrap items-center gap-2 border-l-2 border-[var(--accent-border)] pl-3 text-xs text-[var(--fg)]">
                 <span>You approved this {level.recentApprovals} times in the last 14 days. Make it a standing approval?</span>
                 <button type="button" className={`${BUTTON} py-1`} disabled={busy} onClick={() => void changeLevel(capability.id, "auto")}>Switch to Auto</button>
               </div> : null}
@@ -344,7 +344,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
           {selected.includes(capability.id) ? capability.id.startsWith("integrations.") ? <div className="mt-3 space-y-2 text-xs text-[var(--muted-foreground-2)]">
             <p>Select a connected app from your authenticated account. The server freezes its connection ID and provider policy into this employee version; discovery is separate from execution permission.</p>
             {appConnectionsError ? <p role="status">{appConnectionsError}</p> : null}
-            {appConnectionsLoading ? <p>Loading owned app connections…</p> : !selectableAppConnections.length ? <p>No unambiguous owned app connections available. <a href="/integrations/?tab=connectors" className="text-[var(--primary)] underline">Connect an app</a> first.</p> : null}
+            {appConnectionsLoading ? <p>Loading owned app connections…</p> : !selectableAppConnections.length ? <p>No unambiguous owned app connections available. <a href="/integrations/?tab=connectors" className="text-[var(--text-link)] underline">Connect an app</a> first.</p> : null}
             {appConnections.some((connection) => appConnections.filter((other) => other.providerKey === connection.providerKey).length > 1) ? <p>Multiple accounts for one app cannot be selected by this resource policy. Choose a single configured account before granting that app.</p> : null}
             {appConnections.filter((connection) => connection.executionReady !== true).map((connection) => <div key={connection.id} className="border border-[var(--border-1)] p-2"><label className="flex items-center gap-2"><input type="checkbox" disabled checked={false} readOnly />{connection.providerKey} · Employee actions unavailable</label><p>{connection.unavailableReason ?? "This account's current consent generation could not be verified. Review it in Your app accounts before granting access."}</p></div>)}
             {selectableAppConnections.map((connection) => <label key={connection.id} className="flex min-h-11 items-start gap-2 border border-[var(--border-1)] p-2"><input type="checkbox" checked={resources[capability.id].split("\n").includes(connection.providerKey)} onChange={(event) => setResources((current) => {

@@ -296,7 +296,7 @@ function ArtifactDetails({
         <a
           href={href}
           download={filePath.split("/").pop()}
-          className="text-[var(--primary)] underline w-fit"
+          className="text-[var(--text-link)] underline w-fit"
         >
           Download {filePath}
         </a>
@@ -305,7 +305,7 @@ function ArtifactDetails({
       {completed && (
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           {rooms === null ? (
-            <button type="button" className="text-[var(--primary)] underline" onClick={() => void loadRooms()}>Share to room</button>
+            <button type="button" className="text-[var(--text-link)] underline" onClick={() => void loadRooms()}>Share to room</button>
           ) : rooms.length === 0 ? (
             <span className="text-[var(--muted-foreground-2)]">No rooms to share to.</span>
           ) : (
@@ -314,7 +314,7 @@ function ArtifactDetails({
                 <option value="">Choose a room</option>
                 {rooms.map((room) => <option key={room.roomId} value={room.roomId}>{room.title}</option>)}
               </select>
-              <button type="button" className="text-[var(--primary)] underline disabled:opacity-50" disabled={!roomId} onClick={() => void shareToRoom()}>Share to room</button>
+              <button type="button" className="text-[var(--text-link)] underline disabled:opacity-50" disabled={!roomId} onClick={() => void shareToRoom()}>Share to room</button>
             </>
           )}
           {shareMessage && <span role="status" className="text-[var(--muted-foreground-2)]">{shareMessage}</span>}
@@ -353,7 +353,7 @@ function ArtifactDetails({
           )}
           <button
             type="button"
-            className="text-[var(--primary)] underline disabled:opacity-50"
+            className="text-[var(--text-link)] underline disabled:opacity-50"
             disabled={saving || (reviewStatus === "changes_requested" && !note.trim()) || !currentArtifactId}
             onClick={() => void saveReview()}
           >
@@ -362,7 +362,7 @@ function ArtifactDetails({
           {savedReview?.status === "changes_requested" && (
             <button
               type="button"
-              className="text-[var(--primary)] underline disabled:opacity-50"
+              className="text-[var(--text-link)] underline disabled:opacity-50"
               disabled={saving || revisionCreated || !currentArtifactId}
               onClick={() => void createRevisionApproval()}
             >
@@ -378,7 +378,7 @@ function ArtifactDetails({
       )}
       {history.length > 1 && (
         <details className="mt-1">
-          <summary className="cursor-pointer text-[var(--primary)]">
+          <summary className="cursor-pointer text-[var(--text-link)]">
             Version history ({history.length})
           </summary>
           <ul className="mt-1 flex flex-col gap-1">
@@ -395,7 +395,7 @@ function ArtifactDetails({
                 >
                   v{version.version} · {version.review.status.replaceAll("_", " ")} ·{" "}
                   <a
-                    className="text-[var(--primary)] underline"
+                    className="text-[var(--text-link)] underline"
                     href={scopedRoute}
                     download={version.path.split("/").pop()}
                   >

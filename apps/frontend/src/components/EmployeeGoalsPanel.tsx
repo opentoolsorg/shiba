@@ -12,7 +12,7 @@ import type { StoredApproval } from "../types";
 
 const MUTED = "text-[var(--muted-foreground-2)]";
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
-const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--primary)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
 const INPUT = "min-h-11 w-full rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] px-3 text-sm text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
 const CARD = "rounded-[var(--radius-card-sm)] border border-[var(--border-1)] bg-[var(--card)] p-3";
 
@@ -56,7 +56,7 @@ function laneLabel(kind: EmployeeGoalExecutionLaneKind): string {
 }
 
 function readinessClass(state: string): string {
-  if (state === "ready") return "text-[var(--primary)]";
+  if (state === "ready") return "text-[var(--text-link)]";
   if (state === "blocked") return "text-[var(--danger-fg)]";
   return "text-[var(--orange)]";
 }
@@ -330,7 +330,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
         {listState === "loading" ? <p className={`text-xs ${MUTED}`}>Loading goals…</p> : null}
         {listState !== "loading" && items.length === 0 ? <p className={`text-xs ${MUTED}`}>No planning goals yet.</p> : null}
         {items.map((item) => <button key={item.goal.goalId} type="button" onClick={() => setSelectedGoalId(item.goal.goalId)}
-          className={`min-h-11 rounded-[var(--radius-button)] border px-3 text-left text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${selectedGoalId === item.goal.goalId ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "border-[var(--border-1)] bg-[var(--bg)]"}`}>
+          className={`min-h-11 rounded-[var(--radius-button)] border px-3 text-left text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${selectedGoalId === item.goal.goalId ? "border-[var(--accent-border)] bg-[var(--primary-soft)]" : "border-[var(--border-1)] bg-[var(--bg)]"}`}>
           <span className="block truncate font-medium text-[var(--fg)]">{item.goal.outcome}</span>
           <span className={`mt-1 block ${readinessClass(item.readiness.state)}`}>{item.goal.state} · readiness {item.readiness.state}</span>
         </button>)}

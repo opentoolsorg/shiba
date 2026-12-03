@@ -58,7 +58,7 @@ export function AdminSettings({ onOpenTeam }: { onOpenTeam?: () => void }): JSX.
         columns={["Name", "Members"]}
         empty="No workspaces reported."
         rows={workspaces.map((row) => ({ key: row.workspaceId, cells: [row.name, `${row.memberCount} members`] }))}
-        footer={onOpenTeam ? <button type="button" onClick={onOpenTeam} className="min-h-11 text-xs font-semibold text-[var(--primary)]">Manage team →</button> : null}
+        footer={onOpenTeam ? <button type="button" onClick={onOpenTeam} className="min-h-11 text-xs font-semibold text-[var(--text-link)]">Manage team →</button> : null}
       />
       <AdminTable
         title="D1 table sizes"

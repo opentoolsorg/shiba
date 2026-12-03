@@ -57,7 +57,7 @@ function WizardShell({
         <div className="shrink-0 border-b border-[var(--border-1)] px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">
+              <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-link)]">
                 Welcome — {step + 1} of {STEPS.length}
               </div>
               <h2 className="mt-0.5 text-base font-semibold text-[var(--text)]">{current.title}</h2>
@@ -475,7 +475,7 @@ export function FirstRunWizard({
               onClick={() => {
                 void dismiss(() => onNavigate("integrations"));
               }}
-              className="mt-2 font-mono text-[11px] font-medium text-[var(--primary)] hover:text-[var(--primary)]"
+              className="mt-2 font-mono text-[11px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
             >
               Open Integrations →
             </button>
@@ -526,7 +526,7 @@ export function FirstRunWizard({
             onClick={() => {
               void dismiss(() => onNavigate("providers"));
             }}
-            className="mt-2 font-mono text-[11px] font-medium text-[var(--primary)] hover:text-[var(--primary)]"
+            className="mt-2 font-mono text-[11px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
           >
             Open Providers →
           </button>
@@ -549,7 +549,7 @@ export function FirstRunWizard({
                   }
                 }}
                 aria-disabled={setup.inFlight}
-                className="font-mono text-[var(--primary)] hover:text-[var(--primary)] aria-disabled:cursor-wait aria-disabled:opacity-60 aria-disabled:hover:text-[var(--primary)]"
+                className="font-mono text-[var(--text-link)] hover:text-[var(--text-link)] aria-disabled:cursor-wait aria-disabled:opacity-60 aria-disabled:hover:text-[var(--text-link)]"
               >
                 Retry routing check
               </button>
@@ -595,7 +595,7 @@ export function FirstRunWizard({
               onClick={() => {
                 void dismiss(onOpenModels);
               }}
-              className="mt-2 font-mono text-[11px] font-medium text-[var(--primary)] hover:text-[var(--primary)]"
+              className="mt-2 font-mono text-[11px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
             >
               Open Settings → Models
             </button>
@@ -631,7 +631,7 @@ export function FirstRunWizard({
                     void dismiss(() => onStartEmployeeSetup?.(template));
                   }}
                   disabled={!onStartEmployeeSetup || savingProgress}
-                  className="mt-3 border border-[var(--primary)] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[var(--primary)] disabled:opacity-50"
+                  className="mt-3 border border-[var(--accent-border)] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[var(--text-link)] disabled:opacity-50"
                 >
                   Set up {template.label.toLowerCase()} →
                 </button>
@@ -648,7 +648,7 @@ export function FirstRunWizard({
               onClick={() => {
                 void dismiss(() => onNavigate("custom-agents"));
               }}
-              className="font-mono text-[11px] font-medium text-[var(--primary)] hover:text-[var(--primary)]"
+              className="font-mono text-[11px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
             >
               Open employee directory →
             </button>
