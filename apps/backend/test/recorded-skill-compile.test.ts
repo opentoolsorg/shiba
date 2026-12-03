@@ -112,3 +112,50 @@ describe("compileRecordedSkillDraft", () => {
     expect(draft.instructions).toContain("omitted part of the event log");
   });
 });
+
+describe("coderabbit review fixes", () => {
+  it("records command-style tool events instead of dropping them", () => {
+    const draft = compileRecordedSkillDraft({
+      runId: "run-cmd",
+      task: "ship it",
+      chunks: [{ stream: "stdout", data: `${sessionTool("git status")}\n` }],
+    });
+    expect(draft.actions.length).toBe(1);
+    expect(draft.actions[0]?.tool).toBe("shell_command");
+    expect(draft.actions[0]?.summary).toContain("git status");
+  });
+
+  it("propagates input truncation into the truncated flag", () => {
+    const bigArray = Array.from({ length: 20 }, (_, i) => `v${i}`);
+    const draft = compileRecordedSkillDraft({
+      runId: "run-trunc",
+      task: "ship it",
+      chunks: [{ stream: "stdout", data: `${claudeTool("browser_type", { selector: "input", text: "x", items: bigArray })}\n` }],
+    });
+    expect(draft.truncated).toBe(true);
+  });
+
+  it("expands browser_run_steps into their operations", () => {
+    const draft = compileRecordedSkillDraft({
+      runId: "run-steps",
+      task: "ship it",
+      chunks: [{ stream: "stdout", data: `${sessionTool("browser_run_steps", { steps: [{ action: "open", url: "https://example.com" }, { action: "click", selector: "#go" }] })}\n` }],
+    });
+    // user-specific values like urls are parameterized into placeholders by design
+    expect(draft.actions[0]?.summary).toContain("open");
+    expect(draft.actions[0]?.summary).toContain("click");
+    expect(draft.actions[0]?.summary).toContain("#go");
+    expect(draft.parameters.some((parameter) => parameter.actions.includes(1))).toBe(true);
+  });
+
+  it("enforces the instruction budget for single-action drafts", () => {
+    const hugeInput: Record<string, unknown> = {};
+    for (let i = 0; i < 24; i++) hugeInput[`field${i}`] = `user${i}@example.com `.repeat(12);
+    const draft = compileRecordedSkillDraft({
+      runId: "run-huge",
+      task: "ship it",
+      chunks: [{ stream: "stdout", data: `${claudeTool("browser_type", { selector: "input", text: "x", ...hugeInput })}\n` }],
+    });
+    expect(draft.instructions.length).toBeLessThanOrEqual(15500);
+  });
+});
