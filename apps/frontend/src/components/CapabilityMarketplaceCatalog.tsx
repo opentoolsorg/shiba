@@ -481,13 +481,16 @@ export function CapabilityMarketplaceCatalog({
           headers: teamWorkspaceHeaders(workspaceId),
         });
         if (!response.ok) throw new Error(`Install failed (${response.status}).`);
+      const body = await response.json() as { updated?: boolean };
         setSkills((current) =>
           current.map((skill) =>
             skill.slug === slug ? { ...skill, installed: true, installedStatus: "draft" } : skill,
           ),
         );
         setNotice(
-          "Skill installed as a draft. Review and activate it in Skills before employees use it.",
+          body.updated
+          ? "Skill update saved as a new draft. Review and activate it before employees use the updated instructions."
+          : "Skill installed as a draft. Review and activate it in Skills before employees use it.",
         );
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not install the skill.");

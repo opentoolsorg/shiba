@@ -73,6 +73,7 @@ async function handleLibraryRoutes(request: Request, env: Env, auth: ResolvedOrg
             slug,
             skillId: result.skillId,
             status: result.status,
+            updated: result.updated === true,
             skill: skill
               ? {
                   id: skill.id,
