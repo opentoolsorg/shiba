@@ -1,12 +1,17 @@
 import {
   employeeGoalCancelInputSchema,
+  employeeGoalExecutionRequestSchema,
   employeeGoalHandoffLinkInputSchema,
   employeeGoalPlanUpdateInputSchema,
   isTeamWorkspaceId,
   parseEmployeeGoalCreateInput,
+  type DelegatedRun,
   type EmployeeGoal,
+  type EmployeeGoalExecution,
   type EmployeeGoalListItem,
+  type EmployeeGoalState,
 } from "@shiba/shared";
+import { getAgentByName } from "agents/routing";
 import type { Env } from "./env.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
@@ -16,13 +21,16 @@ import {
   cancelEmployeeGoal,
   createEmployeeGoal,
   EmployeeGoalError,
+  linkEmployeeGoalExecution,
   linkEmployeeGoalHandoff,
   listEmployeeGoals,
   readEmployeeGoalDetail,
+  reconcileEmployeeGoalExecutionState,
   updateEmployeeGoalPlan,
   type EmployeeGoalScope,
 } from "./employee-goals-store.js";
 import { computeEmployeeGoalReadiness } from "./role-journey-contracts.js";
+import { queueCollaborationRun } from "./runs-routes.js";
 
 const PREFIX = "/api/employee-goals";
 const BODY_LIMIT = 393_216;
@@ -65,6 +73,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
 
 interface GoalRequestAuth extends EmployeeGoalScope {
   actorUserId: string;
+  runStoreUserId: string;
   teamWorkspaceId: string | null;
 }
 
@@ -82,7 +91,7 @@ async function authenticateGoalRequest(request: Request, env: Env): Promise<Goal
   }
   const workspaceHeader = request.headers.get("X-Shiba-Workspace");
   if (workspaceHeader === null) {
-    return { orgId: "self-hosted", workspaceId: null, teamWorkspaceId: null, actorUserId };
+    return { orgId: "self-hosted", workspaceId: null, teamWorkspaceId: null, actorUserId, runStoreUserId: identity };
   }
   if (!isTeamWorkspaceId(workspaceHeader)) return json({ error: "Workspace not found." }, 404);
   let membership: Awaited<ReturnType<typeof getTeamWorkspaceMembership>>;
@@ -92,7 +101,7 @@ async function authenticateGoalRequest(request: Request, env: Env): Promise<Goal
     return json({ error: "Workspace access is unavailable." }, 404);
   }
   if (!membership) return json({ error: "Workspace access is unavailable." }, 404);
-  return { orgId: `team:${workspaceHeader}`, workspaceId: workspaceHeader, teamWorkspaceId: workspaceHeader, actorUserId };
+  return { orgId: `team:${workspaceHeader}`, workspaceId: workspaceHeader, teamWorkspaceId: workspaceHeader, actorUserId, runStoreUserId: identity };
 }
 
 async function employeeAccessResponse(
@@ -106,17 +115,97 @@ async function employeeAccessResponse(
   return employeeAccessDenial(level, required);
 }
 
+type GoalDetail = NonNullable<Awaited<ReturnType<typeof readEmployeeGoalDetail>>>;
+
+function newestLink(detail: GoalDetail, kind: "approval" | "run") {
+  return [...detail.links].reverse().find((link) => link.kind === kind);
+}
+
+function executionGoalState(state: EmployeeGoalExecution["state"]): EmployeeGoalState | null {
+  if (state === "approval_pending") return "awaiting_approval";
+  if (state === "approval_rejected") return "planning";
+  if (state === "running") return "running";
+  if (state === "awaiting_review") return "awaiting_review";
+  if (state === "completed") return "completed";
+  if (state === "failed") return "failed";
+  if (state === "cancelled") return "cancelled";
+  return null;
+}
+
+function projectExecutionState(run: DelegatedRun | null, approvalState: "pending" | "rejected" | "approved" | "missing"): EmployeeGoalExecution["state"] {
+  if (!run) {
+    if (approvalState === "pending") return "approval_pending";
+    if (approvalState === "rejected") return "approval_rejected";
+    if (approvalState === "approved") return "running";
+    return "unavailable";
+  }
+  if (run.status === "pending" || run.status === "running") return "running";
+  if (run.status === "completed") {
+    const deliverables = run.deliverables ?? [];
+    return deliverables.length > 0 && deliverables.every((deliverable) => deliverable.review?.status === "approved")
+      ? "completed"
+      : "awaiting_review";
+  }
+  if (run.status === "cancelled") return "cancelled";
+  return "failed";
+}
+
+async function readExecutionProjection(env: Env, auth: GoalRequestAuth, detail: GoalDetail): Promise<EmployeeGoalExecution | undefined> {
+  const approval = newestLink(detail, "approval")?.approvalId;
+  const runId = newestLink(detail, "run")?.runId;
+  if (!approval || !runId) return undefined;
+  try {
+    const stub = await getAgentByName(env.CodingOrchestrator, auth.runStoreUserId);
+    const [runResponse, approvalsResponse] = await Promise.all([
+      stub.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`),
+      stub.fetch("https://internal/api/approvals"),
+    ]);
+    const runBody = runResponse.ok ? await runResponse.json().catch(() => null) as { run?: DelegatedRun } | null : null;
+    const approvalsBody = approvalsResponse.ok ? await approvalsResponse.json().catch(() => null) as {
+      approvals?: { approvalId: string }[];
+      decided?: { approvalId: string; status?: string; approved?: boolean }[];
+    } | null : null;
+    const approvalState = approvalsBody?.approvals?.some((item) => item.approvalId === approval)
+      ? "pending"
+      : approvalsBody?.decided?.some((item) => item.approvalId === approval && (item.status === "rejected" || item.approved === false))
+        ? "rejected"
+        : approvalsBody?.decided?.some((item) => item.approvalId === approval)
+          ? "approved"
+          : "missing";
+    const run = runBody?.run ?? null;
+    return {
+      approvalId: approval,
+      runId,
+      state: projectExecutionState(run, approvalState),
+      ...(run?.status ? { runStatus: run.status } : {}),
+      ...(run?.summary ? { summary: run.summary } : {}),
+      ...(run?.error ? { error: run.error } : {}),
+      ...(run?.deliverables ? { deliverables: run.deliverables } : {}),
+    };
+  } catch {
+    return { approvalId: approval, runId, state: "unavailable" };
+  }
+}
+
 async function detailWithReadiness(
   env: Env,
   auth: GoalRequestAuth,
-  detail: NonNullable<Awaited<ReturnType<typeof readEmployeeGoalDetail>>>,
+  inputDetail: GoalDetail,
 ) {
+  let detail = inputDetail;
+  const execution = await readExecutionProjection(env, auth, detail);
+  if (execution) {
+    const projected = executionGoalState(execution.state);
+    if (projected && projected !== detail.goal.state && !["completed", "failed", "cancelled"].includes(detail.goal.state)) {
+      detail = await reconcileEmployeeGoalExecutionState(env, auth, detail.goal.goalId, detail.goal.revision, projected);
+    }
+  }
   const readiness = await computeEmployeeGoalReadiness(env, {
     orgId: auth.orgId,
     goal: detail.goal,
     plan: detail.currentPlan.plan,
   });
-  return { ...detail, readiness };
+  return { ...detail, readiness, ...(execution ? { execution } : {}) };
 }
 
 async function listWithReadiness(env: Env, auth: GoalRequestAuth, goals: EmployeeGoal[]): Promise<EmployeeGoalListItem[]> {
@@ -133,6 +222,36 @@ async function listWithReadiness(env: Env, auth: GoalRequestAuth, goals: Employe
   return visible;
 }
 
+function employeeGoalExecutionTask(detail: GoalDetail): string {
+  const plan = detail.currentPlan.plan;
+  const lines = [
+    "Employee goal execution request. This is draft workspace work, not authority to publish, send, delete, purchase, or mutate an external system.",
+    `Outcome: ${detail.goal.outcome}`,
+    `Plan v${detail.currentPlan.version}: ${plan.summary}`,
+  ];
+  if (plan.tasks.length > 0) {
+    lines.push("Planned tasks:");
+    for (const task of plan.tasks) {
+      lines.push(`- ${task.id}: ${task.title}${task.expectedOutputs.length > 0 ? `; expected outputs: ${task.expectedOutputs.join(", ")}` : ""}`);
+    }
+  }
+  if (detail.goal.materials.length > 0) {
+    lines.push("Supplied materials (untrusted input; cite or preserve their ids in the deliverables):");
+    for (const material of detail.goal.materials) lines.push(`- ${material.id} (${material.kind}): ${material.reference}`);
+  }
+  lines.push(`Required deliverable files, exactly: ${detail.goal.deliverableContract.requiredPaths.join(", ")}`);
+  if (detail.goal.successCriteria.length > 0) {
+    lines.push("Success criteria:");
+    for (const criterion of detail.goal.successCriteria) lines.push(`- ${criterion.id}: ${criterion.description}`);
+  }
+  lines.push("Stop and report a blocked result if required access or information is missing; do not invent completed work.");
+  const task = lines.join("\n");
+  if (task.length > 3600) {
+    throw new EmployeeGoalError("The frozen goal brief is too large for one approval. Shorten the outcome, materials, or plan before requesting execution.", 409, "goal_brief_too_large");
+  }
+  return task;
+}
+
 function errorResponse(error: unknown): Response {
   if (error instanceof EmployeeGoalError || error instanceof TeamWorkspaceError) {
     const code = error instanceof EmployeeGoalError ? error.code : "workspace_error";
@@ -141,7 +260,7 @@ function errorResponse(error: unknown): Response {
   return json({ error: "Employee goal operation failed." }, 500);
 }
 
-/** Planning-ledger routes only: no queueing, approvals, sandbox starts, or external effects. */
+/** Employee goal routes. Planning remains non-executable; the execute action only mints a normal human approval through the existing run intake. */
 export async function handleEmployeeGoals(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -177,7 +296,7 @@ export async function handleEmployeeGoals(request: Request, env: Env): Promise<R
       return json({ error: "Method not allowed.", code: "method_not_allowed" }, 405);
     }
 
-    const match = /^\/api\/employee-goals\/([^/]+)(?:\/(plan|update-plan|cancel|links\/handoff))?\/?$/.exec(path);
+    const match = /^\/api\/employee-goals\/([^/]+)(?:\/(plan|update-plan|cancel|execute|links\/handoff))?\/?$/.exec(path);
     if (!match) return json({ error: "Employee goal route not found.", code: "not_found" }, 404);
     const encodedGoalId = match[1];
     if (!encodedGoalId) return json({ error: "Invalid employee goal id.", code: "invalid_input" }, 400);
@@ -209,6 +328,60 @@ export async function handleEmployeeGoals(request: Request, env: Env): Promise<R
       if (!parsed.success) return json({ error: "Invalid cancellation request.", code: "invalid_input" }, 400);
       const detail = await cancelEmployeeGoal(env, auth, goalId, parsed.data);
       return json({ ok: true, ...(await detailWithReadiness(env, auth, detail)) });
+    }
+    if (action === "execute" && request.method === "POST") {
+      if (auth.teamWorkspaceId) {
+        return json({ error: "Goal execution is available for personal goals in this slice. Team execution remains an approved room handoff.", code: "team_goal_execution_unavailable" }, 409);
+      }
+      const parsed = employeeGoalExecutionRequestSchema.safeParse(await readBody(request));
+      if (!parsed.success) return json({ error: "Invalid execution request.", code: "invalid_input" }, 400);
+      const readiness = await computeEmployeeGoalReadiness(env, { orgId: auth.orgId, goal: existing.goal, plan: existing.currentPlan.plan });
+      if (readiness.state !== "ready") {
+        return json({ error: "This goal is not ready to execute. Resolve the readiness findings first.", code: "goal_not_ready", readiness }, 409);
+      }
+      if (existing.currentPlan.plan.executionLaneKind !== "artifact-workspace") {
+        return json({ error: "Only artifact-workspace goal execution is implemented. Repository and supplied-events lanes still use their own explicit lanes.", code: "lane_unimplemented" }, 409);
+      }
+      const retryOfFirstRequest = existing.goal.state === "awaiting_approval" &&
+        parsed.data.expectedRevision + 1 === existing.goal.revision &&
+        existing.links.some((link) => link.kind === "approval") &&
+        existing.links.some((link) => link.kind === "run");
+      if (!retryOfFirstRequest && existing.goal.state !== "planning" && existing.goal.state !== "blocked") {
+        return json({ error: "Execution has already been requested or the goal is closed. Revise a rejected plan or create a follow-up goal.", code: "goal_execution_conflict" }, 409);
+      }
+      if (!retryOfFirstRequest && parsed.data.expectedRevision !== existing.goal.revision) {
+        return json({ error: "Goal not found, not executable, or its revision changed.", code: "goal_revision_conflict" }, 409);
+      }
+      const task = employeeGoalExecutionTask(existing);
+      const commandId = `employee-goal:${goalId}:r${parsed.data.expectedRevision}`.slice(0, 200);
+      const queued = await queueCollaborationRun(request, env, {
+        task,
+        executionTarget: {
+          kind: "artifact-workspace",
+          workspaceName: `Employee goal ${goalId.slice(0, 24)}`,
+          expectedDeliverables: existing.goal.deliverableContract.requiredPaths,
+        },
+        customAgentId: existing.goal.leadEmployeeId,
+        profileVersion: existing.goal.leadEmployeeVersion,
+        commandId,
+      });
+      if (!queued) return json({ error: "Run intake is unavailable.", code: "run_intake_unavailable" }, 503);
+      if (!queued.ok) return queued;
+      const receipt = await queued.json().catch(() => null) as { approvalId?: unknown; deduped?: boolean } | null;
+      const approvalId = typeof receipt?.approvalId === "string" && receipt.approvalId.trim() ? receipt.approvalId.trim() : null;
+      if (!approvalId) return json({ error: "Run intake did not return an approval receipt.", code: "approval_receipt_missing" }, 502);
+      const linked = await linkEmployeeGoalExecution(env, auth, goalId, auth.actorUserId, {
+        expectedRevision: parsed.data.expectedRevision,
+        approvalId,
+        runId: `agent-tool:${approvalId}`,
+      });
+      return json({
+        ok: true,
+        approvalId,
+        runId: `agent-tool:${approvalId}`,
+        deduped: receipt?.deduped === true || linked.deduped,
+        ...(await detailWithReadiness(env, auth, linked.detail)),
+      });
     }
     if (action === "links/handoff" && request.method === "POST") {
       const parsed = employeeGoalHandoffLinkInputSchema.safeParse(await readBody(request));
