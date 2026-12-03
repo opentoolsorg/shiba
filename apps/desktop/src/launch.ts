@@ -1,38 +1,7 @@
-import type { DesktopViewName } from "@shiba/shared";
+import { DESKTOP_VIEW_NAMES, legacyDashboardTarget, type DesktopViewName } from "@shiba/shared";
 
 /** Hosted product the packaged app signs in to when no self-hosted URL is saved. */
 export const HOSTED_ORIGIN = "https://app.tryshiba.dev";
-
-export const DESKTOP_VIEWS: readonly DesktopViewName[] = [
-  "work",
-  "dashboard",
-  "tasks",
-  "threads",
-  "activity",
-  "analytics",
-  "diff",
-  "approvals",
-  "swarm",
-  "collaboration",
-  "team",
-  "agents",
-  "inbox",
-  "memory",
-  "files",
-  "notes",
-  "projects",
-  "outputs",
-  "automations",
-  "providers",
-  "integrations",
-  "skills",
-  "spaces",
-  "custom-agents",
-  "employee-tools",
-  "chief-of-staff",
-  "remote",
-  "settings",
-];
 
 /**
  * An interactive selection wins for the rest of this process.
@@ -65,9 +34,9 @@ export function resolveConfiguredOrigin(input: {
 
 /** Dashboard path for a view. `?run=` is intentionally omitted: the SPA treats it as the thread, not the diff tab. */
 export function dashboardPath(view: DesktopViewName): string {
-  return `/${view}/`;
+  return legacyDashboardTarget(view) ?? `/${view}/`;
 }
 
 export function isDesktopView(value: string): value is DesktopViewName {
-  return (DESKTOP_VIEWS as readonly string[]).includes(value);
+  return (DESKTOP_VIEW_NAMES as readonly string[]).includes(value);
 }

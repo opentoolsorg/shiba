@@ -45,6 +45,17 @@ they do not use a repository sandbox. The MCP gateway is stateless
 (`createMcpHandler` per request), not a Durable Object. Nothing runs before the
 required approval; credentials never enter containers.
 
+## Dashboard shell routes
+
+The hosted dashboard is a catch-all SPA, not one file-backed route per surface.
+The Worker serves the shell only at the six canonical flat destinations —
+`/home/`, `/threads/`, `/work/`, `/custom-agents/`, `/memory/`, and `/settings/` —
+plus sign-in and special public shell paths. Retired flat view paths are public
+308 aliases in `packages/shared/src/dashboard-routes.ts`; the redirect target
+carries the hosted surface in `?tab=` and preserves unrelated deep-link query
+keys. The SPA resolves that query to the owning surface component, while the
+Electron shell consumes the same shared map instead of hardcoding retired paths.
+
 ## Domain model
 
 The canonical work chain is:

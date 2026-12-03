@@ -36,7 +36,9 @@ export async function openAppView(page, view) {
   if (!["Integrations", "Approvals", "Pull requests"].includes(view)) {
     throw new Error(`Unsupported fixture destination: ${view}`);
   }
-  const area = view === "Integrations" ? "Settings" : "Work";
+  // Route retirement moved Approvals into the Home area; Integrations remains
+  // under Settings and Pull requests under Work (see APP_AREAS in app-navigation.ts).
+  const area = { Integrations: "Settings", Approvals: "Home", "Pull requests": "Work" }[view];
   await rail.getByRole("button", { name: area, exact: true }).click();
   await page.getByRole("navigation", { name: `${area} destinations`, exact: true }).filter({ visible: true }).first()
     .getByRole("button", { name: view, exact: true }).click();

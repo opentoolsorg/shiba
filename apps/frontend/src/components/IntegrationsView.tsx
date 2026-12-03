@@ -358,7 +358,7 @@ function PersonalIntegrationsView({
     if (initialTab) return initialTab;
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const val = params.get("tab") || params.get("view");
+      const val = params.get("integration") || params.get("view") || params.get("tab");
       if (val === "skills") return "skills";
       if (val === "mcp" || val === "mcps") return "mcp";
       if (val === "connectors" || val === "integrations") return "connectors";
@@ -377,7 +377,8 @@ function PersonalIntegrationsView({
     setActiveTab(tab);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      url.searchParams.set("tab", tab);
+      url.searchParams.set("integration", tab);
+      if (url.pathname === "/settings/") url.searchParams.set("tab", "integrations");
       window.history.replaceState(null, "", url.toString());
     }
   };
