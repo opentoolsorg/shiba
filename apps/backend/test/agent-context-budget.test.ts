@@ -1,4 +1,5 @@
 import type { LanguageModelV4CallOptions, LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
 import type { ToolSet } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -501,3 +502,38 @@ it("captures hosted coding and paired-runtime task carriers without launching ei
   expect(argv).toContain(task);
   checkCapture("harness-paired-opencode", { instructions: Buffer.byteLength(task), carrier: Buffer.byteLength(JSON.stringify({ task, argv })) });
 });
+
+
+it("withDeliverableInstructions injects the canonical ledger contract only when research/sources.json is expected", async () => {
+    const { withDeliverableInstructions } = await import("../src/runtime.js");
+    const base = { task: "do research", repoUrl: "https://github.com/o/r" } as unknown as Parameters<typeof withDeliverableInstructions>[0];
+    const withResearch = withDeliverableInstructions({ ...base, expectedDeliverables: ["research/report.md", "research/sources.json"] });
+    expect(withResearch.task).toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+    expect(withResearch.task).toContain("[a-z][a-z0-9-]{0,31}");
+    // unrelated deliverable sets must not receive research rules
+    const without = withDeliverableInstructions({ ...base, expectedDeliverables: ["operations/runbook.md"] });
+    expect(without.task).not.toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+    // and no deliverables at all → no injection either
+    const none = withDeliverableInstructions({ ...base });
+    expect(none.task).not.toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+  });
+
+  it("withResearchLedgerContract covers lanes that bypass withDeliverableInstructions (local artifact runtime)", async () => {
+    const { withResearchLedgerContract } = await import("../src/runtime.js");
+    const base = { task: "triage", repoUrl: "" } as unknown as Parameters<typeof withResearchLedgerContract>[0];
+    // the local artifact lane builds its own instructions; the contract seam
+    // must still inject for research expectations and stay silent otherwise
+    const artifactShaped = { ...base, executionTarget: { kind: "artifact-workspace", expectedDeliverables: ["research/sources.json"] }, expectedDeliverables: ["research/sources.json"] } as unknown as typeof base;
+    expect(withResearchLedgerContract(artifactShaped).task).toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+    const opsLane = { ...base, expectedDeliverables: ["operations/runbook.md"] } as unknown as typeof base;
+    expect(withResearchLedgerContract(opsLane).task).not.toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+  });
+
+  it("never double-injects the contract on the standard path", async () => {
+    const { withDeliverableInstructions } = await import("../src/runtime.js");
+    const base = { task: "do research", repoUrl: "https://github.com/o/r", expectedDeliverables: ["research/sources.json"] } as unknown as Parameters<typeof withDeliverableInstructions>[0];
+    const out = withDeliverableInstructions(base).task;
+    const first = out.indexOf(RESEARCH_LEDGER_INSTRUCTIONS);
+    expect(first).toBeGreaterThan(-1);
+    expect(out.indexOf(RESEARCH_LEDGER_INSTRUCTIONS, first + 1)).toBe(-1);
+  });
