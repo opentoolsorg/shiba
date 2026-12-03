@@ -4,11 +4,37 @@ import { APPROVAL_TTL_MS, runInputHash, stableHash, type JsonValue, type Pending
 export const APPROVAL_STALE_HASH_REFUSAL =
   "The frozen input changed. Request a new approval; this approval will not run.";
 
+const EXACT_PAYLOAD_APPROVAL_KINDS = new Set<PendingApproval["kind"]>([
+  "email_send",
+  "email_delete",
+  "pr_merge",
+  "pr_publish",
+  "meeting_summary_post",
+]);
+
+/**
+ * Hash of the exact frozen executor payload for side-effect approvals.
+ * The versioned wrapper and kind prevent confusion with run-input hashes and
+ * with content digests inside the payload (for example a publication artifact
+ * SHA). Approval metadata such as approvalId, task, threadKey and timestamps
+ * is deliberately outside the decision hash.
+ */
+export function exactPayloadApprovalInputHash(
+  kind: PendingApproval["kind"],
+  payload: PendingApproval["payload"],
+): string | null {
+  if (!EXACT_PAYLOAD_APPROVAL_KINDS.has(kind)) return null;
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return null;
+  return stableHash({ exactPayloadApproval: 1, kind, payload } as JsonValue);
+}
+
 /** Input hash for approval kinds whose frozen input is hash-bound. */
 export function storedApprovalInputHash(
   approval: Pick<PendingApproval, "kind"> & Omit<PendingApproval, "kind">,
 ): string | null {
   if (approval.kind === "budget_override") return budgetOverrideInputHash(approval);
+  const exactPayloadHash = exactPayloadApprovalInputHash(approval.kind, approval.payload);
+  if (exactPayloadHash) return exactPayloadHash;
   if (approval.kind !== undefined && approval.kind !== "run") return null;
   return runInputHash({
     ...approval,
