@@ -206,6 +206,23 @@ describe("IntegrationsView native catalog", () => {
     expect(screen.getByText(/Paste a static OpenClaw, Hermes, Grok, or ChatGPT-style/)).toBeTruthy();
   }, 15000);
 
+  it("clears a skill update state after reviewing the update", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input) => {
+      const url = String(input);
+      if (url === "/api/skills/library") return Response.json({ ok: true, skills: [{ slug: "review", name: "Review evidence", summary: "Check evidence carefully", installed: true, installedStatus: "active", updateAvailable: true }] });
+      if (url === "/api/skills/library/review/install") return Response.json({ ok: true, status: "draft", updated: true });
+      return Response.json({});
+    }));
+    render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" />);
+    const row = await screen.findByTestId("marketplace-row-skill-review");
+    expect(within(row).getByText("Update")).toBeTruthy();
+    fireEvent.click(within(row).getByText("Review evidence"));
+    fireEvent.click(await screen.findByRole("button", { name: "Review update" }));
+    await screen.findByText(/Skill update saved as a new draft/);
+    await waitFor(() => expect(within(row).queryByText("Update")).toBeNull());
+    expect(within(row).getByText("Draft")).toBeTruthy();
+  });
+
   it("hides the setup card when the provider is configured", async () => {
     stubIntegrationsFetch();
     render(<IntegrationsView />);

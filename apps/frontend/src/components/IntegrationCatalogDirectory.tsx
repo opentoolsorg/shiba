@@ -403,12 +403,12 @@ function ScopedIntegrationCatalogDirectory({
   }, [search, readiness, domain, recommendedOnly, role, bindingInputs, providerItems, connectedKeys]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Changing a filter resets both independently paginated lists.
-  useEffect(() => { setConnectedVisible(LIST_PAGE_SIZE); setAvailableVisible(LIST_PAGE_SIZE); }, [search, readiness, domain, recommendedOnly, role]);
+  useEffect(() => { setConnectedVisible(LIST_PAGE_SIZE); setAvailableVisible(LIST_PAGE_SIZE); setReferenceVisible(LIST_PAGE_SIZE); }, [search, readiness, domain, recommendedOnly, role]);
 
   const connectedRows = useMemo(() => allRows.filter((row) => row.connected), [allRows]);
   const availableRows = useMemo(() => allRows.filter((row) => !row.connected), [allRows]);
-  const supportedRows = useMemo(() => availableRows.filter((row) => row.providerItem || row.entry?.status === "live"), [availableRows]);
-  const referenceRows = useMemo(() => availableRows.filter((row) => !row.providerItem && row.entry?.status !== "live"), [availableRows]);
+  const supportedRows = useMemo(() => availableRows.filter((row) => row.providerItem?.connectable === true || row.entry?.status === "live"), [availableRows]);
+  const referenceRows = useMemo(() => availableRows.filter((row) => row.providerItem?.connectable !== true && row.entry?.status !== "live"), [availableRows]);
 
   const beginConnect = (item: IntegrationProviderCatalogItem) => { onConnectStarted?.(item.providerKey); if (onRequestConnect) onRequestConnect(item); else void oauth.beginConnect(item); };
 

@@ -122,7 +122,7 @@ function MarketplaceRow({ entry, onSelect }: { entry: MarketplaceEntry; onSelect
 }
 
 function MarketplaceGrid({ entries, onSelect }: { entries: MarketplaceEntry[]; onSelect: (entry: MarketplaceEntry) => void }): JSX.Element {
-  return <div className="grid grid-cols-2 gap-x-7 gap-y-0.5 max-md:grid-cols-1">{entries.map((entry) => <MarketplaceRow key={entry.id} entry={entry} onSelect={onSelect} />)}</div>;
+  return <div className="grid grid-cols-1 gap-x-7 gap-y-0.5 md:grid-cols-2">{entries.map((entry) => <MarketplaceRow key={entry.id} entry={entry} onSelect={onSelect} />)}</div>;
 }
 
 function SectionView({ title, count, onOpen, children }: { title: string; count?: number; onOpen?: () => void; children: ReactNode }): JSX.Element {
@@ -280,7 +280,7 @@ export function CapabilityMarketplaceCatalog({
       });
       if (!response.ok) throw new Error(`Install failed (${response.status}).`);
       const body = await response.json() as { updated?: boolean };
-      setSkills((current) => current.map((skill) => skill.slug === slug ? { ...skill, installed: true, installedStatus: "draft" } : skill));
+      setSkills((current) => current.map((skill) => skill.slug === slug ? { ...skill, installed: true, installedStatus: "draft", updateAvailable: false } : skill));
       setNotice(body.updated ? "Skill update saved as a new draft. Review and activate it before employees use the updated instructions." : "Skill installed as a draft. Review and activate it in Skills before employees use it.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not install the skill.");
