@@ -79,7 +79,7 @@ export async function handleWorkspaceIntegrations(request: Request, env: Env): P
     if (approvalsResponse) return json({ ...await listWorkspaceApprovals(env, member), ...(receipt?.approvalId ? { approvalId: receipt.approvalId } : {}) }, result.status);
     if (isListPath(suffix) && request.method === "GET") {
       const configured = getIntegrationProvider(env).capabilities.configured;
-      return json({ ...await listWorkspaceConnections(env, member), configured, ...(configured ? {} : { setup: setupRequiredCatalog().setup }) });
+      return json({ ...await listWorkspaceConnections(env, member), configured, ...(configured ? {} : { setup: setupRequiredCatalog(undefined, undefined, getIntegrationProvider(env).id).setup }) });
     }
     return result;
   } catch (error) {
@@ -98,7 +98,7 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
     const collection = parseIntegrationCollection(url.searchParams.get("collection"));
     if (collection === null) return json({ error: "invalid_collection" }, 400);
     await assertWorkspaceMemberCurrent(env, member, true);
-    const setup = (query: string) => json({ ...setupRequiredCatalog(query, collection?.serviceIds), workspaceId: member.workspaceId });
+    const setup = (query: string) => json({ ...setupRequiredCatalog(query, collection?.serviceIds, getIntegrationProvider(env).id), workspaceId: member.workspaceId });
     const provider = getIntegrationProvider(env);
     if (!provider.capabilities.configured) return setup(url.searchParams.get("query") ?? "");
     let result: Awaited<ReturnType<typeof provider.listCatalog>>;
@@ -106,7 +106,7 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
       query: (url.searchParams.get("query") ?? "").slice(0, 200), limit: Math.max(1, Math.min(50, Number(url.searchParams.get("limit")) || 20)), cursor: url.searchParams.get("cursor") ?? undefined });
     } catch (error) { if (isOpenConnectorSetupError(error)) return setup(url.searchParams.get("query") ?? ""); throw error; }
     await assertWorkspaceMemberCurrent(env, member, true);
-    return json({ ok: true, workspaceId: member.workspaceId, provider: "openconnector", configured: true, featured: mergeFeaturedWithLive(result.items), ...result });
+    return json({ ok: true, workspaceId: member.workspaceId, provider: provider.id, configured: true, featured: mergeFeaturedWithLive(result.items), ...result });
   }
   if (suffix === "/connect" && request.method === "POST") {
     const setupRequired = openConnectorGate(getIntegrationProvider(env));

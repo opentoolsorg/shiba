@@ -21,7 +21,7 @@ import { resolveConnectorWorkspaceId, syncPersonalConnectorsFromProvider } from 
 /** Connect requires a configured adapter; reads can show a setup card instead. */
 export function openConnectorGate(provider: ConnectorProvider): Response | null {
   if (provider.capabilities.configured) return null;
-  return json({ ok: false, configured: false, code: "setup_required", error: "Integrations need setup. Connect an OpenConnector worker first." }, 409);
+  return json({ ok: false, configured: false, code: "setup_required", error: provider.adapterId === "composio" ? "Integrations need setup. Add COMPOSIO_API_KEY first." : "Integrations need setup. Connect an OpenConnector worker first." }, 409);
 }
 
 /** True when a provider failure means OpenConnector is missing credentials or a binding, not that it is down. */
@@ -30,8 +30,8 @@ export function isOpenConnectorSetupError(error: unknown): boolean {
 }
 
 /** 200 body for catalog reads while OpenConnector is not set up. */
-export function setupCatalogResponse(query?: string | null, extra: Record<string, unknown> = {}, serviceIds?: readonly string[]): Response {
-  return json({ ...setupRequiredCatalog(query ?? undefined, serviceIds), ...extra });
+export function setupCatalogResponse(query?: string | null, extra: Record<string, unknown> = {}, serviceIds?: readonly string[], provider: ConnectorProvider["id"] = "composio"): Response {
+  return json({ ...setupRequiredCatalog(query ?? undefined, serviceIds, provider), ...extra });
 }
 
 function integrationUnavailable(error: unknown): Response {
@@ -63,11 +63,11 @@ function scriptJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 }
 
-function oauthCallbackPage(origin: string, ok: boolean, nonce: string): string {
+function oauthCallbackPage(origin: string, ok: boolean, nonce: string, provider: string): string {
   const payload = scriptJson({
     type: SHIBA_INTEGRATIONS_OAUTH_CHANNEL,
     ok,
-    provider: "openconnector",
+    provider,
   });
   return `<!DOCTYPE html>
 <html lang="en">
@@ -155,10 +155,11 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
     const ok =
       url.searchParams.get("status") === "success" ||
       url.searchParams.has("connectedAccountId") ||
+      url.searchParams.has("connected_account_id") ||
       url.searchParams.get("success") === "true";
     const origin = url.origin;
     const nonce = crypto.randomUUID();
-    return html(oauthCallbackPage(origin, ok, nonce), nonce);
+    return html(oauthCallbackPage(origin, ok, nonce, selectedId), nonce);
   }
 
   if (!(await isAuthorizedRequest(request, env))) {
@@ -201,7 +202,7 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
     if (readiness === null) return json({ ok: false, error: "readiness must be ready, needs_configuration, unsupported or unverified." }, 400);
     const collection = parseIntegrationCollection(url.searchParams.get("collection"));
     if (collection === null) return json({ ok: false, error: "collection must be one of the listed catalog collections." }, 400);
-    if (!provider.capabilities.configured) return setupCatalogResponse(url.searchParams.get("query"), {}, collection?.serviceIds);
+    if (!provider.capabilities.configured) return setupCatalogResponse(url.searchParams.get("query"), {}, collection?.serviceIds, selectedId);
     try {
       const page = await provider.listCatalog({
         userId: owner,
@@ -224,7 +225,7 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
         oauthCapable: page.oauthCapable,
       });
     } catch (error) {
-      if (isOpenConnectorSetupError(error)) return setupCatalogResponse(url.searchParams.get("query"), {}, collection?.serviceIds);
+      if (isOpenConnectorSetupError(error)) return setupCatalogResponse(url.searchParams.get("query"), {}, collection?.serviceIds, selectedId);
       return integrationUnavailable(error);
     }
   }
@@ -262,7 +263,7 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
       ...(body?.replaceUnavailable === true ? { replaceUnavailable: true } : {}),
     });
     if (!result.ok && isOpenConnectorSetupError(new ConnectorProviderError(result.error ?? ""))) {
-      return json({ ok: false, configured: false, code: "setup_required", error: "Integrations need setup. Connect an OpenConnector worker first." }, 409);
+      return json({ ok: false, configured: false, code: "setup_required", error: provider.adapterId === "composio" ? "Integrations need setup. Add COMPOSIO_API_KEY first." : "Integrations need setup. Connect an OpenConnector worker first." }, 409);
     }
     return json(result, result.ok ? 200 : 503);
   }

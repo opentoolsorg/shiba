@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { integrationDomainSchema, integrationKindSchema, integrationPrioritySchema } from "./integration-catalog.js";
 
-export const integrationsProviderIdSchema = z.enum(["openconnector"]);
+export const integrationsProviderIdSchema = z.enum(["openconnector", "composio"]);
 export type IntegrationsProviderId = z.infer<typeof integrationsProviderIdSchema>;
 
 export const integrationProviderHealthStatusSchema = z.enum([
@@ -35,7 +35,7 @@ export const integrationProviderCatalogItemSchema = z.object({
   docsUrl: z.string().url().optional(),
   isConnected: z.boolean(),
   connectionId: z.string().nullable().optional(),
-  source: z.enum(["static", "native", "openconnector"]),
+  source: z.enum(["static", "native", "openconnector", "composio"]),
   connectable: z.boolean(),
   /** Verified provider OAuth application setup, independently of account consent. */
   setupState: integrationProviderSetupStateSchema.optional(),
@@ -130,6 +130,6 @@ export const integrationProviderSessionResponseSchema = z.object({
 });
 export type IntegrationProviderSessionResponse = z.infer<typeof integrationProviderSessionResponseSchema>;
 
-export function parseIntegrationsProviderId(_raw: string | undefined): IntegrationsProviderId {
-  return "openconnector";
+export function parseIntegrationsProviderId(raw: string | undefined): IntegrationsProviderId {
+  return raw?.trim().toLowerCase() === "openconnector" ? "openconnector" : "composio";
 }

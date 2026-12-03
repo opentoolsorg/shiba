@@ -113,7 +113,7 @@ function mergeProviderRows(
   for (const item of providerItems) {
     const catalogEntry = INTEGRATION_CATALOG.find((e) =>
       e.id === item.providerKey || e.id === item.id ||
-      (item.source === "openconnector" && e.openConnectorServiceIds?.includes(item.providerKey)),
+      ((item.source === "openconnector" || item.source === "composio") && e.openConnectorServiceIds?.includes(item.providerKey)),
     );
     const connected = connectedKeys.has(item.providerKey);
     const existing = catalogEntry ? byKey.get(catalogEntry.id) : undefined;

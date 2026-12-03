@@ -1,5 +1,5 @@
 /** Typed same-origin client for the extensions API. */
-import { integrationProviderConnectionsResponseSchema } from "@shiba/shared";
+import { integrationProviderConnectionsResponseSchema, type IntegrationsProviderId } from "@shiba/shared";
 export type ExtensionView = "personal" | "workspace" | "archived";
 export type ExtensionScope = Exclude<ExtensionView, "archived">;
 export interface WorkspaceConnector {
@@ -13,7 +13,7 @@ export interface WorkspaceConnector {
 
 export interface OpenConnectorConnection {
   id: string;
-  provider: "openconnector";
+  provider: IntegrationsProviderId;
   providerKey: string;
   identityLabel?: string | null;
 }
@@ -259,9 +259,9 @@ export const extensionsApi = {
       const code = body && typeof body === "object" && "code" in body ? body.code : undefined;
       throw new Error(
         response.status === 503 && code === "openconnector_not_bound"
-          ? "OpenConnector is not set up on this deployment. Ask the operator to bind OPEN_CONNECTOR or set OPEN_CONNECTOR_URL."
+          ? "The connector provider is not set up on this deployment. Ask the operator to configure it."
           : response.status === 503
-            ? "OpenConnector is unavailable. Ask the operator to check the sibling service and service binding."
+            ? "The connector provider is unavailable. Ask the operator to check its configuration."
             : `App accounts unavailable (${response.status}).`,
       );
     }

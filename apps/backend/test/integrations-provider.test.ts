@@ -57,8 +57,8 @@ describe("integrations provider factory", () => {
 });
 
 describe("integrations provider contract", () => {
-  it("allows only openconnector", () => {
-    expect(integrationsProviderIdSchema.options).toEqual(["openconnector"]);
+  it("allows the supported connector provider ids", () => {
+    expect(integrationsProviderIdSchema.options).toEqual(["openconnector", "composio"]);
     expect(integrationsProviderIdSchema.safeParse("unknown").success).toBe(false);
   });
 });

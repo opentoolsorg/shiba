@@ -11,10 +11,10 @@ import {
 describe("parseIntegrationsProviderId", () => {
   it("uses openconnector as the sole provider", async () => {
     const { parseIntegrationsProviderId, integrationsProviderIdSchema } = await import("@shiba/shared");
-    expect(integrationsProviderIdSchema.options).toEqual(["openconnector"]);
-    expect(parseIntegrationsProviderId(undefined)).toBe("openconnector");
+    expect(integrationsProviderIdSchema.options).toEqual(["openconnector", "composio"]);
+    expect(parseIntegrationsProviderId(undefined)).toBe("composio");
     expect(parseIntegrationsProviderId(" OPENCONNECTOR ")).toBe("openconnector");
-    expect(parseIntegrationsProviderId("unknown")).toBe("openconnector");
+    expect(parseIntegrationsProviderId("unknown")).toBe("composio");
   });
 });
 

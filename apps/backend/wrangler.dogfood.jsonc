@@ -24,7 +24,7 @@
     "MCP_TRUSTED_HOSTS": "",
     "EMPLOYEE_EMAIL_DOMAIN": "",
     "AGENT_HARNESS": "opencode",
-    "CONNECTOR_PROVIDER": "openconnector",
+    "CONNECTOR_PROVIDER": "composio",
     // Speech synthesis uses Workers AI by default. Set empty or `none` to disable it.
     "TTS_PROVIDER": "cloudflare",
     "SHIBA_PERSONAL_LOCAL_EXECUTION": "0",

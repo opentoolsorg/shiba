@@ -58,7 +58,7 @@ export function WorkspaceConnectorsPanel(props: WorkspaceConnectorsPanelProps): 
 }
 /** The server re-verifies OAuth client readiness before replacing the unusable row. */
 function reconnectItem(connection: IntegrationProviderConnection): IntegrationProviderCatalogItem {
-  return { id: connection.providerKey, providerKey: connection.providerKey, name: connection.providerKey, description: "", source: "openconnector", connectable: true, isConnected: false };
+  return { id: connection.providerKey, providerKey: connection.providerKey, name: connection.providerKey, description: "", source: connection.provider, connectable: true, isConnected: false };
 }
 /** Manage personal app accounts, including explicit disconnect and safe reconnect flows. */
 function OwnedAppAccounts({

@@ -656,8 +656,11 @@ export interface Env {
   SHIBA_ELEVATED_CONCURRENCY?: string;
   /** Phase 2b: optional UTC-day USD cap on summed run.usage.costUsd. */
   SHIBA_DAILY_CONTAINER_BUDGET_USD?: string;
-  /** Connector adapter selection: openconnector (default) or none. */
+  /** Connector adapter selection: composio, openconnector (legacy), or none. */
   CONNECTOR_PROVIDER?: string;
+  COMPOSIO_API_KEY?: string;
+  /** Test/self-host override; production uses the pinned Composio API origin. */
+  COMPOSIO_API_BASE_URL?: string;
   /** Review metadata only; never enables non-OAuth execution. */
   OPEN_CONNECTOR_OPERATOR_REVIEW_ENABLED?: string;
   /** Optional sibling Worker; preferred over OPEN_CONNECTOR_URL. */

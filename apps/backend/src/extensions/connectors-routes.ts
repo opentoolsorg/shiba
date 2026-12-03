@@ -148,12 +148,12 @@ export async function handleExtensionConnectors(ctx: V1Context): Promise<Respons
 
   if (pathname === `${BASE}/directory` && ctx.request.method === "GET") {
     const noStore = { headers: { "cache-control": "no-store" } };
-    if (!getIntegrationProvider(ctx.env).capabilities.configured) return Response.json(setupRequiredCatalog(), noStore);
+    if (!getIntegrationProvider(ctx.env).capabilities.configured) return Response.json(setupRequiredCatalog(undefined, undefined, getIntegrationProvider(ctx.env).id), noStore);
     try {
       const directory = await buildConnectorDirectory(ctx, userId, teamWorkspaceId);
       return Response.json(directory ?? { items: [], fallbackCatalog: true }, noStore);
     } catch (error) {
-      if (isOpenConnectorSetupError(error)) return Response.json(setupRequiredCatalog(), noStore);
+      if (isOpenConnectorSetupError(error)) return Response.json(setupRequiredCatalog(undefined, undefined, getIntegrationProvider(ctx.env).id), noStore);
       return Response.json({ ok: false, error: "Integration catalog unavailable." }, { status: 503 });
     }
   }

@@ -1,5 +1,5 @@
 import { integrationLogos } from "./integration-logos.js";
-import type { IntegrationProviderCatalogItem } from "./integrations-provider.js";
+import type { IntegrationProviderCatalogItem, IntegrationsProviderId } from "./integrations-provider.js";
 
 export type FeaturedIntegrationAuthKind = "oauth" | "api-key";
 
@@ -38,15 +38,26 @@ export const FEATURED_INTEGRATIONS: readonly FeaturedIntegration[] = SEEDS.map((
   logo: integrationLogos(seed.id)[0]?.src ?? null,
 }));
 
-export const INTEGRATION_SETUP_GUIDE = {
-  title: "Set up integrations",
-  steps: [
-    "Deploy the OpenConnector worker, or set OPEN_CONNECTOR_URL to an existing one.",
-    "Add its admin and runtime tokens as secrets (OPEN_CONNECTOR_ADMIN_TOKEN, OPEN_CONNECTOR_RUNTIME_TOKEN).",
-    "Reload this page.",
-  ],
-  docsUrl: "/docs/integrations-setup/",
-} as const;
+export function integrationSetupGuide(provider: IntegrationsProviderId = "composio") {
+  return {
+    title: "Set up integrations",
+    steps: provider === "composio"
+      ? [
+          "Add COMPOSIO_API_KEY as a Worker secret.",
+          "Configure the app auth in Composio, then connect the account from Shiba.",
+          "Reload this page.",
+        ]
+      : [
+          "Deploy the OpenConnector worker, or set OPEN_CONNECTOR_URL to an existing one.",
+          "Add its admin and runtime tokens as secrets (OPEN_CONNECTOR_ADMIN_TOKEN, OPEN_CONNECTOR_RUNTIME_TOKEN).",
+          "Reload this page.",
+        ],
+    docsUrl: "/docs/integrations-setup/",
+  } as const;
+}
+
+/** @deprecated Use integrationSetupGuide(provider). */
+export const INTEGRATION_SETUP_GUIDE = integrationSetupGuide("composio");
 
 /** Catalog row that fits the provider item schema plus the featured fields. */
 export type FeaturedCatalogItem = IntegrationProviderCatalogItem & {
@@ -98,14 +109,14 @@ export function mergeFeaturedWithLive(live: readonly IntegrationProviderCatalogI
   });
 }
 
-/** Body of a catalog read when OpenConnector is not bound. */
-export function setupRequiredCatalog(query?: string, serviceIds?: readonly string[]) {
+/** Body of a catalog read when the selected connector provider is not configured. */
+export function setupRequiredCatalog(query?: string, serviceIds?: readonly string[], provider: IntegrationsProviderId = "composio") {
   const items = featuredSetupItems(query, serviceIds);
   return {
     ok: true as const,
-    provider: "openconnector" as const,
+    provider,
     configured: false as const,
-    setup: INTEGRATION_SETUP_GUIDE,
+    setup: integrationSetupGuide(provider),
     items,
     nextCursor: null,
     hasMore: false,
