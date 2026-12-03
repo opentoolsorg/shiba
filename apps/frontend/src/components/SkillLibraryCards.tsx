@@ -129,7 +129,7 @@ function LibraryCard({
         </div>
         {skill.installed ? (
           <div className="flex flex-col items-end gap-1">
-            <span className="text-[10px] rounded-full border border-[var(--primary)]/30 text-[var(--primary)] px-2 py-0.5">{skill.installedStatus ? skill.installedStatus === "active" ? "Active instructions" : `Installed · ${skill.installedStatus}` : "Installed"}</span>
+            <span className="text-[10px] rounded-full border border-[var(--accent-border)]/30 text-[var(--text-link)] px-2 py-0.5">{skill.installedStatus ? skill.installedStatus === "active" ? "Active instructions" : `Installed · ${skill.installedStatus}` : "Installed"}</span>
             {skill.updateAvailable ? (
               <span className="text-[9px] text-[var(--warning-fg)]">Update available</span>
             ) : null}
@@ -142,7 +142,7 @@ function LibraryCard({
             type="button"
             disabled={busy}
             onClick={() => void onInstall(skill.slug)}
-            className="min-h-11 shrink-0 text-[10px] border border-[var(--primary)]/30 text-[var(--primary)] rounded px-3 py-1 disabled:opacity-50"
+            className="min-h-11 shrink-0 text-[10px] border border-[var(--accent-border)]/30 text-[var(--text-link)] rounded px-3 py-1 disabled:opacity-50"
           >
             Install
           </button>

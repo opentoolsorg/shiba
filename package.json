@@ -87,7 +87,7 @@
     "varlock": "1.20.0",
     "vite": "catalog:",
     "wrangler": "catalog:",
-    "yaml": "^2.9.1"
+    "yaml": "catalog:"
   },
   "bin": {
     "shiba": "./scripts/shiba.mjs"

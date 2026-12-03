@@ -52,7 +52,7 @@ function toolLabel(name: string): string {
 
 function delegationTone(status: EmployeeRuntimeDelegation["status"]): string {
   if (status === "completed") return "border-[var(--border-1)] bg-[var(--success-subtle)] text-[var(--success-fg)]";
-  if (status === "pending") return "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]";
+  if (status === "pending") return "border-[var(--accent-border)] bg-[var(--primary-soft)] text-[var(--text-link)]";
   if (status === "failed") return "border-[var(--border-1)] bg-[var(--destructive-soft)] text-[var(--destructive-fg)]";
   return "border-[var(--border-1)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]";
 }
@@ -390,7 +390,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           </p>
         </details>
         <span className="inline-flex shrink-0 items-center gap-1.5" role="status" aria-label="Runtime status">
-          {activeExecution ? <LoaderCircle className="size-3 animate-spin text-[var(--primary)]" aria-hidden="true" /> : <span className="size-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />}
+          {activeExecution ? <LoaderCircle className="size-3 animate-spin text-[var(--text-link)]" aria-hidden="true" /> : <span className="size-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />}
           {runtimeStatus}
         </span>
       </section>
@@ -456,7 +456,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
           {activeExecution ? (
             <div className="mt-2 flex flex-wrap items-center gap-2 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]" role="status" aria-label="Current employee activity">
-              <LoaderCircle className="size-3.5 animate-spin text-[var(--primary)]" aria-hidden="true" />
+              <LoaderCircle className="size-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">{runtimeStatus} · checkpoint {activeExecution.checkpoint.replace(/_/g, " ")}</span>
               <button type="button" className={`${QUIET_BUTTON} border border-[var(--border-1)] bg-[var(--panel)] text-xs`} onClick={() => void cancel()}>Stop generating</button>
             </div>
@@ -504,7 +504,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         {showOperatingContext ? <aside className={main ? "flex min-h-0 flex-col gap-3 overflow-y-auto xl:max-h-full" : "flex flex-col gap-3"} aria-label="Employee operating context">
           <section className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]">
             <div className="flex items-center gap-2 text-[10px] text-[var(--muted-foreground-2)]" role="group" aria-label="Runtime context monitor">
-              <ShieldCheck className="size-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+              <ShieldCheck className="size-3.5 shrink-0 text-[var(--text-link)]" aria-hidden="true" />
               <span className="shrink-0 font-medium text-[var(--fg)]">Context</span>
               <span className="shrink-0 font-mono">{liveContextMessages}/{EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} unsummarized</span>
               <span className="h-1.5 min-w-10 flex-1 overflow-hidden rounded-full bg-[var(--panel)]" role="progressbar" aria-label="Unsummarized runtime context" aria-valuemin={0} aria-valuemax={EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} aria-valuenow={Math.min(liveContextMessages, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES)}>
@@ -524,7 +524,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             <section className="max-h-56 overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]" aria-label="Runtime tool activity">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span className="inline-flex items-center gap-2 font-medium">
-                  <Activity className="size-3.5 text-[var(--primary)]" aria-hidden="true" />
+                  <Activity className="size-3.5 text-[var(--text-link)]" aria-hidden="true" />
                   Worked{uniqueTools.length ? `, called ${uniqueTools.length} tool${uniqueTools.length === 1 ? "" : "s"}` : ""}
                 </span>
                 <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{activeExecution ? "live trace" : "turn receipt"}</span>
@@ -556,7 +556,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             <section className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-2.5 shadow-[var(--sh-plate)]" aria-label="Employee delegation activity">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
                 <p className="inline-flex items-center gap-2 text-[11px] font-medium text-[var(--fg)]">
-                  <Users className="size-3.5 text-[var(--primary)]" aria-hidden="true" />
+                  <Users className="size-3.5 text-[var(--text-link)]" aria-hidden="true" />
                   Employee delegation
                 </p>
                 <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">
@@ -570,7 +570,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                   return (
                     <li key={delegation.id} className="rounded-lg border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex size-6 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+                        <span className="inline-flex size-6 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--text-link)]">
                           <Network className="size-3.5" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--fg)]">{childName}</span>

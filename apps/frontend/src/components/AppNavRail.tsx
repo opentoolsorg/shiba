@@ -247,7 +247,7 @@ export function AppNavRail({
       className={
         sheet
           ? "shiba-navigation-sheet"
-          : "shiba-app-rail hidden lg:flex w-[60px] shrink-0 flex-col items-center px-2.5 py-1.5 h-full"
+          : "shiba-app-rail hidden lg:flex w-12 shrink-0 flex-col items-center px-1 py-1.5 h-full"
       }
       onFocusCapture={() => {
         restoreToggleFocus.current = true;
