@@ -4,7 +4,7 @@
  * it after the views became full pages — and is deleted.
  */
 import { type JSX } from "react";
-import { approvalExpiryAt, approvalLifecycle, approvalPresentation, approvalTargetText, describeRoute, storedApprovalInputHash } from "@shiba/shared";
+import { approvalExpiryAt, approvalLifecycle, approvalPresentation, approvalTargetText, describeRoute, storedApprovalInputHash, storedApprovalAgent} from "@shiba/shared";
 import { formatTimeAgo, statusChipClass, storedApprovalUsesCloudComputer } from "../ui-helpers";
 import type { StoredApproval } from "../types";
 import { RunOutputArchivePolicy } from "./RunOutputArchivePolicy";
@@ -26,23 +26,6 @@ export function storedApprovalKind(approval: StoredApproval): string {
   return approval.kind;
 }
 
-/**
- * Which agent holds this approval. Email kinds ride the mailbox (payload
- * mailbox, falling back to the repoUrl slot where the bridge parks the
- * mailbox address); run kinds name the queueing thread (user identity,
- * slack:… channel, or the shared orchestrator default).
- */
-export function storedApprovalAgent(approval: StoredApproval): string {
-  const payload = approval.payload;
-  if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
-    const mailbox = (payload as Record<string, unknown>).mailbox;
-    if (typeof mailbox === "string" && mailbox.trim() !== "") return mailbox;
-  }
-  if (approval.kind === "email_send" || approval.kind === "email_delete") {
-    return approval.repoUrl;
-  }
-  return approval.threadKey === "" ? "orchestrator" : approval.threadKey;
-}
 
 /**
  * Card for an orchestrator-DO approval pointer: the frozen payload is

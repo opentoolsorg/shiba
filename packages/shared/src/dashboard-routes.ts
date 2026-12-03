@@ -72,7 +72,10 @@ export function mergeDashboardRedirectTarget(target: string, originalSearch: str
   const integrationsSurface = merged.get("tab") === "integrations";
   for (const [key, value] of original.entries()) {
     if (key === "tab" && integrationsSurface && value !== "integrations") {
-      if (!merged.has("integration")) merged.set("integration", value);
+      // Legacy integrations deep links used tab as the integration selector.
+      // It is only a fallback: an explicit integration param in the original
+      // URL always wins, regardless of parameter order.
+      if (!merged.has("integration") && !original.has("integration")) merged.set("integration", value);
       continue;
     }
     if (key === "tab" && merged.has("tab") && INSPECTOR_TAB_VALUES.has(value)) {

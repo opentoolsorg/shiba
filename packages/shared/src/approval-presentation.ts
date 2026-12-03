@@ -46,6 +46,28 @@ function budgetOverrideInputHash(
   } as JsonValue);
 }
 
+
+/**
+ * Which agent holds this approval — the canonical "Actor" contract shared by
+ * Slack cards, the Home approval card, and the room review surface. Email
+ * kinds ride the mailbox (payload mailbox, falling back to the repoUrl slot
+ * where the bridge parks the mailbox address); run kinds name the queueing
+ * thread (user identity, slack:… channel, or the shared orchestrator default).
+ */
+export function storedApprovalAgent(
+  approval: Pick<PendingApproval, "threadKey" | "repoUrl" | "payload"> & { kind?: PendingApproval["kind"] },
+): string {
+  const payload = approval.payload;
+  if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
+    const mailbox = (payload as Record<string, unknown>).mailbox;
+    if (typeof mailbox === "string" && mailbox.trim() !== "") return mailbox;
+  }
+  if (approval.kind === "email_send" || approval.kind === "email_delete") {
+    return approval.repoUrl;
+  }
+  return approval.threadKey === "" ? "orchestrator" : approval.threadKey;
+}
+
 /** Expiry shown to the approver, including the shorter personal-consent expiry when present. */
 export function approvalExpiryAt(approval: Pick<PendingApproval, "createdAt" | "personalExecution">): number {
   return Math.min(approval.createdAt + APPROVAL_TTL_MS, approval.personalExecution?.expiresAt ?? Infinity);

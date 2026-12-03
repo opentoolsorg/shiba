@@ -42,6 +42,27 @@ describe("presence chips composition (chain-review regression)", () => {
     expect(chips.some((chip) => chip.actorId === "human:owner@example.test")).toBe(true);
   });
 
+
+  it("does not collapse two agents that share a display label", async () => {
+    const { PresenceStack } = await import("./collab/PresenceStack");
+    const viewers = [
+      { viewerId: "v-agent-1", label: "agent:Riley", status: "working" as const, actorKind: "agent" as const, typing: false },
+      { viewerId: "v-agent-2", label: "agent:Riley", status: "online" as const, actorKind: "agent" as const, typing: false },
+    ];
+    const { container } = render(<PresenceStack viewers={viewers as never} selfViewerId={null} />);
+    expect(container.querySelectorAll("li")).toHaveLength(2);
+  });
+
+  it("still groups the same human across devices by label", async () => {
+    const { PresenceStack } = await import("./collab/PresenceStack");
+    const viewers = [
+      { viewerId: "v-tab-1", label: "human:owner@example.test", status: "online" as const, actorKind: "human" as const, typing: false },
+      { viewerId: "v-tab-2", label: "human:owner@example.test", status: "away" as const, actorKind: "human" as const, typing: false },
+    ];
+    const { container } = render(<PresenceStack viewers={viewers as never} selfViewerId={null} />);
+    expect(container.querySelectorAll("li")).toHaveLength(1);
+  });
+
   it("replaces legacy agent chips with realtime agent viewers when the server emits them (flag on)", async () => {
     const { presenceChipsFor } = await import("./collab/PresenceStack");
     const chips = presenceChipsFor(

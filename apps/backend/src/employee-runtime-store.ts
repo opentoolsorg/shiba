@@ -312,6 +312,20 @@ export class EmployeeRuntimeStore {
     if (!existing || String(existing.sql).includes("'personal'")) return;
     const legacy = `${table}_scope_legacy`;
     this.exec(`ALTER TABLE ${table} RENAME TO ${legacy}`);
+    // The rebuild SELECTs columns the legacy table may predate; add them
+    // additively to the legacy copy before the INSERT..SELECT, or init fails
+    // on older production tables (no such column: topic).
+    const legacyColumns = (): string[] => this.exec(`PRAGMA table_info(${legacy})`).map((row) => String(row.name));
+    const ensureLegacyColumn = (column: string, ddl: string): void => {
+      if (!legacyColumns().includes(column)) this.exec(`ALTER TABLE ${legacy} ADD COLUMN ${ddl}`);
+    };
+    if (table === "employee_runtime_memories") {
+      ensureLegacyColumn("topic", "topic TEXT");
+      ensureLegacyColumn("origin", "origin TEXT NOT NULL DEFAULT 'manual'");
+    } else {
+      ensureLegacyColumn("retired_at", "retired_at INTEGER");
+      ensureLegacyColumn("undo_of", "undo_of TEXT");
+    }
     if (table === "employee_runtime_memories") {
       this.exec(`CREATE TABLE employee_runtime_memories(
         id TEXT PRIMARY KEY,

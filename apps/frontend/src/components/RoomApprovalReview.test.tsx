@@ -52,6 +52,20 @@ afterEach(() => {
 });
 
 describe("requester-only shared run approval", () => {
+  it("renders the canonical holding-agent actor, not the requesting human", async () => {
+    // Regression: this surface previously passed card.requesterUserId as the
+    // actor while the Home card and Slack cards show storedApprovalAgent
+    // (the holding thread/agent) — two actors for the same approval.
+    const fetcher = vi.fn(async () => Response.json(card())); vi.stubGlobal("fetch", fetcher);
+    render(<RoomApprovalReview {...props} />);
+    await screen.findByRole("button", { name: "Approve run" });
+    const fields = screen.getByTestId("approval-semantic-fields");
+    const actorRow = Array.from(fields.querySelectorAll("div")).find((row) => row.querySelector("dt")?.textContent === "Actor");
+    expect(actorRow?.querySelector("dd")?.textContent).toBe("web:requester");
+    expect(fields.textContent).not.toContain("requester@example.com");
+  });
+
+
   it("shows the frozen own-account route before an explicit human decision", async () => {
     const personal = { ...personalFixture().grant.snapshot, actorId: props.actorId, workspaceId };
     const response = { ...card(), approval: { ...approval(), runtime: "local", targetMachineId: personal.machineId,

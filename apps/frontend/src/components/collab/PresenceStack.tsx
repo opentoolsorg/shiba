@@ -29,7 +29,10 @@ export function PresenceStack({ viewers, selfViewerId }: { viewers: Collaboratio
   if (viewers.length === 0) return null;
   const people = new Map<string, CollaborationRoomViewer>();
   for (const viewer of viewers) {
-    const key = `${viewer.actorKind}:${viewer.label}`;
+    // Humans may appear once per device/tab, so they group by label; agents
+    // are distinct actors even when they share a display label, so they key
+    // by viewer identity and never collapse.
+    const key = viewer.actorKind === "agent" ? `agent:${viewer.viewerId}` : `${viewer.actorKind}:${viewer.label}`;
     const previous = people.get(key);
     people.set(key, previous?.actorKind === "human" && viewer.actorKind === "human" ? {
       ...viewer,

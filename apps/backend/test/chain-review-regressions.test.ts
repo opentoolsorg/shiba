@@ -33,6 +33,17 @@ describe("mergeDashboardRedirectTarget", () => {
     expect(params.get("tab")).toBe("integrations");
     expect(params.get("integration")).toBe("slack");
   });
+
+  it("explicit integration param wins over tab-derived selector regardless of order", () => {
+    for (const search of ["?tab=mcp&integration=connectors", "?integration=connectors&tab=mcp"]) {
+      const merged = mergeDashboardRedirectTarget("/settings/?tab=integrations", search);
+      const params = new URLSearchParams(merged.split("?")[1]);
+      expect(params.get("integration")).toBe("connectors");
+    }
+    // fallback still applies when no explicit integration is present
+    const fallback = mergeDashboardRedirectTarget("/settings/?tab=integrations", "?tab=mcp");
+    expect(new URLSearchParams(fallback.split("?")[1]).get("integration")).toBe("mcp");
+  });
 });
 
 describe("memory prune partitions", () => {
