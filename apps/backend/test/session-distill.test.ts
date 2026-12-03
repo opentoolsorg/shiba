@@ -526,7 +526,7 @@ describe("T10 orchestrator wiring", () => {
       approvalId: "ap-fallback",
       approved: true,
       decidedBy: "test",
-      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === "ap-fallback") as never),
+      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.[0] as never),
     });
     expect(res.status).toBe(200);
     await new Promise((resolve) => setImmediate(resolve));
@@ -561,7 +561,7 @@ describe("T10 orchestrator wiring", () => {
       approvalId: "ap-fenced",
       approved: true,
       decidedBy: "test",
-      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === "ap-fenced") as never),
+      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.[0] as never),
     });
     expect(res.status).toBe(200);
     await new Promise((resolve) => setImmediate(resolve));
@@ -588,7 +588,7 @@ describe("T10 orchestrator wiring", () => {
       approvalId: "ap-abort",
       approved: true,
       decidedBy: "test",
-      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === "ap-abort") as never),
+      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.[0] as never),
     });
     expect(res.status).toBe(200);
     await new Promise((resolve) => setImmediate(resolve));
