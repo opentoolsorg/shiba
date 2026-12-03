@@ -110,7 +110,7 @@ export function ApiKeysSettingsPanel(): JSX.Element {
           </button>
         </div>
         {mintedToken ? (
-          <div className="border-t border-[var(--border-1)] px-4 py-3 text-xs font-mono text-[var(--primary)] break-all">
+          <div className="border-t border-[var(--border-1)] px-4 py-3 text-xs font-mono text-[var(--text-link)] break-all">
             New key (copy now): {mintedToken}
           </div>
         ) : null}

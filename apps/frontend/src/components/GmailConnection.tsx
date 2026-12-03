@@ -27,7 +27,7 @@ const LIMITS = [
   "Disconnect removes local access and asks Google to revoke",
 ];
 const BUTTON =
-  "rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--primary)] transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/5 disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[var(--accent-border)]/40 hover:bg-[var(--accent)]/5 disabled:cursor-not-allowed disabled:opacity-50";
 
 class ApiError extends Error {
   readonly status: number;
@@ -382,7 +382,7 @@ export function GmailConnection(): JSX.Element {
       <p role="alert" className={error ? "mt-3 text-xs text-[var(--destructive)]" : "sr-only"}>
         {error ?? ""}
       </p>
-      <p role="status" className={notice ? "mt-3 text-xs leading-relaxed text-[var(--primary)]" : "sr-only"}>
+      <p role="status" className={notice ? "mt-3 text-xs leading-relaxed text-[var(--text-link)]" : "sr-only"}>
         {notice ?? ""}
       </p>
     </section>

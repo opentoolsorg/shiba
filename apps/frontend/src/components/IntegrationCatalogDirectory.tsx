@@ -224,7 +224,7 @@ function IntegrationSection({
                             {kindLabel(entry.kind)}
                           </span>
                           {entry.priority === "P0" ? (
-                            <span className="font-mono text-[10px] text-[var(--primary)]">Recommended</span>
+                            <span className="font-mono text-[10px] text-[var(--text-link)]">Recommended</span>
                           ) : null}
                         </>
                       ) : null}
@@ -234,16 +234,16 @@ function IntegrationSection({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-1)] pt-3">
-                {row.providerItem?.connectable && !row.providerItem.isConnected && onConnect ? <button type="button" disabled={Boolean(connectingKey)} onClick={() => { if (row.providerItem) onConnect(row.providerItem); }} className="min-h-11 border border-[var(--border-1)] px-3 text-xs text-[var(--primary)] disabled:opacity-50">{connectingKey === row.providerItem.providerKey ? "Connecting…" : "Connect app"}</button> : null}
+                {row.providerItem?.connectable && !row.providerItem.isConnected && onConnect ? <button type="button" disabled={Boolean(connectingKey)} onClick={() => { if (row.providerItem) onConnect(row.providerItem); }} className="min-h-11 border border-[var(--border-1)] px-3 text-xs text-[var(--text-link)] disabled:opacity-50">{connectingKey === row.providerItem.providerKey ? "Connecting…" : "Connect app"}</button> : null}
                 {row.providerItem && !row.providerItem.connectable && !row.providerItem.isConnected ? <span className="self-center text-[10px] text-[var(--muted-foreground-2)]">{row.providerItem.setupState === "needs_configuration" ? "OAuth app setup required" : row.providerItem.setupState === "unverified" ? "Sign-in readiness unverified" : "Operator credential setup required"}</span> : null}
-                {entry && CURATED_MCP_VENDORS.some((vendor) => vendor.catalogId === entry.id) ? <a href={`/integrations/?tab=mcp#mcp-preset-${entry.id}`} className="inline-flex min-h-11 items-center border border-[var(--border-1)] px-3 text-xs text-[var(--primary)]">Configure MCP</a> : null}
+                {entry && CURATED_MCP_VENDORS.some((vendor) => vendor.catalogId === entry.id) ? <a href={`/integrations/?tab=mcp#mcp-preset-${entry.id}`} className="inline-flex min-h-11 items-center border border-[var(--border-1)] px-3 text-xs text-[var(--text-link)]">Configure MCP</a> : null}
                 {row.docsUrl ? (
                   <a
                     href={row.docsUrl}
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => entry && onOpenDocs?.(entry)}
-                    className="inline-flex min-h-11 shrink-0 items-center self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--primary)] transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/5 sm:self-center"
+                    className="inline-flex min-h-11 shrink-0 items-center self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[var(--accent-border)]/40 hover:bg-[var(--accent)]/5 sm:self-center"
                   >
                     Docs ↗
                   </a>
@@ -470,7 +470,7 @@ function ScopedIntegrationCatalogDirectory({
             onClick={() => setRecommendedOnly((value) => !value)}
             className={`rounded-[var(--radius-button)] border px-3 py-1.5 text-xs font-semibold ${
               recommendedOnly
-                ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+                ? "border-[var(--accent-border)] bg-[var(--accent)]/10 text-[var(--text-link)]"
                 : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)]"
             }`}
           >

@@ -46,9 +46,9 @@ interface ExternalApproval {
 }
 const base = "/api/v1/mcp/servers";
 const inputClass =
-  "w-full border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--fg)] focus:border-[var(--primary)] focus:outline-none";
+  "w-full border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--fg)] focus:border-[var(--accent-border)] focus:outline-none";
 const buttonClass =
-  "border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-[10px] font-mono text-[var(--fg)] hover:border-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50";
+  "border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-[10px] font-mono text-[var(--fg)] hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-50";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {

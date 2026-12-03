@@ -370,6 +370,9 @@ it("captures built-in MCP schemas after the actual tools/list scope filter", asy
       const names = tools.map(({ name }) => name);
       expect(names).toContain("run_status");
       expect(names.includes("queue_run")).toBe(scope === "all");
+      expect(names.includes("list_rooms")).toBe(scope === "all");
+      expect(names.includes("read_messages")).toBe(scope === "all");
+      expect(names.some((name) => /^approve$|approve_run|decide_approval/.test(name))).toBe(false);
       if (scope === "read-runs") expect(names.sort()).toEqual(["list_approvals", "list_runs", "run_status"]);
     }
   }

@@ -52,17 +52,17 @@ function colorAliases() {
   --inverse: var(--foreground);
   --inverse-hover: color-mix(in oklch, var(--foreground) 88%, var(--background));
   --inverse-text: var(--background);
-  --navy: var(--accent);
-  --navy-2: var(--accent-hover);
+  --navy: var(--button-primary-bg);
+  --navy-2: var(--button-primary-hover);
   --teal: var(--accent);
   --accent-border: var(--accent);
   --on-accent: var(--accent-contrast);
   --paper-title: var(--accent);
   --paper-title-fg: var(--accent-contrast);
-  --primary: var(--accent);
-  --primary-soft: var(--accent-soft);
-  --primary-soft-hover: color-mix(in oklch, var(--accent) 16%, transparent);
-  --primary-text: var(--accent-contrast);
+  --primary: var(--button-primary-bg);
+  --primary-soft: color-mix(in oklch, var(--button-primary-bg) 14%, transparent);
+  --primary-soft-hover: color-mix(in oklch, var(--button-primary-hover) 22%, transparent);
+  --primary-text: var(--button-primary-text);
   --ring: var(--accent);
   --text-link: var(--accent);
   --info: var(--accent);
@@ -128,6 +128,7 @@ ${colorLines}
   --overlay-blur: ${elevation.overlayBlur};
   --font-sans: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  --font-agent-display: ${design.typography.agentDisplay.fontFamily};
 ${radiusLines}
 ${spacingLines}
 ${motionLines}

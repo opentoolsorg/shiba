@@ -526,7 +526,7 @@ describe("product scope tiers", () => {
     const { token } = await grantWithScope(env, "read");
     expect(typeof token?.access_token).toBe("string");
     expect(String(token?.scope).split(" ").sort()).toEqual([
-      "email:read", "gmail:read", "integrations:read", "knowledge:read", "memory:read", "runs:read",
+      "email:read", "gmail:read", "integrations:read", "knowledge:read", "memory:read", "rooms:read", "runs:read",
     ].sort());
     expect(String(token?.scope)).not.toContain("email:draft");
     expect(sqlite.prepare("SELECT access FROM mcp_grants").get()).toEqual({ access: "read" });

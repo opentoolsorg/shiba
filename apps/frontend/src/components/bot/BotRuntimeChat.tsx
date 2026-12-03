@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Activity, Bot, Check, ChevronDown, Copy, Eraser, LoaderCircle, Network, Plus, Send, ShieldCheck, Users } from "lucide-react";
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
-import type { EmployeeRuntimeConversationSummary, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
+import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
-import { FIELD_CLASS, QUIET_BUTTON } from "./BotPanel";
+import { employeeRole, type EmployeeRole } from "../../employee-templates";
+import { AgentAvatar } from "../AgentAvatar";
+import { QUIET_BUTTON } from "./BotPanel";
 
 type ChatMessage = Pick<EmployeeRuntimeMessage, "id" | "role" | "content">;
 const runtimeDrafts = new Map<string, string>();
@@ -10,6 +13,12 @@ const runtimeDrafts = new Map<string, string>();
 function runtimeMessage(id: string, role: "user" | "assistant", content: string): ChatMessage {
   return { id, role, content };
 }
+
+const CHAT_STARTERS = [
+  "Explain what this employee can help with",
+  "Draft a plan for my next engineering task",
+  "Summarize what you remember about our work",
+] as const;
 
 async function readSse(response: Response, onEvent: (event: EmployeeRuntimeStreamEvent, eventId?: number) => void): Promise<void> {
   if (!response.body) throw new Error("The runtime stream is unavailable.");
@@ -33,14 +42,58 @@ async function readSse(response: Response, onEvent: (event: EmployeeRuntimeStrea
   }
 }
 
+function employeeLabel(id: string, names: Readonly<Record<string, string>> | undefined): string {
+  return names?.[id] ?? `Employee ${id.replace(/^cag-/, "").slice(0, 6)}`;
+}
+
+function toolLabel(name: string): string {
+  return name.replace(/_/g, " ");
+}
+
+function delegationTone(status: EmployeeRuntimeDelegation["status"]): string {
+  if (status === "completed") return "border-[var(--border-1)] bg-[var(--success-subtle)] text-[var(--success-fg)]";
+  if (status === "pending") return "border-[var(--accent-border)] bg-[var(--primary-soft)] text-[var(--text-link)]";
+  if (status === "failed") return "border-[var(--border-1)] bg-[var(--destructive-soft)] text-[var(--destructive-fg)]";
+  return "border-[var(--border-1)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]";
+}
+
+function delegationResultPreview(result: string | undefined): string | null {
+  if (!result) return null;
+  const firstUseful = result.split("\n").map((line) => line.trim()).find((line) => line && !/^status:/i.test(line) && !/^evidence:/i.test(line) && !/^unblock:/i.test(line));
+  return firstUseful ?? null;
+}
+
+function MessageCopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={copied ? "Copied" : label}
+      onClick={() => {
+        if (!navigator.clipboard?.writeText) return;
+        void navigator.clipboard.writeText(text).then(() => {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1200);
+        }).catch(() => undefined);
+      }}
+      className="inline-flex size-11 items-center justify-center rounded-full text-[var(--muted-foreground-2)] opacity-100 transition-opacity hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:size-8 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+    >
+      {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+    </button>
+  );
+}
+
 /** Lightweight provider-independent employee conversation. No sandbox, repository, or coding harness is created here. */
-export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange }: {
+export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, employeeNames, employee }: {
   agentId: string;
   workspaceId?: string;
   conversationId: string;
   variant?: "panel" | "main";
   draft?: string;
   onDraftChange?: (value: string) => void;
+  employeeNames?: Readonly<Record<string, string>>;
+  employee?: { id: string; name: string; slug?: string; role?: EmployeeRole; roleTemplateId?: CustomAgentRoleTemplateId; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice };
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pendingUser, setPendingUser] = useState<ChatMessage | null>(null);
@@ -48,6 +101,10 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const [toolEvents, setToolEvents] = useState<EmployeeRuntimeToolActivity[]>([]);
   const [activeExecution, setActiveExecution] = useState<EmployeeRuntimeExecution | null>(null);
   const [executions, setExecutions] = useState<EmployeeRuntimeExecution[]>([]);
+  const [delegations, setDelegations] = useState<EmployeeRuntimeDelegation[]>([]);
+  const displayName = employee?.name ?? employeeNames?.[agentId] ?? "Employee";
+  const displayRole = employee?.role ?? employeeRole(employee?.slug ?? agentId, employee?.roleTemplateId);
+  const draftRef = useRef<HTMLTextAreaElement | null>(null);
   const [conversationSummary, setConversationSummary] = useState<EmployeeRuntimeConversationSummary | null>(null);
   const [canRecover, setCanRecover] = useState(false);
   const [recovering, setRecovering] = useState(false);
@@ -55,6 +112,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const draftKey = `${workspaceId ?? "personal"}:${agentId}:${conversationId}`;
   const [localDraft, setLocalDraft] = useState(() => runtimeDrafts.get(draftKey) ?? "");
   const draft = controlledDraft ?? localDraft;
+  const draftId = useId();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +141,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
       if (request === loadRequest.current) {
         setMessages(body.messages.filter((message) => message.role === "user" || message.role === "assistant"));
         setExecutions(Array.isArray(body.executions) ? body.executions : []);
+        setDelegations(Array.isArray(body.delegations) ? body.delegations : []);
         setConversationSummary(body.conversationSummary ?? null);
         setCanRecover(body.permissions?.canRecover === true);
       }
@@ -98,6 +157,13 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   }, [draftKey, onDraftChange]);
 
   useEffect(() => {
+    const area = draftRef.current;
+    if (!area) return;
+    area.style.height = "0px";
+    area.style.height = `${Math.min(area.scrollHeight, 256)}px`;
+  }, [draft]);
+
+  useEffect(() => {
     setConfirmingClear(false);
     setMessages([]);
     setPendingUser(null);
@@ -105,6 +171,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     setToolEvents([]);
     setActiveExecution(null);
     setExecutions([]);
+    setDelegations([]);
     setConversationSummary(null);
     setCanRecover(false);
     void load();
@@ -273,40 +340,64 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   const main = variant === "main";
   const visible = [
-    ...messages,
+    ...messages.filter((message) => !pendingUser || message.role !== "user" || message.content !== pendingUser.content),
     ...(pendingUser ? [pendingUser] : []),
     ...(streamingText ? [runtimeMessage("local-assistant-stream", "assistant", streamingText)] : []),
   ];
   const summaryBoundaryIndex = conversationSummary ? messages.findIndex((message) => message.id === conversationSummary.throughMessageId) : -1;
   const liveContextMessages = summaryBoundaryIndex >= 0 ? messages.length - summaryBoundaryIndex - 1 : messages.length;
   const contextPercent = Math.min(100, Math.round((liveContextMessages / EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES) * 100));
+  const uniqueTools = [...new Set(toolEvents.map((event) => event.toolName))];
+  const activeTool = [...toolEvents].reverse().find((event) => event.state === "call") ?? [...toolEvents].reverse()[0] ?? null;
+  const pendingDelegations = delegations.filter((delegation) => delegation.status === "pending");
+  const latestDelegation = [...delegations].sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
+  const delegationToolActive = activeExecution !== null && toolEvents.some((event) => event.toolName === "delegate_agent");
+  const runtimeStatus = activeExecution
+    ? latestDelegation?.status === "pending"
+      ? `Delegating to ${employeeLabel(latestDelegation.childEmployeeId, employeeNames)}`
+      : activeTool
+        ? `Working · ${toolLabel(activeTool.toolName)}`
+        : "Working"
+    : pendingDelegations.length
+      ? "Waiting on delegated employee"
+      : "Ready";
+
+  useEffect(() => {
+    if (!delegationToolActive) return;
+    const timer = window.setInterval(() => { void load(); }, 1500);
+    return () => window.clearInterval(timer);
+  }, [delegationToolActive, load]);
+
+  const emptyThread = !loading && visible.length === 0;
+  const showOperatingContext = visible.length > 0 || executions.length > 0 || Boolean(conversationSummary) || toolEvents.length > 0 || delegations.length > 0 || activeExecution !== null;
 
   return (
-    <div className={`flex flex-col gap-3 ${main ? "min-h-0 flex-1" : ""}`}>
-      <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-        Lightweight Chat mode uses this employee's identity, instructions, and runtime memory directly. It does not create a repository, sandbox, or coding harness.
-      </p>
-      {toolEvents.length > 0 ? (
-        <ol className="flex flex-col gap-1 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-[11px] text-[var(--fg)]" aria-label="Runtime tool activity">
-          {toolEvents.map((event) => (
-            <li key={`${event.toolCallId}:${event.state}`} className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{event.state}</span>
-              <span className="font-medium">{event.toolName}</span>
-              {event.error ? <span className="text-[var(--destructive)]">{event.error}</span> : null}
-              {event.input !== undefined || event.output !== undefined ? (
-                <details className="basis-full text-[var(--muted-foreground-2)]">
-                  <summary className="cursor-pointer select-none">Payload</summary>
-                  <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--bg)] p-2 font-mono text-[10px]">
-                    {JSON.stringify({ ...(event.input !== undefined ? { input: event.input } : {}), ...(event.output !== undefined ? { output: event.output } : {}) }, null, 2)}
-                  </pre>
-                </details>
-              ) : null}
-            </li>
-          ))}
-        </ol>
-      ) : null}
+    <div className={`flex min-h-0 flex-col ${main ? "flex-1" : ""}`}>
+      <section className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-1 text-[11px] leading-5 text-[var(--muted-foreground-2)]" aria-label="Chat mode boundary">
+        <details className="group min-w-52 flex-1">
+          <summary className="flex min-h-7 cursor-pointer list-none items-center gap-1.5 transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 truncate">
+              <span className="font-medium text-[var(--muted-foreground-1)]">Employee conversation</span>
+              <span aria-hidden="true"> · </span>
+              <span>No sandbox</span>
+              <span aria-hidden="true"> · </span>
+              <span>Approval-gated work</span>
+            </span>
+            <ChevronDown className="size-3 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <p className="max-w-2xl pb-1 pl-4 leading-5">
+            Lightweight Chat mode uses this employee's identity, instructions, and runtime memory directly. It does not create a repository, sandbox, or coding harness.
+          </p>
+        </details>
+        <span className="inline-flex shrink-0 items-center gap-1.5" role="status" aria-label="Runtime status">
+          {activeExecution ? <LoaderCircle className="size-3 animate-spin text-[var(--text-link)]" aria-hidden="true" /> : <span className="size-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />}
+          {runtimeStatus}
+        </span>
+      </section>
+
+      {error ? <p role="alert" className="mt-3 rounded-md border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)] px-3 py-2 text-[11px] text-[var(--destructive-fg)]">{error}</p> : null}
       {executions.some((execution) => execution.recoverable === true) ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-1)] bg-[var(--warning-subtle)] px-3 py-2 text-[11px] text-[var(--fg)]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-1)] bg-[var(--warning-subtle)] px-3 py-2 text-[11px] text-[var(--fg)]">
           <span>Interrupted runtime work needs recovery.</span>
           {canRecover ? (
             <button type="button" disabled={recovering || busy} onClick={() => void recover()} className="min-h-11 rounded-md border border-[var(--border-1)] px-3 font-medium disabled:opacity-50">
@@ -315,54 +406,196 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           ) : <span className="text-[var(--muted-foreground-2)]">A manager can recover it.</span>}
         </div>
       ) : null}
-      <section className="rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-[11px] text-[var(--fg)]" aria-label="Runtime context monitor">
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-medium">Context</span>
-          <span className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{liveContextMessages}/{EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} unsummarized</span>
+
+      <div className={main ? `mt-1 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 ${showOperatingContext ? "xl:grid-cols-[minmax(0,1fr)_300px]" : ""}` : "mt-1 flex flex-col gap-3"}>
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <div aria-live="polite" className={`min-h-0 flex-1 overflow-y-auto px-1 py-3 ${main ? "" : "max-h-72"}`}>
+            {loading && visible.length === 0 ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading runtime chat…</p> : null}
+            {emptyThread ? (
+              <div className={`flex h-full flex-col items-center px-6 py-3 text-center ${main ? "justify-center" : "min-h-56 justify-center"}`}>
+                <AgentAvatar id={employee?.id ?? agentId} name={displayName} role={displayRole} mascotPreset={employee?.mascotPreset} look={employee?.look} avatar={employee?.avatar} size={72} decorative />
+                <p className="shiba-agent-display mt-4 max-w-xl text-balance text-[clamp(26px,3.4vw,36px)] leading-[1.12] text-[var(--fg)]">{displayName}</p>
+                <p className="mt-3 max-w-2xl text-[13px] leading-6 text-[var(--muted-foreground-1)]">No runtime messages yet. Chat stays lightweight; sandbox work starts only after the exact request is approved.</p>
+                <div role="group" className="mt-3 flex max-w-2xl flex-row flex-wrap items-center justify-center gap-x-1 gap-y-1" aria-label="Conversation starters">
+                  {CHAT_STARTERS.map((starter) => (
+                    <button
+                      key={starter}
+                      type="button"
+                      onClick={() => {
+                        if (!draft.trim()) setDraft(starter);
+                        else if (!draft.includes(starter)) setDraft(`${draft}\n\n${starter}`);
+                      }}
+                      className="inline-flex min-h-11 items-center rounded-full px-2.5 text-[11px] text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11"
+                    >
+                      {starter}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <ol className="flex flex-col gap-4">
+              {visible.map((message) => {
+                const user = message.role === "user";
+                return (
+                  <li key={message.id} className={`group flex w-full min-w-0 flex-col ${user ? "items-end pl-10" : "items-start pr-10"}`}>
+                    <div className={`flex max-w-full items-end gap-1 ${user ? "flex-row-reverse" : ""}`}>
+                      <div className="min-w-0">
+                        <p className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wide text-[var(--muted-foreground-2)]">
+                          {user ? null : <Bot className="size-3" aria-hidden="true" />}
+                          {user ? "You" : displayName}
+                        </p>
+                        <p className={`mt-1 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-6 ${user ? "rounded-2xl rounded-tr-md bg-[var(--surface-subtle)] px-4 py-2.5 text-[var(--fg)]" : "py-1 text-[var(--fg)]"}`}>{message.content}</p>
+                      </div>
+                      <MessageCopyButton text={message.content} label={`Copy ${user ? "your" : "employee"} message`} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
+          {activeExecution ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]" role="status" aria-label="Current employee activity">
+              <LoaderCircle className="size-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{runtimeStatus} · checkpoint {activeExecution.checkpoint.replace(/_/g, " ")}</span>
+              <button type="button" className={`${QUIET_BUTTON} border border-[var(--border-1)] bg-[var(--panel)] text-xs`} onClick={() => void cancel()}>Stop generating</button>
+            </div>
+          ) : null}
+
+          <div className="sticky bottom-3 z-10 mt-2 shrink-0 overflow-hidden rounded-[28px] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--sh-overlay)]">
+            <div className="flex shrink-0 items-end gap-1 px-2 py-2">
+              <button type="button" aria-label="Add to message" title="Attachments are not available in runtime chat yet" disabled className="mb-0.5 inline-flex size-11 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--muted-foreground-1)] opacity-40">
+                <Plus className="size-4" aria-hidden="true" />
+              </button>
+              <label htmlFor={draftId} className="sr-only">Runtime message</label>
+              <textarea
+                ref={draftRef}
+                id={draftId}
+                value={draft}
+                rows={1}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="What do you want to get done?"
+                className="max-h-64 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 text-sm leading-5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus-visible:outline-none"
+              />
+              <button type="button" disabled={busy || activeExecution !== null || !draft.trim()} onClick={() => void send()} aria-label="Send runtime message" className="mb-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
+                <Send className="size-4" aria-hidden="true" />
+                <span className="sr-only">{busy || activeExecution ? "Sending…" : "Send runtime message"}</span>
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 px-3 pb-1.5 pt-0.5">
+              <span className="hidden font-mono text-[10px] text-[var(--muted-foreground-3)] sm:inline-flex">{contextPercent}% context · {draft.length.toLocaleString()}/{EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()}</span>
+              <div className="ml-auto flex flex-wrap items-center gap-1">
+                {confirmingClear ? (
+                  <>
+                    <button type="button" disabled={busy || activeExecution !== null} onClick={() => void clear()} className="min-h-11 rounded-full border border-[var(--destructive)] px-3 text-[11px] font-medium text-[var(--destructive)] disabled:opacity-50">Confirm clear</button>
+                    <button type="button" onClick={() => setConfirmingClear(false)} className={`${QUIET_BUTTON} text-xs sm:min-h-8 touch:min-h-11`}>Keep conversation</button>
+                  </>
+                ) : (
+                  <button type="button" disabled={busy || activeExecution !== null || messages.length === 0} onClick={() => setConfirmingClear(true)} className={`${QUIET_BUTTON} gap-1.5 px-2 text-[11px] disabled:opacity-50 sm:min-h-8 touch:min-h-11`}>
+                    <Eraser className="size-3.5" aria-hidden="true" />
+                    Clear runtime conversation
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--bg)]" role="progressbar" aria-label="Unsummarized runtime context" aria-valuemin={0} aria-valuemax={EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} aria-valuenow={Math.min(liveContextMessages, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES)}>
-          <div className="h-full rounded-full bg-[var(--primary)]" style={{ width: `${contextPercent}%` }} />
-        </div>
-        <p className="mt-2 text-[var(--muted-foreground-2)]">{conversationSummary ? `${conversationSummary.messageCount} earlier messages compacted into working memory.` : "Older messages compact automatically as the thread grows."}</p>
-      </section>
-      {conversationSummary ? (
-        <details className="rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-[11px] text-[var(--fg)]">
-          <summary className="cursor-pointer select-none font-medium">Working context summary · {conversationSummary.messageCount} messages</summary>
-          <p className="mt-2 whitespace-pre-wrap leading-relaxed text-[var(--muted-foreground-2)]">{conversationSummary.summary}</p>
-        </details>
-      ) : null}
-      {error ? <p role="alert" className="text-[11px] text-[var(--destructive)]">{error}</p> : null}
-      <div aria-live="polite" className={`overflow-y-auto rounded-md border border-[var(--border-1)] bg-[var(--card)] p-3 ${main ? "min-h-0 flex-1" : "max-h-72"}`}>
-        {loading && visible.length === 0 ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading runtime chat…</p> : null}
-        {!loading && visible.length === 0 ? <p className="text-[11px] text-[var(--muted-foreground-2)]">No runtime messages yet. Ask a question that does not require execution.</p> : null}
-        <ol className="flex flex-col gap-3">
-          {visible.map((message) => (
-            <li key={message.id} className={message.role === "user" ? "ml-8" : "mr-8"}>
-              <p className="text-[10px] font-mono uppercase tracking-wide text-[var(--muted-foreground-2)]">{message.role === "user" ? "You" : "Employee"}</p>
-              <p className="mt-1 whitespace-pre-wrap break-words rounded-md border border-[var(--border-1)] px-3 py-2 text-xs leading-relaxed text-[var(--fg)]">{message.content}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <label className="text-[11px] text-[var(--muted-foreground-2)]">
-        Runtime message
-        <textarea value={draft} rows={main ? 4 : 3} onChange={(event) => setDraft(event.target.value)} placeholder="Ask without starting sandbox work…" className={`${FIELD_CLASS} mt-1 min-h-20 resize-y py-2`} />
-      </label>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || activeExecution !== null || !draft.trim()} onClick={() => void send()} className="min-h-11 rounded-md border border-[var(--border-1)] bg-[var(--inverse)] px-3 text-[11px] text-[var(--inverse-text)] disabled:opacity-50">
-          {busy || activeExecution ? "Sending…" : "Send runtime message"}
-        </button>
-        {activeExecution ? (
-          <button type="button" className={`${QUIET_BUTTON} border border-[var(--border-1)] text-xs`} onClick={() => void cancel()}>Stop generating</button>
-        ) : null}
-        {confirmingClear ? (
-          <>
-            <button type="button" disabled={busy || activeExecution !== null} onClick={() => void clear()} className="min-h-11 rounded-md border border-[var(--destructive)] px-3 text-[11px] text-[var(--destructive)] disabled:opacity-50">Confirm clear</button>
-            <button type="button" onClick={() => setConfirmingClear(false)} className={`${QUIET_BUTTON} border border-[var(--border-1)] text-xs`}>Keep conversation</button>
-          </>
-        ) : (
-          <button type="button" disabled={busy || activeExecution !== null || messages.length === 0} onClick={() => setConfirmingClear(true)} className={`${QUIET_BUTTON} border border-[var(--border-1)] text-xs disabled:opacity-50`}>Clear runtime conversation</button>
-        )}
+
+        {showOperatingContext ? <aside className={main ? "flex min-h-0 flex-col gap-3 overflow-y-auto xl:max-h-full" : "flex flex-col gap-3"} aria-label="Employee operating context">
+          <section className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]">
+            <div className="flex items-center gap-2 text-[10px] text-[var(--muted-foreground-2)]" role="group" aria-label="Runtime context monitor">
+              <ShieldCheck className="size-3.5 shrink-0 text-[var(--text-link)]" aria-hidden="true" />
+              <span className="shrink-0 font-medium text-[var(--fg)]">Context</span>
+              <span className="shrink-0 font-mono">{liveContextMessages}/{EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} unsummarized</span>
+              <span className="h-1.5 min-w-10 flex-1 overflow-hidden rounded-full bg-[var(--panel)]" role="progressbar" aria-label="Unsummarized runtime context" aria-valuemin={0} aria-valuemax={EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} aria-valuenow={Math.min(liveContextMessages, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES)}>
+                <span className="block h-full rounded-full bg-[var(--primary)] transition-[width] duration-200" style={{ width: `${contextPercent}%` }} />
+              </span>
+            </div>
+            <p className="mt-2 text-[10px] leading-relaxed text-[var(--muted-foreground-2)]">{conversationSummary ? `${conversationSummary.messageCount} earlier messages compacted into working memory.` : "Older messages compact automatically as the thread grows."}</p>
+            {conversationSummary ? (
+              <details className="mt-2 border-t border-[var(--border-1)] pt-2">
+                <summary className="cursor-pointer select-none font-medium">Working context summary · {conversationSummary.messageCount} messages</summary>
+                <p className="mt-2 whitespace-pre-wrap leading-relaxed text-[var(--muted-foreground-2)]">{conversationSummary.summary}</p>
+              </details>
+            ) : null}
+          </section>
+
+          {toolEvents.length > 0 ? (
+            <section className="max-h-56 overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]" aria-label="Runtime tool activity">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-2 font-medium">
+                  <Activity className="size-3.5 text-[var(--text-link)]" aria-hidden="true" />
+                  Worked{uniqueTools.length ? `, called ${uniqueTools.length} tool${uniqueTools.length === 1 ? "" : "s"}` : ""}
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{activeExecution ? "live trace" : "turn receipt"}</span>
+              </div>
+              <ol className="mt-2 flex flex-col gap-1.5">
+                {toolEvents.map((event) => (
+                  <li key={`${event.toolCallId}:${event.state}`} className="rounded-lg bg-[var(--panel)] px-2.5 py-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`size-1.5 rounded-full ${event.state === "error" ? "bg-[var(--destructive)]" : event.state === "result" ? "bg-[var(--success)]" : "bg-[var(--primary)]"}`} aria-hidden="true" />
+                      <span className="font-medium">{toolLabel(event.toolName)}</span>
+                      <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{event.state}</span>
+                      {event.error ? <span className="text-[var(--destructive)]">{event.error}</span> : null}
+                    </div>
+                    {event.input !== undefined || event.output !== undefined ? (
+                      <details className="mt-1 text-[var(--muted-foreground-2)]">
+                        <summary className="inline-flex min-h-11 cursor-pointer select-none items-center text-[11px]">Inspect payload</summary>
+                        <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--bg)] p-2 font-mono text-[10px]">
+                          {JSON.stringify({ ...(event.input !== undefined ? { input: event.input } : {}), ...(event.output !== undefined ? { output: event.output } : {}) }, null, 2)}
+                        </pre>
+                      </details>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          {delegations.length > 0 ? (
+            <section className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-2.5 shadow-[var(--sh-plate)]" aria-label="Employee delegation activity">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
+                <p className="inline-flex items-center gap-2 text-[11px] font-medium text-[var(--fg)]">
+                  <Users className="size-3.5 text-[var(--text-link)]" aria-hidden="true" />
+                  Employee delegation
+                </p>
+                <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">
+                  {pendingDelegations.length ? `${pendingDelegations.length} pending` : `${delegations.length} recorded`}
+                </span>
+              </div>
+              <ol className="mt-2 flex max-h-64 flex-col gap-2 overflow-y-auto pr-1">
+                {[...delegations].sort((a, b) => b.updatedAt - a.updatedAt).map((delegation) => {
+                  const childName = employeeLabel(delegation.childEmployeeId, employeeNames);
+                  const preview = delegationResultPreview(delegation.result);
+                  return (
+                    <li key={delegation.id} className="rounded-lg border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex size-6 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--text-link)]">
+                          <Network className="size-3.5" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--fg)]">{childName}</span>
+                        <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide ${delegationTone(delegation.status)}`}>{delegation.status}</span>
+                      </div>
+                      <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-[var(--fg)]">{delegation.task}</p>
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] text-[var(--muted-foreground-2)]">
+                        <span className="rounded-full bg-[var(--card)] px-2 py-0.5">hop {delegation.lineage.hop}</span>
+                        <span className="rounded-full bg-[var(--card)] px-2 py-0.5">{delegation.permissionCeiling.length} inherited permission{delegation.permissionCeiling.length === 1 ? "" : "s"}</span>
+                        <span className="rounded-full bg-[var(--card)] px-2 py-0.5">child cannot widen access</span>
+                      </div>
+                      {preview ? <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">{preview}</p> : null}
+                      {delegation.result || delegation.error ? (
+                        <details className="mt-2 text-[11px] text-[var(--muted-foreground-2)]">
+                          <summary className="inline-flex min-h-11 cursor-pointer select-none items-center">Inspect delegated result</summary>
+                          <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed">{delegation.result ?? delegation.error}</p>
+                        </details>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ) : null}
+        </aside> : null}
       </div>
     </div>
   );

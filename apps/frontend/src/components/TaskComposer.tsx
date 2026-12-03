@@ -315,11 +315,11 @@ const pillLabelClass = "truncate font-medium";
 const menuRowClass =
   "w-full min-h-11 flex items-center gap-2.5 px-3 py-1.5 text-left text-xs text-[var(--fg)] hover:bg-[var(--secondary-hover)] transition-colors cursor-pointer";
 const menuIconClass = "size-3.5 text-[var(--icon-muted)] shrink-0";
-const menuCheckClass = "size-3.5 text-[var(--primary)] shrink-0";
+const menuCheckClass = "size-3.5 text-[var(--text-link)] shrink-0";
 const sectionLabelClass =
   "text-xs font-medium text-[var(--muted-foreground-1)]";
 const inputClass =
-  "min-w-0 min-h-11 bg-[var(--input)] border border-[var(--border-1)] rounded-[var(--radius-sm)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] placeholder-[var(--muted-foreground-1)] transition-colors";
+  "min-w-0 min-h-11 bg-[var(--input)] border border-[var(--border-1)] rounded-[var(--radius-sm)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[var(--primary)] placeholder-[var(--muted-foreground-1)] transition-colors";
 
 export function TaskComposer({
   onRepeat,
@@ -694,7 +694,7 @@ export function TaskComposer({
           group: "Skills",
           label: skill.name,
           sublabel: skill.description || "Saved skill",
-          icon: <Sparkles className="size-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />,
+          icon: <Sparkles className="size-3.5 text-[var(--text-link)] shrink-0" aria-hidden="true" />,
           onSelect: () => {
             if (!selectedSkillIds.includes(skill.id)) {
               onToggleSkill?.(skill.id);
@@ -811,7 +811,7 @@ export function TaskComposer({
           className="min-h-24 w-full resize-y bg-transparent text-sm text-[var(--fg)] focus:outline-none" />
         {blockedReason || appToolsWorkIssue ? <p role="status" className="text-xs text-[var(--warning-fg)]">{blockedReason ?? appToolsWorkIssue}</p> : null}
         <div className="flex items-center justify-between gap-3">
-          {onOpenEmployeeTools ? <button type="button" onClick={onOpenEmployeeTools} className="text-xs text-[var(--primary)]">Review app permissions</button> : <span />}
+          {onOpenEmployeeTools ? <button type="button" onClick={onOpenEmployeeTools} className="text-xs text-[var(--text-link)]">Review app permissions</button> : <span />}
           <button type="submit" aria-label={isSubmitting ? "Sending…" : "Send task"} disabled={sendDisabled || isSubmitting || clearing}
             className="rounded-[var(--radius-button)] bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--primary-text)] disabled:opacity-40">
             {isSubmitting ? "Sending…" : "Send task"}
@@ -1069,7 +1069,7 @@ export function TaskComposer({
                 ) : null}
                 {localComputersError ? <p role="status" className="px-3 py-1 text-xs text-[var(--warning-fg)]">{localComputersError}</p> : null}
                 {onRefreshLocalComputers ? <button type="button" disabled={localComputersLoading}
-                  onClick={onRefreshLocalComputers} className={`${menuRowClass} text-[var(--primary)]`}>
+                  onClick={onRefreshLocalComputers} className={`${menuRowClass} text-[var(--text-link)]`}>
                   Refresh paired computers
                 </button> : null}
               </div>
@@ -1253,7 +1253,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
               {selectedSkills.map((skill) => (
                 <span
                   key={skill.id}
-                  className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-[var(--radius-button)] border border-[var(--primary-soft)] bg-[var(--primary-soft)] text-[var(--primary)]"
+                  className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-[var(--radius-button)] border border-[var(--primary-soft)] bg-[var(--primary-soft)] text-[var(--text-link)]"
                 >
                   <Sparkles aria-hidden="true" className="size-2.5" />
                   {skill.name}
@@ -1333,7 +1333,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                   <Sparkles aria-hidden="true" className={menuIconClass} />
                   <span className="flex-1">Skills</span>
                   {selectedSkillIds.length > 0 ? (
-                    <span className="font-mono text-[10px] text-[var(--primary)] font-semibold">
+                    <span className="font-mono text-[10px] text-[var(--text-link)] font-semibold">
                       {selectedSkillIds.length}
                     </span>
                   ) : null}
@@ -1347,7 +1347,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                   <Lock aria-hidden="true" className={menuIconClass} />
                   <span className="flex-1">Environment variables</span>
                   {namedEnvCount > 0 ? (
-                    <span className="font-mono text-[10px] text-[var(--primary)] font-semibold">
+                    <span className="font-mono text-[10px] text-[var(--text-link)] font-semibold">
                       {namedEnvCount}
                     </span>
                   ) : null}
@@ -1398,7 +1398,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                         <span
                           aria-hidden="true"
                           className={`size-3.5 border flex items-center justify-center shrink-0 rounded-[var(--radius-inner)] ${
-                            active ? "bg-[var(--primary)] border-[var(--primary)]" : "border-[var(--border-2)]"
+                            active ? "bg-[var(--primary)] border-[var(--accent-border)]" : "border-[var(--border-2)]"
                           }`}
                         >
                           {active ? <Check className="size-2.5 text-[var(--primary-text)]" /> : null}
@@ -1907,7 +1907,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
 
         <div className="flex-1 min-w-0 flex flex-col items-end justify-center gap-0.5">
           {isSubmitting ? (
-            <span className="text-[10px] text-[var(--primary)] font-medium" data-testid="composer-status">
+            <span className="text-[10px] text-[var(--text-link)] font-medium" data-testid="composer-status">
               Sending task…
             </span>
           ) : busy && !sendDisabled ? (
@@ -1960,7 +1960,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
               disabled={cloudVoice.busy}
               className={`inline-flex items-center justify-center size-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] rounded-[var(--radius-button)] border transition-colors cursor-pointer ${
                 cloudVoice.recording
-                  ? "bg-[var(--primary)] text-[var(--primary-text)] border-[var(--primary)]"
+                  ? "bg-[var(--primary)] text-[var(--primary-text)] border-[var(--accent-border)]"
                   : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] border-[var(--border-1)]"
               }`}
             >
@@ -1976,7 +1976,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
               aria-pressed={listening}
               className={`inline-flex items-center justify-center size-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] rounded-[var(--radius-button)] border transition-colors cursor-pointer ${
                 listening
-                  ? "bg-[var(--primary)] text-[var(--primary-text)] border-[var(--primary)]"
+                  ? "bg-[var(--primary)] text-[var(--primary-text)] border-[var(--accent-border)]"
                   : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] border-[var(--border-1)]"
               }`}
             >
@@ -2011,7 +2011,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
 
   if (agentName) return <div className="flex min-h-0 flex-1 flex-col">
     {hero ? <div className="flex min-h-0 flex-1 flex-col overflow-y-auto"><AgentConversationEmpty name={agentName} agentId={selectedCustomAgent?.id} mascotPreset={selectedCustomAgent?.mascotPreset} look={selectedCustomAgent?.look} slug={selectedCustomAgent?.slug} role={selectedCustomAgent?.roleTemplateId} examples={examples} prefillDisabled={task.trim() !== ""} onPrefill={prefill} /></div> : null}
-    <div className="mx-auto mt-auto w-full max-w-[820px] shrink-0 px-4 pb-3 pt-3">{form}<p className="mt-3 text-center text-xs text-[var(--muted-foreground-2)]">Shiba can make mistakes. Check important info.</p></div>
+    <div className="mx-auto mt-auto w-full max-w-[820px] shrink-0 px-4 pb-3 pt-3">{form}<p className="mt-1.5 text-center text-[11px] leading-4 text-[var(--muted-foreground-3)]">Shiba can make mistakes. Check important info.</p></div>
   </div>;
 
   if (!hero) return form;

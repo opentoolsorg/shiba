@@ -16,7 +16,7 @@ const statuses = {
   connected: { tone: "ok", label: "Enabled" },
   error: { tone: "danger", label: "Status unavailable" },
 } satisfies Record<Connection["status"], { tone: ChipTone; label: string }>;
-const buttonClass = "inline-flex min-h-11 items-center border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:opacity-50";
+const buttonClass = "inline-flex min-h-11 items-center border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50";
 
 export function TeamsConnectionPanel({ workspaceId }: { workspaceId: string }): JSX.Element {
   const headingId = useId();

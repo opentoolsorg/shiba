@@ -31,8 +31,8 @@ function classifyLine(line: string): LineKind {
 }
 
 const LINE_CLASSES: Record<LineKind, string> = {
-  file: "font-bold text-[var(--fg)] bg-[var(--primary-soft)] border-y border-[var(--primary)]/10 py-1 px-2 rounded-[var(--radius-button)] block font-mono text-[11px]",
-  hunk: "text-[var(--primary)] font-mono text-[11px] bg-[var(--primary)]/5 py-0.5 px-2 block my-0.5 rounded-[var(--radius-button)]",
+  file: "font-bold text-[var(--fg)] bg-[var(--primary-soft)] border-y border-[var(--accent-border)]/10 py-1 px-2 rounded-[var(--radius-button)] block font-mono text-[11px]",
+  hunk: "text-[var(--text-link)] font-mono text-[11px] bg-[var(--accent)]/5 py-0.5 px-2 block my-0.5 rounded-[var(--radius-button)]",
   add: "text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] block w-full px-2 -mx-2 border-l-2 border-[var(--success)]",
   del: "text-[var(--destructive)] bg-[var(--destructive-soft)] block w-full px-2 -mx-2 border-l-2 border-[var(--destructive)]",
   context: "text-[var(--muted-foreground-2)] block px-2",

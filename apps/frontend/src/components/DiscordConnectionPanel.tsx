@@ -12,9 +12,9 @@ import { ToneChip, type ChipTone } from "./ToneChip";
 
 const GUILD_PARAM = "discordGuild";
 const BUTTON_BASE =
-  "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border px-3 text-[11px] font-mono font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8";
-const SECONDARY_BUTTON = `${BUTTON_BASE} border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] hover:border-[var(--primary)]/40`;
-const PRIMARY_BUTTON = `${BUTTON_BASE} border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-text)] shadow-[var(--shadow-card)] hover:opacity-90`;
+  "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border px-3 text-[11px] font-mono font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8";
+const SECONDARY_BUTTON = `${BUTTON_BASE} border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] hover:border-[var(--accent-border)]/40`;
+const PRIMARY_BUTTON = `${BUTTON_BASE} border-[var(--accent-border)] bg-[var(--primary)] text-[var(--primary-text)] shadow-[var(--shadow-card)] hover:opacity-90`;
 const DANGER_BUTTON = `${BUTTON_BASE} border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] bg-[var(--destructive-soft)] text-[var(--destructive)]`;
 
 type InstallNotice = { result: DiscordInstallResult; guildId: string | null };

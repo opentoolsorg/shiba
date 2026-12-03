@@ -42,6 +42,7 @@
     "SHIBA_OPEN_TELEMETRY": "0",
     "POSTHOG_HOST": "",
     "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT": "",
+    "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "",
     // No upstream MCP host is enabled by default. Operators must list exact public
     // hostnames here and pre-provision referenced MCP_CREDENTIAL_* secrets.
     // Optional MCP_OAUTH_CLIENT_* IDs are Wrangler secrets listed in
@@ -50,6 +51,8 @@
     "EMPLOYEE_EMAIL_DOMAIN": "",
     // Set to "none" to opt out even if the service and tokens are configured.
     "CONNECTOR_PROVIDER": "openconnector",
+    // Speech synthesis uses Workers AI by default. Set empty or `none` to disable it.
+    "TTS_PROVIDER": "cloudflare",
     "VAULT_WRITE_V2": "0",
     "SHIBA_PERSONAL_LOCAL_EXECUTION": "0",
     "SHIBA_TEAM_MODEL_SESSIONS": "0",
@@ -102,7 +105,7 @@
     "SHIBA_CURSOR_SUBSCRIPTION": "0",
     "SHIBA_ANTIGRAVITY_SUBSCRIPTION": "0",
     // Sandbox SDK 1.0: passed to container start(); not a wrangler containers[] field.
-    "INSTANCE_TYPE": "standard-1",
+    "INSTANCE_TYPE": "standard-2",
     // Public hostname of this Worker (e.g. "shiba.example.com") — used to
     // mint sandbox preview URLs and absolute screenshot links for PRs.
     // Empty = PR screenshot capture disabled (capture fails safe, never fails the run).
