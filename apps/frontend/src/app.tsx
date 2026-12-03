@@ -383,7 +383,7 @@ function settingsSectionFromSearch(search: string): string {
   return normalizeSettingsSection(new URLSearchParams(search).get("section") || "overview");
 }
 /** Views that work inside a team workspace; every other view is personal-only. */
-const TEAM_WORKSPACE_VIEWS: readonly string[] = ["dashboard", "team", "work", "threads", "collaboration", "custom-agents", "skills", "providers", "integrations", "files", "notes", "projects", "settings"];
+const TEAM_WORKSPACE_VIEWS: readonly string[] = ["dashboard", "team", "work", "operations", "threads", "collaboration", "custom-agents", "skills", "providers", "integrations", "files", "notes", "projects", "settings"];
 
 // Room/run links retain precedence over a view selector, including legacy /app links.
 function viewFromUrl(): AppNavView | null {
@@ -3123,6 +3123,18 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics],
   );
 
+  const openOperationalRun = useCallback(async (runId: string, sessionId?: string) => {
+    if (!teamWorkspaceId && sessionId && sessionId !== selectedSessionId) {
+      if (sessionId !== DEFAULT_THREAD_ID && !visibleWebSessions.some((session) => session.id === sessionId)) {
+        setNotice("The session that owns this run is no longer available.");
+        return;
+      }
+      const selected = await handleSelectSession(sessionId);
+      if (selected !== "ok") return;
+    }
+    inspectWork(runId, "run", "steps");
+  }, [teamWorkspaceId, selectedSessionId, visibleWebSessions, handleSelectSession, inspectWork]);
+
   sessionsNavRef.current = sessions;
   selectedNavIdRef.current = selectedRunId ?? selectedSessionId;
   selectSessionRef.current = (id: string) => {
@@ -3935,8 +3947,17 @@ function employeeConversationRoomTitle(name: string): string {
               onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }} />
           ) : personalOnlyNotice ? (
             <section className="m-4 min-w-0 p-6 text-sm text-[var(--fg)]" aria-label="Personal workspace feature"><h1 className="text-xl font-medium">Open this feature in your personal workspace</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">This view uses personal or deployment settings. Team messages, context and results stay in the selected team’s shared chat and Work views.</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Switch to personal workspace</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => openView("threads")}>Open team chat</button></section>
+          ) : mainView === "operations" ? (
+            <OperationalInboxView
+              key={teamWorkspaceId || "personal"}
+              workspaceId={teamWorkspaceId || undefined}
+              onOpenApprovals={() => openView("approvals")}
+              onOpenAutomation={(automationId) => { setSelectedAutomationId(automationId ?? null); openView("automations"); }}
+              onOpenRun={(runId, sessionId) => { void openOperationalRun(runId, sessionId); }}
+              onOpenHandoff={(roomId, handoffId) => { roomRoute.clear(); setSharedRoomId(roomId); setSharedHandoffId(handoffId); setSharedEmployeeId(undefined); openView("threads"); }}
+              onOpenActivity={() => openView("activity")}
+            />
           ) : mainView === "inbox" ? null : mainView === "work" ? (
-
             <div className="flex min-h-0 flex-1 p-3 gap-3 overflow-hidden">
               <div id="work-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                 {teamWorkspaceId ? <aside className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3 text-xs"><p>Plan your first team task with optional role and employee choices. Saved drafts start no work.</p><button type="button" disabled={authMode !== "better-auth"} className="min-h-11 border border-[var(--line)] px-3 disabled:opacity-50" onClick={() => setShowFirstRun(true)}>{authMode === "better-auth" ? "Set up a team task" : "Saved setup requires email sign-in"}</button></aside> : null}

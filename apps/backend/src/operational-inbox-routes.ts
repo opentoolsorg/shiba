@@ -1,5 +1,5 @@
 import { getAgentByName } from "agents/routing";
-import type { DelegatedRun, OperationalInboxResponse } from "@shiba/shared";
+import type { DelegatedRun, OperationalInboxResponse, OperationalInboxSource } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { handleApprovals } from "./approvals-routes.js";
 import { handleAutomations } from "./automations-routes.js";
@@ -7,7 +7,7 @@ import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
 import { DASHBOARD_ORG_ID, resolveOrgForApiRequest } from "./org-request-auth.js";
 import { orchestratorNameFor } from "./platform/do-resolver.js";
 import { ORCHESTRATOR_NAME } from "./slack-routes.js";
-import { buildSessionAgentName, DEFAULT_SESSION_ID, isValidSessionId } from "./web-sessions.js";
+import { buildSessionAgentName, DEFAULT_SESSION_ID, isValidSessionId, parseSessionAgentName } from "./web-sessions.js";
 
 import {
   COLLAB_TENANT_ID,
@@ -27,6 +27,7 @@ import {
 const INBOX_PATH = "/api/operational-inbox";
 const MAX_ORCHESTRATORS = 8;
 const MAX_ROOMS = 20;
+const INBOX_SOURCE_ORDER: OperationalInboxSource[] = ["approvals", "automations", "delegations", "orchestrators"];
 
 function scopedRequest(request: Request, path: string): Request {
   const url = new URL(request.url);
@@ -35,23 +36,30 @@ function scopedRequest(request: Request, path: string): Request {
   return new Request(url, { method: "GET", headers: request.headers });
 }
 
-async function jsonOrEmpty(response: Response | null): Promise<Record<string, unknown>> {
-  if (!response?.ok) return {};
-  return await response.json().catch(() => ({})) as Record<string, unknown>;
+async function jsonSource(response: Response | null): Promise<{ body: Record<string, unknown>; failed: boolean }> {
+  if (!response?.ok) return { body: {}, failed: true };
+  try {
+    return { body: await response.json() as Record<string, unknown>, failed: false };
+  } catch {
+    return { body: {}, failed: true };
+  }
 }
 
-async function orchestratorNames(env: Env, userId: string, orgId: string): Promise<string[]> {
+async function orchestratorNames(env: Env, userId: string, orgId: string): Promise<{ names: string[]; truncated: boolean; failed: boolean }> {
   // `scope.orgId` is the orchestrator workspace key used by the approvals
   // fan-out (`team:<workspace>` in a team); do not strip the prefix here.
   const sharedName = orchestratorNameFor(env, { workspaceId: orgId });
-  if (orgId !== DASHBOARD_ORG_ID) return [sharedName];
-  const owner = userId.trim().toLowerCase() || ORCHESTRATOR_NAME;
+  if (orgId !== DASHBOARD_ORG_ID) return { names: [sharedName], truncated: false, failed: false };
+  const owner = userId.trim() || ORCHESTRATOR_NAME;
   const names = new Set([owner, sharedName, ORCHESTRATOR_NAME]);
+  let failed = false;
   if (owner !== ORCHESTRATOR_NAME) {
     try {
       const ownerStub = await getAgentByName(env.CodingOrchestrator, owner);
       const response = await ownerStub.fetch(new Request("https://internal/internal/web-sessions"));
-      if (response.ok) {
+      if (!response.ok) {
+        failed = true;
+      } else {
         const body = await response.json() as { sessions?: Array<{ id?: string; userId?: string }> };
         for (const session of body.sessions ?? []) {
           if (session.userId === owner && session.id && session.id !== DEFAULT_SESSION_ID && isValidSessionId(session.id)) {
@@ -60,20 +68,45 @@ async function orchestratorNames(env: Env, userId: string, orgId: string): Promi
         }
       }
     } catch {
-      // Session discovery is additive; the base and shared registries still answer.
+      failed = true;
     }
   }
-  return [...names].filter(Boolean).slice(0, MAX_ORCHESTRATORS);
+  const all = [...names].filter(Boolean);
+  return { names: all.slice(0, MAX_ORCHESTRATORS), truncated: all.length > MAX_ORCHESTRATORS, failed };
 }
 
-async function collectOrchestratorState(env: Env, names: string[]): Promise<{ runs: InboxRunRecord[]; processes: InboxProcessRecord[] }> {
-  const states = await Promise.all(names.map(async (name) => {
+function sessionIdForOrchestrator(name: string, owner: string, sharedName: string, teamScope: boolean): string | undefined {
+  if (teamScope) return undefined;
+  const session = parseSessionAgentName(name);
+  if (session) return session.sessionId;
+  // Personal run reads merge the shared/default registries into the base
+  // dashboard session, so those rows open through `default`.
+  if (name === owner || name === sharedName || name === ORCHESTRATOR_NAME) return DEFAULT_SESSION_ID;
+  return undefined;
+}
+
+async function collectOrchestratorState(
+  env: Env,
+  names: string[],
+  owner: string,
+  sharedName: string,
+  teamScope: boolean,
+): Promise<{ runs: InboxRunRecord[]; processes: InboxProcessRecord[]; failed: boolean }> {
+  const states = await Promise.all(names.map(async (name): Promise<{ runs: InboxRunRecord[]; processes: InboxProcessRecord[]; failed: boolean }> => {
+    const empty = { runs: [], processes: [], failed: true };
     try {
       const stub = await getAgentByName(env.CodingOrchestrator, name);
       const response = await stub.fetch(new Request("https://internal/internal/operational-state"));
-      if (!response.ok) return { runs: [], processes: [] };
-      const body = await response.json() as { runs?: DelegatedRun[]; processes?: InboxProcessRecord[] };
+      if (!response.ok) return empty;
+      let body: { runs?: DelegatedRun[]; processes?: InboxProcessRecord[] };
+      try {
+        body = await response.json() as { runs?: DelegatedRun[]; processes?: InboxProcessRecord[] };
+      } catch {
+        return empty;
+      }
+      const sessionId = sessionIdForOrchestrator(name, owner, sharedName, teamScope);
       return {
+        failed: false,
         runs: (body.runs ?? []).map((run) => ({
           runId: run.runId,
           task: run.task,
@@ -83,6 +116,7 @@ async function collectOrchestratorState(env: Env, names: string[]): Promise<{ ru
           ...(run.archivedAt !== undefined ? { archivedAt: run.archivedAt } : {}),
           ...(run.checkpoint !== undefined ? { checkpoint: run.checkpoint } : {}),
           sandboxId: run.sandboxId,
+          ...(sessionId ? { sessionId } : {}),
         })),
         processes: (body.processes ?? []).map((process) => ({
           sandboxId: process.sandboxId,
@@ -91,12 +125,14 @@ async function collectOrchestratorState(env: Env, names: string[]): Promise<{ ru
         })),
       };
     } catch {
-      return { runs: [], processes: [] };
+      return empty;
     }
   }));
   const runs = new Map<string, InboxRunRecord>();
   const processes = new Map<string, InboxProcessRecord>();
+  let failed = false;
   for (const state of states) {
+    failed ||= state.failed;
     for (const run of state.runs) runs.set(run.runId, run);
     for (const process of state.processes) processes.set(process.sandboxId, process);
   }
@@ -106,24 +142,35 @@ async function collectOrchestratorState(env: Env, names: string[]): Promise<{ ru
     if (run) {
       process.runId = run.runId;
       process.task = run.task;
+      if (run.sessionId) process.sessionId = run.sessionId;
     }
   }
-  return { runs: [...runs.values()], processes: [...processes.values()] };
+  return { runs: [...runs.values()], processes: [...processes.values()], failed };
 }
 
-async function collectDelegations(request: Request, env: Env, userId: string): Promise<InboxDelegationRecord[]> {
-  if (!env.AGENT_AUDIT) return [];
+async function collectDelegations(
+  request: Request,
+  env: Env,
+  userId: string,
+): Promise<{ delegations: InboxDelegationRecord[]; truncated: boolean; failed: boolean }> {
+  if (!env.AGENT_AUDIT) return { delegations: [], truncated: false, failed: true };
   const workspaceHeader = request.headers.get("X-Shiba-Workspace");
   const workspaceId = workspaceHeader || COLLAB_WORKSPACE_ID;
   try {
     const scope = { tenantId: COLLAB_TENANT_ID, workspaceId, userId };
-    const rooms = (await listCollaborationRooms(env, scope)).slice(0, MAX_ROOMS);
-    const rows = await Promise.all(rooms.map(async (room) => {
+    const rooms = await listCollaborationRooms(env, scope);
+    const truncated = rooms.length > MAX_ROOMS;
+    let failed = false;
+    const rows = await Promise.all(rooms.slice(0, MAX_ROOMS).map(async (room) => {
       const [memberships, handoffs] = await Promise.all([
-        listCollaborationMemberships(env, scope, room.roomId).catch(() => []),
-        listCollaborationHandoffs(env, scope, room.roomId).catch(() => []),
+        listCollaborationMemberships(env, scope, room.roomId).catch(() => null),
+        listCollaborationHandoffs(env, scope, room.roomId).catch(() => null),
       ]);
-      const labels = new Map(memberships.map((member) => [member.actorId, member.displayName]));
+      if (handoffs === null) {
+        failed = true;
+        return [];
+      }
+      const labels = new Map((memberships ?? []).map((member) => [member.actorId, member.displayName]));
       return handoffs.map((handoff) => ({
         handoffId: handoff.handoffId,
         roomId: handoff.roomId,
@@ -140,9 +187,9 @@ async function collectDelegations(request: Request, env: Env, userId: string): P
         hasProgress: Boolean(handoff.runId),
       }));
     }));
-    return rows.flat();
+    return { delegations: rows.flat(), truncated, failed };
   } catch {
-    return [];
+    return { delegations: [], truncated: false, failed: true };
   }
 }
 
@@ -170,24 +217,39 @@ export async function handleOperationalInbox(request: Request, env: Env): Promis
     handleApprovals(scopedRequest(request, "/api/approvals"), env),
     handleAutomations(scopedRequest(request, "/api/automations"), env),
   ]);
-  const [approvalsBody, automationsBody, names, delegations] = await Promise.all([
-    jsonOrEmpty(approvalsResponse),
-    jsonOrEmpty(automationsResponse),
+  const [approvalsSource, automationsSource, orchestratorDiscovery, delegationState] = await Promise.all([
+    jsonSource(approvalsResponse),
+    jsonSource(automationsResponse),
     orchestratorNames(env, userId, org.orgId),
     collectDelegations(request, env, userId),
   ]);
-  const state = await collectOrchestratorState(env, names);
+  const sharedName = orchestratorNameFor(env, { workspaceId: org.orgId });
+  const state = await collectOrchestratorState(
+    env,
+    orchestratorDiscovery.names,
+    userId.trim() || ORCHESTRATOR_NAME,
+    sharedName,
+    org.orgId !== DASHBOARD_ORG_ID,
+  );
   const built = buildOperationalInbox({
     now: Date.now(),
-    approvals: (approvalsBody.approvals as never[] | undefined) ?? [],
-    automations: (automationsBody.automations as InboxAutomationRecord[] | undefined) ?? [],
-    delegations,
+    approvals: (approvalsSource.body.approvals as never[] | undefined) ?? [],
+    automations: (automationsSource.body.automations as InboxAutomationRecord[] | undefined) ?? [],
+    delegations: delegationState.delegations,
     runs: state.runs,
     processes: state.processes,
   });
+  const incomplete = new Set<OperationalInboxSource>();
+  if (approvalsSource.failed) incomplete.add("approvals");
+  if (automationsSource.failed) incomplete.add("automations");
+  if (delegationState.failed) incomplete.add("delegations");
+  if (orchestratorDiscovery.failed || state.failed) incomplete.add("orchestrators");
+  const incompleteSources = INBOX_SOURCE_ORDER.filter((source) => incomplete.has(source));
   const body: OperationalInboxResponse = {
     generatedAt: Date.now(),
-    truncated: built.truncated,
+    truncated: built.truncated || orchestratorDiscovery.truncated || delegationState.truncated,
+    incomplete: incompleteSources.length > 0,
+    ...(incompleteSources.length > 0 ? { incompleteSources } : {}),
     items: built.items,
     counts: built.counts,
   };

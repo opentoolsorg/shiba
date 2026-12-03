@@ -19,11 +19,19 @@ export type OperationalInboxSurface =
   | "threads"
   | "activity";
 
+export type OperationalInboxSource =
+  | "approvals"
+  | "automations"
+  | "delegations"
+  | "orchestrators";
+
 export interface OperationalInboxTarget {
   surface: OperationalInboxSurface;
   approvalId?: string;
   automationId?: string;
   runId?: string;
+  /** Dashboard web-session id whose run registry owns `runId`, when applicable. */
+  sessionId?: string;
   roomId?: string;
   handoffId?: string;
 }
@@ -45,6 +53,7 @@ export interface OperationalInboxItem {
     handoffId?: string;
     roomId?: string;
     runId?: string;
+    sessionId?: string;
     sandboxId?: string;
   };
 }
@@ -52,6 +61,9 @@ export interface OperationalInboxItem {
 export interface OperationalInboxResponse {
   generatedAt: number;
   truncated: boolean;
+  /** True when at least one source failed or was only partially readable. */
+  incomplete?: boolean;
+  incompleteSources?: OperationalInboxSource[];
   items: OperationalInboxItem[];
   counts: Record<OperationalInboxKind, number>;
 }

@@ -10,7 +10,7 @@ import {
   Server,
   Workflow,
 } from "lucide-react";
-import type { OperationalInboxItem, OperationalInboxKind, OperationalInboxResponse } from "@shiba/shared";
+import type { OperationalInboxItem, OperationalInboxKind, OperationalInboxResponse, OperationalInboxSource } from "@shiba/shared";
 import { formatTimeAgo } from "../ui-helpers";
 import { LoadErrorState } from "./LoadErrorState";
 
@@ -29,6 +29,12 @@ const KIND_ICON = {
   "orphaned-run": AlertTriangle,
   "orphaned-process": Server,
 } as const;
+const SOURCE_LABEL: Record<OperationalInboxSource, string> = {
+  approvals: "approvals",
+  automations: "automations",
+  delegations: "delegations",
+  orchestrators: "run registries",
+};
 
 function tone(item: OperationalInboxItem): string {
   if (item.severity === "critical") return "text-[var(--destructive)]";
@@ -40,7 +46,7 @@ export interface OperationalInboxViewProps {
   workspaceId?: string;
   onOpenApprovals?: () => void;
   onOpenAutomation?: (automationId?: string) => void;
-  onOpenRun?: (runId: string) => void;
+  onOpenRun?: (runId: string, sessionId?: string) => void;
   onOpenHandoff?: (roomId: string, handoffId: string) => void;
   onOpenActivity?: () => void;
 }
@@ -53,15 +59,15 @@ export function OperationalInboxView({
   onOpenHandoff,
   onOpenActivity,
 }: OperationalInboxViewProps): JSX.Element {
-  const [data, setData] = useState<OperationalInboxResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const workspaceKey = workspaceId ?? "";
+  const [result, setResult] = useState<{ workspaceKey: string; data: OperationalInboxResponse } | null>(null);
+  const [failure, setFailure] = useState<{ workspaceKey: string; message: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    setError(null);
     void fetch("/api/operational-inbox", {
       credentials: "same-origin",
       cache: "no-store",
@@ -70,25 +76,33 @@ export function OperationalInboxView({
     })
       .then(async (response) => {
         if (!response.ok) throw new Error(`Operational inbox failed (${response.status}).`);
-        setData(await response.json() as OperationalInboxResponse);
+        if (!controller.signal.aborted) {
+          setResult({ workspaceKey, data: await response.json() as OperationalInboxResponse });
+          setFailure(null);
+        }
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause));
+        if (!controller.signal.aborted) setFailure({ workspaceKey, message: cause instanceof Error ? cause.message : String(cause) });
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [workspaceId, refreshToken]);
+  }, [workspaceId, workspaceKey, refreshToken]);
+
+  const data = result?.workspaceKey === workspaceKey ? result.data : null;
+  const error = failure?.workspaceKey === workspaceKey ? failure.message : null;
 
   const groups = useMemo(() => KIND_ORDER.map((kind) => ({
     kind,
     items: (data?.items ?? []).filter((item) => item.kind === kind),
   })).filter((group) => group.items.length > 0), [data]);
   const total = data ? Object.values(data.counts).reduce((sum, count) => sum + count, 0) : 0;
+  const incomplete = data?.incomplete === true;
+  const incompleteSources = data?.incompleteSources?.map((source) => SOURCE_LABEL[source]).join(", ");
 
   function open(item: OperationalInboxItem) {
     if (item.target.surface === "approvals") onOpenApprovals?.();
     else if (item.target.surface === "automations") onOpenAutomation?.(item.target.automationId);
-    else if (item.target.surface === "work" && item.target.runId) onOpenRun?.(item.target.runId);
+    else if (item.target.surface === "work" && item.target.runId) onOpenRun?.(item.target.runId, item.target.sessionId);
     else if (item.target.surface === "threads" && item.target.roomId && item.target.handoffId) onOpenHandoff?.(item.target.roomId, item.target.handoffId);
     else onOpenActivity?.();
   }
@@ -120,7 +134,18 @@ export function OperationalInboxView({
 
         {loading ? <p className="border border-[var(--border-1)] bg-[var(--card)] p-4 text-sm text-[var(--muted-foreground-2)]">Loading operational state…</p> : null}
         {error ? <LoadErrorState message={`Operational inbox unavailable: ${error}`} onRetry={() => setRefreshToken((value) => value + 1)} /> : null}
-        {!loading && !error && total === 0 ? (
+        {!loading && !error && incomplete ? (
+          <section className="flex items-start gap-3 border border-[var(--warning)] bg-[var(--warning-subtle)] px-4 py-3" aria-label="Incomplete operational data">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" aria-hidden="true" />
+            <div>
+              <h2 className="text-sm font-medium text-[var(--fg)]">Operational data is incomplete</h2>
+              <p className="mt-1 text-sm text-[var(--muted-foreground-2)]">
+                Some sources could not be read{incompleteSources ? ` (${incompleteSources})` : ""}. This inbox may be missing work, so do not treat it as a complete all-clear.
+              </p>
+            </div>
+          </section>
+        ) : null}
+        {!loading && !error && data !== null && total === 0 && !incomplete && !data.truncated ? (
           <section className="flex flex-col items-center gap-2 border border-[var(--border-1)] bg-[var(--card)] px-4 py-12 text-center">
             <CheckCircle2 className="size-7 text-[var(--success)]" aria-hidden="true" />
             <h2 className="text-base font-medium text-[var(--fg)]">Nothing needs triage</h2>
@@ -167,7 +192,7 @@ export function OperationalInboxView({
             </section>
           );
         })}
-        {data?.truncated ? <p className="text-xs text-[var(--muted-foreground-2)]">Showing the first 200 operational items.</p> : null}
+        {data?.truncated ? <p className="border border-[var(--border-1)] bg-[var(--card)] px-4 py-3 text-xs text-[var(--muted-foreground-2)]">Operational coverage is truncated by protective caps. Inspect the owning surfaces for the complete scope.</p> : null}
       </div>
     </main>
   );

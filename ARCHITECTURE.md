@@ -67,7 +67,11 @@ slices rather than file moves.
 approval queue, automation occurrence state, room delegation rows, orchestrator
 run registries, and durable leaked-container records. It returns link-out
 triage items only; approvals, retries, cancellation, room execution, and
-sandbox teardown remain mutations owned by their existing surfaces.
+sandbox teardown remain mutations owned by their existing surfaces. Run links
+carry the owning dashboard session where one exists. Source-read failures set
+`incomplete`/`incompleteSources`, and the protective orchestrator, room, or
+item caps set `truncated`, so partial coverage is never represented as an
+unqualified all-clear.
 
 ## Architectural spine
 
