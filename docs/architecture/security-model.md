@@ -85,6 +85,17 @@ The `apps/mobile` Expo scaffold consumes only this paired-device boundary. It st
 | Publication approval | Send, post, merge, publish, purchase, invite, delete | Controls external effects after review. |
 | Observation/evidence | Read-only connector reads, screenshots, logs, receipts | Provides proof. It must not become hidden mutation authority. |
 
+## Voice synthesis
+
+Speech transcription and synthesis are inference transformations inside the
+Worker. Calling `/api/voice/speak` creates an MP3 for the authenticated caller
+and stores it in the internal R2 cache; it does not publish anything, so it
+does not itself require task approval. Sending, playing, attaching, or
+otherwise publishing that audio into Slack, email, a browser session, or any
+other external system remains an external effect and uses the existing exact
+publication approval path. Cache keys are SHA-256 digests of the exact text
+and effective voice, not plaintext.
+
 Run/approval operations in the room/coding orchestrator declare their authority
 level, effect, caller surfaces, and hard ceilings in
 `apps/backend/src/agents/orchestrator-operations.ts`. That declaration is a

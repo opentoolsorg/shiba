@@ -93,7 +93,7 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
           <SkeletonLines rows={4} />
         </div>
       ) : entries.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-6 border border-dashed border-[var(--border-1)] rounded-[var(--radius-button)] bg-[var(--bg)] px-4 text-center">
+        <div className="flex flex-col items-center justify-center py-5 text-center">
           <p className="text-[var(--muted-foreground-2)] text-xs">No audited tool calls yet.</p>
         </div>
       ) : (

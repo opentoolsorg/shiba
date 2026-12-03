@@ -64,10 +64,12 @@ import { PiErrorEvent, PiEventError } from "./harness/pi.js";
 import { HARNESS_RETRY, withRetry } from "./harness/retry.js";
 import type { AgentHarness } from "./harness/types.js";
 import type { CodingTaskInput, CodingTaskResult } from "./opencode-input.js";
+import type { RunTracer } from "./observability.js";
+import { runTraceSpanId } from "./run-trace.js";
 import { placeRunAttachments, withAttachmentNote } from "./run-attachments.js";
 import { DUMMY_PROVIDER_KEY } from "./provider-gateway.js";
 import { runRepoSetup, setupOverlap } from "./repo-setup.js";
-import { boundTail, redactSecrets, shellJoin } from "./security.js";
+import { boundTail, cyrb53, redactSecrets, shellJoin } from "./security.js";
 
 function sessionProvider(name: string): "codex" | "claude" | null {
   if (name === "codex") return "codex";
@@ -206,6 +208,7 @@ export interface RuntimeAdapter {
       recovery?: PreparedRuntimeExecution;
       onPrepared?: (record: PreparedRuntimeExecution) => Promise<void>;
       onSettlementStarted?: () => Promise<void>;
+      trace?: RunTracer;
       onJournalFrame?: (frame: JournalFrame) => Promise<void>;
       onJournalEnd?: (exitCode?: number) => Promise<void>;
     },
@@ -301,6 +304,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       recovery?: PreparedRuntimeExecution;
       onPrepared?: (record: PreparedRuntimeExecution) => Promise<void>;
       onSettlementStarted?: () => Promise<void>;
+      trace?: RunTracer;
       onJournalFrame?: (frame: JournalFrame) => Promise<void>;
       onJournalEnd?: (exitCode?: number) => Promise<void>;
     },
@@ -616,7 +620,8 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
     let harnessSettled = false;
     let uncertainTransport = false;
     let settledCommit: string;
-    const output = streamProgress(this.harness, emit, opts?.signal, scrub);
+    const output = streamProgress(this.harness, emit, opts?.signal, scrub, opts?.trace, input.codingModel,
+      runTraceSpanId(input.runId ?? `agent-tool:${input.dispatchApprovalId ?? input.sandboxId}`, "tool", "tool.delegate_coding_task"));
     const stopLiveDiff = opts?.onDiff && !ephemeral && !opts.recovery
       ? startLiveDiff(ops, workdir, baselineCommit, opts.onDiff, scrub, signals, opts.signal, opts.onDiffPreviewStatus)
       : async () => {};
@@ -1315,6 +1320,9 @@ function streamProgress(
   emit: ProgressEmitter,
   _signal?: AbortSignal,
   scrub: (text: string) => string = (text) => text,
+  trace?: RunTracer,
+  model?: string,
+  parentSpanId?: string,
 ): OutputStream {
   let buffer = "";
   // Index into buffer that is already known newline-free; searching resumes
@@ -1381,6 +1389,21 @@ function streamProgress(
               event.cumulative === true
                 ? { ...event.usage }
                 : mergeRunUsage(stream.usage, event.usage);
+            trace?.event("model", `model.${harness.name}`, {
+              "shiba.harness": harness.name,
+              ...(model ? { "gen_ai.request.model": model } : {}),
+              ...(event.usage.inputTokens !== undefined ? { "gen_ai.usage.input_tokens": event.usage.inputTokens } : {}),
+              ...(event.usage.outputTokens !== undefined ? { "gen_ai.usage.output_tokens": event.usage.outputTokens } : {}),
+              ...(event.cumulative === true ? { "shiba.usage.cumulative": true } : {}),
+            }, parentSpanId);
+          }
+          if (event.kind === "tool") {
+            const toolName = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(event.name) ? event.name : "redacted";
+            trace?.event("tool", `tool.${toolName}`, {
+              "shiba.harness": harness.name,
+              "shiba.tool_name": toolName,
+              "shiba.tool_name_hash": cyrb53(event.name),
+            }, parentSpanId);
           }
           if (event?.text.trim()) emitText(`[${harness.name}] ${event.text}`);
         } catch (error) {

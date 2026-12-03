@@ -32,11 +32,14 @@ Rollback: pause the jobs consumer and let active invocations finish; drain or ex
 
 
 Optional operator observability lives in `apps/backend/src/observability.ts`:
-Sentry envelopes, anonymous PostHog lifecycle events and OTLP/HTTP JSON delta
-counters. All are default-off and explicitly configured through Worker env vars.
+Sentry envelopes, anonymous PostHog lifecycle events, OTLP/HTTP JSON delta
+counters, and bounded redacted OTLP/JSON run traces. All are default-off and
+explicitly configured through Worker env vars.
 The authenticated dashboard relay accepts only enumerated events, never raw
 errors or request context. No collector credentials enter browser bundles or
-sandboxes. See [configuration](../../apps/web/src/content/docs/docs/configuration.md#optional-monitoring)
+sandboxes. Run traces carry ids, hashes, statuses, names, counts and timing
+only; they never carry prompts, task text, repository content, diffs, logs,
+secrets, cookies or user identifiers. See [configuration](../../apps/web/src/content/docs/docs/configuration.md#optional-monitoring)
 for the privacy contract, opt-ins and delivery limits. The inbound Sentry
 automation webhook remains separate.
 

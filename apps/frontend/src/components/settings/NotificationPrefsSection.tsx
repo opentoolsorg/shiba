@@ -22,8 +22,8 @@ export function NotificationPrefsSection({ onNavigate }: { onNavigate?: (view: A
         <p className="mt-1">Muting a notification does not approve a run or publish a pull request. Decisions remain in the approval queue.</p>
         {onNavigate ? (
           <div className="mt-1 flex flex-wrap gap-x-4">
-            <button type="button" onClick={() => onNavigate("collaboration")} className="min-h-11 font-semibold text-[var(--primary)]">Open notification inbox →</button>
-            <button type="button" onClick={() => onNavigate("approvals")} className="min-h-11 font-semibold text-[var(--primary)]">Review approvals →</button>
+            <button type="button" onClick={() => onNavigate("collaboration")} className="min-h-11 font-semibold text-[var(--text-link)]">Open notification inbox →</button>
+            <button type="button" onClick={() => onNavigate("approvals")} className="min-h-11 font-semibold text-[var(--text-link)]">Review approvals →</button>
           </div>
         ) : null}
       </section>

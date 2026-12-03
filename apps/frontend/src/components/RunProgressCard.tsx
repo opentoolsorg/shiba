@@ -79,7 +79,7 @@ export function RunProgressCard({
       {run.computer === true ? <RunComputerPanel runId={run.runId} sessionId={sessionId} status={run.status} display={run.computerDisplay} /> : null}
       {inFlight ? (
         <p className="text-xs text-[var(--fg)] flex items-center gap-2">
-          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--primary)]" aria-hidden="true" />
+          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
           {run.status === "pending"
             ? "Waiting for approval or dispatch. Refresh if you already approved."
             : "Sandbox run in progress. Live output and diffs appear as work progresses."}
