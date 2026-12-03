@@ -35,7 +35,7 @@ D1, KV, R2, Vectorize, Containers, Queues, Workflows, the Worker, Durable Object
 | **AI Gateway** with **BYOK** | Provider keys live in the gateway; the sandbox never receives real provider credentials |
 | **GitHub PAT / integration credentials** | Only for repository publishing, Slack, Teams, Discord, Telegram, email, or other lanes you enable |
 
-Shiba currently configures **`INSTANCE_TYPE=standard-2`** in its deployment defaults because the current sandbox image does not fit in the smaller 8 GB `standard-1` disk allocation. Container sizes and platform limits are separate choices; check [Containers limits](https://developers.cloudflare.com/containers/platform/limits/) before changing the configuration. This is not a hosted “128 GB machine” product; size tasks accordingly.
+Shiba currently configures **`INSTANCE_TYPE=standard-3`** in its deployment defaults because the current multi-harness sandbox image needs more disk headroom than `standard-2` provides. Container sizes and platform limits are separate choices; check [Containers limits](https://developers.cloudflare.com/containers/platform/limits/) before changing the configuration. This is not a hosted “128 GB machine” product; size tasks accordingly.
 
 ## Cloudflare account setup (first time)
 
