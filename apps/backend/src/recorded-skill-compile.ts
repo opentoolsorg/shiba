@@ -39,6 +39,7 @@ interface CompileContext {
   parameterByValue: Map<string, string>;
   redactedCount: number;
   actionIndex: number;
+  inputTruncated: boolean;
 }
 
 interface ExtractedToolCall {
@@ -112,18 +113,29 @@ function sanitizeScalar(value: unknown, key: string, context: CompileContext): u
 }
 
 function sanitizeValue(value: unknown, key: string, context: CompileContext, depth: number): unknown {
-  if (depth > MAX_INPUT_DEPTH) return "[truncated]";
+  if (depth > MAX_INPUT_DEPTH) {
+    context.inputTruncated = true;
+    return "[truncated]";
+  }
   if (Array.isArray(value)) {
     const items = value.slice(0, MAX_ARRAY_ITEMS).map((item) => sanitizeValue(item, key, context, depth + 1));
-    if (value.length > MAX_ARRAY_ITEMS) items.push(`[${value.length - MAX_ARRAY_ITEMS} more items omitted]`);
+    if (value.length > MAX_ARRAY_ITEMS) {
+      context.inputTruncated = true;
+      items.push(`[${value.length - MAX_ARRAY_ITEMS} more items omitted]`);
+    }
     return items;
   }
   if (typeof value === "object" && value !== null) {
     const source = value as Record<string, unknown>;
     const sensitiveTarget = typeof source.selector === "string" && /password|secret|token|otp|cvv|cvc|card/i.test(source.selector);
     const out: Record<string, unknown> = {};
-    for (const [childKey, childValue] of Object.entries(source).slice(0, MAX_OBJECT_KEYS)) {
-      if (!/^[A-Za-z0-9_.-]{1,80}$/.test(childKey)) continue;
+    const entries = Object.entries(source);
+    if (entries.length > MAX_OBJECT_KEYS) context.inputTruncated = true;
+    for (const [childKey, childValue] of entries.slice(0, MAX_OBJECT_KEYS)) {
+      if (!/^[A-Za-z0-9_.-]{1,80}$/.test(childKey)) {
+        context.inputTruncated = true;
+        continue;
+      }
       const effectiveKey = sensitiveTarget && childKey === "text" ? "password" : childKey;
       out[childKey] = sanitizeValue(childValue, effectiveKey, context, depth + 1);
     }
@@ -156,8 +168,17 @@ function detailInput(record: Record<string, unknown>): { input: unknown; inputPr
 }
 
 function pushCall(calls: ExtractedToolCall[], name: unknown, input: unknown, inputPresent: boolean): void {
-  if (typeof name !== "string" || !SAFE_TOOL_NAME.test(name)) return;
-  calls.push({ tool: name, input, inputPresent });
+  if (typeof name !== "string" || !name.trim()) return;
+  if (SAFE_TOOL_NAME.test(name)) {
+    calls.push({ tool: name, input, inputPresent });
+    return;
+  }
+  // Harness command items (e.g. Codex) put the raw command text in the event
+  // name with no separate input. Record it as a bounded shell invocation
+  // instead of dropping the action entirely.
+  const command = name.replace(/\s+/g, " ").trim().slice(0, 300);
+  if (!command) return;
+  calls.push({ tool: "shell_command", input: { command }, inputPresent: true });
 }
 
 function extractToolCalls(line: string): ExtractedToolCall[] {
@@ -266,9 +287,23 @@ function summarize(tool: string, input: unknown, inputPresent: boolean): string 
   if (tool === "browser_type" || (tool === "chrome_browser" && record?.action === "type")) {
     return `Type ${JSON.stringify(record?.text ?? "the supplied text")} into ${target(record)}`;
   }
+  if (tool === "shell_command") {
+    const command = typeof record?.command === "string" ? record.command : "";
+    return command ? `Run shell command \`${command.slice(0, 160)}\`` : "Run the recorded shell command";
+  }
   if (tool === "browser_run_steps") {
-    const count = Array.isArray(record?.steps) ? record.steps.length : 0;
-    return `Run ${count || "the recorded"} bounded browser steps`;
+    const steps = Array.isArray(record?.steps) ? record.steps : [];
+    if (!steps.length) return "Run the recorded bounded browser steps";
+    const rendered = steps.slice(0, 12).map((step) => {
+      const stepRecord = object(step) ?? {};
+      const action = typeof stepRecord.action === "string" ? stepRecord.action : "step";
+      const targetUrl = typeof stepRecord.url === "string" ? ` ${stepRecord.url}` : "";
+      const targetSel = typeof stepRecord.selector === "string" ? ` ${stepRecord.selector}` : "";
+      const text = typeof stepRecord.text === "string" ? ` with text ${JSON.stringify(stepRecord.text.slice(0, 80))}` : "";
+      return `${action}${targetUrl}${targetSel}${text}`.slice(0, 200);
+    });
+    const suffix = steps.length > 12 ? `; then ${steps.length - 12} further recorded steps` : "";
+    return `Run these browser steps in order: ${rendered.join("; ")}${suffix}`;
   }
   if (tool === "browser_read") return "Read the current browser page";
   if (tool === "browser_snapshot") return "Capture a browser snapshot";
@@ -341,7 +376,7 @@ export function compileRecordedSkillDraft(input: {
   chunks: RecordedTerminalChunk[];
   logIncomplete?: boolean;
 }): RecordedSkillDraft {
-  const context: CompileContext = { parameters: [], parameterNames: new Set(), parameterByValue: new Map(), redactedCount: 0, actionIndex: 0 };
+  const context: CompileContext = { parameters: [], parameterNames: new Set(), parameterByValue: new Map(), redactedCount: 0, actionIndex: 0, inputTruncated: false };
   const calls: ExtractedToolCall[] = [];
   for (const line of completedLines(input.chunks)) calls.push(...extractToolCalls(line));
 
@@ -362,6 +397,7 @@ export function compileRecordedSkillDraft(input: {
     });
   }
   if (calls.length > actions.length) truncated = true;
+  if (context.inputTruncated) truncated = true;
   if (input.logIncomplete) warnings.push("The retained event window no longer starts at the beginning of the run.");
   if (!actions.length) {
     warnings.push("No structured tool input events were retained. The draft names only the recorded tools whose inputs were available.");
@@ -389,6 +425,47 @@ export function compileRecordedSkillDraft(input: {
       redactedCount: context.redactedCount,
       truncated,
     });
+  }
+  // A single action with explosive parameter descriptions can still exceed the
+  // budget. Shed parameter detail before the draft becomes unsaveable.
+  while (instructions.length > MAX_INSTRUCTION_CHARS) {
+    const activeParameters = context.parameters.filter((parameter) => parameter.actions.some((index) => index <= selected.length));
+    const longest = activeParameters.reduce<RecordedSkillParameter | null>(
+      (acc, parameter) => (!acc || parameter.description.length > acc.description.length ? parameter : acc),
+      null,
+    );
+    if (longest && longest.description.length > 120) {
+      longest.description = `${longest.description.slice(0, 117)}...`;
+      truncated = true;
+      instructions = markdownFor({
+        runId: input.runId,
+        task: input.task,
+        actions: selected,
+        parameters: activeParameters,
+        warnings,
+        redactedCount: context.redactedCount,
+        truncated,
+      });
+      continue;
+    }
+    if (longest) {
+      longest.description = longest.description.slice(0, 80);
+      truncated = true;
+      instructions = markdownFor({
+        runId: input.runId,
+        task: input.task,
+        actions: selected,
+        parameters: activeParameters.filter((parameter) => parameter !== longest),
+        warnings,
+        redactedCount: context.redactedCount,
+        truncated,
+      });
+      if (instructions.length <= MAX_INSTRUCTION_CHARS) break;
+      continue;
+    }
+    instructions = `${instructions.slice(0, MAX_INSTRUCTION_CHARS - 40)}\n\n[truncated to size budget]`;
+    truncated = true;
+    break;
   }
 
   return {

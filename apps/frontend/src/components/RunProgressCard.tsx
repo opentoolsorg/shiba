@@ -119,7 +119,7 @@ export function RunProgressCard({
         </div>
       ) : null}
       <RunDeliverables runId={run.runId} status={run.status} expected={run.expectedDeliverables} deliverables={run.deliverables} sessionId={sessionId} />
-      <SaveRunSkill runId={run.runId} status={run.status} sessionId={sessionId} />
+      <SaveRunSkill key={`${sessionId ?? "default"}:${run.runId}`} runId={run.runId} status={run.status} sessionId={sessionId} />
       <RunLivePanel key={`${sessionId ?? "default"}:${run.runId}`} runId={run.runId} sessionId={sessionId} />
     </section>
   );

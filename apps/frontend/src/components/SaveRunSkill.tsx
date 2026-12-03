@@ -1,4 +1,4 @@
-import { useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import type { RecordedSkillDraft, RunStatus } from "@shiba/shared";
 
 function route(runId: string, sessionId?: string): string {
@@ -35,6 +35,47 @@ export function SaveRunSkill({ runId, status, sessionId }: {
   const [instructions, setInstructions] = useState("");
   const [message, setMessage] = useState("");
   const [savedSkillId, setSavedSkillId] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const previouslyFocusedRef = useRef<Element | null>(null);
+  const saveGenerationRef = useRef(0);
+  const openRef = useRef(false);
+
+  // A different run must never inherit this run's compiled draft or edits.
+  useEffect(() => {
+    saveGenerationRef.current += 1;
+    setOpen(false);
+    setLoading(false);
+    setSaving(false);
+    setDraft(null);
+    setName("");
+    setInstructions("");
+    setMessage("");
+    setSavedSkillId(null);
+  }, [runId, sessionId]);
+
+  // Modal keyboard behavior: focus the dialog on open, close on Escape while no
+  // save is pending, and restore focus when it closes.
+  useEffect(() => {
+    if (!open) return;
+    openRef.current = true;
+    previouslyFocusedRef.current = document.activeElement;
+    const dialog = dialogRef.current;
+    const focusTarget = dialog?.querySelector<HTMLElement>("button, input, textarea, [tabindex]") ?? dialog;
+    focusTarget?.focus?.();
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !saving) {
+        event.stopPropagation();
+        close();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      openRef.current = false;
+      const previous = previouslyFocusedRef.current;
+      if (previous instanceof HTMLElement) previous.focus?.();
+    };
+  }, [open]);
 
   if (status !== "completed") return null;
 
@@ -64,10 +105,14 @@ export function SaveRunSkill({ runId, status, sessionId }: {
 
   async function save() {
     if (!draft) return;
+    const generation = saveGenerationRef.current;
     setSaving(true);
     setMessage("");
     try {
       const response = await postDraft(runId, sessionId, { save: true, name, instructions });
+      // A close/reopen or run change invalidates this completion: the visible
+      // dialog no longer shows the draft that was actually submitted.
+      if (generation !== saveGenerationRef.current) return;
       const body = await response.json().catch(() => null) as { skill?: { id?: string }; error?: string } | null;
       if (!response.ok || !body?.skill?.id) {
         setMessage(errorMessage(body, "Could not save the skill draft."));
@@ -76,13 +121,18 @@ export function SaveRunSkill({ runId, status, sessionId }: {
       setSavedSkillId(body.skill.id);
       setMessage("Saved as a draft. Review and activate it separately before attaching it to a run.");
     } catch {
+      if (generation !== saveGenerationRef.current) return;
       setMessage("Could not save the skill draft.");
     } finally {
-      setSaving(false);
+      if (generation === saveGenerationRef.current) setSaving(false);
     }
   }
 
   function close() {
+    // Invalidate any in-flight save so its completion cannot mark a later
+    // reopened dialog (with different edits) as saved.
+    saveGenerationRef.current += 1;
+    setSaving(false);
     setOpen(false);
     setMessage("");
     setDraft(null);
@@ -108,6 +158,8 @@ export function SaveRunSkill({ runId, status, sessionId }: {
             role="dialog"
             aria-modal="true"
             aria-labelledby="save-run-skill-title"
+            ref={(node) => { dialogRef.current = node; }}
+            tabIndex={-1}
             className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto border border-[var(--border-1)] bg-[var(--bg)] p-4 text-[var(--fg)] shadow-overlay"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
