@@ -4,9 +4,10 @@
  * Run queue bodies and employee-tool approval cards reuse the same thread keys
  * as coding approvals (`slack:…`, `discord:…`, `telegram:…`).
  */
-import { parseChatThreadName, type ExecutionTarget } from "@shiba/shared";
+import { isTeamWorkspaceId, parseChatThreadName, type ExecutionTarget } from "@shiba/shared";
 import type { CustomAgentRecord } from "@shiba/shared";
 import { overridesFromCustomAgent, resolveCustomAgentForRun } from "./custom-agents-resolve.js";
+import { listCustomAgents } from "./custom-agents-store.js";
 import type { Env } from "./env.js";
 import { DASHBOARD_ORG_ID } from "./org-request-auth.js";
 import { hasEmployeeRunToolGrants, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
@@ -31,9 +32,28 @@ export function stripChatEmployeeToken(text: string): { slug: string | null; rem
   return { slug, remainder };
 }
 
-export function resolveChatEmployeeOrgId(env: Pick<Env, "CHAT_EMPLOYEE_ORG_ID">): string {
+export function resolveChatEmployeeOrgId(env: Pick<Env, "CHAT_EMPLOYEE_ORG_ID">, workspaceId?: string): string {
+  const workspace = workspaceId?.trim();
+  if (workspace && isTeamWorkspaceId(workspace)) return `team:${workspace}`;
   const raw = env.CHAT_EMPLOYEE_ORG_ID?.trim();
   return raw && raw.length <= 128 ? raw : DASHBOARD_ORG_ID;
+}
+
+const ROSTER_COMMAND = /^(?:employees|employee\s+list|bots|bot\s+list|roster)\s*$/i;
+export function isChatEmployeeRosterCommand(text: string): boolean {
+  return ROSTER_COMMAND.test(text.replace(/\s+/g, " ").trim());
+}
+
+export async function chatEmployeeRosterText(
+  env: Pick<Env, "AGENT_AUDIT" | "CHAT_EMPLOYEE_ORG_ID">,
+  workspaceId?: string,
+): Promise<string> {
+  if (!env.AGENT_AUDIT) return "Employee storage is not configured.";
+  const orgId = resolveChatEmployeeOrgId(env, workspaceId);
+  const agents = (await listCustomAgents(env as never, orgId)).slice(0, 20);
+  if (!agents.length) return "No employees are configured for this workspace yet. Create one in the dashboard, then route with `employee:<slug>`.";
+  const rows = agents.map((agent) => `- ${agent.config.name?.trim() || agent.slug} (\`employee:${agent.slug}\`)`);
+  return `Workspace employees:\n${rows.join("\n")}\nRoute a task with \`employee:<slug> <task>\`. Nothing runs before approval.`;
 }
 
 export type ResolveChatEmployeeResult =
@@ -44,12 +64,13 @@ export type ResolveChatEmployeeResult =
 export async function resolveChatEmployeeFromText(
   env: Pick<Env, "AGENT_AUDIT" | "CHAT_EMPLOYEE_DEFAULT" | "CHAT_EMPLOYEE_ORG_ID">,
   text: string,
+  workspaceId?: string,
 ): Promise<ResolveChatEmployeeResult> {
   const { slug: explicit, remainder } = stripChatEmployeeToken(text);
   const slug = explicit ?? env.CHAT_EMPLOYEE_DEFAULT?.trim().toLowerCase() ?? null;
   if (!slug) return { kind: "none", taskText: remainder };
   if (!env.AGENT_AUDIT) return { kind: "error", error: "Bot storage is not configured.", taskText: remainder };
-  const orgId = resolveChatEmployeeOrgId(env);
+  const orgId = resolveChatEmployeeOrgId(env, workspaceId);
   const agent = await resolveCustomAgentForRun(env, orgId, slug);
   if (!agent) {
     return {

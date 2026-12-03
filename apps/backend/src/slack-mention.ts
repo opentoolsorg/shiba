@@ -36,6 +36,8 @@ import {
 } from "./slack-thread.js";
 import {
   chatEmployeeQueueExtras,
+  chatEmployeeRosterText,
+  isChatEmployeeRosterCommand,
   resolveChatEmployeeFromText,
 } from "./chat-employee.js";
 import { requestSlackMedia } from "./slack-media-output.js";
@@ -330,6 +332,11 @@ export async function handleSlackEvent(
     try { await sendMessage(input); }
     catch (error) { console.error("Slack message post failed", redactSecrets(String(error))); }
   };
+  const strippedMentionText = stripMentionMarkersKeepLines(mentionText);
+  if (isChatEmployeeRosterCommand(strippedMentionText)) {
+    await postMessage({ channel: channelId, threadTs, text: await chatEmployeeRosterText(env) });
+    return;
+  }
   if ((!reply || event.channel_type === "im") && teamId && await requestSlackMedia(env, {
     id: body.event_id, threadName: buildSlackThreadName(teamId, channelId, threadTs),
     slackUserId: userId, text: stripMentionMarkersKeepLines(mentionText),
