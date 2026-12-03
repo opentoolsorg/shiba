@@ -146,7 +146,7 @@ export function SlackImportSection(): JSX.Element {
           <button
             type="submit"
             disabled={busy || !roomId || !slackTeamId.trim() || !slackChannelId.trim()}
-            className="self-start border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--primary)] disabled:opacity-50"
+            className="self-start border border-[var(--accent-border)]/30 bg-[var(--primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-link)] disabled:opacity-50"
           >
             {busy ? "Starting…" : "Start Slack import"}
           </button>

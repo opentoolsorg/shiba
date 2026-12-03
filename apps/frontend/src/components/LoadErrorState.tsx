@@ -17,7 +17,7 @@ export function LoadErrorState({
       <button
         type="button"
         onClick={onRetry}
-        className="text-xs font-semibold text-[var(--primary)] border border-[var(--primary)]/40 bg-[var(--primary-soft)] hover:bg-[var(--primary-soft-hover)] rounded-[var(--radius-button)] px-3 py-1.5 touch:min-h-11 transition-colors"
+        className="text-xs font-semibold text-[var(--text-link)] border border-[var(--accent-border)]/40 bg-[var(--primary-soft)] hover:bg-[var(--primary-soft-hover)] rounded-[var(--radius-button)] px-3 py-1.5 touch:min-h-11 transition-colors"
       >
         Retry
       </button>

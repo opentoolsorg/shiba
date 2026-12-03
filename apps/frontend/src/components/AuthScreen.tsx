@@ -342,7 +342,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 autoComplete="name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--primary)]"
+                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
               />
             </label>
           ) : null}
@@ -354,14 +354,14 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--primary)]"
+              className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
             />
           </label> : null}
           {mode === "reset" ? (
             <label className="flex flex-col gap-1 text-xs font-medium text-[var(--muted-foreground-2)]">
               Reset token
               <input type="text" required value={resetToken} onChange={(event) => setResetToken(event.target.value)}
-                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--primary)]" />
+                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]" />
             </label>
           ) : null}
           {mode === "invite" ? (
@@ -370,7 +370,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 Invitation token
                 <input type="password" required autoComplete="off" value={invitationToken}
                   onChange={(event) => setInvitationToken(event.target.value)}
-                  className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--primary)]" />
+                  className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]" />
               </label>
               {!invitationPolicy?.enabled ? <p role="status" className="text-sm text-[var(--muted-foreground-2)]">
                 {invitationPolicy?.reason ?? "Checking invitation enrollment availability…"}
@@ -385,7 +385,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 autoComplete="off"
                 value={setupToken}
                 onChange={(event) => setSetupToken(event.target.value)}
-                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--primary)]"
+                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
               />
             </label>
           ) : null}
@@ -399,7 +399,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 autoComplete={mode !== "signin" ? "new-password" : "current-password"}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--primary)]"
+                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
               />
             </label>
           ) : null}
@@ -414,7 +414,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           {verificationPending ? <p role="status" className="text-sm text-[var(--muted-foreground-2)]">
             Check your email and open the verification link. Keep this invitation tab open and return here to sign in after verifying. If you close it, sign in and reopen the original invitation link. You will still review and accept the workspace invitation yourself.
           </p> : null}
-          {verificationPending ? <button type="button" disabled={pending} className="min-h-11 rounded-full border border-[var(--border-1)] px-4 text-sm text-[var(--primary)] transition-colors hover:bg-[var(--secondary)] disabled:opacity-60"
+          {verificationPending ? <button type="button" disabled={pending} className="min-h-11 rounded-full border border-[var(--border-1)] px-4 text-sm text-[var(--text-link)] transition-colors hover:bg-[var(--secondary)] disabled:opacity-60"
             onClick={() => {
               setPending(true); setError(null);
               void withAuthTimeout(fetch("/api/auth/send-verification-email", { method: "POST",
@@ -439,7 +439,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
         </form>
         {mode === "signin" ? (
           <div className="flex flex-col gap-2 w-full">
-            <a href="/auth/forgot" className="text-xs text-[var(--primary)] hover:underline">Forgot password?</a>
+            <a href="/auth/forgot" className="text-xs text-[var(--text-link)] hover:underline">Forgot password?</a>
           </div>
         ) : null}
         {mode === "signin" && socialProviders.includes("slack") ? (
@@ -464,9 +464,9 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               : "Create account"}
           </button>
         ) : (
-          <a href="/app/" className="text-xs text-[var(--primary)] hover:underline">Back to sign in</a>
+          <a href="/app/" className="text-xs text-[var(--text-link)] hover:underline">Back to sign in</a>
         )}
-        {mode !== "invite" ? <button type="button" className="min-h-11 text-xs text-[var(--primary)] hover:underline"
+        {mode !== "invite" ? <button type="button" className="min-h-11 text-xs text-[var(--text-link)] hover:underline"
           onClick={() => { setMode("invite"); setError(null); setVerificationPending(false); }}>Have a team invitation?</button> : null}
       </div>
     </div>

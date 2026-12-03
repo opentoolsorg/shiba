@@ -3927,31 +3927,16 @@ function employeeConversationRoomTitle(name: string): string {
               }
             />
           ) : (!roomRoute.ready || (teamIdentityAvailable && (!teamDirectory.verified || teamDirectory.error))) && mainView !== "team" ? (
-            <section className="m-4 min-w-0 border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--fg)]" aria-label="Workspace verification"><h1 className="text-xl font-medium">{teamDirectory.loading || roomRoute.pending ? "Checking workspace access…" : "Workspace access could not be verified"}</h1>{teamDirectory.error || !roomRoute.ready && !teamDirectory.loading ? <><p className="mt-3 text-[var(--muted-foreground-2)]">{teamDirectory.error ?? "This room link is invalid or its workspace is unavailable to your account. Links do not grant access."}</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { void teamDirectory.refresh(); }}>Retry workspace access</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Open personal workspace</button></> : <p role="status" className="mt-3">Your selected workspace is being checked before conversations load.</p>}</section>
+            <section className="m-4 min-w-0 p-6 text-sm text-[var(--fg)]" aria-label="Workspace verification"><h1 className="text-xl font-medium">{teamDirectory.loading || roomRoute.pending ? "Checking workspace access…" : "Workspace access could not be verified"}</h1>{teamDirectory.error || !roomRoute.ready && !teamDirectory.loading ? <><p className="mt-3 text-[var(--muted-foreground-2)]">{teamDirectory.error ?? "This room link is invalid or its workspace is unavailable to your account. Links do not grant access."}</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { void teamDirectory.refresh(); }}>Retry workspace access</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Open personal workspace</button></> : <p role="status" className="mt-3">Your selected workspace is being checked before conversations load.</p>}</section>
           ) : restrictedTeamMember && !teamWorkspaceId && !["team", "providers", "memory"].includes(mainView) ? (
             <TeamWorkspaceView actorId={orchestratorName?.trim().toLowerCase() ?? null} invitationToken={invitationToken}
               onOpenAgents={() => openView("custom-agents")} onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
               onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
               onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }} />
           ) : personalOnlyNotice ? (
-            <section className="m-4 min-w-0 border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--fg)]" aria-label="Personal workspace feature"><h1 className="text-xl font-medium">Open this feature in your personal workspace</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">This view uses personal or deployment settings. Team messages, context and results stay in the selected team’s shared chat and Work views.</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Switch to personal workspace</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => openView("threads")}>Open team chat</button></section>
-          ) : mainView === "inbox" ? null : mainView === "operations" ? (
-            <OperationalInboxView
-              workspaceId={teamWorkspaceId || undefined}
-              onOpenApprovals={() => openView("approvals")}
-              onOpenAutomation={(id) => { setSelectedAutomationId(id ?? null); openView("automations"); }}
-              onOpenRun={(runId) => {
-                applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "steps" }, "push");
-                openView("work");
-              }}
-              onOpenHandoff={(roomId, handoffId) => {
-                setSharedRoomId(roomId);
-                setSharedHandoffId(handoffId);
-                openView(teamWorkspaceId ? "threads" : "collaboration");
-              }}
-              onOpenActivity={() => openView("activity")}
-            />
-          ) : mainView === "work" ? (
+            <section className="m-4 min-w-0 p-6 text-sm text-[var(--fg)]" aria-label="Personal workspace feature"><h1 className="text-xl font-medium">Open this feature in your personal workspace</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">This view uses personal or deployment settings. Team messages, context and results stay in the selected team’s shared chat and Work views.</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Switch to personal workspace</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => openView("threads")}>Open team chat</button></section>
+          ) : mainView === "inbox" ? null : mainView === "work" ? (
+
             <div className="flex min-h-0 flex-1 p-3 gap-3 overflow-hidden">
               <div id="work-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                 {teamWorkspaceId ? <aside className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3 text-xs"><p>Plan your first team task with optional role and employee choices. Saved drafts start no work.</p><button type="button" disabled={authMode !== "better-auth"} className="min-h-11 border border-[var(--line)] px-3 disabled:opacity-50" onClick={() => setShowFirstRun(true)}>{authMode === "better-auth" ? "Set up a team task" : "Saved setup requires email sign-in"}</button></aside> : null}
@@ -4227,7 +4212,7 @@ function employeeConversationRoomTitle(name: string): string {
                     setMainView("work");
                   } : undefined}
                   workspaceLabel={teamWorkspace?.name ?? "Personal"}
-                  threadAccessory={!threadHasWork && sessionApiAvailable && activeWebSession && selectedSessionId !== "default" ? (
+                  threadAccessory={sessionApiAvailable && activeWebSession && selectedSessionId !== "default" ? (
                     <ThreadTitleEditor key={selectedSessionId} sessionId={selectedSessionId} name={activeWebSession.name} onRenamed={(renamed) => setWebSessions((current) => applyThreadRename(current, renamed))} />
                   ) : undefined}
                   actions={[
@@ -4237,139 +4222,10 @@ function employeeConversationRoomTitle(name: string): string {
                   ]}
                 />
                 {showEmployeeOnboarding ? <div className="max-h-[65vh] shrink-0 overflow-y-auto"><EmployeeOnboarding onSelect={setupEmployee} onSkip={dismissEmployeeOnboarding} /></div> : null}
-                {/* Keep the existing session actions on nonempty threads. */}
-                <div className={`${threadHasWork ? "flex" : "hidden"} border-b border-[var(--border-1)] bg-[var(--card)]/60 px-3 sm:px-5 xl:px-6 py-2.5 items-center justify-between gap-3 shrink-0`}>
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {/* Desktop sidebar toggle button */}
-                    <Tooltip
-                      content={sessionsCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                      shortcut="⌘B"
-                      side="bottom"
-                    >
-                      <button
-                        type="button"
-                        onClick={toggleSessionsCollapsed}
-                        aria-label={sessionsCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                        aria-expanded={!sessionsCollapsed}
-                        className="hidden lg:flex w-7 h-7 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] items-center justify-center transition-colors shrink-0"
-                      >
-                        <svg
-                          aria-hidden="true"
-                          className="w-4 h-4"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          {sessionsCollapsed ? (
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={1.8}
-                              d="M13 5l7 7-7 7M5 5l7 7-7 7"
-                            />
-                          ) : (
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={1.8}
-                              d="M11 19l-7-7 7-7m8 14l-7-7 7-7"
-                            />
-                          )}
-                        </svg>
-                      </button>
-                    </Tooltip>
-
-                    {/* Mobile open sessions button */}
-                    <Tooltip content="Open sessions drawer" side="bottom">
-                      <button
-                        type="button"
-                        onClick={() => setMobileSessionsOpen(true)}
-                        aria-label="Open sessions"
-                        className="lg:hidden w-7 h-7 touch:w-11 touch:h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] flex items-center justify-center transition-colors shrink-0"
-                      >
-                        <svg
-                          aria-hidden="true"
-                          className="w-4 h-4"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={1.8}
-                            d="M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4M15 4h4a1 1 0 011 1v14a1 1 0 01-1 1h-4M12 4v16"
-                          />
-                        </svg>
-                      </button>
-                    </Tooltip>
-
-                    <Tooltip content="Shiba Coding Agent" side="bottom">
-                      <span className="shrink-0 cursor-default">
-                        <ShibaMark className="size-6" decorative />
-                      </span>
-                    </Tooltip>
-<ConversationWorkspaceHeading
-                      title={appToolsWork && conversationMode === "work" ? activeWebSession?.name ?? "New app task" : liveSession ? liveSession.title : "New coding task"}
-                      mode={conversationMode}
-                      appToolsWork={appToolsWork}
-                      executionTargetKind={executionTargetKind}
-                      runTarget={runTarget}
-                      repoUrl={repoUrl}
-                      artifactWorkspaceName={artifactWorkspaceName}
-                      machineName={localComputers.find((computer) => computer.machineId === selectedLocalMachineId)?.hostname}
-                    />
-                    {threadHasWork && sessionApiAvailable && activeWebSession && selectedSessionId !== "default" ? (
-                      <ThreadTitleEditor
-                        key={selectedSessionId}
-                        sessionId={selectedSessionId}
-                        name={activeWebSession.name}
-                        onRenamed={(renamed) => setWebSessions((current) => applyThreadRename(current, renamed))}
-                      />
-                    ) : null}
-                    <span
-                      className={conversationMode === "chat"
-                        ? "text-[10px] font-mono font-bold uppercase tracking-wider border border-[var(--primary)]/40 text-[var(--primary)] px-2 py-0.5 shrink-0"
-                        : `text-[10px] font-mono font-bold uppercase tracking-wider border px-2 py-0.5 shrink-0 ${statusChipClass(liveSession?.status ?? "ready")}`}
-                    >
-                      {conversationMode === "chat" ? "Chat only" : statusLabel(liveSession?.status ?? "ready")}
-                    </span>
-                  </div>
-
-                  <div className="hidden md:flex items-center gap-4 text-xs font-mono text-[var(--muted-foreground-2)] shrink-0">
-                    <Tooltip content="Tool runs currently in flight" side="bottom">
-                      <span className="cursor-default">
-                        <span className="text-[var(--muted-foreground-2)]">Active</span>{" "}
-                        <span className="text-[var(--primary)] font-bold">{toolRuns.length}</span>
-                      </span>
-                    </Tooltip>
-                    <Tooltip content="Actions waiting for human approval" side="bottom">
-                      <span className="cursor-default">
-                        <span className="text-[var(--muted-foreground-2)]">Approvals</span>{" "}
-                        <span
-                          className={
-                            pendingApprovals.length + visibleStoredApprovals.length > 0
-                              ? "font-bold text-[var(--warning-fg)]"
-                              : "font-bold text-[var(--muted-foreground-2)]"
-                          }
-                        >
-                          {pendingApprovals.length + visibleStoredApprovals.length}
-                        </span>
-                      </span>
-                    </Tooltip>
-                    <Tooltip content="Retained runs in this workspace" side="bottom">
-                      <span className="cursor-default">
-                        <span className="text-[var(--muted-foreground-2)]">Runs</span>{" "}
-                        <span className="text-[var(--fg)] font-bold">{allRuns.length}</span>
-                      </span>
-                    </Tooltip>
-                  </div>
-                </div>
-
                 {/* PENDING APPROVALS STRIP */}
                 {pendingApprovalCount > 0 ||
                 approvalAnnouncement ? (
-                  <div className="bg-[var(--card)] border-b border-[var(--border-1)] px-3 sm:px-5 xl:px-6 py-3 flex items-center justify-between gap-3 shadow-[var(--sh-card)] z-10 shrink-0">
+                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-1)] px-3 py-2 sm:px-5 xl:px-6">
                     <p
                       className="text-sm font-medium text-[var(--fg)]"
                       role="status"
@@ -4406,7 +4262,7 @@ function employeeConversationRoomTitle(name: string): string {
                       <button
                         type="button"
                         onClick={() => setMainView("approvals")}
-                        className="shrink-0 text-xs font-semibold text-[var(--warning-fg)] border border-[color-mix(in_oklch,var(--warning-fg)_40%,transparent)] bg-[color-mix(in_oklch,var(--warning-fg)_10%,transparent)] hover:bg-[var(--warning-fg)]/15 rounded-[var(--radius-button)] px-3 py-1.5 touch:min-h-11 transition-colors"
+                        className="min-h-9 shrink-0 rounded-[var(--radius-button)] px-3 text-xs font-medium text-[var(--warning-fg)] transition-colors hover:bg-[var(--secondary)] touch:min-h-11"
                       >
                         Review
                       </button>
@@ -4425,7 +4281,7 @@ function employeeConversationRoomTitle(name: string): string {
                       >
                         <svg
                           aria-hidden="true"
-                          className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5"
+                          className="w-4 h-4 text-[var(--text-link)] shrink-0 mt-0.5"
                           fill="none"
                           viewBox="0 0 24 24"
                           stroke="currentColor"
@@ -4484,8 +4340,8 @@ function employeeConversationRoomTitle(name: string): string {
                   </div>
                 ) : null}
 
-                <details className={`${runtimeMainEmployee ? "hidden " : ""}mx-3 mt-3 shrink-0 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)]/70 px-3 py-2 sm:mx-5 xl:mx-8`}>
-                  <summary className="cursor-pointer select-none text-xs font-medium text-[var(--muted-foreground-1)]">
+                <details className={`${runtimeMainEmployee ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}>
+                  <summary className="cursor-pointer select-none text-[11px] font-medium text-[var(--muted-foreground-3)] transition-colors hover:text-[var(--fg)]">
                     Task history · {taskHistoryItems.length}
                   </summary>
                   <div className="mt-3 max-h-[35vh] overflow-y-auto">
@@ -4566,7 +4422,7 @@ function employeeConversationRoomTitle(name: string): string {
                   className={
                     chat.messages.length === 0 && !reviewThreadId
                       ? `flex flex-col min-h-0 ${conversationMode === "chat" ? "flex-auto xl:flex-1" : "flex-1"}`
-                      : "border-t border-[var(--border-1)] bg-[var(--card)]/60 px-3 sm:px-5 xl:px-8 pt-3 sm:pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))] shrink-0"
+                      : "shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
                   }
                   style={runtimeMainEmployee ? { display: "none" } : undefined}
                 >
@@ -4585,11 +4441,11 @@ function employeeConversationRoomTitle(name: string): string {
                   {firstRunProgress?.draftTask ? <section aria-label="Saved first task draft" className="mx-3 mt-3 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]">
                     <strong>{firstRunProgress.draftTask.preparedAt ? "First task draft saved" : "First task setup saved"}</strong>
                     <p className="mt-1 break-words">{firstRunProgress.draftTask.goal || "Continue shaping your first outcome."}</p>
-                    <div className="mt-2 flex flex-wrap gap-3"><button type="button" onClick={openFirstRun} className="text-[var(--primary)]">Review setup draft</button>{preparedOnboardingSelection ? <button type="button" onClick={() => applyOnboardingDraft(preparedOnboardingSelection)} className="text-[var(--primary)]">Use first task draft</button> : null}</div>
+                    <div className="mt-2 flex flex-wrap gap-3"><button type="button" onClick={openFirstRun} className="text-[var(--text-link)]">Review setup draft</button>{preparedOnboardingSelection ? <button type="button" onClick={() => applyOnboardingDraft(preparedOnboardingSelection)} className="text-[var(--text-link)]">Use first task draft</button> : null}</div>
                     <p className="mt-2 text-[var(--muted-foreground-2)]">Saved brief only. Employee configuration and access are checked before work starts.</p>
-                    {firstRunProgress.draftTask.employeeTemplateId && !firstRunProgress.draftTask.employeeId ? <button type="button" className="mt-2 text-[var(--primary)]" onClick={() => { setInitialEmployeeTemplateId(firstRunProgress.draftTask?.employeeTemplateId ?? null); openView("custom-agents"); }}>Configure suggested employee</button> : null}
+                    {firstRunProgress.draftTask.employeeTemplateId && !firstRunProgress.draftTask.employeeId ? <button type="button" className="mt-2 text-[var(--text-link)]" onClick={() => { setInitialEmployeeTemplateId(firstRunProgress.draftTask?.employeeTemplateId ?? null); openView("custom-agents"); }}>Configure suggested employee</button> : null}
                   </section> : null}
-                  {composerVisible && selectedOnboardingDraftRef ? <div role="group" aria-label="Selected first-task goal" className="mx-3 mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--fg)]"><span>First-task goal · v{selectedOnboardingDraftRef.version}{!activeOnboardingRef ? " · saved version needs review" : ""}</span><button type="button" onClick={() => setSelectedOnboardingDraftRef(null)} className="text-[var(--primary)]">Remove first-task goal link</button></div> : null}
+                  {composerVisible && selectedOnboardingDraftRef ? <div role="group" aria-label="Selected first-task goal" className="mx-3 mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--fg)]"><span>First-task goal · v{selectedOnboardingDraftRef.version}{!activeOnboardingRef ? " · saved version needs review" : ""}</span><button type="button" onClick={() => setSelectedOnboardingDraftRef(null)} className="text-[var(--text-link)]">Remove first-task goal link</button></div> : null}
                   {pendingOnboardingDraft ? <section role="alertdialog" aria-modal="false" aria-label="Replace unsent task" className="mx-3 mt-3 border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]"><p>Replace the unsent task with your saved first task draft?</p><div className="mt-2 flex gap-3"><button type="button" onClick={() => setPendingOnboardingDraft(null)}>Keep current task</button><button type="button" onClick={() => applyOnboardingDraft(pendingOnboardingDraft, true)}>Replace with saved draft</button></div></section> : null}
                   {conversationMode === "chat" && chat.messages.length > 0 ? (
                     <div className="flex justify-end px-3 sm:px-5 xl:px-8 pt-2">
@@ -4955,7 +4811,7 @@ function employeeConversationRoomTitle(name: string): string {
             <SpacesView />
           ) : mainView === "custom-agents" ? (
             <div className="flex min-h-0 flex-1 flex-col">
-              {firstRunProgress?.draftTask ? <section aria-label="Return to first task setup" className="border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-3 text-xs text-[var(--fg)]"><p>Configure and save an employee here. Then choose its saved version for your first task.</p><button type="button" className="mt-2 text-[var(--primary)]" onClick={() => { void updateFirstRunProgress({ action: "save-draft", draftTask: { currentStep: "employee" } }).then(() => { openFirstRun(); setJourneyStage("employee"); }).catch(() => setNotice("Setup could not be opened. Retry from your saved first task draft.")); }}>Choose saved employee in setup</button></section> : null}
+              {firstRunProgress?.draftTask ? <section aria-label="Return to first task setup" className="border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-3 text-xs text-[var(--fg)]"><p>Configure and save an employee here. Then choose its saved version for your first task.</p><button type="button" className="mt-2 text-[var(--text-link)]" onClick={() => { void updateFirstRunProgress({ action: "save-draft", draftTask: { currentStep: "employee" } }).then(() => { openFirstRun(); setJourneyStage("employee"); }).catch(() => setNotice("Setup could not be opened. Retry from your saved first task draft.")); }}>Choose saved employee in setup</button></section> : null}
             {workspaceEmployee ? (
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                 <button type="button" className="m-4 mb-0 min-h-11 self-start border border-[var(--border-1)] px-3 text-xs" onClick={() => setWorkspaceEmployee(null)}>Back to employees</button>
