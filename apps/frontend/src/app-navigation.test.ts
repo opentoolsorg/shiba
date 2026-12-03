@@ -54,6 +54,29 @@ describe("deployed navigation contracts", () => {
     expect(readNavigationView("/app/", "?tab=unknown&view=providers")).toBe("providers");
     expect(readNavigationView("/missing/", "?tab=unknown")).toBeNull();
   });
+  it("emits canonical container URLs for retired flat surfaces", () => {
+    expect(pathForView("operations")).toBe("/home/?tab=operations");
+    expect(pathForView("approvals")).toBe("/home/?tab=approvals");
+    expect(pathForView("collaboration")).toBe("/threads/?tab=collaboration");
+    expect(pathForView("tasks")).toBe("/work/?tab=tasks");
+    expect(pathForView("diff")).toBe("/work/?tab=diff");
+    expect(pathForView("automations")).toBe("/work/?tab=automations");
+    expect(pathForView("outputs")).toBe("/work/?tab=outputs");
+    expect(pathForView("employee-tools")).toBe("/custom-agents/?tab=employee-tools");
+    expect(pathForView("files")).toBe("/memory/?tab=files");
+    expect(pathForView("providers")).toBe("/settings/?tab=providers");
+    expect(pathForView("dashboard")).toBe("/home/");
+    expect(pathForView("chief-of-staff")).toBe("/home/?tab=chief-of-staff");
+  });
+  it("reads canonical surface tabs as their hosted internal surface", () => {
+    expect(readNavigationView("/home/", "?tab=operations")).toBe("operations");
+    expect(readNavigationView("/home/", "?tab=approvals")).toBe("approvals");
+    expect(readNavigationView("/threads/", "?tab=collaboration")).toBe("collaboration");
+    expect(readNavigationView("/work/", "?tab=tasks")).toBe("tasks");
+    expect(readNavigationView("/custom-agents/", "?tab=employee-tools")).toBe("employee-tools");
+    expect(readNavigationView("/memory/", "?tab=files")).toBe("files");
+    expect(readNavigationView("/settings/", "?tab=providers")).toBe("providers");
+  });
   it("resolves persisted work selection without confusing layout and destination selectors", () => {
     expect(readNavigationView("/app/", "?view=board&task=task-1&tab=diff")).toBe("work");
     expect(readNavigationView("/work/", "?view=timeline")).toBe("work");

@@ -872,7 +872,7 @@ describe("employee directory and hire design", () => {
     const boundaries = within(profile).getByRole("complementary", { name: "Boundaries" });
     expect(within(boundaries).getByText(/grants no tool or app access/)).toBeTruthy();
     const link = within(boundaries).getByRole("link", { name: /Review employee tool policy/ });
-    expect(link.getAttribute("href")).toBe("/employee-tools/");
+    expect(link.getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
     expect(request.mock.calls.every((call) => !(call as unknown as [unknown, RequestInit?])[1]?.method)).toBe(true);
@@ -923,7 +923,7 @@ describe("employee directory and hire design", () => {
     await screen.findByText("No bots");
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
     expect(within(stage).getByText(/need your approval of the exact task before anything runs/)).toBeTruthy();
-    expect(within(stage).getByRole("link", { name: /Review employee tool policy/ }).getAttribute("href")).toBe("/employee-tools/");
+    expect(within(stage).getByRole("link", { name: /Review employee tool policy/ }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
   });
 
   it("opens the editor's tool policy in a new tab instead of leaving an unsaved edit", async () => {
@@ -940,7 +940,7 @@ describe("employee directory and hire design", () => {
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
     const link = within(stage).getByRole("link", { name: /Review employee tool policy/ });
     expect(link).toHaveProperty("target", "_blank");
-    expect(link.getAttribute("href")).toBe("/employee-tools/");
+    expect(link.getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
     fireEvent.click(link);
     expect(onOpenToolPolicy).not.toHaveBeenCalled();
     expect(name).toHaveProperty("value", "Unsaved Auditor");

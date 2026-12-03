@@ -76,36 +76,40 @@ export function pairFailureMessage(code: PairFailureCode): string {
   return PAIR_FAILURE_MESSAGES[code];
 }
 
-/** Views the shell can open in the dashboard. The page at that path is the dashboard's. */
-export type DesktopViewName =
-  | "work"
-  | "dashboard"
-  | "tasks"
-  | "threads"
-  | "activity"
-  | "analytics"
-  | "diff"
-  | "approvals"
-  | "swarm"
-  | "collaboration"
-  | "team"
-  | "agents"
-  | "inbox"
-  | "memory"
-  | "files"
-  | "notes"
-  | "projects"
-  | "outputs"
-  | "automations"
-  | "providers"
-  | "integrations"
-  | "skills"
-  | "spaces"
-  | "custom-agents"
-  | "employee-tools"
-  | "chief-of-staff"
-  | "remote"
-  | "settings";
+/** Views the shell can open in the dashboard. Legacy names remain accepted inputs; dashboardPath aliases them. */
+export const DESKTOP_VIEW_NAMES = [
+  "home",
+  "work",
+  "operations",
+  "dashboard",
+  "tasks",
+  "threads",
+  "activity",
+  "analytics",
+  "diff",
+  "approvals",
+  "swarm",
+  "collaboration",
+  "team",
+  "agents",
+  "inbox",
+  "memory",
+  "files",
+  "notes",
+  "projects",
+  "outputs",
+  "automations",
+  "providers",
+  "integrations",
+  "skills",
+  "spaces",
+  "custom-agents",
+  "employee-tools",
+  "chief-of-staff",
+  "remote",
+  "settings",
+] as const;
+export type DesktopViewName = (typeof DESKTOP_VIEW_NAMES)[number];
 
 export type DesktopFailure = { ok: false; error: string };
 

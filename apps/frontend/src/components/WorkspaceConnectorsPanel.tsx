@@ -295,7 +295,7 @@ function OwnedAppAccounts({
               <h3 className="text-lg">Integration catalog</h3>
               <p className="mt-1 text-xs text-[var(--ink-2)]">Browse reference integrations below, or open the provider catalog for all available services.</p>
             </div>
-            <a className={BUTTON} href="/integrations/?tab=mcp">Set up MCP servers</a>
+            <a className={BUTTON} href="/settings/?tab=integrations&integration=mcp">Set up MCP servers</a>
           </div>
           <IntegrationCatalogDirectory
             bindingInputs={bindingInputs}

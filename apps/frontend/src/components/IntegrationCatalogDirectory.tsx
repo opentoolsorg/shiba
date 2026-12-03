@@ -236,7 +236,7 @@ function IntegrationSection({
                 <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-1)] pt-3">
                 {row.providerItem?.connectable && !row.providerItem.isConnected && onConnect ? <button type="button" disabled={Boolean(connectingKey)} onClick={() => { if (row.providerItem) onConnect(row.providerItem); }} className="min-h-11 border border-[var(--border-1)] px-3 text-xs text-[var(--text-link)] disabled:opacity-50">{connectingKey === row.providerItem.providerKey ? "Connecting…" : "Connect app"}</button> : null}
                 {row.providerItem && !row.providerItem.connectable && !row.providerItem.isConnected ? <span className="self-center text-[10px] text-[var(--muted-foreground-2)]">{row.providerItem.setupState === "needs_configuration" ? "OAuth app setup required" : row.providerItem.setupState === "unverified" ? "Sign-in readiness unverified" : "Operator credential setup required"}</span> : null}
-                {entry && CURATED_MCP_VENDORS.some((vendor) => vendor.catalogId === entry.id) ? <a href={`/integrations/?tab=mcp#mcp-preset-${entry.id}`} className="inline-flex min-h-11 items-center border border-[var(--border-1)] px-3 text-xs text-[var(--text-link)]">Configure MCP</a> : null}
+                {entry && CURATED_MCP_VENDORS.some((vendor) => vendor.catalogId === entry.id) ? <a href={`/settings/?tab=integrations&integration=mcp#mcp-preset-${entry.id}`} className="inline-flex min-h-11 items-center border border-[var(--border-1)] px-3 text-xs text-[var(--text-link)]">Configure MCP</a> : null}
                 {row.docsUrl ? (
                   <a
                     href={row.docsUrl}
