@@ -1,4 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
+import { getAgentByName } from "agents/routing";
+import type { CollaborationAgentPresenceStatus, CollaborationHumanPresenceStatus, CollaborationPresenceViewer } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { isRunRoomEvent, MAX_RUN_ROOM_EVENTS, MAX_RUN_JOURNAL_FRAMES, MAX_RUN_JOURNAL_EVENTS, MAX_RUN_JOURNAL_CHARS, MAX_RUN_JOURNAL_BATCH_EVENTS, MAX_RUN_JOURNAL_BATCH_CHARS, type RunJournalIdentity, type RunJournalBatch, type RunRoomEvent, type RunRoomFrame, type RunRoomIdentity } from "./run-room-events.js";
 import { isValidSessionId } from "./web-sessions.js";
@@ -7,6 +9,7 @@ import { canReadCollaborationRoom, isCollaborationRoomIdentity, type Collaborati
 import { RunOutputArchiveStore } from "./run-output-archive-store.js";
 import { verifyArchiveAuthorization, verifyArchiveSource, observeArchiveSource, type ArchiveSourceProof } from "./run-output-archive.js";
 import { assertArchiveReservationCurrent } from "./run-output-archive-reservations.js";
+import { flag } from "./config/flags.js";
 
 const VIEWER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MESSAGE_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -27,6 +30,8 @@ const STREAM_TTL_MS = 2 * 60_000;
 const JOURNAL_ID = /^[a-f0-9]{64}$/;
 const MEMBERSHIP_RECHECK_MS = 15_000;
 const MAX_COLLABORATION_SOCKETS = 64;
+// 64 socket viewers plus this bound stay below the client's 100-viewer frame cap.
+const MAX_COLLABORATION_AGENT_VIEWERS = 32;
 
 interface RunJournalRow {
   [key: string]: string | number;
@@ -59,16 +64,11 @@ interface RoomSocketAttachment {
   lastSeenAt?: number;
 }
 
-type PresenceStatus = "online" | "away";
+type PresenceStatus = CollaborationHumanPresenceStatus;
+type CollaborationViewer = CollaborationPresenceViewer;
 
-interface CollaborationViewer {
-  viewerId: string;
-  label: string;
-  typing: boolean;
-  cursor: RoomCursor | null;
-  status: PresenceStatus;
-  lastSeenAt: number;
-}
+type CollaborationAgentPresenceCacheEntry = Extract<CollaborationPresenceViewer, { actorKind: "agent" }>;
+type CollaborationHumanPresenceViewer = Extract<CollaborationPresenceViewer, { actorKind: "human" }>;
 
 interface RoomViewer {
   viewerId: string;
@@ -150,8 +150,46 @@ function attachmentFor(socket: WebSocket): RoomSocketAttachment | null {
   return null;
 }
 
+interface CollaborationAgentMembershipRow {
+  actor_id: string;
+  display_name: string;
+}
+
+interface CollaborationAgentHandoffRow {
+  recipient_actor_id: string;
+  approval_id: string | null;
+  run_id: string | null;
+  executor_agent_name: string | null;
+  created_at: number;
+}
+
+interface CollaborationAgentClaimRow {
+  actor_id: string;
+  claimed_at: number | null;
+}
+
+interface CollaborationRunEvidence {
+  approvalStatus?: string;
+  runStatus?: string;
+}
+
+async function collaborationAgentViewerId(actorId: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`shiba-agent-presence:${actorId}`)));
+  const hex = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const variant = ((Number.parseInt(hex[16] ?? "0", 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+function isActiveRunStatus(status: string | undefined): boolean {
+  return status === "pending" || status === "running";
+}
+
 export class ConversationRoom extends DurableObject<Env> {
   private readonly outputArchives: RunOutputArchiveStore;
+  private collaborationAgentPresence: CollaborationAgentPresenceCacheEntry[] = [];
+  private collaborationAgentPresenceRefreshedAt = 0;
+  private collaborationAgentPresenceExpiresAt = 0;
+  private collaborationAgentPresenceRefresh: Promise<void> | undefined;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.outputArchives = new RunOutputArchiveStore(ctx.storage.sql);
@@ -297,6 +335,7 @@ export class ConversationRoom extends DurableObject<Env> {
     } satisfies RoomSocketAttachment);
     this.ctx.acceptWebSocket(server);
     const sockets = [...authorized, server];
+    await this.refreshCollaborationAgentPresence(identity);
     this.send(server, { type: "collaboration:snapshot", roomId: identity.roomId, selfViewerId: viewerId, viewers: this.collaborationViewers(sockets) });
     this.broadcastCollaborationPresence(sockets, identity.roomId);
     await this.scheduleMaintenanceAlarm();
@@ -307,9 +346,119 @@ export class ConversationRoom extends DurableObject<Env> {
   async notifyCollaborationChange(identity: CollaborationRoomIdentity): Promise<void> {
     if (!isCollaborationRoomIdentity(identity) || !this.bindIdentity(`collaboration:${identity.tenantId}:${identity.workspaceId}`, identity.roomId)) throw new Error("Invalid collaboration room identity.");
     const sockets = await this.authorizedCollaborationSockets();
+    await this.refreshCollaborationAgentPresence(identity);
     for (const socket of sockets) this.send(socket, { type: "collaboration:refresh", roomId: identity.roomId });
     this.broadcastCollaborationPresence(sockets, identity.roomId);
     await this.scheduleMaintenanceAlarm();
+  }
+
+  private agentPresenceEnabled(): boolean {
+    return flag(this.env, "SHIBA_AGENT_PRESENCE_V2") === "1";
+  }
+
+  /** Read-only derivation, bounded to one refresh per presence TTL per room. */
+  private async refreshCollaborationAgentPresence(identity: CollaborationRoomIdentity): Promise<void> {
+    const now = Date.now();
+    if (!this.agentPresenceEnabled()) {
+      this.collaborationAgentPresence = [];
+      this.collaborationAgentPresenceExpiresAt = 0;
+      return;
+    }
+    if (this.collaborationAgentPresenceRefresh) return this.collaborationAgentPresenceRefresh;
+    if (this.collaborationAgentPresenceRefreshedAt + PRESENCE_TTL_MS > now) return;
+    this.collaborationAgentPresenceRefreshedAt = now;
+    const refresh = (async () => {
+      try {
+        this.collaborationAgentPresence = await this.deriveCollaborationAgentPresence(identity, now);
+        this.collaborationAgentPresenceExpiresAt = Date.now() + PRESENCE_TTL_MS;
+      } catch {
+        // Presence is fail-closed: when the cached derivation expires, agents render idle.
+      }
+    })().finally(() => {
+      if (this.collaborationAgentPresenceRefresh === refresh) this.collaborationAgentPresenceRefresh = undefined;
+    });
+    this.collaborationAgentPresenceRefresh = refresh;
+    await refresh;
+  }
+
+  private async deriveCollaborationAgentPresence(identity: CollaborationRoomIdentity, now: number): Promise<CollaborationAgentPresenceCacheEntry[]> {
+    const members = await this.env.AGENT_AUDIT.prepare(
+      `SELECT actor_id,display_name FROM collaboration_memberships
+       WHERE tenant_id=? AND workspace_id=? AND room_id=? AND status='active' AND actor_kind='agent'
+       ORDER BY actor_id LIMIT ?`,
+    ).bind(identity.tenantId, identity.workspaceId, identity.roomId, MAX_COLLABORATION_AGENT_VIEWERS).all<CollaborationAgentMembershipRow>();
+    const memberRows = members.results ?? [];
+    if (memberRows.length === 0) return [];
+    const [handoffs, claims] = await Promise.all([
+      this.env.AGENT_AUDIT.prepare(
+        `SELECT h.handoff_id,h.recipient_actor_id,h.approval_id,h.run_id,h.executor_agent_name,h.created_at
+         FROM collaboration_handoffs h
+         WHERE h.tenant_id=? AND h.workspace_id=? AND h.room_id=? AND h.status='active' AND h.recipient_actor_id LIKE 'agent:%'
+           AND NOT EXISTS (
+             SELECT 1 FROM collaboration_handoffs newer
+             WHERE newer.tenant_id=h.tenant_id AND newer.workspace_id=h.workspace_id AND newer.room_id=h.room_id
+               AND newer.recipient_actor_id=h.recipient_actor_id AND newer.status='active'
+               AND (newer.created_at>h.created_at OR (newer.created_at=h.created_at AND newer.handoff_id>h.handoff_id))
+           )
+         ORDER BY h.created_at DESC LIMIT 32`,
+      ).bind(identity.tenantId, identity.workspaceId, identity.roomId).all<CollaborationAgentHandoffRow & { handoff_id: string }>(),
+      this.env.AGENT_AUDIT.prepare(
+        `SELECT actor_id,MAX(claimed_at) AS claimed_at FROM collaboration_reply_claims
+         WHERE tenant_id=? AND workspace_id=? AND room_id=? GROUP BY actor_id`,
+      ).bind(identity.tenantId, identity.workspaceId, identity.roomId).all<CollaborationAgentClaimRow>(),
+    ]);
+    const handoffRows = handoffs.results ?? [];
+    const latestClaimAt = new Map((claims.results ?? []).map((row) => [row.actor_id, Number(row.claimed_at ?? 0)]));
+    const evidence = new Map<string, CollaborationRunEvidence>();
+    await Promise.all(handoffRows.map(async (row) => {
+      if (!row.approval_id || !row.executor_agent_name) return;
+      evidence.set(row.handoff_id, await this.readCollaborationRunEvidence(row.executor_agent_name, row.approval_id, row.run_id));
+    }));
+    return Promise.all(memberRows.map(async (member) => {
+      const handoff = handoffRows.find((row) => row.recipient_actor_id === member.actor_id);
+      const runEvidence = handoff ? evidence.get(handoff.handoff_id) : undefined;
+      let status: CollaborationAgentPresenceStatus = "idle";
+      if (handoff) {
+        if (isActiveRunStatus(runEvidence?.runStatus)) status = "working";
+        else if (!handoff.approval_id || runEvidence?.approvalStatus === "pending") status = "waiting-on-approval";
+      } else if ((latestClaimAt.get(member.actor_id) ?? 0) + PRESENCE_TTL_MS > now) {
+        // A claim can win the race before its durable handoff insert is visible.
+        status = "waiting-on-approval";
+      }
+      return {
+        viewerId: await collaborationAgentViewerId(member.actor_id),
+        actorKind: "agent",
+        label: member.display_name || member.actor_id,
+        typing: false,
+        cursor: null,
+        status,
+        lastSeenAt: now,
+      } satisfies CollaborationAgentPresenceCacheEntry;
+    }));
+  }
+
+  private async readCollaborationRunEvidence(executorAgentName: string, approvalId: string, runId: string | null): Promise<CollaborationRunEvidence> {
+    if (!this.env.CodingOrchestrator) return {};
+    try {
+      const owner = await getAgentByName(this.env.CodingOrchestrator, executorAgentName);
+      const [approvalResponse, runResponse] = await Promise.all([
+        owner.fetch("https://internal/api/approvals"),
+        runId ? owner.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`) : Promise.resolve(null),
+      ]);
+      const approvalBody = approvalResponse.ok
+        ? await approvalResponse.json().catch(() => ({})) as { approvals?: Array<{ approvalId?: string; status?: string }>; decided?: Array<{ approvalId?: string; status?: string }> }
+        : {};
+      const approval = [...(approvalBody.approvals ?? []), ...(approvalBody.decided ?? [])].find((item) => item.approvalId === approvalId);
+      const runBody = runResponse?.ok
+        ? await runResponse.json().catch(() => ({})) as { run?: { status?: string } }
+        : {};
+      return {
+        ...(typeof approval?.status === "string" ? { approvalStatus: approval.status } : {}),
+        ...(typeof runBody.run?.status === "string" ? { runStatus: runBody.run.status } : {}),
+      };
+    } catch {
+      return {};
+    }
   }
 
   private async authorizedCollaborationSockets(): Promise<WebSocket[]> {
@@ -340,19 +489,29 @@ export class ConversationRoom extends DurableObject<Env> {
       const lastSeenAt = attachment.lastSeenAt ?? now;
       // Presence lives in DO memory only; a silent socket expires instead of lingering.
       if (lastSeenAt + PRESENCE_TTL_MS <= now) continue;
-      const next: CollaborationViewer = {
-        viewerId: attachment.viewerId, label: attachment.actorId,
+      const next: CollaborationHumanPresenceViewer = {
+        viewerId: attachment.viewerId, label: attachment.actorId, actorKind: "human",
         typing: attachment.typing && attachment.typingAt + TYPING_TTL_MS > now,
         cursor: attachment.cursor && attachment.cursorAt + CURSOR_TTL_MS > now ? attachment.cursor : null,
         status: attachment.status ?? "online", lastSeenAt,
       };
       const current = viewers.get(attachment.viewerId);
       // One person may hold several tabs: any online tab makes them online.
-      viewers.set(attachment.viewerId, current ? {
+      viewers.set(attachment.viewerId, current?.actorKind === "human" ? {
         ...next, typing: current.typing || next.typing, cursor: next.cursor ?? current.cursor,
         status: current.status === "online" || next.status === "online" ? "online" : "away",
         lastSeenAt: Math.max(current.lastSeenAt, next.lastSeenAt),
       } : next);
+    }
+    if (this.agentPresenceEnabled()) {
+      for (const agent of this.collaborationAgentPresence) {
+        viewers.set(agent.viewerId, {
+          ...agent,
+          // A derivation is only authoritative inside the presence TTL. When it
+          // cannot be refreshed, fail closed to idle rather than imply a live run.
+          status: this.collaborationAgentPresenceExpiresAt > now ? agent.status : "idle",
+        });
+      }
     }
     return [...viewers.values()];
   }
@@ -1003,8 +1162,9 @@ export class ConversationRoom extends DurableObject<Env> {
 
   private async refreshCollaborationPresence(): Promise<void> {
     const sockets = await this.authorizedCollaborationSockets();
-    const roomId = sockets[0] && attachmentFor(sockets[0])?.collaboration?.roomId;
-    if (roomId) this.broadcastCollaborationPresence(sockets, roomId);
+    const identity = sockets[0] && attachmentFor(sockets[0])?.collaboration;
+    if (identity) await this.refreshCollaborationAgentPresence(identity);
+    if (identity) this.broadcastCollaborationPresence(sockets, identity.roomId);
   }
 
   private async scheduleMaintenanceAlarm(): Promise<void> {
@@ -1019,6 +1179,9 @@ export class ConversationRoom extends DurableObject<Env> {
       ...(attachment.typing ? [attachment.typingAt + TYPING_TTL_MS] : []),
       ...(attachment.cursor ? [attachment.cursorAt + CURSOR_TTL_MS] : []),
     ]);
+    if (attachments.some((attachment) => attachment.collaboration) && this.agentPresenceEnabled() && this.collaborationAgentPresenceRefreshedAt > 0) {
+      expiries.push(this.collaborationAgentPresenceRefreshedAt + PRESENCE_TTL_MS);
+    }
     const streams = this.ctx.storage.sql.exec<{ [key: string]: string | number; updated_at: number }>(
       "SELECT updated_at FROM room_streams WHERE status = 'streaming'",
     ).toArray();
