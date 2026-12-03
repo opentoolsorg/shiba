@@ -59,6 +59,7 @@ export interface InboxRunRecord {
   updatedAt: number;
   archivedAt?: number;
   sandboxId?: string;
+  sessionId?: string;
   checkpoint?: "queued" | "dispatching" | "executing" | "settling" | "terminal";
 }
 
@@ -68,6 +69,7 @@ export interface InboxProcessRecord {
   error?: string;
   runId?: string;
   task?: string;
+  sessionId?: string;
 }
 
 export interface OperationalInboxInput {
@@ -196,21 +198,27 @@ export function buildOperationalInbox(input: OperationalInboxInput): Operational
   for (const run of input.runs) {
     if (run.archivedAt !== undefined) continue;
     const staleActive = isActiveStatus(run.status) && input.now - run.updatedAt >= RUN_DEADLINE_MS;
-    const unknownAfterExecution = run.status === "unknown" && (run.checkpoint === "executing" || run.checkpoint === "settling");
-    if (!staleActive && !unknownAfterExecution) continue;
+    // `unknown` is itself terminal outcome evidence: a terminal checkpoint only
+    // means the uncertain execution finished, not that it is safe to hide.
+    const unknownOutcome = run.status === "unknown";
+    if (!staleActive && !unknownOutcome) continue;
     add({
       id: `orphaned-run:${run.runId}`,
       kind: "orphaned-run",
       severity: "critical",
-      state: unknownAfterExecution ? "outcome-unknown" : "no-progress",
+      state: unknownOutcome ? "outcome-unknown" : "no-progress",
       title: clip(run.task, 96) || `Run ${run.runId}`,
-      detail: unknownAfterExecution
-        ? "Execution began, but the run outcome is unknown; inspect it before retrying."
+      detail: unknownOutcome
+        ? "The run outcome is unknown; inspect it before retrying."
         : `Still marked ${run.status}, but no progress has been recorded within the run deadline.`,
       createdAt: run.createdAt,
       updatedAt: run.updatedAt,
-      target: { surface: "work", runId: run.runId },
-      refs: { runId: run.runId, ...(run.sandboxId ? { sandboxId: run.sandboxId } : {}) },
+      target: { surface: "work", runId: run.runId, ...(run.sessionId ? { sessionId: run.sessionId } : {}) },
+      refs: {
+        runId: run.runId,
+        ...(run.sessionId ? { sessionId: run.sessionId } : {}),
+        ...(run.sandboxId ? { sandboxId: run.sandboxId } : {}),
+      },
     });
   }
 
@@ -224,8 +232,14 @@ export function buildOperationalInbox(input: OperationalInboxInput): Operational
       detail: clip(process.error || "Sandbox teardown failed; the process may still be running.", 180),
       createdAt: process.leakedAt,
       updatedAt: process.leakedAt,
-      target: process.runId ? { surface: "work", runId: process.runId } : { surface: "activity" },
-      refs: { sandboxId: process.sandboxId, ...(process.runId ? { runId: process.runId } : {}) },
+      target: process.runId
+        ? { surface: "work", runId: process.runId, ...(process.sessionId ? { sessionId: process.sessionId } : {}) }
+        : { surface: "activity" },
+      refs: {
+        sandboxId: process.sandboxId,
+        ...(process.runId ? { runId: process.runId } : {}),
+        ...(process.sessionId ? { sessionId: process.sessionId } : {}),
+      },
     });
   }
 
