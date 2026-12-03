@@ -1,3 +1,8 @@
+/**
+ * @shiba/shared — single source of truth for wire types between the
+ * backend Worker, the dashboard frontend, and the docs site. Pure
+ * TypeScript + zod only: no cloudflare:*, agents, or DOM imports.
+ */
 export * from "./acp-providers.js";
 export * from "./agent-definition-import.js";
 export * from "./agent-host.js";
@@ -7,11 +12,6 @@ export * from "./antigravity.js";
 export * from "./approval-presentation.js";
 export * from "./approvals.js";
 export * from "./ask-user.js";
-/**
- * @shiba/shared — single source of truth for wire types between the
- * backend Worker, the dashboard frontend, and the docs site. Pure
- * TypeScript + zod only: no cloudflare:*, agents, or DOM imports.
- */
 export * from "./audit.js";
 export * from "./auth.js";
 export * from "./browser-e2e.js";
@@ -23,7 +23,6 @@ export * from "./codex-home.js";
 export * from "./collaboration-contract.js";
 export * from "./collaboration-v2.js";
 export * from "./command-receipts.js";
-export * from "./computer.js";
 export * from "./computer.js";
 export * from "./container-budget.js";
 export * from "./curated-mcp-vendors.js";
@@ -59,7 +58,6 @@ export * from "./founder-skill-library.js";
 export * from "./founder-stripe-reads.js";
 export * from "./founder-stripe-slack.js";
 export * from "./governance.js";
-export * from "./governance.js";
 export * from "./integration-catalog.js";
 export * from "./integration-collections.js";
 export * from "./integration-featured-catalog.js";
@@ -79,57 +77,24 @@ export * from "./receipts.js";
 export * from "./roles.js";
 export * from "./run-errors.js";
 export * from "./runs.js";
-export * from "./execution-target.js";
 export * from "./types.js";
 export * from "./run-env.js";
 export * from "./run-attachments.js";
 export * from "./review.js";
 export * from "./pr-owner.js";
-export * from "./browser-e2e.js";
-export * from "./chrome-browser.js";
 export * from "./steering.js";
-export * from "./auth.js";
-export * from "./acp-providers.js";
-export * from "./custom-endpoints.js";
-export * from "./codex-home.js";
-export * from "./antigravity.js";
-export * from "./local-runtime.js";
 export * from "./verify-standin.js";
-export * from "./local-fleet.js";
 export * from "./security.js";
 export * from "./sandbox-do-id.js";
-export * from "./desktop-bridge.js";
-export * from "./dashboard-routes.js";
-export * from "./desktop-connection-label.js";
 export * from "./swarm-desk.js";
 export * from "./swarm-share.js";
 export * from "./subagent.js";
-export * from "./custom-agents.js";
-export * from "./employee-goals.js";
-export * from "./employee-runtime.js";
 export * from "./sandbox-features.js";
-export * from "./den.js";
-export * from "./captain.js";
-export * from "./container-budget.js";
 export * from "./setup-status.js";
-
-export * from "./deliverables.js";
 export * from "./research-ledger.js";
-export * from "./collaboration-contract.js";
-export * from "./collaboration-v2.js";
 export * from "./thread-messages.js";
 export * from "./team-workspaces.js";
-export * from "./employee-bundles.js";
-export * from "./capability-catalog.js";
-export * from "./integration-catalog.js";
-export * from "./integrations-provider.js";
-export * from "./integration-featured-catalog.js";
-export * from "./integration-collections.js";
 export * from "./workspace-integrations.js";
-export * from "./curated-mcp-vendors.js";
-export * from "./founder-skill-library.js";
-||||||| parent of 51d252a8 (fix(byok): satisfy biome formatting and drop dead isSecretKind export)
-
 export * from "./note-chat.js";
 export * from "./notification-channels.js";
 export * from "./observability.js";
@@ -138,45 +103,23 @@ export * from "./onboarding-status.js";
 export * from "./operational-inbox.js";
 export * from "./operator-enrollment.js";
 export * from "./personal-execution.js";
-export * from "./pr-owner.js";
 export * from "./projector.js";
-export * from "./receipts.js";
 export * from "./recorded-skill.js";
 export * from "./report-slack.js";
-export * from "./review.js";
-export * from "./roles.js";
-export * from "./run-attachments.js";
-export * from "./run-env.js";
-export * from "./run-errors.js";
 export * from "./run-output-archive.js";
 export * from "./run-signals.js";
 export * from "./run-thread.js";
-export * from "./runs.js";
-export * from "./sandbox-do-id.js";
-export * from "./sandbox-features.js";
 export * from "./screen-control.js";
 export * from "./screen-stream.js";
-export * from "./security.js";
-export * from "./setup-status.js";
 export * from "./shared-computers.js";
 export * from "./slack-coworker-execution.js";
 export * from "./slack-installations.js";
 export * from "./slack-sync.js";
-export * from "./steering.js";
-export * from "./subagent.js";
-export * from "./swarm-desk.js";
-export * from "./swarm-share.js";
 export * from "./team-model-money.js";
 export * from "./team-model-sessions.js";
 export * from "./team-onboarding-task.js";
-export * from "./team-workspaces.js";
-export * from "./thread-messages.js";
-export * from "./thread-messages.js";
-export * from "./types.js";
 export * from "./ui-blocks.js";
 export * from "./usage-budget.js";
 export * from "./v1-api.js";
-export * from "./verify-standin.js";
 export * from "./workspace-billing.js";
 export * from "./workspace-events.js";
-export * from "./workspace-integrations.js";
