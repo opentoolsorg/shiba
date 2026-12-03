@@ -35,7 +35,7 @@ function LookTile({ label, selected, onPick, children }: {
       title={label}
       onClick={onPick}
       className={`inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded border p-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${
-        selected ? "border-[var(--primary)] bg-[var(--secondary)]" : "border-[var(--border-1)] bg-[var(--panel)] hover:border-[var(--border-2)]"
+        selected ? "border-[var(--accent-border)] bg-[var(--secondary)]" : "border-[var(--border-1)] bg-[var(--panel)] hover:border-[var(--border-2)]"
       }`}
     >
       {children}
@@ -77,7 +77,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             <button
               type="button"
-              className={`min-h-11 rounded border px-2.5 text-xs ${custom ? "border-[var(--border-1)] bg-[var(--panel)]" : "border-[var(--primary)] bg-[var(--secondary)]"}`}
+              className={`min-h-11 rounded border px-2.5 text-xs ${custom ? "border-[var(--border-1)] bg-[var(--panel)]" : "border-[var(--accent-border)] bg-[var(--secondary)]"}`}
               onClick={onAutomatic}
             >
               Automatic
@@ -157,7 +157,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
                   title={shell.label}
                   onClick={() => pick({ color: shell.hex })}
                   className={`inline-flex size-11 cursor-pointer items-center justify-center rounded border focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${
-                    custom && preview.color === shell.hex ? "border-[var(--primary)]" : "border-[var(--border-1)]"
+                    custom && preview.color === shell.hex ? "border-[var(--accent-border)]" : "border-[var(--border-1)]"
                   }`}
                 >
                   <span className="size-6 rounded-sm border border-black/10" style={{ background: shell.hex }} />

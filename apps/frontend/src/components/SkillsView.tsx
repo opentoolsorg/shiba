@@ -22,7 +22,7 @@ import type { AppNavView } from "./AppNavRail";
 import { MainCard, type Scope } from "./ui/ContextPanel";
 
 const FIELD =
-  "bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]/40 placeholder-[var(--muted-foreground-3)]/60 transition-colors";
+  "bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[var(--primary)]/40 placeholder-[var(--muted-foreground-3)]/60 transition-colors";
 
 export function SkillsView({
   embedded = false,
@@ -317,7 +317,7 @@ function RunAttachedSkillsView({ onOpenExtensions, scope, onNavigate }: { onOpen
             <input type="url" value={sourceUrl} onChange={(event) => { draftRevision.current += 1; setSourceUrl(event.target.value); }} placeholder="Optional HTTPS source link (provenance only)" aria-label="Skill source URL" className={`${FIELD} w-full font-mono`} />
             <textarea value={instructions} onChange={(event) => { draftRevision.current += 1; setInstructions(event.target.value); }} placeholder="Reviewed instructions to attach to runs" aria-label="Skill instructions" rows={5} maxLength={16000} className={`${FIELD} w-full resize-y`} />
             <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <button type="button" disabled={saving} onClick={() => void saveDraft()} className="text-[11px] bg-[var(--primary-soft)] border border-[var(--primary)]/15 text-[var(--primary)] font-medium py-1.5 px-3 rounded-[var(--radius-button)] disabled:opacity-50">
+              <button type="button" disabled={saving} onClick={() => void saveDraft()} className="text-[11px] bg-[var(--primary-soft)] border border-[var(--accent-border)]/15 text-[var(--text-link)] font-medium py-1.5 px-3 rounded-[var(--radius-button)] disabled:opacity-50">
                 {saving ? "Saving…" : editingId ? "Save new version" : "Save draft"}
               </button>
               {editingId ? <button type="button" onClick={resetForm} className="text-[11px] text-[var(--muted-foreground-2)]">Cancel</button> : null}
@@ -354,7 +354,7 @@ function RunAttachedSkillsView({ onOpenExtensions, scope, onNavigate }: { onOpen
                       {skill.owned && skill.status !== "disabled" ? <button type="button" onClick={() => { draftRevision.current += 1; setEditingId(skill.id); setName(skill.name); setSourceUrl(skill.sourceUrl ?? ""); setInstructions(skill.instructions); }} className="text-[10px] border border-[var(--border-1)] rounded px-2 py-1">Edit</button> : null}
                       <button type="button" onClick={() => void toggleHistory(skill.id)} className="text-[10px] border border-[var(--border-1)] rounded px-2 py-1">{historyId === skill.id ? "Hide history" : "Versions"}</button>
                       {skill.owned && skill.status === "draft" ? <button type="button" disabled={busyId === skill.id} onClick={() => void perform(skill.id, () => reviewSkill(skill.id, skill.version, skill.instructions))} className="text-[10px] border border-[var(--border-1)] rounded px-2 py-1 disabled:opacity-50">Mark reviewed</button> : null}
-                      {skill.owned && skill.status === "review" ? <button type="button" disabled={busyId === skill.id} onClick={() => void perform(skill.id, () => activateSkill(skill.id, skill.version, skill.instructions))} className="text-[10px] border border-[var(--primary)]/30 text-[var(--primary)] rounded px-2 py-1 disabled:opacity-50">Activate reviewed version</button> : null}
+                      {skill.owned && skill.status === "review" ? <button type="button" disabled={busyId === skill.id} onClick={() => void perform(skill.id, () => activateSkill(skill.id, skill.version, skill.instructions))} className="text-[10px] border border-[var(--accent-border)]/30 text-[var(--text-link)] rounded px-2 py-1 disabled:opacity-50">Activate reviewed version</button> : null}
                       {skill.owned && skill.status !== "disabled" ? <button type="button" disabled={busyId === skill.id} onClick={() => void perform(skill.id, () => removeSkill(skill.id))} className="text-[10px] border border-[var(--border-1)] rounded px-2 py-1 disabled:opacity-50">Disable</button> : null}
                     </div>
                   </div>
