@@ -13,7 +13,7 @@
     "ORCHESTRATOR_MODEL": "@cf/meta/llama-3.1-8b-instruct",
     "CODING_MODEL": "google/gemini-3.5-flash-lite",
     "RUNTIME": "sandbox",
-    "INSTANCE_TYPE": "standard-1",
+    "INSTANCE_TYPE": "standard-3",
   },
   "ai": {
     "binding": "AI",
@@ -34,7 +34,7 @@
       "class_name": "Sandbox",
       "name": "shiba-ai-coworker-sandbox",
       "image": "./Dockerfile",
-      "instance_type": "standard-1",
+      "instance_type": "standard-3",
       "max_instances": 10,
     },
   ],

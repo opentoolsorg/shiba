@@ -14,10 +14,10 @@ const run = (patch: Partial<DelegatedRun> = {}): DelegatedRun => ({
 });
 
 describe("sandbox estimates", () => {
-  it("defaults to the smallest instance whose disk fits the current sandbox image", () => {
-    expect(DEFAULT_INSTANCE_TYPE).toBe("standard-2");
-    expect(resolveInstanceType(undefined)).toBe("standard-2");
-    expect(SANDBOX_RESOURCES[DEFAULT_INSTANCE_TYPE].disk).toBeGreaterThan(8);
+  it("defaults to the smallest instance whose disk fits the current sandbox image with headroom", () => {
+    expect(DEFAULT_INSTANCE_TYPE).toBe("standard-3");
+    expect(resolveInstanceType(undefined)).toBe("standard-3");
+    expect(SANDBOX_RESOURCES[DEFAULT_INSTANCE_TYPE].disk).toBeGreaterThan(12);
   });
 
   it.each(INSTANCE_TYPES)("uses the published provisioned resources for %s", (instance) => {
@@ -69,8 +69,9 @@ describe("budget policy and decisions", () => {
     expect(budget.today.remainingUsd).toBe(0);
     const daily = buildUsageReport([active], {}, { now, days: 2 });
     expect(daily.days).toHaveLength(2);
-    expect(daily.days[0]?.computeCpuSeconds).toBe(1);
-    expect(daily.days[1]?.computeCpuSeconds).toBe(1);
+    const expectedCpuSeconds = meterSandboxRun(active, now).cpuSeconds / 2;
+    expect(daily.days[0]?.computeCpuSeconds).toBeCloseTo(expectedCpuSeconds, 12);
+    expect(daily.days[1]?.computeCpuSeconds).toBeCloseTo(expectedCpuSeconds, 12);
   });
 
   it("excludes prior months, honors UTC month resets, and uses frozen end time", () => {

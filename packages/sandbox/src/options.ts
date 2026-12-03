@@ -116,7 +116,7 @@ export function parseSandboxProviderConfig(
         id: "cloudflare",
         options: {
           ...common,
-          instanceType: env.INSTANCE_TYPE?.trim() || "standard-1",
+          instanceType: env.INSTANCE_TYPE?.trim() || "standard-3",
         },
       };
     case "docker-local":
