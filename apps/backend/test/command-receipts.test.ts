@@ -72,11 +72,11 @@ const queueBody = (task: string, extra: Record<string, unknown> = {}) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ repoUrl: "https://github.com/o/r", task, ...extra }),
   });
-const resolveBody = (approvalId: string, approved = true, threadKey = "default") =>
+const resolveBody = (approvalId: string, approved = true, threadKey = "default", expectedInputHash?: string) =>
   new Request("https://internal/api/approvals", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ threadKey, approvalId, approved, decidedBy: "U1" }),
+    body: JSON.stringify({ threadKey, approvalId, approved, decidedBy: "U1", ...(expectedInputHash ? { expectedInputHash } : {}) }),
   });
 
 beforeEach(() => {
@@ -94,15 +94,15 @@ describe("approval.resolve command receipt", () => {
   it("a retried approve dispatches exactly once and re-reads the answer", async () => {
     const instance = agent();
     const queued = await instance.onRequest(queueBody("fix"));
-    const { approvalId } = (await queued.json()) as { approvalId: string };
+    const { approvalId, approvalInputHash } = (await queued.json()) as { approvalId: string; approvalInputHash: string };
 
-    const first = await instance.onRequest(resolveBody(approvalId));
+    const first = await instance.onRequest(resolveBody(approvalId, true, "default", approvalInputHash));
     expect((await first.json()) as { result: string }).toMatchObject({ result: "approved" });
     await vi.waitFor(() => { expect(mocks.execute).toHaveBeenCalledOnce(); });
 
     // Replay: the receipt answers with the recorded decision; no second
     // mint, no second dispatch, no re-litigation of the pointer.
-    const replay = await instance.onRequest(resolveBody(approvalId));
+    const replay = await instance.onRequest(resolveBody(approvalId, true, "default", approvalInputHash));
     expect(replay.status).toBe(200);
     expect((await replay.json()) as { result: string }).toMatchObject({ result: "approved" });
     expect(mocks.execute).toHaveBeenCalledTimes(1);
@@ -112,9 +112,9 @@ describe("approval.resolve command receipt", () => {
   it("a replay with the wrong threadKey re-litigates instead of reading the receipt", async () => {
     const instance = agent();
     const queued = await instance.onRequest(queueBody("fix"));
-    const { approvalId } = (await queued.json()) as { approvalId: string };
-    await instance.onRequest(resolveBody(approvalId));
-    const replay = await instance.onRequest(resolveBody(approvalId, true, "other-thread"));
+    const { approvalId, approvalInputHash } = (await queued.json()) as { approvalId: string; approvalInputHash: string };
+    await instance.onRequest(resolveBody(approvalId, true, "default", approvalInputHash));
+    const replay = await instance.onRequest(resolveBody(approvalId, true, "other-thread", approvalInputHash));
     // No receipt under this threadKey — the pointer lookup still guards.
     expect((await replay.json()) as { result: string }).toMatchObject({ result: "unknown" });
   });
@@ -122,31 +122,31 @@ describe("approval.resolve command receipt", () => {
   it("a refused resolve writes no receipt — a legitimate retry re-litigates", async () => {
     const instance = agent();
     const queued = await instance.onRequest(queueBody("a"));
-    const { approvalId } = (await queued.json()) as { approvalId: string };
+    const { approvalId, approvalInputHash } = (await queued.json()) as { approvalId: string; approvalInputHash: string };
     // At-capacity refusal: the command never completed, nothing recorded.
     instance.setState({
       ...instance.state,
       runs: Array.from({ length: 5 }, (_, i) => runningRun(`r${i}`)),
     });
-    const refused = await instance.onRequest(resolveBody(approvalId));
+    const refused = await instance.onRequest(resolveBody(approvalId, true, "default", approvalInputHash));
     expect(refused.status).toBe(409);
     expect(instance.state.commandReceipts?.[`approval:${approvalId}`]).toBeUndefined();
 
     instance.setState({ ...instance.state, runs: [] });
-    const retry = await instance.onRequest(resolveBody(approvalId));
+    const retry = await instance.onRequest(resolveBody(approvalId, true, "default", approvalInputHash));
     expect((await retry.json()) as { result: string }).toMatchObject({ result: "approved" });
   });
 
   it("the replayed resolve leaves the run record byte-identical", async () => {
     const instance = agent();
     const queued = await instance.onRequest(queueBody("fix"));
-    const { approvalId } = (await queued.json()) as { approvalId: string };
+    const { approvalId, approvalInputHash } = (await queued.json()) as { approvalId: string; approvalInputHash: string };
     mocks.execute.mockClear();
-    await instance.onRequest(resolveBody(approvalId));
+    await instance.onRequest(resolveBody(approvalId, true, "default", approvalInputHash));
     await vi.waitFor(() => { expect(mocks.execute).toHaveBeenCalledOnce(); });
     await vi.waitFor(() => expect(instance.state.runs[0]?.status).toBe("completed"));
     const before = JSON.stringify(instance.state.runs);
-    await instance.onRequest(resolveBody(approvalId));
+    await instance.onRequest(resolveBody(approvalId, true, "default", approvalInputHash));
     expect(JSON.stringify(instance.state.runs)).toBe(before);
   });
 });
@@ -220,7 +220,7 @@ describe("run.queue command receipt", () => {
   it("does not alias a legacy operator receipt across distinct scoped command ids", async () => {
     const instance = agent();
     const queued = await instance.onRequest(queueBody("fix"));
-    const { approvalId } = (await queued.json()) as { approvalId: string };
+    const { approvalId, approvalInputHash } = (await queued.json()) as { approvalId: string; approvalInputHash: string };
     instance.setState({
       ...instance.state,
       commandReceipts: putCommandReceipt(instance.state.commandReceipts ?? {}, {

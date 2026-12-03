@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import type { Env } from "../src/env.js";
 import { describeRoleModels, RETIRED_MODELS, resolveRoleModel } from "../src/agents/roles.js";
-import { AGENT_ROLES } from "@shiba/shared";
+import { AGENT_ROLES, storedApprovalInputHash } from "@shiba/shared";
 import { resolveHarness } from "../src/harness/index.js";
 import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
@@ -273,7 +273,7 @@ describe("role routing in delegation", () => {
     const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test", source: "dashboard" }),
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test", source: "dashboard", expectedInputHash: storedApprovalInputHash(record as never) }),
     }));
     expect(approved.status).toBe(200);
     await vi.waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());

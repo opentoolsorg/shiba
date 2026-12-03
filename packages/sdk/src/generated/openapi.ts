@@ -1309,6 +1309,7 @@ export type components = {
             approved: boolean;
             /** @enum {string} */
             claimAction?: "queue" | "new_branch" | "cancel";
+            expectedInputHash?: string;
         };
         V1ApprovalList: {
             approvals: ({

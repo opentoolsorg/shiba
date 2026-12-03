@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AGENT_PRINCIPAL_HEADER, type DelegatedRun, type PendingApproval, type RunPatch } from "@shiba/shared";
+import { AGENT_PRINCIPAL_HEADER, storedApprovalInputHash, type DelegatedRun, type PendingApproval, type RunPatch } from "@shiba/shared";
 import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { formatAgentResult, parseAgentToolInput, type CodingTaskInput, type CodingTaskResult } from "../src/opencode-input.js";
 import { stagePrPublishApproval, type PrPublicationProposal } from "../src/pr-publish-approval.js";
@@ -110,6 +110,7 @@ async function drainHeldWork(held: Promise<unknown>[]): Promise<void> {
 function decide(instance: CodingOrchestrator, record: PendingApproval, decidedBy = REVIEWER, principal?: string) {
   return sendWorkerRequest(instance, post("/api/approvals", {
     threadKey: record.threadKey, approvalId: record.approvalId, approved: true, decidedBy,
+    expectedInputHash: storedApprovalInputHash(record),
   }, principal));
 }
 

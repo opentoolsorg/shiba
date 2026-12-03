@@ -122,12 +122,17 @@ function makeDeps(overrides: Partial<DiscordDeps> = {}) {
   });
   const runBodies: Record<string, unknown>[] = [];
   const approvalBodies: Record<string, unknown>[] = [];
+  let lastThreadKey = "";
   const stub: OrchestratorStub = {
     fetch: async (request: Request) => {
       const url = request.url;
+      if (request.method === "GET" && url.endsWith("/api/approvals")) {
+        return Response.json({ approvals: [{ threadKey: lastThreadKey || `discord:${CHANNEL_ID}`, approvalId: APPROVAL_ID, repoUrl: REPO, task: "fix it", status: "pending", createdAt: 1 }], decided: [] });
+      }
       const body = (await request.json()) as Record<string, unknown>;
       if (url.endsWith("/api/runs")) {
         runBodies.push(body);
+        lastThreadKey = typeof body.threadKey === "string" ? body.threadKey : lastThreadKey;
         return Response.json({ ok: true, approvalId: APPROVAL_ID });
       }
       approvalBodies.push(body);
@@ -503,6 +508,7 @@ describe("handleDiscordInteractions approval buttons", () => {
       approved: true,
       decidedBy: "discord:42",
       source: "discord",
+      expectedInputHash: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
     const edit = sends.find((s) => s.method === "PATCH");
     expect(edit?.path).toBe(`/webhooks/${APP_ID}/tok-abc/messages/@original`);

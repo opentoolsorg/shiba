@@ -149,6 +149,7 @@ export class Shiba {
         threadKey: string;
         approved: boolean;
         claimAction?: "queue" | "new_branch" | "cancel";
+        expectedInputHash?: string;
       },
     ): Promise<unknown> =>
       this.#http.request(`/approvals/${encodeURIComponent(approvalId)}/decision`, {

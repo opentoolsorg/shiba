@@ -7,6 +7,7 @@ export const v1ApprovalDecisionRequestSchema = z
     threadKey: z.string().trim().min(1).max(600),
     approved: z.boolean(),
     claimAction: z.enum(["queue", "new_branch", "cancel"]).optional(),
+    expectedInputHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   })
   .strict();
 export type V1ApprovalDecisionRequest = z.infer<typeof v1ApprovalDecisionRequestSchema>;

@@ -171,13 +171,13 @@ async function approvedRun(context: ReturnType<typeof fixture>, local = false) {
   if (local) request.headers.set(LOCAL_INTAKE_HEADER, LOCAL_INTAKE_DASHBOARD);
   const queued = await sendWorkerRequest(context.instance, request);
   expect(queued.status, await queued.clone().text()).toBe(200);
-  const { approvalId } = await queued.json() as { approvalId: string };
+  const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
   expect(context.instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId)?.status).toBe("pending");
   expect(mocks.execute).not.toHaveBeenCalled();
   expect(mocks.acquire).not.toHaveBeenCalled();
   expect(context.put).not.toHaveBeenCalled();
   const decision = await context.instance.onRequest(post("/api/approvals", {
-    threadKey: THREAD, approvalId, approved: true, decidedBy: "U_PHASE1",
+    threadKey: THREAD, approvalId, approved: true, decidedBy: "U_PHASE1", expectedInputHash: approvalInputHash,
   }));
   expect(decision.status, await decision.clone().text()).toBe(200);
   const runId = `agent-tool:${approvalId}`;

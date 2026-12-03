@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { runInputHash, type CustomAgentRecord } from "@shiba/shared";
+import { runInputHash, storedApprovalInputHash, type CustomAgentRecord } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
@@ -162,7 +162,7 @@ describe("custom agent frozen-input approval boundary", () => {
     } });
     const response = await f.instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ approvalId: pointer!.approvalId, threadKey: pointer!.threadKey, approved: true, decidedBy: "human" }),
+      body: JSON.stringify({ approvalId: pointer!.approvalId, threadKey: pointer!.threadKey, approved: true, decidedBy: "human", expectedInputHash: storedApprovalInputHash(pointer as never) }),
     }));
     expect(response.status).toBe(200);
     await vi.waitFor(() => expect(f.instance.state.runs[0]?.status).toBe("completed"));
@@ -188,7 +188,7 @@ describe("custom agent frozen-input approval boundary", () => {
     expect(pointer.expectedDeliverables).toEqual(["brief.md"]);
     mocks.resolveCustom.mockResolvedValue({ ...PROFILE, version: 2, config: { ...PROFILE.config, expectedDeliverables: ["replacement.md"] } });
     const response = await f.instance.onRequest(new Request("https://internal/api/approvals", {
-      method: "POST", body: JSON.stringify({ approvalId: pointer.approvalId, threadKey: pointer.threadKey, approved: true, decidedBy: "human" }),
+      method: "POST", body: JSON.stringify({ approvalId: pointer.approvalId, threadKey: pointer.threadKey, approved: true, decidedBy: "human", expectedInputHash: storedApprovalInputHash(pointer as never) }),
     }));
     expect(response.status).toBe(200);
     await vi.waitFor(() => expect(f.instance.state.runs[0]?.status).toBe("completed"));
@@ -214,7 +214,7 @@ describe("custom agent frozen-input approval boundary", () => {
     const child = new Promise<string>((resolve) => { finishChild = resolve; });
     mocks.execute.mockReturnValue(child);
     await f.queue(); const pointer = f.instance.state.pendingApprovals![0]!;
-    await f.instance.onRequest(new Request("https://internal/api/approvals", { method: "POST", body: JSON.stringify({ approvalId: pointer.approvalId, threadKey: pointer.threadKey, approved: true, decidedBy: "human" }) }));
+    await f.instance.onRequest(new Request("https://internal/api/approvals", { method: "POST", body: JSON.stringify({ approvalId: pointer.approvalId, threadKey: pointer.threadKey, approved: true, decidedBy: "human", expectedInputHash: storedApprovalInputHash(pointer as never) }) }));
     await vi.waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
     const runId = f.instance.state.runs[0]!.runId;
     await f.instance.cancelRun(runId);
@@ -229,7 +229,7 @@ describe("custom agent frozen-input approval boundary", () => {
     mocks.resolveCustom.mockResolvedValue({ ...PROFILE, config: { ...PROFILE.config, expectedDeliverables: ["brief.md"] } });
     mocks.execute.mockResolvedValue(formatAgentResult({ status: "completed", summary: "claimed", exitCode: 0, stderrTail: "", changedFiles: ["brief.md"], diff: "+draft", files: [] }));
     await f.queue(); const pointer = f.instance.state.pendingApprovals![0]!;
-    await f.instance.onRequest(new Request("https://internal/api/approvals", { method: "POST", body: JSON.stringify({ approvalId: pointer.approvalId, threadKey: pointer.threadKey, approved: true, decidedBy: "human" }) }));
+    await f.instance.onRequest(new Request("https://internal/api/approvals", { method: "POST", body: JSON.stringify({ approvalId: pointer.approvalId, threadKey: pointer.threadKey, approved: true, decidedBy: "human", expectedInputHash: storedApprovalInputHash(pointer as never) }) }));
     await vi.waitFor(() => expect(f.instance.state.runs[0]?.status).toBe("error"));
     expect(f.instance.state.runs[0]?.deliverables).toBeUndefined();
   });
@@ -241,7 +241,7 @@ describe("custom agent frozen-input approval boundary", () => {
     const pointer = f.instance.state.pendingApprovals![0]!;
     mocks.resolveCustom.mockResolvedValue(null);
     const response = await f.instance.onRequest(new Request("https://internal/api/approvals", {
-      method: "POST", body: JSON.stringify({ approvalId: pointer.approvalId, threadKey: pointer.threadKey, approved: true, decidedBy: "human" }),
+      method: "POST", body: JSON.stringify({ approvalId: pointer.approvalId, threadKey: pointer.threadKey, approved: true, decidedBy: "human", expectedInputHash: storedApprovalInputHash(pointer as never) }),
     }));
     expect(response.status).toBe(409);
     expect(f.instance.state.pendingApprovals?.[0]?.status).toBe("pending");

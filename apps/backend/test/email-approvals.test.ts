@@ -9,6 +9,7 @@ import {
 } from "../src/email-approvals.js";
 import { MAILBOX_DIRECTORY_NAME } from "../src/mailbox-do.js";
 import { APPROVAL_TTL_MS, type PendingApproval } from "../src/pending-approvals.js";
+import { storedApprovalInputHash } from "@shiba/shared";
 import { InputError } from "../src/security.js";
 
 const HUMAN_APPROVER = "reviewer@example.test";
@@ -196,7 +197,10 @@ function approve(instance: CodingOrchestrator, approvalId: string, approved: boo
     new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId, approved, decidedBy: HUMAN_APPROVER, source: "dashboard" }),
+      body: JSON.stringify({
+        threadKey: "default", approvalId, approved, decidedBy: HUMAN_APPROVER, source: "dashboard",
+        expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never),
+      }),
     }),
   );
 }
@@ -1402,7 +1406,7 @@ describe("email approval Slack card", () => {
       return Response.json({ ok: true, channel: "C0APPROVALS", ts: "111.222" });
     });
     vi.stubGlobal("fetch", fetchMock);
-    const { env, settled } = agentWithMailbox({ slackApprovalsChannel: "C0APPROVALS" });
+    const { instance, env, settled } = agentWithMailbox({ slackApprovalsChannel: "C0APPROVALS" });
     const { approval_id } = await queueEmailApproval(env as never, {
       kind: "email_send",
       mailbox: "agent-a@shiba.dev",
@@ -1422,9 +1426,17 @@ describe("email approval Slack card", () => {
     expect(text).not.toContain("Send email to");
     expect(body.text).toContain("Actor: agent-a@shiba.dev");
     expect(body.text).toContain("Action: email send to person@example.com: Status update");
-    // The card carries the live pointer the interact path re-resolves.
+    // The card carries the live pointer plus the exact payload hash the
+    // interact path must echo back; without it Slack correctly fails closed.
     expect(text).toContain(approval_id);
     expect(text).toContain("default");
+    const approvalsResponse = await instance.onRequest(new Request("https://internal/api/approvals"));
+    const record = approvalsResponse.status === 200
+      ? (await approvalsResponse.json() as { approvals: Array<Record<string, unknown>> }).approvals.find((approval) => approval.approvalId === approval_id)
+      : undefined;
+    const inputHash = storedApprovalInputHash(record as never);
+    expect(inputHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(text).toContain(inputHash);
   });
 
   it("shows an escaped, truncated body excerpt so approvers see what will be sent", async () => {
@@ -1485,6 +1497,67 @@ describe("email approval Slack card", () => {
 });
 
 
+
+describe("email exact-payload approval hashing", () => {
+  const decision = (approvalId: string, extra: Record<string, unknown>) =>
+    new Request("https://internal/api/approvals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        threadKey: "default",
+        approvalId,
+        approved: true,
+        decidedBy: HUMAN_APPROVER,
+        ...extra,
+      }),
+    });
+
+  async function queuedEmail() {
+    const harness = agentWithMailbox();
+    const { approval_id } = await queueEmailApproval(harness.env as never, {
+      kind: "email_send",
+      mailbox: "agent-a@shiba.dev",
+      payload: { ...SEND_PAYLOAD },
+    });
+    const record = harness.instance.state.pendingApprovals?.find((approval) => approval.approvalId === approval_id);
+    expect(record).toBeDefined();
+    return { ...harness, approval_id, record: record! };
+  }
+
+  it("approves and executes when the frontend supplies the canonical exact-payload hash", async () => {
+    const { instance, approval_id, record, send, settled } = await queuedEmail();
+    const response = await instance.onRequest(decision(approval_id, {
+      source: "dashboard",
+      expectedInputHash: storedApprovalInputHash(record as never),
+    }));
+    await settled();
+    expect(response.status).toBe(200);
+    expect((await response.json() as { result: string }).result).toBe("approved");
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("refuses a mismatched exact-payload hash without executing or consuming the approval", async () => {
+    const { instance, approval_id, send, settled } = await queuedEmail();
+    const response = await instance.onRequest(decision(approval_id, {
+      source: "dashboard",
+      expectedInputHash: "0".repeat(64),
+    }));
+    await settled();
+    expect(response.status).toBe(409);
+    expect(send).not.toHaveBeenCalled();
+    expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approval_id)?.status).toBe("pending");
+  });
+
+  it("fails closed for a Slack decision that omits the exact-payload hash", async () => {
+    const { instance, approval_id, send, settled } = await queuedEmail();
+    const response = await instance.onRequest(decision(approval_id, { source: "slack" }));
+    await settled();
+    expect(response.status).toBe(409);
+    expect(send).not.toHaveBeenCalled();
+    expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approval_id)?.status).toBe("pending");
+  });
+});
+
 describe("email human approval authorization", () => {
   it("refuses an unlisted dashboard user without sending, mutating drafts or consuming the approval", async () => {
     const { instance, env, send, mailboxCalls, settled } = agentWithMailbox();
@@ -1492,7 +1565,7 @@ describe("email human approval authorization", () => {
     const before = structuredClone(mailboxCalls);
     const response = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId: approval_id, approved: true, decidedBy: "intruder@example.test", source: "dashboard" }),
+      body: JSON.stringify({ threadKey: "default", approvalId: approval_id, approved: true, decidedBy: "intruder@example.test", source: "dashboard", expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approval_id) as never) }),
     }));
     await settled();
     expect(response.status).toBe(403);
@@ -1508,7 +1581,7 @@ describe("email human approval authorization", () => {
     const before = structuredClone(mailboxCalls);
     const response = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId: approval_id, approved: true, decidedBy: "automation:daily-mail", source: "dashboard" }),
+      body: JSON.stringify({ threadKey: "default", approvalId: approval_id, approved: true, decidedBy: "automation:daily-mail", source: "dashboard", expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approval_id) as never) }),
     }));
     await settled();
     expect(response.status).toBe(403);

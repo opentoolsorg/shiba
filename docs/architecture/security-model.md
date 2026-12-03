@@ -110,7 +110,20 @@ level, effect, caller surfaces, and hard ceilings in
 `apps/backend/src/agents/orchestrator-operations.ts`. That declaration is a
 routing and exposure contract, not authorization by itself: the existing
 per-surface authentication, vouched-principal scoping, frozen approval hash,
-and human-decision checks still execute in the handler path. MCP exposure may also
+and human-decision checks still execute in the handler path. Run and budget
+approvals hash their frozen run/decision inputs. Exact side-effect approvals
+(`email_send`, `email_delete`, `pr_merge`, `pr_publish`, and
+`meeting_summary_post`) instead hash a versioned kind-plus-frozen-executor-payload
+contract through the shared approval-presentation helper; artifact content digests
+inside those payloads are evidence fields, not the approval decision hash. `pr_merge`
+freezes canonical execution semantics: an absent method is `squash`, and empty commit
+title/message fields are omitted. Dashboard and mobile emitters send that hash, Slack
+cards carry it in their interaction pointer, and the chat adapters reload the pending
+record and attach the same canonical hash before resolving. Every decision surface
+fails closed when a hash-bound approval's hash is absent or stale, and exact
+payload approvals with missing or malformed payloads fail closed rather than bypassing
+enforcement. Legacy cards without a hash are not migrated; they must be recreated as
+fresh approvals. MCP exposure may also
 be adapted into agent-tool/codemode surfaces under the same token scope and
 principal ownership rules; that exposure is declared in `callers` rather than
 implemented as a separate mutation path. `sandbox:exec` mutation tools return

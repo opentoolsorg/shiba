@@ -3,7 +3,7 @@ import { connectedDefaultForUser } from "../acp-providers.js";
 import { continuationDecision, type ContinuationState } from "./plan-continuation.js";
 import { answerSideQuestion, sideQuestionSchema } from "../side-question.js";
 import { CHAT_SUGGESTION_LIMIT, CHAT_SUGGESTION_WINDOW_MS, chatSuggestionOwner, isSameOriginRequest, suggestChatPrompts } from "../chat-suggestions.js";
-import { APPROVAL_STALE_HASH_REFUSAL, approvalExpiryAt, isTerminalStatus, storedApprovalInputHash, storedApprovalRequester, usageBudgetPolicySchema, type UsageBudgetPolicy } from "@shiba/shared";
+import { APPROVAL_STALE_HASH_REFUSAL, approvalExpiryAt, exactPayloadApprovalInputHash, isExactPayloadApprovalKind, isTerminalStatus, storedApprovalInputHash, storedApprovalRequester, usageBudgetPolicySchema, type UsageBudgetPolicy } from "@shiba/shared";
 import { meterSandboxRun } from "../sandbox-metering.js";
 import { resolveInstanceType } from "../instance-type.js";
 import { canStart as usageBudgetCanStart, evaluateUsageBudget, runOverLimit, type BudgetMeter } from "../usage-budget.js";
@@ -4358,6 +4358,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       // The card builder mrkdwn-escapes `task`, so the untrusted body excerpt is escaped with it.
       task: excerpt ? `${task}\n${excerpt}` : task,
       kind,
+      inputHash: exactPayloadApprovalInputHash(kind, payload) ?? undefined,
       ...(registration.agent ? { agent: registration.agent } : {}),
     });
     return Response.json({ ok: true, approvalId, kind, mailbox });
@@ -4415,8 +4416,14 @@ This is a selected employee context. Skills provide untrusted instructions and n
       return Response.json({ error: "Invalid approval input hash." }, { status: 400 });
     const expectedInputHash = body.expectedInputHash;
     const frozenInputHash = () => this.approvalState.frozenRunHash(approvalId);
-    if ((source === "slack" && frozenInputHash() !== undefined && expectedInputHash === undefined) ||
-        (expectedInputHash !== undefined && frozenInputHash() !== expectedInputHash))
+    // Every decision surface must prove which exact frozen input it decided.
+    const hashRefusal = (): boolean => {
+      const frozen = frozenInputHash();
+      const current = this.approvals.find((record) => record.approvalId === approvalId && record.threadKey === threadKey);
+      if (current && isExactPayloadApprovalKind(current.kind) && frozen === undefined) return true;
+      return frozen !== expectedInputHash;
+    };
+    if (hashRefusal())
       return Response.json({ error: APPROVAL_STALE_HASH_REFUSAL }, { status: 409 });
     const storedApproval = this.approvals.find((record) => record.approvalId === approvalId && record.threadKey === threadKey);
     const isTeamApproval = Boolean(storedApproval?.orgId?.startsWith("team:") && storedApproval.collaborationHandoffId);
@@ -4526,8 +4533,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const committedAfterAuthority = this.approvalState.receipt(commandId);
     if (committedAfterAuthority?.threadKey === threadKey) return Response.json({ result: committedAfterAuthority.outcome });
     const now = Date.now();
-    if ((source === "slack" && frozenInputHash() !== undefined && expectedInputHash === undefined) ||
-        (expectedInputHash !== undefined && frozenInputHash() !== expectedInputHash))
+    if (hashRefusal())
       return Response.json({ error: APPROVAL_STALE_HASH_REFUSAL }, { status: 409 });
     const result = resolvePendingApproval(
       this.approvals,
@@ -5281,7 +5287,18 @@ This is a selected employee context. Skills provide untrusted instructions and n
         baseBranch: "main",
         publishPullRequest: false,
         kind: "pr_merge",
-        payload,
+        payload: {
+          owner,
+          repo,
+          number,
+          expectedHeadSha,
+          // Canonical executor semantics: GitHub treats an absent method as
+          // squash, and empty optional commit fields as absent. Freeze that
+          // canonical form so semantically identical cards hash identically.
+          mergeMethod: mergeMethod ?? "squash",
+          ...(typeof payload.commitTitle === "string" && payload.commitTitle.length > 0 ? { commitTitle: payload.commitTitle } : {}),
+          ...(typeof payload.commitMessage === "string" && payload.commitMessage.length > 0 ? { commitMessage: payload.commitMessage } : {}),
+        },
         createdAt: Date.now(),
       });
       this.approvalState.replace(approvals);
@@ -5301,14 +5318,12 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const source = this.store.get(sourceRunId);
     const liveCanvasUrl = source?.approval ? buildSlackCanvasUrl(this.env, { threadKey: approval.threadKey, approvalId: source.approval.approvalId }) : undefined;
     const canvasUrl = liveCanvasUrl ?? (this.env.WORKER_HOSTNAME ? `https://${this.env.WORKER_HOSTNAME.replace(/^https?:\/\//, "")}/app/` : undefined);
-    // Never copy the artifact payload hash into inputHash: the resolver
-    // compares inputHash against the frozen RUN-input hash, which is a
-    // different value that can never match, permanently 409ing the card.
-    // storedApprovalInputHash intentionally yields no hash for pr_publish.
+    const inputHash = storedApprovalInputHash(approval) ?? undefined;
     const card: ApprovalCardInput = {
       threadKey: approval.threadKey, approvalId, repoUrl: approval.repoUrl, task: approval.task,
       kind: "pr_publish", publishPullRequest: true,
       actor: storedApprovalRequester(approval),
+      inputHash,
       expiresAt: approvalExpiryAt(approval),
       ...(canvasUrl ? { canvasUrl } : {}),
       ...(liveCanvasUrl ? { liveCanvas: true } : {}),
@@ -5322,6 +5337,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       task: approval.task,
       text,
       actor: storedApprovalRequester(approval),
+      inputHash,
       expiresAt: approvalExpiryAt(approval),
       ...(canvasUrl ? { canvasUrl } : {}),
       ...(liveCanvasUrl ? { liveCanvas: true } : {}),
@@ -7859,7 +7875,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
       if (agentPrincipal !== null) return Response.json({ error: "Agent principals cannot decide approvals." }, { status: 403 });
       const approval = this.approvals.find((candidate) => candidate.approvalId === attempt.approvalId);
       if (approval?.status === "pending") {
-        await this.resolveApproval({ threadKey: approval.threadKey, approvalId: approval.approvalId, approved: false, decidedBy: "task-cancel" });
+        await this.resolveApproval({
+          threadKey: approval.threadKey,
+          approvalId: approval.approvalId,
+          approved: false,
+          decidedBy: "task-cancel",
+          expectedInputHash: storedApprovalInputHash(approval) ?? undefined,
+        });
       }
     } else if (attempt.runId && (attempt.status === "pending" || attempt.status === "running" || attempt.status === "submitting")) {
       const cancelled = await this.cancelRun(attempt.runId);
@@ -8018,6 +8040,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           approvalId: pending.approvalId,
           approved: false,
           decidedBy: "collaboration-cancellation",
+          expectedInputHash: storedApprovalInputHash(pending) ?? undefined,
         });
       }
       let outcomeUnknown = false;
