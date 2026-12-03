@@ -95,9 +95,9 @@ export interface OnboardingJourneyProps {
 }
 
 const BUTTON =
-  "min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:opacity-40";
+  "min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-40";
 const PRIMARY =
-  "min-h-11 rounded-[var(--radius-button)] bg-[var(--primary)] px-4 py-2 font-mono text-xs font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] hover:bg-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:opacity-40 active:translate-y-px";
+  "min-h-11 rounded-[var(--radius-button)] bg-[var(--primary)] px-4 py-2 font-mono text-xs font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] hover:bg-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-40 active:translate-y-px";
 const CARD = "rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-4";
 
 function StatusChip({ tone, children }: { tone: "ready" | "waiting" | "failed"; children: ReactNode }): JSX.Element {
@@ -265,7 +265,7 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
               disabled={busy}
               onChange={(event) => setWorkspaceName(event.target.value)}
               placeholder="Team or client name"
-              className="min-h-11 border border-[var(--border-1)] bg-[var(--card)] px-3 text-sm text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+              className="min-h-11 border border-[var(--border-1)] bg-[var(--card)] px-3 text-sm text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
             />
           </label>
           <button type="submit" disabled={busy || !workspaceName.trim()} className={BUTTON}>Create workspace</button>
@@ -406,8 +406,8 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2 text-xs">
-        <button type="button" onClick={props.onOpenApprovals} className="min-h-9 text-[var(--primary)] underline">Open the approval queue</button>
-        {run ? <button type="button" onClick={() => runStage("result")} className="min-h-9 text-[var(--primary)] underline">See the result</button> : null}
+        <button type="button" onClick={props.onOpenApprovals} className="min-h-9 text-[var(--text-link)] underline">Open the approval queue</button>
+        {run ? <button type="button" onClick={() => runStage("result")} className="min-h-9 text-[var(--text-link)] underline">See the result</button> : null}
       </div>
     </Stage>
   ) : stage.id === "result" ? (
@@ -470,7 +470,7 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
           <div className="size-10 shrink-0"><AgentMascot look={resolveAgentLook({ id: "shiba-guide" })} label="Shiba guide" /></div>
           <div className="min-w-0 flex-1">
             <h1 id="journey-title" className="text-base font-semibold leading-tight text-[var(--fg)]">From first launch to your first result</h1>
-            <p role="status" id={statusId} className="mt-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--primary)]">
+            <p role="status" id={statusId} className="mt-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-link)]">
               {status.complete ? "Setup complete" : `Step ${stageIndex} of ${status.steps.length} · ${stage.label}`}
             </p>
           </div>
@@ -495,9 +495,9 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
                 type="button"
                 aria-current={current ? "step" : undefined}
                 onClick={() => props.onSelectStage(step.id)}
-                className={`shiba-journey-step flex min-h-11 shrink-0 items-center gap-2 rounded-[var(--radius-button)] border px-3 text-xs transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${
+                className={`shiba-journey-step flex min-h-11 shrink-0 items-center gap-2 rounded-[var(--radius-button)] border px-3 text-xs transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
                   current
-                    ? "border-[var(--primary)] bg-[var(--secondary)] font-semibold text-[var(--fg)]"
+                    ? "border-[var(--accent-border)] bg-[var(--secondary)] font-semibold text-[var(--fg)]"
                     : step.state === "done"
                       ? "border-[var(--border-1)] text-[var(--fg)] hover:border-[var(--border-2)]"
                       : "border-[var(--border-1)] text-[var(--muted-foreground-2)] hover:border-[var(--border-2)] hover:text-[var(--fg)]"
@@ -509,7 +509,7 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
                     step.state === "done"
                       ? "border-[var(--success)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
                       : current
-                        ? "border-[var(--primary)] text-[var(--fg)]"
+                        ? "border-[var(--accent-border)] text-[var(--fg)]"
                         : "border-[var(--border-1)]"
                   }`}
                 >

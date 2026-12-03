@@ -72,7 +72,7 @@ export function SharingSettings({ workspaceId }: { workspaceId?: string }): JSX.
         <button
           type="button"
           disabled={busy}
-          className="text-xs font-semibold text-[var(--primary)]"
+          className="text-xs font-semibold text-[var(--text-link)]"
           onClick={() => void toggle("publicLinksAllowed")}
         >
           {policy.publicLinksAllowed ? "On" : "Off"}
@@ -83,7 +83,7 @@ export function SharingSettings({ workspaceId }: { workspaceId?: string }): JSX.
         <button
           type="button"
           disabled={busy}
-          className="text-xs font-semibold text-[var(--primary)]"
+          className="text-xs font-semibold text-[var(--text-link)]"
           onClick={() => void toggle("guestInvitesAllowed")}
         >
           {policy.guestInvitesAllowed ? "On" : "Off"}

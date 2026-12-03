@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, type JSX } from "react";
 import type { AgentTemplate } from "@shiba/shared";
 import { ArrowUpRight } from "lucide-react";
 
-const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]";
-const primaryBtn = `inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--primary)] bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-text)] disabled:opacity-50 ${focusRing}`;
+const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+const primaryBtn = `inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--accent-border)] bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-text)] disabled:opacity-50 ${focusRing}`;
 const secondaryBtn = `inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--border-1)] px-3 text-xs font-medium hover:bg-[var(--card-hover)] ${focusRing}`;
 const heading = "mt-4 text-xs font-semibold";
 

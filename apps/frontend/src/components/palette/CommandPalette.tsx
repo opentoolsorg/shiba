@@ -167,7 +167,7 @@ export function CommandPalette({
   return (
     <CommandDialog open={open} onClose={onClose} wide label="Search">
       <Command key={trimmed ? "query" : visibleBots[0]?.agentId ?? "empty"} label="Search bots, chats, tasks, settings" shouldFilter loop onKeyDownCapture={(event) => { if (event.key === "Enter") modifier.current = event.metaKey || event.ctrlKey; }}>
-        <Command.Input autoFocus placeholder="Search bots, chats, tasks, settings…" value={query} onValueChange={setQuery} className="w-full bg-transparent px-4 py-3 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] border-b border-[var(--border-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--primary)]" />
+        <Command.Input autoFocus placeholder="Search bots, chats, tasks, settings…" value={query} onValueChange={setQuery} className="w-full bg-transparent px-4 py-3 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] border-b border-[var(--border-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--ring)]" />
           {!trimmed && !pick ? <p className="px-4 pt-2 text-xs text-[var(--muted-foreground-2)]">Try a page name such as Providers or Memory</p> : null}
         <Command.List className="max-h-96 overflow-y-auto py-1.5" onKeyDown={onTab}>
           {pick ? <p className="px-4 py-2 text-xs text-[var(--muted-foreground-2)]">Choose a bot</p> : null}

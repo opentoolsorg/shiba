@@ -86,7 +86,7 @@ function StatusLabel({ status }: { status: CapabilityStatus }): JSX.Element {
     revoked: "border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
     error: "border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
     unsupported: "border-[var(--border-1)] bg-[var(--section)] text-[var(--muted-foreground-2)]",
-    planned: "border-[var(--info)]/30 bg-[var(--primary-soft)] text-[var(--primary)]",
+    planned: "border-[var(--info)]/30 bg-[var(--primary-soft)] text-[var(--text-link)]",
   };
   return (
     <span className={`inline-flex items-center border px-2 py-0.5 text-[10px] font-mono ${style[status]}`}>
@@ -160,7 +160,7 @@ export function CapabilityCatalog({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search capabilities"
-                className="min-h-10 w-full border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs text-[var(--fg)] outline-none placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/25"
+                className="min-h-10 w-full border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs text-[var(--fg)] outline-none placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--primary)]/25"
               />
             </label>
             <label className="text-[10px] font-mono text-[var(--muted-foreground-2)]">
@@ -297,7 +297,7 @@ export function CapabilityCatalog({
 
               <fieldset className="mt-6 flex flex-wrap gap-2 border-t border-[var(--border-1)] pt-4">
                 <legend className="sr-only">Integration actions</legend>
-                {onConfigure && canConfigure ? <button type="button" onClick={() => onConfigure(selectedItem)} className="min-h-10 border border-[var(--primary)] bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-text)]">Configure</button> : null}
+                {onConfigure && canConfigure ? <button type="button" onClick={() => onConfigure(selectedItem)} className="min-h-10 border border-[var(--accent-border)] bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-text)]">Configure</button> : null}
                 {onReconnect && canReconnect ? <button type="button" onClick={() => onReconnect(selectedItem)} className="min-h-10 border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-semibold">Reconnect</button> : null}
                 {onCheckHealth && canCheckHealth ? <button type="button" onClick={() => onCheckHealth(selectedItem)} className="min-h-10 border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-semibold">Check health</button> : null}
                 {(!onConfigure || !canConfigure) && (!onReconnect || !canReconnect) && (!onCheckHealth || !canCheckHealth) ? <p className="text-xs text-[var(--muted-foreground-2)]">Actions are not available for this capability.</p> : null}

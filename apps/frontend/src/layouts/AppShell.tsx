@@ -42,7 +42,7 @@ export function AppAreaNavigation() {
         onClick={() => setOpen((value) => !value)}
         className="shiba-area-disclosure"
       >
-        <span className="min-w-0 flex-1 truncate">More in {area.label}</span>
+        <span className="min-w-0 flex-1 truncate">{area.label}</span>
         <ChevronDown className={`size-3.5 shrink-0 motion-safe:transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       {open ? area.views.map((view) => {
