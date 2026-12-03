@@ -8,7 +8,7 @@ import { PresenceStack, typingSummary } from "./PresenceStack";
 afterEach(cleanup);
 
 const viewer = (id: string, label: string, extra: Record<string, unknown> = {}) =>
-  ({ viewerId: `00000000-0000-4000-8000-00000000000${id}`, label, typing: false, cursor: null, status: "online" as const, lastSeenAt: 1, ...extra });
+  ({ viewerId: `00000000-0000-4000-8000-00000000000${id}`, label, actorKind: "human" as const, typing: false, cursor: null, status: "online" as const, lastSeenAt: 1, ...extra });
 
 describe("presence stack and typing text", () => {
   it("shows avatars with status, collapses extras", () => {
@@ -29,7 +29,7 @@ describe("presence stack and typing text", () => {
   it("names typers, skips self, and lists working employees", () => {
     const viewers = [viewer("1", "me@x.test", { typing: true }), viewer("2", "asha@x.test", { typing: true })];
     expect(typingSummary(viewers, viewers[0]!.viewerId)).toBe("asha is typing…");
-    expect(typingSummary(viewers, null, ["Writer"])).toBe("me and asha are typing · Writer is working…");
+    expect(typingSummary([...viewers, viewer("3", "Writer", { actorKind: "agent", status: "working" })], null)).toBe("me and asha are typing · Writer is working…");
     expect(typingSummary([viewer("1", "a@x.test")], null)).toBe("");
   });
 });

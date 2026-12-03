@@ -4,6 +4,22 @@ export type CollaborationRole = (typeof COLLABORATION_ROLES)[number];
 export const COLLABORATION_CAPABILITIES = ["room.read", "message.send", "handoff.create", "task.cancel", "approval.decide", "membership.manage"] as const;
 export type CollaborationCapability = (typeof COLLABORATION_CAPABILITIES)[number];
 export type CollaborationActorKind = "human" | "agent";
+export const COLLABORATION_HUMAN_PRESENCE_STATUSES = ["online", "away"] as const;
+export type CollaborationHumanPresenceStatus = (typeof COLLABORATION_HUMAN_PRESENCE_STATUSES)[number];
+export const COLLABORATION_AGENT_PRESENCE_STATUSES = ["working", "waiting-on-approval", "idle"] as const;
+export type CollaborationAgentPresenceStatus = (typeof COLLABORATION_AGENT_PRESENCE_STATUSES)[number];
+
+/** Realtime room presence. Human entries are socket-owned; agent entries are server-derived. */
+export type CollaborationPresenceViewer = {
+  viewerId: string;
+  label: string;
+  typing: boolean;
+  cursor: { x: number; y: number } | null;
+  lastSeenAt: number;
+} & (
+  | { actorKind: "human"; status: CollaborationHumanPresenceStatus }
+  | { actorKind: "agent"; status: CollaborationAgentPresenceStatus }
+);
 export type CollaborationVisibility = "private" | "shared";
 export type MembershipStatus = "active" | "removed";
 

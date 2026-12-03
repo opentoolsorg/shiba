@@ -6,10 +6,14 @@ const initial = (label: string) => (label.replace(/^(human|agent):/, "").trim()[
 const name = (label: string) => label.replace(/^(human|agent):/, "").split("@")[0] ?? label;
 
 /** "Asha is typing…", "Asha and Ben are typing…", "3 people are typing…". */
-export function typingSummary(viewers: CollaborationRoomViewer[], selfViewerId: string | null, working: string[] = []): string {
+export function typingSummary(viewers: CollaborationRoomViewer[], selfViewerId: string | null, legacyWorking: string[] = []): string {
   const selfLabel = viewers.find((viewer) => viewer.viewerId === selfViewerId)?.label;
+  const serverAgentPresence = viewers.some((viewer) => viewer.actorKind === "agent");
+  const working = serverAgentPresence
+    ? viewers.filter((viewer) => viewer.actorKind === "agent" && viewer.status === "working").map((viewer) => viewer.label)
+    : legacyWorking;
   const names = [...[...new Set(viewers.filter((viewer) => viewer.typing && viewer.viewerId !== selfViewerId && viewer.label !== selfLabel).map((viewer) => viewer.label))].map(name),
-    ...working.map((label) => `${label} is working`)];
+    ...[...new Set(working)].map((label) => `${name(label)} is working`)];
   const typers = names.filter((item) => !item.endsWith(" is working"));
   const workers = names.filter((item) => item.endsWith(" is working"));
   const parts: string[] = [];
@@ -25,8 +29,9 @@ export function PresenceStack({ viewers, selfViewerId }: { viewers: Collaboratio
   if (viewers.length === 0) return null;
   const people = new Map<string, CollaborationRoomViewer>();
   for (const viewer of viewers) {
-    const previous = people.get(viewer.label);
-    people.set(viewer.label, previous ? {
+    const key = `${viewer.actorKind}:${viewer.label}`;
+    const previous = people.get(key);
+    people.set(key, previous?.actorKind === "human" && viewer.actorKind === "human" ? {
       ...viewer,
       viewerId: previous.viewerId === selfViewerId ? previous.viewerId : viewer.viewerId,
       status: previous.status === "online" || viewer.status === "online" ? "online" : "away",
@@ -36,7 +41,7 @@ export function PresenceStack({ viewers, selfViewerId }: { viewers: Collaboratio
   const shown = [...people.values()].slice(0, MAX_AVATARS);
   const extra = people.size - shown.length;
   return (
-    <ul aria-label="Online room members" className="flex items-center -space-x-1.5">
+    <ul aria-label="Room members and employee status" className="flex items-center -space-x-1.5">
       {shown.map((viewer) => (
         <li
           key={viewer.viewerId}
@@ -45,7 +50,7 @@ export function PresenceStack({ viewers, selfViewerId }: { viewers: Collaboratio
         >
           <span aria-hidden="true">{initial(viewer.label)}</span>
           <span className="sr-only">{name(viewer.label)}, {viewer.status}{viewer.typing ? ", typing" : ""}</span>
-          <span aria-hidden="true" className={`absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-[var(--paper)] ${viewer.status === "online" ? "bg-[var(--success)]" : "bg-[var(--ink-2)]"}`} />
+          <span aria-hidden="true" className={`absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-[var(--paper)] ${viewer.status === "online" || viewer.status === "working" ? "bg-[var(--success)]" : viewer.status === "waiting-on-approval" ? "bg-[var(--warning-fg)]" : "bg-[var(--ink-2)]"}`} />
         </li>
       ))}
       {extra > 0 ? <li className="grid size-6 place-items-center rounded-full border border-[var(--paper)] bg-[var(--panel-2)] text-[10px] text-[var(--ink-2)]">+{extra}</li> : null}
