@@ -6,9 +6,12 @@ const initial = (label: string) => (label.replace(/^(human|agent):/, "").trim()[
 const name = (label: string) => label.replace(/^(human|agent):/, "").split("@")[0] ?? label;
 
 /** "Asha is typing…", "Asha and Ben are typing…", "3 people are typing…". */
-export function typingSummary(viewers: CollaborationRoomViewer[], selfViewerId: string | null): string {
+export function typingSummary(viewers: CollaborationRoomViewer[], selfViewerId: string | null, legacyWorking: string[] = []): string {
   const selfLabel = viewers.find((viewer) => viewer.viewerId === selfViewerId)?.label;
-  const working = viewers.filter((viewer) => viewer.actorKind === "agent" && viewer.status === "working").map((viewer) => viewer.label);
+  const serverAgentPresence = viewers.some((viewer) => viewer.actorKind === "agent");
+  const working = serverAgentPresence
+    ? viewers.filter((viewer) => viewer.actorKind === "agent" && viewer.status === "working").map((viewer) => viewer.label)
+    : legacyWorking;
   const names = [...[...new Set(viewers.filter((viewer) => viewer.typing && viewer.viewerId !== selfViewerId && viewer.label !== selfLabel).map((viewer) => viewer.label))].map(name),
     ...[...new Set(working)].map((label) => `${name(label)} is working`)];
   const typers = names.filter((item) => !item.endsWith(" is working"));

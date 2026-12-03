@@ -1015,7 +1015,12 @@ function ScopedCollaborationView({
     members, selfUserId: detail?.currentUserId ?? "", value: message, input: messageInput,
     setValue: (value) => updateMessageDraft(openThreadId, () => value),
   });
-  const typing = typingSummary(realtime.viewers, realtime.viewerId);
+  // Fallback while server agent presence is flagged off: derive the working
+  // indicator from active handoffs exactly as before SHIBA_AGENT_PRESENCE_V2.
+  // Once the server emits agent viewers, typingSummary ignores this list.
+  const legacyWorking = (detail?.handoffs ?? []).filter((handoff) => handoff.status === "active" && handoff.execution?.runStatus === "running")
+    .map((handoff) => members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? "Employee");
+  const typing = typingSummary(realtime.viewers, realtime.viewerId, [...new Set(legacyWorking)]);
   const presenceChips = [
     ...presence.filter((person) => !person.actorId.startsWith("agent:")),
     ...realtime.viewers.filter((viewer) => viewer.actorKind === "agent").map((viewer) => ({
