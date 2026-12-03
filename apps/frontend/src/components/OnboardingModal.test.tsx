@@ -16,9 +16,9 @@ describe("optional onboarding setup paths", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(screen.queryByText("Core setup complete!")).toBeNull();
     expect(screen.queryByText(/ready to launch/)).toBeNull();
-    expect(screen.getByRole("link", { name: "Claude and Codex providers" }).getAttribute("href")).toBe("/providers/");
-    expect(screen.getByRole("link", { name: "Apps and MCP servers" }).getAttribute("href")).toBe("/integrations/");
-    expect(screen.getByRole("link", { name: "Review skills" }).getAttribute("href")).toBe("/skills/");
+    expect(screen.getByRole("link", { name: "Claude and Codex providers" }).getAttribute("href")).toBe("/settings/?tab=providers");
+    expect(screen.getByRole("link", { name: "Apps and MCP servers" }).getAttribute("href")).toBe("/settings/?tab=integrations");
+    expect(screen.getByRole("link", { name: "Review skills" }).getAttribute("href")).toBe("/memory/?tab=skills");
   });
 
   it("reports configured metadata without treating it as verified runtime access", async () => {

@@ -54,7 +54,7 @@ describe("app host routing", () => {
   });
 
   it("serves the dashboard shell for root view paths, signed out", async () => {
-    for (const path of ["/", "/home", "/home/", "/work", "/work/", "/dashboard/", "/skills", "/settings/"]) {
+    for (const path of ["/", "/home", "/home/", "/work", "/work/", "/threads/", "/memory/", "/custom-agents/", "/settings/"]) {
       const res = await get(path);
       expect(res.status, path).toBe(200);
       expect(await res.text(), path).toBe("/app/");
@@ -99,6 +99,67 @@ describe("app host routing", () => {
     expect(await response.json()).toEqual({ error: "Forbidden." });
   });
 
+  it.each([
+    ["/dashboard/", "/home/"],
+    ["/chief-of-staff/", "/home/?tab=chief-of-staff"],
+    ["/operations/", "/home/?tab=operations"],
+    ["/approvals/", "/home/?tab=approvals"],
+    ["/tasks/", "/work/?tab=tasks"],
+    ["/diff/", "/work/?tab=diff"],
+    ["/swarm/", "/work/?tab=swarm"],
+    ["/automations/", "/work/?tab=automations"],
+    ["/outputs/", "/work/?tab=outputs"],
+    ["/collaboration/", "/threads/?tab=collaboration"],
+    ["/team/", "/custom-agents/?tab=team"],
+    ["/employee-tools/", "/custom-agents/?tab=employee-tools"],
+    ["/skills/", "/memory/?tab=skills"],
+    ["/files/", "/memory/?tab=files"],
+    ["/notes/", "/memory/?tab=notes"],
+    ["/projects/", "/memory/?tab=projects"],
+    ["/spaces/", "/memory/?tab=spaces"],
+    ["/activity/", "/settings/?tab=activity"],
+    ["/analytics/", "/settings/?tab=analytics"],
+    ["/providers/", "/settings/?tab=providers"],
+    ["/agents/", "/settings/?tab=agents"],
+    ["/inbox/", "/settings/?tab=inbox"],
+    ["/integrations/", "/settings/?tab=integrations"],
+    ["/remote/", "/settings/?tab=remote"],
+  ])("redirects retired dashboard path %s to its canonical surface", async (path, target) => {
+    const res = await get(path);
+    expect(res.status).toBe(308);
+    expect(new URL(res.headers.get("location")!).pathname + new URL(res.headers.get("location")!).search).toBe(target);
+  });
+
+  it("preserves deep-link query keys when redirecting a retired path", async () => {
+    const res = await get("/employee-tools/?employee=agent-1&tab=should-not-win");
+    expect(res.status).toBe(308);
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname).toBe("/custom-agents/");
+    expect(location.searchParams.get("tab")).toBe("employee-tools");
+    expect(location.searchParams.get("employee")).toBe("agent-1");
+  });
+
+  it("preserves an integrations sub-tab without losing the surface selector", async () => {
+    const res = await get("/integrations/?tab=mcp#fragment-is-not-sent");
+    expect(res.status).toBe(308);
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname).toBe("/settings/");
+    expect(location.searchParams.get("tab")).toBe("integrations");
+    expect(location.searchParams.get("integration")).toBe("mcp");
+  });
+
+  it.each([
+    ["/run-registry/", "analytics"],
+    ["/orchestrator/", "activity"],
+    ["/mailbox/", "inbox"],
+  ])("redirects legacy selector path %s", async (path, surface) => {
+    const res = await get(path);
+    expect(res.status).toBe(308);
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname).toBe("/settings/");
+    expect(location.searchParams.get("tab")).toBe(surface);
+  });
+
   it("sends marketing paths to tryshiba.dev", async () => {
     const res = await get("/docs/overview/?q=1");
     expect(res.status).toBe(301);
@@ -110,8 +171,8 @@ describe("app host routing", () => {
     expect(await res.text()).not.toBe("/app/");
   });
 
-  it("has a server path for every sidebar view", () => {
-    expect(APP_NAV_DESTINATIONS.length).toBeGreaterThan(10);
+  it("has a canonical server path for every primary rail destination", () => {
+    expect(APP_NAV_DESTINATIONS).toHaveLength(6);
     const dashboardViews = getDashboardViews();
     for (const { id } of APP_NAV_DESTINATIONS) expect(dashboardViews.has(id), id).toBe(true);
   });

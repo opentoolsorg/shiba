@@ -381,7 +381,7 @@ function SettingsOverview({
           icon: Webhook,
           actions: [
             ...view("Review connections", "integrations"),
-            { label: "Open MCP servers", href: `${pathForView("integrations")}?tab=mcp` },
+            { label: "Open MCP servers", href: `${pathForView("integrations")}&integration=mcp` },
           ],
         }] : []),
         ...(onNavigate
