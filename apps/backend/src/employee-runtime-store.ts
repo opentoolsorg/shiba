@@ -12,6 +12,47 @@ import { InputError } from "./security.js";
 export type SqlRow = Record<string, unknown>;
 export type SqlExec = (sql: string, ...params: Array<string | number | boolean | null>) => SqlRow[];
 
+export type EmployeeMemoryReaderScope = "personal" | "employee" | "team";
+export interface EmployeeMemoryReader {
+  scope: EmployeeMemoryReaderScope;
+  conversationId?: string;
+}
+
+/** `thread` is the legacy wire name for actor-private memory; storage uses the canonical personal scope. */
+export function canonicalMemoryScope(scope: EmployeeRuntimeMemory["scope"]): "personal" | "employee" | "team" {
+  return scope === "thread" ? "personal" : scope;
+}
+
+function scopeRank(scope: EmployeeMemoryReaderScope): number {
+  return scope === "personal" ? 0 : scope === "employee" ? 1 : 2;
+}
+
+/**
+ * Exact-read authorization for scoped memory. Broader memories are refused,
+ * never silently exposed, and personal memory additionally requires the exact
+ * actor-scoped conversation key that wrote it.
+ */
+export function assertMemoryScopeReadable(memory: EmployeeRuntimeMemory, reader: EmployeeMemoryReader): void {
+  const writeScope = canonicalMemoryScope(memory.scope);
+  if (scopeRank(writeScope) > scopeRank(reader.scope)) {
+    throw new InputError("Cannot read memory from a narrower memory scope.");
+  }
+  if (writeScope === "personal" && memory.conversationId !== reader.conversationId) {
+    throw new InputError("Cannot read memory from a narrower memory scope.");
+  }
+}
+
+function memoryVisibilitySql(readerScope: EmployeeMemoryReaderScope, hasConversation: boolean): { sql: string; params: string[] } {
+  if (!hasConversation) {
+    if (readerScope === "personal") return { sql: "1=0", params: [] };
+    if (readerScope === "employee") return { sql: "scope='employee'", params: [] };
+    return { sql: "scope IN ('employee','team')", params: [] };
+  }
+  if (readerScope === "personal") return { sql: "scope IN ('personal','thread') AND conversation_id=?", params: ["__conversation__"] };
+  if (readerScope === "employee") return { sql: "(scope='employee' OR (scope IN ('personal','thread') AND conversation_id=?))", params: ["__conversation__"] };
+  return { sql: "(scope IN ('employee','team') OR (scope IN ('personal','thread') AND conversation_id=?))", params: ["__conversation__"] };
+}
+
 const MAX_MESSAGES = 500;
 const MAX_ROUTINE_MESSAGES = 100;
 const MAX_MEMORIES = 1000;
@@ -46,7 +87,7 @@ export const EMPLOYEE_RUNTIME_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS employee_runtime_memories(
     id TEXT PRIMARY KEY,
     conversation_id TEXT,
-    scope TEXT NOT NULL CHECK(scope IN ('employee','thread')),
+    scope TEXT NOT NULL CHECK(scope IN ('personal','employee','team','thread')),
     kind TEXT NOT NULL CHECK(kind IN ('fact','preference','summary','skill')),
     content TEXT NOT NULL,
     topic TEXT,
@@ -89,7 +130,7 @@ export const EMPLOYEE_RUNTIME_SCHEMA = [
     id TEXT PRIMARY KEY,
     memory_id TEXT,
     action TEXT NOT NULL CHECK(action IN ('create','update','delete','undo')),
-    scope TEXT NOT NULL CHECK(scope IN ('employee','thread')),
+    scope TEXT NOT NULL CHECK(scope IN ('personal','employee','team','thread')),
     conversation_id TEXT,
     before_json TEXT,
     after_json TEXT,
@@ -177,7 +218,7 @@ export interface EmployeeRuntimeMemoryJournalEntry {
   id: string;
   memoryId?: string;
   action: "create" | "update" | "delete" | "undo";
-  scope: "employee" | "thread";
+  scope: EmployeeRuntimeMemory["scope"];
   conversationId?: string;
   before?: EmployeeRuntimeMemory;
   after?: EmployeeRuntimeMemory;
@@ -220,6 +261,8 @@ export class EmployeeRuntimeStore {
   constructor(private readonly exec: SqlExec) {}
 
   init(): void {
+    this.migrateMemoryScopeTable("employee_runtime_memories");
+    this.migrateMemoryScopeTable("employee_runtime_memory_journal");
     for (const statement of EMPLOYEE_RUNTIME_SCHEMA) this.exec(statement);
     const columns = this.exec(`PRAGMA table_info(employee_runtime_messages)`).map((row) => String(row.name));
     if (!columns.includes("execution_id")) this.exec(`ALTER TABLE employee_runtime_messages ADD COLUMN execution_id TEXT`);
@@ -261,6 +304,48 @@ export class EmployeeRuntimeStore {
     if (!delegationColumns.includes("cancelled_at")) this.exec(`ALTER TABLE employee_runtime_delegations ADD COLUMN cancelled_at INTEGER`);
     if (!delegationColumns.includes("cancellation_reason")) this.exec(`ALTER TABLE employee_runtime_delegations ADD COLUMN cancellation_reason TEXT`);
     if (!delegationColumns.includes("receipt_json")) this.exec(`ALTER TABLE employee_runtime_delegations ADD COLUMN receipt_json TEXT`);
+  }
+
+  /** SQLite CHECK constraints cannot be widened in place; rebuild only the two memory tables when they predate canonical scopes. */
+  private migrateMemoryScopeTable(table: "employee_runtime_memories" | "employee_runtime_memory_journal"): void {
+    const existing = this.exec(`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`, table)[0];
+    if (!existing || String(existing.sql).includes("'personal'")) return;
+    const legacy = `${table}_scope_legacy`;
+    this.exec(`ALTER TABLE ${table} RENAME TO ${legacy}`);
+    if (table === "employee_runtime_memories") {
+      this.exec(`CREATE TABLE employee_runtime_memories(
+        id TEXT PRIMARY KEY,
+        conversation_id TEXT,
+        scope TEXT NOT NULL CHECK(scope IN ('personal','employee','team','thread')),
+        kind TEXT NOT NULL CHECK(kind IN ('fact','preference','summary','skill')),
+        content TEXT NOT NULL,
+        topic TEXT,
+        essential INTEGER NOT NULL DEFAULT 0,
+        origin TEXT NOT NULL DEFAULT 'manual',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`);
+      this.exec(`INSERT INTO employee_runtime_memories(id,conversation_id,scope,kind,content,topic,essential,origin,created_at,updated_at)
+        SELECT id,conversation_id,scope,kind,content,topic,essential,origin,created_at,updated_at FROM ${legacy}`);
+    } else {
+      this.exec(`CREATE TABLE employee_runtime_memory_journal(
+        id TEXT PRIMARY KEY,
+        memory_id TEXT,
+        action TEXT NOT NULL CHECK(action IN ('create','update','delete','undo')),
+        scope TEXT NOT NULL CHECK(scope IN ('personal','employee','team','thread')),
+        conversation_id TEXT,
+        before_json TEXT,
+        after_json TEXT,
+        actor TEXT NOT NULL CHECK(actor IN ('manual','automatic','undo')),
+        created_at INTEGER NOT NULL,
+        undone_at INTEGER,
+        retired_at INTEGER,
+        undo_of TEXT
+      )`);
+      this.exec(`INSERT INTO employee_runtime_memory_journal(id,memory_id,action,scope,conversation_id,before_json,after_json,actor,created_at,undone_at,retired_at,undo_of)
+        SELECT id,memory_id,action,scope,conversation_id,before_json,after_json,actor,created_at,undone_at,retired_at,undo_of FROM ${legacy}`);
+    }
+    this.exec(`DROP TABLE ${legacy}`);
   }
 
   pinProfile(conversationId: string, profile: EmployeeRuntimeProfile, now = Date.now()): void {
@@ -349,7 +434,8 @@ export class EmployeeRuntimeStore {
   }
 
   createMemory(input: EmployeeRuntimeMemoryWrite & { now?: number; origin?: "manual" | "automatic"; protectedMemoryIds?: string[] }): EmployeeRuntimeMemory {
-    if (input.scope === "thread" && !input.conversationId) throw new InputError("Thread memories require conversationId.");
+    const scope = canonicalMemoryScope(input.scope);
+    if (scope === "personal" && !input.conversationId) throw new InputError("Personal memories require conversationId.");
     const protectedMemoryIds = [...new Set(input.protectedMemoryIds ?? [])].map((memoryId) => cleanId(memoryId, "memoryId"));
     const essentialCount = Number(this.exec(`SELECT COUNT(*) AS n FROM employee_runtime_memories WHERE essential=1`)[0]?.n ?? 0);
     if (essentialCount >= MAX_MEMORIES) throw new InputError("Memory storage is full of essential memories; remove or unmark one before adding more.");
@@ -388,7 +474,7 @@ export class EmployeeRuntimeStore {
   /** Copy is deliberate: later workspace edits never write back to the personal source. */
   promoteThreadMemory(memoryId: string, conversationId: string, now = Date.now()): EmployeeRuntimeMemory | null {
     const source = this.getMemory(memoryId);
-    if (source?.scope !== "thread" || source.conversationId !== cleanId(conversationId, "conversationId")) return null;
+    if (!source || canonicalMemoryScope(source.scope) !== "personal" || source.conversationId !== cleanId(conversationId, "conversationId")) return null;
     return this.createMemory({
       scope: "employee", kind: source.kind, content: source.content,
       ...(source.topic ? { topic: source.topic } : {}), essential: source.essential,
@@ -431,33 +517,30 @@ export class EmployeeRuntimeStore {
     return row ? rowToMemory(row) : null;
   }
 
-  listMemories(input: { conversationId?: string; essential?: boolean; limit?: number; offset?: number } = {}): EmployeeRuntimeMemory[] {
+  listMemories(input: { conversationId?: string; essential?: boolean; limit?: number; offset?: number; readerScope?: EmployeeMemoryReaderScope } = {}): EmployeeRuntimeMemory[] {
     const limit = Math.max(1, Math.min(500, Math.floor(input.limit ?? 100)));
     const offset = Math.max(0, Math.min(10000, Math.floor(input.offset ?? 0)));
-    const rows = input.conversationId
-      ? this.exec(
-        `SELECT * FROM employee_runtime_memories WHERE ${input.essential ? "essential=1 AND " : ""}(scope='employee' OR conversation_id=?) ORDER BY updated_at DESC LIMIT ? OFFSET ?`,
-        cleanId(input.conversationId, "conversationId"), limit, offset,
-      )
-      : this.exec(
-        `SELECT * FROM employee_runtime_memories WHERE ${input.essential ? "essential=1 AND " : ""}scope='employee' ORDER BY updated_at DESC LIMIT ? OFFSET ?`, limit, offset,
-      );
+    const readerScope = input.readerScope ?? "employee";
+    const visibility = memoryVisibilitySql(readerScope, input.conversationId !== undefined);
+    const params = visibility.params.map((value) => value === "__conversation__" ? cleanId(input.conversationId ?? "", "conversationId") : value);
+    const rows = this.exec(
+      `SELECT * FROM employee_runtime_memories WHERE ${input.essential ? "essential=1 AND " : ""}${visibility.sql} ORDER BY updated_at DESC LIMIT ? OFFSET ?`,
+      ...params, limit, offset,
+    );
     return rows.map(rowToMemory);
   }
 
-  searchMemories(query: string, input: { conversationId?: string; limit?: number } = {}): EmployeeRuntimeMemory[] {
+  searchMemories(query: string, input: { conversationId?: string; limit?: number; readerScope?: EmployeeMemoryReaderScope } = {}): EmployeeRuntimeMemory[] {
     const match = escapeFtsQuery(query);
     const limit = Math.max(1, Math.min(100, Math.floor(input.limit ?? 20)));
-    const rows = input.conversationId
-      ? this.exec(
-        `SELECT m.* FROM employee_runtime_memory_fts f JOIN employee_runtime_memories m ON m.id=f.memory_id
-         WHERE employee_runtime_memory_fts MATCH ? AND (m.scope='employee' OR m.conversation_id=?)
-         ORDER BY m.updated_at DESC LIMIT ?`, match, cleanId(input.conversationId, "conversationId"), limit,
-      )
-      : this.exec(
-        `SELECT m.* FROM employee_runtime_memory_fts f JOIN employee_runtime_memories m ON m.id=f.memory_id
-         WHERE employee_runtime_memory_fts MATCH ? AND m.scope='employee' ORDER BY m.updated_at DESC LIMIT ?`, match, limit,
-      );
+    const readerScope = input.readerScope ?? "employee";
+    const visibility = memoryVisibilitySql(readerScope, input.conversationId !== undefined);
+    const params = visibility.params.map((value) => value === "__conversation__" ? cleanId(input.conversationId ?? "", "conversationId") : value);
+    const rows = this.exec(
+      `SELECT m.* FROM employee_runtime_memory_fts f JOIN employee_runtime_memories m ON m.id=f.memory_id
+       WHERE employee_runtime_memory_fts MATCH ? AND ${visibility.sql.replaceAll("scope", "m.scope").replaceAll("conversation_id", "m.conversation_id")}
+       ORDER BY m.updated_at DESC LIMIT ?`, match, ...params, limit,
+    );
     return rows.map(rowToMemory);
   }
 

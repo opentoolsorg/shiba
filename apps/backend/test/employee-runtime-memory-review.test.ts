@@ -94,7 +94,7 @@ describe("employee runtime automatic memory review", () => {
     expect(rows).toHaveLength(2);
     expect(rows).toEqual(expect.arrayContaining([
       expect.objectContaining({ content: "Already remembered fact" }),
-      expect.objectContaining({ kind: "preference", content: "Prefer concise rollout updates", essential: 0, scope: "thread", conversationId: "default" }),
+      expect.objectContaining({ kind: "preference", content: "Prefer concise rollout updates", essential: 0, scope: "personal", conversationId: "default" }),
     ]));
     expect(rows.some((row) => String(row.content).includes("sk-"))).toBe(false);
     expect(mocks.generateText).toHaveBeenCalledTimes(3);
