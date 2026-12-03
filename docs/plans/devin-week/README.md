@@ -1,5 +1,6 @@
 # Devin week — index
 
+> **Status note (added 3 Dec 2026, factual framing only):** Track B (surface lanes S1–S8, the 28 → 6 IA redesign) is **superseded** — the surface goal was met differently by the merged overlay-parity passes (#473, #479, #480) and the operational inbox (#485). Do not execute the S-lanes as written; they are retained as design history. Track A (proof: install, publish, live verification) remains unexecuted — its start-state checks still hold as of this note (no tags, `@shiba/selfhost` absent from npm).
 Seven days × 24 hours × 4 parallel lanes. The three blocks of the monthly scope fit because the calendar block is gone (you are working the full 24), and the two halves of the repo — proof and surface — no longer compete for the same hours.
 
 ## Capacity, stated honestly
