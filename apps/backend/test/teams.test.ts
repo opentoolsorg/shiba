@@ -52,11 +52,16 @@ function makeDeps(overrides: Partial<TeamsDeps> = {}) {
   } as unknown as ChannelAdapter;
   const runBodies: Record<string, unknown>[] = [];
   const approvalBodies: Record<string, unknown>[] = [];
+  let lastThreadKey = "";
   const stub: OrchestratorStub = {
     fetch: async (request: Request) => {
+      if (request.method === "GET" && request.url.endsWith("/api/approvals")) {
+        return Response.json({ approvals: [{ threadKey: lastThreadKey || `teams:task-fixture`, approvalId: APPROVAL_ID, repoUrl: REPO, task: "fix it", status: "pending", createdAt: 1 }], decided: [] });
+      }
       const body = (await request.json()) as Record<string, unknown>;
       if (request.url.endsWith("/api/runs")) {
         runBodies.push(body);
+        lastThreadKey = typeof body.threadKey === "string" ? body.threadKey : lastThreadKey;
         return Response.json({ ok: true, approvalId: APPROVAL_ID });
       }
       approvalBodies.push(body);
