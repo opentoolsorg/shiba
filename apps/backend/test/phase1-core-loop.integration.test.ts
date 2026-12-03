@@ -18,7 +18,7 @@ import {
   formatAgentResult,
   parseAgentToolInput,
 } from "../src/opencode-input.js";
-import { runInputHash } from "@shiba/shared";
+import { runInputHash, storedApprovalInputHash } from "@shiba/shared";
 import { deliverableStorageKey, persistRunDeliverables, verifyExpectedDeliverables } from "../src/run-deliverables.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
@@ -487,7 +487,7 @@ async function approvePublication(instance: CodingOrchestrator, codingRunId: str
   await vi.waitFor(() => expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId)?.status).toBe("pending"));
   const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester" }),
+    body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester", expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never) }),
   }));
   expect(approved.status).toBe(200);
   await vi.waitFor(() => expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId)?.execution?.status).toBe("executed"));

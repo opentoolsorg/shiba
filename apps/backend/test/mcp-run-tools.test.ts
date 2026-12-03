@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { storedApprovalInputHash } from "@shiba/shared";
 
 // Route every getAgentByName stub to one real CodingOrchestrator, recording the instance name.
 const route = vi.hoisted(() => ({ names: [] as string[], fetch: (_r: Request): Promise<Response> => Promise.reject(new Error("unset")) }));
@@ -275,7 +276,7 @@ describe("registerRunTools", () => {
     const decided = await orchestrator.onRequest(
       new Request("https://internal/api/approvals", {
         method: "POST",
-        body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "human" }),
+        body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "human", expectedInputHash: storedApprovalInputHash(orchestrator.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never) }),
       }),
     );
     expect(decided.status).toBe(200);
@@ -299,7 +300,7 @@ describe("registerRunTools", () => {
       new Request("https://internal/api/approvals", {
         method: "POST",
         headers: { "X-Agent-Principal": "other-agent" },
-        body: JSON.stringify({ threadKey: "default", approvalId, approved: false }),
+        body: JSON.stringify({ threadKey: "default", approvalId, approved: false, expectedInputHash: storedApprovalInputHash(orchestrator.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never) }),
       }),
     );
     expect(agentPost.status).toBe(403);

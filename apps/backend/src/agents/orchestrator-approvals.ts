@@ -25,9 +25,8 @@ export class OrchestratorApprovals {
     if (!approval) return undefined;
     // Delegate the kind policy to the shared helper so the resolver, the
     // dashboard card presentation, and the frontend hash emitter can never
-    // drift apart again: budget_override copies the held run's frozen input
-    // fields verbatim, so its hash is computable and meaningful, while kinds
-    // like pr_publish intentionally carry none.
+    // drift apart again: budget_override hashes its held-run release decision,
+    // while exact side-effect kinds hash their frozen executor payloads.
     return storedApprovalInputHash(approval) ?? undefined;
   }
 

@@ -5,9 +5,9 @@ import { expect, it, vi } from "vitest";
 //  - the dashboard /api/approvals adapter must forward expectedInputHash to
 //    the orchestrator DO, or the stale-hash refusal can never fire on the
 //    primary production path;
-//  - publication (pr_publish) approvals must carry no verifiable input hash,
-//    because the resolver compares against frozen RUN inputs — copying the
-//    artifact payload hash made every Slack publication card permanent-409.
+//  - exact-payload approvals carry a hash of the frozen executor payload;
+//    artifact content digests inside those payloads are inputs to that hash,
+//    never the approval decision hash itself.
 
 const forwarded: Array<Record<string, unknown>> = [];
 
@@ -58,13 +58,14 @@ it("dashboard adapter forwards expectedInputHash to the orchestrator DO", async 
   expect(forwarded[0]).toMatchObject({ approvalId: "approval-hash-forward", expectedInputHash: hash });
 });
 
-it("publication approvals never yield a verifiable input hash", () => {
+it("publication approvals yield an exact-payload input hash distinct from the artifact digest", () => {
   const publication = {
     approvalId: "pr-publish:run-1", threadKey: "default", status: "pending" as const,
     createdAt: 1, kind: "pr_publish" as const, repoUrl: "https://github.com/o/r",
     task: "publish", payload: { sha256: "b".repeat(64) },
   };
-  expect(storedApprovalInputHash(publication as never)).toBeNull();
+  expect(storedApprovalInputHash(publication as never)).toMatch(/^[a-f0-9]{64}$/);
+  expect(storedApprovalInputHash(publication as never)).not.toBe("b".repeat(64));
   // Run-kind approvals still hash their frozen inputs — the protection the
   // publication card copy was accidentally defeating must stay intact.
   const run = {
@@ -96,11 +97,11 @@ it("frozenRunHash matches the frontend-emitted hash for budget_override approval
   const runApproval = { ...budgetOverride, kind: "run" as const, approvalId: "run-approval-1" };
   state.pendingApprovals.push(runApproval as never);
   expect(approvals.frozenRunHash(runApproval.approvalId)).toBe(storedApprovalInputHash(runApproval as never));
-  // pr_publish still carries no verifiable hash on either end
-  const publication = { ...budgetOverride, kind: "pr_publish" as const, approvalId: "pr-publish:run-1" };
+  // pr_publish hashes its exact frozen payload on both ends
+  const publication = { ...budgetOverride, kind: "pr_publish" as const, approvalId: "pr-publish:run-1", payload: { sha256: "b".repeat(64) } };
   state.pendingApprovals.push(publication as never);
-  expect(approvals.frozenRunHash(publication.approvalId)).toBeUndefined();
-  expect(storedApprovalInputHash(publication as never)).toBeNull();
+  expect(approvals.frozenRunHash(publication.approvalId)).toBe(storedApprovalInputHash(publication as never));
+  expect(storedApprovalInputHash(publication as never)).toMatch(/^[a-f0-9]{64}$/);
 });
 
 it("budget_override hash is kind-aware: binds the held run id and only the copied fields", () => {
@@ -156,4 +157,35 @@ it("storedApprovalRequester is the one canonical actor contract", async () => {
   // email kinds keep the mailbox contract
   expect(storedApprovalRequester({ threadKey: "", repoUrl: "ops@example.com", kind: "email_send" } as never)).toBe("ops@example.com");
   expect(storedApprovalRequester({ threadKey: "ignored", repoUrl: "", kind: "email_send", payload: { mailbox: "inbox@example.com" } } as never)).toBe("inbox@example.com");
+});
+
+it("exact-payload approval hashes bind kind and payload, not approval metadata", () => {
+  const base = {
+    approvalId: "a1", threadKey: "t", repoUrl: "ops@example.com", task: "email", status: "pending" as const,
+    createdAt: 1, kind: "email_send" as const,
+    payload: { mailbox: "ops@example.com", to_addr: "user@example.com", subject: "Hi", body_text: "Body" },
+  };
+  const hash = storedApprovalInputHash(base as never);
+  expect(hash).toMatch(/^[a-f0-9]{64}$/);
+  expect(storedApprovalInputHash({ ...base, approvalId: "a2", createdAt: 2, task: "renamed" } as never)).toBe(hash);
+  expect(storedApprovalInputHash({ ...base, payload: { ...base.payload, body_text: "Changed" } } as never)).not.toBe(hash);
+  expect(storedApprovalInputHash({ ...base, kind: "email_delete" as const } as never)).not.toBe(hash);
+  expect(storedApprovalInputHash({ ...base, kind: "pr_publish" as const, payload: { sha256: "a".repeat(64) } } as never)).not.toBe("a".repeat(64));
+  expect(storedApprovalInputHash({ ...base, payload: { ...base.payload, unhashable: undefined } } as never)).toBeNull();
+});
+
+it("exact-payload hashes cover merge, publication, and meeting payload mutations", () => {
+  const cases = [
+    ["pr_merge", { owner: "o", repo: "r", number: 1, expectedHeadSha: "a".repeat(40) }],
+    ["pr_publish", { version: 1, ownerId: "o", runId: "r", sandboxId: "s", repoUrl: "https://github.com/o/r", baseBranch: "main", baseRevision: "b".repeat(40), artifactKey: `pr-publish-staging/${"c".repeat(64)}/${"d".repeat(64)}.json`, sha256: "d".repeat(64), bytes: 1, fileCount: 1 }],
+    ["meeting_summary_post", { operation: "meeting_summary_post", meetingId: `mtg_${"e".repeat(32)}`, artifactSha256: "f".repeat(64), textSha256: "0".repeat(64), text: "Summary", channel: "slack", placeId: "C1", account: "deployment-channel-adapter" }],
+  ] as const;
+  for (const [kind, payload] of cases) {
+    const approval = { approvalId: "a", threadKey: "t", repoUrl: "r", task: "t", status: "pending" as const, createdAt: 1, kind, payload };
+    const hash = storedApprovalInputHash(approval as never);
+    expect(hash).toMatch(/^[a-f0-9]{64}$/);
+    const mutated = JSON.parse(JSON.stringify(payload)) as Record<string, unknown>;
+    mutated.extra_mutation_probe = "changed";
+    expect(storedApprovalInputHash({ ...approval, payload: mutated } as never)).not.toBe(hash);
+  }
 });

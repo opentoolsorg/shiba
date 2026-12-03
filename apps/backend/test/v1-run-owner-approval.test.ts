@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { storedApprovalInputHash } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
@@ -74,7 +75,7 @@ describe("trusted run queue ownership reaches actual human approval", () => {
     expect(approval.threadKey).toBe(kind === "personal" ? OWNER : session.agentName);
     expect(approval.orgId).toBe(DASHBOARD_ORG_ID);
     expect(fixtures.execute).not.toHaveBeenCalled();
-    const resolved = await handleApprovals(request("/api/approvals", { threadKey: approval.threadKey, approvalId: approval.approvalId, approved: true }), env);
+    const resolved = await handleApprovals(request("/api/approvals", { threadKey: approval.threadKey, approvalId: approval.approvalId, approved: true, expectedInputHash: storedApprovalInputHash(approval as never) }), env);
     expect(resolved?.status).toBe(200);
     await vi.waitFor(() => expect(target.state.runs[0]?.status).toBe("completed"));
     expect(target.state.pendingApprovals?.[0]).toMatchObject({ status: "approved", decidedBy: OWNER });

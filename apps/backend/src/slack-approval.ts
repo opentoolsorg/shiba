@@ -38,7 +38,7 @@ export const EMPLOYEE_REJECT_ACTION_ID = "employee_reject";
 export interface ApprovalPointer {
   threadKey: string;
   approvalId: string;
-  /** Frozen input hash for hash-bound run approvals. Legacy cards may omit it. */
+  /** Frozen input hash for hash-bound approvals. Legacy cards may omit it. */
   inputHash?: string;
 }
 

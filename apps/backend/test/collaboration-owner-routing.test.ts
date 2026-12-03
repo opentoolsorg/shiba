@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { storedApprovalInputHash } from "@shiba/shared";
 import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { handleCollaboration } from "../src/collaboration-routes.js";
 import { handleRuns, queueCollaborationRun, resolveRunStoreTarget } from "../src/runs-routes.js";
@@ -122,7 +123,7 @@ describe("mixed-case collaboration executor compatibility", () => {
     Object.assign(owner, { dispatchApprovedRun: vi.fn() });
     const approved = await owner.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ threadKey: identity, approvalId: handoff.approvalId, approved: true, decidedBy: identity }),
+      body: JSON.stringify({ threadKey: identity, approvalId: handoff.approvalId, approved: true, decidedBy: identity, expectedInputHash: storedApprovalInputHash(owner.state.pendingApprovals?.find((approval) => approval.approvalId === handoff.approvalId) as never) }),
     }));
     expect(approved.status).toBe(200);
     owner.setState({ ...owner.state, runs: owner.state.runs.map(run => ({ ...run, status: "completed", summary: "Draft retained" })) });
@@ -138,7 +139,7 @@ describe("mixed-case collaboration executor compatibility", () => {
     Object.assign(owner, { dispatchApprovedRun: vi.fn() });
     await owner.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ threadKey: identity, approvalId: handoff.approvalId, approved: true, decidedBy: identity }),
+      body: JSON.stringify({ threadKey: identity, approvalId: handoff.approvalId, approved: true, decidedBy: identity, expectedInputHash: storedApprovalInputHash(owner.state.pendingApprovals?.find((approval) => approval.approvalId === handoff.approvalId) as never) }),
     }));
     owner.setState({ ...owner.state, pendingApprovals: [], runs: owner.state.runs.map(run => ({ ...run, status: "completed", summary: "Historical retained draft" })) });
     f.sqlite.prepare("UPDATE collaboration_handoffs SET executor_agent_name=NULL WHERE handoff_id=?").run("mixed-owner");

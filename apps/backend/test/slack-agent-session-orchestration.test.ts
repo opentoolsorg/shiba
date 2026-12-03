@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { storedApprovalInputHash } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { formatAgentResult } from "../src/opencode-input.js";
@@ -96,7 +97,7 @@ async function queue(context: ReturnType<typeof host>, signed = true) {
 }
 async function approve(context: ReturnType<typeof host>, approvalId: string) {
   const response = await context.instance.onRequest(new Request("https://internal/api/approvals", { method: "POST",
-    headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalId, threadKey: ORIGIN, approved: true, decidedBy: REVIEWER }) }));
+    headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalId, threadKey: ORIGIN, approved: true, decidedBy: REVIEWER, expectedInputHash: storedApprovalInputHash(context.instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never) }) }));
   expect(response.status).toBe(200);
 }
 async function flush(context: ReturnType<typeof host>) {

@@ -10,6 +10,7 @@ import {
   LOCAL_INTAKE_HEADER,
   LOCAL_RUNTIME_FLAG,
   parseRunEnv,
+  storedApprovalInputHash,
   runInputHash,
   type DelegatedRun,
 } from "@shiba/shared";
@@ -199,7 +200,7 @@ describe("/api/runs intake", () => {
       new Request("https://internal/api/approvals", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "owner" }),
+        body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "owner", expectedInputHash: storedApprovalInputHash((orchestrator.state as { pendingApprovals?: unknown[] }).pendingApprovals?.find((approval) => (approval as { approvalId?: string }).approvalId === approvalId) as never) }),
       }),
     );
     expect(approve.status).toBe(200);
