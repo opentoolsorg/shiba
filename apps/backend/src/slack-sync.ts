@@ -63,9 +63,9 @@ async function ensureSlackAgentAuthor(env: Db, scope: { tenantId: string; worksp
   const actorId = `slack-bot:${linkId}:${externalUser}`;
   await env.AGENT_AUDIT.prepare(
     `INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,profile_version,created_at)
-     VALUES (?,?,?,?,?,'Shiba','agent','agent','active','["room.read"]',NULL,?)
+     VALUES (?,?,?,?,?,?,'agent','agent','active','["room.read"]',NULL,?)
      ON CONFLICT(tenant_id,workspace_id,room_id,actor_id) DO UPDATE SET display_name=excluded.display_name`,
-  ).bind(scope.tenantId, scope.workspaceId, roomId, slackUserId, actorId, now).run();
+  ).bind(scope.tenantId, scope.workspaceId, roomId, slackUserId, "Shiba", actorId, now).run();
   return { userId: slackUserId, actorId, displayName: "Shiba", kind: "agent" as const };
 }
 export async function syncedSlackMessageId(tenantId: string, workspaceId: string, channelId: string, ts: string): Promise<string> {
