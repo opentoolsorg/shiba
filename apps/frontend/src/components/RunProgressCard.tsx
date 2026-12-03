@@ -7,6 +7,7 @@ import { RunDeliverables } from "./RunDeliverables";
 import { RunLivePanel } from "./RunLivePanel";
 import { RunStageRail, runStages } from "./RunStageRail";
 import { RunComputerPanel } from "./RunComputerPanel";
+import { SaveRunSkill } from "./SaveRunSkill";
 
 /** Latest retained run for the active task thread — honest status, not a spinner that never ends. */
 export function RunProgressCard({
@@ -118,6 +119,7 @@ export function RunProgressCard({
         </div>
       ) : null}
       <RunDeliverables runId={run.runId} status={run.status} expected={run.expectedDeliverables} deliverables={run.deliverables} sessionId={sessionId} />
+      <SaveRunSkill runId={run.runId} status={run.status} sessionId={sessionId} />
       <RunLivePanel key={`${sessionId ?? "default"}:${run.runId}`} runId={run.runId} sessionId={sessionId} />
     </section>
   );

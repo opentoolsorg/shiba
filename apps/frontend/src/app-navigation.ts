@@ -1,5 +1,6 @@
 export type AppNavView =
   | "work"
+  | "operations"
   | "dashboard"
   | "tasks"
   | "threads"
@@ -36,6 +37,7 @@ export interface AppNavItem {
 
 export const APP_NAV_ITEMS: AppNavItem[] = [
   { id: "work", label: "Work", description: "Tasks, Board & Timeline" },
+  { id: "operations", label: "Inbox", description: "Operational approvals, stalls and orphaned work" },
   { id: "tasks", label: "Tasks", description: "Agent task queues & handoff" },
   { id: "threads", label: "Threads", description: "Conversations & Live Sessions" },
   { id: "diff", label: "Pull requests", description: "Code Changes & Git Diffs" },
@@ -84,7 +86,7 @@ export const APP_AREAS: readonly {
     id: "work",
     label: "Work",
     defaultView: "work",
-    views: ["work", "tasks", "approvals", "diff", "swarm", "dashboard"],
+    views: ["work", "operations", "tasks", "approvals", "diff", "swarm", "dashboard"],
   },
   { id: "chat", label: "Chat", defaultView: "threads", views: ["threads", "collaboration"] },
   {

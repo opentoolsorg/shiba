@@ -17,6 +17,7 @@ import worker, {
   Sandbox,
   SlackImportWorkflow,
   SlackMediaWorkflow,
+  MeetingSummaryWorkflow,
   AutomationRunWorkflow,
   Spaces,
   UserProviderOAuth,
@@ -83,7 +84,7 @@ it("re-exports the production migration classes required by the locked upload", 
   const deleted = [...wrangler.matchAll(/"deleted_classes"\s*:\s*\[([^\]]+)\]/g)]
     .flatMap(([, list]) => [...(list ?? "").matchAll(/"([^"]+)"/g)].map(([, name]) => name));
   expect(Object.keys(durableObjects).sort()).toEqual(introduced.filter((name) => !deleted.includes(name)).sort());
-  for (const exportedClass of [...Object.values(durableObjects), SlackImportWorkflow, SlackMediaWorkflow, AutomationRunWorkflow]) {
+  for (const exportedClass of [...Object.values(durableObjects), SlackImportWorkflow, SlackMediaWorkflow, AutomationRunWorkflow, MeetingSummaryWorkflow]) {
     expect(typeof exportedClass).toBe("function");
   }
 });

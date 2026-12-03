@@ -1,4 +1,5 @@
 export * from "./agent-package-import.js";
+export * from "./agent-definition-import.js";
 /**
  * @shiba/shared — single source of truth for wire types between the
  * backend Worker, the dashboard frontend, and the docs site. Pure
@@ -96,6 +97,7 @@ export * from "./slack-installations.js";
 export * from "./slack-sync.js";
 export * from "./founder-automatic-reads.js";
 export * from "./run-output-archive.js";
+export * from "./recorded-skill.js";
 export * from "./founder-automatic-slack.js";
 export * from "./founder-stripe-reads.js";
 export * from "./founder-meta-reads.js";
@@ -122,3 +124,5 @@ export * from "./v1-api.js";
 export * from "./device-auth.js";
 export * from "./deep-links.js";
 export * from "./notification-channels.js";
+export * from "./meeting-capture.js";
+export * from "./operational-inbox.js";

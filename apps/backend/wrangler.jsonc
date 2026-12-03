@@ -269,6 +269,7 @@
     { "binding": "SLACK_IMPORT_WORKFLOW", "name": "shiba-slack-import", "class_name": "SlackImportWorkflow" },
     { "binding": "SLACK_MEDIA_WORKFLOW", "name": "shiba-slack-media", "class_name": "SlackMediaWorkflow" },
     { "binding": "AUTOMATION_RUN_WORKFLOW", "name": "shiba-automation-run", "class_name": "AutomationRunWorkflow" },
+    { "binding": "MEETING_SUMMARY_WORKFLOW", "name": "shiba-meeting-summary", "class_name": "MeetingSummaryWorkflow" },
   ],
   // Megaplan T8: bge-base-en-v1.5 embeddings of banked facts, keyed by
   // fact id (768-dim, cosine); `agent` metadata powers scoped recall
