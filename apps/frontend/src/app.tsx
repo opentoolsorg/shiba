@@ -1,7 +1,7 @@
 import { RepeatRoutineDialog } from "./components/RoutinesView";
 import { routineSourceFromRun, type RoutineSource } from "./routines";
 import { AppShell, AppAreaSidebar } from "./layouts/AppShell";
-import { isKnowledgeWikiPath, pathForMemoryView, pathForView, readNavigationView } from "./app-navigation";
+import { isAppNavView, isKnowledgeWikiPath, navigationLabel, pathForMemoryView, pathForView, readNavigationView } from "./app-navigation";
 import { connectedTaskDefault } from "./supported-task-routes";
 import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-search";
 /**
@@ -128,7 +128,8 @@ import { useLocalRunTarget } from "./local-run-target";
 import { toast } from "sonner";
 import { BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
-import { AppNavRail, APP_NAV_ITEMS, type AppNavView } from "./components/AppNavRail";
+import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { APP_AREAS, APP_NAV_DESTINATIONS } from "./app-navigation";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import { ShibaMark } from "./components/ShibaMark";
 import { authClient } from "./auth-client";
@@ -374,7 +375,7 @@ function toolRunInput(run: ToolRunRecord): Record<string, unknown> {
 }
 
 type MainView = AppNavView;
-const DEFAULT_VIEW: MainView = "tasks";
+const DEFAULT_VIEW: MainView = "home";
 /**
  * A bare /settings/ lands on Overview; an explicit ?section= deep-link keeps its section.
  * normalizeSettingsSection validates the requested section against the settings nav.
@@ -383,7 +384,7 @@ function settingsSectionFromSearch(search: string): string {
   return normalizeSettingsSection(new URLSearchParams(search).get("section") || "overview");
 }
 /** Views that work inside a team workspace; every other view is personal-only. */
-const TEAM_WORKSPACE_VIEWS: readonly string[] = ["dashboard", "team", "work", "operations", "threads", "collaboration", "custom-agents", "skills", "providers", "integrations", "files", "notes", "projects", "settings"];
+const TEAM_WORKSPACE_VIEWS: readonly string[] = ["home", "dashboard", "team", "work", "operations", "threads", "collaboration", "custom-agents", "skills", "providers", "integrations", "files", "notes", "projects", "settings"];
 
 // Room/run links retain precedence over a view selector, including legacy /app links.
 function viewFromUrl(): AppNavView | null {
@@ -1065,7 +1066,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   }, [sharedRoomScope]);
   const [sharedHandoffId, setSharedHandoffId] = useState<string | undefined>();
   const [sharedEmployeeId, setSharedEmployeeId] = useState<string | undefined>();
-  const sharedWork = useWorkTasks(signedIn ? orchestratorName : null, teamWorkspaceId, signedIn && (mainView === "work" || mainView === "dashboard" || mainView === "custom-agents"));
+  const sharedWork = useWorkTasks(signedIn ? orchestratorName : null, teamWorkspaceId, signedIn && (mainView === "work" || mainView === "dashboard" || mainView === "home" || mainView === "custom-agents"));
   useEffect(() => { setSharedHandoffId(undefined); setSharedEmployeeId(undefined); }, [teamWorkspaceId, orchestratorName]);
   const projectContexts = useProjectContexts(privateDataEnabled ? orchestratorName : null);
   useEffect(() => setProjectContextId(""), [signedIn, orchestratorName]);
@@ -1765,7 +1766,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView]);
   const approvalsEnabled =
-    privateDataEnabled && (mainView === "approvals" || mainView === "tasks" || mainView === "threads" || mainView === "dashboard" || mainView === "work" || mainView === "diff");
+    privateDataEnabled && (mainView === "approvals" || mainView === "tasks" || mainView === "threads" || mainView === "dashboard" || mainView === "home" || mainView === "work" || mainView === "diff");
   const workspaceEventsEnabled =
     Boolean(teamWorkspaceId) && (mainView === "tasks" || mainView === "work" || mainView === "threads");
   const workspaceLive = useWorkspaceEvents({
@@ -1812,7 +1813,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   }, [storedApprovals]);
   const agentPrincipals = useAgentPrincipals(
     refreshToken,
-    privateDataEnabled && (mainView === "tasks" || mainView === "threads" || mainView === "dashboard" || mainView === "work"),
+    privateDataEnabled && (mainView === "tasks" || mainView === "threads" || mainView === "dashboard" || mainView === "home" || mainView === "work"),
   );
 
   const toolRuns = useMemo(() => Object.values(runsById) as ToolRunRecord[], [runsById]);
@@ -2761,8 +2762,8 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         return;
       }
       if (isEditableTarget(e.target)) return;
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-7]$/.test(e.code)) {
-        const target = ([teamWorkspaceId ? "work" : "tasks", "custom-agents", "threads", "integrations", "inbox", "memory", "settings"] as const)[Number(e.code.slice(5)) - 1];
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-6]$/.test(e.code)) {
+        const target = APP_AREAS[Number(e.code.slice(5)) - 1]?.defaultView;
         if (target) { e.preventDefault(); openView(target); }
         return;
       }
@@ -3501,7 +3502,7 @@ function employeeConversationRoomTitle(name: string): string {
           : null;
 
   const panelProps = { scope, onScopeChange: handleScopeChange } as const;
-  const isNavId = (id: string): id is AppNavView => APP_NAV_ITEMS.some((item) => item.id === id);
+  const isNavId = (id: string): id is AppNavView => isAppNavView(id);
   const privateData = privateDataEnabled && sessionRegistryOwner === orchestratorName;
   const personalOnlyNotice = Boolean(teamWorkspaceId) && !TEAM_WORKSPACE_VIEWS.includes(mainView);
   const noMailboxCounts: Partial<MailboxCounts> = {};
@@ -3800,7 +3801,7 @@ function employeeConversationRoomTitle(name: string): string {
             <span className="shiba-workspace-indicator" aria-hidden="true">{teamWorkspaceId ? "T" : "P"}</span>
             <span className="truncate font-medium" title={teamWorkspaceId ? (teamWorkspace?.name ?? "Team workspace") : "Personal workspace"}>{teamWorkspaceId ? (teamWorkspace?.name ?? "Team workspace") : "Personal workspace"}</span>
             <span className="hidden text-[var(--muted-foreground-3)] sm:inline" aria-hidden="true">/</span>
-            <span className="hidden truncate text-[var(--muted-foreground-2)] sm:inline">{APP_NAV_ITEMS.find((item) => item.id === mainView)?.label ?? "Threads"}</span>
+            <span className="hidden truncate text-[var(--muted-foreground-2)] sm:inline">{navigationLabel(mainView)}</span>
           </div>
           <div className="ml-auto flex items-center gap-1.5">
             <Tooltip content="Command menu" shortcut="⌘K" side="bottom">
@@ -4130,12 +4131,18 @@ function employeeConversationRoomTitle(name: string): string {
               agentsOpen={!sessionsCollapsed}
             />
             </div>
-          ) : mainView === "dashboard" ? (
+          ) : (mainView === "dashboard" || mainView === "home") ? (
 
             <DashboardView
               runs={retainedRuns}
               pendingApprovals={pendingApprovals}
               storedApprovals={visibleStoredApprovals}
+              decisions={decisions}
+              onDecideApproval={decideApproval}
+              storedDecisions={storedDecisions}
+              onDecideStoredApproval={decideStoredApproval}
+              claimConflicts={claimConflicts}
+              orchestratorName={orchestratorName}
               agents={agentPrincipals}
               workspaceId={teamWorkspaceId || undefined}
               currentActorId={orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : undefined}
@@ -4855,6 +4862,10 @@ function employeeConversationRoomTitle(name: string): string {
                   onOpenConversation={teamWorkspaceId ? undefined : openBotPanel}
                   onOpenToolPolicy={teamWorkspaceId ? undefined : openEmployeeToolPolicy}
                   onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
+                  onOpenMemory={() => openView("memory")}
+                  onInspectRun={openRunInAnalytics}
+                  sharedTasks={sharedWork.tasks}
+                  runs={retainedRuns}
                 />
               </div>
             ) : (
@@ -5015,7 +5026,7 @@ function employeeConversationRoomTitle(name: string): string {
             settings={Object.entries(SETTINGS_SECTION_LABELS).map(([id, item]) => ({ id, label: item.label }))}
             extraActions={[
               ...(teamWorkspaceId ? [{ id: "connect-app", label: "Connect app", run: () => { setSettingsSection("integrations"); openView("settings"); } }] : []),
-              ...APP_NAV_ITEMS.map((item) => ({ id: `nav-${item.id}`, label: `Go to ${item.label}`, run: () => openView(item.id) })),
+              ...APP_NAV_DESTINATIONS.map((item) => ({ id: `nav-${item.id}`, label: `Go to ${item.label}`, run: () => openView(item.id) })),
               { id: "toggle-sessions", label: "Toggle sessions sidebar", run: toggleActiveSidebar },
               { id: "setup-guide", label: "Open setup guide", run: openFirstRun },
             ]}

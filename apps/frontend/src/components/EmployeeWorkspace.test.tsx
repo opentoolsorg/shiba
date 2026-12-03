@@ -21,7 +21,7 @@ describe("EmployeeWorkspace", () => {
     expect(screen.getByRole("heading", { name: "Ledger" })).toBeTruthy();
     // Department matches the role label here, so it is not repeated.
     expect(screen.queryByText("finance department")).toBeNull();
-    expect(screen.getAllByRole("tab")).toHaveLength(5);
+    expect(screen.getAllByRole("tab")).toHaveLength(9);
     expect(screen.getByRole("tab", { name: "Conversation" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(screen.getByRole("tab", { name: "Role & workflow" }));
     expect(screen.getByRole("tab", { name: "Role & workflow" }).getAttribute("aria-selected")).toBe("true");
@@ -30,7 +30,7 @@ describe("EmployeeWorkspace", () => {
     expect(screen.getByText("gpt-review")).toBeTruthy();
     expect(screen.getByText("Boss")).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
-    expect(screen.getByRole("tab", { name: "Tools & access" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Recent work" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("opens the conversation through the callback", () => {
@@ -44,7 +44,7 @@ describe("EmployeeWorkspace", () => {
     const fetchMock = stubPolicy();
     const onOpenToolPolicy = vi.fn();
     render(<EmployeeWorkspace employee={agent} onOpenToolPolicy={onOpenToolPolicy} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Tools & access" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
     await screen.findByText("gmail · inbox");
     expect(screen.queryByText("gmail · old")).toBeNull();
     expect(fetchMock).toHaveBeenCalledWith("/api/employee-tools/fin-1/policy", expect.anything());
@@ -55,14 +55,14 @@ describe("EmployeeWorkspace", () => {
   it("hides Tool policy and explains where grants live when the callback is absent or in a team workspace", async () => {
     const fetchMock = stubPolicy();
     const { unmount } = render(<EmployeeWorkspace employee={agent} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Tools & access" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
     await screen.findByText("gmail · inbox");
     expect(screen.queryByRole("button", { name: "Manage in Tool policy" })).toBeNull();
     expect(screen.getByText("Tool grants are managed in a personal workspace.")).toBeTruthy();
     unmount();
     fetchMock.mockClear();
     render(<EmployeeWorkspace employee={agent} workspaceId="ws-1" onOpenToolPolicy={vi.fn()} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Tools & access" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
     expect(screen.queryByRole("button", { name: "Manage in Tool policy" })).toBeNull();
     expect(screen.getByText("Tool grants are managed in a personal workspace.")).toBeTruthy();
     await waitFor(() => expect(fetchMock).not.toHaveBeenCalled());
@@ -71,7 +71,7 @@ describe("EmployeeWorkspace", () => {
   it("states an unavailable policy without implying access", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 500 })));
     render(<EmployeeWorkspace employee={agent} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Tools & access" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
     await screen.findByText("Tool policy is unavailable; no tool access is implied.");
   });
 

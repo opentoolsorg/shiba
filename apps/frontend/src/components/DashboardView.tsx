@@ -1,4 +1,4 @@
-/** Read-only workspace overview. Actions always navigate to the owning review or work surface. */
+/** Workspace home. Review cards reuse the canonical approval components; secondary actions navigate to their owning surfaces. */
 import { useMemo, type JSX } from "react";
 import {
   Activity,
@@ -26,6 +26,8 @@ import type { AgentPrincipal, RetainedRun, StoredApproval } from "../types";
 import type { PendingApproval } from "../ui-helpers";
 import type { AppNavView } from "./AppNavRail";
 import { MainCard, EmptyState, type Scope } from "./ui/ContextPanel";
+import { ApprovalCard } from "./ApprovalCard";
+import { StoredApprovalCard } from "./WorkspacePanel";
 import { AgentAvatar } from "./AgentAvatar";
 import type { OrganizationEmployee } from "./WorkOrganizationView";
 import { teamWorkNeedsViewer, type TeamWorkItem } from "../team-work-items";
@@ -34,6 +36,12 @@ export interface DashboardViewProps {
   runs: RetainedRun[];
   pendingApprovals: PendingApproval[];
   storedApprovals: StoredApproval[];
+  decisions?: Record<string, boolean>;
+  onDecideApproval?: (approvalId: string, approved: boolean) => void;
+  storedDecisions?: Record<string, boolean>;
+  onDecideStoredApproval?: (approval: StoredApproval, approved: boolean, claimAction?: "queue" | "new_branch" | "cancel") => void;
+  claimConflicts?: Record<string, { actorId: string; branch: string; repo: string; runId: string }>;
+  orchestratorName?: string | null;
   agents: AgentPrincipal[];
   connectionLabel: string;
   connectionTone: "ok" | "pending" | "error";
@@ -74,6 +82,12 @@ export function DashboardView({
   runs,
   pendingApprovals,
   storedApprovals,
+  decisions = {},
+  onDecideApproval,
+  storedDecisions = {},
+  onDecideStoredApproval,
+  claimConflicts,
+  orchestratorName,
   agents,
   connectionLabel,
   connectionTone,
@@ -140,12 +154,21 @@ export function DashboardView({
   const workspaceReviewTasks = openSharedTasks.filter(teamWorkNeedsViewer);
   const approvalCount = workspaceScope ? workspaceReviewTasks.length : pendingApprovals.length + storedApprovals.length;
   const reviewView: AppNavView = workspaceScope ? "work" : "approvals";
+  const homePendingApprovals = workspaceScope
+    ? []
+    : pendingApprovals.filter((approval) => decisions[approval.approvalId] === undefined);
+  const homeStoredApprovals = workspaceScope
+    ? []
+    : [...storedApprovals]
+        .filter((approval) => storedDecisions[approval.approvalId] === undefined)
+        .sort((a, b) => b.createdAt - a.createdAt);
+  const needsYouCount = workspaceScope ? workspaceReviewTasks.length : homePendingApprovals.length + homeStoredApprovals.length;
   const workingEmployees = employeeRows.filter((row) => row.working > 0).length;
   const workspaceActiveTasks = openSharedTasks.filter((task) => ["queued", "running", "in-progress", "needs-approval"].includes(task.status)).length;
   const workspaceCompletedTasks = sharedTasks.filter((task) => task.status === "done" || task.status === "completed").length;
   const workspaceTerminalTasks = sharedTasks.filter((task) => ["done", "completed", "blocked", "cancelled"].includes(task.status)).length;
   const workspaceCompletionRate = workspaceTerminalTasks > 0 ? Math.round((workspaceCompletedTasks / workspaceTerminalTasks) * 100) : null;
-  const title = workspaceScope ? workspaceName?.trim() || "Workspace" : "Dashboard";
+  const title = workspaceScope ? workspaceName?.trim() || "Workspace" : "Home";
   const inMotionTasks = openSharedTasks.filter((task) => ["queued", "running", "in-progress"].includes(task.status)).length;
   const inMotion = workspaceScope
     ? { count: inMotionTasks, detail: `${inMotionTasks} shared task${inMotionTasks === 1 ? " is" : "s are"} queued or in progress. Open Work to follow progress and next steps.` }
@@ -208,7 +231,7 @@ export function DashboardView({
               <li aria-hidden="true">
                 <ChevronRight className="size-3.5" />
               </li>
-              <li>Insights</li>
+              <li>Home</li>
             </ol>
           </nav>
         </div>
@@ -224,7 +247,7 @@ export function DashboardView({
         <div className="shiba-dashboard-body">
           <section className="shiba-dashboard-heading" aria-labelledby="dashboard-title">
             <div className="min-w-0">
-              <p className="shiba-overview-eyebrow">Workspace overview</p>
+              <p className="shiba-overview-eyebrow">Home</p>
               <h1 id="dashboard-title">{title}</h1>
               <p className="shiba-overview-description">
                 Your work, decisions, and agents. One place to see what happens next.
@@ -264,6 +287,39 @@ export function DashboardView({
             >
               Run history is unavailable: {runsError}
             </p>
+          ) : null}
+
+          {!workspaceScope && needsYouCount > 0 ? (
+            <section aria-labelledby="home-needs-you" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)]">
+              <div className="border-b border-[var(--border-1)] px-4 py-3">
+                <p className="shiba-overview-eyebrow">Needs you</p>
+                <h2 id="home-needs-you" className="text-lg font-semibold text-[var(--fg)]">Review before anything runs</h2>
+                <p className="text-sm text-[var(--muted-foreground-2)]">Newest requests first. Approving or rejecting happens here; nothing executes before your decision.</p>
+              </div>
+              <div className="divide-y divide-[var(--border-1)]">
+                {homePendingApprovals.map((approval) => (
+                  <ApprovalCard
+                    key={approval.approvalId}
+                    approval={approval}
+                    decided={decisions[approval.approvalId] !== undefined}
+                    decision={decisions[approval.approvalId]}
+                    onDecideApproval={onDecideApproval ?? (() => {})}
+                    agentName={orchestratorName ?? undefined}
+                  />
+                ))}
+                {homeStoredApprovals.map((approval) => (
+                  <StoredApprovalCard
+                    key={approval.approvalId}
+                    approval={approval}
+                    decided={storedDecisions[approval.approvalId] !== undefined}
+                    decision={storedDecisions[approval.approvalId]}
+                    onDecide={(item, approved) => onDecideStoredApproval?.(item, approved)}
+                    conflict={claimConflicts?.[approval.approvalId] ?? null}
+                    onClaimChoice={(choice) => onDecideStoredApproval?.(approval, choice !== "cancel", choice)}
+                  />
+                ))}
+              </div>
+            </section>
           ) : null}
 
           <section aria-label="Run summary" className="shiba-overview-stats">

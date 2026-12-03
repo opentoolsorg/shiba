@@ -43,15 +43,21 @@ export function AppAreaNavigation() {
   const area = areaForView(shell.activeView);
   return (
     <nav aria-label={`${area.label} destinations`} className="shiba-area-navigation">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="shiba-area-disclosure"
-      >
-        <span className="min-w-0 flex-1 truncate">{area.label} directory</span>
-        <ChevronDown className={`size-3.5 shrink-0 motion-safe:transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-      </button>
+      {area.views.length > 1 ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          className="shiba-area-disclosure"
+        >
+          <span className="min-w-0 flex-1 truncate">{area.label} directory</span>
+          <ChevronDown className={`size-3.5 shrink-0 motion-safe:transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
+      ) : (
+        <div className="shiba-area-disclosure">
+          <span className="min-w-0 flex-1 truncate">{area.label} directory</span>
+        </div>
+      )}
       {open ? area.views.map((view) => {
         const Icon = AREA_VIEW_ICONS[view];
         return (
