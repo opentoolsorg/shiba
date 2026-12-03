@@ -79,6 +79,23 @@ describe("slack sync channel ingest", () => {
     await processSlackInboundEvent(env, "slack", "T123", "Ev2");
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages WHERE room_id='room1'").get()!.count).toBe(1);
   });
+  it("mirrors only the connected Shiba bot output into the room as agent activity", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    const payload = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvShibaBot", event: { type: "message", subtype: "bot_message", channel: "C123", user: "UBOT", bot_id: "B123", text: "Approval requested\nBot: Designer\nTask: refresh empty state", ts: "1700000000.0007" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvShibaBot", connectionId: null, tenantId, workspaceId, payloadJson: payload, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvShibaBot");
+    const row = sqlite.prepare("SELECT sender_kind,body,sender_actor_id FROM collaboration_messages WHERE room_id='room1'").get()!;
+    expect(row).toMatchObject({ sender_kind: "agent", sender_actor_id: expect.stringContaining("slack-bot:") });
+    expect(row.body).toContain("Bot: Designer");
+    const member = sqlite.prepare("SELECT display_name,actor_id,actor_kind FROM collaboration_memberships WHERE actor_id LIKE 'slack-bot:%'").get()!;
+    expect(member).toMatchObject({ display_name: "Shiba", actor_kind: "agent" });
+    expect(member.actor_id).toContain("slack-bot:");
+    const foreign = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvForeignBot", event: { type: "message", subtype: "bot_message", channel: "C123", user: "UFOREIGN", bot_id: "B999", text: "foreign bot", ts: "1700000000.0008" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvForeignBot", connectionId: null, tenantId, workspaceId, payloadJson: foreign, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvForeignBot");
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages WHERE body='foreign bot'").get()!.count).toBe(0);
+  });
   it("uses the same team-scoped author identity for live ingestion and history backfill", async () => {
     const { env, sqlite } = envWithD1();
     const link = await seedLink(env);

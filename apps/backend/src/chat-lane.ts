@@ -29,14 +29,19 @@ export function parseChatTaskRequest(input: {
   repoMap?: string;
   mapName: string;
   usage: string;
+  /** Employee profiles may supply a default repository or artifact target after parsing. */
+  repoOptional?: boolean;
 }): ChatTaskRequest | { error: string } {
   const inText = extractGitHubRepoUrl(input.text);
   const repoUrl = inText ?? parseChannelRepoMap(input.repoMap)[input.conversationId] ?? null;
   const task = (inText ? input.text.replace(inText, " ") : input.text).replace(/\s+/g, " ").trim();
   if (!repoUrl) {
-    return {
-      error: `No repository: include a https://github.com/owner/repo URL, or map this conversation in ${input.mapName}. ${input.usage}`,
-    };
+    if (!input.repoOptional) {
+      return {
+        error: `No repository: include a https://github.com/owner/repo URL, or map this conversation in ${input.mapName}. ${input.usage}`,
+      };
+    }
+    return { repoUrl: "", task };
   }
   if (!task) {
     return { error: `Describe the task after the repository URL. ${input.usage}` };

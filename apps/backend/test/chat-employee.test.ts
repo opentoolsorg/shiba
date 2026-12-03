@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { buildEmployeeDecisionData, parseEmployeeDecisionData } from "@shiba/shared";
 import {
   chatEmployeeQueueExtras,
+  chatEmployeeRosterText,
+  isChatEmployeeRosterCommand,
   decideChatEmployeeToolApproval,
   notifyEmployeeToolApprovalInChat,
   resolveChatEmployeeFromText,
@@ -18,6 +20,30 @@ describe("stripChatEmployeeToken", () => {
       slug: "marketing-bot",
       remainder: "draft the campaign",
     });
+  });
+});
+
+describe("chat employee roster", () => {
+  it("recognizes roster commands and renders explicit routing syntax", async () => {
+    const { database } = customAgentD1();
+    const env = { AGENT_AUDIT: database } as const;
+    await createCustomAgent(env, "self-hosted", "qa", { name: "QA", instructions: "Test carefully.", harness: "opencode" });
+    expect(isChatEmployeeRosterCommand("employees")).toBe(true);
+    expect(isChatEmployeeRosterCommand("roster")).toBe(true);
+    expect(isChatEmployeeRosterCommand("employee:qa fix tests")).toBe(false);
+    const roster = await chatEmployeeRosterText(env);
+    expect(roster).toContain("QA (`employee:qa`)");
+    expect(roster).toContain("Nothing runs before approval");
+  });
+
+  it("uses the team workspace roster when a workspace id is supplied", async () => {
+    const { database } = customAgentD1();
+    const env = { AGENT_AUDIT: database } as const;
+    const workspaceId = "ws_bbbbbbbbbbbbbbbbbbbbbbbb";
+    await createCustomAgent(env, `team:${workspaceId}`, "designer", { name: "Designer", instructions: "Design clearly.", harness: "opencode" });
+    const roster = await chatEmployeeRosterText(env, workspaceId);
+    expect(roster).toContain("employee:designer");
+    expect(await chatEmployeeRosterText(env)).toBe("No employees are configured for this workspace yet. Create one in the dashboard, then route with `employee:<slug>`.");
   });
 });
 
