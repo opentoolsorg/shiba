@@ -614,6 +614,14 @@ function ScopedIntegrationCatalogDirectory({
 
   const connectedRows = useMemo(() => allRows.filter((row) => row.connected), [allRows]);
   const availableRows = useMemo(() => allRows.filter((row) => !row.connected), [allRows]);
+  const supportedRows = useMemo(
+    () => availableRows.filter((row) => row.providerItem || row.entry?.status === "live"),
+    [availableRows],
+  );
+  const referenceRows = useMemo(
+    () => availableRows.filter((row) => !row.providerItem && row.entry?.status !== "live"),
+    [availableRows],
+  );
 
   const beginConnect = (item: IntegrationProviderCatalogItem) => {
     onConnectStarted?.(item.providerKey);
@@ -777,18 +785,31 @@ function ScopedIntegrationCatalogDirectory({
           <IntegrationSection
             title="Discover and set up"
             hint="Reference entries may require deployment support. Connect buttons appear only for provider-reported sign-in paths; MCP presets still require authentication, discovery and review."
-            rows={availableRows}
+            rows={supportedRows}
             visibleCount={availableVisible}
             onShowMore={() => setAvailableVisible((value) => value + LIST_PAGE_SIZE)}
             emptyLabel={
               catalogLoading
                 ? "Checking additional provider entries…"
-                : "No available integrations match this filter. Clear filters or browse the full provider catalog."
+                : "No supported integrations match this filter. Clear filters or review the reference catalog below."
             }
             onOpenDocs={onOpenDocs}
             onConnect={(item) => void beginConnect(item)}
             connectingKey={connectingKey}
           />
+          {referenceRows.length > 0 ? (
+            <IntegrationSection
+              title="Reference catalog"
+              hint="These entries document possible future or operator-dependent integrations. They are not working product paths in this deployment until setup and verification are complete."
+              rows={referenceRows}
+              visibleCount={availableVisible}
+              onShowMore={() => setAvailableVisible((value) => value + LIST_PAGE_SIZE)}
+              emptyLabel="No reference integrations match this filter."
+              onOpenDocs={onOpenDocs}
+              onConnect={(item) => void beginConnect(item)}
+              connectingKey={connectingKey}
+            />
+          ) : null}
         </div>
       </div>
       <IntegrationsBrowseCatalogDialog
