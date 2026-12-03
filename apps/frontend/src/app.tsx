@@ -128,7 +128,8 @@ import { useLocalRunTarget } from "./local-run-target";
 import { toast } from "sonner";
 import { BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
-import { AppNavRail, APP_NAV_ITEMS, type AppNavView } from "./components/AppNavRail";
+import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { APP_AREAS, APP_NAV_DESTINATIONS } from "./app-navigation";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import { ShibaMark } from "./components/ShibaMark";
 import { authClient } from "./auth-client";
@@ -2761,8 +2762,8 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         return;
       }
       if (isEditableTarget(e.target)) return;
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-7]$/.test(e.code)) {
-        const target = ([teamWorkspaceId ? "work" : "tasks", "custom-agents", "threads", "integrations", "inbox", "memory", "settings"] as const)[Number(e.code.slice(5)) - 1];
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-6]$/.test(e.code)) {
+        const target = APP_AREAS[Number(e.code.slice(5)) - 1]?.defaultView;
         if (target) { e.preventDefault(); openView(target); }
         return;
       }
@@ -5025,7 +5026,7 @@ function employeeConversationRoomTitle(name: string): string {
             settings={Object.entries(SETTINGS_SECTION_LABELS).map(([id, item]) => ({ id, label: item.label }))}
             extraActions={[
               ...(teamWorkspaceId ? [{ id: "connect-app", label: "Connect app", run: () => { setSettingsSection("integrations"); openView("settings"); } }] : []),
-              ...APP_NAV_ITEMS.map((item) => ({ id: `nav-${item.id}`, label: `Go to ${item.label}`, run: () => openView(item.id) })),
+              ...APP_NAV_DESTINATIONS.map((item) => ({ id: `nav-${item.id}`, label: `Go to ${item.label}`, run: () => openView(item.id) })),
               { id: "toggle-sessions", label: "Toggle sessions sidebar", run: toggleActiveSidebar },
               { id: "setup-guide", label: "Open setup guide", run: openFirstRun },
             ]}
