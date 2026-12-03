@@ -34,7 +34,8 @@ function contractFactory(configured: boolean): ConnectorContractFactory {
         if (path === "/v1/actions/github.get_current_user" && method === "POST") return Response.json({ success: true, data: { login: "alice" } });
         throw new Error(`Unexpected fake gateway request: ${method} ${path}`);
       };
-      return { provider: createConnectorProvider(configured ? configuredEnv : { CONNECTOR_PROVIDER: "none" } as Env, { fetchImpl }), calls };
+      return { provider: createConnectorProvider(configured ? configuredEnv : { CONNECTOR_PROVIDER: "none" } as Env, { fetchImpl }), calls,
+        expectedExecuteBody: { input: {} }, expectedDelete: { path: "/api/connections/github", body: { connectionName: "u_2bd806c97f0e00af" } } };
     },
   };
 }
@@ -48,6 +49,7 @@ const composioEnv = {
 } as Env;
 const aliceComposioUser = "u_d6044b5742bbad56229b41f1bfe630c4";
 const composioToolkit = { slug: "github", name: "GitHub", auth_schemes: ["OAUTH2"], composio_managed_auth_schemes: ["OAUTH2"], meta: { description: "GitHub" } };
+const composioToolkitDetail = { slug: "github", name: "GitHub", composio_managed_auth_schemes: ["OAUTH2"], meta: { description: "GitHub" } };
 const composioAccount = { id: "ca_alice", toolkit: { slug: "github" }, auth_config: { id: "ac_github", auth_scheme: "OAUTH2" }, status: "ACTIVE", data: { displayName: "Alice" } };
 
 function composioContractFactory(configured: boolean): ConnectorContractFactory {
@@ -55,26 +57,29 @@ function composioContractFactory(configured: boolean): ConnectorContractFactory 
     configured,
     async create(options = {}) {
       const calls: Array<{ path: string; method: string; body: unknown }> = [];
+      let linked = false;
       const fetchImpl: typeof fetch = async (input, init) => {
         const url = new URL(String(input));
         const path = url.pathname;
         const method = init?.method ?? "GET";
-        calls.push({ path, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+        calls.push({ path: `${path}${url.search}`, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
         if (options.status) return new Response("private upstream body", { status: options.status });
         if (path === "/toolkits") return Response.json({ items: [composioToolkit], next_cursor: null, total_items: 1 });
-        if (path === "/toolkits/github") return Response.json(composioToolkit);
+        if (path === "/toolkits/github") return Response.json(composioToolkitDetail);
         if (path === "/auth_configs") return Response.json({ items: [{ id: "ac_github", auth_scheme: "OAUTH2", is_composio_managed: true, toolkit: { slug: "github" } }] });
         if (path === "/connected_accounts" && method === "GET") {
           const owned = url.searchParams.getAll("user_ids").includes(aliceComposioUser);
-          return Response.json({ items: options.connected && owned ? [composioAccount] : [], next_cursor: null });
+          return Response.json({ items: (options.connected || linked) && owned ? [composioAccount] : [], next_cursor: null });
         }
-        if (path === "/connected_accounts/link" && method === "POST") return Response.json({ redirect_url: "https://github.example.test/authorize", link_token: "link-token", connected_account_id: "ca_pending" });
-        if (path === "/connected_accounts/ca_alice" && method === "DELETE") return Response.json({});
+        if (path === "/connected_accounts/link" && method === "POST") { linked = true; return Response.json({ redirect_url: "https://github.example.test/authorize", link_token: "link-token", expires_at: "2026-12-31T23:59:59Z", connected_account_id: "ca_alice" }); }
+        if (path.startsWith("/connected_accounts/ca_alice") && method === "DELETE") return Response.json({ success: true, revoke_job_id: "revoke_job" });
         if (path === "/tools") return Response.json({ items: [{ slug: "GITHUB_GET_CURRENT_USER", name: "Current user", toolkit: { slug: "github" }, input_parameters: { type: "object", properties: {} } }], next_cursor: null });
         if (path === "/tools/execute/GITHUB_GET_CURRENT_USER" && method === "POST") return Response.json({ successful: true, data: { login: "alice" }, error: null });
         throw new Error(`Unexpected fake Composio request: ${method} ${path}${url.search}`);
       };
-      return { provider: createConnectorProvider(configured ? composioEnv : { CONNECTOR_PROVIDER: "none" } as Env, { fetchImpl }), calls };
+      return { provider: createConnectorProvider(configured ? composioEnv : { CONNECTOR_PROVIDER: "none" } as Env, { fetchImpl }), calls,
+        expectedExecuteBody: { connected_account_id: "ca_alice", user_id: aliceComposioUser, arguments: {}, version: "latest" },
+        expectedDelete: { path: "/connected_accounts/ca_alice?revoke_on_delete=true", body: undefined } };
     },
   };
 }
@@ -95,7 +100,31 @@ describe("Composio connector identity contract", () => {
 
     expect(await provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.get_current_user", arguments: {}, approvedConnectionId: account?.id ?? "" })).toMatchObject({ ok: true, status: "completed" });
     const execution = calls.find((call) => call.method === "POST" && call.path.startsWith("/tools/execute/"));
-    expect(execution?.body).toMatchObject({ connected_account_id: "ca_alice", user_id: aliceComposioUser, arguments: {}, version: "latest" });
+    expect(execution?.body).toEqual({ connected_account_id: "ca_alice", user_id: aliceComposioUser, arguments: {}, version: "latest" });
+  });
+
+  it("uses the same consent fingerprint when Connect Link creation is later listed", async () => {
+    const { provider } = await composioContractFactory(true).create({ connected: false });
+    const begun = await provider.beginConnect({ userId: "alice", providerKey: "github", callbackOrigin: "https://shiba.example.test" });
+    expect(begun).toMatchObject({ ok: true, connectionId: expect.stringMatching(/^cmp_[a-f0-9]{64}$/) });
+    const [listed] = await provider.listConnections({ userId: "alice" });
+    expect(begun.authorizationFingerprint).toBe(listed?.authorizationFingerprint);
+    expect(begun.connectionId).toBe(listed?.id);
+  });
+
+  it("reads single-toolkit auth capability without auth_schemes", async () => {
+    const { provider, calls } = await composioContractFactory(true).create();
+    const catalog = await provider.listCatalog({ userId: "alice", services: ["github"], limit: 5 });
+    expect(catalog.items[0]).toMatchObject({ providerKey: "github", connectable: true, setupState: "ready", authTypes: ["oauth2"] });
+    expect(calls.some((call) => call.path === "/toolkits/github")).toBe(true);
+  });
+
+  it("classifies caller cancellation distinctly", async () => {
+    const { provider } = await composioContractFactory(true).create({ connected: true });
+    const controller = new AbortController();
+    controller.abort();
+    const result = await provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.get_current_user", arguments: {}, approvedConnectionId: "unused", signal: controller.signal });
+    expect(result).toMatchObject({ ok: false, status: "failed", code: "cancelled", error: "Composio action cancelled." });
   });
 });
 
@@ -111,8 +140,8 @@ describe("connector registry", () => {
     expect(createConnectorProvider(composioEnv).adapterId).toBe("composio");
   });
 
-  it("uses composio as the default adapter", () => {
-    expect(createConnectorProvider({ COMPOSIO_API_KEY: "fixture-composio" } as Env).adapterId).toBe("composio");
+  it("preserves the legacy unswitched OpenConnector fallback", () => {
+    expect(createConnectorProvider({ COMPOSIO_API_KEY: "fixture-composio" } as Env).adapterId).toBe("openconnector");
   });
 
   it("selects the explicit none adapter even with an OpenConnector binding", () => {

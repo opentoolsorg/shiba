@@ -3,7 +3,7 @@ title: Set up integrations
 description: Turn on app integrations through Shiba's connector provider.
 ---
 
-App integrations (Stripe, HubSpot, Google Ads, Meta Ads, Notion, Gmail, Google Calendar, Slack, GitHub) run through the configured connector provider. Until it is configured, the Integrations page shows a **Set up integrations** card and lists these apps as "Needs setup". Nothing errors; the apps light up once the provider is reachable.
+App integrations (Stripe, HubSpot, Google Ads, Meta Ads, Notion, Gmail, Google Calendar, Slack, GitHub) run through the configured connector provider. Until it is configured, the Integrations page shows a **Set up integrations** card and lists these apps as "Needs setup". Nothing errors. Apps become connectable only after provider metadata, auth configuration, account consent, and employee grants are separately verified.
 
 ## Composio (default)
 
@@ -12,7 +12,7 @@ Set these on the Shiba backend worker:
 | Name | Kind | Purpose |
 | --- | --- | --- |
 | `COMPOSIO_API_KEY` | secret | Lets Shiba read Composio toolkit metadata, create owned Connect Links, and execute approved actions. |
-| `CONNECTOR_PROVIDER` | variable | Defaults to `composio`. Set to `none` to disable integrations or `openconnector` for the legacy adapter. |
+| `CONNECTOR_PROVIDER` | variable | Set explicitly to `composio` for new deployments. If unset, existing deployments keep the legacy OpenConnector fallback; set `none` to disable integrations or `openconnector` to select the legacy adapter explicitly. |
 | `COMPOSIO_API_BASE_URL` | variable | Optional test/self-host override. Production uses the pinned Composio API origin. |
 
 Steps:

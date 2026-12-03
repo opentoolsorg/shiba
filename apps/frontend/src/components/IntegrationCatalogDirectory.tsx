@@ -113,7 +113,8 @@ function mergeProviderRows(
   for (const item of providerItems) {
     const catalogEntry = INTEGRATION_CATALOG.find((e) =>
       e.id === item.providerKey || e.id === item.id ||
-      ((item.source === "openconnector" || item.source === "composio") && e.openConnectorServiceIds?.includes(item.providerKey)),
+      (item.source === "openconnector" && e.openConnectorServiceIds?.includes(item.providerKey)) ||
+      (item.source === "composio" && (e.composioServiceIds ?? e.openConnectorServiceIds)?.includes(item.providerKey)),
     );
     const connected = connectedKeys.has(item.providerKey);
     const existing = catalogEntry ? byKey.get(catalogEntry.id) : undefined;
@@ -415,7 +416,7 @@ function ScopedIntegrationCatalogDirectory({
         {providerHealth ? (
           <p className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--muted-foreground-2)]">
             {providerHealth.message ??
-              (providerHealth.status === "healthy" ? "Service reports healthy. App accounts, live actions and employee grants require separate verification." : "OpenConnector is not ready. Ask the operator to verify service credentials and OAuth app setup.")}
+              (providerHealth.status === "healthy" ? "Service reports healthy. App accounts, live actions and employee grants require separate verification." : "The connector provider is not ready. Ask the operator to verify provider credentials and OAuth app setup.")}
           </p>
         ) : null}
         {catalogError || providerError || oauth.error ? (

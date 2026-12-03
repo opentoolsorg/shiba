@@ -11,6 +11,7 @@ type FeaturedSeed = {
   authKind: FeaturedIntegrationAuthKind;
   /** Service id in OpenConnector; live provider rows are matched on it. */
   openConnectorProviderId: string;
+  composioProviderId?: string;
   scopesSummary: string;
 };
 
@@ -18,7 +19,7 @@ const SEEDS: FeaturedSeed[] = [
   { id: "stripe", name: "Stripe", category: "Revenue", description: "Read payments, invoices and subscriptions.", authKind: "api-key", openConnectorProviderId: "stripe", scopesSummary: "Read-only access to payments, invoices and customers." },
   { id: "hubspot", name: "HubSpot", category: "Sales", description: "Read contacts, companies and deals.", authKind: "oauth", openConnectorProviderId: "hubspot", scopesSummary: "CRM contacts, companies and deals." },
   { id: "google-ads", name: "Google Ads", category: "Marketing", description: "Read campaign spend and performance.", authKind: "oauth", openConnectorProviderId: "googleads", scopesSummary: "Campaign and ad group reporting." },
-  { id: "meta-ads", name: "Meta Ads", category: "Marketing", description: "Read ad account spend and results.", authKind: "oauth", openConnectorProviderId: "meta", scopesSummary: "Ad account insights and campaigns." },
+  { id: "meta-ads", name: "Meta Ads", category: "Marketing", description: "Read ad account spend and results.", authKind: "oauth", openConnectorProviderId: "meta", composioProviderId: "metaads", scopesSummary: "Ad account insights and campaigns." },
   { id: "notion", name: "Notion", category: "Docs", description: "Search and read pages and databases.", authKind: "oauth", openConnectorProviderId: "notion", scopesSummary: "Pages and databases you share with the app." },
   { id: "gmail", name: "Gmail", category: "Email", description: "Read and draft email.", authKind: "oauth", openConnectorProviderId: "gmail", scopesSummary: "Mailbox read access and drafts; sends need approval." },
   { id: "google-calendar", name: "Google Calendar", category: "Calendar", description: "Read events and availability.", authKind: "oauth", openConnectorProviderId: "googlecalendar", scopesSummary: "Calendar events and free/busy." },
@@ -64,6 +65,7 @@ export type FeaturedCatalogItem = IntegrationProviderCatalogItem & {
   category: string;
   authKind: FeaturedIntegrationAuthKind;
   openConnectorProviderId: string;
+  composioProviderId?: string;
   scopesSummary: string;
   logo: string | null;
   available: boolean;
@@ -102,7 +104,7 @@ export function mergeFeaturedWithLive(live: readonly IntegrationProviderCatalogI
   const byKey = new Map(live.map((item) => [item.providerKey, item]));
   return FEATURED_INTEGRATIONS.map((entry) => {
     const base = baseItem(entry);
-    const found = byKey.get(entry.openConnectorProviderId);
+    const found = byKey.get(entry.composioProviderId ?? "") ?? byKey.get(entry.openConnectorProviderId);
     if (!found) return { ...base, reason: "not_offered" as const };
     return { ...base, ...found, id: entry.id, category: base.category, authKind: base.authKind, openConnectorProviderId: base.openConnectorProviderId,
       scopesSummary: base.scopesSummary, logo: found.logoUrl ?? base.logo, available: true };

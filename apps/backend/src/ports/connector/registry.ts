@@ -16,7 +16,8 @@ export function createConnectorProvider(env: Env, dependencies: ConnectorDepende
   const selected = env.CONNECTOR_PROVIDER?.trim().toLowerCase();
   if (selected === "composio") return new ComposioConnectorProvider({ env, fetchImpl: dependencies.fetchImpl });
   if (selected && selected !== "openconnector") return new NoneConnectorProvider();
-  if (!selected) return new ComposioConnectorProvider({ env, fetchImpl: dependencies.fetchImpl });
+  // Existing self-hosted deployments may have an OpenConnector binding but no selector.
+  // New deployment config selects Composio explicitly; do not silently break the legacy path.
   return new OpenConnectorIntegrationProvider({ env, fetchImpl: dependencies.fetchImpl });
 }
 

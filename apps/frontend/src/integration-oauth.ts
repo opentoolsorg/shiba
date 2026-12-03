@@ -12,9 +12,9 @@ export function integrationProviderReadError(status: number, body: unknown, fall
   }
   if (status === 503) {
     if (body && typeof body === "object" && "code" in body && body.code === "openconnector_not_bound") {
-      return "OpenConnector is not set up on this deployment. Ask the operator to bind OPEN_CONNECTOR or set OPEN_CONNECTOR_URL, then deploy the OpenConnector sibling.";
+      return "The connector provider is not set up on this deployment. Ask the operator to configure the selected provider, then redeploy.";
     }
-    return "OpenConnector is unavailable. Ask the operator to check the sibling service, Shiba's service binding and service credentials, then retry. Reference entries do not confirm provider availability.";
+    return "The connector provider is unavailable. Ask the operator to check provider reachability and credentials, then retry. Reference entries do not confirm provider availability.";
   }
   return body && typeof body === "object" && "error" in body && typeof body.error === "string"
     ? body.error
@@ -173,7 +173,7 @@ export function useIntegrationOAuth(options: {
       if (pending.current || latest.current.actorId === null) return;
       if (!item.connectable) {
         setError(
-          "This app has no verified sign-in path. Review its OpenConnector setup with the operator.",
+          "This app has no verified sign-in path. Review its connector-provider setup with the operator.",
         );
         return;
       }

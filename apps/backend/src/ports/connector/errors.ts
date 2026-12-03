@@ -1,4 +1,4 @@
-export type ConnectorErrorCode = "not_configured" | "auth_expired" | "forbidden" | "rate_limited" | "unavailable";
+export type ConnectorErrorCode = "not_configured" | "auth_expired" | "forbidden" | "rate_limited" | "unavailable" | "cancelled";
 
 export class ConnectorProviderError extends Error {
   constructor(message: string, readonly code: ConnectorErrorCode = "unavailable", readonly status = 503) {

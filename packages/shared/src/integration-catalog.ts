@@ -52,6 +52,8 @@ export const integrationCatalogEntrySchema = z.object({
   nativeBinding: integrationNativeBindingSchema.optional(),
   /** Exact service IDs in pinned OpenConnector; mapping alone does not imply a live connection path. */
   openConnectorServiceIds: z.array(z.string().min(1)).min(1).optional(),
+  /** Exact Composio toolkit slugs when they differ from the legacy OpenConnector ids. */
+  composioServiceIds: z.array(z.string().min(1)).min(1).optional(),
 });
 
 export type IntegrationCatalogEntry = z.infer<typeof integrationCatalogEntrySchema>;
@@ -75,6 +77,7 @@ export const INTEGRATION_CATALOG: IntegrationCatalogEntry[] = integrationCatalog
   {
     id: "meta-ads",
     openConnectorServiceIds: ["meta"],
+    composioServiceIds: ["metaads"],
     name: "Meta Ads",
     domain: "marketing",
     kind: "openconnector",

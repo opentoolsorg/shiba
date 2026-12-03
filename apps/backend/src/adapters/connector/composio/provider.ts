@@ -60,9 +60,11 @@ const authConfigListSchema = z.object({
 });
 const authLinkSchema = z.object({
   redirect_url: z.string().url(),
-  link_token: z.string().min(1).optional(),
-  connected_account_id: z.string().min(1).optional(),
+  link_token: z.string().min(1),
+  expires_at: z.string().min(1),
+  connected_account_id: z.string().min(1),
 });
+const deleteConnectedAccountSchema = z.object({ success: z.boolean(), revoke_job_id: z.string().optional() });
 const toolSchema = z.object({
   slug: z.string().min(1),
   name: z.string(),
@@ -95,6 +97,11 @@ function scopedUserId(userId: string, workspaceId?: string): Promise<string> {
   return workspaceId === undefined ? composioUserId(userId) : composioWorkspaceUserId(workspaceId);
 }
 
+const LEGACY_TOOLKIT_SLUGS: Record<string, string> = { meta: "metaads" };
+function canonicalToolkitSlug(toolkitSlug: string): string {
+  return LEGACY_TOOLKIT_SLUGS[toolkitSlug] ?? toolkitSlug;
+}
+
 function toolkitPrefix(toolkitSlug: string): string {
   return toolkitSlug.replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
 }
@@ -117,6 +124,10 @@ function authTypes(authSchemes: readonly string[]): ("oauth2" | "api_key")[] {
   if (normalized.has("OAUTH2") || normalized.has("OAUTH1") || normalized.has("DCR_OAUTH")) result.push("oauth2");
   if (normalized.has("API_KEY") || normalized.has("BASIC") || normalized.has("BEARER_TOKEN")) result.push("api_key");
   return result;
+}
+
+function toolkitAuthTypes(row: Pick<z.infer<typeof toolkitSchema>, "auth_schemes" | "composio_managed_auth_schemes">): ("oauth2" | "api_key")[] {
+  return authTypes([...row.auth_schemes, ...row.composio_managed_auth_schemes]);
 }
 
 export class ComposioConnectorError extends ConnectorProviderError {
@@ -172,6 +183,7 @@ export class ComposioConnectorProvider implements ConnectorProvider {
       });
     } catch (error) {
       if (error instanceof ComposioConnectorError) throw error;
+      if (init.signal?.aborted) throw new ComposioConnectorError("Composio request cancelled.", 503, "cancelled");
       throw new ComposioConnectorError("Could not reach Composio.");
     }
     if (!response.ok) {
@@ -199,21 +211,25 @@ export class ComposioConnectorProvider implements ConnectorProvider {
   }
 
   private async authConfigFor(toolkitSlug: string) {
-    const params = new URLSearchParams({ toolkit_slug: toolkitSlug, limit: "20" });
+    const slug = canonicalToolkitSlug(toolkitSlug);
+    const params = new URLSearchParams({ toolkit_slug: slug, limit: "20" });
     const configs = this.parse(authConfigListSchema, await this.request(`/auth_configs?${params}`)).items;
-    return configs.filter((config) => config.toolkit?.slug === toolkitSlug && config.status !== "DISABLED" && config.auth_scheme.toUpperCase().includes("OAUTH"))
+    return configs.filter((config) => config.toolkit?.slug === slug && config.status !== "DISABLED" && config.auth_scheme.toUpperCase().includes("OAUTH"))
       .sort((a, b) => Number(b.is_composio_managed === true) - Number(a.is_composio_managed === true))[0];
   }
 
   private async setupState(toolkitSlug: string, toolkitRow?: z.infer<typeof toolkitSchema>): Promise<IntegrationProviderSetupState> {
-    const row = toolkitRow ?? this.parse(toolkitSchema, await this.request(`/toolkits/${encodeURIComponent(toolkitSlug)}`));
-    if (!authTypes(row.auth_schemes).includes("oauth2")) return "unsupported";
-    try { return (await this.authConfigFor(toolkitSlug)) ? "ready" : "needs_configuration"; } catch { return "unverified"; }
+    const slug = canonicalToolkitSlug(toolkitSlug);
+    const row = toolkitRow ?? this.parse(toolkitSchema, await this.request(`/toolkits/${encodeURIComponent(slug)}`));
+    try {
+      if (await this.authConfigFor(slug)) return "ready";
+      return toolkitAuthTypes(row).includes("oauth2") ? "needs_configuration" : "unsupported";
+    } catch { return "unverified"; }
   }
 
   private mapCatalogItem(row: z.infer<typeof toolkitSchema>, connections: Map<string, IntegrationProviderConnection>, setupState: IntegrationProviderSetupState) {
     const connection = connections.get(row.slug);
-    const declared = authTypes(row.auth_schemes);
+    const declared = toolkitAuthTypes(row);
     return {
       id: row.slug,
       providerKey: row.slug,
@@ -236,7 +252,8 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     let nextCursor: string | null = null;
     let total: number | undefined;
     if (query.services) {
-      rows = (await Promise.all(query.services.map(async (service) => {
+      const services = [...new Set(query.services.map(canonicalToolkitSlug))];
+      rows = (await Promise.all(services.map(async (service) => {
         try { return this.parse(toolkitSchema, await this.request(`/toolkits/${encodeURIComponent(service)}`)); } catch { return null; }
       }))).filter((row) => row !== null);
       total = rows.length;
@@ -289,12 +306,13 @@ export class ComposioConnectorProvider implements ConnectorProvider {
 
   async beginConnect(context: IntegrationConnectContext): Promise<IntegrationProviderBeginConnectResponse> {
     try {
-      if (!SERVICE.test(context.providerKey)) return { ok: false, provider: this.id, error: "Unsupported provider identifier." };
+      const providerKey = canonicalToolkitSlug(context.providerKey);
+      if (!SERVICE.test(providerKey)) return { ok: false, provider: this.id, error: "Unsupported provider identifier." };
       const existing = await this.listConnections({ userId: context.userId, includeUnavailable: true, ...(context.workspaceId !== undefined ? { workspaceId: context.workspaceId } : {}) });
-      const owned = existing.filter((row) => row.providerKey === context.providerKey);
+      const owned = existing.filter((row) => row.providerKey === providerKey);
       const replaceable = context.replaceUnavailable === true && owned.every((row) => !row.executionReady);
       if (owned.length && !replaceable) return { ok: false, provider: this.id, error: context.replaceUnavailable ? "Only an expired or unavailable account can be reconnected. Disconnect the active account explicitly first." : "Disconnect the existing owned account before starting a new connection. Existing consent cannot confirm a new sign-in." };
-      const authConfig = await this.authConfigFor(context.providerKey);
+      const authConfig = await this.authConfigFor(providerKey);
       if (!authConfig) return { ok: false, provider: this.id, error: "Configure this provider's OAuth application in Composio before connecting an account." };
       const externalUserId = await scopedUserId(context.userId, context.workspaceId);
       const callback = new URL("/api/integrations/provider/callback", context.callbackOrigin);
@@ -304,15 +322,20 @@ export class ComposioConnectorProvider implements ConnectorProvider {
       }));
       const url = new URL(result.redirect_url);
       if (url.protocol !== "https:" || url.username || url.password) throw new ComposioConnectorError("Composio returned an invalid authorization URL.");
-      return { ok: true, provider: this.id, redirectUrl: url.href, ...(result.connected_account_id ? { connectionId: result.connected_account_id } : {}), authorizationFingerprint: await fingerprint([externalUserId, context.providerKey, result.connected_account_id ?? result.link_token ?? result.redirect_url]) };
+      const authorizationFingerprint = await fingerprint([externalUserId, providerKey, result.connected_account_id, authConfig.id]);
+      return { ok: true, provider: this.id, redirectUrl: url.href, connectionId: `cmp_${authorizationFingerprint}`, authorizationFingerprint };
     } catch (error) {
       return { ok: false, provider: this.id, error: error instanceof ComposioConnectorError ? error.message : "Composio connection failed." };
     }
   }
 
   async disconnect(context: IntegrationConnectContext): Promise<void> {
-    const rows = (await this.ownedConnectionRows(context.userId, context.workspaceId)).filter((row) => row.toolkit.slug === context.providerKey);
-    await Promise.all(rows.map((row) => this.request(`/connected_accounts/${encodeURIComponent(row.id)}?revoke_on_delete=true`, { method: "DELETE" })));
+    const providerKey = canonicalToolkitSlug(context.providerKey);
+    const rows = (await this.ownedConnectionRows(context.userId, context.workspaceId)).filter((row) => row.toolkit.slug === providerKey);
+    await Promise.all(rows.map(async (row) => {
+      const result = this.parse(deleteConnectedAccountSchema, await this.request(`/connected_accounts/${encodeURIComponent(row.id)}?revoke_on_delete=true`, { method: "DELETE" }));
+      if (!result.success) throw new ComposioConnectorError("Composio did not confirm connected-account revocation.");
+    }));
   }
 
   private mapAction(toolkitSlug: string, row: z.infer<typeof toolSchema>): IntegrationAction {
@@ -327,16 +350,17 @@ export class ComposioConnectorProvider implements ConnectorProvider {
   }
 
   async searchActions(query: IntegrationActionQuery): Promise<IntegrationAction[]> {
+    const toolkitSlug = canonicalToolkitSlug(query.toolkitSlug);
     const limit = Math.max(1, Math.min(50, Math.floor(query.limit)));
     let rows: z.infer<typeof toolSchema>[];
     if (query.actionId) {
-      rows = [this.parse(toolSchema, await this.request(`/tools/${encodeURIComponent(composioToolSlug(query.toolkitSlug, query.actionId))}`))];
+      rows = [this.parse(toolSchema, await this.request(`/tools/${encodeURIComponent(composioToolSlug(toolkitSlug, query.actionId))}`))];
     } else {
-      const params = new URLSearchParams({ toolkit_slug: query.toolkitSlug, limit: String(limit) });
+      const params = new URLSearchParams({ toolkit_slug: toolkitSlug, limit: String(limit) });
       if (query.query?.trim()) params.set("query", query.query.trim());
       rows = this.parse(toolListSchema, await this.request(`/tools?${params}`)).items;
     }
-    const selected = rows.filter((row) => row.toolkit.slug === query.toolkitSlug).map((row) => this.mapAction(query.toolkitSlug, row)).filter((action) => !query.actionId || action.id === query.actionId);
+    const selected = rows.filter((row) => row.toolkit.slug === toolkitSlug).map((row) => this.mapAction(toolkitSlug, row)).filter((action) => !query.actionId || action.id === query.actionId);
     if (query.actionId) selected.forEach((action) => assertActionInputAllowed(action));
     return selected.filter((action) => !requiresProtectedActionInput(action));
   }
@@ -350,18 +374,19 @@ export class ComposioConnectorProvider implements ConnectorProvider {
       assertSendCurrent();
       assertActionArgumentsAllowed(context.toolkitSlug ?? "", context.arguments, context.toolSlug);
       if (!context.toolkitSlug || !context.approvedConnectionId) return { ok: false, status: "failed", error: "A current employee-approved app connection is required." };
+      const toolkitSlug = canonicalToolkitSlug(context.toolkitSlug);
       const externalUserId = await scopedUserId(context.userId, context.workspaceId);
       const rows = await this.ownedConnectionRows(context.userId, context.workspaceId);
       let selected: z.infer<typeof connectionSchema> | undefined;
       for (const row of rows) {
-        if (row.toolkit.slug !== context.toolkitSlug || row.status !== "ACTIVE" || row.is_disabled === true || row.auth_config.is_disabled === true) continue;
+        if (row.toolkit.slug !== toolkitSlug || row.status !== "ACTIVE" || row.is_disabled === true || row.auth_config.is_disabled === true) continue;
         const id = `cmp_${await fingerprint([externalUserId, row.toolkit.slug, row.id, row.auth_config.id])}`;
         if (id === context.approvedConnectionId) selected = row;
       }
       if (!selected) return { ok: false, status: "failed", error: "The approved app consent generation is unavailable or changed. Review the current connection and employee grant again." };
       await context.beforeDispatch?.();
       assertSendCurrent();
-      const result = this.parse(executionSchema, await this.request(`/tools/execute/${encodeURIComponent(composioToolSlug(context.toolkitSlug, context.toolSlug))}`, {
+      const result = this.parse(executionSchema, await this.request(`/tools/execute/${encodeURIComponent(composioToolSlug(toolkitSlug, context.toolSlug))}`, {
         method: "POST",
         body: JSON.stringify({ connected_account_id: selected.id, user_id: externalUserId, arguments: context.arguments, version: "latest" }),
         ...(context.signal ? { signal: context.signal } : {}),
@@ -369,7 +394,12 @@ export class ComposioConnectorProvider implements ConnectorProvider {
       if (!result.successful) return { ok: false, status: "failed", error: result.error ?? "Composio action failed." };
       return { ok: true, status: "completed", output: result.data };
     } catch (error) {
-      return { ok: false, status: "failed", error: error instanceof ComposioConnectorError || error instanceof IntegrationActionInputPolicyError ? error.message : "Composio action failed." };
+      const cancelled = context.signal?.aborted === true || (error instanceof ComposioConnectorError && error.code === "cancelled");
+      return {
+        ok: false,
+        status: "failed",
+        ...(cancelled ? { code: "cancelled" as const, error: "Composio action cancelled." } : { error: error instanceof ComposioConnectorError || error instanceof IntegrationActionInputPolicyError ? error.message : "Composio action failed." }),
+      };
     }
   }
 }

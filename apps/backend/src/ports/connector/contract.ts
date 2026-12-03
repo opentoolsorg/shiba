@@ -4,6 +4,8 @@ import type { ConnectorProvider } from "./provider.js";
 export interface ConnectorContractFixture {
   provider: ConnectorProvider;
   calls: Array<{ path: string; method: string; body: unknown }>;
+  expectedExecuteBody?: unknown;
+  expectedDelete?: { path: string; body: unknown };
 }
 
 export interface ConnectorContractFactory {
@@ -66,7 +68,8 @@ export function connectorProviderContract(name: string, factory: ConnectorContra
     });
 
     it("revokes only the requested owner or reports setup is required", async () => {
-      const { provider, calls } = await factory.create({ connected: true });
+      const fixture = await factory.create({ connected: true });
+      const { provider, calls } = fixture;
       const result = provider.disconnect(connection);
       if (!factory.configured) {
         await expect(result).rejects.toMatchObject({ code: "not_configured" });
@@ -74,7 +77,9 @@ export function connectorProviderContract(name: string, factory: ConnectorContra
         return;
       }
       await result;
-      expect(calls.some((call) => call.method === "DELETE")).toBe(true);
+      const deleteCall = calls.find((call) => call.method === "DELETE");
+      expect(deleteCall).toBeTruthy();
+      if (fixture.expectedDelete) expect({ path: deleteCall?.path, body: deleteCall?.body }).toEqual(fixture.expectedDelete);
     });
 
     it("refuses invocation without an approved connection before any action request", async () => {
@@ -99,7 +104,8 @@ export function connectorProviderContract(name: string, factory: ConnectorContra
     });
 
     it("invokes an action only with the current approved connection", async () => {
-      const { provider, calls } = await factory.create({ connected: true });
+      const fixture = await factory.create({ connected: true });
+      const { provider, calls } = fixture;
       if (!factory.configured) {
         expect((await provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.get_current_user", arguments: {}, approvedConnectionId: "missing" })).ok).toBe(false);
         return;
@@ -109,7 +115,7 @@ export function connectorProviderContract(name: string, factory: ConnectorContra
       const posts = calls.filter((call) => call.method === "POST");
       expect(posts).toHaveLength(1);
       expect(posts[0]?.path).toMatch(/actions|tools\/execute/);
-      expect(posts[0]?.body).toMatchObject(typeof posts[0]?.body === "object" && posts[0]?.body !== null && "arguments" in posts[0].body ? { arguments: {} } : { input: {} });
+      if (fixture.expectedExecuteBody !== undefined) expect(posts[0]?.body).toEqual(fixture.expectedExecuteBody);
     });
 
     it.each([[401, "auth_expired"], [403, "forbidden"], [429, "rate_limited"]] as const)("classifies HTTP %s without exposing upstream bodies", async (status, code) => {

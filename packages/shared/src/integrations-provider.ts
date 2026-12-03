@@ -119,6 +119,7 @@ export const integrationProviderExecuteResponseSchema = z.object({
   status: z.enum(["completed", "failed"]),
   output: z.unknown().optional(),
   error: z.string().optional(),
+  code: z.string().optional(),
   sessionId: z.string().optional(),
 });
 export type IntegrationProviderExecuteResponse = z.infer<typeof integrationProviderExecuteResponseSchema>;
