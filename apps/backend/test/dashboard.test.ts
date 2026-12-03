@@ -105,19 +105,18 @@ describe("dashboard rendering", () => {
     expect(markup).toContain("Meet your agents");
     expect(markup).toContain("No runs yet");
     // Retain capability-surface coverage alongside the shared overview copy.
-    expect(markup).toContain('<h1 id="dashboard-title">Dashboard</h1>');
+    expect(markup).toContain('<h1 id="dashboard-title">Home</h1>');
     expect(markup).toContain("MCP principals");
     expect(markup).toContain("Connect your tools");
   });
 
-  it("shows useful empty states when no task has started", () => {
+  it("shows useful home empty states when no task has started", () => {
     const markup = renderApp();
 
-    expect(markup).toContain('aria-label="Task queues"');
-    expect(markup).toContain("Nothing waiting for review.");
-    expect(markup).toContain("No agents currently running.");
-    expect(markup).toContain("No tasks in queue.");
-    expect(markup).toContain('aria-label="Hand off work"');
+    expect(markup).toContain("Nothing waiting on you.");
+    expect(markup).toContain("No employees yet.");
+    expect(markup).toContain("No runs yet");
+    expect(markup).toContain('aria-label="New task"');
     expect(markup).toContain('aria-label="Chat"');
   });
 

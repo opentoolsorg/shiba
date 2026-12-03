@@ -1,4 +1,4 @@
-import { APP_NAV_ITEMS } from "../../frontend/src/app-navigation.js";
+import { APP_NAV_DESTINATIONS } from "../../frontend/src/app-navigation.js";
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import worker from "../src/index.js";
@@ -54,7 +54,7 @@ describe("app host routing", () => {
   });
 
   it("serves the dashboard shell for root view paths, signed out", async () => {
-    for (const path of ["/", "/work", "/work/", "/dashboard/", "/skills", "/settings/"]) {
+    for (const path of ["/", "/home", "/home/", "/work", "/work/", "/dashboard/", "/skills", "/settings/"]) {
       const res = await get(path);
       expect(res.status, path).toBe(200);
       expect(await res.text(), path).toBe("/app/");
@@ -111,8 +111,8 @@ describe("app host routing", () => {
   });
 
   it("has a server path for every sidebar view", () => {
-    expect(APP_NAV_ITEMS.length).toBeGreaterThan(10);
+    expect(APP_NAV_DESTINATIONS.length).toBeGreaterThan(10);
     const dashboardViews = getDashboardViews();
-    for (const { id } of APP_NAV_ITEMS) expect(dashboardViews.has(id), id).toBe(true);
+    for (const { id } of APP_NAV_DESTINATIONS) expect(dashboardViews.has(id), id).toBe(true);
   });
 });

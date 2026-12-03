@@ -680,9 +680,9 @@ describe("app Work and Threads routing", () => {
     ["/app/?tab=run-registry", "/analytics/"],
     ["/app/?tab=orchestrator", "/activity/"],
     ["/app/?view=mailbox", "/inbox/"],
-    ["/app/?tab=dashboard", "/dashboard/"],
+    ["/app/?tab=dashboard", "/home/"],
     ["/app/?tab=integrations", "/integrations/"],
-  ])("keeps legacy entry %s on its existing standalone surface", async (entry, expected) => {
+  ])("keeps legacy entry %s on its resolved surface", async (entry, expected) => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", entry);
     render(<App />);
@@ -826,15 +826,15 @@ describe("app Work and Threads routing", () => {
     expect(posts.filter((url) => /\/api\/(runs|sessions|approvals|outputs)|chat-suggestions|video|image/.test(url))).toEqual([]);
   });
 
-  it("opens the task inbox at root and after popstate", async () => {
+  it("opens home at root and after popstate", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
-    await screen.findByRole("heading", { name: /Hand off the work/ });
+    await screen.findByRole("heading", { name: "Home" });
     fireEvent.click(screen.getByRole("button", { name: "Chat" }));
     await screen.findByRole("textbox", { name: "Task draft" });
     act(() => { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); });
-    await screen.findByRole("heading", { name: /Hand off the work/ });
-    expect(window.location.pathname).toBe("/tasks/");
+    await screen.findByRole("heading", { name: "Home" });
+    expect(window.location.pathname).toBe("/home/");
   });
 
   it.each(["/work/", "/tasks/"])("does not redirect explicit %s when first-run progress resolves late", async (path) => {
@@ -1377,8 +1377,8 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/settings/?section=account");
     render(<App />);
     fireEvent.click((await screen.findAllByRole("button", { name: "Back to app" }))[0]!);
-    await screen.findByRole("heading", { name: /Hand off the work/ });
-    expect(window.location.pathname).toBe("/tasks/");
+    await screen.findByRole("heading", { name: "Home" });
+    expect(window.location.pathname).toBe("/home/");
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     await screen.findAllByRole("button", { name: "Back to app" });
     expect(window.location.pathname).toBe("/settings/");
@@ -1433,9 +1433,9 @@ describe("app Work and Threads routing", () => {
   it("switches destinations with Alt+number shortcuts", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
-    await screen.findByRole("heading", { name: /Hand off the work/ });
+    await screen.findByRole("heading", { name: "Home" });
     fireEvent.keyDown(window, { key: "2", code: "Digit2", altKey: true });
-    await waitFor(() => expect(window.location.pathname).toBe("/custom-agents/"));
+    await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
   });
 
   it("keeps personal sessions out of the Chats panel in workspace scope", async () => {

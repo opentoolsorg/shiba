@@ -18,6 +18,7 @@ const DASHBOARD_VIEW_IDS = [
   "signin",
   "login",
   "",
+  "home",
   "work",
   "dashboard",
   "tasks",
@@ -67,7 +68,7 @@ export function isDashboardViewPath(section: string, pathname: string): boolean 
   return dashboardViewsSet().has(section) && /^\/[^/]*\/?$/.test(pathname);
 }
 
-/** Sidebar view ids the app host shell serves — kept in sync with AppNavRail APP_NAV_ITEMS. */
+/** Dashboard view ids the app host shell serves — kept in sync with APP_NAV_DESTINATIONS. */
 export function getDashboardViews(): ReadonlySet<string> {
   return dashboardViewsSet();
 }
