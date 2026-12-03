@@ -48,15 +48,37 @@ function budgetOverrideInputHash(
 
 
 /**
- * Which agent holds this approval — the canonical "Actor" contract shared by
- * Slack cards, the Home approval card, and the room review surface. Email
- * kinds ride the mailbox (payload mailbox, falling back to the repoUrl slot
- * where the bridge parks the mailbox address); run kinds name the queueing
- * thread (user identity, slack:… channel, or the shared orchestrator default).
+ * Which agent holds this approval — a routing/holding fact for "via" metadata
+ * lines, NOT the canonical Actor (use storedApprovalRequester for that).
+ * Email kinds ride the mailbox; run kinds name the queueing thread.
  */
 export function storedApprovalAgent(
   approval: Pick<PendingApproval, "threadKey" | "repoUrl" | "payload"> & { kind?: PendingApproval["kind"] },
 ): string {
+  const payload = approval.payload;
+  if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
+    const mailbox = (payload as Record<string, unknown>).mailbox;
+    if (typeof mailbox === "string" && mailbox.trim() !== "") return mailbox;
+  }
+  if (approval.kind === "email_send" || approval.kind === "email_delete") {
+    return approval.repoUrl;
+  }
+  return approval.threadKey === "" ? "orchestrator" : approval.threadKey;
+}
+
+/**
+ * The canonical requester shown as "Actor" on every approval surface (Slack
+ * cards, Home, room review): who asked for the work, not which agent holds
+ * the approval. `queuedBy` is the requesting identity when present; otherwise
+ * the surface-specific fallbacks that already carry the requester contract:
+ * the mailbox for email kinds (payload mailbox, falling back to the repoUrl
+ * slot where the bridge parks the mailbox address), then the queueing thread
+ * key (user identity, slack:… channel, or the shared orchestrator default).
+ */
+export function storedApprovalRequester(
+  approval: Pick<PendingApproval, "threadKey" | "repoUrl" | "payload"> & { kind?: PendingApproval["kind"]; queuedBy?: string },
+): string {
+  if (typeof approval.queuedBy === "string" && approval.queuedBy.trim() !== "") return approval.queuedBy;
   const payload = approval.payload;
   if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
     const mailbox = (payload as Record<string, unknown>).mailbox;

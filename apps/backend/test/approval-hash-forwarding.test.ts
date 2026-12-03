@@ -34,7 +34,7 @@ vi.mock("../src/slack-routes.js", () => ({ ORCHESTRATOR_NAME: "default" }));
 
 import { handleApprovals } from "../src/approvals-routes.js";
 import type { Env } from "../src/env.js";
-import { storedApprovalInputHash } from "@shiba/shared";
+import { storedApprovalInputHash, storedApprovalRequester } from "@shiba/shared";
 
 const env = {
   DASHBOARD_APPROVERS: "operator@example.com",
@@ -135,4 +135,16 @@ it("budget_override hash is kind-aware: binds the held run id and only the copie
   // Every copied decision field moves the hash.
   const withRuntime = { ...overrideA, runtime: "claude" };
   expect(storedApprovalInputHash(withRuntime as never)).not.toBe(storedApprovalInputHash(overrideA as never));
+});
+
+it("storedApprovalRequester is the one canonical actor contract", () => {
+  // queuedBy (the requesting identity) always wins
+  expect(storedApprovalRequester({ threadKey: "web:thread", repoUrl: "", queuedBy: "human:owner@x" } as never)).toBe("human:owner@x");
+  // otherwise the queueing thread key carries the requester
+  expect(storedApprovalRequester({ threadKey: "web:thread", repoUrl: "" } as never)).toBe("web:thread");
+  // empty threadKey falls back to the shared orchestrator default
+  expect(storedApprovalRequester({ threadKey: "", repoUrl: "" } as never)).toBe("orchestrator");
+  // email kinds keep the mailbox contract
+  expect(storedApprovalRequester({ threadKey: "", repoUrl: "ops@example.com", kind: "email_send" } as never)).toBe("ops@example.com");
+  expect(storedApprovalRequester({ threadKey: "ignored", repoUrl: "", kind: "email_send", payload: { mailbox: "inbox@example.com" } } as never)).toBe("inbox@example.com");
 });

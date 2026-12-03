@@ -4,7 +4,7 @@
  * it after the views became full pages — and is deleted.
  */
 import { type JSX } from "react";
-import { approvalExpiryAt, approvalLifecycle, approvalPresentation, approvalTargetText, describeRoute, storedApprovalInputHash, storedApprovalAgent} from "@shiba/shared";
+import { approvalExpiryAt, approvalLifecycle, approvalPresentation, approvalTargetText, describeRoute, storedApprovalInputHash, storedApprovalAgent, storedApprovalRequester} from "@shiba/shared";
 import { formatTimeAgo, statusChipClass, storedApprovalUsesCloudComputer } from "../ui-helpers";
 import type { StoredApproval } from "../types";
 import { RunOutputArchivePolicy } from "./RunOutputArchivePolicy";
@@ -79,7 +79,7 @@ export function StoredApprovalCard({
       ...(approval.outputArchive !== undefined ? { outputArchive: approval.outputArchive } : {}),
     } satisfies Record<string, unknown>);
   const presentation = approvalPresentation({
-    actor: storedApprovalAgent(approval),
+    actor: storedApprovalRequester(approval),
     target: approvalTargetText(approval),
     action: approval.task,
     inputHash,

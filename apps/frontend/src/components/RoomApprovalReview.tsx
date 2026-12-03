@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type JSX } from "react";
-import { APPROVAL_TTL_MS, approvalPresentation, approvalTargetText, personalExecutionSnapshotSchema, type PendingApproval, storedApprovalAgent} from "@shiba/shared";
+import { APPROVAL_TTL_MS, approvalPresentation, approvalTargetText, personalExecutionSnapshotSchema, type PendingApproval, storedApprovalRequester} from "@shiba/shared";
 import { teamWorkspaceHeaders, TeamWorkspaceRequestError } from "../team-workspaces-client";
 
 export interface RoomApprovalReviewProps {
@@ -226,9 +226,9 @@ function ScopedRoomApproval({
   const personal = approval?.personalExecution;
   const presentation = card && approval
     ? approvalPresentation({
-        // Canonical actor contract: the agent holding the approval, aligned
-        // with the Home card and Slack cards (not the requesting human).
-        actor: storedApprovalAgent(approval),
+        // Canonical actor contract: the requester, aligned with the Home
+        // card and the Slack card headline contract.
+        actor: storedApprovalRequester(approval),
         target: approvalTargetText(approval),
         action: approval.task,
         inputHash: card.inputHash,

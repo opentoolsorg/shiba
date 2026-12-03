@@ -3,7 +3,7 @@ import { connectedDefaultForUser } from "../acp-providers.js";
 import { continuationDecision, type ContinuationState } from "./plan-continuation.js";
 import { answerSideQuestion, sideQuestionSchema } from "../side-question.js";
 import { CHAT_SUGGESTION_LIMIT, CHAT_SUGGESTION_WINDOW_MS, chatSuggestionOwner, isSameOriginRequest, suggestChatPrompts } from "../chat-suggestions.js";
-import { APPROVAL_STALE_HASH_REFUSAL, approvalExpiryAt, isTerminalStatus, storedApprovalInputHash, usageBudgetPolicySchema, type UsageBudgetPolicy } from "@shiba/shared";
+import { APPROVAL_STALE_HASH_REFUSAL, approvalExpiryAt, isTerminalStatus, storedApprovalInputHash, storedApprovalRequester, usageBudgetPolicySchema, type UsageBudgetPolicy } from "@shiba/shared";
 import { meterSandboxRun } from "../sandbox-metering.js";
 import { resolveInstanceType } from "../instance-type.js";
 import { canStart as usageBudgetCanStart, evaluateUsageBudget, runOverLimit, type BudgetMeter } from "../usage-budget.js";
@@ -1409,7 +1409,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
         liveCanvas: !!liveCanvasUrl,
         harness: approval.route?.harness ?? approval.harness,
         testCommand: approval.testCommand,
-        actor: approval.queuedBy ?? approval.threadKey,
+        actor: storedApprovalRequester(approval),
         inputHash: storedApprovalInputHash(approval) ?? undefined,
         expiresAt: approvalExpiryAt(approval),
       };
@@ -5299,7 +5299,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const card: ApprovalCardInput = {
       threadKey: approval.threadKey, approvalId, repoUrl: approval.repoUrl, task: approval.task,
       kind: "pr_publish", publishPullRequest: true,
-      actor: approval.queuedBy ?? approval.threadKey,
+      actor: storedApprovalRequester(approval),
       expiresAt: approvalExpiryAt(approval),
       ...(canvasUrl ? { canvasUrl } : {}),
       ...(liveCanvasUrl ? { liveCanvas: true } : {}),
@@ -5312,7 +5312,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       repoUrl: approval.repoUrl,
       task: approval.task,
       text,
-      actor: approval.queuedBy ?? approval.threadKey,
+      actor: storedApprovalRequester(approval),
       expiresAt: approvalExpiryAt(approval),
       ...(canvasUrl ? { canvasUrl } : {}),
       ...(liveCanvasUrl ? { liveCanvas: true } : {}),
