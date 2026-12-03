@@ -4402,7 +4402,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     decidedBy?: unknown;
     source?: unknown;
     expectedInputHash?: unknown;
-  }, internal?: { systemCancellation?: boolean }): Promise<Response> {
+  }): Promise<Response> {
     const { threadKey, approvalId, approved, decidedBy: rawDecidedBy, source } = body;
     if (
       typeof threadKey !== "string" ||
@@ -4416,13 +4416,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
       return Response.json({ error: "Invalid approval input hash." }, { status: 400 });
     const expectedInputHash = body.expectedInputHash;
     const frozenInputHash = () => this.approvalState.frozenRunHash(approvalId);
-    // Every external decision surface must prove which exact frozen input it
-    // decided. Internal system cancellation is not an approval decision and
-    // may clean up a pointer without satisfying that human challenge; route
-    // callers cannot mint that trusted flag through the request body.
-    const trustedSystemCancellation = internal?.systemCancellation === true && approved === false;
+    // Every decision surface must prove which exact frozen input it decided.
     const hashRefusal = (): boolean => {
-      if (trustedSystemCancellation) return false;
       const frozen = frozenInputHash();
       const current = this.approvals.find((record) => record.approvalId === approvalId && record.threadKey === threadKey);
       if (current && isExactPayloadApprovalKind(current.kind) && frozen === undefined) return true;
@@ -7880,7 +7875,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
       if (agentPrincipal !== null) return Response.json({ error: "Agent principals cannot decide approvals." }, { status: 403 });
       const approval = this.approvals.find((candidate) => candidate.approvalId === attempt.approvalId);
       if (approval?.status === "pending") {
-        await this.resolveApproval({ threadKey: approval.threadKey, approvalId: approval.approvalId, approved: false, decidedBy: "task-cancel" }, { systemCancellation: true });
+        await this.resolveApproval({
+          threadKey: approval.threadKey,
+          approvalId: approval.approvalId,
+          approved: false,
+          decidedBy: "task-cancel",
+          expectedInputHash: storedApprovalInputHash(approval) ?? undefined,
+        });
       }
     } else if (attempt.runId && (attempt.status === "pending" || attempt.status === "running" || attempt.status === "submitting")) {
       const cancelled = await this.cancelRun(attempt.runId);
@@ -8039,7 +8040,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
           approvalId: pending.approvalId,
           approved: false,
           decidedBy: "collaboration-cancellation",
-        }, { systemCancellation: true });
+          expectedInputHash: storedApprovalInputHash(pending) ?? undefined,
+        });
       }
       let outcomeUnknown = false;
       let executorCancellationPending = false;

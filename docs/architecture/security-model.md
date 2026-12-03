@@ -119,8 +119,8 @@ inside those payloads are evidence fields, not the approval decision hash. `pr_m
 freezes canonical execution semantics: an absent method is `squash`, and empty commit
 title/message fields are omitted. Dashboard and mobile emitters send that hash, Slack
 cards carry it in their interaction pointer, and the chat adapters reload the pending
-record and attach the same canonical hash before resolving. Every external decision
-surface fails closed when a hash-bound approval's hash is absent or stale, and exact
+record and attach the same canonical hash before resolving. Every decision surface
+fails closed when a hash-bound approval's hash is absent or stale, and exact
 payload approvals with missing or malformed payloads fail closed rather than bypassing
 enforcement. Legacy cards without a hash are not migrated; they must be recreated as
 fresh approvals. MCP exposure may also
