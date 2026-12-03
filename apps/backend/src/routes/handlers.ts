@@ -10,6 +10,7 @@ import { handleOnboardingProgress } from "../onboarding-progress.js";
 import { handleTeamWorkspaces } from "../team-workspaces-routes.js";
 import { handlePrimaryBot } from "../collaboration-primary-bot-routes.js";
 import { handleTeamWork } from "../team-work-routes.js";
+import { handleOperationalInbox } from "../operational-inbox-routes.js";
 import { handleEmployeeBundles } from "../employee-bundles-routes.js";
 import { handleReasonNetwork } from "../reason-network/routes.js";
 import { handleSubscriptionAuth } from "../auth-routes.js";
@@ -61,6 +62,7 @@ import { handleDenRoutes } from "../den-routes.js";
 import { handleUsage } from "../usage-routes.js";
 import { handleWorkspaceBilling } from "../workspace-billing-routes.js";
 import { handleVoiceRoutes } from "../voice-routes.js";
+import { handleMeetingRequest } from "../meeting-routes.js";
 import { handleScreenshot } from "../screenshots-routes.js";
 import { handleE2eEvidence } from "../e2e-evidence-routes.js";
 import { handleDevOAuthLoopback } from "../dev-oauth-loopback-routes.js";
@@ -250,6 +252,10 @@ export const handlers = {
   async teamModelResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return (await import("../team-model-routes.js")).handleTeamModelSessions(request, env);
+  },
+  async operationalInboxResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleOperationalInbox(request, env);
   },
   async workResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -560,6 +566,10 @@ export const handlers = {
   async voiceResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleVoiceRoutes(request, env);
+  },
+  async meetingResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env, url } = context;
+    return handleMeetingRequest(request, env, url);
   },
   async activityResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

@@ -20,8 +20,8 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | dev-oauth-session | ingress | `*` | `^/api/dev/oauth-loopback$` | session | GET requires session and pending OAuth state; other methods return 405. |
 | deep-link-association | ingress | `GET` | `^/\.well-known/(?:apple-app-site-association\|assetlinks\.json)$` | public | Reserved native-link association documents; empty until a native app id exists. |
 | deep-link | ingress | `GET` | `^/links/(?:approvals\|threads\|computers)/[^/]+/?$` | public | Credential-free universal-link fallback; native apps intercept before network load. |
-| shell | ingress | `GET` | `^(?:/(?:docs\|blog\|why-shiba\|privacy\|terms\|waitlist\|welcome)(?:/\|$)\|/(?:slack-canvas\|signin\|login\|\|work\|dashboard\|tasks\|threads\|activity\|analytics\|diff\|approvals\|swarm\|collaboration\|team\|agents\|inbox\|memory\|files\|notes\|projects\|outputs\|automations\|providers\|employee-tools\|integrations\|skills\|spaces\|chief-of-staff\|custom-agents\|remote\|settings)/?$\|/auth/(?:forgot\|reset)/?$\|/spaces/[^/]+/?$\|/share/[cf]/[^/]+/?$)` | public | Read-only marketing redirect or dashboard shell; no private API data. |
-| shell-head | ingress | `HEAD` | `^(?:/(?:docs\|blog\|why-shiba\|privacy\|terms\|waitlist\|welcome)(?:/\|$)\|/(?:slack-canvas\|signin\|login\|\|work\|dashboard\|tasks\|threads\|activity\|analytics\|diff\|approvals\|swarm\|collaboration\|team\|agents\|inbox\|memory\|files\|notes\|projects\|outputs\|automations\|providers\|employee-tools\|integrations\|skills\|spaces\|chief-of-staff\|custom-agents\|remote\|settings)/?$\|/auth/(?:forgot\|reset)/?$\|/spaces/[^/]+/?$\|/share/[cf]/[^/]+/?$)` | public | Read-only marketing redirect or dashboard shell; no private API data. |
+| shell | ingress | `GET` | `^(?:/(?:docs\|blog\|why-shiba\|privacy\|terms\|waitlist\|welcome)(?:/\|$)\|/(?:slack-canvas\|signin\|login\|\|operations\|work\|dashboard\|tasks\|threads\|activity\|analytics\|diff\|approvals\|swarm\|collaboration\|team\|agents\|inbox\|memory\|files\|notes\|projects\|outputs\|automations\|providers\|employee-tools\|integrations\|skills\|spaces\|chief-of-staff\|custom-agents\|remote\|settings)/?$\|/auth/(?:forgot\|reset)/?$\|/spaces/[^/]+/?$\|/share/[cf]/[^/]+/?$)` | public | Read-only marketing redirect or dashboard shell; no private API data. |
+| shell-head | ingress | `HEAD` | `^(?:/(?:docs\|blog\|why-shiba\|privacy\|terms\|waitlist\|welcome)(?:/\|$)\|/(?:slack-canvas\|signin\|login\|\|operations\|work\|dashboard\|tasks\|threads\|activity\|analytics\|diff\|approvals\|swarm\|collaboration\|team\|agents\|inbox\|memory\|files\|notes\|projects\|outputs\|automations\|providers\|employee-tools\|integrations\|skills\|spaces\|chief-of-staff\|custom-agents\|remote\|settings)/?$\|/auth/(?:forgot\|reset)/?$\|/spaces/[^/]+/?$\|/share/[cf]/[^/]+/?$)` | public | Read-only marketing redirect or dashboard shell; no private API data. |
 | share-read | ingress | `GET` | `^(?:/share/[cf]/[^/]+\|/api/share/file/[^/]+)$` | public | Token capability read; unknown/expired tokens fail closed. |
 | share-early-management | ingress | `*` | `^/api/share$` | session | Management retains its own session verification. |
 | employeeAccessResponse | authenticated | `*` | `^/api/governance/employees/[^/]+/access/?$` | session |  |
@@ -45,6 +45,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | personalExecutionResponse | authenticated | `*` | `^/api/personal-execution(?:/\|$)` | session |  |
 | teamModelResponse | authenticated | `*` | `^/api/team-model-sessions(?:/\|$)` | session |  |
 | learningResponse | authenticated | `*` | `^/api/learning(?:/\|$)` | session |  |
+| operationalInboxResponse | authenticated | `*` | `^/api/operational-inbox$` | session | Read-only operational aggregation; mutations stay on owning surfaces. |
 | workResponse | authenticated | `*` | `^/api/(?:needs-you(?:/dismiss)?$\|workspaces/[^/]+/work)` | session |  |
 | primaryBotResponse | authenticated | `*` | `^/api/workspaces/[^/]+/primary-bot` | session |  |
 | searchResponse | authenticated | `*` | `^/api/search$` | session |  |
@@ -116,6 +117,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | usageResponse | model | `*` | `^/api/usage$` | session |  |
 | billingWebhook | model | `*` | `^/api/billing/stripe/webhook$` | signature | Stripe-Signature HMAC verified inside handler. |
 | billing | model | `*` | `^/api/billing(?:$\|/(?:checkout\|portal)$)` | session |  |
+| meetingResponse | model | `*` | `^/api/meetings(?:/.*)?$` | session | Manual transcript intake creates a workflow-owned draft; any channel post is a separate exact-payload approval. |
 | voiceResponse | model | `*` | `^/api/voice/(?:transcribe\|speak)$` | session | Speech synthesis is bounded, explicit-provider inference; cached MP3s use opaque text/voice hashes and publication remains separately approved. |
 | activityResponse | model | `*` | `^/api/activity$` | session |  |
 | screenshotResponse | model | `*` | `^/api/screenshots/` | session |  |
