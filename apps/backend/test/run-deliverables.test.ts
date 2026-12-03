@@ -153,7 +153,7 @@ describe("research source-ledger verification", () => {
   it("accepts a well-formed ledger whose ids are cited in the report", async () => {
     const artifacts = await verifyExpectedDeliverables(
       ["research/report.md", "research/sources.json"],
-      [file("research/report.md", report("s1")), file("research/sources.json", ledger([validEntry]))],
+      [file("research/report.md", report("[s1]")), file("research/sources.json", ledger([validEntry]))],
     );
     expect(artifacts).toHaveLength(2);
   });
@@ -161,7 +161,7 @@ describe("research source-ledger verification", () => {
   it("rejects a ledger that is not an array", async () => {
     await expect(verifyExpectedDeliverables(
       ["research/report.md", "research/sources.json"],
-      [file("research/report.md", report("s1")), file("research/sources.json", JSON.stringify({ id: "s1" }))],
+      [file("research/report.md", report("[s1]")), file("research/sources.json", JSON.stringify({ id: "s1" }))],
     )).rejects.toThrow(/must be a JSON array/);
   });
 
@@ -174,7 +174,7 @@ describe("research source-ledger verification", () => {
     ]) {
       await expect(verifyExpectedDeliverables(
         ["research/report.md", "research/sources.json"],
-        [file("research/report.md", report("s1")), file("research/sources.json", ledger([broken]))],
+        [file("research/report.md", report("[s1]")), file("research/sources.json", ledger([broken]))],
       )).rejects.toThrow(/research\/sources\.json entry 1/);
     }
   });
@@ -183,6 +183,22 @@ describe("research source-ledger verification", () => {
     await expect(verifyExpectedDeliverables(
       ["research/report.md", "research/sources.json"],
       [file("research/report.md", report("some other text")), file("research/sources.json", ledger([validEntry]))],
+    )).rejects.toThrow(/never cited/);
+  });
+
+  it("rejects an id that appears only inside a longer id or unbracketed prose", async () => {
+    // Regression: substring matching would let s1 pass inside s10 or plain text.
+    const s10Entry = { ...validEntry, id: "s10" };
+    const both = ledger([validEntry, s10Entry]);
+    // report cites [s10] and mentions bare s1 in prose without brackets — s1 is still uncited
+    await expect(verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("[s10] and plain s1 prose")), file("research/sources.json", both)],
+    )).rejects.toThrow(/never cited/);
+    // and s10 must not satisfy s1 either: a report citing only [s1] does not cover s10
+    await expect(verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("[s1]")), file("research/sources.json", both)],
     )).rejects.toThrow(/never cited/);
   });
 

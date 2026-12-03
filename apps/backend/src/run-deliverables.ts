@@ -258,7 +258,10 @@ export async function verifyExpectedDeliverables(
   const sourcesArtifact = artifacts.find((artifact) => artifact.path === "research/sources.json");
   const reportArtifact = artifacts.find((artifact) => artifact.path === "research/report.md");
   if (sourcesArtifact && reportArtifact) {
-    const uncited = researchSourceIds(sourcesArtifact.content).filter((id) => !reportArtifact.content.includes(id));
+    // Citations are bracketed ids ([s1]) per the role template; a bare substring
+    // match would let "s1" pass inside "s10" or unrelated prose.
+    const uncited = researchSourceIds(sourcesArtifact.content)
+      .filter((id) => !reportArtifact.content.includes(`[${id}]`));
     if (uncited.length > 0) {
       throw new Error(`Deliverable research/sources.json records ${uncited.map((id) => `"${id}"`).join(", ")} never cited in research/report.md; citations must trace to the ledger.`);
     }

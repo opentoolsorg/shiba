@@ -134,7 +134,7 @@ Create research/report.md with the question, method, findings, citations, compet
 
 Create research/sources.json as a valid JSON array. For every source actually consulted, record exactly these keys: "id" (short stable string such as "s1"), "title", "url" or "path" (whichever applies), "accessedAt" (ISO date when known), "evidence" (what was actually used from the source), and "accessLimitations" (what could not be read, or null). An empty array is acceptable only when the report explicitly explains that no source could be consulted. Never invent citations, source contents, dates, measurements, or research findings.
 
-Validate the JSON and check that report citations match the source records. Report unavailable sources and unresolved questions rather than filling gaps with invented facts.
+Validate the JSON and check that report citations match the source records. Cite sources in the report as bracketed ids — [s1], [s2] — exactly as recorded in the ledger; the verifier accepts only bracketed occurrences so an id cannot pass inside a longer word or a different id. Report unavailable sources and unresolved questions rather than filling gaps with invented facts.
 
 ${WORKING_AGREEMENT}`,
     },

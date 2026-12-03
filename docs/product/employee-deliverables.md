@@ -53,6 +53,18 @@ also parse. Each file can contain at most 16 KiB and the requested set at most
 supported. Hidden paths, parent traversal and duplicate names that differ only
 by case are refused.
 
+`research/sources.json` is checked further, as a typed source ledger: a JSON
+array whose entries each carry a non-empty `id` and `title`, a `url` or `path`,
+`evidence` describing what was actually used from the source, and optional
+`accessedAt` / `accessLimitations` strings. An empty array is valid only as the
+documented no-source case. Every ledger id must be cited in
+`research/report.md` using the bracketed citation syntax `[s1]` — a bare id
+inside a longer word or a longer id (for example `s1` inside `s10`) does not
+count. These are structural checks only: they prove the ledger is well-formed
+and that citations trace to it, never that a source says what the report
+claims, that the report's conclusions are correct, or that the evidence was
+interpreted faithfully.
+
 Missing or invalid required files fail the run. A partial set does not become
 a completed deliverable bundle. Downloaded content is checked against its
 recorded byte count and SHA-256 digest. Capture checks do not establish factual
