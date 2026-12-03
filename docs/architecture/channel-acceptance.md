@@ -58,6 +58,11 @@ Advanced sync adds opt-in Slack/Teams direct-message mirroring and mutation mirr
 
 ## Meeting transcript capture boundary
 
+
+## Shared-channel employee routing
+
+Slack and Teams expose the same first multiplayer employee slice. In an addressed shared-channel message, `employees` (or `roster`) returns the active employee roster for the lane's configured workspace. A member can route work explicitly with `employee:<slug> <task>`; Teams resolves that roster from its bound `team:<workspaceId>`, while Slack uses the operator-selected `CHAT_EMPLOYEE_ORG_ID` roster. The selected employee profile contributes its immutable id/version, harness, default repository or artifact target, and instructions before the run approval is frozen. Approval cards name the employee and keep the exact frozen input approval-first; no employee-to-employee autonomous execution is enabled by this routing syntax. Slack's legacy single-workspace lane cannot infer a native workspace installation by itself, so managed multi-installation identity routing remains a follow-up rather than implied authority.
+
 Manual transcript intake (`POST /api/meetings/transcripts`) accepts pasted text or an uploaded plain-text/WebVTT transcript and stores it in R2 before starting `MeetingSummaryWorkflow`. The workflow creates a reviewable draft artifact only. If the intake names a Slack, Teams, Discord, or Telegram destination, the workflow queues a `meeting_summary_post` approval binding the exact rendered text, destination, artifact digest, and deployment channel adapter; approval is the first point at which a channel post may execute.
 
 Microsoft Graph change notifications do not carry transcript bytes, and the current Teams channel adapter has no transcript-fetch or join capability. Automatic Teams capture therefore still requires a separately approved app registration, subscription setup, transcript fetch, and dedupe design. Treating a Teams webhook as transcript content or as an execution trigger is out of contract.

@@ -24,6 +24,7 @@ import {
   queueChatRun,
   type ResolveOrchestrator,
 } from "./chat-lane.js";
+import { chatEmployeeQueueExtras, chatEmployeeRosterText, isChatEmployeeRosterCommand, resolveChatEmployeeFromText } from "./chat-employee.js";
 import { isTeamsServiceUrl, parseTeamsActivity, stripTeamsMentions, teamsAdapterFromEnv, teamsTransport, type TeamsActivity } from "./channels/teams/index.js";
 import { recordTeamsInstallation, reserveTeamsReply, saveTeamsApproval, saveTeamsCard, teamsActivityTenant, teamsApprovalCard, teamsApprovalThread, teamsGeneration, teamsReplyAddress, teamsSettings } from "./channels/teams/connection.js";
 import type { ChannelAdapter, ChannelTransport, InboundAction, InboundMessage } from "./ports/channel/index.js";
@@ -81,12 +82,22 @@ async function handleMessage(message: InboundMessage, context: ActivityContext):
     await reply(`${TEAMS_USAGE}\nNothing runs until someone on the approver list presses Approve.`);
     return;
   }
+  if (isChatEmployeeRosterCommand(text)) {
+    await reply(await chatEmployeeRosterText(env, settings.workspaceId));
+    return;
+  }
+  const employeeResolution = await resolveChatEmployeeFromText(env, text, settings.workspaceId);
+  if (employeeResolution.kind === "error") {
+    await reply(employeeResolution.error);
+    return;
+  }
   const parsed = parseChatTaskRequest({
-    text,
+    text: employeeResolution.taskText,
     conversationId: message.placeId,
     repoMap: env.TEAMS_CHANNEL_REPOS,
     mapName: "TEAMS_CHANNEL_REPOS",
     usage: TEAMS_USAGE,
+    repoOptional: employeeResolution.kind === "ok",
   });
   if ("error" in parsed) {
     await reply(parsed.error);
@@ -96,16 +107,41 @@ async function handleMessage(message: InboundMessage, context: ActivityContext):
     await reply(`Shorten the task to ${CARD_TASK_LIMIT} characters so the approval card can show it in full.`);
     return;
   }
+  let employeeExtras: Awaited<ReturnType<typeof chatEmployeeQueueExtras>> | null = null;
+  if (employeeResolution.kind === "ok") {
+    employeeExtras = await chatEmployeeQueueExtras(env, employeeResolution.agent, employeeResolution.orgId, parsed.task, parsed.repoUrl || null);
+    if (!employeeExtras.ok) {
+      await reply(employeeExtras.error || `No repository: include a https://github.com/owner/repo URL, or map this conversation in TEAMS_CHANNEL_REPOS. ${TEAMS_USAGE}`);
+      return;
+    }
+  }
+  const repoUrl = employeeExtras?.ok ? (employeeExtras.extras.repoUrl ?? "") : parsed.repoUrl;
+  if (!repoUrl && !employeeExtras?.ok) {
+    await reply(`No repository: include a https://github.com/owner/repo URL, or map this conversation in TEAMS_CHANNEL_REPOS. ${TEAMS_USAGE}`);
+    return;
+  }
+  const publishPullRequest = employeeExtras?.ok ? employeeExtras.extras.publishPullRequest : true;
+  const task = employeeExtras?.ok ? employeeExtras.task : parsed.task;
   const threadKey = `teams:task-${deliveryKey}`;
   if (!await reserveTeamsReply(env, settings, generation, threadKey, activity, botId, recipientId)) return;
   const queued = await queueChatRun(env, {
     platform: "teams",
     threadKey,
-    repoUrl: parsed.repoUrl,
-    task: parsed.task,
+    repoUrl,
+    task,
     userId: message.authorId,
-    harness: env.TEAMS_AGENT_HARNESS ?? env.AGENT_HARNESS,
-    publishPullRequest: true,
+    harness: employeeExtras?.ok && employeeExtras.extras.harness ? employeeExtras.extras.harness : env.TEAMS_AGENT_HARNESS ?? env.AGENT_HARNESS,
+    publishPullRequest,
+    ...(employeeExtras?.ok
+      ? {
+          orgId: employeeExtras.extras.orgId,
+          customAgentId: employeeExtras.extras.customAgentId,
+          customAgentVersion: employeeExtras.extras.customAgentVersion,
+          ...(employeeExtras.extras.employeeToolPolicyVersion !== undefined ? { employeeToolPolicyVersion: employeeExtras.extras.employeeToolPolicyVersion } : {}),
+          ...(employeeExtras.extras.executionTarget ? { executionTarget: employeeExtras.extras.executionTarget } : {}),
+          employeeLabel: employeeExtras.extras.employeeLabel,
+        }
+      : {}),
   }, deps.resolveOrchestrator);
   if ("error" in queued) {
     await reply(`Failed to queue the task. ${queued.error}`);
@@ -113,7 +149,7 @@ async function handleMessage(message: InboundMessage, context: ActivityContext):
   }
   await saveTeamsApproval(env, threadKey, queued.approvalId);
   if (await teamsGeneration(env, settings) !== generation) return;
-  const cardText = chatApprovalText({ ...parsed, approvalId: queued.approvalId, route: queued.route, publishPullRequest: true });
+  const cardText = chatApprovalText({ repoUrl, task, approvalId: queued.approvalId, route: queued.route, publishPullRequest, ...(employeeExtras?.ok ? { employeeLabel: employeeExtras.extras.employeeLabel } : {}) });
   const card = await reply("", { attachments: [teamsApprovalCard(cardText, queued.approvalId)] });
   if (ACTIVITY_ID.test(card.messageId)) await saveTeamsCard(env, threadKey, card.messageId);
 }
