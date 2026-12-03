@@ -43,15 +43,19 @@ describe("buildOperationalInbox", () => {
   it("marks active runs past their deadline and leaked containers as orphaned", () => {
     const out = buildOperationalInbox({ ...base,
       runs: [
-        { runId: "run_old", task: "Fix migrations", status: "unknown", checkpoint: "executing", createdAt: NOW - 2 * HOUR, updatedAt: NOW - HOUR, sandboxId: "sb_live" },
+        { runId: "run_old", task: "Fix migrations", status: "unknown", checkpoint: "executing", createdAt: NOW - 2 * HOUR, updatedAt: NOW - HOUR, sandboxId: "sb_live", sessionId: "session-1" },
+        { runId: "run_terminal", task: "Cancelled handoff", status: "unknown", checkpoint: "terminal", createdAt: NOW - 2 * HOUR, updatedAt: NOW - HOUR, sessionId: "session-2" },
+        { runId: "run_archived", task: "Archived unknown", status: "unknown", checkpoint: "terminal", archivedAt: NOW - 100, createdAt: NOW - 2 * HOUR, updatedAt: NOW - HOUR },
         { runId: "run_fresh", task: "Fresh", status: "running", createdAt: NOW - 1000, updatedAt: NOW - 1000 },
         { runId: "run_done", task: "Done", status: "completed", createdAt: NOW - 2 * HOUR, updatedAt: NOW - HOUR },
       ],
       processes: [{ sandboxId: "sb_leak", leakedAt: NOW - 500, error: "destroy failed", runId: "run_old", task: "Fix migrations" }],
     });
-    expect(out.items.map((item) => item.kind)).toEqual(["orphaned-process", "orphaned-run"]);
+    expect(out.items.map((item) => item.kind)).toEqual(["orphaned-process", "orphaned-run", "orphaned-run"]);
     expect(out.items[0]).toMatchObject({ state: "leaked-container", refs: { sandboxId: "sb_leak", runId: "run_old" } });
-    expect(out.items[1]).toMatchObject({ state: "outcome-unknown", target: { surface: "work", runId: "run_old" } });
+    expect(out.items[1]).toMatchObject({ state: "outcome-unknown", target: { surface: "work", runId: "run_old", sessionId: "session-1" } });
+    expect(out.items[2]).toMatchObject({ state: "outcome-unknown", target: { surface: "work", runId: "run_terminal", sessionId: "session-2" } });
+    expect(out.items.some((item) => item.refs?.runId === "run_archived")).toBe(false);
   });
 
   it("keeps a hard item bound while counts describe the full scoped inventory", () => {
