@@ -19,6 +19,11 @@ How to use this file:
   pending approvals, failed or stalled automation occurrences, stalled delegations,
   stale active runs, and leaked sandbox processes, with links back to the owning
   operational surfaces.
+- Personal artifact-workspace employee goals can request execution through
+  the ordinary frozen human approval flow, retain exact approval/run lineage,
+  and reflect deliverable review state back on the goal. Team workspace,
+  repository, and supplied-events goal execution remain explicitly unavailable
+  in this slice.
 - MCP server-mode collaboration reads: scoped `list_rooms` and `read_messages`
   tools on the existing `/mcp` gateway, plus dashboard approval links in
   `queue_run` and run approval listings. Approval remains human-only; there is
