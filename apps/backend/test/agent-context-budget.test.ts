@@ -517,3 +517,23 @@ it("withDeliverableInstructions injects the canonical ledger contract only when 
     const none = withDeliverableInstructions({ ...base });
     expect(none.task).not.toContain(RESEARCH_LEDGER_INSTRUCTIONS);
   });
+
+  it("withResearchLedgerContract covers lanes that bypass withDeliverableInstructions (local artifact runtime)", async () => {
+    const { withResearchLedgerContract } = await import("../src/runtime.js");
+    const base = { task: "triage", repoUrl: "" } as unknown as Parameters<typeof withResearchLedgerContract>[0];
+    // the local artifact lane builds its own instructions; the contract seam
+    // must still inject for research expectations and stay silent otherwise
+    const artifactShaped = { ...base, executionTarget: { kind: "artifact-workspace", expectedDeliverables: ["research/sources.json"] }, expectedDeliverables: ["research/sources.json"] } as unknown as typeof base;
+    expect(withResearchLedgerContract(artifactShaped).task).toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+    const opsLane = { ...base, expectedDeliverables: ["operations/runbook.md"] } as unknown as typeof base;
+    expect(withResearchLedgerContract(opsLane).task).not.toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+  });
+
+  it("never double-injects the contract on the standard path", async () => {
+    const { withDeliverableInstructions } = await import("../src/runtime.js");
+    const base = { task: "do research", repoUrl: "https://github.com/o/r", expectedDeliverables: ["research/sources.json"] } as unknown as Parameters<typeof withDeliverableInstructions>[0];
+    const out = withDeliverableInstructions(base).task;
+    const first = out.indexOf(RESEARCH_LEDGER_INSTRUCTIONS);
+    expect(first).toBeGreaterThan(-1);
+    expect(out.indexOf(RESEARCH_LEDGER_INSTRUCTIONS, first + 1)).toBe(-1);
+  });

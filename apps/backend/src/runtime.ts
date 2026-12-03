@@ -1020,6 +1020,7 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
       ...input,
       task: `${input.task}${onboardingSourceInstructions(input.onboardingSourceSnapshot)}\n\nWrite only these approved complete deliverables relative to your current working directory: ${artifact.expectedDeliverables.map((path) => `${path} (max ${deliverableByteLimit(path)} bytes)`).join(", ")}. ${DELIVERABLE_FORMAT_HINT} Only these files will be privately exported; other files are not recoverable artifacts.`,
     } : withDeliverableInstructions(input);
+    if (artifact && !input.personalExecution) input = withResearchLedgerContract(input);
     const milestone = (kind: RunSignalKind, detail?: string) => {
       signals.push(
         detail !== undefined ? { kind, at: Date.now(), detail } : { kind, at: Date.now() },
@@ -1439,6 +1440,17 @@ function streamProgress(
   return stream;
 }
 
+/** Append the canonical research ledger/citation contract whenever the run
+ * expects research/sources.json. Every execution path that enforces expected
+ * deliverables must route through this — including lanes (like the local
+ * artifact runtime) that build their own deliverable instructions instead of
+ * calling withDeliverableInstructions. */
+export function withResearchLedgerContract(input: CodingTaskInput): CodingTaskInput {
+  const expected = expectedDeliverablesSchema.parse(input.expectedDeliverables ?? []);
+  if (!expected.includes("research/sources.json")) return input;
+  return { ...input, task: `${input.task}\n\n${RESEARCH_LEDGER_INSTRUCTIONS}` };
+}
+
 export function withDeliverableInstructions(input: CodingTaskInput): CodingTaskInput {
   const sourceContext = onboardingSourceInstructions(input.onboardingSourceSnapshot);
   if (sourceContext) input = { ...input, task: input.task + sourceContext };
@@ -1448,14 +1460,7 @@ export function withDeliverableInstructions(input: CodingTaskInput): CodingTaskI
   }
   const expected = expectedDeliverablesSchema.parse(input.expectedDeliverables ?? []);
   if (!expected.length) return input;
-  // Path-based canonical contract injection: any lane expecting the research
-  // ledger receives the exact rules the verifier enforces, even when the saved
-  // bot template predates them.
-  if (expected.includes("research/sources.json")) {
-    input = { ...input, task: `${input.task}
-
-${RESEARCH_LEDGER_INSTRUCTIONS}` };
-  }
+  input = withResearchLedgerContract(input);
   const workspace = input.executionTarget?.kind === "artifact-workspace"
     ? `the approved artifact workspace${input.executionTarget.workspaceName ? ` (${input.executionTarget.workspaceName})` : ""}`
     : "the approved repository workspace";
