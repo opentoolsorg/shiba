@@ -1,19 +1,49 @@
-import { APPROVAL_TTL_MS, runInputHash, type PendingApproval } from "./approvals.js";
+import { APPROVAL_TTL_MS, runInputHash, stableHash, type JsonValue, type PendingApproval } from "./approvals.js";
 
 /** Canonical stale-input refusal shared by web and chat approval surfaces. */
 export const APPROVAL_STALE_HASH_REFUSAL =
   "The frozen input changed. Request a new approval; this approval will not run.";
 
-/** Input hash for approval kinds whose frozen run input is hash-bound. */
+/** Input hash for approval kinds whose frozen input is hash-bound. */
 export function storedApprovalInputHash(
   approval: Pick<PendingApproval, "kind"> & Omit<PendingApproval, "kind">,
 ): string | null {
-  if (approval.kind !== undefined && approval.kind !== "run" && approval.kind !== "budget_override") return null;
+  if (approval.kind === "budget_override") return budgetOverrideInputHash(approval);
+  if (approval.kind !== undefined && approval.kind !== "run") return null;
   return runInputHash({
     ...approval,
     baseBranch: approval.baseBranch ?? "main",
     publishPullRequest: approval.publishPullRequest ?? false,
   });
+}
+
+/**
+ * Hash of exactly the immutable fields the override mint copies onto the
+ * record (see mintBudgetOverrideApproval in the orchestrator), plus the kind
+ * and the held run id. Deliberately NOT runInputHash: the override copies a
+ * subset of run fields, so a run-input hash would be neither the held run's
+ * original hash nor a truthful hash of this decision. Fields absent from the
+ * record stay absent — no defaults are invented.
+ */
+function budgetOverrideInputHash(
+  approval: Omit<PendingApproval, "kind">,
+): string {
+  return stableHash({
+    kind: "budget_override",
+    budgetHoldRunId: approval.budgetHoldRunId ?? null,
+    repoUrl: approval.repoUrl,
+    task: approval.task,
+    ...(approval.executionTarget !== undefined ? { executionTarget: approval.executionTarget as unknown as JsonValue } : {}),
+    ...(approval.baseBranch !== undefined ? { baseBranch: approval.baseBranch } : {}),
+    ...(approval.publishPullRequest !== undefined ? { publishPullRequest: approval.publishPullRequest } : {}),
+    ...(approval.route !== undefined ? { route: approval.route as unknown as JsonValue } : {}),
+    ...(approval.authAccount !== undefined ? { authAccount: approval.authAccount } : {}),
+    ...(approval.runtime !== undefined ? { runtime: approval.runtime } : {}),
+    ...(approval.targetMachineId !== undefined ? { targetMachineId: approval.targetMachineId } : {}),
+    ...(approval.testCommand !== undefined ? { testCommand: approval.testCommand } : {}),
+    ...(approval.orgId !== undefined ? { orgId: approval.orgId } : {}),
+    ...(approval.queuedBy !== undefined ? { queuedBy: approval.queuedBy } : {}),
+  } as JsonValue);
 }
 
 /** Expiry shown to the approver, including the shorter personal-consent expiry when present. */

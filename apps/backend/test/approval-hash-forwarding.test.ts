@@ -102,3 +102,37 @@ it("frozenRunHash matches the frontend-emitted hash for budget_override approval
   expect(approvals.frozenRunHash(publication.approvalId)).toBeUndefined();
   expect(storedApprovalInputHash(publication as never)).toBeNull();
 });
+
+it("budget_override hash is kind-aware: binds the held run id and only the copied fields", () => {
+  const base = {
+    threadKey: "default", status: "pending" as const, createdAt: 1,
+    kind: "budget_override" as const, repoUrl: "https://github.com/o/r", task: "implement the feature",
+  };
+  // Two overrides with identical copied inputs but different held runs must hash differently.
+  const overrideA = { ...base, approvalId: "budget-override:run-1:1", budgetHoldRunId: "run-1" };
+  const overrideB = { ...base, approvalId: "budget-override:run-2:1", budgetHoldRunId: "run-2" };
+  expect(storedApprovalInputHash(overrideA as never)).not.toBe(storedApprovalInputHash(overrideB as never));
+
+  // approvalId and createdAt are metadata, not decision inputs: same decision fields, same hash.
+  const sameDecisionDifferentId = { ...overrideA, approvalId: "budget-override:run-1:999", createdAt: 999 };
+  expect(storedApprovalInputHash(sameDecisionDifferentId as never)).toBe(storedApprovalInputHash(overrideA as never));
+
+  // Fields present on the original run but absent from the override record must NOT be
+  // default-injected into the hash: an override that never copied baseBranch must not hash
+  // as though baseBranch were "main".
+  const withoutBranch = { ...overrideA };
+  const withMainBranch = { ...overrideA, baseBranch: "main" };
+  expect(storedApprovalInputHash(withoutBranch as never)).not.toBe(storedApprovalInputHash(withMainBranch as never));
+
+  // The override hash must not collide with the held run's own run-input hash — it is a
+  // hash of the release decision, not of the run input.
+  const runRecord = {
+    approvalId: "run-approval-1", threadKey: "default", status: "pending" as const,
+    createdAt: 1, repoUrl: "https://github.com/o/r", task: "implement the feature",
+  };
+  expect(storedApprovalInputHash(overrideA as never)).not.toBe(storedApprovalInputHash(runRecord as never));
+
+  // Every copied decision field moves the hash.
+  const withRuntime = { ...overrideA, runtime: "claude" };
+  expect(storedApprovalInputHash(withRuntime as never)).not.toBe(storedApprovalInputHash(overrideA as never));
+});
