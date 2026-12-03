@@ -408,6 +408,21 @@ function memoryViewFromUrl(): "facts" | "sources" | "sessions" | "wiki" {
   return "facts";
 }
 
+function splitNavTarget(target: string): [string, string] {
+  const [pathname = "/", query = ""] = target.split("?", 2);
+  return [pathname, query];
+}
+
+function mergedNavTarget(target: string, preservedSearch = "", preservedHash = ""): string {
+  const [pathname, targetQuery] = splitNavTarget(target);
+  const params = new URLSearchParams(targetQuery);
+  for (const [key, value] of new URLSearchParams(preservedSearch).entries()) {
+    if (!params.has(key)) params.append(key, value);
+  }
+  const query = params.toString();
+  return `${pathname}${query ? `?${query}` : ""}${preservedHash}`;
+}
+
 const SETUP_TOTAL_STEPS = 6;
 const ANALYTICS_RUN_PARAM = "inspectRun";
 
@@ -936,17 +951,23 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       const params = new URLSearchParams(keep ? window.location.search : "");
       if (analyticsRunId) params.set(ANALYTICS_RUN_PARAM, analyticsRunId);
       else params.delete(ANALYTICS_RUN_PARAM);
-      const query = params.toString();
-      const target = `${base}${query ? `?${query}` : ""}${keep ? window.location.hash : ""}`;
+      const [analyticsPath, analyticsBaseQuery] = splitNavTarget(base);
+      const hostedParams = new URLSearchParams(analyticsBaseQuery);
+      for (const [key, value] of params.entries()) hostedParams.set(key, value);
+      const query = hostedParams.toString();
+      const target = `${analyticsPath}${query ? `?${query}` : ""}${keep ? window.location.hash : ""}`;
       if (window.location.pathname + window.location.search + window.location.hash === target) return;
       if (first) router.history.replace(target);
       else router.history.push(target);
       return;
     }
     urlSynced.current = true;
-    if (window.location.pathname === base) return;
-    if (first) router.history.replace(base + window.location.search + window.location.hash);
-    else router.history.push(base);
+    const [basePath] = splitNavTarget(base);
+    if (window.location.pathname === basePath && readNavigationView(window.location.pathname, window.location.search) === mainView) return;
+    const target = mergedNavTarget(base, first ? window.location.search : "", first ? window.location.hash : "");
+    if (window.location.pathname + window.location.search + window.location.hash === target) return;
+    if (first) router.history.replace(target);
+    else router.history.push(target);
   }, [mainView, memoryView, settingsSection, selectedSessionId, analyticsRunId, botPage, teamWorkspaceId, threadLinkPending, router]);
 
   useEffect(() => {

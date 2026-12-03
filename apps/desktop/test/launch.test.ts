@@ -106,13 +106,15 @@ describe("resolveConfiguredOrigin", () => {
 
 describe("dashboardPath", () => {
   it("maps shell views onto dashboard tabs", () => {
-    expect(dashboardPath("tasks")).toBe("/tasks/");
-    expect(dashboardPath("diff")).toBe("/diff/");
-    expect(dashboardPath("approvals")).toBe("/approvals/");
+    expect(dashboardPath("home")).toBe("/home/");
+    expect(dashboardPath("operations")).toBe("/home/?tab=operations");
+    expect(dashboardPath("tasks")).toBe("/work/?tab=tasks");
+    expect(dashboardPath("diff")).toBe("/work/?tab=diff");
+    expect(dashboardPath("approvals")).toBe("/home/?tab=approvals");
     expect(dashboardPath("memory")).toBe("/memory/");
-    expect(dashboardPath("projects")).toBe("/projects/");
-    expect(dashboardPath("outputs")).toBe("/outputs/");
+    expect(dashboardPath("projects")).toBe("/memory/?tab=projects");
+    expect(dashboardPath("outputs")).toBe("/work/?tab=outputs");
     expect(dashboardPath("settings")).toBe("/settings/");
-    expect(dashboardPath("remote")).toBe("/remote/");
+    expect(dashboardPath("remote")).toBe("/settings/?tab=remote");
   });
 });

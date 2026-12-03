@@ -399,7 +399,7 @@ describe("app Work and Threads routing", () => {
     const selected = await screen.findByRole("row", { name: new RegExp(run.task) });
     expect(selected.getAttribute("aria-current")).toBe("true");
     expect(document.activeElement).toBe(selected);
-    expect(window.location.search).toBe(`?inspectRun=${run.runId}`);
+    expect(window.location.search).toBe(`?tab=analytics&inspectRun=${run.runId}`);
     expect(screen.getByRole("row", { name: new RegExp(otherRun.task) }).hasAttribute("aria-current")).toBe(false);
     expect(screen.queryByRole("region", { name: "Guided onboarding" })).toBeNull();
     expect(fetch).not.toHaveBeenCalledWith("/api/sessions/recent-run/resume", { method: "POST" });
@@ -412,7 +412,7 @@ describe("app Work and Threads routing", () => {
     const usageRow = await screen.findByRole("row", { name: new RegExp(otherRun.task) });
     expect(usageRow.hasAttribute("aria-current")).toBe(false);
     expect(document.activeElement).not.toBe(usageRow);
-    expect(window.location.search).toBe("");
+    expect(window.location.search).toBe("?tab=analytics");
 
     await act(async () => { window.history.back(); });
     await screen.findByRole("combobox", { name: "Select run for diff inspection" });
@@ -420,7 +420,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Usage" });
     const restored = await screen.findByRole("row", { name: new RegExp(run.task) });
     expect(restored.getAttribute("aria-current")).toBe("true");
-    expect(window.location.search).toBe(`?inspectRun=${run.runId}`);
+    expect(window.location.search).toBe(`?tab=analytics&inspectRun=${run.runId}`);
   });
 
   it("opens the returned approval from Chat and follows its server-linked run after approval", async () => {
@@ -677,11 +677,11 @@ describe("app Work and Threads routing", () => {
   });
 
   it.each([
-    ["/app/?tab=run-registry", "/analytics/"],
-    ["/app/?tab=orchestrator", "/activity/"],
-    ["/app/?view=mailbox", "/inbox/"],
+    ["/app/?tab=run-registry", "/settings/"],
+    ["/app/?tab=orchestrator", "/settings/"],
+    ["/app/?view=mailbox", "/settings/"],
     ["/app/?tab=dashboard", "/home/"],
-    ["/app/?tab=integrations", "/integrations/"],
+    ["/app/?tab=integrations", "/settings/"],
   ])("keeps legacy entry %s on its resolved surface", async (entry, expected) => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", entry);
@@ -850,7 +850,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("button", { name: "Chat" });
     await waitFor(() => expect(resolveProgress).toBeTypeOf("function"));
     await act(async () => resolveProgress(Response.json({ revision: 1, activatedAt: null, dismissedAt: null })));
-    expect(window.location.pathname).toBe(path);
+    expect(window.location.pathname).toBe(path === "/tasks/" ? "/work/" : path);
     expect(screen.queryByTestId("chat-composer")).toBeNull();
   });
 
@@ -1244,11 +1244,9 @@ describe("app Work and Threads routing", () => {
 
     render(<App />);
     await screen.findByRole("heading", { name: "Room A" });
-    fireEvent.click(screen.getByRole("button", { name: "Open command menu" }));
-    fireEvent.change(within(screen.getByRole("dialog", { name: "Search" })).getByRole("combobox"), { target: { value: "Collaboration" } });
-    fireEvent.click(await screen.findByRole("option", { name: "Go to Collaboration" }));
-    await waitFor(() => expect(window.location.pathname).toBe("/collaboration/"));
-    expect(window.location.search).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Rooms" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
+    expect(window.location.search).toBe("?tab=collaboration");
     fireEvent.click(screen.getByRole("button", { name: /Room B private/ }));
     await screen.findByRole("heading", { name: "Room B" });
 
@@ -1289,10 +1287,8 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     await waitFor(() => expect(window.location.pathname).toBe("/settings/"));
     expect(window.location.search).toMatch(/^\?section=/);
-    fireEvent.click(screen.getByRole("button", { name: "Open command menu" }));
-    fireEvent.change(within(screen.getByRole("dialog", { name: "Search" })).getByRole("combobox"), { target: { value: "Collaboration" } });
-    fireEvent.click(await screen.findByRole("option", { name: "Go to Collaboration" }));
-    await waitFor(() => expect(window.location.pathname).toBe("/collaboration/"));
+    await act(async () => { window.history.pushState(null, "", "/threads/?tab=collaboration"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     fireEvent.click(screen.getByRole("button", { name: /Room B private/ }));
     await screen.findByRole("heading", { name: "Room B" });
 
@@ -1668,7 +1664,7 @@ describe("app Work and Threads routing", () => {
     await act(async () => { window.history.pushState(null, "", "/team/"); window.dispatchEvent(new PopStateEvent("popstate")); });
     await act(async () => finish(Response.json({ revision: 1, currentStep: "channels", dismissedAt: null, activatedAt: null, draftTask: null,
       connectionVerifiedAt: null, firstSuccessfulRunAt: null, acceptedArtifactAt: null, evidence: { connectedProvider: false, successfulRun: false, acceptedDeliverable: false } })));
-    expect(window.location.pathname).toBe("/team/");
+    expect(window.location.pathname).toBe("/custom-agents/");
     expect(screen.queryByRole("textbox", { name: "Task draft" })).toBeNull();
   });
 
@@ -1710,8 +1706,8 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await screen.findByText(/Chat with your team/);
     await screen.findByRole("heading", { name: "Shared room" });
-    expect(window.location.pathname).toBe("/collaboration/");
-    expect(window.location.search).toBe("");
+    expect(window.location.pathname).toBe("/threads/");
+    expect(window.location.search).toBe("?tab=collaboration");
     expect(screen.queryByRole("textbox", { name: "Task draft" })).toBeNull();
   });
 
@@ -2037,7 +2033,7 @@ describe("first-run setup reminders", () => {
     await waitFor(() => expect(finish).toBeTypeOf("function"));
     await act(async () => { window.history.pushState(null, "", "/team/"); window.dispatchEvent(new PopStateEvent("popstate")); });
     await act(async () => finish());
-    expect(window.location.pathname).toBe("/team/");
+    expect(window.location.pathname).toBe("/custom-agents/");
     expect(screen.queryByRole("region", { name: "First task setup" })).toBeNull();
   });
 
@@ -2048,7 +2044,7 @@ describe("first-run setup reminders", () => {
     render(<App />);
     const popup = await screen.findByRole("dialog", { name: "Your first task is waiting" });
     fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
-    await waitFor(() => expect(window.location.pathname).toBe("/providers/"));
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/"));
     expect(updates).not.toHaveBeenCalled();
     expect(screen.queryByRole("region", { name: "First task setup" })).toBeNull();
   });
@@ -2255,7 +2251,7 @@ describe("bot page without a thread", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Compile the weekly brief/ }));
     await screen.findByRole("heading", { name: "Usage" });
-    await waitFor(() => expect(window.location.pathname).toBe("/analytics/"));
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/"));
     expect(bots.mock.calls.some(([url]) => String(url).endsWith("/resume"))).toBe(false);
   });
 
@@ -2278,7 +2274,7 @@ describe("bot page without a thread", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Compile the weekly brief/ }));
     await screen.findByRole("heading", { name: "Usage" });
-    await waitFor(() => expect(window.location.pathname).toBe("/analytics/"));
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/"));
   });
 
   it("shows the conversation's unarchived run in both progress and Work details, not a newer archived run", async () => {

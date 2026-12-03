@@ -86,7 +86,7 @@ describe("owned OpenConnector accounts through normal HTTP paths", () => {
     fixture();
     render(<WorkspaceConnectorsPanel actorId="alice" bindingInputs={bindingInputs} />);
     expect(screen.getByRole("heading", { name: "Integration catalog" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Set up MCP servers" }).getAttribute("href")).toBe("/integrations/?tab=mcp");
+    expect(screen.getByRole("link", { name: "Set up MCP servers" }).getAttribute("href")).toBe("/settings/?tab=integrations&integration=mcp");
     expect(screen.queryByText("Custom MCP connections")).toBeNull();
     expect(screen.queryByLabelText("MCP presets for role")).toBeNull();
     expect(await screen.findByText(/provider listings loaded/)).toBeTruthy();

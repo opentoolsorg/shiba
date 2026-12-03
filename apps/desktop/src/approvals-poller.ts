@@ -60,7 +60,7 @@ export interface ApprovalsPollerDeps {
   fetch: (url: string) => Promise<FetchLikeResponse>;
   /** e.g. https://shiba.example.com/api/approvals */
   approvalsUrl: string;
-  /** e.g. https://shiba.example.com/approvals/ */
+  /** e.g. https://shiba.example.com/home/?tab=approvals */
   openUrl: string;
   /** Show/focus the window, then navigate — provided by main.ts. */
   showWindow: () => void;

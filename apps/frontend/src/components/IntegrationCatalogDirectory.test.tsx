@@ -149,7 +149,7 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     fireEvent.change(screen.getByLabelText("Recommendations for role"), { target: { value: "finance" } });
     expect(screen.getByTestId("integration-catalog-row-stripe")).toBeTruthy();
     expect(screen.queryByTestId("integration-catalog-row-github")).toBeNull();
-    expect(within(screen.getByTestId("integration-catalog-row-stripe")).getByRole("link", { name: "Configure MCP" }).getAttribute("href")).toBe("/integrations/?tab=mcp#mcp-preset-stripe");
+    expect(within(screen.getByTestId("integration-catalog-row-stripe")).getByRole("link", { name: "Configure MCP" }).getAttribute("href")).toBe("/settings/?tab=integrations&integration=mcp#mcp-preset-stripe");
   });
   it("keeps a bundled entry distinct from its apps and stops claiming configured for a partial bundle", async () => {
     const gmail = { id: "gmail", providerKey: "gmail", name: "Gmail", description: "Mail app", source: "openconnector", connectable: true, isConnected: false, setupState: "ready" };
