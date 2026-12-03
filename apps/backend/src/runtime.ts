@@ -1,4 +1,4 @@
-import { onboardingSourceInstructions } from "@shiba/shared";
+import { onboardingSourceInstructions, RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
 import { parseRoutineOutcome, routineCommandFiles, routineTask } from "./routine-outcome.js";
 import type { JournalExecutionOptions, JournalFrame } from "@shiba/sandbox";
 import { approvedRuntimeIdentity, assertPreparedRuntimeExecution, runtimeIdentity, type PreparedRuntimeExecution } from "./runtime-recovery.js";
@@ -1439,7 +1439,7 @@ function streamProgress(
   return stream;
 }
 
-function withDeliverableInstructions(input: CodingTaskInput): CodingTaskInput {
+export function withDeliverableInstructions(input: CodingTaskInput): CodingTaskInput {
   const sourceContext = onboardingSourceInstructions(input.onboardingSourceSnapshot);
   if (sourceContext) input = { ...input, task: input.task + sourceContext };
   if (isEphemeralWorkspace(input.executionTarget)) {
@@ -1448,6 +1448,14 @@ function withDeliverableInstructions(input: CodingTaskInput): CodingTaskInput {
   }
   const expected = expectedDeliverablesSchema.parse(input.expectedDeliverables ?? []);
   if (!expected.length) return input;
+  // Path-based canonical contract injection: any lane expecting the research
+  // ledger receives the exact rules the verifier enforces, even when the saved
+  // bot template predates them.
+  if (expected.includes("research/sources.json")) {
+    input = { ...input, task: `${input.task}
+
+${RESEARCH_LEDGER_INSTRUCTIONS}` };
+  }
   const workspace = input.executionTarget?.kind === "artifact-workspace"
     ? `the approved artifact workspace${input.executionTarget.workspaceName ? ` (${input.executionTarget.workspaceName})` : ""}`
     : "the approved repository workspace";

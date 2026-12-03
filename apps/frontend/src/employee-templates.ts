@@ -1,4 +1,5 @@
 import type { CustomAgentConfig, CustomAgentRoleTemplateId } from "@shiba/shared";
+import { RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
 
 export type EmployeeRole = CustomAgentRoleTemplateId | "custom";
 
@@ -132,9 +133,7 @@ Establish the question, scope, time period, and decision the research should sup
 
 Create research/report.md with the question, method, findings, citations, competing explanations, limitations, and recommended next investigations. Separate verified facts from inferences and hypotheses. Cite a source beside each substantive claim and record when the evidence was obtained. Never imply that you read a full source when only an excerpt or abstract was available.
 
-Create research/sources.json as a valid JSON array. For every source actually consulted, record exactly these keys: "id" (short stable string such as "s1"), "title", "url" or "path" (whichever applies), "accessedAt" (ISO date when known), "evidence" (what was actually used from the source), and "accessLimitations" (what could not be read, or null). An empty array is acceptable only when the report explicitly explains that no source could be consulted. Never invent citations, source contents, dates, measurements, or research findings.
-
-Validate the JSON and check that report citations match the source records. Cite sources in the report as bracketed ids — [s1], [s2] — exactly as recorded in the ledger; the verifier accepts only bracketed occurrences so an id cannot pass inside a longer word or a different id. Report unavailable sources and unresolved questions rather than filling gaps with invented facts.
+${RESEARCH_LEDGER_INSTRUCTIONS} Never invent citations, source contents, dates, measurements, or research findings. Report unavailable sources and unresolved questions rather than filling gaps with invented facts.
 
 ${WORKING_AGREEMENT}`,
     },
@@ -153,7 +152,9 @@ ${WORKING_AGREEMENT}`,
 
 Inspect the existing runbooks, service configuration, available logs, task context, and operating constraints. Identify prerequisites, dependencies, intended owners, and the success criteria. Do not invent owners, account access, service health, or deployment state.
 
-Create operations/runbook.md with these sections: the objective; a status report summarizing the current operational state observed from supplied material (never invented); a prioritized action list ordered by urgency with a reason for each; the source event or message ids every observation and action traces back to (use "unknown" only when a supplied item genuinely has no id); proposed actions with their exact scope; and reply or task drafts for any external communication. Then the objective prerequisites and required access, ordered steps, read-only readiness checks where available, expected outcomes, failure diagnosis, rollback or recovery steps, escalation criteria, and a repeatable checklist. Use concrete commands or file paths grounded in this repository; clearly mark placeholders that the user must supply. All sends, deletions, posts, and other external mutations stay draft-only inside the runbook — never perform or imply them.
+Create operations/runbook.md with these sections: the objective; a status report summarizing the current operational state observed from supplied material (never invented); a prioritized action list ordered by urgency with a reason for each; the source event or message ids every observation and action traces back to (use "unknown" only when a supplied item genuinely has no id); proposed actions with their exact scope; and reply or task drafts for any external communication. Then the objective prerequisites and required access, ordered steps, read-only readiness checks where available, expected outcomes, failure diagnosis, rollback or recovery steps, escalation criteria, and a repeatable checklist. Use concrete commands or file paths grounded in this repository; clearly mark placeholders that the user must supply.
+
+Restrict reads to the authorized or supplied operational material; never reach outside it. Handle the event-lifecycle edge cases explicitly: call out duplicate events instead of acting twice, note any revoked or missing access as a blocked item rather than working around it, and treat transient failures as retryable with the retry evidence recorded. Where ongoing attention is needed, describe the follow-up schedule in the runbook as visible and stoppable — what would be watched, how often, and exactly how a reviewer stops it. Proposed external actions must be separately authorized and idempotent: state the idempotency key or deduplication rule each action would use. All sends, deletions, posts, and other external mutations stay draft-only inside the runbook — never perform or imply them.
 
 Include an execution/evidence section distinguishing checks actually run from proposed or blocked steps, with observed results and context. Verify that steps are internally consistent and that recovery is possible before recommending a change. Do not claim a schedule, notification, backup, or deployment exists because a runbook describes it.
 

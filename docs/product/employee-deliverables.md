@@ -56,14 +56,21 @@ by case are refused.
 `research/sources.json` is checked further, as a typed source ledger: a JSON
 array whose entries each carry a non-empty `id` and `title`, a `url` or `path`,
 `evidence` describing what was actually used from the source, and optional
-`accessedAt` / `accessLimitations` strings. An empty array is valid only as the
-documented no-source case. Every ledger id must be cited in
-`research/report.md` using the bracketed citation syntax `[s1]` — a bare id
-inside a longer word or a longer id (for example `s1` inside `s10`) does not
-count. These are structural checks only: they prove the ledger is well-formed
-and that citations trace to it, never that a source says what the report
-claims, that the report's conclusions are correct, or that the evidence was
-interpreted faithfully.
+`accessedAt` / `accessLimitations` strings. Ids must be unique and match the
+canonical grammar `[a-z][a-z0-9-]{0,31}` (lowercase letter start, lowercase
+alphanumerics and hyphens), which keeps citations unambiguous. An empty array
+is valid only as the documented no-source case. Every ledger id must be cited
+in `research/report.md` using the bracketed citation syntax `[s1]`, and every
+bracketed citation in the report must resolve to a ledger id — unknown
+citations fail the run. A bare id inside a longer word or a longer id (for
+example `s1` inside `s10`) does not count, and neither does ordinary Markdown
+link syntax (`[s1](https://…)` is a link, not a citation). The canonical
+contract lives in `packages/shared/src/research-ledger.ts` and is injected into
+every run expecting `research/sources.json`, so older saved bot templates
+follow the same rules. These are structural checks only: they prove the ledger
+is well-formed and that citations trace to it, never that a source says what
+the report claims, that the report's conclusions are correct, or that the
+evidence was interpreted faithfully.
 
 Missing or invalid required files fail the run. A partial set does not become
 a completed deliverable bundle. Downloaded content is checked against its

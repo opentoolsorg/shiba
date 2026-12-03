@@ -202,6 +202,51 @@ describe("research source-ledger verification", () => {
     )).rejects.toThrow(/never cited/);
   });
 
+  it("rejects duplicate ledger ids", async () => {
+    const dup = ledger([validEntry, { ...validEntry, title: "Second" }]);
+    await expect(verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("[s1]")), file("research/sources.json", dup)],
+    )).rejects.toThrow(/duplicate id/);
+  });
+
+  it("rejects ids violating the canonical grammar", async () => {
+    const bad = ledger([{ ...validEntry, id: "S1" }]);
+    await expect(verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("[S1]")), file("research/sources.json", bad)],
+    )).rejects.toThrow(/canonical grammar/);
+    const spaced = ledger([{ ...validEntry, id: "s 1" }]);
+    await expect(verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("[s 1]")), file("research/sources.json", spaced)],
+    )).rejects.toThrow(/canonical grammar/);
+  });
+
+  it("rejects bracketed citations that resolve to no ledger id", async () => {
+    // Unknown citations must fail even when every ledger id is cited: a report
+    // cannot cite sources the ledger does not record.
+    const entry2 = { ...validEntry, id: "s2" };
+    await expect(verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("[s1] and [s9]")), file("research/sources.json", ledger([validEntry]))],
+    )).rejects.toThrow(/unknown source ids/);
+    // and a fully consistent two-entry ledger with two bracketed citations passes
+    const ok = await verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("[s1] and [s2]")), file("research/sources.json", ledger([validEntry, entry2]))],
+    );
+    expect(ok).toBeTruthy();
+  });
+
+  it("does not count ordinary markdown links as citations", async () => {
+    // [s1](https://example.com) is a link, not a source citation.
+    await expect(verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("[s1](https://example.com)")), file("research/sources.json", ledger([validEntry]))],
+    )).rejects.toThrow(/never cited/);
+  });
+
   it("accepts an empty ledger (documented no-source case)", async () => {
     const artifacts = await verifyExpectedDeliverables(
       ["research/report.md", "research/sources.json"],
