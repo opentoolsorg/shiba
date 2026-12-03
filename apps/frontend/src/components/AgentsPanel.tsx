@@ -71,7 +71,7 @@ interface AgentRow {
 }
 
 const rowAction =
-  "flex size-11 shrink-0 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] sm:size-8 touch:size-11";
+  "flex size-11 shrink-0 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] sm:size-8 sm:pointer-events-none sm:group-focus-within:pointer-events-auto sm:group-hover:pointer-events-auto touch:size-11";
 
 /** Secondary panel for Agents: the default chief of staff plus every custom agent, each with its threads. */
 export function AgentsPanel({
@@ -327,7 +327,7 @@ export function AgentsPanel({
                         title={newThreadDisabledReason ?? `New thread with ${row.name}`}
                         disabled={Boolean(newThreadDisabledReason)}
                         onClick={() => onNewThread?.(undefined)}
-                        className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full text-[var(--muted-foreground-2)] opacity-100 transition-opacity hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40 sm:size-8 sm:opacity-0 sm:group-focus-within/chief:opacity-100 sm:group-hover/chief:opacity-100"
+                        className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full text-[var(--muted-foreground-2)] opacity-100 transition-opacity hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40 sm:size-8 sm:pointer-events-none sm:opacity-0 sm:group-focus-within/chief:pointer-events-auto sm:group-focus-within/chief:opacity-100 sm:group-hover/chief:pointer-events-auto sm:group-hover/chief:opacity-100"
                       >
                         <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
                       </button>
@@ -357,7 +357,7 @@ export function AgentsPanel({
                     aria-controls={threadsId}
                     disabled={revealMatches}
                     onClick={toggleExpanded}
-                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-default"
+                    className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-default ${row.id.startsWith("unavailable:") ? "" : "sm:group-focus-within:mr-[104px] sm:group-hover:mr-[104px]"}`}
                   >
                     <AgentAvatar
                       id={row.id}
@@ -386,7 +386,7 @@ export function AgentsPanel({
                       aria-label={`Open ${row.name} details`}
                       title={`Open ${row.name} details`}
                       onClick={() => onOpenAgent(row.id)}
-                      className={`${rowAction} opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100`}
+                      className={`${rowAction} absolute right-[70px] top-1/2 -translate-y-1/2 bg-[var(--sidebar-surface)] opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100`}
                     >
                       <PanelRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
                     </button>
@@ -398,7 +398,7 @@ export function AgentsPanel({
                       title={`${isPinned ? "Unpin" : "Pin"} ${row.name}`}
                       aria-pressed={isPinned}
                       onClick={() => togglePin(row.id)}
-                      className={`${rowAction} opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 ${isPinned ? "sm:opacity-100" : ""}`}
+                      className={`${rowAction} absolute right-[38px] top-1/2 -translate-y-1/2 bg-[var(--sidebar-surface)] opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 ${isPinned ? "sm:opacity-100" : ""}`}
                     >
                       <Pin className={`size-3.5 ${isPinned ? "fill-current" : ""}`} strokeWidth={2} aria-hidden="true" />
                     </button>
@@ -410,7 +410,7 @@ export function AgentsPanel({
                       title={newThreadDisabledReason ?? `New thread with ${row.name}`}
                       disabled={Boolean(newThreadDisabledReason)}
                       onClick={() => onNewThread?.(row.agent?.id)}
-                      className={`${rowAction} opacity-100 transition-opacity disabled:cursor-not-allowed disabled:opacity-40 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100`}
+                      className={`${rowAction} absolute right-1 top-1/2 -translate-y-1/2 bg-[var(--sidebar-surface)] opacity-100 transition-opacity disabled:cursor-not-allowed disabled:opacity-40 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100`}
                     >
                       <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
                     </button>
@@ -442,30 +442,29 @@ export function AgentsPanel({
                 trailing={<span className="shrink-0 text-[10px] text-[var(--muted-foreground-2)]">{statusLabel(run.status)}</span>}
               />
             ))}
-            {onLoadMoreRuns ? <button type="button" onClick={onLoadMoreRuns} className="min-h-9 px-2 text-left text-xs text-[var(--primary)] hover:underline">Open all runs →</button> : null}
+            {onLoadMoreRuns ? <button type="button" onClick={onLoadMoreRuns} className="min-h-9 px-2 text-left text-xs text-[var(--text-link)] hover:underline">Open all runs →</button> : null}
           </PanelGroup>
         ) : null}
       </div>
 
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-[var(--border-1)] pt-2">
-        <PanelNavItem
-          icon={Sliders}
-          label="Tool policy"
-          active={active === "employee-tools"}
-          onClick={() => onSelect("employee-tools")}
-        />
-        <PanelNavItem
-          icon={Network}
-          label="Swarm"
-          active={active === "swarm"}
-          onClick={() => onSelect("swarm")}
-        />
-        <PanelNavItem
-          icon={CheckSquare}
-          label="Tasks"
-          active={active === "tasks"}
-          onClick={() => onSelect("tasks")}
-        />
+      <div className="mt-auto flex shrink-0 items-center border-t border-[var(--border-1)] px-1 pt-1">
+        {([
+          ["employee-tools", "Tool policy", Sliders],
+          ["swarm", "Swarm", Network],
+          ["tasks", "Tasks", CheckSquare],
+        ] as const).map(([id, label, Icon]) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={active === id ? "page" : undefined}
+            onClick={() => onSelect(id)}
+            className={`flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1 text-[11px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${active === id ? "bg-[var(--secondary)] font-medium text-[var(--fg)]" : "text-[var(--muted-foreground-3)] hover:bg-[var(--secondary-hover)] hover:text-[var(--fg)]"}`}
+            aria-label={label}
+          >
+            <Icon className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span className="truncate">{id === "employee-tools" ? "Policy" : label}</span>
+          </button>
+        ))}
       </div>
     </ContextPanel>
   );

@@ -9,7 +9,7 @@ const TONE_CLASSES = {
   ok: "border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]",
   danger: "border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)] text-[var(--destructive)]",
   pending: "border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
-  navy: "border-[var(--primary)]/30 bg-[var(--primary-soft)] text-[var(--primary)]",
+  navy: "border-[var(--accent-border)]/30 bg-[var(--primary-soft)] text-[var(--text-link)]",
   neutral: "border-[var(--border-2)] bg-[var(--secondary)] text-[var(--muted-foreground-2)]",
 } as const;
 

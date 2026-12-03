@@ -130,7 +130,7 @@ function FounderLibraryContent({ workspaceId, actorId, canManage, savedSkills, o
       </div>
       {error ? <p role="alert" className="text-xs text-[var(--destructive)]">{error}</p> : null}
       {error && controller.current ? <button type="button" className={button} disabled={busyId !== null} onClick={() => { const signal = controller.current?.signal; if (signal) void load(signal); }}>Retry founder library</button> : null}
-      {notice ? <p role="status" className="text-xs text-[var(--primary)]">{notice}</p> : null}
+      {notice ? <p role="status" className="text-xs text-[var(--text-link)]">{notice}</p> : null}
       {skills === null ? <p className="text-xs text-[var(--muted-foreground-2)]">Loading library…</p> : (
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {visibleSkills?.map((skill) => (
