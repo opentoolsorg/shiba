@@ -43,7 +43,7 @@ describe("video artifacts", () => {
     }] }] as UIMessage[];
     const { container } = render(<StepTimeline messages={messages} isStreaming={false} pendingApprovals={[]} decisions={{}} onDecideApproval={() => {}} />);
     expect(container.querySelector("video")).toBeNull();
-    expect(screen.getByText(/Video generation timed out/)).toBeTruthy();
+    expect(screen.getAllByText(/Video generation timed out/).length).toBeGreaterThan(0);
   });
 
   it("renders a task MP4 with its owning run and session", () => {

@@ -60,7 +60,7 @@ function BillingOff({ missing }: { missing: string[] }): JSX.Element {
     <div className="px-4 py-4">
       <p className="text-xs text-[#0a0a0a] dark:text-zinc-200">Billing is off on this deployment, so runs are limited only by your spending limits.</p>
       <details className="mt-2 text-[11px] text-[#71717a] dark:text-zinc-400">
-        <summary className="flex min-h-11 cursor-pointer items-center font-medium text-[var(--primary)]">Setup details for admins</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center font-medium text-[var(--text-link)]">Setup details for admins</summary>
         <p className="border-l-2 border-[#e4e4e7] py-1 pl-3 dark:border-zinc-700">
           Set these Worker secrets to turn on prepaid credits: <span className="font-mono text-[#0a0a0a] dark:text-zinc-200">{missing.join(", ")}</span>.
           Point a Stripe webhook for checkout.session events at <span className="font-mono">/api/billing/stripe/webhook</span>.

@@ -200,7 +200,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                     aria-pressed={selected}
                     title={variant.label}
                     onClick={() => pickVariant(variant.id)}
-                    className={`flex min-h-11 items-center justify-center border p-1 ${selected ? "border-[var(--primary)] bg-[var(--secondary)]" : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--secondary)]"} ${FOCUS_RING}`}
+                    className={`flex min-h-11 items-center justify-center border p-1 ${selected ? "border-[var(--accent-border)] bg-[var(--secondary)]" : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--secondary)]"} ${FOCUS_RING}`}
                   >
                     <span className="flex size-9 items-center justify-center">
                       <AgentMascot look={{ shape: variant.shape, color: coat, eyes: variant.eyes, acc: variant.acc }} live={false} />
@@ -223,7 +223,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                     aria-pressed={selected}
                     title={`${ACC_LABEL[variant.acc] ?? variant.label} glyph`}
                     onClick={() => pickVariant(variant.id)}
-                    className={`flex min-h-11 flex-col items-center justify-center gap-1 border p-1 ${selected ? "border-[var(--primary)] bg-[var(--secondary)]" : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--secondary)]"} ${FOCUS_RING}`}
+                    className={`flex min-h-11 flex-col items-center justify-center gap-1 border p-1 ${selected ? "border-[var(--accent-border)] bg-[var(--secondary)]" : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--secondary)]"} ${FOCUS_RING}`}
                   >
                     <span className="flex size-7 items-center justify-center" style={{ background: coat }}>
                       <AgentMascot look={{ shape: variant.shape, color: coat, eyes: variant.eyes, acc: variant.acc }} live={false} />
@@ -254,7 +254,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                     aria-pressed={selected}
                     aria-label={`Shell ${index + 1}`}
                     onClick={() => pickCoat(color)}
-                    className={`flex size-11 items-center justify-center border ${selected ? "border-[var(--primary)] bg-[var(--secondary)]" : "border-transparent hover:border-[var(--border-1)]"} ${FOCUS_RING}`}
+                    className={`flex size-11 items-center justify-center border ${selected ? "border-[var(--accent-border)] bg-[var(--secondary)]" : "border-transparent hover:border-[var(--border-1)]"} ${FOCUS_RING}`}
                   >
                     <span className="size-[26px] border border-[var(--border-1)]" style={{ background: color }} />
                   </button>

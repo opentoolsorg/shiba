@@ -194,14 +194,14 @@ function ScopedBrowserLoginVault({ workspaceId, workspaceName, canManage }: {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 id={titleId} className="inline-flex items-center gap-2 text-base font-semibold text-[var(--ink)]">
-              <KeyRound className="size-4 shrink-0 text-[var(--primary)]" aria-hidden="true" /> Browser logins
+              <KeyRound className="size-4 shrink-0 text-[var(--text-link)]" aria-hidden="true" /> Browser logins
             </h3>
             <ToneChip tone="neutral" label={workspaceId ? workspaceName ?? "Team vault" : "Personal vault"} />
           </div>
           <p className="mt-1.5 text-sm text-[var(--ink-2)]">Save sign-in details for one HTTPS site. Passwords and TOTP keys aren’t shown after saving.</p>
         </div>
         {canManage && !loadError ? (
-          <button type="button" className={`${BUTTON} border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-text)] [@media(hover:hover)]:hover:bg-[var(--primary)] [@media(hover:hover)]:hover:opacity-90`}
+          <button type="button" className={`${BUTTON} border-[var(--accent-border)] bg-[var(--primary)] text-[var(--primary-text)] [@media(hover:hover)]:hover:bg-[var(--primary)] [@media(hover:hover)]:hover:opacity-90`}
             disabled={busy || loading || form === "new"} onClick={() => openForm("new")}>
             <Plus className="size-4" aria-hidden="true" /> Add login
           </button>

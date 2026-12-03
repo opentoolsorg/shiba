@@ -566,7 +566,7 @@ function ProviderCard({
           </span>
           <h4 className="truncate text-[13px] font-semibold text-[var(--fg)]">{card.label}</h4>
           {card.isDefault ? (
-            <span className="shrink-0 border border-[var(--primary)]/30 bg-[var(--primary-soft)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--primary)]">
+            <span className="shrink-0 border border-[var(--accent-border)]/30 bg-[var(--primary-soft)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-link)]">
               Default
             </span>
           ) : null}
@@ -617,7 +617,7 @@ function ProviderCard({
           href={card.docsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-auto inline-flex min-h-6 touch:min-h-11 items-center bg-[var(--card)] px-2.5 py-1.5 uppercase tracking-[0.12em] text-[var(--primary)] hover:bg-[var(--panel)]"
+          className="ml-auto inline-flex min-h-6 touch:min-h-11 items-center bg-[var(--card)] px-2.5 py-1.5 uppercase tracking-[0.12em] text-[var(--text-link)] hover:bg-[var(--panel)]"
         >
           <NewTabLabel>Docs</NewTabLabel>
         </a>

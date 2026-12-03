@@ -22,7 +22,7 @@ import type { TeamWorkItem } from "../team-work-items";
 import type { WorkTaskPatch } from "../work-mutations";
 
 const FIELD =
-  "bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]/40 placeholder-[var(--muted-foreground-3)]/60 transition-colors w-full";
+  "bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[var(--primary)]/40 placeholder-[var(--muted-foreground-3)]/60 transition-colors w-full";
 
 const SANDBOX_PROVIDERS = ["cloudflare", "docker-local", "computesdk", "e2b"] as const;
 
@@ -30,7 +30,7 @@ const OVERLINE = "font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--
 const BTN =
   "min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50";
 const BTN_PRIMARY =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--primary)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
 const STAGE = "flex flex-col gap-4 border-t border-[var(--border-1)] pt-5";
 const ROLE_FILTER_ALL = "all";
 const ACTIVE_QUEUE_STATUSES = new Set<TeamWorkItem["status"]>(["backlog", "todo", "queued", "in-progress", "running", "in-review", "needs-approval", "unknown"]);
@@ -58,8 +58,8 @@ const AUTOMATION_APPROVAL = "Automated runs also require human approval.";
 /** The tool-policy page is a personal-scope view, so a team workspace gets an honest note instead of a link. */
 function ToolPolicyNote({ workspaceId, onOpenToolPolicy }: { workspaceId?: string; onOpenToolPolicy?: () => void }): JSX.Element {
   if (workspaceId) return <p>Employee tool policy is currently available for personal employee profiles only.</p>;
-  if (onOpenToolPolicy) return <button type="button" onClick={() => onOpenToolPolicy()} className="inline-flex min-h-11 items-center text-[var(--primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Review employee tool policy</button>;
-  return <a href={pathForView("employee-tools")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[var(--primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Review employee tool policy (opens in a new tab)</a>;
+  if (onOpenToolPolicy) return <button type="button" onClick={() => onOpenToolPolicy()} className="inline-flex min-h-11 items-center text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Review employee tool policy</button>;
+  return <a href={pathForView("employee-tools")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Review employee tool policy (opens in a new tab)</a>;
 }
 
 export interface CustomAgentWire {
@@ -879,7 +879,7 @@ function ScopedCustomAgentsView({
                           {selectedQueue.map((task, index) => (
                             <li key={task.id} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-2 text-xs">
                               <span className="w-6 text-center font-mono text-[10px] text-[var(--muted-foreground-3)]">{index + 1}</span>
-                              <button type="button" onClick={() => onOpenSharedTask?.(task)} className="min-h-11 min-w-0 flex-1 truncate text-left font-medium text-[var(--fg)] hover:text-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+                              <button type="button" onClick={() => onOpenSharedTask?.(task)} className="min-h-11 min-w-0 flex-1 truncate text-left font-medium text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
                                 {task.title}
                               </button>
                               <span className="capitalize text-[var(--muted-foreground-2)]">{task.status.replaceAll("-", " ")}</span>
@@ -974,7 +974,7 @@ function ScopedCustomAgentsView({
             <div role="group" aria-label="Filter by department" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
               {[[ROLE_FILTER_ALL, "All", agents.length] as const, ...departmentOrder.filter((dept) => departmentCounts.has(dept)).map((dept) => [dept, dept, departmentCounts.get(dept)!] as const)].map(([id, label, count]) => (
                 <button key={id} type="button" aria-pressed={activeDepartment === id} onClick={() => setDepartmentFilter(id)}
-                  className={`min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-medium capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${activeDepartment === id ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-text)]" : "border-[var(--border-1)] text-[var(--fg)]"}`}>{label} ({count})</button>
+                  className={`min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-medium capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${activeDepartment === id ? "border-[var(--accent-border)] bg-[var(--primary)] text-[var(--primary-text)]" : "border-[var(--border-1)] text-[var(--fg)]"}`}>{label} ({count})</button>
               ))}
             </div>
           ) : null}
@@ -1037,7 +1037,7 @@ function ScopedCustomAgentsView({
                           <ul aria-label={`${agent.config.name} threads`} className="mt-1 flex flex-col gap-1">
                             {agentThreads(threads, agent.id).map((thread) => (
                               <li key={thread.id}>
-                                <button type="button" onClick={() => onOpenThread(thread.id)} className="flex w-full items-center gap-2 rounded-[var(--radius-button)] py-1 text-left text-xs text-[var(--fg)] hover:text-[var(--primary)]">
+                                <button type="button" onClick={() => onOpenThread(thread.id)} className="flex w-full items-center gap-2 rounded-[var(--radius-button)] py-1 text-left text-xs text-[var(--fg)] hover:text-[var(--text-link)]">
                                   <span className="truncate">{thread.name}</span>
                                   <span className="shrink-0 text-[10px] text-[var(--muted-foreground-3)]">{formatTimeAgo(thread.updatedAt)}</span>
                                 </button>
@@ -1057,7 +1057,7 @@ function ScopedCustomAgentsView({
                         disabled={startingAgentId !== null || busy || (Boolean(workspaceId) && !["chat", "manage"].includes(callerLevels[agent.id] ?? "none"))}
                         onClick={() => void startThread(agent)}
                         aria-label={`Launch bot ${agent.config.name}`}
-                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--primary)] text-[var(--primary)] px-2 py-1 disabled:opacity-50"
+                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--accent-border)] text-[var(--text-link)] px-2 py-1 disabled:opacity-50"
                       >
                         {startingAgentId === agent.id ? "Launching…" : "Launch bot"}
                       </button>
@@ -1143,11 +1143,11 @@ function ScopedCustomAgentsView({
                   </div>
                 </div>
                 {editingId ? (
-                  <button type="button" onClick={() => resetForm()} className="text-xs text-[var(--primary)] hover:underline">
+                  <button type="button" onClick={() => resetForm()} className="text-xs text-[var(--text-link)] hover:underline">
                     Cancel edit
                   </button>
                 ) : hasDraft(form) ? (
-                  <button type="button" disabled={busy} onClick={() => resetForm(true)} className="text-xs text-[var(--primary)] hover:underline">
+                  <button type="button" disabled={busy} onClick={() => resetForm(true)} className="text-xs text-[var(--text-link)] hover:underline">
                     Discard draft
                   </button>
                 ) : null}
@@ -1298,13 +1298,13 @@ function ScopedCustomAgentsView({
                   <p id={templateDescriptionId} className="mt-1 text-xs text-[var(--muted-foreground-2)]">This replaces the name, slug, mark, instructions, and required deliverables in this unsaved draft. Your harness, model, connection, sandbox, and repository stay selected.</p>
                   <div className="mt-3 flex flex-wrap gap-3 text-xs">
                     <button ref={keepDraftButton} type="button" onClick={keepCurrentDraft}>Keep current draft</button>
-                    <button type="button" onClick={() => applyTemplate(pendingTemplate)} className="text-[var(--primary)]">Replace draft</button>
+                    <button type="button" onClick={() => applyTemplate(pendingTemplate)} className="text-[var(--text-link)]">Replace draft</button>
                   </div>
                 </div>
               ) : null}
 
               <details className="border-t border-[var(--border-1)] pt-3">
-                <summary className="cursor-pointer text-xs font-semibold text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]">Use a role template</summary>
+                <summary className="cursor-pointer text-xs font-semibold text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Use a role template</summary>
                 <div className="mt-3 flex flex-col gap-3">
                   <fieldset className="flex flex-col gap-2">
                     <legend className="mb-1 text-xs font-semibold text-[var(--fg)]">Start from a role</legend>
@@ -1334,7 +1334,7 @@ function ScopedCustomAgentsView({
                 <h3 id={stageBoundariesId} className="text-base font-semibold text-[var(--fg)]">Set boundaries</h3>
               </div>
               <div className="flex gap-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-4">
-                <ShieldCheck className="mt-0.5 size-5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+                <ShieldCheck className="mt-0.5 size-5 shrink-0 text-[var(--text-link)]" aria-hidden="true" />
                 <div className="min-w-0 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
                   <p className="text-sm font-medium text-[var(--fg)]">Interactive task approval</p>
                   <p className="mt-1">A profile grants no tool or app access. {INTERACTIVE_APPROVAL}</p>
@@ -1344,7 +1344,7 @@ function ScopedCustomAgentsView({
               </div>
 
               <details key={editingId ?? "new"} open={editingId ? true : undefined} className="border-t border-[var(--border-1)] pt-3">
-                <summary className="cursor-pointer text-xs font-semibold text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] flex items-center justify-between">
+                <summary className="cursor-pointer text-xs font-semibold text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] flex items-center justify-between">
                   <span>Advanced settings</span>
                   <span className="text-[11px] font-normal text-[var(--muted-foreground-2)]">
                     {form.model.trim() || form.codingModel ? `${form.model.trim() || "deployment chat model"} · ${form.codingModel.trim() || "default coding model"}` : "Default models"}
@@ -1487,7 +1487,7 @@ function ScopedCustomAgentsView({
               </section>
                 </div>
               </div>
-              {conflict ? <button type="button" disabled={busy} onClick={() => void reloadEditingAgent()} className="self-start text-xs text-[var(--primary)]">Reload latest bot</button> : null}
+              {conflict ? <button type="button" disabled={busy} onClick={() => void reloadEditingAgent()} className="self-start text-xs text-[var(--text-link)]">Reload latest bot</button> : null}
             </form>
           ) : null}
         </div>

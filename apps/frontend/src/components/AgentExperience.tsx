@@ -407,7 +407,7 @@ export function AgentDetailsPanel({
                     <button
                       type="button"
                       onClick={() => { setActiveTab("details"); setOpenInstructionsSignal((value) => value + 1); }}
-                      className="inline-flex min-h-9 items-center rounded-md px-1 text-[11px] text-[var(--primary)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      className="inline-flex min-h-9 items-center rounded-md px-1 text-[11px] text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                     >
                       Edit description
                     </button>
