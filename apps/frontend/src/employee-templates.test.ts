@@ -54,6 +54,24 @@ describe("employee role templates", () => {
     expect(employeeRole("my-finance-bot")).toBe("custom");
   });
 
+  it("operations template requires the product-role sections with draft-only external actions", () => {
+    const ops = EMPLOYEE_TEMPLATES.find((template) => template.id === "operations")!.config.instructions;
+    // Product-contract parity: status report, prioritized actions, source ids, proposed actions, reply/task drafts.
+    expect(ops).toContain("status report");
+    expect(ops).toContain("prioritized action list");
+    expect(ops).toContain("source event or message ids");
+    expect(ops).toContain("proposed actions");
+    expect(ops).toContain("reply or task drafts");
+    expect(ops).toContain("draft-only");
+  });
+
+  it("research template pins the exact source-ledger keys the verifier enforces", () => {
+    const research = EMPLOYEE_TEMPLATES.find((template) => template.id === "research")!.config.instructions;
+    for (const key of ['"id"', '"title"', '"url"', '"path"', '"accessedAt"', '"evidence"', '"accessLimitations"']) {
+      expect(research).toContain(key);
+    }
+  });
+
   it("keeps sensitive role outcomes as evidence-based drafts under human control", () => {
     const instructions = (id: string) => EMPLOYEE_TEMPLATES.find((template) => template.id === id)!.config.instructions;
     expect(instructions("gtm")).toContain("Mark unapproved budgets, dates, and owners as proposals");

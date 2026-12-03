@@ -140,3 +140,57 @@ describe("requested workspace deliverables", () => {
     expect(() => deliverableStorageKey("run", hash, 8)).toThrow();
   });
 });
+
+describe("research source-ledger verification", () => {
+  const file = (path: string, content: string) => ({ path, content, encoding: "utf8" as const });
+  const report = (citations: string) => `# Report\n\nFindings cite ${citations} inline.\n`;
+  const ledger = (entries: unknown[]) => JSON.stringify(entries);
+  const validEntry = {
+    id: "s1", title: "Primary doc", url: "https://example.com/doc",
+    accessedAt: "2026-12-03", evidence: "pricing table excerpt", accessLimitations: null,
+  };
+
+  it("accepts a well-formed ledger whose ids are cited in the report", async () => {
+    const artifacts = await verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("s1")), file("research/sources.json", ledger([validEntry]))],
+    );
+    expect(artifacts).toHaveLength(2);
+  });
+
+  it("rejects a ledger that is not an array", async () => {
+    await expect(verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("s1")), file("research/sources.json", JSON.stringify({ id: "s1" }))],
+    )).rejects.toThrow(/must be a JSON array/);
+  });
+
+  it("rejects entries missing required keys", async () => {
+    for (const broken of [
+      { ...validEntry, id: "" },
+      { ...validEntry, title: "" },
+      { ...validEntry, url: undefined, path: undefined },
+      { ...validEntry, evidence: "  " },
+    ]) {
+      await expect(verifyExpectedDeliverables(
+        ["research/report.md", "research/sources.json"],
+        [file("research/report.md", report("s1")), file("research/sources.json", ledger([broken]))],
+      )).rejects.toThrow(/research\/sources\.json entry 1/);
+    }
+  });
+
+  it("rejects ledger ids never cited in the report", async () => {
+    await expect(verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("some other text")), file("research/sources.json", ledger([validEntry]))],
+    )).rejects.toThrow(/never cited/);
+  });
+
+  it("accepts an empty ledger (documented no-source case)", async () => {
+    const artifacts = await verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [file("research/report.md", report("nothing — no sources could be consulted")), file("research/sources.json", "[]")],
+    );
+    expect(artifacts).toHaveLength(2);
+  });
+});
