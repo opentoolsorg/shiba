@@ -28,7 +28,7 @@ import {
   navigationLabel,
   type AppNavView,
 } from "../app-navigation";
-export { APP_NAV_ITEMS, type AppNavView } from "../app-navigation";
+export { type AppNavView } from "../app-navigation";
 export interface AppNavRailProps {
   activeView: AppNavView;
   onNavigate: (view: AppNavView) => void;
