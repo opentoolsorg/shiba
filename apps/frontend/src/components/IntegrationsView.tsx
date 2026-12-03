@@ -211,7 +211,7 @@ function WorkspaceCapabilityMarketplace({ workspaceId, onNavigate }: { workspace
       onOpenMemory={open("memory")}
       onImportPlugin={() => { setShowPluginImport(true); window.requestAnimationFrame(() => document.getElementById("workspace-plugin-import")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}
     />
-    {showPluginImport ? <div id="workspace-plugin-import" className="mx-auto max-w-[920px] px-10 pb-8 max-lg:px-6 max-md:px-3.5">
+    {showPluginImport ? <div id="workspace-plugin-import" className="mx-auto max-w-[920px] px-3.5 pb-8 md:px-6 lg:px-10">
       <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
         <div className="flex items-start justify-between gap-3">
           <div>

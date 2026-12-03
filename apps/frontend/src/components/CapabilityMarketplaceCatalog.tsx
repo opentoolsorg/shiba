@@ -100,7 +100,7 @@ function LogoTile({ name, logo }: { name: string; logo: MarketplaceLogo }): JSX.
 function MarketplaceRow({ entry, onSelect }: { entry: MarketplaceEntry; onSelect: (entry: MarketplaceEntry) => void }): JSX.Element {
   return (
     <div className="relative flex min-w-0 items-center rounded-xl transition-colors hover:bg-[var(--panel)]" data-testid={`marketplace-row-${entry.id}`}>
-      <button type="button" onClick={() => onSelect(entry)} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-xl py-2.5 pl-2.5 pr-14 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] max-md:pl-1.5">
+      <button type="button" onClick={() => onSelect(entry)} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-xl py-2.5 pl-1.5 pr-14 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] md:pl-2.5">
         <LogoTile name={entry.name} logo={entry.logo} />
         <span className="flex min-w-0 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">
@@ -414,8 +414,8 @@ export function CapabilityMarketplaceCatalog({
   }
 
   return (
-    <div className="mx-auto max-w-[920px] px-10 pb-14 pt-7 max-lg:px-6 max-lg:pb-12 max-lg:pt-6 max-md:px-3.5 max-md:pb-10 max-md:pt-4" data-testid="capability-marketplace-catalog">
-      <div className="mb-[18px] flex items-start justify-between gap-6 max-[860px]:flex-col max-[860px]:gap-3.5">
+    <div className="mx-auto max-w-[920px] px-3.5 pb-10 pt-4 md:px-6 md:pb-12 md:pt-6 lg:px-10 lg:pb-14 lg:pt-7" data-testid="capability-marketplace-catalog">
+      <div className="mb-[18px] flex flex-col items-start gap-3.5 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
         <div className="flex min-w-0 items-start gap-1.5">
           {inCategory ? (
             <button type="button" aria-label="Back to marketplace" onClick={() => setCategory(null)} className="-ml-2.5 inline-flex size-8 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--panel)] hover:text-[var(--fg)]">
@@ -427,15 +427,15 @@ export function CapabilityMarketplaceCatalog({
             <p className="mt-0.5 text-sm text-[var(--muted-foreground-2)]">{inCategory ? `${openSection!.entries.length} entries` : `${scopeLabel} discovery for employees, skills, MCP servers, connectors and memory.`}</p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2 pt-0.5 max-[860px]:w-full">
-          <div className="relative flex w-60 items-center max-[860px]:w-auto max-[860px]:flex-1">
+        <div className="flex w-full shrink-0 items-center gap-2 pt-0.5 lg:w-auto">
+          <div className="relative flex flex-1 items-center lg:w-60 lg:flex-none">
             <Search className="pointer-events-none absolute left-[11px] size-[15px] text-[var(--muted-foreground-2)]" aria-hidden="true" />
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search capabilities" aria-label="Search capabilities" className="h-9 w-full rounded-[10px] border border-[var(--border-1)] bg-transparent pl-[33px] pr-[30px] text-[13px] text-[var(--fg)] outline-none focus:border-[var(--primary)]" />
             {query ? <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 inline-flex size-6 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--panel)]"><X className="size-3.5" aria-hidden="true" /></button> : null}
           </div>
           <div className="relative">
-            <button type="button" aria-expanded={addOpen} onClick={() => setAddOpen((open) => !open)} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--border-1)] bg-[var(--button)] px-3 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--button-hover)] max-md:w-9 max-md:px-0 max-md:justify-center" aria-label="Add capability">
-              <Plus className="size-[15px]" aria-hidden="true" /><span className="max-md:hidden">Add</span><ChevronDown className="-ml-px size-[13px] text-[var(--muted-foreground-2)] max-md:hidden" aria-hidden="true" />
+            <button type="button" aria-expanded={addOpen} onClick={() => setAddOpen((open) => !open)} className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border-1)] bg-[var(--button)] px-0 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--button-hover)] md:w-auto md:px-3 md:justify-start" aria-label="Add capability">
+              <Plus className="size-[15px]" aria-hidden="true" /><span className="hidden md:inline">Add</span><ChevronDown className="-ml-px hidden size-[13px] text-[var(--muted-foreground-2)] md:inline" aria-hidden="true" />
             </button>
             {addOpen ? <>
               <button type="button" aria-label="Close add menu" className="fixed inset-0 z-10 cursor-default bg-transparent" onClick={() => setAddOpen(false)} />
