@@ -6,6 +6,9 @@ import type {
   CustomAgentRoleTemplateId,
 } from "@shiba/shared";
 import type { CustomAgentWire } from "./CustomAgentsView";
+import { RunDeliverables } from "./RunDeliverables";
+import { StoredApprovalCard } from "./WorkspacePanel";
+import type { StoredApproval } from "../types";
 
 const MUTED = "text-[var(--muted-foreground-2)]";
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
@@ -67,7 +70,7 @@ function linkText(link: EmployeeGoalDetail["links"][number]): string {
   return `Durable task ${link.durableTaskId}`;
 }
 
-/** Workspace-scoped planning ledger. It never starts work or implies approval. */
+/** Workspace-scoped goal ledger. Execution is requested only through a frozen human approval. */
 export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: CustomAgentWire; workspaceId?: string }): JSX.Element {
   const [items, setItems] = useState<EmployeeGoalListItem[]>([]);
   const [listState, setListState] = useState<LoadState>("loading");
@@ -77,6 +80,8 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [goalApproval, setGoalApproval] = useState<StoredApproval | null>(null);
+  const [goalApprovalDecision, setGoalApprovalDecision] = useState<boolean | undefined>(undefined);
 
   const initialPaths = useMemo(() => defaultPaths(employee.config.roleTemplateId, employee.config.expectedDeliverables), [employee.config.roleTemplateId, employee.config.expectedDeliverables]);
   const [outcome, setOutcome] = useState("");
@@ -150,6 +155,42 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
     return () => controller.abort();
   }, [selectedGoalId, workspaceId, refresh]);
 
+  useEffect(() => {
+    setGoalApproval(null);
+    setGoalApprovalDecision(undefined);
+    if (detail?.execution?.state !== "approval_pending") return;
+    const approvalId = detail.execution.approvalId;
+    const controller = new AbortController();
+    void fetch("/api/approvals", {
+      credentials: "same-origin", cache: "no-store", signal: controller.signal, headers: headers(workspaceId),
+    }).then(async (response) => {
+      const body = await readJson<{ approvals?: StoredApproval[] }>(response);
+      if (!controller.signal.aborted && response.ok) {
+        setGoalApproval(body.approvals?.find((approval) => approval.approvalId === approvalId) ?? null);
+      }
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [detail?.execution, workspaceId]);
+
+  const decideGoalApproval = async (approval: StoredApproval, approved: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/approvals", {
+        method: "POST", credentials: "same-origin", cache: "no-store", headers: headers(workspaceId, true),
+        body: JSON.stringify({ threadKey: approval.threadKey, approvalId: approval.approvalId, approved }),
+      });
+      const body = await readJson<{ result?: string }>(response);
+      if (!response.ok || body.result === "unknown") throw new Error(body.error ?? "Approval decision failed.");
+      setGoalApprovalDecision(approved);
+      setRefresh((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Approval decision failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const createGoal = async (event: FormEvent) => {
     event.preventDefault();
     const requiredPaths = parsePaths(paths);
@@ -208,8 +249,28 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
     }
   };
 
+  const executeGoal = async () => {
+    if (!detail) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/employee-goals/${encodeURIComponent(detail.goal.goalId)}/execute`, {
+        method: "POST", credentials: "same-origin", cache: "no-store", headers: headers(workspaceId, true),
+        body: JSON.stringify({ expectedRevision: detail.goal.revision }),
+      });
+      const body = await readJson<DetailResponse>(response);
+      if (!response.ok || !body.goal) throw new Error(body.error ?? "Goal execution request failed.");
+      setDetail(body);
+      setRefresh((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Goal execution request failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const cancelGoal = async () => {
-    if (!detail || !window.confirm("Cancel this planning goal? This does not stop any run because goals do not start work.")) return;
+    if (!detail || !window.confirm("Cancel this planning goal? Only goals that have not entered execution can be cancelled here.")) return;
     setBusy(true);
     setError(null);
     try {
@@ -228,8 +289,10 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
   };
 
   const editable = detail !== null && (detail.goal.state === "planning" || detail.goal.state === "blocked");
+  const executable = detail !== null && editable && workspaceId === undefined &&
+    detail.readiness.state === "ready" && detail.currentPlan.plan.executionLaneKind === "artifact-workspace";
   return <div className="flex flex-col gap-4">
-    <p className={`text-xs ${MUTED}`}>Goals are planning and visibility records only. Creating or editing one never starts work, mints approval, publishes, or grants access.</p>
+    <p className={`text-xs ${MUTED}`}>Goals record ownership, plan history, and linked execution evidence. Requesting execution freezes the plan into a normal approval card; no sandbox starts until a human approves that card.</p>
     {error ? <p role="alert" className="text-xs text-[var(--danger-fg)]">{error}</p> : null}
 
     <form aria-label="Create employee goal" onSubmit={createGoal} className={`${CARD} grid gap-3`}>
@@ -311,6 +374,37 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
             <p className={`mt-1 text-xs ${MUTED}`}>Lane {laneLabel(detail.currentPlan.plan.executionLaneKind)}{detail.goal.executionLimits.maxRuntimeMinutes ? ` · max ${detail.goal.executionLimits.maxRuntimeMinutes} minutes` : ""}{detail.goal.executionLimits.maxCostUnits ? ` · max ${detail.goal.executionLimits.maxCostUnits} cost units` : ""}</p>
           </section>
 
+          <section aria-label="Goal execution" className="grid gap-2 border-t border-[var(--border-1)] pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs font-semibold text-[var(--fg)]">Execution</h4>
+                <p className={`mt-1 text-xs ${MUTED}`}>The approval card is the authority boundary. This panel only requests it and projects linked run evidence.</p>
+              </div>
+              {executable ? <button type="button" className={PRIMARY} disabled={busy} onClick={executeGoal}>Request approval to execute</button> : null}
+            </div>
+            {workspaceId !== undefined ? <p className={`text-xs ${MUTED}`}>Team goal execution is not available in this slice; use an approved shared-room handoff.</p> : null}
+            {!workspaceId && detail.currentPlan.plan.executionLaneKind !== "artifact-workspace" ? <p className={`text-xs ${MUTED}`}>Only workspace-file goal execution is implemented here; other lanes remain explicit non-goals.</p> : null}
+            {detail.execution ? <>
+              <p className="text-xs text-[var(--fg)]">Execution state: <span className="font-medium">{detail.execution.state}</span>{detail.execution.runStatus ? ` · run ${detail.execution.runStatus}` : ""}</p>
+              {detail.execution.state === "approval_pending" && goalApproval ? <StoredApprovalCard
+                approval={goalApproval}
+                decided={goalApprovalDecision !== undefined}
+                decision={goalApprovalDecision}
+                onDecide={(approval, approved) => void decideGoalApproval(approval, approved)}
+              /> : null}
+              {detail.execution.state === "approval_pending" && !goalApproval ? <p className={`text-xs ${MUTED}`}>The approval is queued. Open Approvals if it does not appear here.</p> : null}
+              {detail.execution.summary ? <p className={`text-xs ${MUTED}`}>{detail.execution.summary}</p> : null}
+              {detail.execution.error ? <p className="text-xs text-[var(--danger-fg)]">{detail.execution.error}</p> : null}
+              <RunDeliverables
+                runId={detail.execution.runId}
+                status={detail.execution.runStatus ?? "pending"}
+                expected={detail.goal.deliverableContract.requiredPaths}
+                deliverables={detail.execution.deliverables ?? []}
+              />
+              <div><button type="button" className={ACTION} disabled={busy} onClick={() => setRefresh((value) => value + 1)}>Refresh goal state</button></div>
+            </> : <p className={`text-xs ${MUTED}`}>No approval or run is linked yet.</p>}
+          </section>
+
           <form aria-label="Edit immutable plan before execution" onSubmit={savePlan} className="grid gap-3 border-t border-[var(--border-1)] pt-3">
             <h4 className="text-xs font-semibold text-[var(--fg)]">Current plan v{detail.goal.currentPlanVersion}</h4>
             <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Plan summary
@@ -323,7 +417,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
                 <option value="supplied-events">Supplied events</option>
               </select>
             </label>
-            {!editable ? <p className={`text-xs ${MUTED}`}>This plan is closed to editing in lane 1. Existing versions remain immutable.</p> : null}
+            {!editable ? <p className={`text-xs ${MUTED}`}>This plan is closed to editing after execution is requested or the goal closes. Existing versions remain immutable.</p> : null}
             <div className="flex flex-wrap gap-2">
               <button type="submit" className={ACTION} disabled={!editable || busy || !editSummary.trim()}>Save new immutable plan version</button>
               <button type="button" className={ACTION} disabled={!editable || busy} onClick={cancelGoal}>Cancel goal</button>
