@@ -4,7 +4,7 @@
  * it after the views became full pages — and is deleted.
  */
 import { type JSX } from "react";
-import { approvalLifecycle, describeRoute, runInputHash } from "@shiba/shared";
+import { approvalExpiryAt, approvalLifecycle, approvalPresentation, approvalTargetText, describeRoute, storedApprovalInputHash } from "@shiba/shared";
 import { formatTimeAgo, statusChipClass, storedApprovalUsesCloudComputer } from "../ui-helpers";
 import type { StoredApproval } from "../types";
 import { RunOutputArchivePolicy } from "./RunOutputArchivePolicy";
@@ -74,9 +74,7 @@ export function StoredApprovalCard({
   showStages?: boolean;
 }): JSX.Element {
   const lifecycle = approvalLifecycle(approval, Date.now());
-  const inputHash = approval.kind === undefined || approval.kind === "run" || approval.kind === "budget_override"
-    ? runInputHash({ ...approval, baseBranch: approval.baseBranch ?? "main", publishPullRequest: approval.publishPullRequest ?? false })
-    : null;
+  const inputHash = storedApprovalInputHash(approval);
   const frozen =
     approval.payload ??
     ({
@@ -97,6 +95,13 @@ export function StoredApprovalCard({
       ...(approval.expectedDeliverables !== undefined ? { expectedDeliverables: approval.expectedDeliverables } : {}),
       ...(approval.outputArchive !== undefined ? { outputArchive: approval.outputArchive } : {}),
     } satisfies Record<string, unknown>);
+  const presentation = approvalPresentation({
+    actor: storedApprovalAgent(approval),
+    target: approvalTargetText(approval),
+    action: approval.task,
+    inputHash,
+    expiresAt: approvalExpiryAt(approval),
+  });
   return (
     <section tabIndex={-1} data-approval-id={approval.approvalId} aria-label={`${storedApprovalKind(approval)} approval`} className="bg-[var(--bg)] p-4 outline-none">
       {showStages && (approval.kind === undefined || approval.kind === "run") ? (
@@ -124,17 +129,20 @@ export function StoredApprovalCard({
           {formatTimeAgo(approval.createdAt)}
         </span>
       </div>
-      <p className="text-[10px] font-mono text-[var(--muted-foreground-2)] truncate mb-1">
-        via {storedApprovalAgent(approval)}
-      </p>
+      <dl className="mb-3 grid min-w-0 gap-2 text-xs" data-testid="approval-semantic-fields">
+        {presentation.fields.map((field) => (
+          <div key={field.id} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
+            <dt className="font-semibold text-[var(--fg)]">{field.label}</dt>
+            <dd className="break-words text-[var(--muted-foreground-2)]">{field.value}</dd>
+          </div>
+        ))}
+      </dl>
       {approval.routine ? <p className="mb-2 text-xs font-medium">Routine: {approval.routine.name}</p> : null}
       {approval.routineRun?.dryRun ? (
         <p className="mb-2 inline-block rounded border border-[var(--border-1)] px-2 py-0.5 text-xs">
           Test run — every write is blocked
         </p>
       ) : null}
-      <p className="text-sm text-[var(--fg)] font-medium break-words mb-2">{approval.task}</p>
-      <p className="text-xs text-[var(--muted-foreground-2)] break-all mb-2">Repository: {approval.repoUrl}{approval.baseBranch ? ` · Branch: ${approval.baseBranch}` : ""}</p>
       {storedApprovalUsesCloudComputer(approval) ? (
         <p className="mb-2 text-xs font-medium text-[var(--fg)]">Uses a cloud computer</p>
       ) : null}
@@ -194,11 +202,6 @@ export function StoredApprovalCard({
             <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("cancel")}>Cancel</button>
           </div>
         </div>
-      ) : null}
-      {inputHash ? (
-        <p className="mb-2 break-all font-mono text-[10px] text-[var(--muted-foreground-2)]">
-          Frozen input hash: {inputHash}
-        </p>
       ) : null}
       <pre className="font-mono text-[10px] text-[var(--muted-foreground-2)] bg-[var(--card)] p-2 rounded-[var(--radius-button)] border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-32 overflow-auto mb-2">
         {JSON.stringify(frozen, null, 2)}
