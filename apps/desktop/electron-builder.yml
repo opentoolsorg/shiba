@@ -3,6 +3,9 @@
 # Local/PR packaging uses --publish never; verified desktop tags can create a draft release.
 appId: dev.shiba.desktop
 productName: Shiba
+# The workspace package name starts with @shiba/, which electron-builder cannot
+# use directly as a Linux or Windows executable filename.
+executableName: shiba
 directories:
   output: release
 files:
@@ -54,6 +57,18 @@ linux:
   # Linux portals, window grouping, badges, and the installed shiba: handler all
   # resolve the app through its .desktop filename; keep it aligned with package.json.
   syncDesktopName: true
+  # Keep the unsigned Linux artifact to the portable target we verify end-to-end.
+  target: AppImage
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Shiba
 mac:
   extendInfo:
     NSMicrophoneUsageDescription: Shiba uses the microphone for voice input in the app.

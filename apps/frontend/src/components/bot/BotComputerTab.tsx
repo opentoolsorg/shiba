@@ -35,7 +35,7 @@ export interface BotRunRow {
 
 const RUN_TONE: Partial<Record<RunStatus, string>> = {
   completed: "text-[var(--fg)]",
-  running: "text-[var(--primary)]",
+  running: "text-[var(--text-link)]",
   pending: "text-[var(--muted-foreground-1)]",
   error: "text-[var(--destructive)]",
   unknown: "text-[var(--muted-foreground-2)]",
@@ -175,7 +175,7 @@ export function BotComputerTab({
                   <time dateTime={new Date(run.updatedAt).toISOString()} className="shrink-0 text-[10px] text-[var(--muted-foreground-2)]">{relative(run.updatedAt)}</time>
                 </div>
                 {onOpenRun ? (
-                  <button type="button" onClick={() => onOpenRun(run.runId)} className="mt-1 text-[11px] text-[var(--primary)] underline">
+                  <button type="button" onClick={() => onOpenRun(run.runId)} className="mt-1 text-[11px] text-[var(--text-link)] underline">
                     Open this run
                   </button>
                 ) : null}
@@ -187,7 +187,7 @@ export function BotComputerTab({
         {waiting > 0 ? (
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted-foreground-2)]">
             <span>{waiting} task{waiting === 1 ? "" : "s"} waiting for approval.</span>
-            {onOpenApprovals ? <button type="button" onClick={onOpenApprovals} className="text-[var(--primary)] underline">Open approvals</button> : null}
+            {onOpenApprovals ? <button type="button" onClick={onOpenApprovals} className="text-[var(--text-link)] underline">Open approvals</button> : null}
           </div>
         ) : null}
       </section>

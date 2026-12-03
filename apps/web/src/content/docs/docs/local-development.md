@@ -3,7 +3,7 @@ title: Local development
 description: Run the dashboard, Worker, docs, and tests without overstating local or cloud evidence.
 ---
 
-Use Node.js 22.13.0+ and the repository-pinned pnpm version (Corepack reads it from `package.json`). From a terminal, clone the repository and install dependencies once:
+Use Node.js 22.23.4+ and the repository-pinned pnpm version (Corepack reads it from `package.json`). From a terminal, clone the repository and install dependencies once:
 
 ```sh
 git clone https://github.com/opentoolsorg/shiba.git
@@ -36,7 +36,7 @@ bash scripts/dev.sh
 What it does:
 
 1. **Setup wizard** — `pnpm shiba setup` writes a redacted `.shiba/setup.json` and merges non-secret choices into `.dev.vars`. Skip with `--skip-setup`. Non-interactive runs record skips and print the next command for each doctor warning.
-2. **Prerequisites** — Node 22.13+, pnpm 10+, `wrangler` (from the repo). Docker is optional: when it is down, local containers stay off.
+2. **Prerequisites** — Node 22.23.4+, pnpm 10+, `wrangler` (from the repo). Docker is optional: when it is down, local containers stay off.
 3. **`pnpm install`** — skipped when `node_modules` already exists (use `--skip-install` to force-skip).
 4. **`pnpm build`** — assembles `app-public/` for the Worker (use `--skip-build` only if you already built).
 5. **`apps/backend/.dev.vars`** — created from `.dev.vars.example` when missing; mints local-only secrets (`INTERNAL_SIGNING_KEY`, `PAIRING_SECRET`, …) **without overwriting** values you already set.
@@ -102,7 +102,7 @@ The repository does not bundle model weights or a local inference engine. Do not
 
 ## Local data backup and restore
 
-The recovery CLI copies the complete **local Wrangler v3 persistence tree**, including SQLite databases, WAL files and object blobs. It never starts a Worker, resumes work, contacts Cloudflare, or copies configuration implicitly. Prerequisites: installed project dependencies, Node 22.13 or newer, and `lsof` (macOS/Linux). SQLite integrity checks use Node's built in API in a bounded subprocess. Restore requires the exact Wrangler version recorded by the backup; keep the matching lockfile and runtime available.
+The recovery CLI copies the complete **local Wrangler v3 persistence tree**, including SQLite databases, WAL files and object blobs. It never starts a Worker, resumes work, contacts Cloudflare, or copies configuration implicitly. Prerequisites: installed project dependencies, Node 22.23.4 or newer, and `lsof` (macOS/Linux). SQLite integrity checks use Node's built in API in a bounded subprocess. Restore requires the exact Wrangler version recorded by the backup; keep the matching lockfile and runtime available.
 
 Stop every local Worker, daemon, CLI, viewer and other process using the chosen persistence directory. Keep them stopped throughout backup or restore. `--offline` acknowledges this cooperative maintenance window. The tool rejects detected open files and rehashes the source before/after copying, but `lsof` is **not a lock** against a service starting after inspection. Do not use this as a live snapshot mechanism.
 

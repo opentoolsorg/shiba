@@ -57,7 +57,7 @@ describe("shared theme preference", () => {
     expect(values.get("shiba-theme")).toBe("dark");
   });
 
-  it("sets dashboard appearance before paint from shared, saved, or system preference", () => {
+  it("sets dashboard appearance before paint from shared and saved preferences, defaulting to dark", () => {
     const boot = (cookie: string, stored: string | null, systemDark: boolean) => {
       const classes = new Set<string>();
       const themeMeta: { content: string; setAttribute: (name: string, value: string) => void } = {
@@ -86,9 +86,28 @@ describe("shared theme preference", () => {
     expect(light.document.documentElement.style.colorScheme).toBe("light");
     expect(light.themeMeta.content).toBe("#f3f4f8");
     expect(light.values.get("shiba-theme")).toBe("light");
-    expect(boot("", null, true).classes.has("dark")).toBe(true);
-    expect(boot("", null, true).classes.has("light")).toBe(false);
-    expect(boot("", null, false).classes.has("dark")).toBe(false);
-    expect(boot("", null, false).classes.has("light")).toBe(true);
+
+    const missingDarkSystem = boot("", null, true);
+    expect(missingDarkSystem.classes.has("dark")).toBe(true);
+    expect(missingDarkSystem.classes.has("light")).toBe(false);
+    const missingLightSystem = boot("", null, false);
+    expect(missingLightSystem.classes.has("dark")).toBe(true);
+    expect(missingLightSystem.classes.has("light")).toBe(false);
+    expect(missingLightSystem.document.documentElement.style.colorScheme).toBe("dark");
+    expect(missingLightSystem.themeMeta.content).toBe("#09090b");
+
+    const savedLight = boot("", "light", true);
+    expect(savedLight.classes.has("dark")).toBe(false);
+    expect(savedLight.classes.has("light")).toBe(true);
+    const savedDark = boot("", "dark", false);
+    expect(savedDark.classes.has("dark")).toBe(true);
+    expect(savedDark.classes.has("light")).toBe(false);
+
+    const systemDark = boot("", "system", true);
+    expect(systemDark.classes.has("dark")).toBe(true);
+    expect(systemDark.classes.has("light")).toBe(false);
+    const systemLight = boot("", "system", false);
+    expect(systemLight.classes.has("dark")).toBe(false);
+    expect(systemLight.classes.has("light")).toBe(true);
   });
 });

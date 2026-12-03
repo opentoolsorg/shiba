@@ -91,6 +91,8 @@ export async function exportEmployeeBundle(
       provenance: { kind: "employee", id: profile.id, revision: String(profile.version) } },
     skills, requirements: input.requirements ?? previousRecipe?.requirements ?? [],
     routines: input.routines ?? previousRecipe?.routines ?? [],
+    toolGrants: (previousRecipe?.toolGrants ?? []).filter((grant) => grant.capabilityId && (config.toolScopes ?? []).includes(grant.capabilityId)),
+    notes: previousRecipe?.notes ?? [],
   });
 }
 
@@ -98,6 +100,10 @@ async function receipt(env: AuditEnv, orgId: string, ownerId: string, importId: 
   return env.AGENT_AUDIT.prepare(
     `SELECT digest,result_json FROM employee_bundle_imports WHERE org_id=? AND owner_id=? AND import_id=?`,
   ).bind(orgId, ownerId, importId).first<{ digest: string; result_json: string }>();
+}
+
+function uniqueNativeCapabilityIds(recipe: EmployeeBundle): string[] {
+  return [...new Set(recipe.toolGrants.flatMap((grant) => grant.capabilityId ? [grant.capabilityId] : []))];
 }
 
 /** One transaction creates the archived profile, immutable versions, draft skills and receipt. */
@@ -116,8 +122,10 @@ export async function importEmployeeBundle(
   }
   const employeeId = `cag-${randomHex(12)}`;
   const skillIds = recipe.skills.map(() => `skill-${randomHex(12)}`);
+  const importedCapabilityIds = uniqueNativeCapabilityIds(recipe);
   const result: EmployeeBundleImportResult = { employeeId, skillIds, profileState: "archived_pending_review",
-    skillState: "draft", requirementsState: "unconfigured", routinesState: "descriptions_only" };
+    skillState: "draft", requirementsState: "unconfigured", routinesState: "descriptions_only",
+    toolGrantsState: "needs_approval", toolGrantCount: recipe.toolGrants.length };
   const config = JSON.stringify({ name: recipe.profile.name, instructions: recipe.profile.instructions,
     ...(recipe.profile.harness ? { harness: recipe.profile.harness } : {}),
     ...(recipe.profile.emoji ? { emoji: recipe.profile.emoji } : {}),
@@ -125,7 +133,8 @@ export async function importEmployeeBundle(
     ...(recipe.profile.mascotPreset ? { mascotPreset: recipe.profile.mascotPreset } : {}),
     ...(recipe.profile.look ? { look: recipe.profile.look } : {}),
     ...(recipe.profile.roleTemplateId ? { roleTemplateId: recipe.profile.roleTemplateId } : {}),
-    expectedDeliverables: recipe.profile.expectedDeliverables, approvalPolicy: "standard" });
+    expectedDeliverables: recipe.profile.expectedDeliverables, approvalPolicy: "standard",
+    ...(importedCapabilityIds.length ? { toolScopes: importedCapabilityIds } : {}) });
   const gate = `EXISTS (SELECT 1 FROM employee_bundle_imports WHERE org_id=? AND owner_id=? AND import_id=? AND employee_id=?)`;
   const gateArgs = [orgId, ownerId, input.importId, employeeId];
   const statements = [
@@ -158,6 +167,13 @@ export async function importEmployeeBundle(
       `INSERT INTO skill_versions (skill_id,org_id,owner_id,version,name,instructions,created_at)
        SELECT ?,?,?,1,?,?,? WHERE ${gate}`,
     ).bind(skillIds[index], orgId, ownerId, skill.name, skill.instructions, now, ...gateArgs));
+  }
+
+  for (const capabilityId of importedCapabilityIds) {
+    statements.push(env.AGENT_AUDIT.prepare(
+      `INSERT INTO employee_tool_levels (org_id,employee_id,capability_id,level,set_by,updated_at)
+       SELECT ?,?,?,'ask',?,? WHERE ${gate}`,
+    ).bind(orgId, employeeId, capabilityId, ownerId, now, ...gateArgs));
   }
   try {
     const writes = await env.AGENT_AUDIT.batch(statements);

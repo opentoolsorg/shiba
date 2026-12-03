@@ -51,7 +51,8 @@ export interface JsonObject {
  * written before email approvals existed carry no `kind` — readers treat
  * absent as `"run"`.
  */
-export type ApprovalKind = "run" | "email_send" | "email_delete" | "pr_merge" | "pr_publish" | "budget_override";
+export type ApprovalKind = "run" | "email_send" | "email_delete" | "pr_merge" | "pr_publish" | "budget_override"
+  | "meeting_summary_post";
 
 /** Stable provenance pointer for reviewed skill text frozen into an approval. */
 export interface SkillExecutionPin {

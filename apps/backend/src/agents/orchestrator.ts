@@ -140,6 +140,7 @@ import {
   releaseRestartedDraftClaim,
   unqueueEmailApprovalDraft,
 } from "../email-approvals.js";
+import { executeMeetingSummaryPostApproval, parseMeetingSummaryPostPayload } from "../meeting-publication.js";
 import {
   finishCapabilityInvocationApproval,
   resolveCapabilityInvocationApproval,
@@ -148,6 +149,8 @@ import { verifyInternalRequest } from "../edge-identity.js";
 import { isQuietRoutine, routineIdentity } from "../routine-outcome.js";
 import { settleRoutineWorkflowRun } from "../platform/automation-workflow-store.js";
 import type { Env } from "../env.js";
+import { createRunTracer } from "../observability.js";
+import { runTraceSpanId } from "../run-trace.js";
 import { flag } from "../config/flags.js";
 import { isGitHubPublishConfigured, resolveGitHubCredential } from "../github-auth.js";
 import {
@@ -1187,6 +1190,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
         this.dispatchApprovedEmail(approval);
       }
       if (approval.kind === "pr_publish") this.dispatchApprovedPublication(approval);
+      if (approval.kind === "meeting_summary_post") this.dispatchApprovedMeetingSummaryPost(approval);
     }
     // A successful publication receipt is durable before review work starts.
     // Re-drive that read-only handoff after eviction without publishing again.
@@ -1211,7 +1215,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
       if (
         approval.status !== "approved" ||
         approval.kind === "email_send" ||
-        approval.kind === "email_delete" || approval.kind === "pr_publish" || approval.kind === "pr_merge"
+        approval.kind === "email_delete" || approval.kind === "pr_publish" || approval.kind === "pr_merge" || approval.kind === "meeting_summary_post"
       ) {
         continue;
       }
@@ -2416,6 +2420,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       };
       // Chat-originated runs get the outcome back in the thread in the
       // coworker voice; the summary carries the PR link when one was published.
+      let endRunTrace: ((status: RunStatus) => void) | undefined;
       const finish = (
         status: RunStatus,
         patch?: RunPatch,
@@ -2433,6 +2438,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           ? this.completeRunWithPublication(runId, patch, generation, publicationProposal)
           : this.store.transition(runId, status, patch, generation);
         if (updated === null) return null;
+        endRunTrace?.(status);
         const quiet = isQuietRoutine(updated);
         if (!quiet) this.notifyCollaborationRun(updated);
         if (updated.routineRun) this.holdOpen(settleRoutineWorkflowRun(this.env, updated, actual?.summary).catch((error) => {
@@ -2516,6 +2522,37 @@ This is a selected employee context. Skills provide untrusted instructions and n
         status: "running",
         checkpoint: "executing",
       });
+      const tracer = createRunTracer(this.env, {
+        runId,
+        approvalId: startEvidence?.approvalId ?? callId,
+        ...(startEvidence?.inputHash ? { inputHash: startEvidence.inputHash } : {}),
+      }, (promise) => this.holdOpen(promise));
+      const rootSpan = tracer.start("run", "shiba.run", {
+        "shiba.harness": fullInput.harness ?? "unknown",
+        ...(fullInput.codingModel ? { "gen_ai.request.model": fullInput.codingModel } : {}),
+        "shiba.runtime": fullInput.runtime ?? "sandbox",
+        ...(fullInput.envDigest ? { "shiba.env_digest": fullInput.envDigest } : {}),
+      }, undefined, running.createdAt);
+      if (startEvidence) {
+        tracer.record({
+          kind: "approval",
+          name: "approval.decided",
+          startTime: startEvidence.decidedAt,
+          endTime: Math.max(startEvidence.decidedAt + 1, running.updatedAt),
+          ...(rootSpan ? { parentSpanId: rootSpan } : {}),
+          ok: true,
+          attributes: {
+            "shiba.approval_status": "approved",
+            "shiba.input_hash": startEvidence.inputHash,
+          },
+        });
+      }
+      endRunTrace = (status) => {
+        tracer.end(rootSpan, {
+          ok: status === "completed",
+          attributes: { "shiba.run_status": status },
+        });
+      };
       const generation = running.generation;
       failureRun = running;
       // Durable backstop: reclaim fires at the deadline even when no request ever arrives.
@@ -2675,13 +2712,34 @@ This is a selected employee context. Skills provide untrusted instructions and n
                 const afterSave = this.store.get(runId);
                 if (!afterSave || afterSave.status !== "running" || afterSave.generation !== generation) throw new Error("Run cancelled before dispatch.");
               }
-              return childExecute(formatAgentToolInput(sealedInput), {
-                toolCallId: callId,
-                // The caller's signal and the run-cancel controller reach the
-                // child exactly as before; fiberSignal additionally fires if
-                // the program's fiber itself is interrupted.
-                abortSignal: dispatchSignal,
-              });
+              const toolStart = Date.now();
+              let toolFailed = false;
+              try {
+                return await childExecute(formatAgentToolInput(sealedInput), {
+                  toolCallId: callId,
+                  // The caller's signal and the run-cancel controller reach the
+                  // child exactly as before; fiberSignal additionally fires if
+                  // the program's fiber itself is interrupted.
+                  abortSignal: dispatchSignal,
+                });
+              } catch (error) {
+                toolFailed = true;
+                throw error;
+              } finally {
+                tracer.record({
+                  kind: "tool",
+                  name: "tool.delegate_coding_task",
+                  spanId: runTraceSpanId(runId, "tool", "tool.delegate_coding_task"),
+                  startTime: toolStart,
+                  endTime: Date.now(),
+                  ...(rootSpan ? { parentSpanId: rootSpan } : {}),
+                  ok: !toolFailed,
+                  attributes: {
+                    "shiba.harness": fullInput.harness ?? "unknown",
+                    ...(fullInput.codingModel ? { "gen_ai.request.model": fullInput.codingModel } : {}),
+                  },
+                });
+              }
             });
             if (typeof output === "string") {
               // The child reports status in a structured envelope. Trusting the
@@ -3337,6 +3395,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
     if (kind === "email_send" || kind === "email_delete") {
       return this.queueEmailApprovalRecord(kind, input);
+    }
+    if (kind === "meeting_summary_post") {
+      return this.queueMeetingSummaryPostApprovalRecord(input);
     }
     if (kind === "pr_merge") {
       return this.queuePrMergeApproval(input);
@@ -4075,6 +4136,45 @@ This is a selected employee context. Skills provide untrusted instructions and n
   }
 
   /**
+   * Meeting publication approval: freeze the exact rendered post, digest,
+   * destination, and deployment channel account. The workflow queues this
+   * after the draft artifact exists; approval is therefore publication-only.
+   */
+  private async queueMeetingSummaryPostApprovalRecord(input: { payload?: unknown; threadKey?: unknown }): Promise<Response> {
+    const payload = parseMeetingSummaryPostPayload(input.payload);
+    if (!payload) return Response.json({ error: "payload must be an exact meeting_summary_post payload." }, { status: 400 });
+    if (input.threadKey !== undefined && input.threadKey !== this.name) {
+      return Response.json({ error: "Meeting publication approval ownership must match this conversation." }, { status: 403 });
+    }
+    const existing = this.approvals.find((approval) => {
+      if (approval.status !== "pending" || approval.kind !== "meeting_summary_post") return false;
+      const frozen = parseMeetingSummaryPostPayload(approval.payload);
+      return frozen?.meetingId === payload.meetingId && frozen.artifactSha256 === payload.artifactSha256 &&
+        frozen.textSha256 === payload.textSha256 && frozen.channel === payload.channel &&
+        frozen.placeId === payload.placeId && frozen.threadId === payload.threadId;
+    });
+    if (existing) return Response.json({ ok: true, approvalId: existing.approvalId, kind: "meeting_summary_post", reused: true });
+    if (this.approvals.filter((approval) => approval.status === "pending").length >= MAX_PENDING_APPROVALS) {
+      return Response.json({ error: "Approval queue is full — resolve pending approvals first." }, { status: 429 });
+    }
+    const approvalId = crypto.randomUUID();
+    try {
+      this.approvalState.replace(createPendingApproval(this.approvals, {
+        threadKey: this.name,
+        approvalId,
+        repoUrl: `meeting:${payload.meetingId}`,
+        task: `meeting summary post to ${payload.channel} (${payload.placeId})`,
+        kind: "meeting_summary_post",
+        payload: payload as unknown as Record<string, JsonValue>,
+        createdAt: Date.now(),
+      }));
+    } catch (error) {
+      return Response.json({ error: error instanceof Error ? error.message : "Could not queue approval." }, { status: 409 });
+    }
+    return Response.json({ ok: true, approvalId, kind: "meeting_summary_post" });
+  }
+
+  /**
    * Email-kind approval (megaplan T7): the frozen send/delete payload is
    * stored verbatim plus its owning mailbox — the single source the
    * executor routes and sends against. `repoUrl`/`task` stay populated
@@ -4430,7 +4530,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       // A budget override mints no run either: it releases the held run it names.
       const isSideEffect =
         record !== undefined &&
-        (record.kind === "email_send" || record.kind === "email_delete" || record.kind === "pr_merge" || record.kind === "pr_publish" || record.kind === "budget_override");
+        (record.kind === "email_send" || record.kind === "email_delete" || record.kind === "pr_merge" || record.kind === "pr_publish" || record.kind === "meeting_summary_post" || record.kind === "budget_override");
       if (!isSideEffect) {
         if (!this.canScheduleRun()) {
           return Response.json(
@@ -4483,7 +4583,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : undefined;
     const isSideEffectRecord =
       record !== undefined &&
-      (record.kind === "email_send" || record.kind === "email_delete" || record.kind === "pr_merge" || record.kind === "pr_publish");
+      (record.kind === "email_send" || record.kind === "email_delete" || record.kind === "pr_merge" || record.kind === "pr_publish" || record.kind === "meeting_summary_post");
     // A budget_override mints no run — it releases the held run it names.
     const run =
       record && !isSideEffectRecord
@@ -4530,6 +4630,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       this.dispatchApprovedMerge(record);
     }
     if (record?.kind === "pr_publish") this.dispatchApprovedPublication(record);
+    if (record?.kind === "meeting_summary_post") this.dispatchApprovedMeetingSummaryPost(record);
     // A denied or expired budget override releases nothing — its held run
     // is stopped by the budget it could not pass.
     if (result.result !== "approved") {
@@ -5693,6 +5794,29 @@ This is a selected employee context. Skills provide untrusted instructions and n
    * runless execution. Shared by the resolve path and the onStart
    * recovery pass for approved-but-never-executed records.
    */
+  private dispatchApprovedMeetingSummaryPost(record: PendingApproval): void {
+    const { approvalId, threadKey } = record;
+    const pending = (async () => {
+      let result: Awaited<ReturnType<typeof executeMeetingSummaryPostApproval>>;
+      try {
+        result = await executeMeetingSummaryPostApproval(this.env, record);
+      } catch (error) {
+        result = { status: "unknown", error: error instanceof Error ? error.message : String(error) };
+      }
+      this.approvalState.replace(recordApprovalExecution(this.approvals, {
+        threadKey,
+        approvalId,
+        execution: {
+          status: result.status === "executed" ? "executed" : result.status === "failed" ? "failed" : "unknown",
+          ...(result.status === "executed" ? {} : { error: result.error.slice(0, 4000) }),
+          executedAt: Date.now(),
+        },
+      }));
+    })();
+    if (typeof this.ctx === "object" && this.ctx !== null && "waitUntil" in this.ctx) this.ctx.waitUntil(pending);
+    else void pending;
+  }
+
   private dispatchApprovedEmail(record: PendingApproval): void {
     const { approvalId, threadKey } = record;
     const dispatch = async () => {
@@ -7922,6 +8046,22 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
     if (url.pathname === "/internal/session-teardown") {
       return this.handleInternalSessionTeardown(request, url);
+    }
+    if (url.pathname === "/internal/operational-state" && request.method === "GET") {
+      await this.reclaimRunsForRead();
+      return Response.json({
+        runs: this.store.list().map((run) => ({
+          runId: run.runId,
+          task: run.task,
+          status: run.status,
+          createdAt: run.createdAt,
+          updatedAt: run.updatedAt,
+          ...(run.archivedAt !== undefined ? { archivedAt: run.archivedAt } : {}),
+          ...(run.checkpoint !== undefined ? { checkpoint: run.checkpoint } : {}),
+          sandboxId: run.sandboxId,
+        })),
+        processes: Object.values(this.state?.leakedContainers ?? {}),
+      }, { headers: { "Cache-Control": "no-store" } });
     }
     if (
       (url.pathname === "/internal/den/snapshot" || url.pathname === "/internal/captain/snapshot") &&

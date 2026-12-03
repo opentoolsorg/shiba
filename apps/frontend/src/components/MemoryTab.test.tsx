@@ -119,6 +119,37 @@ describe("MemoryTab", () => {
     });
   });
 
+  it("renders the wiki as a read-only memory section", async () => {
+    const wikiIndex = {
+      generatedAt: Date.now(),
+      subjects: [],
+      days: [],
+      audit: {
+        filePath: "MEMORY.md",
+        format: "unified-diff",
+        baseline: "empty-projection",
+        diff: "--- /dev/null\n+++ b/MEMORY.md\n@@ -0,0 +1,1 @@\n+# Memory wiki",
+        limitations: ["Generated at read time."],
+      },
+      totals: { claims: 0, subjects: 0, runs: 0, days: 0 },
+    };
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method && init.method !== "GET") return Response.json({ error: "write attempted" }, { status: 500 });
+      if (String(input) === "/api/memory/wiki") return json(wikiIndex);
+      return json({});
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    render(<MemoryTab activeView="wiki" initialFacts={[]} initialSessions={[]} />);
+
+    expect(await screen.findByText("Memory wiki")).toBeDefined();
+    expect(screen.getByText("Read-only projection")).toBeDefined();
+    expect(screen.getByLabelText("MEMORY.md diff")).toBeDefined();
+    expect(screen.queryByLabelText("New memory fact")).toBeNull();
+    expect(fetcher).toHaveBeenCalledWith("/api/memory/wiki", expect.objectContaining({ cache: "no-store" }));
+    expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
+
   it("performs semantic recall query", async () => {
     const recallResult: MemoryFact = {
       id: "f_recall",

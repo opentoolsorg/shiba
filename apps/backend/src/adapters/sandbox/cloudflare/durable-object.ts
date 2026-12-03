@@ -7,6 +7,7 @@ import { Files } from "@cloudflare/sandbox";
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../../../env.js";
 import type { EgressOverride } from "../../../harness/types.js";
+import { resolveInstanceType, type InstanceType } from "../../../instance-type.js";
 import { boundTail, redactSecrets } from "../../../security.js";
 import {
   defaultOutboundConfig,
@@ -617,12 +618,7 @@ export class Sandbox extends DurableObject<Env> {
       if (this.ctx.storage.kv.get(RETIRED_KEY)) throw new Error("This sandbox attempt was retired.");
       return;
     }
-    const instanceType = (this.env.INSTANCE_TYPE?.trim() || "standard-1") as
-      | "lite"
-      | "standard-1"
-      | "standard-2"
-      | "standard-3"
-      | "standard-4";
+    const instanceType = resolveInstanceType(this.env.INSTANCE_TYPE) as Exclude<InstanceType, "basic">;
     const snapshotId = await this.ctx.storage.get<string>("container-snapshot-id");
     if (this.ctx.storage.kv.get(RETIRED_KEY)) throw new Error("This sandbox attempt was retired.");
     this.ctx.storage.kv.put(JOURNAL_DEADLINES_KEY, {});

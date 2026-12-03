@@ -136,6 +136,31 @@ export const listRunsInputSchema = z.object({
 
 export type ListRunsInput = z.infer<typeof listRunsInputSchema>;
 
+const workspaceIdField = z
+  .string()
+  .regex(/^(?:default|ws_[a-f0-9]{24})$/)
+  .optional()
+  .describe("Workspace id. Defaults to the deployment's default workspace.");
+
+/** list_rooms reads only rooms where the verified MCP identity is an active member. */
+export const listRoomsInputSchema = z.object({
+  workspaceId: workspaceIdField,
+});
+export type ListRoomsInput = z.infer<typeof listRoomsInputSchema>;
+
+/** read_messages reads a bounded latest page from one membership-visible room. */
+export const readMessagesInputSchema = z.object({
+  roomId: z.string().min(1).max(80).describe("Collaboration room id, for example room_…, chn_…, or dm_…"),
+  workspaceId: workspaceIdField,
+  limit: z.number().int().min(1).max(100).optional().describe("Maximum latest messages to return, oldest-to-newest within the page. Defaults to 50."),
+});
+export type ReadMessagesInput = z.infer<typeof readMessagesInputSchema>;
+
+/** The canonical credential-free dashboard link for a human approval decision. */
+export function approvalLinkFor(approvalId: string): string {
+  return `/links/approvals/${encodeURIComponent(approvalId)}`;
+}
+
 /** cancel_run and archive_run acknowledge the mutation only; run detail requires runs:read. */
 export type RunMutationResult = {
   ok: true;
@@ -148,5 +173,7 @@ export interface QueueRunResult {
   approvalId: string;
   /** The run is minted as `agent-tool:<approvalId>` on approval. */
   runId: string;
+  /** Credential-free relative dashboard link where a human decides the approval. */
+  approvalLink?: string;
   note: string;
 }

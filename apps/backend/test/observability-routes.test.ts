@@ -35,7 +35,7 @@ describe("dashboard observability ingress", () => {
     expect(denied?.status).toBe(401);
     const status = await handleObservability(new Request("http://localhost/api/observability"), env);
     expect(status?.headers.get("Cache-Control")).toBe("no-store");
-    expect(await status?.json()).toEqual({ errors: true, analytics: true, metrics: false });
+    expect(await status?.json()).toEqual({ errors: true, analytics: true, metrics: false, traces: false });
     expect(await handleObservability(new Request("http://localhost/api/other"), env)).toBeNull();
   });
 

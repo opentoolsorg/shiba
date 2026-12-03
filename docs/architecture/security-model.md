@@ -83,6 +83,28 @@ future channel ids.
 | Publication approval | Send, post, merge, publish, purchase, invite, delete | Controls external effects after review. |
 | Observation/evidence | Read-only connector reads, screenshots, logs, receipts | Provides proof. It must not become hidden mutation authority. |
 
+## Recorded workflow skills
+
+A completed run's retained terminal events may be compiled into a draft skill for
+the same authenticated owner and session. Compilation is an observation-to-text
+transform only: it removes credential-shaped values, cookies, tokens, and sensitive
+keys, replaces user-specific values with fresh-input placeholders, and saves the
+result as a `draft` in the versioned skill library. The draft still requires the
+normal review and activation lifecycle. Attaching or replaying a skill only adds
+instruction text and exact skill pins to a newly queued run; it never bypasses or
+reuses a prior run approval, and the new run mints its own approval before execution.
+
+## Voice synthesis
+
+Speech transcription and synthesis are inference transformations inside the
+Worker. Calling `/api/voice/speak` creates an MP3 for the authenticated caller
+and stores it in the internal R2 cache; it does not publish anything, so it
+does not itself require task approval. Sending, playing, attaching, or
+otherwise publishing that audio into Slack, email, a browser session, or any
+other external system remains an external effect and uses the existing exact
+publication approval path. Cache keys are SHA-256 digests of the exact text
+and effective voice, not plaintext.
+
 Run/approval operations in the room/coding orchestrator declare their authority
 level, effect, caller surfaces, and hard ceilings in
 `apps/backend/src/agents/orchestrator-operations.ts`. That declaration is a

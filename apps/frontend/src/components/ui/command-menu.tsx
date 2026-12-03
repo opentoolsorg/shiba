@@ -46,7 +46,7 @@ export function CommandDialog({
     >
       <div className="relative mx-auto bg-[var(--card)] border border-[var(--border-1)] rounded-[var(--radius-button)] max-w-md w-full shadow-[var(--sh-overlay)] overflow-hidden" style={wide ? { maxWidth: "36rem" } : undefined}>
         {children}
-        <button type="button" onClick={onClose} className="min-h-11 w-full border-t border-[var(--border-1)] px-4 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]">
+        <button type="button" onClick={onClose} className="min-h-11 w-full border-t border-[var(--border-1)] px-4 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
           Close command menu
         </button>
       </div>
@@ -70,7 +70,7 @@ export function CommandMenu({
       <Command label="Command menu" shouldFilter={onQueryChange === undefined}>
         <Command.Input
           placeholder="Type a command or search…"
-          className="w-full bg-transparent px-4 py-3 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] border-b border-[var(--border-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--primary)]"
+          className="w-full bg-transparent px-4 py-3 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] border-b border-[var(--border-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--ring)]"
           onValueChange={onQueryChange}
         />
         <Command.List className="max-h-72 overflow-y-auto py-1.5">

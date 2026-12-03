@@ -7,6 +7,7 @@ import { RunDeliverables } from "./RunDeliverables";
 import { RunLivePanel } from "./RunLivePanel";
 import { RunStageRail, runStages } from "./RunStageRail";
 import { RunComputerPanel } from "./RunComputerPanel";
+import { SaveRunSkill } from "./SaveRunSkill";
 
 /** Latest retained run for the active task thread — honest status, not a spinner that never ends. */
 export function RunProgressCard({
@@ -79,7 +80,7 @@ export function RunProgressCard({
       {run.computer === true ? <RunComputerPanel runId={run.runId} sessionId={sessionId} status={run.status} display={run.computerDisplay} /> : null}
       {inFlight ? (
         <p className="text-xs text-[var(--fg)] flex items-center gap-2">
-          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--primary)]" aria-hidden="true" />
+          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
           {run.status === "pending"
             ? "Waiting for approval or dispatch. Refresh if you already approved."
             : "Sandbox run in progress. Live output and diffs appear as work progresses."}
@@ -118,6 +119,7 @@ export function RunProgressCard({
         </div>
       ) : null}
       <RunDeliverables runId={run.runId} status={run.status} expected={run.expectedDeliverables} deliverables={run.deliverables} sessionId={sessionId} />
+      <SaveRunSkill key={`${sessionId ?? "default"}:${run.runId}`} runId={run.runId} status={run.status} sessionId={sessionId} />
       <RunLivePanel key={`${sessionId ?? "default"}:${run.runId}`} runId={run.runId} sessionId={sessionId} />
     </section>
   );

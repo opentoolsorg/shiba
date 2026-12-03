@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { usageBudgetPolicySchema, type DelegatedRun } from "@shiba/shared";
 import { createRun } from "../src/runs.js";
-import { INSTANCE_TYPES } from "../src/instance-type.js";
+import { DEFAULT_INSTANCE_TYPE, INSTANCE_TYPES, resolveInstanceType } from "../src/instance-type.js";
 import { meterSandboxRun, SANDBOX_RESOURCES, SANDBOX_PRICING_VERSION } from "../src/sandbox-metering.js";
 import { canStart, evaluateUsageBudget, runOverLimit } from "../src/usage-budget.js";
 import { buildUsageReport, defaultUsageBudgetPolicy } from "../src/usage.js";
@@ -14,6 +14,12 @@ const run = (patch: Partial<DelegatedRun> = {}): DelegatedRun => ({
 });
 
 describe("sandbox estimates", () => {
+  it("defaults to the smallest instance whose disk fits the current sandbox image", () => {
+    expect(DEFAULT_INSTANCE_TYPE).toBe("standard-2");
+    expect(resolveInstanceType(undefined)).toBe("standard-2");
+    expect(SANDBOX_RESOURCES[DEFAULT_INSTANCE_TYPE].disk).toBeGreaterThan(8);
+  });
+
   it.each(INSTANCE_TYPES)("uses the published provisioned resources for %s", (instance) => {
     const sizes = { lite: [1 / 16, .25, 2], basic: [.25, 1, 4], "standard-1": [.5, 4, 8], "standard-2": [1, 6, 12], "standard-3": [2, 8, 16], "standard-4": [4, 12, 20] };
     const [cpu, ram, disk] = sizes[instance] as [number, number, number];
@@ -63,8 +69,8 @@ describe("budget policy and decisions", () => {
     expect(budget.today.remainingUsd).toBe(0);
     const daily = buildUsageReport([active], {}, { now, days: 2 });
     expect(daily.days).toHaveLength(2);
-    expect(daily.days[0]?.computeCpuSeconds).toBe(.5);
-    expect(daily.days[1]?.computeCpuSeconds).toBe(.5);
+    expect(daily.days[0]?.computeCpuSeconds).toBe(1);
+    expect(daily.days[1]?.computeCpuSeconds).toBe(1);
   });
 
   it("excludes prior months, honors UTC month resets, and uses frozen end time", () => {

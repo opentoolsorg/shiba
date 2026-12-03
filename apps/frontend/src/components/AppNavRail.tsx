@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type JSX, type ComponentPropsWithRe
 import {
   FileText,
   HelpCircle,
+  Home,
   ListChecks,
   MessagesSquare,
   Moon,
@@ -27,7 +28,7 @@ import {
   navigationLabel,
   type AppNavView,
 } from "../app-navigation";
-export { APP_NAV_ITEMS, type AppNavView } from "../app-navigation";
+export { type AppNavView } from "../app-navigation";
 export interface AppNavRailProps {
   activeView: AppNavView;
   onNavigate: (view: AppNavView) => void;
@@ -100,6 +101,7 @@ export function navStatusDotClass(status: string, live?: boolean): string {
 }
 
 const AREA_ICONS = {
+  home: Home,
   work: ListChecks,
   chat: MessagesSquare,
   team: Users,
@@ -247,7 +249,7 @@ export function AppNavRail({
       className={
         sheet
           ? "shiba-navigation-sheet"
-          : "shiba-app-rail hidden lg:flex w-[60px] shrink-0 flex-col items-center px-2.5 py-1.5 h-full"
+          : "shiba-app-rail hidden lg:flex w-12 shrink-0 flex-col items-center px-1 py-1.5 h-full"
       }
       onFocusCapture={() => {
         restoreToggleFocus.current = true;

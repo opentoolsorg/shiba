@@ -44,6 +44,7 @@ export function InsightsPanel({
       scope={scope}
       onScopeChange={onScopeChange}
       className={className}
+      showAreaNavigation={false}
     >
       <nav aria-label="Insights navigation" className="flex flex-col gap-0.5 pt-1">
         <PanelNavItem

@@ -39,22 +39,22 @@ colors:
     scrim-strong: "rgba(0, 0, 0, 0.92)"
     scrim-foreground: "#ffffff"
   dark:
-    background: "#07070a"
-    canvas-deep: "#050507"
-    foreground: "#ffffff"
-    muted: "#b3b9c9"
-    muted-light: "#7b8195"
-    border: "#2b2d38"
-    border-strong: "#3a3d4b"
-    surface-elevated: "#17171d"
-    surface-muted: "#101016"
-    surface-subtle: "#1f1f27"
-    sidebar-surface: "#101016"
-    button-primary-bg: "#b1a6ff"
-    button-primary-hover: "#cfc6ff"
-    button-primary-text: "#050507"
-    input-background: "#101016"
-    input-border: "#2b2d38"
+    background: "#09090b"
+    canvas-deep: "#060607"
+    foreground: "#f5f5f5"
+    muted: "#a1a1aa"
+    muted-light: "#71717a"
+    border: "#27272a"
+    border-strong: "#3f3f46"
+    surface-elevated: "#111113"
+    surface-muted: "#151518"
+    surface-subtle: "#1c1c20"
+    sidebar-surface: "#111113"
+    button-primary-bg: "#3b3b42"
+    button-primary-hover: "#484850"
+    button-primary-text: "#ededf0"
+    input-background: "#111113"
+    input-border: "#27272a"
     accent: "#b1a6ff"
     accent-hover: "#cfc6ff"
     accent-contrast: "#050507"
@@ -89,6 +89,12 @@ typography:
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: -0.02em
+  agentDisplay:
+    fontFamily: '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif'
+    fontSize: 32px
+    fontWeight: 400
+    lineHeight: 1.2
+    letterSpacing: -0.01em
   body:
     fontFamily: Geist
     fontSize: 14px
@@ -221,7 +227,9 @@ Use Geist for interface and display text. Use Geist Mono for paths, machine
 facts, keyboard hints, compact labels, timestamps, and status metadata. Shiba
 keeps Geist rather than adopting another product's typeface; the Rerun-inspired
 part of the system is its hierarchy, spacing, card structure, and motion
-discipline.
+discipline. Employee names in conversation empty states and employee detail
+heroes may use the system-serif `agentDisplay` face as a quiet conversational
+voice; body copy, controls, navigation, and metadata remain Geist.
 
 Use only weights 400, 500, and 600. Headings are compact and never heavier than
 600. Marketing may use stronger scale and spacing, but it must keep the same

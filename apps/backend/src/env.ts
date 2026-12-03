@@ -20,6 +20,7 @@ export interface Env {
   POSTHOG_API_KEY?: string;
   SHIBA_OPEN_TELEMETRY?: string;
   OTEL_EXPORTER_OTLP_METRICS_ENDPOINT?: string;
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?: string;
   OTEL_EXPORTER_OTLP_HEADERS?: string;
   /** Cloudflare-provided immutable version metadata, never supplied by a caller. */
   CF_VERSION_METADATA?: { id: string; tag: string; timestamp: string };
@@ -670,6 +671,8 @@ export interface Env {
   SLACK_IMPORT_WORKFLOW?: Workflow;
   SLACK_MEDIA_WORKFLOW?: Workflow<import("./slack-media-output.js").SlackMediaWorkflowInput>;
   AUTOMATION_RUN_WORKFLOW?: Workflow;
+  MEETING_SUMMARY_WORKFLOW?: Workflow<import("./meeting-capture.js").MeetingSummaryWorkflowInput>;
+  MEETING_SUMMARY_MODEL?: string;
   /** General file storage (WS07); distinct from run-scoped ARTIFACTS. */
   FILES?: R2Bucket;
   /** Workspace-scoped live update fan-out (hibernatable WebSockets). */
@@ -699,5 +702,7 @@ export interface Env {
   SHIBA_VIDEO_GENERATION?: string;
   /** Explicit opt-in backend; uses the signed-in owner’s personal Google key. */
   SHIBA_VIDEO_BACKEND?: string;
+  /** Speech synthesis provider for `/api/voice/speak`; empty or `none` disables the lane. */
+  TTS_PROVIDER?: string;
 
 }

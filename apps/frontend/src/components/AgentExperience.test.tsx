@@ -37,20 +37,23 @@ describe("agent sidebar", () => {
 });
 
 describe("agent sidebar entry point", () => {
-  it("opens the bot's own page and panel when a host supplies the bot entry point", () => {
+  it("expands the bot row without opening its page even when a host supplies a bot entry point", () => {
     const onOpenAgent = vi.fn();
     render(<AgentSidebar agents={[agent]} threads={threads} selectedId="bound" onOpenThread={vi.fn()} onNewThread={vi.fn()} onManage={vi.fn()} onOpenAgent={onOpenAgent} />);
     fireEvent.click(screen.getAllByRole("button", { name: /Research bot/ })[0]!);
-    expect(onOpenAgent).toHaveBeenCalledWith(agent);
+    expect(onOpenAgent).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Competitor brief" })).toBeTruthy();
   });
 
-  it("falls back to the bot's newest thread when no bot entry point is supplied", () => {
+  it("expands the bot row without opening its newest thread", () => {
     const onOpenThread = vi.fn();
     render(<AgentSidebar agents={[agent]} threads={threads} selectedId="bound" onOpenThread={onOpenThread} onNewThread={vi.fn()} onManage={vi.fn()} />);
     fireEvent.click(screen.getAllByRole("button", { name: /Research bot/ })[0]!);
-    expect(onOpenThread).toHaveBeenCalledWith("bound");
+    expect(onOpenThread).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Competitor brief" })).toBeTruthy();
   });
 });
+
 
 describe("agent conversation", () => {
   it("starts a shared conversation only after a click, without transferring private participants or history", () => {
@@ -82,7 +85,12 @@ describe("agent conversation", () => {
     const instructions = "Only review my supplied evidence; do not research competitors.";
     render(<AgentDetailsPanel agent={{ ...agent, config: { ...agent.config, instructions } }} onClose={vi.fn()} onEdit={vi.fn()} />);
     const panel = screen.getByRole("complementary", { name: "Agent details" });
-    expect(panel.querySelector(".line-clamp-4")?.textContent).toBe(instructions);
+    expect(panel.querySelector("[data-agent-description]")?.textContent).toBe(instructions);
+    const expand = screen.getByRole("button", { name: "Show more" });
+    expect(expand.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(expand);
+    expect(screen.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded")).toBe("true");
+    expect(panel.querySelector("[data-agent-description]")?.className).toContain("whitespace-pre-wrap");
     expect(within(screen.getByRole("region", { name: "Agent information" })).getAllByText(instructions).length).toBeGreaterThan(0);
     expect(screen.queryByText(research.description)).toBeNull();
   });
@@ -171,6 +179,8 @@ describe("agent conversation", () => {
     expect(panel.className).not.toContain("absolute");
     expect(panel.className).toContain("w-full");
     expect(panel.className).toContain("xl:w-[370px]");
+    const operatingState = screen.getByRole("region", { name: "Agent operating state" });
+    expect(operatingState.textContent?.replace(/\s+/g, " ").trim()).toBe("Ready · None waiting · 0 recent");
     const details = screen.getByRole("region", { name: "Agent information" });
     for (const label of ["Model", "Instructions", "Tools", "Advanced"]) expect(within(details).getByText(label)).toBeTruthy();
     expect(within(details).getAllByText("Workspace default").length).toBeGreaterThan(0);

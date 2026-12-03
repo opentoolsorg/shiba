@@ -15,6 +15,57 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Completed runs can be saved as compiled skill drafts from the dashboard. The
+  compile preview parameterizes user-specific values, removes credential-shaped
+  values before storage, and saves only a draft that still needs review,
+  activation, and a fresh run approval before replay.
+- Meeting capture foundation: authenticated manual transcript intake accepts pasted
+  text or uploaded WebVTT/plain text, a workflow-owned summarization step produces
+  structured draft artifacts, and optional channel delivery is gated by an exact
+  meeting-summary publication approval. Teams Graph transcript webhook setup is
+  documented but not implemented because the current Teams adapter cannot fetch
+  transcripts.
+- Unified operational inbox at `/operations/`: a read-only triage view aggregating
+  pending approvals, failed or stalled automation occurrences, stalled delegations,
+  stale active runs, and leaked sandbox processes, with links back to the owning
+  operational surfaces.
+- Agent definition import for Claude Code, Codex, Cursor, and OpenClaw source
+  files. The employees area can paste or upload static definitions, review the
+  parsed employee bundle and untranslated-field notes, then create only an
+  archived draft employee; imported tool grants are mapped as Ask/needs-approval
+  capabilities and never as active connection, resource, sandbox, or autonomous
+  execution authority.
+- Personal artifact-workspace employee goals can request execution through
+  the ordinary frozen human approval flow, retain exact approval/run lineage,
+  and reflect deliverable review state back on the goal. Team workspace,
+  repository, and supplied-events goal execution remain explicitly unavailable
+  in this slice.
+- MCP server-mode collaboration reads: scoped `list_rooms` and `read_messages`
+  tools on the existing `/mcp` gateway, plus dashboard approval links in
+  `queue_run` and run approval listings. Approval remains human-only; there is
+  no MCP approve verb.
+- Authenticated voice synthesis through `POST /api/voice/speak`, with explicit
+  `TTS_PROVIDER` selection, Cloudflare Workers AI MP3 output, bounded input, and
+  an opaque SHA-256 text/voice cache in R2.
+- Employee runtime operation controls: bounded delegation, cancellation fencing,
+  memory promotion, inspectable employee memory, workspace goal/plan ledgers,
+  and honest employee readiness state.
+- Slack and Teams channel synchronization, including advanced synchronization
+  controls and channel-neutral publication approval behavior across Teams,
+  Discord, Telegram, email, and Slack.
+- Human-controlled browser and computer-use lanes: live browser inspection,
+  browser profile and masked-secret lifecycle controls, cloud computer takeover
+  handoff, configurable run desktops with recordings, an optional Docker
+  executor for local runner nodes, and outbound agent host control seams.
+- Mobile v1 API facade, mobile app-core device seams, and SDK architecture
+  seams for the mobile application surface.
+- Cross-platform desktop packaging and first-run onboarding evidence: Linux
+  AppImage packaging, macOS DMG install smoke validation, Windows NSIS install
+  smoke validation, clearer activation guidance, connecting state, and safer
+  server-address normalization.
+- Memory, file, archive, automation, and routine controls covering manual memory
+  facts, archived note/file restore, file creation/editing, schedule editing,
+  one-shot routine runs, and resumable account-needing runs.
 - Scoped `@shiba/selfhost` npm installer and release source artifacts: exact
   version download, SHA-256 verification, safe extraction, resumable non-secret
   install state, pinned dependency install, bootstrap delegation, D1 migration

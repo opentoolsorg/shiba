@@ -300,13 +300,13 @@ describe("Agents page", () => {
       [thread("t1", "Fix login", "a1", 2), thread("t2", "Other agent", "a2")],
       { onSelectThread },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Expand Coder" }));
+    fireEvent.click(screen.getByRole("button", { name: "Expand Coder threads" }));
     const threads = screen.getByRole("group", { name: "Coder threads" });
     expect(within(threads).getByText("Fix login")).toBeTruthy();
     expect(within(threads).queryByText("Other agent")).toBeNull();
     fireEvent.click(within(threads).getByRole("button", { name: /Fix login/ }));
     expect(onSelectThread).toHaveBeenCalledWith("t1");
-    const toggle = screen.getByRole("button", { name: "Collapse Coder" });
+    const toggle = screen.getByRole("button", { name: "Collapse Coder threads" });
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(toggle);
     expect(screen.queryByRole("group", { name: "Coder threads" })).toBeNull();
