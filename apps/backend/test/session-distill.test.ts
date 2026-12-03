@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
+import { storedApprovalInputHash } from "@shiba/shared";
 
 vi.mock("@cloudflare/think", () => ({ Think: class {
   schedule() { return Promise.resolve({}); }
@@ -525,6 +526,7 @@ describe("T10 orchestrator wiring", () => {
       approvalId: "ap-fallback",
       approved: true,
       decidedBy: "test",
+      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === "ap-fallback") as never),
     });
     expect(res.status).toBe(200);
     await new Promise((resolve) => setImmediate(resolve));
@@ -559,6 +561,7 @@ describe("T10 orchestrator wiring", () => {
       approvalId: "ap-fenced",
       approved: true,
       decidedBy: "test",
+      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === "ap-fenced") as never),
     });
     expect(res.status).toBe(200);
     await new Promise((resolve) => setImmediate(resolve));
@@ -585,6 +588,7 @@ describe("T10 orchestrator wiring", () => {
       approvalId: "ap-abort",
       approved: true,
       decidedBy: "test",
+      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === "ap-abort") as never),
     });
     expect(res.status).toBe(200);
     await new Promise((resolve) => setImmediate(resolve));
