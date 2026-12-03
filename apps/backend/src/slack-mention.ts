@@ -47,6 +47,8 @@ const SLACK_REPLIES = "https://slack.com/api/conversations.replies";
 
 export interface SlackMentionQueueResult {
   approvalId: string;
+  approvalInputHash?: string;
+  approvalExpiresAt?: number;
 }
 
 export interface SlackMentionDeps {
@@ -537,13 +539,13 @@ ${taskForRun}` : taskForRun;
       }
       const queued = await stub.fetch(request);
       if (!queued.ok) throw new Error(`Queue failed (${queued.status}).`);
-      const queuedBody = (await queued.json().catch(() => ({}))) as { approvalId?: string };
+      const queuedBody = (await queued.json().catch(() => ({}))) as { approvalId?: string; approvalInputHash?: string; approvalExpiresAt?: number };
       if (!queuedBody.approvalId) throw new Error("Orchestrator did not return an approval id.");
-      return { approvalId: queuedBody.approvalId };
+      return { approvalId: queuedBody.approvalId, approvalInputHash: queuedBody.approvalInputHash, approvalExpiresAt: queuedBody.approvalExpiresAt };
     });
 
   try {
-    const { approvalId } = await queueRun({
+    const { approvalId, approvalInputHash, approvalExpiresAt } = await queueRun({
       ...payload,
       threadKey,
       repoUrl,
@@ -574,6 +576,9 @@ ${taskForRun}` : taskForRun;
         liveCanvas: !!liveCanvasUrl,
         workspaceLabel: workspaceTarget ? `Workspace ${workspaceTarget.workspaceId}` : repoUrl || "Ephemeral workspace",
         publishPullRequest: payload.publishPullRequest,
+        actor: userId,
+        ...(approvalInputHash ? { inputHash: approvalInputHash } : {}),
+        ...(approvalExpiresAt ? { expiresAt: approvalExpiresAt } : {}),
         ...(employeeExtras?.ok ? { employeeLabel: employeeExtras.extras.employeeLabel } : {}),
       }),
     });

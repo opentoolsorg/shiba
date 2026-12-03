@@ -91,7 +91,7 @@ describe("Slack coordinator delivery", () => {
     instance.onChatResponse(response(""));
     await Promise.all(held);
     expect(calls).toHaveLength(1);
-    expect(JSON.stringify(calls[0]?.blocks)).toContain("Approve Action");
+    expect(JSON.stringify(calls[0]?.blocks)).toContain("Approve");
     expect(JSON.stringify(calls[0]?.blocks)).toContain("A separate approval is required");
     expect(JSON.stringify(calls[0]?.blocks)).toContain(pending.approvalId);
     expect(instance.state.pendingApprovals).toEqual([pending]);

@@ -1417,16 +1417,11 @@ describe("email approval Slack card", () => {
     expect(body).not.toHaveProperty("username");
     expect(body).not.toHaveProperty("icon_emoji");
     const text = JSON.stringify(body.blocks);
-    // Spec copy: "Agent X requests email send to Y: subject" — the
-    // mailbox stands in for X when the registration carries no agent.
-    expect(text).toContain("agent-a@shiba.dev");
-    expect(text).toContain("requests email send to person@example.com: Status update");
+    expect(text).toContain("*Actor:* agent-a@shiba.dev");
+    expect(text).toContain("*Action:* email send to person@example.com: Status update");
     expect(text).not.toContain("Send email to");
-    // The plain-text fallback renders on notification surfaces where
-    // the blocks do not — it carries the same requester, not the bare
-    // action phrase alone.
-    expect(body.text).toContain("agent-a@shiba.dev");
-    expect(body.text).toContain("requests email send to person@example.com: Status update");
+    expect(body.text).toContain("Actor: agent-a@shiba.dev");
+    expect(body.text).toContain("Action: email send to person@example.com: Status update");
     // The card carries the live pointer the interact path re-resolves.
     expect(text).toContain(approval_id);
     expect(text).toContain("default");

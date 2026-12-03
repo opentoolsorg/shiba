@@ -1,0 +1,90 @@
+import { APPROVAL_TTL_MS, runInputHash, type PendingApproval } from "./approvals.js";
+
+/** Canonical stale-input refusal shared by web and chat approval surfaces. */
+export const APPROVAL_STALE_HASH_REFUSAL =
+  "The frozen input changed. Request a new approval; this approval will not run.";
+
+/** Input hash for approval kinds whose frozen run input is hash-bound. */
+export function storedApprovalInputHash(
+  approval: Pick<PendingApproval, "kind"> & Omit<PendingApproval, "kind">,
+): string | null {
+  if (approval.kind !== undefined && approval.kind !== "run" && approval.kind !== "budget_override") return null;
+  return runInputHash({
+    ...approval,
+    baseBranch: approval.baseBranch ?? "main",
+    publishPullRequest: approval.publishPullRequest ?? false,
+  });
+}
+
+/** Expiry shown to the approver, including the shorter personal-consent expiry when present. */
+export function approvalExpiryAt(approval: Pick<PendingApproval, "createdAt" | "personalExecution">): number {
+  return Math.min(approval.createdAt + APPROVAL_TTL_MS, approval.personalExecution?.expiresAt ?? Infinity);
+}
+
+/** Human-readable target shared by approval renderers. */
+export function approvalTargetText(
+  approval: Pick<PendingApproval, "repoUrl" | "baseBranch" | "executionTarget">,
+): string {
+  const target = approval.executionTarget;
+  if (target?.kind === "artifact-workspace") {
+    const name = target.workspaceName ?? target.workspaceId;
+    return name ? `Artifact workspace · ${name}` : "Artifact workspace";
+  }
+  if (target?.kind === "repository") return `${target.repoUrl} · ${target.baseBranch}`;
+  if (target?.kind === "connected-app") return `${target.connectionId} · ${target.action}`;
+  return `${approval.repoUrl} · ${approval.baseBranch ?? "Branch not specified"}`;
+}
+
+export interface ApprovalPresentationInput {
+  actor: string;
+  target: string;
+  action: string;
+  inputHash?: string | null;
+  expiresAt?: number | null;
+}
+
+export interface ApprovalPresentationField {
+  id: "actor" | "target" | "action" | "hash" | "expiry";
+  label: "Actor" | "Target" | "Action" | "Frozen input hash" | "Expires";
+  value: string;
+}
+
+export interface ApprovalPresentation {
+  fields: ApprovalPresentationField[];
+  hashPrefix: string;
+  approveLabel: "Approve";
+  denyLabel: "Reject";
+  staleHashRefusal: typeof APPROVAL_STALE_HASH_REFUSAL;
+}
+
+/** Deterministic timestamp so web, room and chat render the same semantic value. */
+export function approvalExpiryText(expiresAt: number): string {
+  return new Date(expiresAt).toISOString();
+}
+
+/**
+ * Semantic approval-card contract. Renderers may differ visually, but these
+ * fields, labels, values, button names and stale-hash refusal must not fork.
+ */
+export function approvalPresentation(input: ApprovalPresentationInput): ApprovalPresentation {
+  const inputHash = typeof input.inputHash === "string" && /^[a-f0-9]{64}$/.test(input.inputHash)
+    ? input.inputHash
+    : null;
+  const hashPrefix = inputHash?.slice(0, 12) ?? "Unavailable";
+  const expiry = typeof input.expiresAt === "number" && Number.isFinite(input.expiresAt)
+    ? approvalExpiryText(input.expiresAt)
+    : "Unavailable";
+  return {
+    fields: [
+      { id: "actor", label: "Actor", value: input.actor },
+      { id: "target", label: "Target", value: input.target },
+      { id: "action", label: "Action", value: input.action },
+      { id: "hash", label: "Frozen input hash", value: hashPrefix },
+      { id: "expiry", label: "Expires", value: expiry },
+    ],
+    hashPrefix,
+    approveLabel: "Approve",
+    denyLabel: "Reject",
+    staleHashRefusal: APPROVAL_STALE_HASH_REFUSAL,
+  };
+}
