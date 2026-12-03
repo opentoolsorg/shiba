@@ -20,5 +20,5 @@ export function universalLinkTarget(pathname: string): string | null {
     return THREAD_ID.test(id) ? `/threads/?session=${encodeURIComponent(id)}` : "/threads/";
   }
   if (match[1] === "approvals") return approvalWorkTarget(id);
-  return "/remote/";
+  return "/settings/?tab=remote";
 }

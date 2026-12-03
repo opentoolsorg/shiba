@@ -1,4 +1,5 @@
 import { getAgentByName, routeAgentRequest } from "agents/routing";
+import { legacyDashboardTargetForPath, mergeDashboardRedirectTarget } from "@shiba/shared";
 import { handleArtifactDownload } from "../artifact-download.js";
 import { automationsStub, seenDelivery } from "../automations-stub.js";
 import { proxyToSandbox } from "../sandbox.js";
@@ -174,6 +175,10 @@ export const handlers = {
       const section = url.pathname.split("/")[1] ?? "";
       if (isMarketingSection(section)) {
         return Response.redirect(`https://tryshiba.dev${url.pathname}${url.search}`, 301);
+      }
+      const legacyTarget = legacyDashboardTargetForPath(url.pathname);
+      if (legacyTarget) {
+        return Response.redirect(new URL(mergeDashboardRedirectTarget(legacyTarget, url.search), url).toString(), 308);
       }
       // The shell is static and shows sign-in itself; single segment so /agents/<do>/… still routes.
       if (isDashboardViewPath(section, url.pathname)) {

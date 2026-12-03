@@ -55,7 +55,7 @@ it.each<DaemonStatusMessage>([
 });
 
 it("uses the dashboard's canonical activity path", () => {
-  expect(ACTIVITY_PATH).toBe("/activity/");
+  expect(ACTIVITY_PATH).toBe("/settings/?tab=activity");
 });
 
 it("click shows the window and loads the activity view — never a ?run= link (D1)", () => {
