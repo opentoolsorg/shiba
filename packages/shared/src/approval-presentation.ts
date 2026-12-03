@@ -69,15 +69,16 @@ export function storedApprovalAgent(
 /**
  * The canonical requester shown as "Actor" on every approval surface (Slack
  * cards, Home, room review): who asked for the work, not which agent holds
- * the approval. `queuedBy` is the requesting identity when present; otherwise
+ * the approval. `requestedBy` (trusted intake identity, e.g. the verified Slack user) wins first, then `queuedBy`; otherwise
  * the surface-specific fallbacks that already carry the requester contract:
  * the mailbox for email kinds (payload mailbox, falling back to the repoUrl
  * slot where the bridge parks the mailbox address), then the queueing thread
  * key (user identity, slack:… channel, or the shared orchestrator default).
  */
 export function storedApprovalRequester(
-  approval: Pick<PendingApproval, "threadKey" | "repoUrl" | "payload"> & { kind?: PendingApproval["kind"]; queuedBy?: string },
+  approval: Pick<PendingApproval, "threadKey" | "repoUrl" | "payload"> & { kind?: PendingApproval["kind"]; queuedBy?: string; requestedBy?: string },
 ): string {
+  if (typeof approval.requestedBy === "string" && approval.requestedBy.trim() !== "") return approval.requestedBy;
   if (typeof approval.queuedBy === "string" && approval.queuedBy.trim() !== "") return approval.queuedBy;
   const payload = approval.payload;
   if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {

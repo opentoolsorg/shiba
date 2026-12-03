@@ -137,13 +137,22 @@ it("budget_override hash is kind-aware: binds the held run id and only the copie
   expect(storedApprovalInputHash(withRuntime as never)).not.toBe(storedApprovalInputHash(overrideA as never));
 });
 
-it("storedApprovalRequester is the one canonical actor contract", () => {
+it("storedApprovalRequester is the one canonical actor contract", async () => {
+  // requestedBy (trusted intake identity, e.g. the verified Slack user) wins first
+  expect(storedApprovalRequester({ threadKey: "slack:C1:T1", repoUrl: "", requestedBy: "U0123ABC", queuedBy: "agent:worker" } as never)).toBe("U0123ABC");
   // queuedBy (the requesting identity) always wins
   expect(storedApprovalRequester({ threadKey: "web:thread", repoUrl: "", queuedBy: "human:owner@x" } as never)).toBe("human:owner@x");
   // otherwise the queueing thread key carries the requester
   expect(storedApprovalRequester({ threadKey: "web:thread", repoUrl: "" } as never)).toBe("web:thread");
   // empty threadKey falls back to the shared orchestrator default
   expect(storedApprovalRequester({ threadKey: "", repoUrl: "" } as never)).toBe("orchestrator");
+  // createPendingApproval persists the trusted requester end-to-end
+  const { createPendingApproval } = await import("@shiba/shared");
+  const minted = createPendingApproval([], {
+    threadKey: "slack:C1:T1", approvalId: "a-1", repoUrl: "https://github.com/o/r", task: "t",
+    user_id: undefined, requestedBy: "U0123ABC", createdAt: 1,
+  } as never);
+  expect((minted[0] as { requestedBy?: string }).requestedBy).toBe("U0123ABC");
   // email kinds keep the mailbox contract
   expect(storedApprovalRequester({ threadKey: "", repoUrl: "ops@example.com", kind: "email_send" } as never)).toBe("ops@example.com");
   expect(storedApprovalRequester({ threadKey: "ignored", repoUrl: "", kind: "email_send", payload: { mailbox: "inbox@example.com" } } as never)).toBe("inbox@example.com");

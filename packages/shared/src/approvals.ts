@@ -195,6 +195,8 @@ export interface PendingApproval extends OnboardingRunFields {
    * Absent on operator-queued records — agent tokens only list their own.
    */
   queuedBy?: string;
+  /** Trusted human requester identity captured at intake (e.g. the verified Slack user id), when the thread key is not itself the requester. */
+  requestedBy?: string;
   /**
    * Executor outcome for email-kind approvals, written after the
    * post-decision dispatch settles. Absent while execution is in flight
@@ -263,6 +265,8 @@ export interface CreateApprovalInput extends OnboardingRunFields {
   /** `"budget_override"` only: the held run released by this approval. */
   budgetHoldRunId?: string;
   queuedBy?: string;
+  /** Trusted human requester identity captured at intake (e.g. the verified Slack user id), when the thread key is not itself the requester. */
+  requestedBy?: string;
   createdAt: number;
 }
 
@@ -324,6 +328,7 @@ export function createPendingApproval(
       ...(input.payload !== undefined ? { payload: input.payload } : {}),
       ...(input.budgetHoldRunId !== undefined ? { budgetHoldRunId: input.budgetHoldRunId } : {}),
       ...(input.queuedBy !== undefined ? { queuedBy: input.queuedBy } : {}),
+      ...(input.requestedBy !== undefined ? { requestedBy: input.requestedBy } : {}),
       status: "pending",
       createdAt: input.createdAt,
     },

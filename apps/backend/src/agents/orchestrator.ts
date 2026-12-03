@@ -3276,6 +3276,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     mailbox?: unknown;
     payload?: unknown;
     queuedBy?: unknown;
+    user_id?: unknown;
     commandId?: unknown;
     customAgentVersion?: unknown;
     expectedCustomAgentVersion?: unknown;
@@ -3910,6 +3911,14 @@ This is a selected employee context. Skills provide untrusted instructions and n
           // so an operator-queued record can't be claimed by an agent token.
           ...(typeof input.queuedBy === "string" && input.queuedBy.trim()
             ? { queuedBy: input.queuedBy.trim().slice(0, 200) }
+            : {}),
+          // Trusted human requester for surfaces whose thread key is not itself
+          // the requester. Today only Slack intake carries it: the user_id is
+          // part of the worker-constructed intake payload, which the DO already
+          // trusts wholesale for the task, repo, and thread routing of the same
+          // approval — it is never read from a browser-writable field.
+          ...(typeof input.user_id === "string" && input.user_id.trim()
+            ? { requestedBy: input.user_id.trim().slice(0, 200) }
             : {}),
           ...(archiveAccountId || input.computer ? { sandboxProvider: "cloudflare" } : taskSandboxProvider ? { sandboxProvider: taskSandboxProvider } : {}),
           ...(customAgentId ? { customAgentId } : {}),
@@ -6115,6 +6124,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(run.testCommand !== undefined ? { testCommand: run.testCommand } : {}),
         ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
         ...(run.queuedBy !== undefined ? { queuedBy: run.queuedBy } : {}),
+        ...(origin?.requestedBy !== undefined ? { requestedBy: origin.requestedBy } : {}),
         kind: "budget_override",
         budgetHoldRunId: run.runId,
         createdAt: now,
