@@ -1,4 +1,5 @@
 export * from "./agent-package-import.js";
+export * from "./agent-definition-import.js";
 /**
  * @shiba/shared — single source of truth for wire types between the
  * backend Worker, the dashboard frontend, and the docs site. Pure
@@ -122,3 +123,4 @@ export * from "./device-auth.js";
 export * from "./deep-links.js";
 export * from "./notification-channels.js";
 export * from "./meeting-capture.js";
+export * from "./operational-inbox.js";
