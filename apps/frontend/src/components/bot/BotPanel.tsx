@@ -23,15 +23,15 @@ export function Disclosure({ label, summary, id, open, onOpenChange, children }:
   const generated = useId();
   const panelId = `bot-disclosure-${id ?? generated}`;
   return (
-    <div className="border-b border-[var(--border-1)] last:border-b-0">
+    <div className="py-0.5">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => onOpenChange(!open)}
-        className="group flex min-h-11 w-full items-center gap-3 rounded-lg px-1 py-2 text-left text-sm hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+        className="group flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
       >
-        <span className="shrink-0">{label}</span>
+        <span className="shrink-0 text-xs font-medium text-[var(--muted-foreground-1)] transition-colors group-hover:text-[var(--fg)]">{label}</span>
         {summary && !open ? (
           <span className="ml-auto min-w-0 flex-1 truncate text-right text-[11px] text-[var(--muted-foreground-2)]">{summary}</span>
         ) : null}
@@ -40,7 +40,7 @@ export function Disclosure({ label, summary, id, open, onOpenChange, children }:
           className={`ml-auto size-3.5 shrink-0 text-[var(--icon-muted)] motion-safe:transition-transform motion-safe:duration-150 ${open ? "rotate-90" : ""}`}
         />
       </button>
-      <div id={panelId} hidden={!open} className="pb-4">
+      <div id={panelId} hidden={!open} className="px-2 pb-3 pt-1">
         {children}
       </div>
     </div>
@@ -86,7 +86,7 @@ export function BotTabList({ active, onChange }: { active: BotPanelTab; onChange
     refs.current[nextIndex]?.focus();
   };
   return (
-    <div role="tablist" aria-label="Agent details tabs" className="flex gap-1 border-b border-[var(--border-1)] pb-2">
+    <div role="tablist" aria-label="Agent details tabs" className="flex gap-1 pt-1">
       {BOT_TABS.map((tab, index) => {
         const selected = active === tab.id;
         return (
@@ -106,9 +106,9 @@ export function BotTabList({ active, onChange }: { active: BotPanelTab; onChange
               if (event.key === "Home") { event.preventDefault(); onChange("details"); refs.current[0]?.focus(); }
               if (event.key === "End") { event.preventDefault(); onChange("computer"); refs.current[2]?.focus(); }
             }}
-            className={`min-h-9 flex-1 rounded-md px-2 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
+            className={`min-h-11 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
               selected
-                ? "bg-[var(--card)] text-[var(--fg)] shadow-[inset_0_0_0_1px_var(--border-1)]"
+                ? "text-[var(--fg)] shadow-[inset_0_-1px_0_var(--fg)]"
                 : "text-[var(--muted-foreground-2)] hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
             }`}
           >

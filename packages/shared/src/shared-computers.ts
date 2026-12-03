@@ -116,10 +116,10 @@ export interface SharedComputerContract {
   controllers: string[];
   expiresAt: number;
   maxSessions: 1;
-  instance: "standard-1";
+  instance: "standard-2";
   width: 1024;
   height: 768;
-  resources: { vcpu: 0.5; memoryMiB: 4096; diskMB: 8000 };
+  resources: { vcpu: 1; memoryMiB: 6144; diskMB: 12000 };
   limits: typeof SHARED_COMPUTER_LIMITS;
   internet: false;
   credentials: null;
@@ -172,11 +172,11 @@ const contractSchema = z
     controllers: z.array(z.string().email().max(254)).min(1).max(8),
     expiresAt: positive,
     maxSessions: z.literal(1),
-    instance: z.literal("standard-1"),
+    instance: z.literal("standard-2"),
     width: z.literal(1024),
     height: z.literal(768),
     resources: z
-      .object({ vcpu: z.literal(0.5), memoryMiB: z.literal(4096), diskMB: z.literal(8000) })
+      .object({ vcpu: z.literal(1), memoryMiB: z.literal(6144), diskMB: z.literal(12000) })
       .strict(),
     limits: z
       .object({

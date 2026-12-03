@@ -33,8 +33,8 @@ const stateLabel: Record<ThreadRunState, string> = {
 };
 const stateText: Record<ThreadRunState, string> = {
   idle: "",
-  working: "text-emerald-600 dark:text-emerald-400",
-  waiting: "text-amber-600 dark:text-amber-400",
+  working: "text-[var(--success-fg)]",
+  waiting: "text-[var(--warning-fg)]",
 };
 
 export function AgentThreadList({
@@ -55,12 +55,12 @@ export function AgentThreadList({
   return (
     <div
       id={id}
-      className="relative ml-5 mt-0.5 flex flex-col border-l border-[#e4e4e7] pl-2.5 dark:border-zinc-800"
+      className="relative ml-5 mt-0.5 flex flex-col border-l border-[var(--border-1)] pl-2.5"
       role="group"
       aria-label={`${agentName} threads`}
     >
       {threads.length === 0 ? (
-        <span className="py-1 text-[12px] text-[#71717a] dark:text-zinc-500">No threads yet</span>
+        <span className="py-1 text-[12px] text-[var(--muted-foreground-2)]">No threads yet</span>
       ) : (
         threads.map((thread) => {
           const isActive = activeId === thread.id;
@@ -71,14 +71,14 @@ export function AgentThreadList({
               type="button"
               aria-current={isActive ? "page" : undefined}
               onClick={() => onSelect(thread.id)}
-              className={`relative flex min-h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 ${
+              className={`relative flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
                 isActive
-                  ? "bg-[#e4e4e7] font-medium text-[#0a0a0a] dark:bg-zinc-800 dark:text-zinc-100"
-                  : "text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-100"
+                  ? "bg-[var(--surface-subtle)] font-medium text-[var(--fg)]"
+                  : "text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"
               }`}
             >
               <span
-                className="absolute -left-2.5 top-1/2 h-px w-2 bg-[#e4e4e7] dark:bg-zinc-800"
+                className="absolute -left-2.5 top-1/2 h-px w-2 bg-[var(--border-1)]"
                 aria-hidden="true"
               />
               <MessageSquare

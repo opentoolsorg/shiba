@@ -1,8 +1,8 @@
 /**
  * Cloudflare Containers instance size. Deploy-time only: wrangler
  * `containers.instance_type` and `vars.INSTANCE_TYPE` must match.
- * Expose this as a var so a large monorepo can bump to
- * standard-2 without a code change.
+ * `standard-2` is the smallest size whose 12 GB disk allocation fits the
+ * current sandbox image; keep deploy config and the runtime fallback aligned.
  */
 export const INSTANCE_TYPES = ["lite", "basic", "standard-1", "standard-2", "standard-3", "standard-4"] as const;
 

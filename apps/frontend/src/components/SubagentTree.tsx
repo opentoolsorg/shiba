@@ -22,7 +22,7 @@ function TreeNode({
     <li className="ml-3 border-l border-[var(--border-1)] pl-3">
       <button
         type="button"
-        className="text-left text-xs w-full py-1 hover:text-[var(--primary)]"
+        className="text-left text-xs w-full py-1 hover:text-[var(--text-link)]"
         onClick={() => onSelect?.(run.runId)}
       >
         <span className="font-mono text-[var(--muted-foreground-2)]">{run.subagentPath ?? "root"}</span>

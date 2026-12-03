@@ -210,7 +210,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
 
         <div className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-[var(--bg)] text-[var(--fg)]">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-4">
-            <button type="button" onClick={() => { window.history.pushState(window.history.state, "", "/spaces/"); setDetailId(null); }} className="text-xs text-[var(--primary)] self-start">
+            <button type="button" onClick={() => { window.history.pushState(window.history.state, "", "/spaces/"); setDetailId(null); }} className="text-xs text-[var(--text-link)] self-start">
               ← All spaces
             </button>
             <h2 className="text-lg font-semibold">{detail.name}</h2>
@@ -304,7 +304,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
               <legend className="text-xs text-[var(--muted-foreground-2)] mb-1">Template</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {(templates.length > 0 ? templates : [{ id: "blank", label: "Blank", description: "Empty space" }]).map((entry) => (
-                  <label key={entry.id} className={`flex flex-col gap-1 rounded border px-3 py-2 text-xs cursor-pointer ${template === entry.id ? "border-[var(--primary)]/40 bg-[var(--primary-soft)]" : "border-[var(--border-1)]"}`}>
+                  <label key={entry.id} className={`flex flex-col gap-1 rounded border px-3 py-2 text-xs cursor-pointer ${template === entry.id ? "border-[var(--accent-border)]/40 bg-[var(--primary-soft)]" : "border-[var(--border-1)]"}`}>
                     <span className="flex items-center gap-2 font-medium">
                       <input type="radio" name="space-template" checked={template === entry.id} onChange={() => setTemplate(entry.id)} />
                       {entry.label}

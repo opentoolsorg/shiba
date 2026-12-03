@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useId, useRef, useState } from "react";
+import { type JSX, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ChevronRight, MoreHorizontal, PanelRight, Users } from "lucide-react";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { EmployeeRole } from "../employee-templates";
@@ -24,6 +24,7 @@ export function AgentChatHeader({
   sideQuestion,
   onOpenTaskDetails,
   thread,
+  threadAccessory,
 }: {
   agent: { id: string; name: string; role?: EmployeeRole; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice };
   participants: readonly AgentChatParticipant[];
@@ -36,6 +37,7 @@ export function AgentChatHeader({
   sideQuestion?: { employeeId: string; threadId: string };
   /** The open thread, so a reloaded or linked conversation says which one it is. */
   thread?: { name: string; state?: "idle" | "working" | "waiting" };
+  threadAccessory?: ReactNode;
 }): JSX.Element {
   const [open, setOpen] = useState<OpenMenu>(null);
   const rootRef = useRef<HTMLElement>(null);
@@ -86,7 +88,7 @@ export function AgentChatHeader({
             <>
               <li aria-hidden="true" className="shrink-0"><ChevronRight className="size-3.5" /></li>
               <li aria-current="page" className="flex min-w-0 items-center gap-2 font-medium text-[var(--fg)]">
-                <span className="truncate">{thread.name || "Untitled thread"}</span>
+                <h1 className="truncate text-sm font-medium">{thread.name || "Untitled thread"}</h1>
                 <span className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${thread.state === "working" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : thread.state === "waiting" ? "border-[var(--pending)] bg-[var(--pending-bg)] text-[var(--pending)]" : "border-[var(--border-1)] bg-[var(--secondary)] text-[var(--muted-foreground-2)]"}`}>
                     <span aria-hidden="true" className={`size-1.5 rounded-full ${thread.state === "working" ? "bg-emerald-500" : thread.state === "waiting" ? "bg-[var(--pending)]" : "bg-[var(--muted-foreground-2)]"}`} />
                     {thread.state === "working" ? "Working" : thread.state === "waiting" ? "Waiting for approval" : "Idle"}
@@ -102,6 +104,7 @@ export function AgentChatHeader({
         </ol>
       </nav>
       <div className="flex shrink-0 items-center gap-1">
+        {threadAccessory}
         {onOpenTaskDetails ? <button type="button" onClick={onOpenTaskDetails} className={iconButton}>Task details</button> : null}
         {sideQuestion ? <SideQuestion key={`${sideQuestion.employeeId}:${sideQuestion.threadId}`} {...sideQuestion} /> : null}
         {actions.length ? (

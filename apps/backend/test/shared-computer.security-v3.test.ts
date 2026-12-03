@@ -129,7 +129,7 @@ describe("offline policy cannot be upgraded into online or agent authority", { t
     expect(f.sqlite.prepare("SELECT sequence,input_count,frame_count FROM shared_computer_sessions WHERE id=?").get(leased.id)).toEqual({ sequence: 0, input_count: 0, frame_count: 0 });
     expect(f.calls.filter(argv => ["xdotool", "scrot"].includes(argv[0]!))).toHaveLength(0);
     expect((await f.call(`/sessions/${leased.id}/input`, input)).response.status).toBe(200);
-    expect(f.starts).toEqual([{ image: IMAGE, instance: "standard-1", enableInternet: false, env: { SHIBA_COMPUTER_EXPIRES_AT: String(funded.contract.expiresAt) }, labels: { purpose: "offline-desktop", session: running.id } }]);
+    expect(f.starts).toEqual([{ image: IMAGE, instance: "standard-2", enableInternet: false, env: { SHIBA_COMPUTER_EXPIRES_AT: String(funded.contract.expiresAt) }, labels: { purpose: "offline-desktop", session: running.id } }]);
   });
   it("does not reinterpret a signed human display capsule as agent or online authority", async () => {
     const f = await fixture(), running = await f.start(), runtime = f.instances.get(running.id)!;
