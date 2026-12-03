@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { onboardingRunFields, runInputHash, createPendingApproval, type PendingApproval } from "@shiba/shared";
+import { onboardingRunFields, runInputHash, createPendingApproval, storedApprovalInputHash, type PendingApproval } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { preparedGoal } from "./fixtures/onboarding-goal.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -210,7 +210,7 @@ describe("validated first-task admission", () => {
     mocks.execute.mockResolvedValue(formatAgentResult({ status: "completed", summary: "Frozen draft ready", exitCode: 0, stderrTail: "", changedFiles: [], diff: "", files: [] }));
     const response = await f.instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approvalId: pointer.approvalId, threadKey: pointer.threadKey, approved: true, decidedBy: "owner@example.test" }),
+      body: JSON.stringify({ approvalId: pointer.approvalId, threadKey: pointer.threadKey, approved: true, decidedBy: "owner@example.test", expectedInputHash: storedApprovalInputHash(pointer as never) }),
     }));
     expect(response.status).toBe(200);
     await vi.waitFor(() => expect(f.instance.state.runs[0]?.status).toBe("completed"));

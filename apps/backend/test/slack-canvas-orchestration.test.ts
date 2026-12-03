@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { storedApprovalInputHash } from "@shiba/shared";
 import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { formatAgentResult, parseAgentToolInput, type CodingTaskInput } from "../src/opencode-input.js";
 import { resolveSlackCanvasBinding, signSlackCanvasIntake, signSlackCanvasRequest } from "../src/slack-canvas.js";
@@ -93,7 +94,7 @@ describe("trusted Slack canvas provenance", () => {
     const context = host();
     const approvalId = await queue(context.instance);
     const response = await context.instance.onRequest(new Request("https://internal/api/approvals", { method: "POST",
-      headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalId, threadKey: ORIGIN, approved: true, decidedBy: REVIEWER }) }));
+      headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalId, threadKey: ORIGIN, approved: true, decidedBy: REVIEWER, expectedInputHash: storedApprovalInputHash(context.instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never) }) }));
     expect(response.status).toBe(200);
     await vi.waitFor(() => expect(context.instance.state.runs[0]?.status).toBe("completed"));
     await Promise.all(context.held);

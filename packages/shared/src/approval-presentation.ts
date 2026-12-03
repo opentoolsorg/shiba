@@ -1,4 +1,4 @@
-import { APPROVAL_TTL_MS, runInputHash, stableHash, type JsonValue, type PendingApproval } from "./approvals.js";
+import { APPROVAL_TTL_MS, isJsonObject, runInputHash, stableHash, type JsonValue, type PendingApproval } from "./approvals.js";
 
 /** Canonical stale-input refusal shared by web and chat approval surfaces. */
 export const APPROVAL_STALE_HASH_REFUSAL =
@@ -12,6 +12,10 @@ const EXACT_PAYLOAD_APPROVAL_KINDS = new Set<PendingApproval["kind"]>([
   "meeting_summary_post",
 ]);
 
+export function isExactPayloadApprovalKind(kind: PendingApproval["kind"]): boolean {
+  return EXACT_PAYLOAD_APPROVAL_KINDS.has(kind);
+}
+
 /**
  * Hash of the exact frozen executor payload for side-effect approvals.
  * The versioned wrapper and kind prevent confusion with run-input hashes and
@@ -24,8 +28,12 @@ export function exactPayloadApprovalInputHash(
   payload: PendingApproval["payload"],
 ): string | null {
   if (!EXACT_PAYLOAD_APPROVAL_KINDS.has(kind)) return null;
-  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return null;
-  return stableHash({ exactPayloadApproval: 1, kind, payload } as JsonValue);
+  try {
+    if (!isJsonObject(payload)) return null;
+    return stableHash({ exactPayloadApproval: 1, kind, payload } as JsonValue);
+  } catch {
+    return null;
+  }
 }
 
 /** Input hash for approval kinds whose frozen input is hash-bound. */

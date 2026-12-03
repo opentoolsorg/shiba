@@ -171,6 +171,7 @@ it("exact-payload approval hashes bind kind and payload, not approval metadata",
   expect(storedApprovalInputHash({ ...base, payload: { ...base.payload, body_text: "Changed" } } as never)).not.toBe(hash);
   expect(storedApprovalInputHash({ ...base, kind: "email_delete" as const } as never)).not.toBe(hash);
   expect(storedApprovalInputHash({ ...base, kind: "pr_publish" as const, payload: { sha256: "a".repeat(64) } } as never)).not.toBe("a".repeat(64));
+  expect(storedApprovalInputHash({ ...base, payload: { ...base.payload, unhashable: undefined } } as never)).toBeNull();
 });
 
 it("exact-payload hashes cover merge, publication, and meeting payload mutations", () => {

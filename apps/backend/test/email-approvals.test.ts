@@ -197,7 +197,10 @@ function approve(instance: CodingOrchestrator, approvalId: string, approved: boo
     new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId, approved, decidedBy: HUMAN_APPROVER, source: "dashboard" }),
+      body: JSON.stringify({
+        threadKey: "default", approvalId, approved, decidedBy: HUMAN_APPROVER, source: "dashboard",
+        expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never),
+      }),
     }),
   );
 }
@@ -1562,7 +1565,7 @@ describe("email human approval authorization", () => {
     const before = structuredClone(mailboxCalls);
     const response = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId: approval_id, approved: true, decidedBy: "intruder@example.test", source: "dashboard" }),
+      body: JSON.stringify({ threadKey: "default", approvalId: approval_id, approved: true, decidedBy: "intruder@example.test", source: "dashboard", expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approval_id) as never) }),
     }));
     await settled();
     expect(response.status).toBe(403);
@@ -1578,7 +1581,7 @@ describe("email human approval authorization", () => {
     const before = structuredClone(mailboxCalls);
     const response = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId: approval_id, approved: true, decidedBy: "automation:daily-mail", source: "dashboard" }),
+      body: JSON.stringify({ threadKey: "default", approvalId: approval_id, approved: true, decidedBy: "automation:daily-mail", source: "dashboard", expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approval_id) as never) }),
     }));
     await settled();
     expect(response.status).toBe(403);
