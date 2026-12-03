@@ -5292,14 +5292,14 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const source = this.store.get(sourceRunId);
     const liveCanvasUrl = source?.approval ? buildSlackCanvasUrl(this.env, { threadKey: approval.threadKey, approvalId: source.approval.approvalId }) : undefined;
     const canvasUrl = liveCanvasUrl ?? (this.env.WORKER_HOSTNAME ? `https://${this.env.WORKER_HOSTNAME.replace(/^https?:\/\//, "")}/app/` : undefined);
-    const payloadHash = isJsonObject(approval.payload) && typeof approval.payload.sha256 === "string" && /^[a-f0-9]{64}$/.test(approval.payload.sha256)
-      ? approval.payload.sha256
-      : undefined;
+    // Never copy the artifact payload hash into inputHash: the resolver
+    // compares inputHash against the frozen RUN-input hash, which is a
+    // different value that can never match, permanently 409ing the card.
+    // storedApprovalInputHash intentionally yields no hash for pr_publish.
     const card: ApprovalCardInput = {
       threadKey: approval.threadKey, approvalId, repoUrl: approval.repoUrl, task: approval.task,
       kind: "pr_publish", publishPullRequest: true,
       actor: approval.queuedBy ?? approval.threadKey,
-      ...(payloadHash ? { inputHash: payloadHash } : {}),
       expiresAt: approvalExpiryAt(approval),
       ...(canvasUrl ? { canvasUrl } : {}),
       ...(liveCanvasUrl ? { liveCanvas: true } : {}),
@@ -5313,7 +5313,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
       task: approval.task,
       text,
       actor: approval.queuedBy ?? approval.threadKey,
-      ...(payloadHash ? { inputHash: payloadHash } : {}),
       expiresAt: approvalExpiryAt(approval),
       ...(canvasUrl ? { canvasUrl } : {}),
       ...(liveCanvasUrl ? { liveCanvas: true } : {}),

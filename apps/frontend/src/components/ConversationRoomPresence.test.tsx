@@ -27,3 +27,28 @@ describe("conversation room status", () => {
       .toContain("Working through it");
   });
 });
+
+describe("presence chips composition (chain-review regression)", () => {
+  it("keeps legacy /presence agent chips when no server agent viewers exist (flag off)", async () => {
+    const { presenceChipsFor } = await import("./collab/PresenceStack");
+    const chips = presenceChipsFor(
+      [
+        { actorId: "human:owner@example.test", label: "owner@example.test", state: "online" },
+        { actorId: "agent:writer", label: "Writer", state: "working" },
+      ],
+      [{ viewerId: "self", label: "owner@example.test", status: "online" }],
+    );
+    expect(chips.some((chip) => chip.actorId === "agent:writer" && chip.state === "working")).toBe(true);
+    expect(chips.some((chip) => chip.actorId === "human:owner@example.test")).toBe(true);
+  });
+
+  it("replaces legacy agent chips with realtime agent viewers when the server emits them (flag on)", async () => {
+    const { presenceChipsFor } = await import("./collab/PresenceStack");
+    const chips = presenceChipsFor(
+      [{ actorId: "agent:writer", label: "Writer", state: "working" }],
+      [{ viewerId: "v1", label: "Writer", status: "working", actorKind: "agent" }],
+    );
+    expect(chips.some((chip) => chip.actorId === "agent:writer")).toBe(false);
+    expect(chips.some((chip) => chip.actorId === "realtime:v1" && chip.state === "working")).toBe(true);
+  });
+});

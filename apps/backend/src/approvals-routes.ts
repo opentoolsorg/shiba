@@ -197,6 +197,10 @@ export async function handleApprovals(request: Request, env: Env): Promise<Respo
             approved: body.approved,
             decidedBy,
             source: "dashboard",
+            // Forward the frozen-input hash the dashboard client read from the
+            // card it rendered; without it the DO's stale-hash refusal can
+            // never fire on this production path.
+            ...(typeof body.expectedInputHash === "string" ? { expectedInputHash: body.expectedInputHash } : {}),
           }),
         }),
       );

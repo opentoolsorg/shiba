@@ -1120,8 +1120,8 @@ ${transcript}` }],
   }
 
   private inferencePrompt(body: ChatBody, replayMessages?: EmployeeRuntimeMessage[]): { system: string; history: ModelMessage[]; modelName: string } {
-    const essential = this.store.listMemories({ conversationId: body.conversationId, essential: true, limit: MAX_ESSENTIAL_MEMORIES });
-    const contextual = this.store.listMemories({ conversationId: body.conversationId, limit: 20 });
+    const essential = this.store.listMemories({ conversationId: body.conversationId, essential: true, limit: MAX_ESSENTIAL_MEMORIES, readerScope: "team" });
+    const contextual = this.store.listMemories({ conversationId: body.conversationId, limit: 20, readerScope: "team" });
     const memoryBlock = [...essential, ...contextual.filter((memory) => !essential.some((item) => item.id === memory.id))]
       .slice(0, MAX_ESSENTIAL_MEMORIES)
       .map((memory) => `- [${memory.scope}/${memory.kind}] ${memory.content}`)
@@ -1215,8 +1215,8 @@ ${transcript}` }],
     const rawMemoryOffset = Number(url.searchParams.get("memoryOffset") ?? "0");
     const memoryLimit = Number.isFinite(rawMemoryLimit) ? rawMemoryLimit : 100;
     const memoryOffset = Number.isFinite(rawMemoryOffset) ? rawMemoryOffset : 0;
-    const memories = this.store.listMemories({ conversationId, limit: memoryLimit, offset: memoryOffset });
-    const projectionMemories = this.store.listMemories({ conversationId, limit: 500 });
+    const memories = this.store.listMemories({ conversationId, limit: memoryLimit, offset: memoryOffset, readerScope: "team" });
+    const projectionMemories = this.store.listMemories({ conversationId, limit: 500, readerScope: "team" });
     const state: EmployeeRuntimeState = {
       conversationId,
       messages: this.store.listMessages(conversationId),
@@ -1318,7 +1318,7 @@ ${transcript}` }],
     const query = url.searchParams.get("q")?.trim() ?? "";
     if (!query) throw new InputError("q is required.");
     const conversationId = url.searchParams.get("conversationId")?.trim() || undefined;
-    return json({ memories: this.store.searchMemories(query, conversationId ? { conversationId } : {}) });
+    return json({ memories: this.store.searchMemories(query, { ...(conversationId ? { conversationId } : {}), readerScope: "team" }) });
   }
 
   private async cancelChildDelegationTree(body: ChatBody["profile"] | EmployeeRuntimeProfile, delegation: EmployeeRuntimeDelegation, reason: string): Promise<{ propagated: boolean; failures: EmployeeRuntimeDelegationCancellationFailure[] }> {

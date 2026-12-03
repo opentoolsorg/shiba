@@ -57,3 +57,30 @@ export function PresenceStack({ viewers, selfViewerId }: { viewers: Collaboratio
     </ul>
   );
 }
+
+export interface PresenceChipInput {
+  actorId: string;
+  label: string;
+  state: import("./PresenceChip").PresenceState;
+}
+
+/**
+ * Compose the room presence chips. When the server emits agent viewers
+ * (SHIBA_AGENT_PRESENCE_V2 on) they replace the legacy /presence agent
+ * entries; with the flag off no agent viewers exist and the legacy chips
+ * must render unchanged.
+ */
+export function presenceChipsFor(
+  presence: readonly PresenceChipInput[],
+  viewers: readonly { viewerId: string; label: string; status: string; actorKind?: string }[],
+): PresenceChipInput[] {
+  const serverAgentPresence = viewers.some((viewer) => viewer.actorKind === "agent");
+  return [
+    ...presence.filter((person) => !serverAgentPresence || !person.actorId.startsWith("agent:")),
+    ...viewers.filter((viewer) => viewer.actorKind === "agent").map((viewer) => ({
+      actorId: `realtime:${viewer.viewerId}`,
+      label: viewer.label,
+      state: viewer.status as import("./PresenceChip").PresenceState,
+    })),
+  ];
+}

@@ -22,7 +22,7 @@ import { MessageList } from "./collab/MessageList";
 import { MessageRow } from "./collab/MessageRow";
 import { OwnerChip } from "./collab/OwnerChip";
 import { PresenceChip, type PresenceState } from "./collab/PresenceChip";
-import { PresenceStack, typingSummary } from "./collab/PresenceStack";
+import { PresenceStack, typingSummary, presenceChipsFor } from "./collab/PresenceStack";
 import { MentionMenu, useMentionAutocomplete } from "./collab/MentionAutocomplete";
 import { RoomRail } from "./collab/RoomRail";
 import { ThreadPane } from "./collab/ThreadPane";
@@ -1021,14 +1021,11 @@ function ScopedCollaborationView({
   const legacyWorking = (detail?.handoffs ?? []).filter((handoff) => handoff.status === "active" && handoff.execution?.runStatus === "running")
     .map((handoff) => members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? "Employee");
   const typing = typingSummary(realtime.viewers, realtime.viewerId, [...new Set(legacyWorking)]);
-  const presenceChips = [
-    ...presence.filter((person) => !person.actorId.startsWith("agent:")),
-    ...realtime.viewers.filter((viewer) => viewer.actorKind === "agent").map((viewer) => ({
-      actorId: `realtime:${viewer.viewerId}`,
-      label: viewer.label,
-      state: viewer.status,
-    })),
-  ];
+  // When the server emits no agent viewers (SHIBA_AGENT_PRESENCE_V2 off),
+  // the pre-existing /presence agent chips render unchanged; once the flag
+  // is on, realtime viewers replace them.
+  const serverAgentPresence = realtime.viewers.some((viewer) => viewer.actorKind === "agent");
+  const presenceChips = presenceChipsFor(presence, realtime.viewers);
   const effectiveActorId =
     members.find(
       (member) => member.userId === detail?.currentUserId && member.actorKind === "human",
@@ -1527,7 +1524,9 @@ function ScopedCollaborationView({
                       {realtime.status === "connected"
                         ? "Live updates connected"
                         : "Checking for updates"}
-                      {realtime.viewers.some((viewer) => viewer.actorKind === "human") && ` · ${new Set(realtime.viewers.filter((viewer) => viewer.actorKind === "human" && viewer.status === "online").map((viewer) => viewer.label)).size} online`}
+                      {serverAgentPresence
+                        ? realtime.viewers.some((viewer) => viewer.actorKind === "human") && ` · ${new Set(realtime.viewers.filter((viewer) => viewer.actorKind === "human" && viewer.status === "online").map((viewer) => viewer.label)).size} online`
+                        : realtime.viewers.length > 0 && ` · ${realtime.viewers.length} online`}
                     </p>
                     {roomOwner ? <OwnerChip owner={roomOwner} /> : null}
                     {presenceChips.length > 0 ? (

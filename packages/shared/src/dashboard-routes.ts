@@ -60,6 +60,10 @@ export function legacyDashboardTargetForPath(pathname: string): string | null {
 }
 
 /** Merge the alias target query with the original query. Alias-owned keys win; other deep-link keys survive. */
+/** Inspector-tab values are deep-link state below the surface-selector layer;
+ * they share the `tab` key with surface ids but are value-disjoint. */
+const INSPECTOR_TAB_VALUES = new Set(["steps", "approval", "output"]);
+
 export function mergeDashboardRedirectTarget(target: string, originalSearch: string): string {
   const [pathname, targetQuery = ""] = target.split("?", 2);
   const merged = new URLSearchParams(targetQuery);
@@ -69,6 +73,14 @@ export function mergeDashboardRedirectTarget(target: string, originalSearch: str
   for (const [key, value] of original.entries()) {
     if (key === "tab" && integrationsSurface && value !== "integrations") {
       if (!merged.has("integration")) merged.set("integration", value);
+      continue;
+    }
+    if (key === "tab" && merged.has("tab") && INSPECTOR_TAB_VALUES.has(value)) {
+      // The alias-owned surface selector (e.g. tab=tasks) is redundant with the
+      // container's default surface, while the original inspector tab
+      // (tab=steps / tab=approval) is the deep link's actual payload. Since the
+      // surface ids and inspector values are disjoint, the inspector wins.
+      merged.set("tab", value);
       continue;
     }
     if (!merged.has(key)) merged.append(key, value);
