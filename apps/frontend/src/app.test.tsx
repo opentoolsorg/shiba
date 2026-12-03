@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { StrictMode, Suspense, type ComponentProps, type FormEvent } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
-import { deriveOnboardingStatus } from "@shiba/shared";
+import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
 import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
@@ -464,11 +464,12 @@ describe("app Work and Threads routing", () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/work/?view=board&task=frozen-gate&taskKind=approval&tab=approval");
     const frozen = Object.freeze({ task: "EXACT_FROZEN_INPUT", repoUrl: "https://github.com/fixture/review", publishPullRequest: false });
+    const storedApproval = { approvalId: "frozen-gate", threadKey: "frozen-thread", task: "Inspect frozen approval", repoUrl: frozen.repoUrl, createdAt: 1, kind: "run" as const, status: "pending" as const, payload: frozen };
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
       if (String(url) === "/api/approvals") return options?.method === "POST"
         ? Response.json({ result: "rejected" })
-        : Response.json({ approvals: [{ approvalId: "frozen-gate", threadKey: "frozen-thread", task: "Inspect frozen approval", repoUrl: frozen.repoUrl, createdAt: 1, kind: "run", status: "pending", payload: frozen }], decided: [] });
+        : Response.json({ approvals: [storedApproval], decided: [] });
       return originalFetch(url, options);
     }));
     render(<App />);
@@ -478,7 +479,7 @@ describe("app Work and Threads routing", () => {
     expect(fetch).not.toHaveBeenCalledWith("/api/approvals", expect.objectContaining({ method: "POST" }));
     fireEvent.click(within(inspector).getByRole("button", { name: "Reject" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/approvals", expect.objectContaining({
-      method: "POST", body: JSON.stringify({ threadKey: "frozen-thread", approvalId: "frozen-gate", approved: false }),
+      method: "POST", body: JSON.stringify({ threadKey: "frozen-thread", approvalId: "frozen-gate", approved: false, expectedInputHash: storedApprovalInputHash(storedApproval) }),
     })));
     expect(frozen.task).toBe("EXACT_FROZEN_INPUT");
     fireEvent.keyDown(inspector, { key: "Escape" });

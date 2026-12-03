@@ -1461,6 +1461,20 @@ describe("approval handoff recovery", () => {
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
+  it("fails closed for a legacy Slack run card without an input digest", async () => {
+    const instance = agent();
+    const queued = await instance.onRequest(new Request("https://internal/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "Frozen Slack work" }) }));
+    const { approvalId } = await queued.json() as { approvalId: string };
+    const response = await instance.onRequest(new Request("https://internal/api/approvals", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test", source: "slack" }) }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "The frozen input changed. Request a new approval; this approval will not run." });
+    expect(instance.state.pendingApprovals?.[0]?.status).toBe("pending");
+    expect(instance.state.runs).toEqual([]);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
   it("rechecks the frozen approval digest after asynchronous availability checks", async () => {
     const instance = agent();
     const queued = await instance.onRequest(new Request("https://internal/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },

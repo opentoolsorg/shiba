@@ -46,7 +46,7 @@ export type EmployeeRuntimeRecoveryRequest = z.infer<typeof employeeRuntimeRecov
 
 export const employeeRuntimeMemoryWriteSchema = z.object({
   conversationId: z.string().trim().min(1).max(128).optional(),
-  scope: z.enum(["employee", "thread"]).default("employee"),
+  scope: z.enum(["personal", "employee", "team", "thread"]).default("employee"),
   kind: z.enum(["fact", "preference", "summary", "skill"]).default("fact"),
   content: z.string().trim().min(1).max(8000),
   topic: z.string().trim().min(1).max(80).optional(),
@@ -129,7 +129,7 @@ export interface EmployeeRuntimeMessage {
 export interface EmployeeRuntimeMemory {
   id: string;
   conversationId?: string;
-  scope: "employee" | "thread";
+  scope: "personal" | "employee" | "team" | "thread";
   kind: "fact" | "preference" | "summary" | "skill";
   content: string;
   topic?: string;

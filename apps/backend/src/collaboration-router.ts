@@ -1,5 +1,6 @@
 import {
   createRootCollaborationHandoff,
+  humanActorId,
   type CollaborationHandoffRow,
   type CollaborationScope,
 } from "./collaboration-store.js";
@@ -100,7 +101,7 @@ export async function routeUnaddressedMessage(
   });
   if (!claimed) return SILENT;
   const speaker = { ...scope, userId: member.user_id };
-  if (!confident) {
+  const askWhoShouldTakeThis = async (recordedReason: string): Promise<RouteResult> => {
     const options = [...ranked.filter((bot) => bot.actorId !== primaryId).slice(0, 3).map((bot) => bot.name), "I'll handle it"].slice(0, 4);
     await postRoomEvent(env, speaker, {
       roomId: input.roomId,
@@ -112,8 +113,19 @@ export async function routeUnaddressedMessage(
       payload: { actorId: primaryId, ownerActorId: primaryId },
       now: input.now,
     });
-    await recordDecision(env, scope, { roomId: input.roomId, messageId: input.messageId, chosenActorId: null, candidates: ranked, reason: "Asked who should take this.", confidence, now: input.now });
+    await recordDecision(env, scope, { roomId: input.roomId, messageId: input.messageId, chosenActorId: null, candidates: ranked, reason: recordedReason, confidence, now: input.now });
     return { action: "question", handoffs: [], startedRun: false };
+  };
+  if (!confident) return askWhoShouldTakeThis("Asked who should take this.");
+  const conflicting = await env.AGENT_AUDIT.prepare(
+    `SELECT handoff_id, sender_user_id FROM collaboration_handoffs
+     WHERE tenant_id=? AND workspace_id=? AND room_id=? AND recipient_actor_id=?
+       AND sender_user_id<>? AND status='active'
+     LIMIT 1`,
+  ).bind(scope.tenantId, scope.workspaceId, input.roomId, chosen.actorId, scope.userId)
+    .first<{ handoff_id: string; sender_user_id: string }>();
+  if (conflicting) {
+    return askWhoShouldTakeThis("Multiple human invokers have active work for one employee; asked who should take this.");
   }
   const task = await openTaskThread(env, scope, {
     roomId: input.roomId,
@@ -140,14 +152,14 @@ export async function routeUnaddressedMessage(
     now: input.now,
   });
   const handoffId = `route_${randomHex(10)}`;
-  const saved = await createRootCollaborationHandoff(env, speaker, {
+  const saved = await createRootCollaborationHandoff(env, scope, {
     handoffId,
     tenantId: scope.tenantId,
     workspaceId: scope.workspaceId,
     roomId: input.roomId,
     taskId: task.taskId,
-    senderUserId: member.user_id,
-    senderActorId: primaryId,
+    senderUserId: scope.userId,
+    senderActorId: humanActorId(scope.userId),
     recipientUserId: chosen.userId,
     recipientActorId: chosen.actorId,
     parentHandoffId: null,

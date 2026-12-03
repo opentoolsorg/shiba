@@ -1,5 +1,5 @@
 import type { EmployeeRuntimeMemory, EmployeeRuntimeMemoryFile } from "@shiba/shared";
-import type { EmployeeRuntimeMemoryJournalEntry } from "./employee-runtime-store.js";
+import { canonicalMemoryScope, type EmployeeRuntimeMemoryJournalEntry } from "./employee-runtime-store.js";
 
 /** MEMORY.md has an 8 KiB hard cap; topic files are smaller focused projections. */
 export const INSPECTABLE_MEMORY_MAIN_MAX_BYTES = 8 * 1024;
@@ -35,7 +35,7 @@ export function memoryTopicSlug(memory: EmployeeRuntimeMemory): string {
 }
 
 function memoryLine(memory: EmployeeRuntimeMemory): string {
-  const scope = memory.scope === "employee" ? "employee" : "thread";
+  const scope = canonicalMemoryScope(memory.scope);
   const topic = memoryTopicSlug(memory);
   return `- (${scope}/${memory.kind}/${topic}${memory.essential ? ", essential" : ""}) ${escapeText(memory.content)}`;
 }

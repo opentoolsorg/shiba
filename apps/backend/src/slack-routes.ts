@@ -154,7 +154,7 @@ async function queueSlackRun(
   } catch {
     return { response_type: "ephemeral", text: "Failed to queue the task. The orchestrator is unreachable." };
   }
-  const queuedBody = (await queued.json().catch(() => ({}))) as { approvalId?: string; approvalInputHash?: string; error?: unknown };
+  const queuedBody = (await queued.json().catch(() => ({}))) as { approvalId?: string; approvalInputHash?: string; approvalExpiresAt?: number; error?: unknown };
   if (!queued.ok || !queuedBody.approvalId) {
     // Surface the orchestrator's reason: a config error (e.g. no GITHUB_TOKEN) won't clear on retry.
     const reason = typeof queuedBody.error === "string" ? queuedBody.error : "Try again in a moment.";
@@ -188,6 +188,9 @@ async function queueSlackRun(
       liveCanvas: !!liveCanvasUrl,
       publishPullRequest: parsed.workspaceTarget?.type !== "ephemeral",
       workspaceLabel: parsed.workspaceTarget?.type === "ephemeral" ? `Workspace ${parsed.workspaceTarget.workspaceId}` : parsed.repoUrl,
+      actor: params.get("user_id") ?? undefined,
+      inputHash: queuedBody.approvalInputHash,
+      expiresAt: queuedBody.approvalExpiresAt,
     }),
   };
 }

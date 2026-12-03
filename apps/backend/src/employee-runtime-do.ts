@@ -38,7 +38,7 @@ import {
 import type { Env } from "./env.js";
 import { DEFAULT_ORCHESTRATOR_MODEL } from "./session-distill.js";
 import { InputError, redactSecrets } from "./security.js";
-import { EmployeeRuntimeStore, type SqlRow } from "./employee-runtime-store.js";
+import { canonicalMemoryScope, EmployeeRuntimeStore, type SqlRow } from "./employee-runtime-store.js";
 import { createEmployeeRunTools, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
 import { log } from "./obs/log.js";
 import { getCustomAgentById, listCustomAgents } from "./custom-agents-store.js";
@@ -992,7 +992,7 @@ ${input.prompt}`, mode: "chat" };
   /** Cheap-model review: add/update/forget thread memory and retain skill suggestions. */
   private async reviewConversationMemories(body: ChatBody, signal: AbortSignal): Promise<void> {
     const existing = this.store.listMemories({ conversationId: body.conversationId, limit: 100 })
-      .filter((memory) => memory.scope === "thread" && memory.conversationId === body.conversationId);
+      .filter((memory) => canonicalMemoryScope(memory.scope) === "personal" && memory.conversationId === body.conversationId);
     const messages = this.store.listMessages(body.conversationId, 500)
       .filter((message) => message.role === "user" || message.role === "assistant")
       .slice(-10);
@@ -1029,7 +1029,7 @@ ${input.prompt}`, mode: "chat" };
         const kind = action.kind === "preference" || action.kind === "summary" || action.kind === "skill" ? action.kind : "fact";
         this.store.createMemory({
           conversationId: body.conversationId,
-          scope: "thread",
+          scope: "personal",
           kind,
           content,
           ...(action.topic ? { topic: action.topic } : {}),
@@ -1062,7 +1062,7 @@ ${input.prompt}`, mode: "chat" };
       if (content.length < 8 || keys.has(key) || redactSecrets(content) !== content) continue;
       this.store.createMemory({
         conversationId: body.conversationId,
-        scope: "thread",
+        scope: "personal",
         kind: "skill",
         topic: "skill-suggestions",
         content,
@@ -1120,8 +1120,8 @@ ${transcript}` }],
   }
 
   private inferencePrompt(body: ChatBody, replayMessages?: EmployeeRuntimeMessage[]): { system: string; history: ModelMessage[]; modelName: string } {
-    const essential = this.store.listMemories({ conversationId: body.conversationId, essential: true, limit: MAX_ESSENTIAL_MEMORIES });
-    const contextual = this.store.listMemories({ conversationId: body.conversationId, limit: 20 });
+    const essential = this.store.listMemories({ conversationId: body.conversationId, essential: true, limit: MAX_ESSENTIAL_MEMORIES, readerScope: "team" });
+    const contextual = this.store.listMemories({ conversationId: body.conversationId, limit: 20, readerScope: "team" });
     const memoryBlock = [...essential, ...contextual.filter((memory) => !essential.some((item) => item.id === memory.id))]
       .slice(0, MAX_ESSENTIAL_MEMORIES)
       .map((memory) => `- [${memory.scope}/${memory.kind}] ${memory.content}`)
@@ -1215,8 +1215,8 @@ ${transcript}` }],
     const rawMemoryOffset = Number(url.searchParams.get("memoryOffset") ?? "0");
     const memoryLimit = Number.isFinite(rawMemoryLimit) ? rawMemoryLimit : 100;
     const memoryOffset = Number.isFinite(rawMemoryOffset) ? rawMemoryOffset : 0;
-    const memories = this.store.listMemories({ conversationId, limit: memoryLimit, offset: memoryOffset });
-    const projectionMemories = this.store.listMemories({ conversationId, limit: 500 });
+    const memories = this.store.listMemories({ conversationId, limit: memoryLimit, offset: memoryOffset, readerScope: "team" });
+    const projectionMemories = this.store.listMemories({ conversationId, limit: 500, readerScope: "team" });
     const state: EmployeeRuntimeState = {
       conversationId,
       messages: this.store.listMessages(conversationId),
@@ -1252,7 +1252,7 @@ ${transcript}` }],
   private async writeMemory(request: Request): Promise<Response> {
     const raw = await bodyObject(request);
     const parsed = internalMemoryWriteSchema.parse(raw);
-    if (parsed.scope === "employee" && raw.manager !== true) return json({ error: "Employee memory requires manage authority." }, { status: 403 });
+    if ((parsed.scope === "employee" || parsed.scope === "team") && raw.manager !== true) return json({ error: "Employee or team memory requires manage authority." }, { status: 403 });
     return json({ memory: this.store.createMemory(parsed) }, { status: 201 });
   }
 
@@ -1267,7 +1267,7 @@ ${transcript}` }],
     const parsed = internalMemoryUpdateSchema.parse(raw);
     const current = this.store.getMemory(parsed.memoryId);
     if (!current || !this.memoryAllowed(current.conversationId, parsed.conversationId)) return json({ error: "Memory not found." }, { status: 404 });
-    if (current.scope === "employee" && raw.manager !== true) return json({ error: "Employee memory requires manage authority." }, { status: 403 });
+    if ((current.scope === "employee" || current.scope === "team") && raw.manager !== true) return json({ error: "Employee or team memory requires manage authority." }, { status: 403 });
     const memory = this.store.updateMemory(parsed.memoryId, {
       ...(parsed.content !== undefined ? { content: parsed.content } : {}),
       ...(parsed.topic !== undefined ? { topic: parsed.topic } : {}),
@@ -1282,7 +1282,7 @@ ${transcript}` }],
     const parsed = internalMemoryDeleteSchema.parse(raw);
     const current = this.store.getMemory(parsed.memoryId);
     if (!current || !this.memoryAllowed(current.conversationId, parsed.conversationId)) return json({ error: "Memory not found." }, { status: 404 });
-    if (current.scope === "employee" && raw.manager !== true) return json({ error: "Employee memory requires manage authority." }, { status: 403 });
+    if ((current.scope === "employee" || current.scope === "team") && raw.manager !== true) return json({ error: "Employee or team memory requires manage authority." }, { status: 403 });
     this.store.deleteMemory(parsed.memoryId);
     return json({ deleted: true, memoryId: parsed.memoryId });
   }
@@ -1293,7 +1293,7 @@ ${transcript}` }],
     if (raw.manager !== true) return json({ error: "Employee memory promotion requires manage authority." }, { status: 403 });
     const source = this.store.getMemory(parsed.memoryId);
     if (!source || !this.memoryAllowed(source.conversationId, parsed.conversationId)) return json({ error: "Memory not found." }, { status: 404 });
-    if (source.scope !== "thread") return json({ error: "Only a thread memory can be promoted; workspace memory cannot move back into a personal scope." }, { status: 409 });
+    if (canonicalMemoryScope(source.scope) !== "personal") return json({ error: "Only a personal memory can be promoted; wider memory cannot move back into a personal scope." }, { status: 409 });
     const memory = this.store.promoteThreadMemory(parsed.memoryId, parsed.conversationId);
     if (!memory) return json({ error: "Memory not found." }, { status: 404 });
     return json({ memory, promoted: true, oneWay: true }, { status: 201 });
@@ -1318,7 +1318,7 @@ ${transcript}` }],
     const query = url.searchParams.get("q")?.trim() ?? "";
     if (!query) throw new InputError("q is required.");
     const conversationId = url.searchParams.get("conversationId")?.trim() || undefined;
-    return json({ memories: this.store.searchMemories(query, conversationId ? { conversationId } : {}) });
+    return json({ memories: this.store.searchMemories(query, { ...(conversationId ? { conversationId } : {}), readerScope: "team" }) });
   }
 
   private async cancelChildDelegationTree(body: ChatBody["profile"] | EmployeeRuntimeProfile, delegation: EmployeeRuntimeDelegation, reason: string): Promise<{ propagated: boolean; failures: EmployeeRuntimeDelegationCancellationFailure[] }> {

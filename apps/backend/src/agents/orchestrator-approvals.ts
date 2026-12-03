@@ -1,4 +1,4 @@
-import { runInputHash } from "@shiba/shared";
+import { storedApprovalInputHash } from "@shiba/shared";
 import {
   putCommandReceipt,
   type CommandReceipt,
@@ -22,12 +22,13 @@ export class OrchestratorApprovals {
 
   frozenRunHash(approvalId: string): string | undefined {
     const approval = this.list.find((item) => item.approvalId === approvalId);
-    if (!approval || (approval.kind !== undefined && approval.kind !== "run")) return undefined;
-    return runInputHash({
-      ...approval,
-      baseBranch: approval.baseBranch ?? "main",
-      publishPullRequest: approval.publishPullRequest ?? false,
-    });
+    if (!approval) return undefined;
+    // Delegate the kind policy to the shared helper so the resolver, the
+    // dashboard card presentation, and the frontend hash emitter can never
+    // drift apart again: budget_override copies the held run's frozen input
+    // fields verbatim, so its hash is computable and meaningful, while kinds
+    // like pr_publish intentionally carry none.
+    return storedApprovalInputHash(approval) ?? undefined;
   }
 
   receipt(commandId: string): CommandReceipt | undefined {
