@@ -7,11 +7,18 @@ import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspace
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const auth = vi.hoisted(() => ({ userId: "alice@example.test", authorized: true }));
+const runQueue = vi.hoisted(() => ({ queue: vi.fn() }));
+const routing = vi.hoisted(() => ({ getAgentByName: vi.fn() }));
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/request-auth.js")>(),
   isAuthorizedRequest: vi.fn(async () => auth.authorized),
   resolveUserId: vi.fn(async () => auth.userId),
 }));
+vi.mock("../src/runs-routes.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/runs-routes.js")>(),
+  queueCollaborationRun: runQueue.queue,
+}));
+vi.mock("agents/routing", () => ({ getAgentByName: routing.getAgentByName }));
 
 const alice = "alice@example.test";
 const bob = "bob@example.test";
@@ -54,7 +61,14 @@ function must(response: Response | null): Response {
   if (!response) throw new Error("Expected an employee goal route response.");
   return response;
 }
-beforeEach(() => { auth.userId = alice; auth.authorized = true; });
+beforeEach(() => {
+  auth.userId = alice;
+  auth.authorized = true;
+  runQueue.queue.mockReset();
+  runQueue.queue.mockImplementation(async () => Response.json({ ok: true, approvalId: "approval-1" }));
+  routing.getAgentByName.mockReset();
+  routing.getAgentByName.mockRejectedValue(new Error("no orchestrator in this test"));
+});
 
 describe("employee goal routes", () => {
   it("creates, reads, lists, version-updates, and cancels a personal goal without execution effects", async () => {
@@ -174,6 +188,152 @@ describe("employee goal routes", () => {
     }, headers), f.env))?.status).toBe(403);
     const list = await json<{ goals: unknown[] }>(must(await handleEmployeeGoals(request("", "GET", undefined, headers), f.env)));
     expect(list.goals).toHaveLength(1);
+  });
+
+
+  it("requests approval-backed artifact execution, freezes goal context, and links the exact approval/run pair", async () => {
+    const f = await fixture();
+    const createdResponse = await handleEmployeeGoals(request("", "POST", input(f.employee.id, {
+      materials: [{ id: "brief", kind: "manual_fact", reference: "Audience is founders." }],
+    })), f.env);
+    const created = await json<EmployeeGoalDetail>(must(createdResponse));
+    const response = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }), f.env);
+    expect(response?.status).toBe(200);
+    const body = await json<EmployeeGoalDetail & { approvalId: string; runId: string; deduped: boolean }>(must(response));
+    expect(body.approvalId).toBe("approval-1");
+    expect(body.runId).toBe("agent-tool:approval-1");
+    expect(body.goal.state).toBe("awaiting_approval");
+    expect(body.links).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "approval", approvalId: "approval-1" }),
+      expect.objectContaining({ kind: "run", runId: "agent-tool:approval-1" }),
+    ]));
+    expect(runQueue.queue).toHaveBeenCalledTimes(1);
+    const queuedInput = runQueue.queue.mock.calls[0]?.[2] as {
+      task: string; customAgentId: string; profileVersion: number; commandId: string;
+      executionTarget: { kind: string; expectedDeliverables: string[] };
+    };
+    expect(queuedInput.customAgentId).toBe(f.employee.id);
+    expect(queuedInput.profileVersion).toBe(1);
+    expect(queuedInput.commandId).toBe(`employee-goal:${created.goal.goalId}:r${created.goal.revision}`);
+    expect(queuedInput.executionTarget).toMatchObject({ kind: "artifact-workspace", expectedDeliverables: ["research/report.md", "research/sources.json"] });
+    expect(queuedInput.task).toContain("Produce a sourced research brief.");
+    expect(queuedInput.task).toContain("Audience is founders.");
+    expect(queuedInput.task).toContain("Claims have sources.");
+    expect(queuedInput.task).toContain("not authority to publish, send, delete");
+
+    const replay = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }), f.env);
+    expect(replay?.status).toBe(200);
+    const replayed = await json<EmployeeGoalDetail & { deduped: boolean }>(must(replay));
+    expect(replayed.deduped).toBe(true);
+    expect(replayed.links).toHaveLength(2);
+    expect(runQueue.queue).toHaveBeenCalledTimes(2);
+  });
+
+
+  it("projects linked run evidence into goal review and terminal states", async () => {
+    const f = await fixture();
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));
+    auth.userId = "Alice@Example.Test";
+    await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
+    let reviewStatus: "pending_review" | "approved" = "pending_review";
+    const fetchStub = vi.fn(async (url: string) => {
+      if (url.includes("/api/approvals")) {
+        return Response.json({ approvals: [], decided: [{ approvalId: "approval-1", status: "approved" }] });
+      }
+      return Response.json({
+        run: {
+          runId: "agent-tool:approval-1",
+          status: "completed",
+          summary: "Draft captured.",
+          deliverables: [{
+            path: "research/report.md", mediaType: "text/markdown", bytes: 20, sha256: "a".repeat(64),
+            review: { status: reviewStatus },
+          }, {
+            path: "research/sources.json", mediaType: "application/json", bytes: 20, sha256: "b".repeat(64),
+            review: { status: reviewStatus },
+          }],
+        },
+      });
+    });
+    routing.getAgentByName.mockResolvedValue({ fetch: fetchStub });
+
+    const awaitingReviewResponse = await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env);
+    expect(routing.getAgentByName).toHaveBeenCalledWith(f.env.CodingOrchestrator, "Alice@Example.Test");
+    expect(awaitingReviewResponse?.status).toBe(200);
+    const awaitingReview = await json<EmployeeGoalDetail>(must(awaitingReviewResponse));
+    expect(awaitingReview.goal.state).toBe("awaiting_review");
+    expect(awaitingReview.execution).toMatchObject({ state: "awaiting_review", runStatus: "completed", summary: "Draft captured." });
+    expect(awaitingReview.execution?.deliverables).toHaveLength(2);
+
+    reviewStatus = "approved";
+    const completedResponse = await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env);
+    const completed = await json<EmployeeGoalDetail>(must(completedResponse));
+    expect(completed.goal.state).toBe("completed");
+    expect(completed.execution?.state).toBe("completed");
+  });
+
+  it("returns a rejected approval to planning without erasing immutable lineage", async () => {
+    const f = await fixture();
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));
+    await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
+    routing.getAgentByName.mockResolvedValue({
+      fetch: vi.fn(async (url: string) => url.includes("/api/approvals")
+        ? Response.json({ approvals: [], decided: [{ approvalId: "approval-1", status: "rejected" }] })
+        : Response.json({ error: "Run not found." }, { status: 404 })),
+    });
+    const response = await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env);
+    const body = await json<EmployeeGoalDetail>(must(response));
+    expect(body.goal.state).toBe("planning");
+    expect(body.execution?.state).toBe("approval_rejected");
+    expect(body.links).toHaveLength(2);
+  });
+
+  it("refuses execution for team goals, unready goals, wrong lanes, and stale revisions without queueing", async () => {
+    const f = await fixture();
+    const createdResponse = await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env);
+    const created = await json<EmployeeGoalDetail>(must(createdResponse));
+    expect((await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision + 1,
+    }), f.env))?.status).toBe(409);
+
+    const blockedResponse = await handleEmployeeGoals(request("", "POST", input(f.employee.id, {
+      plan: { ...plan(), requiredResources: [{ capabilityId: "web", resourceId: "search" }] },
+    })), f.env);
+    const blocked = await json<EmployeeGoalDetail>(must(blockedResponse));
+    const notReady = await handleEmployeeGoals(request(`/${blocked.goal.goalId}/execute`, "POST", {
+      expectedRevision: blocked.goal.revision,
+    }), f.env);
+    expect(notReady?.status).toBe(409);
+    expect(await json<{ code?: string }>(must(notReady))).toMatchObject({ code: "goal_not_ready" });
+
+    const laneResponse = await handleEmployeeGoals(request("", "POST", input(f.employee.id, {
+      plan: { ...plan(), executionLaneKind: "repository" },
+    })), f.env);
+    expect(laneResponse?.status).toBe(201);
+    const laneGoal = await json<EmployeeGoalDetail>(must(laneResponse));
+    const laneResult = await handleEmployeeGoals(request(`/${laneGoal.goal.goalId}/execute`, "POST", {
+      expectedRevision: laneGoal.goal.revision,
+    }), f.env);
+    expect(laneResult?.status).toBe(409);
+    expect(runQueue.queue).not.toHaveBeenCalled();
+
+    const workspace = await createTeamWorkspace(f.env, alice, { name: "Team" }, 100);
+    const teamOrg = `team:${workspace.workspaceId}`;
+    const teamEmployee = await createCustomAgent(f.env, teamOrg, "team-researcher-execute", {
+      name: "Team Researcher", instructions: "Research carefully.", roleTemplateId: "research",
+    });
+    const headers = { "X-Shiba-Workspace": workspace.workspaceId };
+    const teamCreated = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(teamEmployee.id), headers), f.env)));
+    const teamResult = await handleEmployeeGoals(request(`/${teamCreated.goal.goalId}/execute`, "POST", {
+      expectedRevision: teamCreated.goal.revision,
+    }, headers), f.env);
+    expect(teamResult?.status).toBe(409);
+    expect(await json<{ code?: string }>(must(teamResult))).toMatchObject({ code: "team_goal_execution_unavailable" });
+    expect(runQueue.queue).not.toHaveBeenCalled();
   });
 
   it("validates handoff links through the same workspace and reports not-found honestly", async () => {
