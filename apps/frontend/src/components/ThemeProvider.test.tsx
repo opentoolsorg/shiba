@@ -41,14 +41,14 @@ describe("ThemeProvider shared preference", () => {
     expect(localStorage.getItem("shiba-theme")).toBe("light");
   });
 
-  it("defaults to system and publishes it when no preference exists", () => {
+  it("defaults to dark and publishes it when no preference exists", () => {
     render(
       <ThemeProvider>
         <Probe />
       </ThemeProvider>,
     );
-    expect(screen.getByRole("button").textContent).toBe("system");
-    expect(document.cookie).toContain("shiba-theme=system");
+    expect(screen.getByRole("button").textContent).toBe("dark");
+    expect(document.cookie).toContain("shiba-theme=dark");
   });
 
   it("writes dashboard changes back to the shared cookie and follows site changes on focus", () => {

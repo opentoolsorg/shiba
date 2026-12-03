@@ -48,7 +48,7 @@ function Preview({ src, name, mime, downloadHref }: { src: string; name: string;
     return (
       <figure className="flex flex-col gap-1">
         <img src={src} alt={name} loading="lazy" className="max-h-56 w-full border border-[var(--border-1)] bg-[var(--panel-2)] object-contain" />
-        {downloadHref ? <a href={downloadHref} download={name} className="w-fit text-[11px] text-[var(--primary)] underline">Download {name}</a> : null}
+        {downloadHref ? <a href={downloadHref} download={name} className="w-fit text-[11px] text-[var(--text-link)] underline">Download {name}</a> : null}
       </figure>
     );
   }
@@ -300,7 +300,7 @@ export function BotLibraryTab({
                     })}
                   </ul>
                   {onOpenRun ? (
-                    <button type="button" onClick={() => onOpenRun(runId)} className="mt-1 text-[11px] text-[var(--primary)] underline">
+                    <button type="button" onClick={() => onOpenRun(runId)} className="mt-1 text-[11px] text-[var(--text-link)] underline">
                       Open this run
                     </button>
                   ) : null}

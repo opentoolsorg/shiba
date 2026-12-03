@@ -213,7 +213,13 @@ select:focus-visible,
 }
 
 .animate-pulse-subtle {
-  animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: none;
+}
+
+/* Decorative pulses read as motion long after state has settled; keep live
+   state in color and text instead of a perpetual repaint. */
+.animate-pulse {
+  animation: none !important;
 }
 
 @keyframes enter-rise {
@@ -358,7 +364,7 @@ select:focus-visible,
 :root {
   --font-serif: "Geist", system-ui, sans-serif;
 
-  --shiba-rail-w: 60px;
+  --shiba-rail-w: 48px;
   --shiba-context-w: 265px;
   --shiba-detail-w: 510px;
   --shiba-shell-gap: 8px;
@@ -960,12 +966,12 @@ select:focus-visible,
   .shiba-agent-mascot[data-live="true"] .shiba-mascot-gaze {
     transform-box: fill-box;
     transform-origin: center;
-    animation: shiba-mascot-gaze 5.6s ease-in-out infinite;
+    animation: shiba-mascot-gaze 5.6s ease-in-out 1;
   }
   .shiba-agent-mascot[data-live="true"] .shiba-mascot-blink {
     transform-box: fill-box;
     transform-origin: center;
-    animation: shiba-mascot-blink 4.6s linear infinite;
+    animation: shiba-mascot-blink 4.6s linear 1;
   }
 }
 @keyframes shiba-mascot-gaze {
@@ -1001,11 +1007,11 @@ select:focus-visible,
 .shiba-app-rail-nav .shiba-app-rail-button { width: 40px; height: 32px; flex-direction: column; gap: 0; }
 .shiba-app-rail-label { font-size: 10px; font-weight: 500; line-height: 1.2; }
 .shiba-app-rail-badge { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 5px; background: var(--warning-subtle); color: var(--warning-fg); font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.shiba-destination-panel { width: var(--shiba-context-w); min-width: var(--shiba-context-w); background: var(--sidebar-surface); border-right: 0; border-radius: 0; }
-.shiba-app-rail { background: var(--panel); }
-.shiba-content-card { border: 1px solid var(--border-1); border-radius: var(--shiba-card-radius); background: var(--card); box-shadow: var(--shiba-elev-1); }
-.shiba-app-shell { --shiba-context-w: 272px; --shiba-shell-gap: 12px; }
-.shiba-app-shell .shiba-context-panel { background: var(--panel); box-shadow: none; }
+.shiba-destination-panel { width: var(--shiba-context-w); min-width: var(--shiba-context-w); background: var(--sidebar-surface); border-right: 1px solid var(--border-1); border-radius: 0; }
+.shiba-app-rail { background: var(--sidebar-surface); border-right: 1px solid var(--border-1); }
+.shiba-content-card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.shiba-app-shell { --shiba-context-w: 216px; --shiba-shell-gap: 0; }
+.shiba-app-shell .shiba-context-panel { background: var(--sidebar-surface); box-shadow: none; }
 .shiba-app-shell .shiba-nav-item { min-height: 40px; }
 .shiba-app-shell .shiba-context-panel > div:first-child { min-height: 32px; }
 
@@ -1025,18 +1031,18 @@ select:focus-visible,
 .shiba-overview-secondary { background: var(--card); color: var(--fg); }
 .shiba-overview-link { display: inline-flex; min-height: 36px; align-items: center; gap: 6px; flex-shrink: 0; font-size: 12px; font-weight: 500; color: var(--fg); }
 .shiba-overview-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--warning-fg) 25%, var(--border-1)); border-radius: 10px; background: var(--warning-subtle); color: var(--warning-fg); font-size: 12px; line-height: 1.6; }
-.shiba-overview-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border-1); border-radius: 10px; overflow: hidden; }
+.shiba-overview-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--border-1); overflow: hidden; }
 .shiba-overview-stat { display: flex; min-width: 0; flex-direction: column; gap: 10px; padding: 18px; text-align: left; font-size: 12px; }
 .shiba-overview-stat + .shiba-overview-stat { border-left: 1px solid var(--border-1); }
 .shiba-overview-stat > span:first-child { color: var(--muted-foreground-2); }
 .shiba-overview-stat strong { font-size: 28px; line-height: 1.15; letter-spacing: -0.03em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .shiba-overview-stat-detail { color: var(--muted-foreground-2); font-size: 11px; line-height: 1.5; }
-.shiba-overview-next { display: flex; align-items: center; gap: 16px; padding: 20px; border: 1px solid var(--border-1); border-radius: 10px; background: var(--panel); }
+.shiba-overview-next { display: flex; align-items: center; gap: 16px; padding: 20px 0; border-block: 1px solid var(--border-1); background: transparent; }
 .shiba-overview-next h2 { font-size: 14px; font-weight: 600; }
 .shiba-overview-next p { max-width: 66ch; margin-top: 5px; font-size: 12px; line-height: 1.65; color: var(--muted-foreground-2); }
 .shiba-overview-next-icon, .shiba-overview-run-icon { display: grid; flex-shrink: 0; place-items: center; width: 38px; height: 38px; border: 1px solid var(--border-1); border-radius: 9px; background: var(--card); color: var(--muted-foreground-2); }
 .shiba-overview-columns { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr); gap: 20px; align-items: start; }
-.shiba-overview-panel { min-width: 0; overflow: hidden; border: 1px solid var(--border-1); border-radius: 10px; }
+.shiba-overview-panel { min-width: 0; overflow: hidden; border-block: 1px solid var(--border-1); }
 .shiba-overview-section-header { display: flex; min-height: 76px; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border-1); }
 .shiba-overview-section-header h2 { font-size: 13px; font-weight: 600; }
 .shiba-overview-section-header p { margin-top: 4px; font-size: 11px; line-height: 1.5; color: var(--muted-foreground-2); }
@@ -1050,7 +1056,7 @@ select:focus-visible,
 .shiba-overview-approval-list > li { min-width: 0; padding: 14px 20px; font-size: 13px; }
 .shiba-overview-agent-list > li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 20px; font-size: 12px; }
 .shiba-overview-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.shiba-overview-shortcut { display: flex; min-width: 0; align-items: center; gap: 12px; border: 1px solid var(--border-1); border-radius: 10px; padding: 16px; text-align: left; font-size: 12px; }
+.shiba-overview-shortcut { display: flex; min-width: 0; align-items: center; gap: 12px; border-radius: 8px; padding: 12px; text-align: left; font-size: 12px; }
 .shiba-dashboard button:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
 @media (hover: hover) {
   .shiba-overview-icon-button:hover, .shiba-overview-stat:hover, .shiba-overview-run:hover, .shiba-overview-shortcut:hover, .shiba-overview-secondary:hover { background: var(--card-hover); }
@@ -1106,8 +1112,8 @@ select:focus-visible,
 .shiba-area-button[aria-current="page"], .shiba-area-heading[aria-current="page"], .shiba-area-link[aria-current="page"] { background: var(--secondary); color: var(--fg); }
 .shiba-area-button .shiba-app-rail-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .shiba-shell-icon { display: inline-flex; min-width: 40px; min-height: 40px; align-items: center; justify-content: center; flex-shrink: 0; color: var(--muted-foreground-2); }
-.shiba-area-link { display: flex; width: 100%; min-height: 34px; align-items: center; gap: 10px; padding: 0 10px; border-radius: 8px; text-align: left; font-size: 14px; color: var(--muted-foreground-2); }
-.shiba-area-disclosure { display: flex; width: 100%; min-height: 36px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted-foreground-2); }
+.shiba-area-link { display: flex; width: 100%; min-height: 32px; align-items: center; gap: 9px; padding: 0 10px; border-radius: 6px; text-align: left; font-size: 13px; color: var(--muted-foreground-2); }
+.shiba-area-disclosure { display: flex; width: 100%; min-height: 28px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border-radius: 6px; font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground-3); }
 .shiba-area-heading { display: flex; position: relative; width: 100%; min-height: 44px; align-items: center; gap: 10px; padding: 8px; font-size: 13px; font-weight: 600; }
 .shiba-area-navigation { flex-shrink: 0; padding: 0 0 12px; }
 .shiba-area-navigation .shiba-area-link { width: calc(100% - 16px); margin-inline: 8px; }

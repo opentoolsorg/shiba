@@ -23,7 +23,7 @@ type TabId = (typeof TABS)[number][0];
 
 const MUTED = "text-[var(--muted-foreground-2)]";
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
-const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--primary)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
 type PolicyState = { status: "loading" } | { status: "failed" } | { status: "ready"; tools: string[] };
 
@@ -78,7 +78,7 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
     </header>
     <div role="tablist" aria-label={`${config.name} workspace sections`} onKeyDown={onKeyDown} className="-mx-1 flex gap-1 overflow-x-auto border-b border-[var(--border-1)] px-1">
       {TABS.map(([id, label]) => <button key={id} type="button" role="tab" id={`${baseId}-tab-${id}`} aria-selected={tab === id} aria-controls={`${baseId}-panel`} tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}
-        className={`min-h-11 shrink-0 border-b-2 px-3 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${tab === id ? "border-[var(--primary)] text-[var(--fg)]" : `border-transparent ${MUTED}`}`}>{label}</button>)}
+        className={`min-h-11 shrink-0 border-b-2 px-3 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${tab === id ? "border-[var(--accent-border)] text-[var(--fg)]" : `border-transparent ${MUTED}`}`}>{label}</button>)}
     </div>
     <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${tab}`} className="flex flex-col gap-3 text-sm">
       {tab === "conversation" ? <>
