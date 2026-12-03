@@ -5,6 +5,7 @@ import type { OrchestratorStub } from "../src/chat-lane.js";
 import type { Env } from "../src/env.js";
 import type { ChannelAdapter, ChannelEditInput, ChannelPostInput, ChannelTransport } from "../src/ports/channel/index.js";
 import { clearSeenTeamsActivities, handleTeamsMessages, TEAMS_MESSAGES_PATH, type TeamsDeps } from "../src/teams.js";
+import { createCustomAgent } from "../src/custom-agents-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const APPROVAL_ID = "11111111-2222-4333-8444-555555555555";
@@ -113,6 +114,39 @@ describe("handleTeamsMessages", () => {
     expect(native.attachments[0]?.content.body[0]?.text).toContain("Publication requested. A separate approval is required after the changes are ready.");
     const actions = native.attachments[0]?.content.actions ?? [];
     expect(actions.map((a) => [a.title, a.data.shiba])).toEqual([["Approve", `approve:${APPROVAL_ID}`], ["Reject", `reject:${APPROVAL_ID}`]]);
+  });
+
+  it("lists workspace employees without queueing a run", async () => {
+    await createCustomAgent({ AGENT_AUDIT: fixture.database } as never, `team:${WORKSPACE}`, "qa", { name: "QA", instructions: "Test carefully.", harness: "opencode" });
+    const { deps, posts, runBodies } = makeDeps();
+    await handleTeamsMessages(post(activity(mention("employees"))), env, undefined, deps);
+    expect(runBodies).toEqual([]);
+    expect(posts[0]?.text).toContain("employee:qa");
+    expect(posts[0]?.text).toContain("Nothing runs before approval");
+  });
+
+  it("routes a Teams task to the selected workspace employee and labels the approval", async () => {
+    const agent = await createCustomAgent({ AGENT_AUDIT: fixture.database } as never, `team:${WORKSPACE}`, "designer", {
+      name: "Designer",
+      instructions: "Design clearly.",
+      harness: "opencode",
+      defaultRepoUrl: REPO,
+    });
+    const { deps, posts, runBodies } = makeDeps();
+    await handleTeamsMessages(post(activity(mention("employee:designer refresh the empty state"))), env, undefined, deps);
+    expect(runBodies[0]).toMatchObject({
+      repoUrl: REPO,
+      source: "teams",
+      orgId: `team:${WORKSPACE}`,
+      customAgentId: agent.id,
+      customAgentVersion: agent.version,
+      harness: "opencode",
+    });
+    expect(String(runBodies[0]?.task)).toContain("Design clearly.");
+    expect(String(runBodies[0]?.task)).toContain("refresh the empty state");
+    const native = posts[0]?.native as { attachments: Array<{ content: { body: Array<{ text: string }> } }> };
+    expect(native.attachments[0]?.content.body[0]?.text).toContain("Bot: Designer");
+    expect(native.attachments[0]?.content.body[0]?.text).toContain("Approval requested");
   });
 
   it("ignores channel chatter that does not address the bot", async () => {
