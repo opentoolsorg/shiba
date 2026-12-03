@@ -38,7 +38,7 @@ export function IntegrationsSetupCard({ workspaceId }: { workspaceId?: string })
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-[var(--muted-foreground-2)]">
           {catalog.setup.steps.map((step) => <li key={step}>{step}</li>)}
         </ol>
-        <a href={catalog.setup.docsUrl} className="mt-3 inline-block text-xs font-semibold text-[var(--primary)] underline">Setup guide</a>
+        <a href={catalog.setup.docsUrl} className="mt-3 inline-block text-xs font-semibold text-[var(--text-link)] underline">Setup guide</a>
       </section>
       <ul aria-label="Featured apps" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {catalog.items.map((item) => (

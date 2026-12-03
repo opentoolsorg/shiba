@@ -42,6 +42,7 @@
     "SHIBA_OPEN_TELEMETRY": "0",
     "POSTHOG_HOST": "",
     "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT": "",
+    "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "",
     // No upstream MCP host is enabled by default. Operators must list exact public
     // hostnames here and pre-provision referenced MCP_CREDENTIAL_* secrets.
     // Optional MCP_OAUTH_CLIENT_* IDs are Wrangler secrets listed in

@@ -294,6 +294,7 @@ describe("AgentsPanel", () => {
         active=""
         onSelect={onSelect}
         onSelectThread={onSelectThread}
+        onOpenAgent={vi.fn()}
         agents={mockAgents}
         threads={mockThreads}
       />,
@@ -302,6 +303,7 @@ describe("AgentsPanel", () => {
     expect(screen.queryByText("Competitor analysis")).toBeNull();
     const expandBtn = screen.getByRole("button", { name: "Expand Research Partner threads" });
     expect(expandBtn.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("button", { name: "Open Research Partner details" }).className).toContain("sm:pointer-events-none");
     fireEvent.click(expandBtn);
     expect(expandBtn.getAttribute("aria-expanded")).toBe("true");
 

@@ -53,7 +53,13 @@ mutation acknowledgement; run detail still requires `runs:read`. Queue
 idempotency keys use an exact encoded scoped receipt namespace separate from
 legacy `queue:` keys; a legacy receipt replays only when the frozen approval
 proves the same queueing owner. Approval resolution remains UI-only because deciding an
-approval is a human act; there is still no MCP approve tool. The rest of the
+approval is a human act; there is still no MCP approve tool. MCP `queue_run` and
+run approval listings expose only the credential-free `/links/approvals/<id>`
+dashboard link for that human act. The server-mode collaboration read surface
+(`mcp-serve.ts`) is registered on the same `/mcp` gateway, uses the `rooms:read`
+scope, resolves static tokens to their exact principal and OAuth clients to the
+consenting owner, and then reuses room membership, workspace, and Slack-audience
+checks; it does not create a deployment-wide room reader. The rest of the
 orchestrator is not yet behind the layer and must migrate in behavior-sized
 slices rather than file moves.
 

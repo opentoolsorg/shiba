@@ -140,7 +140,7 @@ export function PullRequestCard({
       <section data-testid="pr-card" data-state="waiting" className={panelClass}>
         <h3 className="text-sm font-semibold text-[var(--fg)]">Pull request</h3>
         <p className="text-xs text-[var(--muted-foreground-2)] flex items-center gap-2">
-          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--primary)]" aria-hidden="true" />
+          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
           {publishRequested
             ? "Opening pull request after the coding run completes…"
             : "No pull request on this thread yet."}

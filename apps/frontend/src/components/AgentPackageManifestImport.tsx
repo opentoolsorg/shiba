@@ -3,7 +3,7 @@ import type { AgentPackageTranslationNotice, EmployeeBundle, EmployeeBundlePrevi
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 
 const inputClass = "w-full border border-[var(--border-1)] bg-[var(--bg)] p-2 font-mono text-xs";
-const buttonClass = "min-h-11 border border-[var(--primary)] px-3 py-1.5 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]";
+const buttonClass = "min-h-11 border border-[var(--accent-border)] px-3 py-1.5 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
 
 type PreviewResponse = EmployeeBundlePreview & { translation?: AgentPackageTranslationNotice; error?: string };
 
