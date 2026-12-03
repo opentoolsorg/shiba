@@ -20,33 +20,9 @@ const DASHBOARD_VIEW_IDS = [
   "",
   "home",
   "work",
-  "dashboard",
-  "tasks",
   "threads",
-  "activity",
-  "analytics",
-  "diff",
-  "approvals",
-  "swarm",
-  "collaboration",
-  "team",
-  "agents",
-  "inbox",
   "memory",
-  "operations",
-  "files",
-  "notes",
-  "projects",
-  "outputs",
-  "automations",
-  "providers",
-  "employee-tools",
-  "integrations",
-  "skills",
-  "spaces",
-  "chief-of-staff",
   "custom-agents",
-  "remote",
   "settings",
 ] as const;
 
@@ -68,7 +44,7 @@ export function isDashboardViewPath(section: string, pathname: string): boolean 
   return dashboardViewsSet().has(section) && /^\/[^/]*\/?$/.test(pathname);
 }
 
-/** Dashboard view ids the app host shell serves — kept in sync with APP_NAV_DESTINATIONS. */
+/** Canonical flat dashboard paths the app host shell serves. Legacy ids redirect before this check. */
 export function getDashboardViews(): ReadonlySet<string> {
   return dashboardViewsSet();
 }

@@ -31,7 +31,7 @@ describe("McpServerList", () => {
     render(<McpServerList />);
     const note = screen.getByText(/Connecting a server does not give any employee access/);
     expect(note.textContent).toBe("Connecting a server does not give any employee access. Grant access separately in Tool policy.");
-    expect(within(note).getByRole("link", { name: "Tool policy" }).getAttribute("href")).toBe("/employee-tools/");
+    expect(within(note).getByRole("link", { name: "Tool policy" }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(document.body.textContent).not.toMatch(/verified|rating|install/i);
   });

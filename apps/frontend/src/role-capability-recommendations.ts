@@ -31,9 +31,9 @@ export function roleCapabilityRecommendations(role: CustomAgentRoleTemplateId) {
     setup: {
       appsHref: "/integrations/?tab=connectors",
       mcpHref: "/integrations/?tab=mcp",
-      reviewHref: "/agents/",
-      policyHref: "/employee-tools/",
-      skillsHref: "/skills/",
+      reviewHref: "/settings/?tab=agents",
+      policyHref: "/custom-agents/?tab=employee-tools",
+      skillsHref: "/memory/?tab=skills",
     },
   } as const;
 }

@@ -7,7 +7,7 @@ describe("universal link continuation", () => {
     expect(universalLinkTarget(`/links/threads/${thread}`)).toBe(`/threads/?session=${thread}`);
     expect(universalLinkTarget("/links/approvals/approval-1")).toBe("/work/?view=board&task=approval-1&taskKind=approval&tab=approval");
     expect(universalLinkTarget("/links/approvals/pr-publish%3Arun-1")).toBe("/work/?view=board&task=pr-publish%3Arun-1&taskKind=approval&tab=approval");
-    expect(universalLinkTarget("/links/computers/machine-1")).toBe("/remote/");
+    expect(universalLinkTarget("/links/computers/machine-1")).toBe("/settings/?tab=remote");
   });
 
   it("fails closed for malformed ids and unknown paths", () => {

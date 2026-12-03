@@ -1,3 +1,4 @@
+import { CANONICAL_DASHBOARD_VIEWS, DESKTOP_VIEW_NAMES } from "@shiba/shared";
 import { hasControlChars } from "./safe-text.js";
 
 export type NavigationDecision = "allow" | "external" | "deny";
@@ -14,36 +15,7 @@ export const DEFAULT_AUTH_HOSTS = [
 const LOOPBACK = new Set(["localhost", "127.0.0.1"]);
 const MAX_URL_CHARS = 2048;
 /** Dashboard tabs a native surface may load — the same set the tray and deep links use. */
-const APP_TABS = new Set([
-  "work",
-  "dashboard",
-  "tasks",
-  "threads",
-  "activity",
-  "analytics",
-  "diff",
-  "approvals",
-  "swarm",
-  "collaboration",
-  "team",
-  "agents",
-  "inbox",
-  "memory",
-  "files",
-  "notes",
-  "projects",
-  "outputs",
-  "automations",
-  "providers",
-  "integrations",
-  "skills",
-  "spaces",
-  "custom-agents",
-  "employee-tools",
-  "chief-of-staff",
-  "remote",
-  "settings",
-]);
+const APP_TABS = new Set<string>(DESKTOP_VIEW_NAMES);
 
 function tryParse(input: string): URL | null {
   try {
@@ -133,15 +105,24 @@ export function isSubframeNavigationAllowed(target: string, configuredOrigin: st
   return url.origin === configuredOrigin;
 }
 
-/** An app-internal path the shell may load: `/app/`, `/app/?tab=<known tab>`, or a canonical dashboard view path. */
+/** An app-internal path the shell may load: `/app/`, a legacy `/app/?tab=` selector, or a canonical dashboard URL. */
 export function isSafeAppPath(value: string): boolean {
   if (value.length === 0 || value.length > 256) return false;
   if (hasControlChars(value) || /\s|\\/.test(value)) return false;
   if (value === "/app/") return true;
   if (value.startsWith("/app/?tab=")) return APP_TABS.has(value.slice("/app/?tab=".length));
-  const canonical = /^\/([a-z][a-z0-9-]*)\/$/.exec(value);
-  const view = canonical?.[1];
-  return view !== undefined && APP_TABS.has(view);
+  const match = /^\/([a-z][a-z0-9-]*)\/(?:\?(.*))?$/.exec(value);
+  const view = match?.[1];
+  if (!view || !(CANONICAL_DASHBOARD_VIEWS as readonly string[]).includes(view)) return false;
+  const query = match?.[2];
+  if (!query) return true;
+  const allowedKeys = new Set(["tab", "task", "taskKind", "view"]);
+  const params = new URLSearchParams(query);
+  for (const [key, tab] of params.entries()) {
+    if (!allowedKeys.has(key)) return false;
+    if (key === "tab" && !APP_TABS.has(tab)) return false;
+  }
+  return true;
 }
 
 /** IPC gate (D4): only frames on the configured origin may call privileged handlers. */

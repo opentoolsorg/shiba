@@ -8,7 +8,7 @@ describe("role capability discovery", () => {
       const recommendation = roleCapabilityRecommendations(role);
       expect(recommendation.integrationIds.every((id) => INTEGRATION_CATALOG.some((entry) => entry.id === id))).toBe(true);
       expect(recommendation.mcpCatalogIds.every((id) => CURATED_MCP_VENDORS.some((entry) => entry.catalogId === id))).toBe(true);
-      expect(recommendation.setup.policyHref).toBe("/employee-tools/");
+      expect(recommendation.setup.policyHref).toBe("/custom-agents/?tab=employee-tools");
     }
   });
 
