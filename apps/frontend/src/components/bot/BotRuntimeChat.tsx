@@ -413,10 +413,11 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             {loading && visible.length === 0 ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading runtime chat…</p> : null}
             {emptyThread ? (
               <div className={`flex h-full flex-col items-center px-6 py-3 text-center ${main ? "justify-center" : "min-h-56 justify-center"}`}>
-                <AgentAvatar id={employee?.id ?? agentId} name={displayName} role={displayRole} mascotPreset={employee?.mascotPreset} look={employee?.look} avatar={employee?.avatar} size={72} decorative />
-                <p className="shiba-agent-display mt-4 max-w-xl text-balance text-[clamp(26px,3.4vw,36px)] leading-[1.12] text-[var(--fg)]">{displayName}</p>
-                <p className="mt-3 max-w-2xl text-[13px] leading-6 text-[var(--muted-foreground-1)]">No runtime messages yet. Chat stays lightweight; sandbox work starts only after the exact request is approved.</p>
-                <div role="group" className="mt-3 flex max-w-2xl flex-row flex-wrap items-center justify-center gap-x-1 gap-y-1" aria-label="Conversation starters">
+                <AgentAvatar id={employee?.id ?? agentId} name={displayName} role={displayRole} mascotPreset={employee?.mascotPreset} look={employee?.look} avatar={employee?.avatar} size={80} decorative />
+                <p className="mt-4 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 py-1 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{displayRole.replace(/-/g, " ")}</p>
+                <p className="shiba-agent-display mt-3 max-w-xl text-balance text-[clamp(28px,3.5vw,38px)] leading-[1.1] text-[var(--fg)]">{displayName}</p>
+                <p className="mt-3 max-w-2xl text-[13px] leading-6 text-[var(--muted-foreground-1)]">Ask a question, draft a plan, or pick up prior context. Nothing executes until you approve it.</p>
+                <div role="group" className="mt-4 flex max-w-2xl flex-row flex-wrap items-center justify-center gap-2" aria-label="Conversation starters">
                   {CHAT_STARTERS.map((starter) => (
                     <button
                       key={starter}
@@ -425,7 +426,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                         if (!draft.trim()) setDraft(starter);
                         else if (!draft.includes(starter)) setDraft(`${draft}\n\n${starter}`);
                       }}
-                      className="inline-flex min-h-11 items-center rounded-full px-2.5 text-[11px] text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11"
+                      className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3.5 text-[11px] text-[var(--muted-foreground-1)] transition-colors hover:border-[var(--input-border)] hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11"
                     >
                       {starter}
                     </button>

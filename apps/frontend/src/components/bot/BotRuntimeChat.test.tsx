@@ -54,7 +54,7 @@ describe("BotRuntimeChat", () => {
       throw new Error(`unexpected fetch ${path}`);
     }));
     render(<BotRuntimeChat agentId="agent-1" workspaceId={workspaceId} conversationId="thread-1" />);
-    expect(await screen.findByText(/No runtime messages yet/)).toBeTruthy();
+    expect(await screen.findByText(/Ask a question, draft a plan/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Runtime message/), { target: { value: "hello?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
     expect(await screen.findByText("Hello there")).toBeTruthy();
