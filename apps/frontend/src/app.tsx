@@ -17,7 +17,7 @@ import { useConversationRoomRealtime, type ConversationRoomMessage } from "./con
 import { useAgent, useAgentToolEvents } from "agents/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { startDashboardObservability } from "./observability";
-import { COMPUTER_DISPLAYS, DEFAULT_COMPUTER_DISPLAY, HARNESS_REASONING_EFFORTS, MAX_RUN_ATTACHMENTS, MAX_RUN_ATTACHMENT_BYTES, MAX_RUN_ATTACHMENTS_TOTAL_BYTES, onboardingTaskText, deriveOnboardingStatus, type OnboardingStepStatus, type ReasoningEffort, type RunAttachment, type TeamOnboardingTask, type AcpProvidersSnapshot, type ComputerDisplay } from "@shiba/shared";
+import { COMPUTER_DISPLAYS, DEFAULT_COMPUTER_DISPLAY, HARNESS_REASONING_EFFORTS, MAX_RUN_ATTACHMENTS, MAX_RUN_ATTACHMENT_BYTES, MAX_RUN_ATTACHMENTS_TOTAL_BYTES, onboardingTaskText, deriveOnboardingStatus, storedApprovalInputHash, type OnboardingStepStatus, type ReasoningEffort, type RunAttachment, type TeamOnboardingTask, type AcpProvidersSnapshot, type ComputerDisplay } from "@shiba/shared";
 import { normalizeRunStatus, type VMRun } from "./types";
 import { ActivityView } from "./components/ActivityView";
 import { ActivityReportView } from "./components/ActivityReportView";
@@ -1986,6 +1986,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             threadKey: approval.threadKey,
             approvalId,
             approved,
+            ...(storedApprovalInputHash(approval) ? { expectedInputHash: storedApprovalInputHash(approval) } : {}),
             ...(claimAction ? { claimAction } : {}),
           }),
         });

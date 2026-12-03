@@ -4405,7 +4405,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
         (typeof body.expectedInputHash !== "string" || !/^[a-f0-9]{64}$/.test(body.expectedInputHash)))
       return Response.json({ error: "Invalid approval input hash." }, { status: 400 });
     const expectedInputHash = body.expectedInputHash;
-    if (expectedInputHash !== undefined && this.approvalState.frozenRunHash(approvalId) !== expectedInputHash)
+    const frozenInputHash = () => this.approvalState.frozenRunHash(approvalId);
+    if ((source === "slack" && frozenInputHash() !== undefined && expectedInputHash === undefined) ||
+        (expectedInputHash !== undefined && frozenInputHash() !== expectedInputHash))
       return Response.json({ error: APPROVAL_STALE_HASH_REFUSAL }, { status: 409 });
     const storedApproval = this.approvals.find((record) => record.approvalId === approvalId && record.threadKey === threadKey);
     const isTeamApproval = Boolean(storedApproval?.orgId?.startsWith("team:") && storedApproval.collaborationHandoffId);
@@ -4515,7 +4517,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const committedAfterAuthority = this.approvalState.receipt(commandId);
     if (committedAfterAuthority?.threadKey === threadKey) return Response.json({ result: committedAfterAuthority.outcome });
     const now = Date.now();
-    if (expectedInputHash !== undefined && this.approvalState.frozenRunHash(approvalId) !== expectedInputHash)
+    if ((source === "slack" && frozenInputHash() !== undefined && expectedInputHash === undefined) ||
+        (expectedInputHash !== undefined && frozenInputHash() !== expectedInputHash))
       return Response.json({ error: APPROVAL_STALE_HASH_REFUSAL }, { status: 409 });
     const result = resolvePendingApproval(
       this.approvals,
