@@ -79,6 +79,12 @@ accuracy, campaign effectiveness, correct research conclusions or a safe
 operational procedure. Review those against the goal and underlying evidence.
 
 Downloads require the same authenticated owner and conversation as the run.
+
+Personal local execution (the approved authority-snapshot lane) does not
+support required deliverables: the snapshot freezes the exact task, so no
+deliverable instructions may be injected after approval, and capture
+validation is therefore not offered on that lane. Runs combining personal
+execution with required outputs are refused at validation.
 The retained files remain available from that run after refresh. Only requested
 outputs are retained as downloadable deliverables; ordinary run/list responses
 carry file metadata rather than document bodies.

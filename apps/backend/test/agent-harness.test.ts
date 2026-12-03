@@ -680,3 +680,40 @@ describe("sandbox and local wiring", () => {
     expect(plain[0]?.session).toBeUndefined();
   });
 });
+
+
+it("rejects personal local execution carrying required deliverables (authority snapshot boundary)", async () => {
+  // Regression: capture validation enforces expectedDeliverables, but personal
+  // execution must never receive injected instructions after freezing — the
+  // combination is refused at the lane validation seam instead of failing at
+  // capture with deliverables the agent was never told about.
+  const client: LocalDispatchClient = {
+    async dispatch() { throw new Error("must never dispatch"); },
+    async status() { throw new Error("must never poll"); },
+    async cancel() {},
+  };
+  const adapter = new LocalRuntimeAdapter(resolveHarness("claude-code"), { client, pollIntervalMs: 0 });
+  const input = {
+    repoUrl: "",
+    task: "triage inbox",
+    baseBranch: "main",
+    publishPullRequest: false,
+    sandboxId: "sb-local",
+    codingModel: "anthropic/claude-sonnet-4-6",
+    personalExecution: { machineId: "m1" },
+    expectedDeliverables: ["research/sources.json"],
+    route: { purpose: "coding" as const, connectionId: null, modelId: "anthropic/claude-sonnet-4-6", harness: "claude-code", policyVersion: 0 },
+  };
+  const settled = await adapter.runCodingTask({} as never, input as never, async () => {});
+  expect(settled.status).toBe("error");
+  expect(settled.summary).toContain("does not support required deliverables");
+  // and empty deliverables remain acceptable for personal lanes
+  const ok = { ...input, expectedDeliverables: [] };
+  // (dispatch would throw here, so we only assert the guard ordering indirectly:
+  //  the rejection above is the guard; a deliverables-free input passes it and
+  //  fails later inside dispatch — proving the guard is deliverables-specific)
+  const second = await adapter.runCodingTask({} as never, ok as never, async () => {}).catch((error) => error);
+  const secondResult = second instanceof Error ? second : second;
+  const message = secondResult instanceof Error ? secondResult.message : (secondResult as { summary?: string }).summary ?? "";
+  expect(message).not.toContain("does not support required deliverables");
+});

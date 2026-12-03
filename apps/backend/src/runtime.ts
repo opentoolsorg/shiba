@@ -1010,6 +1010,14 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
   ): Promise<CodingTaskResult> {
     const signals = opts?.signals ?? [];
     if (input.computer === true) return failureResult("A cloud desktop is not available on the local runtime.", 0, "", signals);
+    // Conservative authority boundary: personal execution preserves an exact
+    // approved authority snapshot, so its task must never be mutated with
+    // injected instructions — and capture validation cannot then enforce
+    // deliverables the agent was never told about. Reject the combination at
+    // this earliest lane-aware validation seam rather than failing at capture.
+    if (input.personalExecution && (input.expectedDeliverables ?? []).length) {
+      return failureResult("Personal local execution does not support required deliverables: the approved authority snapshot freezes the exact task.", 0, "", signals);
+    }
     const artifact = input.executionTarget?.kind === "artifact-workspace" ? input.executionTarget : undefined;
     if (input.executionTarget?.kind === "connected-app" || (artifact && (
       input.personalExecution || input.repoUrl || input.publishPullRequest || !artifact.expectedDeliverables.length ||
