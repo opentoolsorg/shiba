@@ -53,6 +53,25 @@ also parse. Each file can contain at most 16 KiB and the requested set at most
 supported. Hidden paths, parent traversal and duplicate names that differ only
 by case are refused.
 
+`research/sources.json` is checked further, as a typed source ledger: a JSON
+array whose entries each carry a non-empty `id` and `title`, a `url` or `path`,
+`evidence` describing what was actually used from the source, and optional
+`accessedAt` / `accessLimitations` strings. Ids must be unique and match the
+canonical grammar `[a-z][a-z0-9-]{0,31}` (lowercase letter start, lowercase
+alphanumerics and hyphens), which keeps citations unambiguous. An empty array
+is valid only as the documented no-source case. Every ledger id must be cited
+in `research/report.md` using the bracketed citation syntax `[s1]`, and every
+bracketed citation in the report must resolve to a ledger id — unknown
+citations fail the run. A bare id inside a longer word or a longer id (for
+example `s1` inside `s10`) does not count, and neither does ordinary Markdown
+link syntax (`[s1](https://…)` is a link, not a citation). The canonical
+contract lives in `packages/shared/src/research-ledger.ts` and is injected into
+every run expecting `research/sources.json`, so older saved bot templates
+follow the same rules. These are structural checks only: they prove the ledger
+is well-formed and that citations trace to it, never that a source says what
+the report claims, that the report's conclusions are correct, or that the
+evidence was interpreted faithfully.
+
 Missing or invalid required files fail the run. A partial set does not become
 a completed deliverable bundle. Downloaded content is checked against its
 recorded byte count and SHA-256 digest. Capture checks do not establish factual
@@ -60,6 +79,12 @@ accuracy, campaign effectiveness, correct research conclusions or a safe
 operational procedure. Review those against the goal and underlying evidence.
 
 Downloads require the same authenticated owner and conversation as the run.
+
+Personal local execution (the approved authority-snapshot lane) does not
+support required deliverables: the snapshot freezes the exact task, so no
+deliverable instructions may be injected after approval, and capture
+validation is therefore not offered on that lane. Runs combining personal
+execution with required outputs are refused at validation.
 The retained files remain available from that run after refresh. Only requested
 outputs are retained as downloadable deliverables; ordinary run/list responses
 carry file metadata rather than document bodies.
