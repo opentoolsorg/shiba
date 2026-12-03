@@ -3,6 +3,8 @@
  */
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import type { Env } from "../env.js";
+import { executeMeetingSummaryWorkflow, type MeetingSummaryWorkflowInput } from "../meeting-capture.js";
+import { queueMeetingPublicationApproval } from "../meeting-publication.js";
 import { generateSlackMedia, postSlackMediaResult, type SlackMediaResult, type SlackMediaWorkflowInput } from "../slack-media-output.js";
 import {
   getSlackImportJob,
@@ -78,5 +80,12 @@ export class SlackMediaWorkflow extends WorkflowEntrypoint<Env, SlackMediaWorkfl
     const result = await step.do("generate media", { retries: { limit: 0, delay: "1 second" }, timeout: "12 minutes" },
       () => generateSlackMedia(this.env, event.payload)).catch((): SlackMediaResult => ({ ok: false }));
     await step.do("post media in source thread", () => postSlackMediaResult(this.env, event.payload, result));
+  }
+}
+
+export class MeetingSummaryWorkflow extends WorkflowEntrypoint<Env, MeetingSummaryWorkflowInput> {
+  async run(event: WorkflowEvent<MeetingSummaryWorkflowInput>, step: WorkflowStep): Promise<void> {
+    await step.do("summarize transcript", { retries: { limit: 1, delay: "5 seconds" }, timeout: "10 minutes" }, () =>
+      executeMeetingSummaryWorkflow(this.env, event.payload, { queuePublication: queueMeetingPublicationApproval }));
   }
 }

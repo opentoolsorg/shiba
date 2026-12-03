@@ -1,7 +1,7 @@
 import { RepeatRoutineDialog } from "./components/RoutinesView";
 import { routineSourceFromRun, type RoutineSource } from "./routines";
 import { AppShell, AppAreaSidebar } from "./layouts/AppShell";
-import { isAppNavView, navigationLabel, pathForView, readNavigationView } from "./app-navigation";
+import { isAppNavView, isKnowledgeWikiPath, navigationLabel, pathForMemoryView, pathForView, readNavigationView } from "./app-navigation";
 import { connectedTaskDefault } from "./supported-task-routes";
 import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-search";
 /**
@@ -99,6 +99,7 @@ import { DiffView } from "./components/DiffView";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
 import { ApprovalsView } from "./components/ApprovalsView";
+import { OperationalInboxView } from "./components/OperationalInboxView";
 import { InboxTab } from "./components/InboxTab";
 import { IntegrationsView } from "./components/IntegrationsView";
 import { BrowserPanel } from "./components/BrowserPanel";
@@ -382,7 +383,7 @@ function settingsSectionFromSearch(search: string): string {
   return normalizeSettingsSection(new URLSearchParams(search).get("section") || "overview");
 }
 /** Views that work inside a team workspace; every other view is personal-only. */
-const TEAM_WORKSPACE_VIEWS: readonly string[] = ["home", "dashboard", "team", "work", "threads", "collaboration", "custom-agents", "skills", "providers", "integrations", "files", "notes", "projects", "settings"];
+const TEAM_WORKSPACE_VIEWS: readonly string[] = ["home", "dashboard", "team", "work", "operations", "threads", "collaboration", "custom-agents", "skills", "providers", "integrations", "files", "notes", "projects", "settings"];
 
 // Room/run links retain precedence over a view selector, including legacy /app links.
 function viewFromUrl(): AppNavView | null {
@@ -399,6 +400,11 @@ function workViewFromUrl(): WorkViewMode {
   if (typeof window === "undefined") return "list";
   const view = new URLSearchParams(window.location.search).get("view");
   return WORK_VIEW_MODES.find((mode) => mode === view) ?? "list";
+}
+
+function memoryViewFromUrl(): "facts" | "sources" | "sessions" | "wiki" {
+  if (typeof window !== "undefined" && isKnowledgeWikiPath(window.location.pathname)) return "wiki";
+  return "facts";
 }
 
 const SETUP_TOTAL_STEPS = 6;
@@ -542,7 +548,9 @@ export function App(): React.JSX.Element {
     if (notice) toast(notice);
   }, [notice]);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
-  const [memoryView, setMemoryView] = useState<"facts" | "sources" | "sessions">("facts");
+  const [memoryView, setMemoryView] = useState<"facts" | "sources" | "sessions" | "wiki">(memoryViewFromUrl);
+  const memoryViewRef = useRef(memoryView);
+  if (memoryViewRef.current !== memoryView) memoryViewRef.current = memoryView;
   const [memoryCounts, setMemoryCounts] = useState<Partial<MemoryCounts>>({});
   const [mailboxFolder, setMailboxFolder] = useState("inbox");
   const [mailboxAddress, setMailboxAddress] = useState("");
@@ -884,7 +892,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     const traversing = historyTraversal.current;
     historyTraversal.current = false;
     syncedView.current = mainView;
-    const base = pathForView(mainView);
+    const base = mainView === "memory" ? pathForMemoryView(memoryView) : pathForView(mainView);
     if (mainView === "settings") {
       const params = new URLSearchParams(first ? window.location.search : "");
       params.set("section", settingsSection);
@@ -938,7 +946,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     if (window.location.pathname === base) return;
     if (first) router.history.replace(base + window.location.search + window.location.hash);
     else router.history.push(base);
-  }, [mainView, settingsSection, selectedSessionId, analyticsRunId, botPage, teamWorkspaceId, threadLinkPending, router]);
+  }, [mainView, memoryView, settingsSection, selectedSessionId, analyticsRunId, botPage, teamWorkspaceId, threadLinkPending, router]);
 
   useEffect(() => {
     const onPop = () => {
@@ -948,7 +956,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       // changes. A same-view traversal (project to project, task to task) would
       // leave the flag armed, and the next navigation — opening Analytics, say —
       // would mistake itself for a traversal and keep the stale Projects address.
-      if (nextView !== syncedView.current) historyTraversal.current = true;
+      const nextMemoryView = memoryViewFromUrl();
+      const memoryModeChanged = view === "memory" && nextMemoryView !== memoryViewRef.current;
+      if (nextView !== syncedView.current || memoryModeChanged) historyTraversal.current = true;
+      if (view === "memory") setMemoryView(nextMemoryView);
       setWorkLocationTick((tick) => tick + 1);
       setWorkViewMode(workViewFromUrl());
       setAnalyticsRunId(view === "analytics" ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM) : null);
@@ -3122,6 +3133,18 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics],
   );
 
+  const openOperationalRun = useCallback(async (runId: string, sessionId?: string) => {
+    if (!teamWorkspaceId && sessionId && sessionId !== selectedSessionId) {
+      if (sessionId !== DEFAULT_THREAD_ID && !visibleWebSessions.some((session) => session.id === sessionId)) {
+        setNotice("The session that owns this run is no longer available.");
+        return;
+      }
+      const selected = await handleSelectSession(sessionId);
+      if (selected !== "ok") return;
+    }
+    inspectWork(runId, "run", "steps");
+  }, [teamWorkspaceId, selectedSessionId, visibleWebSessions, handleSelectSession, inspectWork]);
+
   sessionsNavRef.current = sessions;
   selectedNavIdRef.current = selectedRunId ?? selectedSessionId;
   selectSessionRef.current = (id: string) => {
@@ -3554,7 +3577,7 @@ function employeeConversationRoomTitle(name: string): string {
       />
     );
   } else if (mainView === "memory") {
-    destinationPanel = <MemoryPanel {...panelProps} active={memoryView} onSelect={(id) => setMemoryView(id as "facts" | "sources" | "sessions")} counts={privateData ? memoryCounts : noMemoryCounts} />;
+    destinationPanel = <MemoryPanel {...panelProps} active={memoryView} onSelect={(id) => setMemoryView(id as "facts" | "sources" | "sessions" | "wiki")} counts={privateData ? memoryCounts : noMemoryCounts} />;
   } else if (["dashboard", "analytics", "activity", "diff", "approvals"].includes(mainView)) {
     destinationPanel = <InsightsPanel {...panelProps} active={mainView} onSelect={(id) => { if (isNavId(id)) openView(id); }} pendingApprovalsCount={teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length} />;
   } else if (mainView === "automations") {
@@ -3934,6 +3957,16 @@ function employeeConversationRoomTitle(name: string): string {
               onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }} />
           ) : personalOnlyNotice ? (
             <section className="m-4 min-w-0 p-6 text-sm text-[var(--fg)]" aria-label="Personal workspace feature"><h1 className="text-xl font-medium">Open this feature in your personal workspace</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">This view uses personal or deployment settings. Team messages, context and results stay in the selected team’s shared chat and Work views.</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Switch to personal workspace</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => openView("threads")}>Open team chat</button></section>
+          ) : mainView === "operations" ? (
+            <OperationalInboxView
+              key={teamWorkspaceId || "personal"}
+              workspaceId={teamWorkspaceId || undefined}
+              onOpenApprovals={() => openView("approvals")}
+              onOpenAutomation={(automationId) => { setSelectedAutomationId(automationId ?? null); openView("automations"); }}
+              onOpenRun={(runId, sessionId) => { void openOperationalRun(runId, sessionId); }}
+              onOpenHandoff={(roomId, handoffId) => { roomRoute.clear(); setSharedRoomId(roomId); setSharedHandoffId(handoffId); setSharedEmployeeId(undefined); openView("threads"); }}
+              onOpenActivity={() => openView("activity")}
+            />
           ) : mainView === "inbox" ? null : mainView === "work" ? (
             <div className="flex min-h-0 flex-1 p-3 gap-3 overflow-hidden">
               <div id="work-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
