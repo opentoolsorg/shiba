@@ -31,7 +31,7 @@ Use product-role names in architecture and implementation names only where the c
 | Architecture role | Current implementation | Meaning |
 | --- | --- | --- |
 | **Employee Runtime** | `EmployeeRuntime` Durable Object | Provider-independent per-employee boundary for actor-private conversation state, working memory, routines, cancellation, recovery, resumable streams, lightweight inference/tool turns, and bounded inference-only employee delegation. It never edits a repository or directly performs external effects. |
-| **Goal/Plan Ledger** | D1 tables behind `/api/employee-goals` | Workspace-scoped planning and visibility records: owner, lead employee pinned to an immutable profile version, materials, deliverable contract, success criteria, limits, immutable plan versions, lineage links, and computed readiness. It never queues work, mints approvals, or grants authority. |
+| **Goal/Plan Ledger** | D1 tables behind `/api/employee-goals` | Workspace-scoped planning and visibility records: owner, lead employee pinned to an immutable profile version, materials, deliverable contract, success criteria, limits, immutable plan versions, lineage links, and computed readiness. A personal artifact-workspace goal may request execution through the existing run intake; that request only mints the normal frozen human approval and records approval/run lineage. The ledger itself never starts work or grants authority. |
 | **Room/Coding Orchestrator** | `CodingOrchestrator` Durable Object | Shared-room and repository-run spine: planning, approval queue, run lineage, delegation, and events. It coordinates room and repository work while `EmployeeRuntime` owns employee identity, conversation, memory, recovery, and lightweight execution state. |
 | **Run Execution Agent** | `OpenCodeAgent` Durable Object | Optional sandbox-side execution child. Despite the historical implementation name, it coordinates the selected harness/runtime and makes no model product decisions of its own. |
 | **Harness** | `opencode`, `claude-code`, `codex`, ACP lanes, etc. | A pluggable coding CLI/transport inside the repository execution lane, not the center of the product and not required for ordinary employee chat. |
@@ -62,6 +62,16 @@ consenting owner, and then reuses room membership, workspace, and Slack-audience
 checks; it does not create a deployment-wide room reader. The rest of the
 orchestrator is not yet behind the layer and must migrate in behavior-sized
 slices rather than file moves.
+
+`GET /api/operational-inbox` is a read-only aggregation facade over the scoped
+approval queue, automation occurrence state, room delegation rows, orchestrator
+run registries, and durable leaked-container records. It returns link-out
+triage items only; approvals, retries, cancellation, room execution, and
+sandbox teardown remain mutations owned by their existing surfaces. Run links
+carry the owning dashboard session where one exists. Source-read failures set
+`incomplete`/`incompleteSources`, and the protective orchestrator, room, or
+item caps set `truncated`, so partial coverage is never represented as an
+unqualified all-clear.
 
 ## Architectural spine
 

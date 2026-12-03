@@ -15,6 +15,31 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Completed runs can be saved as compiled skill drafts from the dashboard. The
+  compile preview parameterizes user-specific values, removes credential-shaped
+  values before storage, and saves only a draft that still needs review,
+  activation, and a fresh run approval before replay.
+- Meeting capture foundation: authenticated manual transcript intake accepts pasted
+  text or uploaded WebVTT/plain text, a workflow-owned summarization step produces
+  structured draft artifacts, and optional channel delivery is gated by an exact
+  meeting-summary publication approval. Teams Graph transcript webhook setup is
+  documented but not implemented because the current Teams adapter cannot fetch
+  transcripts.
+- Unified operational inbox at `/operations/`: a read-only triage view aggregating
+  pending approvals, failed or stalled automation occurrences, stalled delegations,
+  stale active runs, and leaked sandbox processes, with links back to the owning
+  operational surfaces.
+- Agent definition import for Claude Code, Codex, Cursor, and OpenClaw source
+  files. The employees area can paste or upload static definitions, review the
+  parsed employee bundle and untranslated-field notes, then create only an
+  archived draft employee; imported tool grants are mapped as Ask/needs-approval
+  capabilities and never as active connection, resource, sandbox, or autonomous
+  execution authority.
+- Personal artifact-workspace employee goals can request execution through
+  the ordinary frozen human approval flow, retain exact approval/run lineage,
+  and reflect deliverable review state back on the goal. Team workspace,
+  repository, and supplied-events goal execution remain explicitly unavailable
+  in this slice.
 - MCP server-mode collaboration reads: scoped `list_rooms` and `read_messages`
   tools on the existing `/mcp` gateway, plus dashboard approval links in
   `queue_run` and run approval listings. Approval remains human-only; there is

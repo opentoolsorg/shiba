@@ -1,5 +1,6 @@
 export type AppNavView =
   | "work"
+  | "operations"
   | "dashboard"
   | "tasks"
   | "threads"
@@ -36,6 +37,7 @@ export interface AppNavItem {
 
 export const APP_NAV_ITEMS: AppNavItem[] = [
   { id: "work", label: "Work", description: "Tasks, Board & Timeline" },
+  { id: "operations", label: "Inbox", description: "Operational approvals, stalls and orphaned work" },
   { id: "tasks", label: "Tasks", description: "Agent task queues & handoff" },
   { id: "threads", label: "Threads", description: "Conversations & Live Sessions" },
   { id: "diff", label: "Pull requests", description: "Code Changes & Git Diffs" },
@@ -84,7 +86,7 @@ export const APP_AREAS: readonly {
     id: "work",
     label: "Work",
     defaultView: "work",
-    views: ["work", "tasks", "approvals", "diff", "swarm", "dashboard"],
+    views: ["work", "operations", "tasks", "approvals", "diff", "swarm", "dashboard"],
   },
   { id: "chat", label: "Chat", defaultView: "threads", views: ["threads", "collaboration"] },
   {
@@ -122,7 +124,16 @@ function readView(raw: string | null): AppNavView | null {
 export function pathForView(view: AppNavView): string {
   return `/${view}/`;
 }
+
+export function isKnowledgeWikiPath(pathname: string): boolean {
+  return pathname === "/knowledge/wiki" || pathname === "/knowledge/wiki/";
+}
+
+export function pathForMemoryView(view: string): string {
+  return view === "wiki" ? "/knowledge/wiki/" : pathForView("memory");
+}
 export function readNavigationView(pathname: string, search: string): AppNavView | null {
+  if (isKnowledgeWikiPath(pathname)) return "memory";
   const params = new URLSearchParams(search);
   const pathView = readView(pathname.split("/")[1] ?? null);
   // Work's layout uses ?view=; it is not the legacy destination selector.

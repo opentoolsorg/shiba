@@ -2,7 +2,7 @@
   "name": "@shiba/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Shiba landing + docs: Astro/Nimbus site copied into public/ at build time.",
+  "description": "The workspace for your AI employees.",
   "type": "module",
   "scripts": {
     "build": "astro build",

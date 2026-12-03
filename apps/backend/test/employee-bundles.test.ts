@@ -170,6 +170,62 @@ describe("personal reviewed employee bundles", () => {
     expect(() => validateEmployeeBundle(value)).toThrow("too large");
   });
 
+
+  it("previews and imports an OpenClaw definition with every mapped grant locked to ask", async () => {
+    const { env, sqlite } = bindings();
+    const definition = {
+      sourceFormat: "openclaw",
+      files: [
+        { path: "openclaw.yaml", content: `agents:
+  entries:
+    main:
+      identity:
+        name: Import reviewer
+      tools:
+        allow: [integrations.execute, browser]
+        deny: [exec]
+` },
+        { path: "AGENTS.md", content: "Prepare evidence-backed review drafts only." },
+      ],
+    };
+    const previewResponse = await handleEmployeeBundles(req("definition-preview", definition), env);
+    expect(previewResponse?.status).toBe(200);
+    if (!previewResponse) throw new Error("definition preview missing");
+    const preview = await previewResponse.json() as Awaited<ReturnType<typeof previewEmployeeBundle>> & { translation: { toolGrants: Array<{ approval: string }> } };
+    expect(preview.translation.toolGrants.length).toBe(2);
+    expect(preview.translation.toolGrants.every((grant) => grant.approval === "needs-approval")).toBe(true);
+    expect(preview.recipe.toolGrants.every((grant) => grant.approval === "needs-approval")).toBe(true);
+    expect(preview.recipe.profile.instructions).toContain("Imported restrictions");
+
+    const importResponse = await handleEmployeeBundles(req("import", {
+      previewId: preview.previewId, expectedDigest: preview.digest, recipe: preview.recipe, importId: "import-openclaw", reviewed: true,
+    }), env);
+    expect(importResponse?.status).toBe(201);
+    if (!importResponse) throw new Error("definition import missing");
+    const result = await importResponse.json() as { employeeId: string; toolGrantsState: string; toolGrantCount: number };
+    expect(result).toMatchObject({ toolGrantsState: "needs_approval", toolGrantCount: 2 });
+    const levels = sqlite.prepare("SELECT capability_id,level FROM employee_tool_levels WHERE employee_id=? ORDER BY capability_id").all(result.employeeId);
+    expect(levels).toEqual([
+      { capability_id: "mcp:shiba:browser_open", level: "ask" },
+      { capability_id: "mcp:shiba:integrations.execute", level: "ask" },
+    ]);
+    const profile = await getCustomAgentById(env, "org-a", result.employeeId, { includeArchived: true });
+    expect(profile?.config.toolScopes).toEqual(["mcp:shiba:integrations.execute", "mcp:shiba:browser_open"]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM employee_tool_grants WHERE employee_id=?").get(result.employeeId)).toEqual({ n: 0 });
+  });
+
+
+  it("returns an honest 400 for malformed source definitions before creating a preview", async () => {
+    const { env, sqlite } = bindings();
+    const response = await handleEmployeeBundles(req("definition-preview", {
+      sourceFormat: "codex", files: [{ path: "config.toml", content: "model = [broken" }, { path: "AGENTS.md", content: "Inspect." }],
+    }), env);
+    expect(response?.status).toBe(400);
+    if (!response) throw new Error("definition error response missing");
+    expect(await response.json()).toMatchObject({ error: expect.stringContaining("malformed TOML") });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM employee_bundle_previews").get()).toEqual({ n: 0 });
+  });
+
   it("requires a same-origin authenticated human review and bounds bytes before JSON parsing", async () => {
     const { env } = bindings();
     auth.principal = true;

@@ -291,6 +291,11 @@
       "binding": "AUTOMATION_RUN_WORKFLOW",
       "name": "shiba-automation-run-dogfood",
       "class_name": "AutomationRunWorkflow"
+    },
+    {
+      "binding": "MEETING_SUMMARY_WORKFLOW",
+      "name": "shiba-meeting-summary-dogfood",
+      "class_name": "MeetingSummaryWorkflow"
     }
   ],
   "vectorize": [

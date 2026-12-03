@@ -420,7 +420,7 @@ export const MARKETING_NAV_MENUS: MarketingNavMenu[] = [
 	{
 		id: 'resources',
 		label: 'Resources',
-		activePrefixes: ['/docs/', '/research/', '/blog/', '/why-shiba/', '/about/'],
+		activePrefixes: ['/docs/', '/research/', '/blog/', '/why-shiba/', '/about/', '/pricing/', '/licensing/', '/security/', '/compare/'],
 		groups: [
 			{
 				title: 'Learn',
@@ -524,6 +524,30 @@ export const MARKETING_NAV_MENUS: MarketingNavMenu[] = [
 						description: 'The product thesis',
 						href: '/why-shiba/',
 						icon: Robot01Icon,
+					},
+					{
+						title: 'Pricing',
+						description: 'Self-host and license paths',
+						href: '/pricing/',
+						icon: ChartEvaluationIcon,
+					},
+					{
+						title: 'Licensing',
+						description: 'AGPL and commercial rights',
+						href: '/licensing/',
+						icon: File01Icon,
+					},
+					{
+						title: 'Security',
+						description: 'Approval and key boundaries',
+						href: '/security/',
+						icon: SecurityCheckIcon,
+					},
+					{
+						title: 'Compare Viktor',
+						description: 'Operating model differences',
+						href: '/compare/viktor/',
+						icon: ValidationApprovalIcon,
 					},
 					{
 						title: 'About',
