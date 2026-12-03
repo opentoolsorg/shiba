@@ -29,6 +29,7 @@
       ],
       "ignoreBinaries": [
         "check",
+        "convert",
         "preview"
       ],
       "ignoreDependencies": [
