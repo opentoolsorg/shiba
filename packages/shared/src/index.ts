@@ -8,6 +8,7 @@ export * from "./agent-definition-import.js";
 export * from "./audit.js";
 export * from "./observability.js";
 export * from "./approvals.js";
+export * from "./approval-presentation.js";
 export * from "./chat.js";
 export * from "./computer.js";
 export * from "./decide.js";
