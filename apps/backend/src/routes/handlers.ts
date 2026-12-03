@@ -350,6 +350,10 @@ export const handlers = {
       ? (await import("../acp-provider-routes.js")).handleAcpProviders(request, env)
       : null;
   },
+  async customEndpointResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../custom-endpoint-routes.js")).handleCustomEndpoints(request, env);
+  },
   async capabilityCatalogResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleCapabilityCatalog(request, env);

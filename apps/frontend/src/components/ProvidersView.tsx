@@ -5,6 +5,7 @@ import { desktopCanSignInClaude } from "../desktop-provider";
 import { describeProviderRoute } from "../supported-task-routes";
 import { LoadErrorState } from "./LoadErrorState";
 import { ConnectionsCard } from "./ModelRoutingSection";
+import { CustomEndpointsCard } from "./CustomEndpointsCard";
 import { providerPhaseLabel } from "./provider-phase";
 import { EmptyState, StatusNotice } from "./surface";
 import { ToneChip } from "./ToneChip";
@@ -863,6 +864,8 @@ export function ProvidersBoard({
               )}
             </section>
           )}
+
+          {scope === "personal" ? <CustomEndpointsCard /> : null}
 
           {!embedded ? <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border-1)] pb-2">

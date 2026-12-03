@@ -13,7 +13,9 @@ import { userProviderOAuthStub } from "./user-provider-oauth-do.js";
 import { parseResolvedCodexCredential, resolveCodexSubscriptionAuthJson } from "./codex-subscription-credential.js";
 import { sanitizeContainerHeaders, stripCredentialParams } from "./provider-gateway.js";
 import { getDecryptedOrgModelKey } from "./org-model-keys-store.js";
-import { kindForHost, readProviderSecretForOrg, type UserSecretKind } from "./user-provider-keys.js";
+import { customEndpointSecretKind, kindForHost, readProviderSecretForOrg, readUserProviderSecret, type UserSecretKind } from "./user-provider-keys.js";
+import { validateCustomEndpointBaseURL } from "./custom-endpoints.js";
+import { isCustomEndpointId } from "@shiba/shared";
 import { DRY_RUN_REFUSAL, dryRunAllowsRepositoryRequest } from "@shiba/shared";
 import { recordBlockedWrite } from "./dry-run.js";
 import { hostedProviderStoppedResponse, isHostedProviderAccessStopped } from "./hosted-provider-kill-switch.js";
@@ -379,6 +381,75 @@ export function forwardQwen(request: Request, env: EgressEnv, ctx?: OutboundHand
 /** Mistral La Plateforme. */
 export function forwardMistral(request: Request, env: EgressEnv, ctx?: OutboundHandlerCtx): Promise<Response> {
   return forwardProvider(request, env, "api.mistral.ai", ctx);
+}
+
+/**
+ * Custom OpenAI-compatible endpoint (per-user BYOK). The per-run named rule
+ * carries the frozen pin — connectionId, baseURL, host — resolved server-side
+ * at queue time; the model string is never a URL. The destination is
+ * re-validated against that pin exactly the way fetchWithUserKey validates
+ * fixed providers (scheme/host/port/userinfo/path prefix), and the key is
+ * read only from the initiating user's own vault record: a run without the
+ * pin, without the initiator, or without the key fails closed.
+ */
+export async function forwardCustomEndpoint(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
+  const params = (ctx?.params ?? {}) as Record<string, unknown>;
+  const connectionId = typeof params.connectionId === "string" ? params.connectionId : "";
+  const baseURL = typeof params.baseURL === "string" ? params.baseURL : "";
+  const host = typeof params.host === "string" ? params.host : "";
+  if (!isCustomEndpointId(connectionId) || baseURL === "" || host === "") {
+    return new Response("Invalid custom endpoint destination.", { status: 403 });
+  }
+  let validated: ReturnType<typeof validateCustomEndpointBaseURL>;
+  try {
+    validated = validateCustomEndpointBaseURL(baseURL);
+  } catch {
+    return new Response("Invalid custom endpoint destination.", { status: 403 });
+  }
+  if (validated.baseURL !== baseURL || validated.host !== host) {
+    return new Response("Invalid custom endpoint destination.", { status: 403 });
+  }
+  const target = new URL(request.url);
+  if (
+    target.protocol !== "https:" ||
+    target.hostname.toLowerCase() !== host ||
+    target.port !== validated.port ||
+    target.username !== "" ||
+    target.password !== "" ||
+    (validated.pathPrefix !== "" &&
+      target.pathname !== validated.pathPrefix &&
+      !target.pathname.startsWith(`${validated.pathPrefix}/`))
+  ) {
+    return new Response("Invalid custom endpoint destination.", { status: 403 });
+  }
+  if (request.method !== "POST" && request.method !== "GET") {
+    return new Response("Method not allowed.", { status: 405 });
+  }
+  const userId = ctx?.initiatorUserId?.trim();
+  if (!userId) {
+    return new Response("Custom endpoint runs require an initiating user.", { status: 503 });
+  }
+  const secret = await readUserProviderSecret(env, userId, customEndpointSecretKind(connectionId));
+  if (secret === null) {
+    return new Response("The key for this custom endpoint is missing — reconnect it in Settings → Providers.", { status: 503 });
+  }
+  target.search = stripCredentialParams(target.search);
+  const headers = outboundHeaders(request);
+  headers.set("Authorization", `Bearer ${secret}`);
+  try {
+    return await fetch(target, {
+      method: request.method,
+      headers,
+      body: request.method === "POST" ? request.body : undefined,
+      redirect: "manual",
+    });
+  } catch {
+    return new Response("Custom endpoint request failed.", { status: 502 });
+  }
 }
 
 /**

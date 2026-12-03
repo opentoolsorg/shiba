@@ -51,6 +51,18 @@ auto-answered permission requests with per-call timeouts), and emits the
 run lane's normal event stream — credentials ride the provider's existing
 BYOK/worker-secret lane, so ACP lanes add no new auth surface.
 
+`opencode-acp` additionally serves user-connected OpenAI-compatible endpoints
+(BYOK custom endpoints). A run selects one with the model string
+`custom/<connectionId>/<model-id>`; resolution freezes the endpoint's base URL
+and host onto the approved route (`route.customEndpoint`), and the harness
+writes an opencode config whose provider block carries the frozen baseURL plus
+the dummy key — the wire model passed to opencode is the bare model id with the
+connection segment stripped. The endpoint host joins the run's egress allowlist
+only from that frozen pin, never from the model text, and the run's outbound
+config carries a `customEndpoint` pin override so the egress proxy can inject
+the connecting user's key. Custom-endpoint runs therefore require the frozen
+route; a custom model string without the pin fails before spawn.
+
 Defaults live in `harness/index.ts` (`HARNESS_DEFAULT_MODELS`) and are
 overridable per deploy (`CODING_MODEL`, `CLAUDE_CODE_MODEL`, `CODEX_MODEL`,
 `DEVIN_MODEL`, `GROK_MODEL`, `PI_MODEL`) and per run via the delegate tool's

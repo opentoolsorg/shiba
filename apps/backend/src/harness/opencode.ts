@@ -22,7 +22,7 @@ import {
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
-import type { RunUsage } from "@shiba/shared";
+import { customEndpointWireModel, parseCustomEndpointModel, type RunUsage } from "@shiba/shared";
 
 /** OpenCode is multi-provider; the gateway decides which are actually reachable. */
 export const OPENCODE_PROVIDERS = ["google", "anthropic", "openai", "xai", "opencode-go", "openrouter", "groq", "github-copilot", "kimi-code", "meta",
@@ -135,6 +135,35 @@ function summarizeUnknown(record: Record<string, unknown>): string {
  */
 export function buildOpencodeConfig(input: CodingTaskInput): Record<string, unknown> {
   const model = input.codingModel;
+  const custom = parseCustomEndpointModel(model);
+  if (custom !== null) {
+    // The endpoint pin is the frozen route's — resolved server-side at queue
+    // time — never the model text. Without it the run is not an approved
+    // custom endpoint run and no base URL exists to write.
+    const pin = input.route?.customEndpoint;
+    if (pin === undefined || pin.connectionId !== custom.connectionId) {
+      throw new Error("Custom endpoint runs require the frozen route's endpoint pin.");
+    }
+    return {
+      $schema: "https://opencode.ai/config.json",
+      // OpenCode's provider/model grammar takes the upstream id only — the
+      // connection id segment is Shiba's routing vocabulary.
+      model: customEndpointWireModel(model),
+      enabled_providers: ["custom"],
+      autoupdate: false,
+      provider: {
+        custom: {
+          npm: "@ai-sdk/openai-compatible",
+          name: "Custom endpoint",
+          models: { [custom.modelId]: { name: custom.modelId } },
+          options: {
+            apiKey: DUMMY_PROVIDER_KEY,
+            baseURL: pin.baseURL,
+          },
+        },
+      },
+    };
+  }
   const provider = assertSupportedModel("opencode", OPENCODE_PROVIDERS, model);
   const compatible = OPENAI_COMPATIBLE_PROVIDERS[provider];
   return {
@@ -169,12 +198,28 @@ export function buildOpencodeArgv(input: CodingTaskInput, workdir: string): stri
     "--format",
     "json",
     "--model",
-    input.codingModel,
+    customEndpointWireModel(input.codingModel),
     ...(input.route?.reasoningEffort ? ["--variant", input.route.reasoningEffort] : []),
     "--dir",
     workdir,
     input.task,
   ];
+}
+
+/**
+ * Per-run egress rule for a frozen custom endpoint route: the exact host the
+ * endpoint lives on, routed through the customEndpoint named handler with
+ * the pin as params. The handler re-validates destination and attaches the
+ * initiating user's key — the container only ever holds the dummy.
+ */
+export function customEndpointEgressOverrides(input: CodingTaskInput): { host: string; handler: string; params?: Record<string, string> }[] {
+  const pin = input.route?.customEndpoint;
+  if (pin === undefined) return [];
+  return [{
+    host: pin.host,
+    handler: "customEndpoint",
+    params: { connectionId: pin.connectionId, baseURL: pin.baseURL, host: pin.host },
+  }];
 }
 
 export class OpenCodeHarness implements AgentHarness {
@@ -213,6 +258,10 @@ export class OpenCodeHarness implements AgentHarness {
 
   parseEvent(line: string, sanitize?: HarnessTextSanitizer): HarnessEvent | null {
     return parseOpencodeEvent(line, sanitize);
+  }
+
+  egressOverrides(input: CodingTaskInput) {
+    return customEndpointEgressOverrides(input);
   }
   /** T43 declared capabilities — the gates read this, not the name. */
   capabilities(_model?: string): HarnessCapabilities {

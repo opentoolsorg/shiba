@@ -539,6 +539,14 @@ export const ROUTES: readonly RouteEntry[] = [
     handlers.acpProviderResponse,
   ),
   route(
+    "customEndpointResponse",
+    "authenticated",
+    "*",
+    "^/api/custom-endpoints(?:/|$)",
+    "session",
+    handlers.customEndpointResponse,
+  ),
+  route(
     "capabilityCatalogResponse",
     "authenticated",
     "*",

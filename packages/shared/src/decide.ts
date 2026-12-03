@@ -293,6 +293,13 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
       if (run.runId === command.runId) {
         const storedRoute = run.route;
         const inputRoute = command.input.route;
+        const sameCustomEndpoint =
+          storedRoute?.customEndpoint === inputRoute?.customEndpoint ||
+          (storedRoute?.customEndpoint !== undefined &&
+            inputRoute?.customEndpoint !== undefined &&
+            storedRoute.customEndpoint.connectionId === inputRoute.customEndpoint.connectionId &&
+            storedRoute.customEndpoint.baseURL === inputRoute.customEndpoint.baseURL &&
+            storedRoute.customEndpoint.host === inputRoute.customEndpoint.host);
         const sameRoute =
           storedRoute === inputRoute ||
           (storedRoute !== undefined &&
@@ -302,7 +309,8 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
             storedRoute.modelId === inputRoute.modelId &&
             storedRoute.harness === inputRoute.harness &&
             storedRoute.policyVersion === inputRoute.policyVersion &&
-            storedRoute.reasoningEffort === inputRoute.reasoningEffort);
+            storedRoute.reasoningEffort === inputRoute.reasoningEffort &&
+            sameCustomEndpoint);
         // A replay is the same intent only when every field the queue froze
         // onto the record matches — identity (queuedBy), the approved route,
         // account-scoped auth/continuation keys, and the sandbox it named.

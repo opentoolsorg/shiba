@@ -11,7 +11,7 @@
  * connection, or a model outside the connection's namespace throws *before*
  * the approval card is minted — never inside a container.
  */
-import { HARNESS_REASONING_EFFORTS, type ReasoningEffort } from "@shiba/shared";
+import { HARNESS_REASONING_EFFORTS, parseCustomEndpointModel, type ReasoningEffort } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { HARNESS_NAMES } from "./harness/index.js";
 import { modelConfigStub } from "./model-config-do.js";
@@ -138,11 +138,66 @@ export function resolveCodingRoute(
 }
 
 /**
+ * Freeze the route for a `custom/<connectionId>/<model>` run. The endpoint
+ * pin comes from the stored connection record — looked up by the caller for
+ * the initiating user — never from the model text. Pure and fail-closed:
+ * the harness must be opencode-acp, the model must parse, and its connection
+ * id must match the pin.
+ */
+export function resolveCustomCodingRoute(
+  requested: { model: string; harness: string; reasoningEffort?: ReasoningEffort },
+  endpoint: { connectionId: string; baseURL: string; host: string },
+  policyVersion: number,
+): ApprovedRoute {
+  const effort = requested.reasoningEffort;
+  if (effort !== undefined && !(HARNESS_REASONING_EFFORTS[requested.harness] ?? []).includes(effort)) {
+    throw new Error(`Harness "${requested.harness}" does not support reasoning effort "${effort}".`);
+  }
+  if (requested.harness !== "opencode-acp") {
+    throw new Error("Custom endpoints run on the opencode-acp harness.");
+  }
+  const parsed = parseCustomEndpointModel(requested.model);
+  if (parsed === null) {
+    throw new Error("Custom endpoint models use the form custom/<connection-id>/<model-id>.");
+  }
+  if (parsed.connectionId !== endpoint.connectionId) {
+    throw new Error("The model's connection id does not match the resolved custom endpoint.");
+  }
+  return {
+    purpose: "coding",
+    connectionId: endpoint.connectionId,
+    modelId: requested.model,
+    harness: requested.harness,
+    policyVersion,
+    ...(effort !== undefined ? { reasoningEffort: effort } : {}),
+    customEndpoint: {
+      connectionId: endpoint.connectionId,
+      baseURL: endpoint.baseURL,
+      host: endpoint.host,
+    },
+  };
+}
+
+/**
  * Revalidate a frozen route just before dispatch. The connection may have
  * been disabled or deleted since approval; a stale route must fail the run
- * honestly, never silently substitute another model.
+ * honestly, never silently substitute another model. Custom endpoint routes
+ * carry their own pin — the ModelConfig catalog never held them — so this
+ * check validates the pin's internal consistency; the async credential and
+ * existence recheck happens at the dispatch gate (revalidateCustomEndpointRoute).
  */
 export function revalidateCodingRoute(snapshot: ModelConfigSnapshot, route: ApprovedRoute): string | null {
+  if (route.customEndpoint !== undefined) {
+    const parsed = parseCustomEndpointModel(route.modelId);
+    if (
+      parsed === null ||
+      parsed.connectionId !== route.customEndpoint.connectionId ||
+      route.connectionId !== route.customEndpoint.connectionId
+    ) {
+      return "The approved custom endpoint route is inconsistent.";
+    }
+    return null;
+  }
   if (route.connectionId === null) return null;
   const connection = snapshot.connections.find((entry) => entry.id === route.connectionId);
   if (!connection) {

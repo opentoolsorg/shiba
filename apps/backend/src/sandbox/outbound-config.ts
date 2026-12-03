@@ -13,7 +13,8 @@ export type NamedOutboundHandler =
   | "cursorSubscription"
   | "cursorUser"
   | "antigravityUser"
-  | "xaiUser";
+  | "xaiUser"
+  | "customEndpoint";
 
 /** Host → either a built-in forwarder (egress.ts) or a named handler slot. */
 export type OutboundHostRule =

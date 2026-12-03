@@ -173,7 +173,9 @@ import { verifyRunAttachments } from "../run-attachments.js";
 import { COMPUTER_PREVIEW_MESSAGE, resolveRuntimeName } from "../runtime.js";
 import { freezeRuntimeForApproval } from "../runtime-intake.js";
 import { assertRunPreflight } from "../run-preflight.js";
-import { readModelConfig, resolveCodingRoute, revalidateCodingRoute } from "../model-policy.js";
+import { readModelConfig, resolveCodingRoute, resolveCustomCodingRoute, revalidateCodingRoute } from "../model-policy.js";
+import { getCustomEndpoint, endpointPinFor, revalidateCustomEndpointRoute } from "../custom-endpoints.js";
+import { parseCustomEndpointModel } from "@shiba/shared";
 import { initiatorUserIdFromOrchestratorName } from "../subscription-routing.js";
 import { type CodingTaskInput, type CodingTaskResult, formatAgentToolInput, parseAgentResult } from "../opencode-input.js";
 import { appendBatch } from "../orchestration/event-log.js";
@@ -2035,22 +2037,55 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const userId = initiatorUserIdFromOrchestratorName(this.name);
     const pinned = input.role !== undefined
       ? resolveRoleModel(this.env, input.role, snapshot.policy.rolePins, snapshot) : null;
-    const personalDefault = userId && !pinned && !input.harness && !input.connectionId
+    // A custom endpoint model string IS an explicit connection selection —
+    // it names the per-user connection in its first segment — so it wins
+    // over the connected-provider default exactly like a typed harness does.
+    const customParsed = parseCustomEndpointModel(pinned?.model ?? input.codingModel?.trim() ?? "");
+    const personalDefault = userId && !pinned && !input.harness && !input.connectionId && customParsed === null
       ? await connectedDefaultForUser(this.env, userId) : null;
-    const selected = personalDefault
+    let selected = personalDefault
       ? { ...input, harness: personalDefault.harness as DelegateInput["harness"], codingModel: personalDefault.defaultModel }
       : input;
+    if (customParsed !== null) {
+      const explicitHarness = pinned?.harness ?? input.harness;
+      if (explicitHarness !== undefined && explicitHarness !== "opencode-acp") {
+        throw new Error("Custom endpoints run on the opencode-acp harness — select it or leave the harness unset.");
+      }
+      selected = { ...selected, harness: "opencode-acp" as DelegateInput["harness"] };
+    }
     const { harness, codingModel } = this.resolveHarnessAndModel(selected, snapshot.policy.rolePins, snapshot);
-    const route = resolveCodingRoute(
-      personalDefault ? { ...snapshot, connections: [] } : snapshot,
-      {
-        connectionId: input.connectionId?.trim() || null,
-        model: codingModel,
-        harness,
-        ...(input.reasoningEffort !== undefined ? { reasoningEffort: input.reasoningEffort } : {}),
-      },
-      { initiatorUserId: initiatorUserIdFromOrchestratorName(this.name) },
-    );
+    const route = customParsed !== null
+      ? resolveCustomCodingRoute(
+          {
+            model: codingModel,
+            harness,
+            ...(input.reasoningEffort !== undefined ? { reasoningEffort: input.reasoningEffort } : {}),
+          },
+          await (async () => {
+            if (!userId) {
+              throw new Error("Custom endpoints need a signed-in user — queue this task from a personal session.");
+            }
+            if (input.connectionId?.trim() && input.connectionId.trim() !== customParsed.connectionId) {
+              throw new Error("A custom endpoint model names its own connection — do not also pass connectionId.");
+            }
+            const record = await getCustomEndpoint(this.env, userId, customParsed.connectionId);
+            if (record === null) {
+              throw new Error("This custom endpoint no longer exists — reconnect it in Settings → Providers.");
+            }
+            return endpointPinFor(record);
+          })(),
+          snapshot.policy.version,
+        )
+      : resolveCodingRoute(
+          personalDefault ? { ...snapshot, connections: [] } : snapshot,
+          {
+            connectionId: input.connectionId?.trim() || null,
+            model: codingModel,
+            harness,
+            ...(input.reasoningEffort !== undefined ? { reasoningEffort: input.reasoningEffort } : {}),
+          },
+          { initiatorUserId: initiatorUserIdFromOrchestratorName(this.name) },
+        );
     await assertRunPreflight(
       this.env,
       {
@@ -2645,7 +2680,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
             ));
             const routeProblem = reserved.personalExecution
               ? (yield* tryRunPromise(() => revalidatePersonalExecutionSnapshot(this.env, reserved.personalExecution!))) ? null : "Personal execution grant changed."
-              : revalidateCodingRoute(yield* tryRunPromise(() => readModelConfig(this.env)), route);
+              : revalidateCodingRoute(yield* tryRunPromise(() => readModelConfig(this.env)), route) ??
+                (route.customEndpoint !== undefined
+                  ? yield* tryRunPromise(() =>
+                      revalidateCustomEndpointRoute(this.env, initiatorUserIdFromOrchestratorName(this.name), route))
+                  : null);
             if (routeProblem !== null) {
               return yield* Effect.fail(toTaggedError(
                 "internal_error", `Approved route is no longer available: ${routeProblem}`,

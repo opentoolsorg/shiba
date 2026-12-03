@@ -1,5 +1,6 @@
 import { userOAuthStatus, userProviderOAuthReady } from "./user-provider-oauth-store.js";
 import { readUserProviderSecret, type UserSecretKind } from "./user-provider-keys.js";
+import { revalidateCustomEndpointRoute } from "./custom-endpoints.js";
 /**
  * Fail-closed checks before a run is queued or an approval card is minted.
  * Surfaces the same credential gaps the setup doctor reports — never after
@@ -59,7 +60,15 @@ export async function assertModelRunPreflight(
 ): Promise<void> {
   const harness = resolveHarness(params.harness, env);
 
-  if (params.route.connectionId !== null) {
+  if (params.route.customEndpoint !== undefined) {
+    // Custom endpoints never join the ModelConfig catalog: the pin frozen
+    // into the route is the connection. Existence, ownership, and the key
+    // are rechecked against the per-user store — fail closed when any moved.
+    const problem = await revalidateCustomEndpointRoute(env, params.initiatorUserId, params.route);
+    if (problem !== null) {
+      throw new Error(problem);
+    }
+  } else if (params.route.connectionId !== null) {
     const connection = snapshot.connections.find((c) => c.id === params.route.connectionId);
     if (!connection) {
       throw new Error("The selected model connection no longer exists — pick another in the composer or Settings.");
@@ -100,13 +109,15 @@ export async function assertModelRunPreflight(
     params.route.connectionId === null && !localDaemon && !verifyStandinEnabled(env)) {
     throw new Error("Connect this provider in Settings → Providers before starting this task.");
   }
-  const hostedGateway = !localDaemon && (params.route.connectionId !== null ||
+  const customEndpoint = params.route.customEndpoint !== undefined;
+  const hostedGateway = !localDaemon && !customEndpoint && (params.route.connectionId !== null ||
     (catalog?.credential.kind === "ai-gateway-byok" && !personalKey && !personalOAuth));
   if (hostedGateway && isHostedProviderAccessStopped(env)) {
     throw new Error(`${HOSTED_PROVIDER_KILL_SWITCH_MESSAGE} Connect your own provider in Settings → Providers, or ask an admin to clear SHIBA_HOSTED_PROVIDER_KILL_SWITCH.`);
   }
   if (
     catalog?.credential.kind === "ai-gateway-byok" &&
+    !customEndpoint &&
     !env.AI_GATEWAY_TOKEN?.trim() &&
     !verifyStandinEnabled(env) &&
     !localDaemon &&

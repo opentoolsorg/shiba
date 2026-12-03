@@ -28,6 +28,7 @@ import {
   forwardOpenCodeGo,
   forwardXAI,
   forwardXaiUser,
+  forwardCustomEndpoint,
 } from "../egress.js";
 import type { NamedOutboundHandler, OutboundConfig, OutboundHostRule } from "./outbound-config.js";
 
@@ -74,6 +75,8 @@ function namedHandler(
       return forwardAntigravityUser;
     case "xaiUser":
       return forwardXaiUser;
+    case "customEndpoint":
+      return forwardCustomEndpoint;
     default:
       return () => Promise.resolve(new Response("Unknown outbound handler.", { status: 500 }));
   }

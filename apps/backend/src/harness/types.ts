@@ -11,7 +11,7 @@
  * the container by the Worker's egress handler (src/egress.ts).
  */
 import type { RunUsage } from "@shiba/shared";
-import { isEphemeralWorkspace } from "@shiba/shared";
+import { isEphemeralWorkspace, parseCustomEndpointModel } from "@shiba/shared";
 import type { CodingTaskInput, CodingTaskResult } from "../opencode-input.js";
 import { shellJoin } from "../security.js";
 import type { HarnessTextSanitizer } from "./event-sanitizer.js";
@@ -139,6 +139,9 @@ export const PROVIDER_KEY_ENV: Record<string, string> = {
   minimax: "MINIMAX_API_KEY",
   qwen: "DASHSCOPE_API_KEY",
   mistral: "MISTRAL_API_KEY",
+  // Custom OpenAI-compatible endpoints: the container holds the dummy like
+  // every other lane; the user's real key is attached at egress per run.
+  custom: "CUSTOM_ENDPOINT_API_KEY",
   // OpenCode Go authenticates with its issued API key; the container holds
   // the dummy and the gateway injects the real one at egress.
   "opencode-go": "OPENCODE_GO_API_KEY",
@@ -171,6 +174,17 @@ export function assertSupportedModel(harnessName: AgentHarnessName, supported: r
     throw new Error(
       `Unsupported coding model ${JSON.stringify(model)}: the ${harnessName} harness supports ${supported.join(", ")}, not ${JSON.stringify(provider)}.`,
     );
+  }
+  // Custom endpoints have no static host: the shape is validated here, and
+  // the frozen route pin (input.route.customEndpoint) supplies the host and
+  // baseURL wherever the harness emits config, egress hosts, or overrides.
+  if (provider === "custom") {
+    if (parseCustomEndpointModel(model) === null) {
+      throw new Error(
+        `Unsupported coding model ${JSON.stringify(model)}: custom endpoint models use "custom/<connection-id>/<model-id>".`,
+      );
+    }
+    return provider;
   }
   if (!(provider in PROVIDER_HOSTS)) {
     throw new Error(`Provider ${JSON.stringify(provider)} has no known API host.`);

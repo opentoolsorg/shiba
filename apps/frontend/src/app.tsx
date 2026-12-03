@@ -527,6 +527,7 @@ export function App(): React.JSX.Element {
   const [toolPolicyIntent, setToolPolicyIntent] = useState<{ scope: string; employeeId: string } | null>(null);
   const [initialEmployeeTemplateId, setInitialEmployeeTemplateId] = useState<EmployeeTemplate["id"] | null>(null);
   const [codingModel, setCodingModel] = useState("");
+  const [customEndpointModels, setCustomEndpointModels] = useState<string[]>([]);
   const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort | "">("");
   const [envVars, setEnvVars] = useState<{ name: string; value: string }[]>([]);
   const [connectionId, setConnectionId] = useState("");
@@ -2965,8 +2966,11 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             .map((agent) => agent.defaultModel)
             .filter((m) => typeof m === "string" && m.includes("/"))
         : [];
-    return codingModelOptions(models, modelConnections, connectionId);
-  }, [agentsDirectory.state, modelConnections, connectionId]);
+    const base = codingModelOptions(models, modelConnections, connectionId);
+    // Custom endpoint models are user-owned connections outside the
+    // deployment catalog: offer them when no catalog connection is picked.
+    return connectionId === "" ? [...new Set([...base, ...customEndpointModels])] : base;
+  }, [agentsDirectory.state, modelConnections, connectionId, customEndpointModels]);
 
   // Connections/agents can change in Settings — refetch each time the user
   // returns to the composer so the pickers never serve a stale snapshot.
@@ -2977,6 +2981,22 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     if (mainView === "threads") {
       reloadModelConfig();
       reloadAgentsDirectory();
+      // Custom endpoints carry their own default models into the composer
+      // suggestions; the list is small and the response never holds keys.
+      void fetch("/api/custom-endpoints", { cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const body = (await response.json().catch(() => null)) as {
+            endpoints?: { id?: unknown; defaultModel?: unknown }[];
+          } | null;
+          if (!body || !Array.isArray(body.endpoints)) return;
+          setCustomEndpointModels(
+            body.endpoints
+              .filter((endpoint) => typeof endpoint.id === "string" && typeof endpoint.defaultModel === "string" && endpoint.defaultModel !== "")
+              .map((endpoint) => `custom/${endpoint.id as string}/${endpoint.defaultModel as string}`),
+          );
+        })
+        .catch(() => {});
     }
     if (mainView === "tasks" || mainView === "threads" || mainView === "work" || mainView === "custom-agents" || mainView === "chief-of-staff") refreshCustomAgents();
   }, [mainView, reloadModelConfig, reloadAgentsDirectory, refreshCustomAgents]);

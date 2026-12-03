@@ -140,6 +140,18 @@ approval resolution is deliberately not projected into MCP or employee tools.
 - Tokens are scoped to the approved repository and never become general GitHub
   credentials inside the container.
 - Model and subscription tokens are attached outside the container.
+- Custom OpenAI-compatible endpoint keys are per-user secrets, encrypted at rest
+  in AGENT_TOKENS under the connecting user's id and never returned by any API.
+  The endpoint base URL is validated at connect time (https only, no userinfo,
+  no query credentials, no loopback/private/local or IP-literal-internal targets)
+  and re-validated at every use. Queue time freezes connection id, base URL, and
+  host onto the approved route; dispatch revalidates the frozen route against the
+  stored connection and key, failing closed when either is gone or altered. The
+  endpoint host enters a run's egress allowlist only from that frozen pin, and
+  the egress proxy attaches the key as a bearer token only for the run's
+  initiating user, only within the pinned path prefix, with credential query
+  parameters stripped — other runs to the same host are denied. The container
+  sees only the dummy key.
 - Output archives are private. Owner-only access is minted when requested.
 - Harness CLIs are execution tools inside the lane. They do not define workspace
   authority.

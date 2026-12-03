@@ -14,12 +14,13 @@ import { cursorHarness } from "./cursor.js";
 import { cursorSubscriptionHarness } from "./cursor-subscription.js";
 import { grokHarness } from "./grok.js";
 import { piHarness } from "./pi.js";
-import { buildOpencodeConfig, OPENCODE_PROVIDERS, opencodeHarness } from "./opencode.js";
+import { buildOpencodeConfig, customEndpointEgressOverrides, OPENCODE_PROVIDERS, opencodeHarness } from "./opencode.js";
 import type { Env } from "../env.js";
 import { flag } from "../config/flags.js";
 import { modelCredentialKeyConfigured } from "../subscription-credentials.js";
 import { userProviderOAuthReady } from "../user-provider-oauth-store.js";
 import { GIT_EGRESS_HOSTS, type AgentHarness, type AgentHarnessName, type RuntimeName } from "./types.js";
+import { customEndpointWireModel } from "@shiba/shared";
 
 /**
  * ACP registry agents (PLAN-V2-NEXT): every ACP-capable CLI the image ships
@@ -60,10 +61,13 @@ export const ACP_LANES = {
     spec: {
       label: "OpenCode ACP",
       spawn: ["opencode", "acp"],
-      providers: OPENCODE_PROVIDERS,
+      providers: [...OPENCODE_PROVIDERS, "custom"],
       // OpenCode's ACP modelId grammar is `provider/model[/variant]` — the
       // default strip would drop the provider segment it resolves against.
-      modelId: (model) => model,
+      // Custom endpoint models shed their connection-id segment too: it is
+      // Shiba's routing vocabulary, never the provider's model id.
+      modelId: (model) => customEndpointWireModel(model),
+      egressOverrides: (input) => customEndpointEgressOverrides(input),
       // `opencode acp` reads the same opencode.json the run lane writes
       // (enabled_providers, dummy apiKey, autoupdate off) via OPENCODE_CONFIG.
       extraConfig: (input, sandboxId) => [
@@ -236,14 +240,21 @@ export function resolveRunHarness(input: string | undefined, envDefault: string 
  * Hosts a run may reach: the SELECTED harness's provider host plus git.
  * Never the union across harnesses — deny-by-default stays deny-by-default.
  */
-export function allowedHostsFor(harness: AgentHarness, model: string, input?: Pick<CodingTaskInput, "codexAuthMode" | "executionTarget">): string[] {
+export function allowedHostsFor(harness: AgentHarness, model: string, input?: Pick<CodingTaskInput, "codexAuthMode" | "executionTarget" | "route">): string[] {
   const providerHosts =
     harness.name === "codex-subscription" && input && usesCodexDeviceAuth(input)
       ? [...CODEX_DEVICE_AUTH_HOSTS]
       : harness.egressHosts(model);
-  return input?.executionTarget?.kind === "artifact-workspace"
+  const hosts = input?.executionTarget?.kind === "artifact-workspace"
     ? [...providerHosts]
     : [...providerHosts, ...GIT_EGRESS_HOSTS];
+  // A frozen custom endpoint route adds exactly its pinned host — the pin is
+  // the queue-time server resolution, never the user-controlled model text.
+  const customHost = input?.route?.customEndpoint?.host;
+  if (customHost !== undefined && !hosts.includes(customHost)) {
+    hosts.push(customHost);
+  }
+  return hosts;
 }
 
 export type { AgentHarness };

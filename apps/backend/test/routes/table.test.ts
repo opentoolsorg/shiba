@@ -99,6 +99,8 @@ const PATHS = [
   "/api/onboarding/progress/team-task",
   "/api/onboarding/progress",
   "/api/providers",
+  "/api/custom-endpoints",
+  "/api/custom-endpoints/ep_0123456789abcdef",
   "/api/capabilities",
   "/api/api-keys",
   "/api/webhooks",
@@ -197,6 +199,7 @@ const request = (path: string, method = "GET") =>
 const INTENDED_SHADOWS = Object.fromEntries(
   [
     ["acpProviderResponse", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
+    ["customEndpointResponse", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["activityResponse", "agentResponse apiMiss assets", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["adminFlagsResponse", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
     ["agentHostAdmin", "agentResponse apiMiss assets sandboxResponse", "Earlier adapter retains precedence and may fall through to later handlers."],
