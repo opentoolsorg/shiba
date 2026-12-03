@@ -417,7 +417,31 @@ describe("handleSlackInteract", () => {
       approved: true,
       decidedBy: "U1",
     });
+    expect(payload).not.toHaveProperty("expectedInputHash");
     expect(forwarded.url).toBe("https://internal/api/approvals");
+  });
+
+  it("orchestratorStub dispatch sends expectedInputHash only for hash-bound cards", async () => {
+    const fetchMock = vi.fn(
+      async (_req: Request) => new Response(JSON.stringify({ result: "approved" }), { status: 200 }),
+    );
+    const inputHash = "c".repeat(64);
+    const request = await signedInteractRequest({
+      userId: "U1",
+      actionId: "approve",
+      threadKey: THREAD,
+      approvalId: "appr_hash",
+      rawValue: buildApprovalValue({ threadKey: THREAD, approvalId: "appr_hash", inputHash }),
+    });
+    const response = await handleSlackInteract(request, routeEnv("U1"), {
+      orchestratorStub: { fetch: fetchMock },
+      replaceCard: async () => {},
+    });
+    expect(response?.status).toBe(200);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    const forwarded = fetchMock.mock.calls[0]?.[0] as unknown as Request;
+    const payload = (await forwarded.json()) as Record<string, unknown>;
+    expect(payload).toMatchObject({ approvalId: "appr_hash", expectedInputHash: inputHash });
   });
 
   it("resolveOrchestrator routes the click to the pointer threadKey", async () => {
