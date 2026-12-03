@@ -2136,6 +2136,20 @@ describe("bot page without a thread", () => {
     expect(screen.queryByRole("heading", { name: "Engineering bot has no thread yet" })).toBeNull();
   });
 
+  it("keeps thread rename available when prior work exists", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", `/threads/?session=${RESEARCH_THREAD}`);
+    mocks.chat.messages = [];
+    const bots = stubBots();
+    const run = { runId: "prior-run", task: "Compile the weekly brief", status: "completed", repoUrl: "", sandboxId: "s", baseBranch: "main", publishPullRequest: false, generation: 1, createdAt: 1, updatedAt: 2 };
+    vi.stubGlobal("fetch", vi.fn((url: string | URL | Request, options?: RequestInit) =>
+      String(url).startsWith("/api/runs") ? Promise.resolve(Response.json({ runs: [run] })) : bots(url, options)));
+    render(<App />);
+
+    await screen.findByRole("button", { name: /Compile the weekly brief/ });
+    expect(screen.getByRole("button", { name: "Rename thread" })).toBeTruthy();
+  });
+
   it("resumes an employee's newest thread from the Threads panel without creating one", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     const OLDER_RESEARCH_THREAD = "33333333-3333-4333-8333-333333333333";

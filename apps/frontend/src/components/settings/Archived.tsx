@@ -133,7 +133,7 @@ function RestoreButton({
       <button
         type="button"
         disabled={busy}
-        className="min-h-11 text-xs font-semibold text-[var(--primary)] disabled:opacity-50"
+        className="min-h-11 text-xs font-semibold text-[var(--text-link)] disabled:opacity-50"
         onClick={restore}
       >
         Restore
@@ -141,7 +141,7 @@ function RestoreButton({
       {failed ? (
         <p role="alert" className="flex items-center gap-2 text-xs text-[var(--destructive)]">
           Restore failed. {item.title} is still archived.
-          <button type="button" disabled={busy} onClick={restore} className="min-h-11 font-semibold text-[var(--primary)] underline disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={restore} className="min-h-11 font-semibold text-[var(--text-link)] underline disabled:opacity-50">
             Retry
           </button>
         </p>

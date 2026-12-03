@@ -112,7 +112,7 @@ export function WorkOrganizationView({
     const label = employeeRoleLabel(employeeRole(employee.slug, employee.config?.roleTemplateId));
     roleGroups.set(label, [...(roleGroups.get(label) ?? []), employee]);
   }
-  const approvalsLinkClass = "mt-3 inline-flex min-h-11 items-center text-sm text-[var(--primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+  const approvalsLinkClass = "mt-3 inline-flex min-h-11 items-center text-sm text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
 
   return (
     <div
@@ -143,8 +143,8 @@ export function WorkOrganizationView({
             </div>
             <p className={`truncate text-xs ${MUTED}`}>{workspaceLabel}</p>
             <p className={`truncate text-xs ${MUTED}`}>Workspace chief of staff</p>
-            {onOpenChief ? <button type="button" onClick={onOpenChief} className="mt-1 inline-flex min-h-11 items-center text-xs text-[var(--primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Open conversation</button> : null}
-            {onOpenChiefPage ? <button type="button" onClick={onOpenChiefPage} className="ml-3 mt-1 inline-flex min-h-11 items-center text-xs text-[var(--primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Chief of Staff page</button> : null}
+            {onOpenChief ? <button type="button" onClick={onOpenChief} className="mt-1 inline-flex min-h-11 items-center text-xs text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Open conversation</button> : null}
+            {onOpenChiefPage ? <button type="button" onClick={onOpenChiefPage} className="ml-3 mt-1 inline-flex min-h-11 items-center text-xs text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Chief of Staff page</button> : null}
           </div>
         </div>
 
