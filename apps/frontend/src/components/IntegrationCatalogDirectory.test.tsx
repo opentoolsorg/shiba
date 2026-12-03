@@ -69,6 +69,10 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     expect(await screen.findByText("Far away app")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "reference" } });
     expect(screen.queryByText("Far away app")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "GitHub" } });
+    expect(screen.queryByTestId("integration-catalog-row-github")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "Salesforce" } });
+    expect(screen.getByTestId("integration-catalog-row-salesforce")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect((screen.getByLabelText("Search integrations") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Filter integration setup") as HTMLSelectElement).value).toBe("all");

@@ -55,6 +55,8 @@ interface LibrarySkillRow {
   summary: string;
   installed?: boolean;
   installedStatus?: string;
+  installedVersion?: number;
+  installedActiveVersion?: number;
   updateAvailable?: boolean;
 }
 
@@ -160,9 +162,11 @@ function detailFor(entry: MarketplaceEntry): { title: string; steps: string[]; a
     caution: "Package code, hooks, installers, secrets and stdio servers never run.",
   };
   if (entry.id.startsWith("skill-")) return {
-    title: entry.added ? "Manage this skill" : "Install this skill",
-    steps: ["Install it as a draft.", "Read the exact instructions.", "Mark the version reviewed.", "Activate it, then attach it to a task before approval."],
-    action: entry.status === "Update" ? "Review update" : entry.added ? "Open Skills" : "Install draft",
+    title: entry.status === "Review update" ? "Review the pending skill update" : entry.added ? "Manage this skill" : "Install this skill",
+    steps: entry.status === "Review update"
+      ? ["Keep the active version pinned for current work.", "Read the exact pending instructions in Skills.", "Mark the new version reviewed.", "Activate it only when the replacement is approved."]
+      : ["Install it as a draft.", "Read the exact instructions.", "Mark the version reviewed.", "Activate it, then attach it to a task before approval."],
+    action: entry.status === "Update" ? "Save update draft" : entry.added ? "Open Skills" : "Install draft",
     caution: "A skill guides work. It does not connect accounts, install tools, or approve actions.",
   };
   if (entry.id.startsWith("mcp-")) return {
@@ -224,7 +228,7 @@ function MarketplaceDetail({ entry, onClose }: { entry: MarketplaceEntry; onClos
 
 const PLUGIN_IMPORTS = [
   ["hermes", "Hermes-style package", "Paste declarative plugin.json metadata; hooks and package code never run."],
-  ["openclaw", "OpenClaw-style package", "Translate a static manifest into a reviewed employee bundle."],
+  ["openclaw", "OpenClaw-style package", "Translate a static manifest into an employee bundle draft for review."],
   ["grok", "Grok-style package", "Review role instructions and remote MCP requirements before import."],
   ["chatgpt", "ChatGPT-style package", "Import metadata only; secrets, scripts and installers are rejected."],
 ] as const;
@@ -279,9 +283,9 @@ export function CapabilityMarketplaceCatalog({
         headers: teamWorkspaceHeaders(workspaceId),
       });
       if (!response.ok) throw new Error(`Install failed (${response.status}).`);
-      const body = await response.json() as { updated?: boolean };
-      setSkills((current) => current.map((skill) => skill.slug === slug ? { ...skill, installed: true, installedStatus: "draft", updateAvailable: false } : skill));
-      setNotice(body.updated ? "Skill update saved as a new draft. Review and activate it before employees use the updated instructions." : "Skill installed as a draft. Review and activate it in Skills before employees use it.");
+      const body = await response.json() as { updated?: boolean; skill?: { status?: string; version?: number; activeVersion?: number } };
+      setSkills((current) => current.map((skill) => skill.slug === slug ? { ...skill, installed: true, installedStatus: body.skill?.status ?? "draft", installedVersion: body.skill?.version, installedActiveVersion: body.skill?.activeVersion, updateAvailable: false } : skill));
+      setNotice(body.updated ? "Skill update saved as a pending draft. The active instructions stay pinned until you review and activate the new version in Skills." : "Skill installed as a draft. Review and activate it in Skills before employees use it.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not install the skill.");
     } finally {
@@ -311,7 +315,7 @@ export function CapabilityMarketplaceCatalog({
       name: skill.name,
       description: skill.summary,
       logo: { kind: "icon", icon: Sparkles } as const,
-      status: skill.updateAvailable ? "Update" : skill.installed ? skill.installedStatus === "active" ? "Installed" : "Draft" : "Curated",
+      status: skill.updateAvailable ? "Update" : skill.installed && skill.installedActiveVersion !== undefined && skill.installedVersion !== skill.installedActiveVersion ? "Review update" : skill.installed ? skill.installedStatus === "active" ? "Installed" : "Draft" : "Curated",
       added: Boolean(skill.installed),
       busy: installing === skill.slug,
       onOpen: () => onOpenSkills?.(),
@@ -369,7 +373,7 @@ export function CapabilityMarketplaceCatalog({
     name: skill.name,
     description: skill.summary,
     logo: { kind: "icon", icon: Sparkles } as const,
-    status: skill.installedStatus === "active" ? "Active" : "Draft",
+    status: skill.installedActiveVersion !== undefined && skill.installedVersion !== skill.installedActiveVersion ? "Review update" : skill.installedStatus === "active" ? "Active" : "Draft",
     added: true,
     onOpen: () => onOpenSkills?.(),
   }));

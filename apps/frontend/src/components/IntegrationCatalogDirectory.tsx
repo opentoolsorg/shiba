@@ -29,8 +29,8 @@ function matchesReadiness(row: DisplayRow, readiness: ReadinessFilter): boolean 
   if (readiness === "all") return true;
   if (readiness === "ready") return Boolean(row.providerItem?.connectable) && !row.connected;
   if (readiness === "configured") return row.connected;
-  if (readiness === "supported") return (row.providerItem !== undefined && row.providerItem.source !== "static") || row.connected || row.entry?.status === "live";
-  return !row.providerItem;
+  if (readiness === "supported") return row.connected || row.entry?.status === "live" || (row.providerItem !== undefined && row.providerItem.source !== "static");
+  return !(row.connected || row.entry?.status === "live" || row.providerItem);
 }
 
 const DOMAIN_LABELS: Record<IntegrationDomain, string> = {

@@ -51,7 +51,8 @@ function interceptStorage(f: Awaited<ReturnType<typeof fixture>>, match: (sql: s
       run: async () => { trigger(); return statement.run(); }, execute: () => { trigger(); return statement.execute(); },
     } as Statement;
   };
-  f.env.AGENT_AUDIT = { ...f.database, prepare(sql: string) { const statement = f.database.prepare(sql); return match(sql) ? wrap(statement) : statement; } } as D1Database;
+  // Trigger before execution so concurrent authority changes are not rolled back with a tested D1 batch transaction.
+  f.env.AGENT_AUDIT = { ...f.database, prepare(sql: string) { const statement = f.database.prepare(sql); const matched = match(sql); if (matched && /^(INSERT INTO|UPDATE|DELETE FROM)\b/.test(sql)) trigger(); return matched ? wrap(statement) : statement; } } as D1Database;
   return () => intercepted;
 }
 function removeActor(f: Awaited<ReturnType<typeof fixture>>) {

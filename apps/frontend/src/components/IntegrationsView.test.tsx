@@ -206,21 +206,21 @@ describe("IntegrationsView native catalog", () => {
     expect(screen.getByText(/Paste a static OpenClaw, Hermes, Grok, or ChatGPT-style/)).toBeTruthy();
   }, 15000);
 
-  it("clears a skill update state after reviewing the update", async () => {
+  it("clears the catalog update state after saving the pending update draft", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input) => {
       const url = String(input);
       if (url === "/api/skills/library") return Response.json({ ok: true, skills: [{ slug: "review", name: "Review evidence", summary: "Check evidence carefully", installed: true, installedStatus: "active", updateAvailable: true }] });
-      if (url === "/api/skills/library/review/install") return Response.json({ ok: true, status: "draft", updated: true });
+      if (url === "/api/skills/library/review/install") return Response.json({ ok: true, status: "active", updated: true, skill: { status: "active", version: 2, activeVersion: 1 } });
       return Response.json({});
     }));
     render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" />);
     const row = await screen.findByTestId("marketplace-row-skill-review");
     expect(within(row).getByText("Update")).toBeTruthy();
     fireEvent.click(within(row).getByText("Review evidence"));
-    fireEvent.click(await screen.findByRole("button", { name: "Review update" }));
-    await screen.findByText(/Skill update saved as a new draft/);
+    fireEvent.click(await screen.findByRole("button", { name: "Save update draft" }));
+    await screen.findByText(/Skill update saved as a pending draft/);
     await waitFor(() => expect(within(row).queryByText("Update")).toBeNull());
-    expect(within(row).getByText("Draft")).toBeTruthy();
+    expect(within(row).getByText("Review update")).toBeTruthy();
   });
 
   it("hides the setup card when the provider is configured", async () => {
