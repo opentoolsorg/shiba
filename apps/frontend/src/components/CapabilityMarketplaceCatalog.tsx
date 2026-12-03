@@ -19,7 +19,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { IntegrationLogo } from "./IntegrationLogo";
 
@@ -131,7 +131,7 @@ function MarketplaceRow({
           </span>
         </span>
       </button>
-      {entry.onAdd && !entry.added ? (
+      {entry.onAdd && (!entry.added || entry.status === "Update") ? (
         <button
           type="button"
           aria-label={`Add ${entry.name}`}
@@ -256,7 +256,7 @@ function detailFor(entry: MarketplaceEntry): {
         "Mark the version reviewed.",
         "Activate it, then attach it to a task before approval.",
       ],
-      action: entry.added ? "Open Skills" : "Install draft",
+      action: entry.status === "Update" ? "Review update" : entry.added ? "Open Skills" : "Install draft",
       caution:
         "A skill guides work. It does not connect accounts, install tools, or approve actions.",
     };
@@ -314,8 +314,19 @@ function MarketplaceDetail({
   onClose: () => void;
 }): JSX.Element {
   const detail = detailFor(entry);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, [onClose]);
   const primary =
-    entry.id.startsWith("skill-") && !entry.added && entry.onAdd ? entry.onAdd : entry.onOpen;
+    entry.id.startsWith("skill-") && (!entry.added || entry.status === "Update") && entry.onAdd
+    ? entry.onAdd
+    : entry.onOpen;
   return (
     <div
       className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 sm:items-center"
@@ -340,6 +351,7 @@ function MarketplaceDetail({
               <button
                 type="button"
                 aria-label="Close capability details"
+                ref={closeRef}
                 onClick={onClose}
                 className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] hover:bg-[var(--panel)] hover:text-[var(--fg)]"
               >
@@ -508,12 +520,12 @@ export function CapabilityMarketplaceCatalog({
       name: skill.name,
       description: skill.summary,
       logo: { kind: "icon", icon: Sparkles } as const,
-      status: skill.installed
-        ? skill.installedStatus === "active"
-          ? "Installed"
-          : "Draft"
-        : skill.updateAvailable
-          ? "Update"
+      status: skill.updateAvailable
+        ? "Update"
+        : skill.installed
+          ? skill.installedStatus === "active"
+            ? "Installed"
+            : "Draft"
           : "Curated",
       added: Boolean(skill.installed),
       busy: installing === skill.slug,

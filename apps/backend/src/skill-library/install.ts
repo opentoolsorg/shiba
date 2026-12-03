@@ -1,10 +1,10 @@
 import type { AuditEnv } from "../audit.js";
 import { getLibrarySkill, type LibrarySkill } from "./index.js";
 import { deleteSkillInstall, getSkillInstall, recordSkillInstall } from "../skill-library-store.js";
-import { createSkill, disableSkill, getSkill, type SkillStatus } from "../skills-store.js";
+import { createSkill, disableSkill, getSkill, updateSkill, type SkillStatus } from "../skills-store.js";
 import { teamSkillWriteGuard, type SkillMutationOptions } from "../team-skill-grant.js";
 
-type InstallResult = { skillId: string; status: SkillStatus; created: boolean };
+type InstallResult = { skillId: string; status: SkillStatus; created: boolean; updated?: boolean };
 
 export async function installLibrarySkill(
   env: AuditEnv,
@@ -33,7 +33,25 @@ export async function installSkillDefinition(
   if (existing) {
     const skill = await getSkill(env, orgId, ownerId, existing.skillId);
     if (skill && skill.status !== "disabled") {
-      return { skillId: existing.skillId, status: skill.status, created: false };
+      if (existing.libraryVersion === definition.version) {
+        return { skillId: existing.skillId, status: skill.status, created: false };
+      }
+      const updated = await updateSkill(env, orgId, ownerId, skill.id, skill.version, {
+        name: definition.name,
+        instructions: definition.instructions,
+        sourceUrl: definition.sourceUrl,
+      }, Date.now(), options);
+      if (!updated) throw new Error("skill_install_conflict");
+      const claimed = await recordSkillInstall(env, {
+        orgId,
+        librarySlug: slug,
+        libraryVersion: definition.version,
+        skillId: skill.id,
+        installedBy: ownerId,
+        installedAt: Date.now(),
+      }, existing.skillId, options);
+      if (!claimed) throw new Error("skill_install_conflict");
+      return { skillId: skill.id, status: updated.status, created: false, updated: true };
     }
   }
 

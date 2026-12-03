@@ -25,6 +25,24 @@ describe("library install ownership and concurrency", () => {
     await activateSkill(bindings, orgId, ownerId, skill.id, skill.version, skill.content.instructions);
     expect(await installLibrarySkill(bindings, orgId, ownerId, slug)).toMatchObject({ skillId: skill.id, status: "active", created: false });
   });
+  it("updates an installed library skill into a new reviewed draft flow", async () => {
+    const { bindings, sqlite } = setup();
+    const installed = await installLibrarySkill(bindings, orgId, ownerId, slug);
+    const original = await getSkill(bindings, orgId, ownerId, installed.skillId);
+    if (!original) throw new Error("Missing installed draft");
+    await reviewSkill(bindings, orgId, ownerId, original.id, original.version, original.content.instructions);
+    await activateSkill(bindings, orgId, ownerId, original.id, original.version, original.content.instructions);
+    sqlite.prepare("UPDATE skill_installs SET library_version = ? WHERE skill_id = ?").run("0.0.0-test", original.id);
+
+    const updated = await installLibrarySkill(bindings, orgId, ownerId, slug);
+
+    expect(updated).toMatchObject({ skillId: original.id, status: "draft", created: false, updated: true });
+    const skill = await getSkill(bindings, orgId, ownerId, original.id);
+    expect(skill?.version).toBe(original.version + 1);
+    expect(skill?.status).toBe("draft");
+    expect((await getSkillInstall(bindings, orgId, ownerId, slug))?.libraryVersion).not.toBe("0.0.0-test");
+  });
+
   it("keeps installs and uninstall authority separate for owners in the same org", async () => {
     const { bindings } = setup();
     const first = await installLibrarySkill(bindings, orgId, ownerId, slug);
