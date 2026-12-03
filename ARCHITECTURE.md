@@ -63,6 +63,16 @@ checks; it does not create a deployment-wide room reader. The rest of the
 orchestrator is not yet behind the layer and must migrate in behavior-sized
 slices rather than file moves.
 
+`GET /api/operational-inbox` is a read-only aggregation facade over the scoped
+approval queue, automation occurrence state, room delegation rows, orchestrator
+run registries, and durable leaked-container records. It returns link-out
+triage items only; approvals, retries, cancellation, room execution, and
+sandbox teardown remain mutations owned by their existing surfaces. Run links
+carry the owning dashboard session where one exists. Source-read failures set
+`incomplete`/`incompleteSources`, and the protective orchestrator, room, or
+item caps set `truncated`, so partial coverage is never represented as an
+unqualified all-clear.
+
 ## Architectural spine
 
 ```text
