@@ -1,15 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CollaborationPresenceViewer } from "@shiba/shared";
 
 export interface CollaborationRoomCursor { x: number; y: number }
 
-export interface CollaborationRoomViewer {
-  viewerId: string;
-  label: string;
-  typing: boolean;
-  cursor: CollaborationRoomCursor | null;
-  status: "online" | "away";
-  lastSeenAt: number;
-}
+export type CollaborationRoomViewer = CollaborationPresenceViewer;
 
 type ConnectionStatus = "offline" | "connecting" | "connected" | "reconnecting";
 
@@ -36,12 +30,18 @@ function viewersFrom(value: unknown): CollaborationRoomViewer[] | null {
     if (!viewer || typeof viewer !== "object" || typeof viewer.viewerId !== "string" || !VIEWER_ID.test(viewer.viewerId) ||
       typeof viewer.label !== "string" || !viewer.label || viewer.label.length > 320 ||
       typeof viewer.typing !== "boolean" || viewer.cursor !== undefined && viewer.cursor !== null && !isCursor(viewer.cursor)) return null;
-    viewers.push({
+    const common = {
       viewerId: viewer.viewerId, label: viewer.label, typing: viewer.typing,
       cursor: isCursor(viewer.cursor) ? { x: viewer.cursor.x, y: viewer.cursor.y } : null,
-      status: viewer.status === "away" ? "away" : "online",
       lastSeenAt: typeof viewer.lastSeenAt === "number" && Number.isFinite(viewer.lastSeenAt) ? viewer.lastSeenAt : 0,
-    });
+    };
+    if (viewer.actorKind === "agent") {
+      if (viewer.status !== "working" && viewer.status !== "waiting-on-approval" && viewer.status !== "idle") return null;
+      viewers.push({ ...common, actorKind: "agent", status: viewer.status });
+    } else {
+      if (viewer.actorKind !== undefined && viewer.actorKind !== "human") return null;
+      viewers.push({ ...common, actorKind: "human", status: viewer.status === "away" ? "away" : "online" });
+    }
   }
   return viewers;
 }

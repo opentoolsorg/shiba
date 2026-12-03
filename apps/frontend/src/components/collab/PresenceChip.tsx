@@ -1,11 +1,13 @@
 import type { JSX } from "react";
 
-export type PresenceState = "online" | "away" | "working";
+export type PresenceState = "online" | "away" | "working" | "waiting-on-approval" | "idle";
 
 const DOT: Record<PresenceState, string> = {
   online: "bg-[var(--success)]",
   away: "bg-[var(--ink-2)]",
-  working: "bg-[var(--warning-fg)]",
+  working: "bg-[var(--success)]",
+  "waiting-on-approval": "bg-[var(--warning-fg)]",
+  idle: "bg-[var(--ink-2)]",
 };
 
 export function PresenceChip({ state, label }: { state: PresenceState; label: string }): JSX.Element {

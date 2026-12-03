@@ -685,6 +685,7 @@ function ScopedCollaborationView({
       const seen = current.scope === presenceScope ? { ...current.seen } : {};
       let changed = current.scope !== presenceScope;
       for (const viewer of realtime.viewers) {
+        if (viewer.actorKind !== "human") continue;
         if (viewer.lastSeenAt > (seen[viewer.label] ?? 0)) {
           seen[viewer.label] = viewer.lastSeenAt;
           changed = true;
@@ -1014,9 +1015,20 @@ function ScopedCollaborationView({
     members, selfUserId: detail?.currentUserId ?? "", value: message, input: messageInput,
     setValue: (value) => updateMessageDraft(openThreadId, () => value),
   });
-  const workingEmployees = (detail?.handoffs ?? []).filter((handoff) => handoff.status === "active" && handoff.execution?.runStatus === "running")
+  // Fallback while server agent presence is flagged off: derive the working
+  // indicator from active handoffs exactly as before SHIBA_AGENT_PRESENCE_V2.
+  // Once the server emits agent viewers, typingSummary ignores this list.
+  const legacyWorking = (detail?.handoffs ?? []).filter((handoff) => handoff.status === "active" && handoff.execution?.runStatus === "running")
     .map((handoff) => members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? "Employee");
-  const typing = typingSummary(realtime.viewers, realtime.viewerId, [...new Set(workingEmployees)]);
+  const typing = typingSummary(realtime.viewers, realtime.viewerId, [...new Set(legacyWorking)]);
+  const presenceChips = [
+    ...presence.filter((person) => !person.actorId.startsWith("agent:")),
+    ...realtime.viewers.filter((viewer) => viewer.actorKind === "agent").map((viewer) => ({
+      actorId: `realtime:${viewer.viewerId}`,
+      label: viewer.label,
+      state: viewer.status,
+    })),
+  ];
   const effectiveActorId =
     members.find(
       (member) => member.userId === detail?.currentUserId && member.actorKind === "human",
@@ -1446,7 +1458,7 @@ function ScopedCollaborationView({
             roomListTab={roomListTab}
             tabUnread={tabUnread}
             rooms={rooms}
-            activePresenceCount={new Set(realtime.viewers.filter((viewer) => viewer.status === "online").map((viewer) => viewer.label)).size}
+            activePresenceCount={new Set(realtime.viewers.filter((viewer) => viewer.actorKind === "human" && viewer.status === "online").map((viewer) => viewer.label)).size}
             savedItems={savedItems}
             activeRoomId={activeRoomId}
             roomTitle={roomTitle}
@@ -1515,12 +1527,12 @@ function ScopedCollaborationView({
                       {realtime.status === "connected"
                         ? "Live updates connected"
                         : "Checking for updates"}
-                      {realtime.viewers.length > 0 && ` · ${realtime.viewers.length} online`}
+                      {realtime.viewers.some((viewer) => viewer.actorKind === "human") && ` · ${new Set(realtime.viewers.filter((viewer) => viewer.actorKind === "human" && viewer.status === "online").map((viewer) => viewer.label)).size} online`}
                     </p>
                     {roomOwner ? <OwnerChip owner={roomOwner} /> : null}
-                    {presence.length > 0 ? (
+                    {presenceChips.length > 0 ? (
                       <ul aria-label="Room presence" className="mt-1 flex flex-wrap gap-x-3">
-                        {presence.map((person) => (
+                        {presenceChips.map((person) => (
                           <li key={person.actorId}>
                             <PresenceChip state={person.state} label={person.label} />
                           </li>
@@ -1884,7 +1896,7 @@ function ScopedCollaborationView({
                               <span className="text-[var(--ink-2)]">· {member.role}</span>
                               {member.actorKind === "human" && member.status !== "removed" && memberLastSeen.scope === presenceScope && memberLastSeen.seen[member.userId] ? (
                                 <span className="block text-[10px] text-[var(--ink-2)]">
-                                  {realtime.viewers.some((viewer) => viewer.label === member.userId && viewer.status === "online") ? "online" : realtime.viewers.some((viewer) => viewer.label === member.userId) ? "away" : "offline"} · Last seen {new Date(memberLastSeen.seen[member.userId]!).toLocaleString()}
+                                  {realtime.viewers.some((viewer) => viewer.actorKind === "human" && viewer.label === member.userId && viewer.status === "online") ? "online" : realtime.viewers.some((viewer) => viewer.actorKind === "human" && viewer.label === member.userId) ? "away" : "offline"} · Last seen {new Date(memberLastSeen.seen[member.userId]!).toLocaleString()}
                                 </span>
                               ) : null}
                             </span>
