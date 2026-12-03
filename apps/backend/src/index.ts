@@ -38,7 +38,7 @@ import { UserProviderOAuth } from "./user-provider-oauth-do.js";
 import { ConversationRoom } from "./conversation-room-do.js";
 import { WorkspaceEvents } from "./platform/workspace-events-do.js";
 import { DiscordGateway } from "./discord-gateway-do.js";
-import { SlackImportWorkflow, AutomationRunWorkflow, SlackMediaWorkflow } from "./platform/workflows.js";
+import { SlackImportWorkflow, AutomationRunWorkflow, SlackMediaWorkflow, MeetingSummaryWorkflow } from "./platform/workflows.js";
 import { dispatchQueueBatch } from "./platform/queues.js";
 import { log, withLogContext } from "./obs/log.js";
 // Rarely-hit route and cron handlers (founder-*, report/slack coworker, v1,
@@ -73,6 +73,7 @@ export {
   SlackImportWorkflow,
   AutomationRunWorkflow,
   SlackMediaWorkflow,
+  MeetingSummaryWorkflow,
 };
 export { assertLiveCodingModel } from "./coding-model.js";
 // Kept public for consumers that import the auth surface from the entry.
