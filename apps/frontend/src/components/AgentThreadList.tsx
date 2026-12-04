@@ -1,4 +1,4 @@
-import { MessageSquare } from "lucide-react";
+import { Check, AlertCircle, Loader2, MessageSquare } from "lucide-react";
 import type { JSX } from "react";
 import type { WebThread } from "../agent-threads";
 import { formatTimeAgo } from "../ui-helpers";
@@ -36,6 +36,19 @@ const stateText: Record<ThreadRunState, string> = {
   working: "text-[var(--success-fg)]",
   waiting: "text-[var(--warning-fg)]",
 };
+
+/** Status glyph: spinner while running, alert when waiting on you, check once completed. */
+function ThreadGlyph({ state, done }: { state: ThreadRunState; done: boolean }): JSX.Element {
+  const base = "size-3.5 shrink-0";
+  if (state === "working") {
+    return <Loader2 className={`${base} text-[var(--success-fg)] motion-safe:animate-spin`} strokeWidth={2} aria-hidden="true" />;
+  }
+  if (state === "waiting") {
+    return <AlertCircle className={`${base} text-[var(--warning-fg)]`} strokeWidth={2} aria-hidden="true" />;
+  }
+  if (done) return <Check className={`${base} text-[var(--success-fg)]`} strokeWidth={2} aria-hidden="true" />;
+  return <MessageSquare className={`${base} opacity-70`} strokeWidth={1.75} aria-hidden="true" />;
+}
 
 export function AgentThreadList({
   id,
@@ -81,11 +94,7 @@ export function AgentThreadList({
                 className="absolute -left-2.5 top-1/2 h-px w-2 bg-[var(--border-1)]"
                 aria-hidden="true"
               />
-              <MessageSquare
-                className="size-3.5 shrink-0 opacity-70"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
+              <ThreadGlyph state={state} done={thread.metadata?.status === "completed"} />
               <span className="min-w-0 flex-1 truncate">{thread.name || "Untitled thread"}</span>
               <span className={`shrink-0 text-[10px] ${stateText[state]}`}>
                 {state !== "idle"

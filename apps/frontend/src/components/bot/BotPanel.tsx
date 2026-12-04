@@ -65,7 +65,7 @@ export interface BotRunsScope {
 export function botRunsScopeNote(scope: BotRunsScope | undefined): string | null {
   if (!scope || scope.otherThreadCount === 0) return null;
   const threads = scope.otherThreadCount === 1 ? "1 other thread" : `${scope.otherThreadCount} other threads`;
-  return `This bot's ${threads} keep their own runs; open one to see them.`;
+  return `This employee's ${threads} keep their own runs; open one to see them.`;
 }
 
 export const BOT_TABS: readonly { id: BotPanelTab; label: string }[] = [

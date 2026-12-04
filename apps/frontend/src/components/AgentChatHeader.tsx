@@ -5,6 +5,7 @@ import type { EmployeeRole } from "../employee-templates";
 import { AgentAvatar } from "./AgentAvatar";
 import { SideQuestion } from "./SideQuestion";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "./ui/Menu";
+import { SidebarToggle } from "./ui/ViewChrome";
 
 export type AgentChatParticipant = { id: string; name: string };
 export type AgentChatMenuAction = { label: string; onSelect: () => void; destructive?: boolean };
@@ -24,6 +25,8 @@ export function AgentChatHeader({
   onOpenTaskDetails,
   thread,
   threadAccessory,
+  sidebarCollapsed = false,
+  onToggleSidebar,
 }: {
   agent: { id: string; name: string; role?: EmployeeRole; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice };
   participants: readonly AgentChatParticipant[];
@@ -37,6 +40,8 @@ export function AgentChatHeader({
   /** The open thread, so a reloaded or linked conversation says which one it is. */
   thread?: { name: string; state?: "idle" | "working" | "waiting" };
   threadAccessory?: ReactNode;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
 }): JSX.Element {
   const [participantsOpen, setParticipantsOpen] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
@@ -63,15 +68,17 @@ export function AgentChatHeader({
   const count = participants.length;
 
   return (
-    <header ref={rootRef} className="relative flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[var(--border-1)] bg-[var(--chrome)] px-4 py-2 sm:flex-nowrap sm:px-6">
-      <nav aria-label="Breadcrumb" className={`min-w-0 ${thread ? "max-sm:w-full" : "flex-1"}`}>
+    <header ref={rootRef} className="relative flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[var(--border-1)] bg-[var(--chrome)] px-4 py-1 sm:flex-nowrap">
+      <div className={`flex min-w-0 items-center gap-2.5 ${thread ? "max-sm:w-full" : "flex-1"}`}>
+      {onToggleSidebar ? <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} /> : null}
+      <nav aria-label="Breadcrumb" className="min-w-0">
         <ol className="flex min-w-0 items-center gap-1.5 text-sm text-[var(--muted-foreground-2)]">
           <li className="hidden shrink-0 sm:block">{workspaceLabel}</li>
           <li aria-hidden="true" className="hidden sm:block"><ChevronRight className="size-3.5" /></li>
           <li className="shrink-0">
             {onOpenAgents ? (
-              <button type="button" onClick={onOpenAgents} className="rounded hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Agents</button>
-            ) : "Agents"}
+              <button type="button" onClick={onOpenAgents} className="rounded hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Employees</button>
+            ) : "Employees"}
           </li>
           <li aria-hidden="true" className="shrink-0"><ChevronRight className="size-3.5" /></li>
           {thread ? (
@@ -101,6 +108,7 @@ export function AgentChatHeader({
           )}
         </ol>
       </nav>
+      </div>
       <div className="flex shrink-0 items-center gap-1">
         {threadAccessory}
         {onOpenTaskDetails ? <button type="button" onClick={onOpenTaskDetails} className={iconButton}>Task details</button> : null}

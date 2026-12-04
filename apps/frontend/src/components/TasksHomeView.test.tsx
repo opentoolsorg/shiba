@@ -69,7 +69,7 @@ describe("task handoff", () => {
   });
   it("offers built-in Shiba even without custom agents and accepts shorthand", async () => {
     const submit = vi.fn(); show({onSubmit: submit});
-    expect((screen.getByRole("combobox", {name: "Choose an agent"}) as HTMLSelectElement).disabled).toBe(false);
+    expect((screen.getByRole("combobox", {name: "Choose an employee"}) as HTMLSelectElement).disabled).toBe(false);
     expect(screen.getByRole("option", {name: "Shiba"})).toBeTruthy();
     fireEvent.submit(screen.getByRole("form", {name: "Hand off work"}));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));

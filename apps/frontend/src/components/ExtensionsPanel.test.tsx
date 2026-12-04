@@ -30,9 +30,10 @@ describe("ExtensionsPanel", () => {
 
     expect(screen.getByRole("button", { name: /Connectors/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Skills/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /MCPs/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Providers/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Apps/i })).toBeTruthy();
+    expect(
+      screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent),
+    ).toEqual(["Search extensions", "Connectors", "Skills", "MCP", "Spaces", "Mailbox"]);
+    expect(screen.queryByRole("button", { name: /Providers/i })).toBeNull();
 
     const skillsBtn = screen.getByRole("button", { name: /Skills/i });
     expect(skillsBtn.getAttribute("aria-current")).toBe("page");
@@ -67,7 +68,7 @@ describe("ExtensionsPanel", () => {
         onSelect={onSelect}
       />
     );
-    expect(screen.getByRole("button", { name: /MCPs/i }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: /MCP/i }).getAttribute("aria-current")).toBe("page");
 
     rerender(
       <ExtensionsPanel
@@ -77,7 +78,7 @@ describe("ExtensionsPanel", () => {
         onSelect={onSelect}
       />
     );
-    expect(screen.getByRole("button", { name: /MCPs/i }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: /MCP/i }).getAttribute("aria-current")).toBe("page");
 
     rerender(
       <ExtensionsPanel
@@ -87,7 +88,7 @@ describe("ExtensionsPanel", () => {
         onSelect={onSelect}
       />
     );
-    expect(screen.getByRole("button", { name: /Apps/i }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: /Spaces/i }).getAttribute("aria-current")).toBe("page");
   });
 
   it("allows searching/filtering extension sections", () => {

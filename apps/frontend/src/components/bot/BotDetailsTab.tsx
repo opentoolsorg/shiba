@@ -60,7 +60,7 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 export function BotToolsList({ rows, onManageTools }: { rows: readonly BotToolRow[]; onManageTools?: () => void }) {
   return (
     <div className="flex flex-col gap-2">
-      <ul aria-label="Bot tools" className="divide-y divide-[var(--border-1)] rounded-md border border-[var(--border-1)] bg-[var(--card)]">
+      <ul aria-label="Employee tools" className="divide-y divide-[var(--border-1)] rounded-md border border-[var(--border-1)] bg-[var(--card)]">
         {rows.map((row) => (
           <li key={row.id} className="flex items-start gap-2 px-3 py-2">
             <div className="min-w-0 flex-1">
@@ -74,9 +74,9 @@ export function BotToolsList({ rows, onManageTools }: { rows: readonly BotToolRo
         ))}
       </ul>
       <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-        Switching a bot capability on or off is a grant change, and this panel cannot make one: a profile save refuses
+        Switching an employee capability on or off is a grant change, and this panel cannot make one: a profile save refuses
         per-bot tool scopes. Employee tool policy is where a capability is bound to an exact app connection, mailbox or
-        repository for this bot version.
+        repository for this employee version.
       </p>
       {onManageTools ? (
         <button type="button" onClick={onManageTools} className={`${QUIET_BUTTON} min-h-9 w-fit gap-1.5 px-2 text-[11px]`}>
@@ -223,7 +223,7 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
     await mutate("/memory/undo", { conversationId }, "Latest memory change undone.");
   };
 
-  if (loading && memories.length === 0) return <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading this bot's memory…</p>;
+  if (loading && memories.length === 0) return <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading this employee's memory…</p>;
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
@@ -402,7 +402,7 @@ function BotRoutinesPanel({ agentId, workspaceId, conversationId, canEdit }: {
     await mutate("/routines/delete", { conversationId, routineId: routine.id }, "Routine cancelled.");
   };
 
-  if (loading && routines.length === 0) return <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading this bot's routines…</p>;
+  if (loading && routines.length === 0) return <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading this employee's routines…</p>;
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
@@ -506,8 +506,8 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
             </label>
             <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
               {editing
-                ? "Saved on this bot and frozen into the next approval it queues."
-                : "You cannot edit this bot."}
+                ? "Saved on this employee and frozen into the next approval it queues."
+                : "You cannot edit this employee."}
             </p>
           </>
         ) : (
@@ -523,7 +523,7 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
         onOpenChange={toggle("instructions")}
       >
         <label className="block text-[11px] text-[var(--muted-foreground-2)]" htmlFor="bot-instructions-field">
-          What this bot should do, and when it should stop
+          What this employee should do, and when it should stop
         </label>
         <textarea
           id="bot-instructions-field"
@@ -534,7 +534,7 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && dirty) { event.preventDefault(); onInstructionsSave(); }
           }}
-          placeholder="Describe what this bot should do, how it should respond, and when it should stop."
+          placeholder="Describe what this employee should do, how it should respond, and when it should stop."
           className={`${FIELD_CLASS} mt-1 min-h-24 resize-y py-2 leading-relaxed`}
         />
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -561,7 +561,7 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
         onOpenChange={toggle("tools")}
       >
         {toolsLoading && toolsRows.length === 0 ? (
-          <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Checking this bot's tool grants…</p>
+          <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Checking this employee's tool grants…</p>
         ) : (
           <BotToolsList rows={toolsRows} onManageTools={onManageTools} />
         )}

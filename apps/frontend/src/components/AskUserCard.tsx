@@ -52,7 +52,7 @@ export function AskUserCard({ pending, busy, onSubmit }: AskUserCardProps): JSX.
 
   return (
     <form className="flex flex-col gap-3 border border-[var(--border-1)] bg-[var(--card)] p-4" onSubmit={submit}>
-      <h3 className="text-sm font-medium text-[var(--fg)]">The agent needs your input</h3>
+      <h3 className="text-sm font-medium text-[var(--fg)]">The employee needs your input</h3>
       <p className="text-sm text-[var(--ink-2)] whitespace-pre-wrap">{request.prompt}</p>
       {request.mode === "connect_app" ? (
         <a className="text-sm underline text-[var(--text-link)]" href={request.app.connectUrl} target="_blank" rel="noopener noreferrer">

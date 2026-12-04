@@ -84,7 +84,7 @@ describe("bot avatar editor", () => {
   });
 
   it("shows the server's conflict message and keeps the draft", () => {
-    render(<BotAvatarEditor name="Scout" busy={false} error="This bot changed since you opened it. Reload the latest version, then pick the avatar again." onSave={save()} onCancel={cancel} />);
+    render(<BotAvatarEditor name="Scout" busy={false} error="This employee changed since you opened it. Reload the latest version, then pick the avatar again." onSave={save()} onCancel={cancel} />);
     expect(screen.getByRole("alert").textContent).toContain("changed since you opened it");
     expect(screen.getByRole("button", { name: "Save avatar" })).toBeTruthy();
   });

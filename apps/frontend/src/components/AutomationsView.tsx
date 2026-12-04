@@ -3,7 +3,6 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
-  PanelLeft,
   Plus,
   Search,
   Webhook,
@@ -13,6 +12,7 @@ import { useSetupStatus } from "../live-status";
 import { LoadErrorState } from "./LoadErrorState";
 import { useCustomAgentOptions } from "./CustomAgentsView";
 import { ContextPanel, MainCard, PanelNavItem, type Scope } from "./ui/ContextPanel";
+import { ViewHeader } from "./ui/ViewChrome";
 
 export interface AutomationRecord {
   id: string;
@@ -504,45 +504,7 @@ export function AutomationsView({
 
   return (
     <MainCard className={className}>
-      {/* 48px Header */}
-      <header className="flex min-h-[48px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#e4e4e7] px-4 py-0.5 select-none dark:border-zinc-800">
-        <div className="flex items-center gap-2.5 min-w-0">
-          {onToggleSidebar ? (
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-expanded={!sidebarCollapsed}
-              className="flex size-7 items-center justify-center rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 min-h-11"
-            >
-              <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          ) : null}
-
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
-            <ol className="flex items-center gap-1.5 min-w-0">
-              <li className="flex items-center gap-1.5 min-w-0">
-                <span className="text-[14px] text-[#71717a] dark:text-zinc-400 truncate">{scopeLabel}</span>
-              </li>
-              <li className="flex items-center gap-1.5 min-w-0">
-                <ChevronRight className="size-3.5 text-[#71717a] dark:text-zinc-500 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <span className="text-[14px] text-[#71717a] dark:text-zinc-400 truncate">Automations</span>
-              </li>
-              <li className="flex items-center gap-1.5 min-w-0">
-                <ChevronRight className="size-3.5 text-[#71717a] dark:text-zinc-500 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <h1 className="text-[14px] font-medium text-[#0a0a0a] dark:text-zinc-100 truncate" aria-current="page">
-                  {tabLabel}
-                </h1>
-              </li>
-            </ol>
-            {automations && automations.length > 0 ? (
-              <span className="ml-2 rounded-full bg-[#f4f4f5] dark:bg-zinc-800 px-2 py-0.5 text-xs text-[#71717a] dark:text-zinc-400 tabular-nums">
-                {automations.length}
-              </span>
-            ) : null}
-          </nav>
-        </div>
-
+      <ViewHeader workspace={scopeLabel} section="Automations" view={tabLabel} count={automations && automations.length > 0 ? String(automations.length) : undefined} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
         <div className="ml-auto flex flex-wrap items-center justify-between gap-2 max-sm:w-full sm:justify-end">
           <label className="relative flex w-full items-center sm:w-48">
             <Search className="absolute left-2.5 size-3.5 text-[#71717a] dark:text-zinc-400 pointer-events-none" />
@@ -591,7 +553,7 @@ export function AutomationsView({
             New automation
           </button>
         </div>
-      </header>
+      </ViewHeader>
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto p-4 lg:p-6 min-h-0 text-[#0a0a0a] dark:text-zinc-100">
@@ -727,7 +689,7 @@ export function AutomationsView({
                                     </p>
                                     <p className="text-xs text-[#71717a] dark:text-zinc-400">
                                       {a.repoUrl}
-                                      {a.customAgentId ? ` · Bot: ${a.customAgentId}` : ""}
+                                      {a.customAgentId ? ` · Employee: ${a.customAgentId}` : ""}
                                       {schedule?.cron ? ` · ${schedule.cron} (${schedule.timezone ?? "UTC"})` : ""}
                                       {a.lastSkip ? ` · Last skip: ${a.lastSkip.reason}` : ""}
                                     </p>
@@ -846,7 +808,7 @@ export function AutomationsView({
                   Start with a recipe
                 </h3>
                 <p className="mt-1 text-xs text-[#71717a] dark:text-zinc-400">
-                  Choose a repository and an optional bot to handle the workload.
+                  Choose a repository and an optional employee to handle the workload.
                 </p>
 
                 <div className="mt-4 flex flex-wrap gap-3">
@@ -859,12 +821,12 @@ export function AutomationsView({
                     className="h-9 min-w-0 flex-1 basis-64 rounded-lg border border-[#e4e4e7] bg-white px-3 text-xs text-[#0a0a0a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 min-h-11"
                   />
                   <select
-                    aria-label="Bot for new automations"
+                    aria-label="Employee for new automations"
                     value={customAgentId}
                     onChange={(e) => setCustomAgentId(e.target.value)}
                     className="h-9 rounded-lg border border-[#e4e4e7] bg-white px-3 text-xs text-[#0a0a0a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 max-w-full min-h-11"
                   >
-                    <option value="">No bot</option>
+                    <option value="">No employee</option>
                     {customAgents.map((agent) => (
                       <option key={agent.id} value={agent.id}>
                         {agent.config.name}
@@ -884,7 +846,7 @@ export function AutomationsView({
                   </h3>
                   <p className="text-xs text-[#71717a] dark:text-zinc-400">Trigger: {reviewing.cadence}</p>
                   <p className="text-xs text-[#71717a] dark:text-zinc-400">
-                    Repository: {repoUrl.trim() || "Not set"} · Bot: {customAgents.find((agent) => agent.id === customAgentId)?.config.name ?? "No bot"}
+                    Repository: {repoUrl.trim() || "Not set"} · Employee: {customAgents.find((agent) => agent.id === customAgentId)?.config.name ?? "No employee"}
                   </p>
                   <pre className="whitespace-pre-wrap rounded-lg border border-[#e4e4e7] bg-[#fafafa] p-3 text-xs text-[#0a0a0a] dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-100">
                     {reviewing.prompt}

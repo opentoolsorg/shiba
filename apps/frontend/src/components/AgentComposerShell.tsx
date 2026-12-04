@@ -73,13 +73,13 @@ export function AgentComposerShell({ agentName, agents, onVideoHandoff, ...compo
       mentionMenu={mentionMenu}
     >
       <Menu controller={mentionMenu} open={mentionAt !== null} onOpenChange={onMentionOpenChange}>
-        <MenuContent side="top" align="start" finalFocus={() => textareaRef.current} aria-label="Mention an agent" className="w-64">
+        <MenuContent side="top" align="start" finalFocus={() => textareaRef.current} aria-label="Mention an employee" className="w-64">
           {agents.length ? agents.map((agent) => (
             <MenuItem key={agent.id} value={agent.id} label={agent.name} onSelect={() => choose(agent)} className="gap-2">
               <AgentAvatar id={agent.id} name={agent.name} mascotPreset={agent.mascotPreset} look={agent.look} avatar={agent.avatar} role={agent.role} size={20} decorative />
               <span className="truncate">{agent.name}</span>
             </MenuItem>
-          )) : <p className="px-2.5 py-2 text-[var(--muted-foreground-2)]">No agents to mention</p>}
+          )) : <p className="px-2.5 py-2 text-[var(--muted-foreground-2)]">No employees to mention</p>}
         </MenuContent>
       </Menu>
     </ChatMessageComposer>

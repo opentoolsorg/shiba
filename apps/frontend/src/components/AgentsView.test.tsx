@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AgentsView } from "./AgentsView";
 
 vi.mock("./ExternalMcpManagement", () => ({ ExternalMcpManagement: () => null }));
@@ -15,7 +15,7 @@ it("shows the gateway, switches configuration, and filters client rows", async (
   render(<AgentsView />);
   expect(await screen.findByText("scout")).toBeTruthy();
   expect(screen.getByText("2 clients")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "MCP gateway" })).toBeTruthy();
+  expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("MCP")).toBeTruthy();
   expect(screen.getByText("Connection not verified")).toBeTruthy();
   expect(screen.getByRole("cell", { name: "Token active" })).toBeTruthy();
   expect(screen.getByRole("cell", { name: "Token revoked" })).toBeTruthy();

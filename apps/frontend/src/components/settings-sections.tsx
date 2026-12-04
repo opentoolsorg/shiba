@@ -515,7 +515,7 @@ function SlackSection({
         Only configured Slack approvers may approve a request. An empty approver list means nobody can approve from Slack.
       </div>
       <LinkRow>
-        <ViewLink view="custom-agents" label="Manage agents" onNavigate={onNavigate} />
+        <ViewLink view="custom-agents" label="Manage employees" onNavigate={onNavigate} />
         <ViewLink view="collaboration" label="Open rooms" onNavigate={onNavigate} />
         <ViewLink view="approvals" label="Review approvals" onNavigate={onNavigate} />
         <ViewLink view="inbox" label="Open Mailbox" onNavigate={onNavigate} />
@@ -853,7 +853,7 @@ function SandboxOrgSettingsSection({
               </table>
             </div>
           </Card>
-          <ViewLink view="custom-agents" label="Manage agent-specific defaults" onNavigate={onNavigate} />
+          <ViewLink view="custom-agents" label="Manage employee-specific defaults" onNavigate={onNavigate} />
         </>
       )}
       <p role="note" className="text-xs leading-relaxed text-[var(--muted-foreground-2)]">

@@ -20,6 +20,7 @@ import { WorkPeek, type WorkPeekProps } from "./WorkPeek";
 import { isBudgetHeldRun, runVisibilityLabel } from "./run-visibility";
 import { WorkQuickAdd } from "./WorkQuickAdd";
 import { WorkTimelineView } from "./WorkTimelineView";
+import { useOperationalInboxCount } from "./useOperationalInboxCount";
 
 export type WorkViewMode = WorkHeaderViewMode;
 
@@ -81,6 +82,10 @@ export interface WorkViewProps {
   employees?: OrganizationEmployee[];
   onOpenEmployee?: (id: string) => void;
   onOpenApprovals?: () => void;
+  /** Opens the operational inbox; its stalls and orphaned work (not approvals) show as one row in Needs you. */
+  onOpenInbox?: () => void;
+  /** Derived by WorkView from onOpenInbox; callers do not pass it. */
+  inbox?: WorkLeftPanelProps["inbox"];
   onOpenChief?: () => void;
   onOpenChiefPage?: () => void;
   onHireEmployee?: () => void;
@@ -153,6 +158,7 @@ function workShell(props: WorkViewProps, lists: PanelLists, card: JSX.Element, d
           onScopeChange={props.onScopeChange}
           view={props.view ?? "list"}
           onViewChange={props.onViewChange ?? (() => {})}
+          inbox={props.inbox}
           {...lists}
         />
       ) : null}
@@ -254,7 +260,9 @@ export function WorkView(props: WorkViewProps): JSX.Element {
     setSelection({ task: null, tab: "steps" });
   }, [props.workspaceId]);
 
-  const scoped = { ...props, view, onViewChange: setView };
+  const inboxCount = useOperationalInboxCount(Boolean(props.onOpenInbox), props.workspaceId);
+  const inbox = props.onOpenInbox && inboxCount > 0 ? { count: inboxCount, onOpen: props.onOpenInbox } : undefined;
+  const scoped = { ...props, inbox, view, onViewChange: setView };
   // A distinct component/key prevents personal drafts and team filters crossing scopes.
   return props.workspaceId ? (
     <TeamWorkView key={props.workspaceId} {...scoped} workspaceId={props.workspaceId} taskId={selection.task} onTaskChange={setTaskId} />
