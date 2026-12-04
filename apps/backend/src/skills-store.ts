@@ -121,19 +121,6 @@ export async function listSkills(
   };
 }
 
-export async function getSkillVersion(
-  env: AuditEnv,
-  orgId: string,
-  id: string,
-  version: number,
-): Promise<SkillVersion | null> {
-  const row = await env.AGENT_AUDIT.prepare(
-    `SELECT skill_id, org_id, owner_id, version, name, instructions, source_url, created_at
-     FROM skill_versions WHERE org_id = ? AND skill_id = ? AND version = ?`,
-  ).bind(orgId, id, version).first();
-  return row ? versionFromRow(row as Record<string, unknown>) : null;
-}
-
 export async function listSkillVersions(
   env: AuditEnv,
   orgId: string,
