@@ -1,6 +1,7 @@
 import { Bell, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import type { WorkspaceNotification } from "@shiba/shared";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "../ui/Dialog";
 
 async function notificationsFetch<T>(
   path: string,
@@ -89,12 +90,10 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
   };
 
   return (
+    <Dialog open={open} onOpenChange={setOpen} modal={false} closeOnOutsidePress={false}>
     <div className={`relative ${className}`.trim()}>
-      <button
-        type="button"
+      <DialogTrigger
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
         className="relative flex min-h-11 min-w-11 items-center justify-center border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--panel-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
       >
         <Bell className="size-4" strokeWidth={1.75} aria-hidden="true" />
@@ -106,24 +105,23 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         ) : null}
-      </button>
+      </DialogTrigger>
 
       {open ? (
-        <div
-          role="dialog"
+        <DialogContent
+          inline
+          position="none"
           aria-label="Workspace notifications"
-          className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--sh-card)]"
+          className="absolute right-0 z-50 mt-2 block max-h-none w-[min(22rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-none border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--sh-card)]"
         >
           <header className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-2">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-2)]">Notifications</p>
-            <button
-              type="button"
+            <DialogClose
               aria-label="Close notifications"
-              onClick={() => setOpen(false)}
               className="min-h-11 min-w-11 flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink)]"
             >
               <X className="size-4" aria-hidden="true" />
-            </button>
+            </DialogClose>
           </header>
           {error ? (
             <p role="alert" className="px-3 py-2 text-xs text-[var(--danger)]">
@@ -174,8 +172,9 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
               ))
             )}
           </ul>
-        </div>
+        </DialogContent>
       ) : null}
     </div>
+    </Dialog>
   );
 }

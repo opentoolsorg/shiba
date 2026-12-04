@@ -23,6 +23,7 @@ import { formatTimeAgo, statusLabel } from "../ui-helpers";
 import { AgentSidebar } from "./AgentExperience";
 import { ShibaMark } from "./ShibaMark";
 import { WorkspaceMenuList } from "./WorkspaceSwitcher";
+import { Dialog, DialogContent } from "./ui/Dialog";
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "./ui/Menu";
 import { ListboxOption, ListboxRoot } from "./ui/Listbox";
 import {
@@ -182,46 +183,11 @@ export function AppNavRail({
         ?.focus();
     }
   }, [collapsed]);
-  useEffect(() => {
-    if (!sheet) return;
-    const panel = navigationRef.current;
-    panel?.querySelector<HTMLElement>("a,button")?.focus();
-    function trapFocus(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        // Let the account menu consume its own Escape before closing the drawer.
-        if (panel?.querySelector('[aria-haspopup="menu"][aria-expanded="true"]')) return;
-        event.preventDefault();
-        onCloseRef.current?.();
-      }
-      if (event.key !== "Tab" || !panel) return;
-      const stops = Array.from(
-        panel.querySelectorAll<HTMLElement>(
-          'a[href],button:not([disabled]),input:not([disabled]),[tabindex="0"]',
-        ),
-      );
-      const first = stops[0],
-        last = stops[stops.length - 1];
-      if (
-        event.shiftKey &&
-        (document.activeElement === first || !panel.contains(document.activeElement))
-      ) {
-        event.preventDefault();
-        last?.focus();
-      } else if (
-        !event.shiftKey &&
-        (document.activeElement === last || !panel.contains(document.activeElement))
-      ) {
-        event.preventDefault();
-        first?.focus();
-      }
-    }
-    document.addEventListener("keydown", trapFocus);
-    return () => document.removeEventListener("keydown", trapFocus);
-  }, [sheet]);
   return (
     <NavigationContainer
       sheet={sheet}
-      ref={navigationRef}
+      onSheetClose={onClose}
+      containerRef={(node) => { navigationRef.current = node; }}
       id={navigationId}
       aria-label={sheet ? "Workspace navigation" : "Primary Left Rail"}
       className={
@@ -592,7 +558,19 @@ export function AppNavRail({
 
 function NavigationContainer({
   sheet,
+  onSheetClose,
+  containerRef,
   ...props
-}: ComponentPropsWithRef<"aside"> & { sheet: boolean }) {
-  return sheet ? <section {...props} role="dialog" aria-modal="true" /> : <aside {...props} />;
+}: Omit<ComponentPropsWithRef<"aside">, "ref"> & { sheet: boolean; onSheetClose?: () => void; containerRef?: (node: HTMLElement | null) => void }) {
+  if (!sheet) return <aside ref={containerRef} {...props} />;
+  return (
+    <Dialog defaultOpen modal="trap-focus" onOpenChange={(next) => { if (!next) onSheetClose?.(); }}>
+      <DialogContent
+        position="none"
+        ref={containerRef}
+        {...props}
+        className="shiba-navigation-sheet fixed inset-y-0 left-0 z-50 h-dvh max-h-none w-[min(340px,calc(100vw-1rem))] max-w-none rounded-none border-y-0 border-l-0 shadow-none"
+      />
+    </Dialog>
+  );
 }

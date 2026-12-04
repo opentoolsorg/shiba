@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type JSX, type ReactNode } from "react";
 import {
   ArrowLeft,
   BarChart3,
@@ -26,7 +26,9 @@ import {
 } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { IntegrationLogo } from "./IntegrationLogo";
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogIconClose, DialogTitle } from "./ui/Dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "./ui/Menu";
+import { SegmentedControlItem, SegmentedControlRoot, SegmentedControlSelection } from "./ui/Tabs";
 
 type MarketplaceLogo =
   | { kind: "icon"; icon: LucideIcon }
@@ -194,23 +196,17 @@ function detailFor(entry: MarketplaceEntry): { title: string; steps: string[]; a
 
 function MarketplaceDetail({ entry, onClose }: { entry: MarketplaceEntry; onClose: () => void }): JSX.Element {
   const detail = detailFor(entry);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    closeRef.current?.focus();
-    const keydown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", keydown);
-    return () => window.removeEventListener("keydown", keydown);
-  }, [onClose]);
   const primary = entry.id.startsWith("skill-") && (!entry.added || entry.status === "Update") && entry.onAdd ? entry.onAdd : entry.onOpen;
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 sm:items-center" role="presentation">
-      <section role="dialog" aria-modal="true" aria-labelledby="capability-detail-title" className="w-full max-w-xl rounded-2xl border border-[var(--border-1)] bg-[var(--card)] p-5 text-[var(--fg)] shadow-[var(--sh-card)]">
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
+      <DialogBackdrop className="bg-black/35" />
+      <DialogContent className="max-w-xl rounded-2xl p-5 shadow-[var(--sh-card)]">
         <div className="flex items-start gap-3">
           <LogoTile name={entry.name} logo={entry.logo} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-3">
-              <div><h2 id="capability-detail-title" className="text-lg font-semibold">{entry.name}</h2><p className="mt-1 text-sm text-[var(--muted-foreground-2)]">{entry.description}</p></div>
-              <button type="button" aria-label="Close capability details" ref={closeRef} onClick={onClose} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] hover:bg-[var(--panel)] hover:text-[var(--fg)]"><X className="size-4" aria-hidden="true" /></button>
+              <div><DialogTitle className="text-lg">{entry.name}</DialogTitle><DialogDescription className="mt-1 text-sm">{entry.description}</DialogDescription></div>
+              <DialogIconClose aria-label="Close capability details" className="rounded-lg hover:bg-[var(--panel)]" />
             </div>
             {entry.status ? <span className="mt-3 inline-flex rounded-full border border-[var(--border-1)] px-2.5 py-1 text-xs text-[var(--muted-foreground-2)]">{entry.status}</span> : null}
           </div>
@@ -221,11 +217,11 @@ function MarketplaceDetail({ entry, onClose }: { entry: MarketplaceEntry; onClos
         </div>
         <p className="mt-4 rounded-xl border border-[var(--border-1)] px-3 py-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{detail.caution}</p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-[var(--border-1)] px-4 text-sm font-medium hover:bg-[var(--panel)]">Close</button>
+          <DialogClose className="min-h-11 rounded-lg border border-[var(--border-1)] px-4 text-sm font-medium hover:bg-[var(--panel)]">Close</DialogClose>
           <button type="button" disabled={entry.busy} onClick={() => { primary(); onClose(); }} className="min-h-11 rounded-lg border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-text)] disabled:opacity-50">{entry.busy ? "Working…" : detail.action}</button>
         </div>
-      </section>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -454,13 +450,14 @@ export function CapabilityMarketplaceCatalog({
         </div>
       </div>
       {!q && !inCategory ? (
-        <div role="tablist" aria-label="Marketplace views" className="-ml-0.5 mb-1.5 flex gap-1">
+        <SegmentedControlRoot aria-label="Marketplace views" value={tab} onValueChange={(next) => { if (next) setTab(next as typeof tab); }} className="-ml-0.5 mb-1.5">
+          <SegmentedControlSelection />
           {(["browse", "added"] as const).map((id) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors ${tab === id ? "bg-[var(--panel)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:text-[var(--fg)]"}`}>
+            <SegmentedControlItem key={id} value={id} className="h-8 px-3.5 text-[13px] font-medium">
               {id === "browse" ? "Browse" : scopeLabel === "Workspace" ? "Workspace" : "Yours"}
-            </button>
+            </SegmentedControlItem>
           ))}
-        </div>
+        </SegmentedControlRoot>
       ) : null}
       {notice ? <p role="status" className="mb-3 rounded-[10px] border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--muted-foreground-1)]">{notice}</p> : null}
       {skillsLoading && !q && !inCategory && tab === "browse" ? <p className="text-xs text-[var(--muted-foreground-2)]">Loading curated skills…</p> : null}

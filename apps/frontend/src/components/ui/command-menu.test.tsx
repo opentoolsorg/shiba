@@ -1,24 +1,23 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommandMenu } from "./command-menu";
 
 afterEach(cleanup);
 
 describe("CommandMenu modal", () => {
-  it("opens a modal with focus and restores its trigger after dismissal", () => {
+  it("opens a modal with focus and restores its trigger after dismissal", async () => {
     const trigger = document.createElement("button");
     document.body.append(trigger);
     trigger.focus();
     const onClose = vi.fn();
     const { rerender } = render(<CommandMenu open onClose={onClose} commands={[]} />);
-    const dialog = screen.getByRole("dialog", { name: "Command menu" });
-    expect(dialog.hasAttribute("open")).toBe(true);
-    expect(document.activeElement).toBe(screen.getByRole("combobox"));
-    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    screen.getByRole("dialog", { name: "Command menu" });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("combobox")));
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
     expect(onClose).toHaveBeenCalledOnce();
     rerender(<CommandMenu open={false} onClose={onClose} commands={[]} />);
-    expect(document.activeElement).toBe(trigger);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
     trigger.remove();
   });
 

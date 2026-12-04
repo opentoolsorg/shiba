@@ -29,7 +29,9 @@ describe("EmployeeWorkspace", () => {
     expect(screen.getByText("report.pdf")).toBeTruthy();
     expect(screen.getByText("gpt-review")).toBeTruthy();
     expect(screen.getByText("Boss")).toBeTruthy();
-    fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
+    const selected = screen.getByRole("tab", { name: "Role & workflow" });
+    selected.focus();
+    fireEvent.keyDown(selected, { key: "ArrowRight" });
     expect(screen.getByRole("tab", { name: "Recent work" }).getAttribute("aria-selected")).toBe("true");
   });
 

@@ -40,7 +40,7 @@ it("renders Routines in Tasks, next run, last status and pause control", async (
   const fetchMock = vi.fn(async (url: string) => Response.json(url === "/api/automations" ? { automations: [{ id: "weekly", name: "Weekly summary", prompt: "Summary", enabled: true, nextRunAt: Date.UTC(2026, 10, 23, 9), triggers: [{ kind: "schedule", cron: "0 9 * * 1", timezone: "UTC" }], occurrences: [{ outcome: "approval-pending" }] }] } : { runs: [] }));
   vi.stubGlobal("fetch", fetchMock);
   render(<WorkView routinesEnabled />);
-  fireEvent.click(screen.getByRole("tab", { name: "Routines" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Routines" }));
   expect(await screen.findByText("Weekly summary")).toBeTruthy();
   expect(screen.getByText(/Every Monday 09:00/i)).toBeTruthy();
   expect(screen.getByText(/Next run:/)).toBeTruthy();

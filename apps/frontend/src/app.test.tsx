@@ -359,7 +359,7 @@ describe("app Work and Threads routing", () => {
       expect(mocks.chat.sendMessage).toHaveBeenLastCalledWith(expect.objectContaining({
         text: "Open the public site.", metadata: expect.objectContaining({ shibaMode: "chat", shibaChatTools: ["browser"] }),
       }));
-      fireEvent.click(screen.getByRole("tab", { name: "Work" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Work" }));
       expect(screen.queryByRole("heading", { name: "Browser", hidden: true })).toBeNull();
     } finally {
       mocks.chat.sendMessage.mockClear();

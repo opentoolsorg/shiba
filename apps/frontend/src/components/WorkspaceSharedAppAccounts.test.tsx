@@ -75,7 +75,7 @@ describe("workspace-shared app fixture flows", () => {
     await screen.findByRole("alert");
     expect(screen.queryByText("Shared CRM fixture")).toBeNull();
     expect(screen.queryByRole("region", { name: "Manual workspace app actions" })).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Browse integration catalog" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Browse catalog" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Browse workspace app catalog" })).toBeNull();
   });
   it("does not mount private hooks for an invited session without a selected workspace", () => {

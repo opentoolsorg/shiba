@@ -21,6 +21,7 @@ import { isBudgetHeldRun, runVisibilityLabel } from "./run-visibility";
 import { WorkQuickAdd } from "./WorkQuickAdd";
 import { WorkTimelineView } from "./WorkTimelineView";
 import { useOperationalInboxCount } from "./useOperationalInboxCount";
+import { SegmentedControlItem, SegmentedControlRoot, SegmentedControlSelection } from "./ui/Tabs";
 
 export type WorkViewMode = WorkHeaderViewMode;
 
@@ -543,9 +544,12 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
         </div>
       ) : null}
 
-      {props.routinesEnabled ? <div role="tablist" aria-label="Tasks filter" className="flex gap-2 border-b border-[var(--border-1)] px-4 py-1 sm:py-2">
-        <button type="button" role="tab" aria-selected={!showRoutines} className={viewButtonClass} onClick={() => setShowRoutines(false)}>Tasks</button>
-        <button type="button" role="tab" aria-selected={showRoutines} className={viewButtonClass} onClick={() => setShowRoutines(true)}>Routines</button>
+      {props.routinesEnabled ? <div className="border-b border-[var(--border-1)] px-4 py-1 sm:py-2">
+        <SegmentedControlRoot aria-label="Tasks filter" value={showRoutines ? "routines" : "tasks"} onValueChange={(next) => setShowRoutines(next === "routines")}>
+          <SegmentedControlSelection />
+          <SegmentedControlItem value="tasks" className={viewButtonClass}>Tasks</SegmentedControlItem>
+          <SegmentedControlItem value="routines" className={viewButtonClass}>Routines</SegmentedControlItem>
+        </SegmentedControlRoot>
       </div> : null}
       {showRoutines ? <RoutinesList {...routineState} onChanged={routineState.refresh} /> : <>
       {/* Main body by view */}
