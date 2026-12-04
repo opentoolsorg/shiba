@@ -1,5 +1,6 @@
 import { Command } from "cmdk";
-import { useEffect, useRef, type JSX, type ReactNode } from "react";
+import { Dialog, DialogBackdrop, DialogClose, DialogContent } from "./Dialog";
+import type { JSX, ReactNode } from "react";
 
 export interface CommandItem {
   id: string;
@@ -8,7 +9,7 @@ export interface CommandItem {
   run: () => void;
 }
 
-// A native modal keeps keyboard focus inside and makes the page behind it inert.
+// ui-sdk keeps keyboard focus inside and makes the page behind it inert.
 export function CommandDialog({
   open,
   onClose,
@@ -22,35 +23,22 @@ export function CommandDialog({
   wide?: boolean;
   label?: string;
 }): JSX.Element | null {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!open || !dialog) return;
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog.showModal();
-    dialog.querySelector<HTMLInputElement>("input")?.focus();
-    return () => {
-      dialog.close();
-      if (trigger?.isConnected) trigger.focus();
-    };
-  }, [open]);
   if (!open) return null;
   return (
-    <dialog
-      ref={dialogRef}
-      aria-label={label}
-      onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-transparent p-4 pt-[15vh] text-[var(--fg)] backdrop:bg-[var(--overlay)]"
-    >
-      <div className="relative mx-auto bg-[var(--card)] border border-[var(--border-1)] rounded-[var(--radius-button)] max-w-md w-full shadow-[var(--sh-overlay)] overflow-hidden" style={wide ? { maxWidth: "36rem" } : undefined}>
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogBackdrop />
+      <DialogContent
+        position="none"
+        initialFocus="input"
+        aria-label={label}
+        className={`fixed left-1/2 top-[15vh] z-50 w-[calc(100%-2rem)] -translate-x-1/2 overflow-hidden rounded-[var(--radius-button)] p-0 ${wide ? "max-w-xl" : "max-w-md"}`}
+      >
         {children}
-        <button type="button" onClick={onClose} className="min-h-11 w-full border-t border-[var(--border-1)] px-4 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+        <DialogClose className="min-h-11 w-full border-t border-[var(--border-1)] px-4 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
           Close command menu
-        </button>
-      </div>
-    </dialog>
+        </DialogClose>
+      </DialogContent>
+    </Dialog>
   );
 }
 
