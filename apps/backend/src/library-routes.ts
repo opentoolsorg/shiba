@@ -257,7 +257,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   const deletedAgentIds = new Set(archivedAgents.map((agent) => agent.id));
   for (const item of items) if (item.source.agentId && deletedAgentIds.has(item.source.agentId)) item.source.agentDeleted = true;
 
-  try {
+  if (!teamScope) try {
     const archives = await env.AGENT_AUDIT.prepare(
       "SELECT id,run_id,session_id,created_at FROM run_output_archive_reservations WHERE owner_id=? AND state='reserved' AND expires_at>? ORDER BY created_at DESC LIMIT 40",
     ).bind(auth.userId, now).all<{ id: string; run_id: string; session_id: string; created_at: number }>();
@@ -269,7 +269,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
         mime: ARCHIVE_TYPE,
         createdAt: row.created_at,
         description: `Captured terminal output for run ${row.run_id}`,
-        ...(teamScope ? {} : { downloadPath: `/api/run-output-archives/${row.id}` }),
+        downloadPath: `/api/run-output-archives/${row.id}`,
         source: { kind: "output-archive", label: "Output archive", runId: row.run_id, sessionId: row.session_id },
       });
     }

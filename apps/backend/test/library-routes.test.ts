@@ -251,6 +251,7 @@ describe("library team and shared-store scope", () => {
     expect(runIds.has("run-mine")).toBe(true);
     expect(runIds.has("run-other")).toBe(false);
     expect(body.items.some((item) => item.source.kind === "workspace-archive")).toBe(true);
+    expect(body.items.some((item) => item.source.kind === "output-archive")).toBe(false);
     expect(body.items.filter((item) => item.source.kind !== "knowledge-file").every((item) => !item.downloadPath && !item.previewPath)).toBe(true);
   });
 
