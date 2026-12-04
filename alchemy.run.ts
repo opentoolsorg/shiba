@@ -200,7 +200,7 @@ export const Worker = Cloudflare.Worker("Worker", {
   crons: isPreview ? [] : ["*/5 * * * *"],
   env: {
     GATEWAY_ID: "default",
-    CONNECTOR_PROVIDER: "openconnector",
+    CONNECTOR_PROVIDER: "composio",
     TTS_PROVIDER: "cloudflare",
     VAULT_WRITE_V2: "0",
     SHIBA_PERSONAL_LOCAL_EXECUTION: "0",
@@ -444,6 +444,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "SLACK_BOT_TOKEN",
       "SLACK_CHANNEL_REPOS",
       "TYPESAFE_API_KEY",
+      "COMPOSIO_API_KEY",
       "AI_GATEWAY_TOKEN",
       // T48: the operator's `claude setup-token` output; per-account secrets
       // (CLAUDE_SUBSCRIPTION_TOKEN_<ACCOUNT>) resolve by name at egress.
@@ -632,6 +633,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "GMAIL_REDIRECT_URI",
       "CONNECTOR_PROVIDER",
       "TTS_PROVIDER",
+      "COMPOSIO_API_BASE_URL",
       "OPEN_CONNECTOR_URL",
     ]),
   },

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectorProvider } from "./provider.js";
+import { ConnectorProviderError } from "./errors.js";
 
 export interface ConnectorContractFixture {
   provider: ConnectorProvider;
   calls: Array<{ path: string; method: string; body: unknown }>;
+  expectedExecuteBody?: unknown;
+  expectedDelete?: { path: string; body: unknown };
 }
 
 export interface ConnectorContractFactory {
@@ -66,16 +69,24 @@ export function connectorProviderContract(name: string, factory: ConnectorContra
     });
 
     it("revokes only the requested owner or reports setup is required", async () => {
-      const { provider, calls } = await factory.create();
+      const fixture = await factory.create({ connected: true });
+      const { provider, calls } = fixture;
       const result = provider.disconnect(connection);
       if (!factory.configured) {
         await expect(result).rejects.toMatchObject({ code: "not_configured" });
         expect(calls).toEqual([]);
         return;
       }
-      await result;
-      expect(calls).toEqual([expect.objectContaining({ path: "/api/connections/github", method: "DELETE" })]);
-      expect(calls[0]?.body).toEqual({ connectionName: "u_2bd806c97f0e00af" });
+      try {
+        await result;
+      } catch (error) {
+        // A provider may truthfully report that upstream token revocation is
+        // asynchronous after account deletion. That is not delete-complete.
+        if (!(error instanceof ConnectorProviderError && error.code === "revocation_pending")) throw error;
+      }
+      const deleteCall = calls.find((call) => call.method === "DELETE");
+      expect(deleteCall).toBeTruthy();
+      if (fixture.expectedDelete) expect({ path: deleteCall?.path, body: deleteCall?.body }).toEqual(fixture.expectedDelete);
     });
 
     it("refuses invocation without an approved connection before any action request", async () => {
@@ -100,14 +111,18 @@ export function connectorProviderContract(name: string, factory: ConnectorContra
     });
 
     it("invokes an action only with the current approved connection", async () => {
-      const { provider, calls } = await factory.create({ connected: true });
+      const fixture = await factory.create({ connected: true });
+      const { provider, calls } = fixture;
       if (!factory.configured) {
         expect((await provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.get_current_user", arguments: {}, approvedConnectionId: "missing" })).ok).toBe(false);
         return;
       }
       const account = (await provider.listConnections({ userId: "alice" }))[0]!;
       expect(await provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.get_current_user", arguments: {}, approvedConnectionId: account.id })).toEqual({ ok: true, status: "completed", output: { login: "alice" } });
-      expect(calls.filter((call) => call.method === "POST")).toEqual([expect.objectContaining({ path: "/v1/actions/github.get_current_user", body: { input: {} } })]);
+      const posts = calls.filter((call) => call.method === "POST");
+      expect(posts).toHaveLength(1);
+      expect(posts[0]?.path).toMatch(/actions|tools\/execute/);
+      if (fixture.expectedExecuteBody !== undefined) expect(posts[0]?.body).toEqual(fixture.expectedExecuteBody);
     });
 
     it.each([[401, "auth_expired"], [403, "forbidden"], [429, "rate_limited"]] as const)("classifies HTTP %s without exposing upstream bodies", async (status, code) => {

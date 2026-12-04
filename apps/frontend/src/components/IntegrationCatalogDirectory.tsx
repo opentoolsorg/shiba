@@ -42,14 +42,20 @@ const DOMAIN_LABELS: Record<IntegrationDomain, string> = {
   pm: "Product & engineering",
 };
 
+function catalogServiceIds(entry: IntegrationCatalogEntry | undefined, source: string | undefined): string[] | undefined {
+  if (!entry) return undefined;
+  return source === "composio" ? entry.composioServiceIds ?? entry.openConnectorServiceIds : entry.openConnectorServiceIds;
+}
+
 function kindLabel(kind: IntegrationCatalogEntry["kind"]): string {
   switch (kind) {
     case "native":
       return "Native";
     case "mcp":
       return "Custom MCP";
+    case "connector":
     case "openconnector":
-      return "open-connector";
+      return "Connector";
     case "webhook":
       return "Webhook";
     default:
@@ -113,11 +119,11 @@ function mergeProviderRows(
   for (const item of providerItems) {
     const catalogEntry = INTEGRATION_CATALOG.find((e) =>
       e.id === item.providerKey || e.id === item.id ||
-      (item.source === "openconnector" && e.openConnectorServiceIds?.includes(item.providerKey)),
+      catalogServiceIds(e, item.source)?.includes(item.providerKey),
     );
     const connected = connectedKeys.has(item.providerKey);
     const existing = catalogEntry ? byKey.get(catalogEntry.id) : undefined;
-    if (catalogEntry && existing && (catalogEntry.openConnectorServiceIds?.length ?? 0) <= 1) {
+    if (catalogEntry && existing && (catalogServiceIds(catalogEntry, item.source)?.length ?? 0) <= 1) {
       byKey.set(catalogEntry.id, {
         ...existing,
         connected: existing.connected || connected,
@@ -147,13 +153,14 @@ function mergeProviderRows(
   // state rather than from which apps the current search happened to return.
   for (const [key, row] of byKey) {
     const entry = row.entry;
-    const services = entry?.openConnectorServiceIds;
+    const services = catalogServiceIds(entry, row.providerItem?.source);
+    const allServices = [...new Set([...(entry?.openConnectorServiceIds ?? []), ...(entry?.composioServiceIds ?? [])])];
     if (row.providerItem || !entry || !services || services.length < 2) continue;
     if (!entry.nativeBinding && services.every((serviceId) => byKey.has(`provider:${serviceId}`))) {
       byKey.delete(key);
       continue;
     }
-    if (row.phase === "configured" && !services.every((serviceId) => serviceId === entry.nativeBinding || connectedKeys.has(serviceId))) {
+    if (row.phase === "configured" && !allServices.every((serviceId) => serviceId === entry.nativeBinding || connectedKeys.has(serviceId))) {
       byKey.set(key, { ...row, connected: false, phase: "partial" });
     }
   }
@@ -418,7 +425,7 @@ function ScopedIntegrationCatalogDirectory({
         {providerHealth ? (
           <p className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--muted-foreground-2)]">
             {providerHealth.message ??
-              (providerHealth.status === "healthy" ? "Service reports healthy. App accounts, live actions and employee grants require separate verification." : "OpenConnector is not ready. Ask the operator to verify service credentials and OAuth app setup.")}
+              (providerHealth.status === "healthy" ? "Service reports healthy. App accounts, live actions and employee grants require separate verification." : "The connector provider is not ready. Ask the operator to verify provider credentials and OAuth app setup.")}
           </p>
         ) : null}
         {catalogError || providerError || oauth.error ? (

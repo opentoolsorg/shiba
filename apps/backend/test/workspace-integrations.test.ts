@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import type { Env } from "../src/env.js";
 import { handleWorkspaceIntegrations } from "../src/workspace-integrations-routes.js";
+import { getIntegrationProvider } from "../src/integrations/runtime.js";
+import { ConnectorProviderError } from "../src/ports/connector/errors.js";
 import { createTeamWorkspace, createTeamWorkspaceInvitation, acceptTeamWorkspaceInvitation, getTeamWorkspaceMembership } from "../src/team-workspaces-store.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { openConnectorConnectionName, openConnectorWorkspaceConnectionName } from "../src/integrations/openconnector-provider.js";
@@ -25,7 +27,6 @@ afterEach(() => { vi.restoreAllMocks(); });
 type Account = { id: string; service: string; connectionName: string; configured: boolean; virtual: boolean; oauthAuthorizationId: string; profile: { displayName: string } };
 async function fixture(service = "github", inputSchema: Record<string, unknown> = { type: "object", properties: { title: { type: "string" } } }) {
   const db = customAgentD1();
-  db.sqlite.exec(readFileSync(new URL("../migrations/0042_workspace_connectors_v2.sql", import.meta.url), "utf8"));
   for (const email of [OWNER, MEMBER, ADMIN, "other-owner@example.test"]) {
     const accountId = crypto.randomUUID(); actor.accounts[email] = accountId;
     db.sqlite.prepare(`INSERT INTO "user"(id,email,emailVerified,name,createdAt,updatedAt) VALUES(?,?,1,'Fixture',1,1)`).run(accountId, email);
@@ -134,7 +135,18 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     expect(JSON.stringify(discovered.body)).not.toContain("developerToken");
     expect(discovered.body.actions).toHaveLength(scenario === "required credential" ? 0 : 1);
   });
-  it("keeps the append-only migration compatible and requires fresh consent and grants after disconnect", async () => {
+  it("records pending provider revocation as unknown rather than revocation-complete", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    const provider = getIntegrationProvider(f.env);
+    const spy = vi.spyOn(provider, "disconnect").mockRejectedValue(new ConnectorProviderError("Upstream credential revocation is still in progress.", "revocation_pending", 503, "job_test_123"));
+    const disconnected = await f.call(`/connections/${connection.id}/disconnect`, "POST", { expectedVersion: connection.version });
+    expect(disconnected.response.status).toBe(503);
+    expect(disconnected.body).toMatchObject({ error: "workspace_disconnect_revocation_pending", revocationJobId: "job_test_123" });
+    expect(disconnected.body.detail).toContain("revocation");
+    expect(spy).toHaveBeenCalled();
+  });
+
+  it("keeps append-only migration compatibility and requires fresh consent and grants after disconnect", async () => {
     const f = await fixture();
     f.sqlite.exec(readFileSync(new URL("../migrations/0010_workspace_integrations.sql", import.meta.url), "utf8"));
     const first = await f.connect(); await f.grant(first.connection); actor.email = OWNER;
@@ -276,6 +288,30 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     await running;
     expect(f.effects).toHaveLength(1);
   });
+  it("propagates provider cancellation as an unknown receipt instead of a completed or failed action", async () => {
+    const f = await fixture(), { connection } = await f.connect(); await f.grant(connection);
+    const requested = await f.actionRequest(connection), approvalId = String(requested.body.approvalId);
+    actor.email = OWNER; await f.call(`/approvals/${approvalId}/decision`, "POST", { approved: true }); actor.email = MEMBER;
+    const provider = getIntegrationProvider(f.env);
+    vi.spyOn(provider, "executeTool").mockResolvedValue({ ok: false, status: "cancelled", code: "cancelled", error: "Composio action cancelled." });
+    const result = await f.call(`/approvals/${approvalId}/execute`, "POST", {});
+    expect(result.response.status).toBe(200);
+    expect((result.body.approvals as Array<{ status: string; error: string }>)[0]).toMatchObject({ status: "unknown", error: "workspace_action_cancelled_outcome_unknown" });
+    expect(f.effects).toHaveLength(0);
+  });
+
+  it("records pre-dispatch cancellation as a failed receipt because no external effect was possible", async () => {
+    const f = await fixture(), { connection } = await f.connect(); await f.grant(connection);
+    const requested = await f.actionRequest(connection), approvalId = String(requested.body.approvalId);
+    actor.email = OWNER; await f.call(`/approvals/${approvalId}/decision`, "POST", { approved: true }); actor.email = MEMBER;
+    const provider = getIntegrationProvider(f.env);
+    vi.spyOn(provider, "executeTool").mockResolvedValue({ ok: false, status: "cancelled", code: "cancelled", error: "Composio action cancelled before dispatch; no external effect was possible." });
+    const result = await f.call(`/approvals/${approvalId}/execute`, "POST", {});
+    expect(result.response.status).toBe(200);
+    expect((result.body.approvals as Array<{ status: string; error: string }>)[0]).toMatchObject({ status: "failed", error: "workspace_action_cancelled_before_dispatch" });
+    expect(f.effects).toHaveLength(0);
+  });
+
   it("retains uncertain POST outcomes without replay and blocks the whole account", async () => {
     const f = await fixture(), { connection } = await f.connect(); await f.grant(connection);
     const requested = await f.actionRequest(connection), approvalId = String(requested.body.approvalId);

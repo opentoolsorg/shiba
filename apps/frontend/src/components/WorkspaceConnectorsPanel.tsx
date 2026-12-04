@@ -58,7 +58,7 @@ export function WorkspaceConnectorsPanel(props: WorkspaceConnectorsPanelProps): 
 }
 /** The server re-verifies OAuth client readiness before replacing the unusable row. */
 function reconnectItem(connection: IntegrationProviderConnection): IntegrationProviderCatalogItem {
-  return { id: connection.providerKey, providerKey: connection.providerKey, name: connection.providerKey, description: "", source: "openconnector", connectable: true, isConnected: false };
+  return { id: connection.providerKey, providerKey: connection.providerKey, name: connection.providerKey, description: "", source: connection.provider, connectable: true, isConnected: false };
 }
 /** Manage personal app accounts, including explicit disconnect and safe reconnect flows. */
 function OwnedAppAccounts({
@@ -186,7 +186,7 @@ function OwnedAppAccounts({
             <div>
               <h3 className="text-lg">Your app accounts</h3>
               <p className="mt-1 max-w-3xl text-xs text-[var(--ink-2)]">
-                These are the current authenticated owner's OpenConnector accounts. Linking an
+                These are the current authenticated owner's connected app accounts. Linking an
                 account does not share its credentials, grant employee access, or prove a successful
                 live action.
               </p>

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { V1Principal } from "../src/v1-auth.js";
 import type { Env } from "../src/env.js";
@@ -14,13 +13,8 @@ import {
   upsertPersonalConnectorFromProvider,
 } from "../src/extensions/connectors-store.js";
 
-const connectorMigration = readFileSync(new URL("../migrations/0042_workspace_connectors_v2.sql", import.meta.url), "utf8");
-const integrationMigration = readFileSync(new URL("../migrations/0010_workspace_integrations.sql", import.meta.url), "utf8");
-
 const fixture = () => {
   const { database, sqlite } = customAgentD1();
-  sqlite.exec(connectorMigration);
-  sqlite.exec(integrationMigration);
   const env = { AGENT_AUDIT: database } as unknown as Env;
   let principal: V1Principal = { principal: "alice", orgId: "self-hosted", scopes: ["api:read", "api:write"] };
   const send = (path: string, method = "GET", body?: unknown) => handleV1(

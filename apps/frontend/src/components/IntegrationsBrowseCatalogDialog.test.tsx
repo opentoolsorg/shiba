@@ -29,7 +29,7 @@ describe("IntegrationsBrowseCatalogDialog", () => {
     vi.stubGlobal("fetch", fetcher);
     render(<IntegrationsBrowseCatalogDialog open actorId="default" onClose={() => {}} />);
     const error = await screen.findByRole("alert");
-    expect(error.textContent).toContain(status === 401 ? "Sign in to Shiba with a verified user session" : "check the sibling service");
+    expect(error.textContent).toContain(status === 401 ? "Sign in to Shiba with a verified user session" : "check provider reachability and credentials");
     expect(screen.queryByText(/No connectors match/)).toBeNull();
     expect(screen.queryByText(/0 shown/)).toBeNull();
     expect(screen.getByText("Provider catalog not loaded")).toBeTruthy();
