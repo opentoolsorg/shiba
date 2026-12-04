@@ -143,15 +143,18 @@ approval resolution is deliberately not projected into MCP or employee tools.
 - Custom OpenAI-compatible endpoint keys are per-user secrets, encrypted at rest
   in AGENT_TOKENS under the connecting user's id and never returned by any API.
   The endpoint base URL is validated at connect time (https only, no userinfo,
-  no query credentials, no loopback/private/local or IP-literal-internal targets)
-  and re-validated at every use. Queue time freezes connection id, base URL, and
-  host onto the approved route; dispatch revalidates the frozen route against the
-  stored connection and key, failing closed when either is gone or altered. The
-  endpoint host enters a run's egress allowlist only from that frozen pin, and
-  the egress proxy attaches the key as a bearer token only for the run's
-  initiating user, only within the pinned path prefix, with credential query
-  parameters stripped — other runs to the same host are denied. The container
-  sees only the dummy key.
+  no query credentials, no loopback/private/local or IP-literal-internal targets,
+  no encoded separators or dot segments, and no host reserved for Shiba's fixed
+  provider, git, subscription, or control-plane lanes) and re-validated at every
+  use. Queue time freezes connection id, label, normalized base URL, host, and
+  path prefix onto the approved route; dispatch revalidates the frozen route
+  against the stored connection and key, failing closed when either is gone or
+  altered. The endpoint host enters a run's egress allowlist only from that
+  frozen pin and can never replace a protected lane's outbound handler. The
+  egress proxy rejects encoded path escapes before attaching the key as a bearer
+  token, attaches it only for the run's initiating user, only within the pinned
+  path prefix, and strips credential query parameters — other runs to the same
+  host are denied. The container sees only the dummy key.
 - Output archives are private. Owner-only access is minted when requested.
 - Harness CLIs are execution tools inside the lane. They do not define workspace
   authority.

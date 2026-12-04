@@ -81,8 +81,8 @@ async function connectedEndpoint(kv: FakeKV, userId = "ada") {
   return { deployment, record };
 }
 
-function customRoute(record: { id: string; baseURL: string }, model?: string): ApprovedRoute {
-  const pin = endpointPinFor({ ...record, label: "x", createdAt: 0 } as never);
+function customRoute(record: { id: string; baseURL: string; label: string }, model?: string): ApprovedRoute {
+  const pin = endpointPinFor({ ...record, createdAt: 0 } as never);
   return {
     purpose: "coding",
     connectionId: record.id,
@@ -131,6 +131,12 @@ describe("validateCustomEndpointBaseURL", () => {
     ["dot-local host", "https://printer.local/v1"],
     ["low port", "https://inference.example.com:22/v1"],
     ["port 80", "https://inference.example.com:80/v1"],
+    ["protected git host", "https://github.com/v1"],
+    ["protected fixed provider host", "https://api.openai.com/v1"],
+    ["protected auth host", "https://auth.openai.com/v1"],
+    ["encoded slash", "https://inference.example.com/v1%2fadmin"],
+    ["encoded backslash", "https://inference.example.com/v1%5Cadmin"],
+    ["repeated encoded dot segment", "https://inference.example.com/v1/%252e%252e/admin"],
   ])("rejects %s", (_label, url) => {
     expect(() => validateCustomEndpointBaseURL(url)).toThrow();
   });
@@ -245,6 +251,8 @@ describe("route resolution freeze", () => {
         connectionId: record.id,
         baseURL: "https://inference.example.com/v1",
         host: "inference.example.com",
+        label: "x",
+        pathPrefix: "/v1",
       },
     });
   });
@@ -415,6 +423,32 @@ describe("harness selection for custom models", () => {
       } as never),
     ).toEqual([]);
   });
+
+  it("refuses a forged collision with protected git egress even for an artifact workspace", async () => {
+    const kv = new FakeKV();
+    const { record } = await connectedEndpoint(kv);
+    const route = customRoute(record);
+    if (route.customEndpoint === undefined) throw new Error("missing custom endpoint pin");
+    const forged = {
+      ...route,
+      customEndpoint: {
+        ...route.customEndpoint,
+        baseURL: "https://github.com/v1",
+        host: "github.com",
+      },
+    };
+    const acp = resolveHarness("opencode-acp");
+    expect(() => acp.egressOverrides?.({
+      repoUrl: "",
+      task: "t",
+      baseBranch: "main",
+      publishPullRequest: false,
+      sandboxId: "s",
+      executionTarget: { kind: "artifact-workspace" },
+      codingModel: `custom/${record.id}/gemini-2.5-flash`,
+      route: forged,
+    } as never)).toThrow(/reserved/);
+  });
 });
 
 describe("custom endpoint egress", () => {
@@ -544,6 +578,27 @@ describe("custom endpoint egress", () => {
       },
     );
     expect(wrongPort.status).toBe(403);
+  });
+
+  it.each([
+    "https://inference.example.com/v1/%2fadmin/users",
+    "https://inference.example.com/v1/%2F..%2Fadmin/users",
+    "https://inference.example.com/v1/%5cadmin/users",
+    "https://inference.example.com/v1/%252e%252e%252fadmin/users",
+    "https://inference.example.com/v1/%25252e%25252e%25252fadmin/users",
+  ])("refuses encoded path escape %s before attaching the endpoint key", async (url) => {
+    const kv = new FakeKV();
+    const { deployment, record } = await connectedEndpoint(kv);
+    let called = false;
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => { called = true; return new Response("ok"); }) as typeof fetch;
+    try {
+      const config = configFor("inference.example.com", record);
+      expect((await dispatchOutboundRequest(new Request(url, { method: "POST", body: "{}" }), deployment, config)).status).toBe(403);
+      expect(called).toBe(false);
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 
   it("strips credential query params and never forwards userinfo", async () => {

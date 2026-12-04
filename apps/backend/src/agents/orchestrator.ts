@@ -1809,7 +1809,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
         computer: approval.computer,
         canvasUrl,
         liveCanvas: !!liveCanvasUrl,
-        harness: approval.route?.harness ?? approval.harness,
+        harness: approval.route ? describeRoute(approval.route) : approval.harness,
         testCommand: approval.testCommand,
         actor: storedApprovalRequester(approval),
         inputHash: storedApprovalInputHash(approval) ?? undefined,

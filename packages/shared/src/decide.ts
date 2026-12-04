@@ -416,7 +416,9 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
             inputRoute?.customEndpoint !== undefined &&
             storedRoute.customEndpoint.connectionId === inputRoute.customEndpoint.connectionId &&
             storedRoute.customEndpoint.baseURL === inputRoute.customEndpoint.baseURL &&
-            storedRoute.customEndpoint.host === inputRoute.customEndpoint.host);
+            storedRoute.customEndpoint.host === inputRoute.customEndpoint.host &&
+            storedRoute.customEndpoint.label === inputRoute.customEndpoint.label &&
+            storedRoute.customEndpoint.pathPrefix === inputRoute.customEndpoint.pathPrefix);
         const sameRoute =
           storedRoute === inputRoute ||
           (storedRoute !== undefined &&

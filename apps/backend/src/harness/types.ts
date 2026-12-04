@@ -151,6 +151,41 @@ export const PROVIDER_KEY_ENV: Record<string, string> = {
 /** Hosts every harness needs regardless of provider. */
 export const GIT_EGRESS_HOSTS = ["github.com", "codeload.github.com"];
 
+/**
+ * Hosts whose egress rules are owned by Shiba's fixed provider, git,
+ * subscription, auth, or install lanes. A user-defined endpoint may use
+ * another public host, but it may never claim one of these and shadow the
+ * protected credential boundary for that lane.
+ */
+const CONTROL_PLANE_EGRESS_HOSTS = [
+  "api.github.com",
+  "auth.openai.com",
+  "claude.ai",
+  "api2.cursor.sh",
+  "repo2.cursor.sh",
+  "cloudcode-pa.googleapis.com",
+  "daily-cloudcode-pa.googleapis.com",
+  "dl.google.com",
+  "accounts.google.com",
+  "oauth2.googleapis.com",
+  "pypi.org",
+];
+
+export function isProtectedEgressHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase().replace(/\.+$/, "");
+  return (
+    GIT_EGRESS_HOSTS.includes(normalized) ||
+    Object.values(PROVIDER_HOSTS).includes(normalized) ||
+    CONTROL_PLANE_EGRESS_HOSTS.includes(normalized)
+  );
+}
+
+export function assertCustomEndpointHostAllowed(host: string): void {
+  if (isProtectedEgressHost(host)) {
+    throw new Error("Custom endpoints cannot use a host reserved for Shiba's fixed provider, git, subscription, or control-plane egress lanes.");
+  }
+}
+
 /** `provider/model` → provider. Returns null when the id has no provider part. */
 export function providerOf(model: string): string | null {
   const slash = model.indexOf("/");

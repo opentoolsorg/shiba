@@ -22,6 +22,7 @@ import {
   isCustomEndpointId,
 } from "@shiba/shared";
 import type { Env } from "./env.js";
+import { assertCustomEndpointHostAllowed } from "./harness/types.js";
 import {
   assertPastableSecret,
   customEndpointSecretKind,
@@ -165,6 +166,31 @@ export function isForbiddenEndpointHost(host: string): boolean {
   return false;
 }
 
+/**
+ * Detect percent-encoded separators or dot segments, including repeated
+ * encoding, before a credential-bearing prefix check trusts a URL path.
+ * The URL parser canonicalizes plain dot segments; this catches the encoded
+ * forms upstream servers may decode after our check.
+ */
+export function hasEncodedPathEscape(pathname: string): boolean {
+  let current = pathname;
+  for (let depth = 0; depth < 8; depth += 1) {
+    const slashCanonical = current.replace(/\\/g, "/");
+    const segments = slashCanonical.split("/");
+    if (segments.includes(".") || segments.includes("..")) return true;
+    if (!current.includes("%")) return false;
+    if (/%2f|%5c/i.test(current)) return true;
+    try {
+      const decoded = decodeURIComponent(current);
+      if (decoded === current) return true;
+      current = decoded;
+    } catch {
+      return true;
+    }
+  }
+  return true;
+}
+
 export interface ValidatedEndpointBaseURL {
   /** Normalized base URL: https origin + path, no trailing slash, no query/fragment. */
   baseURL: string;
@@ -210,6 +236,14 @@ export function validateCustomEndpointBaseURL(raw: string): ValidatedEndpointBas
     throw new Error(
       "The base URL host must be a public endpoint — not localhost, a private address, or an internal host.",
     );
+  }
+  try {
+    assertCustomEndpointHostAllowed(url.hostname);
+  } catch {
+    throw new Error("The base URL host is reserved for Shiba's protected provider, git, subscription, or control-plane egress lanes.");
+  }
+  if (hasEncodedPathEscape(url.pathname)) {
+    throw new Error("The base URL path must not contain encoded separators or dot segments.");
   }
   if (url.port !== "") {
     const port = Number(url.port);
@@ -347,9 +381,17 @@ export function endpointPinFor(record: CustomEndpointConnection): {
   connectionId: string;
   baseURL: string;
   host: string;
+  label: string;
+  pathPrefix: string;
 } {
   const validated = validateCustomEndpointBaseURL(record.baseURL);
-  return { connectionId: record.id, baseURL: validated.baseURL, host: validated.host };
+  return {
+    connectionId: record.id,
+    baseURL: validated.baseURL,
+    host: validated.host,
+    label: record.label,
+    pathPrefix: validated.pathPrefix === "" ? "/" : validated.pathPrefix,
+  };
 }
 
 /**
@@ -372,13 +414,13 @@ export async function revalidateCustomEndpointRoute(
   if (record === null) {
     return "The approved custom endpoint no longer exists.";
   }
-  let current: { baseURL: string; host: string };
+  let current: { baseURL: string; host: string; label: string; pathPrefix: string };
   try {
     current = endpointPinFor(record);
   } catch {
     return "The approved custom endpoint record is invalid.";
   }
-  if (current.baseURL !== pin.baseURL || current.host !== pin.host) {
+  if (current.baseURL !== pin.baseURL || current.host !== pin.host || (pin.label !== undefined && current.label !== pin.label) || (pin.pathPrefix !== undefined && current.pathPrefix !== pin.pathPrefix)) {
     return "The approved custom endpoint changed since approval.";
   }
   const secret = await readUserProviderSecret(

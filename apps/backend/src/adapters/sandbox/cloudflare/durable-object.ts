@@ -8,7 +8,7 @@ import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../../../env.js";
 import { resolveInstanceType } from "../../../instance-type.js";
 import { SANDBOX_RESOURCES } from "../../../sandbox-metering.js";
-import type { EgressOverride } from "../../../harness/types.js";
+import { assertCustomEndpointHostAllowed, type EgressOverride } from "../../../harness/types.js";
 import { boundTail, redactSecrets } from "../../../security.js";
 import {
   defaultOutboundConfig,
@@ -140,6 +140,7 @@ export class Sandbox extends DurableObject<Env> {
   async approveEgressOverrides(overrides: EgressOverride[]): Promise<void> {
     const config = this.getOutboundConfig();
     for (const override of overrides) {
+      if (override.handler === "customEndpoint") assertCustomEndpointHostAllowed(override.host);
       config.outboundByHost[override.host] = {
         kind: "named",
         handler: override.handler as NamedOutboundHandler,

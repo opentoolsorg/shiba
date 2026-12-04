@@ -89,6 +89,36 @@ describe("StoredApprovalCard", () => {
     expect(screen.getByText("codex · openai/gpt-5 · effort high · via deployment default")).toBeTruthy();
   });
 
+  it("discloses the exact custom endpoint label, normalized base URL, host, and path scope", () => {
+    render(
+      <StoredApprovalCard
+        approval={{
+          ...approval,
+          route: {
+            purpose: "coding",
+            connectionId: "ep_ab12cd34ef56",
+            modelId: "custom/ep_ab12cd34ef56/gemini-2.5-flash",
+            harness: "opencode-acp",
+            policyVersion: 0,
+            customEndpoint: {
+              connectionId: "ep_ab12cd34ef56",
+              label: "Research inference",
+              baseURL: "https://inference.example.com/v1",
+              host: "inference.example.com",
+              pathPrefix: "/v1",
+            },
+          },
+        }}
+        decided={false}
+        onDecide={vi.fn()}
+      />,
+    );
+    const text = screen.getByText(/Research inference/).textContent ?? "";
+    expect(text).toContain("https://inference.example.com/v1");
+    expect(text).toContain("host inference.example.com");
+    expect(text).toContain("path /v1");
+  });
+
   it("renders Env: DATABASE_URL for envNames: ['DATABASE_URL'] and never renders a value", () => {
     const secret = "postgres://user:secret-password@host/db";
     render(

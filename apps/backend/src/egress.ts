@@ -14,7 +14,7 @@ import {
   resolveCodexSubscriptionAuthJson,
 } from "./codex-subscription-credential.js";
 import { flag } from "./config/flags.js";
-import { validateCustomEndpointBaseURL } from "./custom-endpoints.js";
+import { hasEncodedPathEscape, validateCustomEndpointBaseURL } from "./custom-endpoints.js";
 import { recordBlockedWrite } from "./dry-run.js";
 import type { Env as WorkerEnv } from "./env.js";
 import {
@@ -495,6 +495,7 @@ export async function forwardCustomEndpoint(
     target.port !== validated.port ||
     target.username !== "" ||
     target.password !== "" ||
+    hasEncodedPathEscape(target.pathname) ||
     (validated.pathPrefix !== "" &&
       target.pathname !== validated.pathPrefix &&
       !target.pathname.startsWith(`${validated.pathPrefix}/`))
@@ -1016,6 +1017,7 @@ async function forwardGitHub(request: Request, env: EgressEnv): Promise<Response
  * `/o/repo-evil` must not match `/o/repo`. GitHub paths are case-insensitive.
  */
 export function isWithinRepoScope(pathname: string, allowedPath: string): boolean {
+  if (hasEncodedPathEscape(pathname) || hasEncodedPathEscape(allowedPath)) return false;
   const path = pathname.toLowerCase();
   const scope = allowedPath.toLowerCase();
   if (!scope.startsWith("/") || scope === "/") return false;

@@ -50,6 +50,16 @@ describe("isWithinRepoScope", () => {
   it("compares case-insensitively, as GitHub paths are", () => {
     expect(isWithinRepoScope("/Acme/Widgets.git", "/acme/widgets")).toBe(true);
   });
+
+  it.each([
+    "/acme/widgets/%2f..%2facme/other",
+    "/acme/widgets/%2F..%2Facme/other",
+    "/acme/widgets/%5c..%5cacme/other",
+    "/acme/widgets/%252e%252e%252facme/other",
+    "/acme/widgets/%25252e%25252e%25252facme/other",
+  ])("refuses encoded scope escape %s", (path) => {
+    expect(isWithinRepoScope(path, "/acme/widgets")).toBe(false);
+  });
 });
 
 describe("github.com egress handlers", () => {
@@ -114,6 +124,22 @@ describe("github.com egress handlers", () => {
       expect(seen[0]?.headers.get("Authorization")).toBe(
         `Basic ${btoa("x-access-token:ghp-secret")}`,
       );
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it.each([
+    "https://github.com/acme/widgets/%2f..%2facme/other",
+    "https://github.com/acme/widgets/%252e%252e%252facme/other",
+  ])("never attaches the credential to encoded escape %s", async (url) => {
+    const original = globalThis.fetch;
+    let called = false;
+    globalThis.fetch = (async () => { called = true; return new Response("ok"); }) as typeof fetch;
+    try {
+      const response = await forwardGitHubScoped(new Request(url), env, { params: { allowedPath: "/acme/widgets" } });
+      expect(response.status).toBe(403);
+      expect(called).toBe(false);
     } finally {
       globalThis.fetch = original;
     }

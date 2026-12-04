@@ -170,7 +170,7 @@ export function resolveCodingRoute(
  */
 export function resolveCustomCodingRoute(
   requested: { model: string; harness: string; reasoningEffort?: ReasoningEffort },
-  endpoint: { connectionId: string; baseURL: string; host: string },
+  endpoint: { connectionId: string; baseURL: string; host: string; label?: string; pathPrefix?: string },
   policyVersion: number,
 ): ApprovedRoute {
   const effort = requested.reasoningEffort;
@@ -203,6 +203,8 @@ export function resolveCustomCodingRoute(
       connectionId: endpoint.connectionId,
       baseURL: endpoint.baseURL,
       host: endpoint.host,
+      ...(endpoint.label !== undefined ? { label: endpoint.label } : {}),
+      ...(endpoint.pathPrefix !== undefined ? { pathPrefix: endpoint.pathPrefix } : {}),
     },
   };
 }

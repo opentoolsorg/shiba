@@ -19,6 +19,7 @@ import {
   type HarnessCapabilities,
   type HarnessConfigFile,
   type HarnessEvent,
+  assertCustomEndpointHostAllowed,
   PROVIDER_HOSTS,
   PROVIDER_KEY_ENV,
   type VerificationOutcome,
@@ -251,6 +252,7 @@ export function customEndpointEgressOverrides(
 ): { host: string; handler: string; params?: Record<string, string> }[] {
   const pin = input.route?.customEndpoint;
   if (pin === undefined) return [];
+  assertCustomEndpointHostAllowed(pin.host);
   return [
     {
       host: pin.host,

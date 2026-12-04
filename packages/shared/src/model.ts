@@ -35,6 +35,10 @@ export interface CustomEndpointRoutePin {
   connectionId: string;
   baseURL: string;
   host: string;
+  /** Endpoint label frozen with the route so the approval names the selected connection. */
+  label?: string;
+  /** Exact normalized path prefix egress enforces (`/` means origin-wide). */
+  pathPrefix?: string;
 }
 
 export function isCustomEndpointRoutePin(value: unknown): value is CustomEndpointRoutePin {
@@ -43,7 +47,9 @@ export function isCustomEndpointRoutePin(value: unknown): value is CustomEndpoin
   return (
     typeof pin.connectionId === "string" &&
     typeof pin.baseURL === "string" &&
-    typeof pin.host === "string"
+    typeof pin.host === "string" &&
+    (pin.label === undefined || typeof pin.label === "string") &&
+    (pin.pathPrefix === undefined || typeof pin.pathPrefix === "string")
   );
 }
 
@@ -83,7 +89,13 @@ export function isApprovedRoute(value: unknown): value is ApprovedRoute {
 
 /** Human-readable route summary for approval cards and run receipts. */
 export function describeRoute(route: ApprovedRoute, connectionName?: string | null): string {
-  const via = connectionName ?? route.connectionId ?? "deployment default";
   const effort = route.reasoningEffort !== undefined ? ` · effort ${route.reasoningEffort}` : "";
+  if (route.customEndpoint !== undefined) {
+    const pin = route.customEndpoint;
+    const path = pin.pathPrefix && pin.pathPrefix !== "" ? pin.pathPrefix : "/";
+    const label = connectionName ?? pin.label ?? pin.connectionId;
+    return `${route.harness} · ${route.modelId}${effort} · via ${label} · endpoint ${pin.baseURL} · host ${pin.host} · path ${path}`;
+  }
+  const via = connectionName ?? route.connectionId ?? "deployment default";
   return `${route.harness} · ${route.modelId}${effort} · via ${via}`;
 }
