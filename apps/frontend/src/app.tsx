@@ -4772,6 +4772,7 @@ export function App(): React.JSX.Element {
         active={settingsSection}
         onSelect={setSettingsSection}
         onBack={closeSettings}
+        onNavigate={openView}
       />
     );
   }

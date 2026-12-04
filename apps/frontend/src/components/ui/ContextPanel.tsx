@@ -12,12 +12,13 @@ export function PanelIconButton({ label, onClick, children, quiet = false }: { l
 }
 
 /** ~265px context panel: title row, optional scope switch, then content. */
-export function ContextPanel({ title, actions, children, className = "", scope, showAreaNavigation = true }: {
+export function ContextPanel({ title, actions, children, className = "", scope, showAreaNavigation = true, beforeTitle }: {
   title: string;
   actions?: ReactNode;
   scope?: Scope;
   onScopeChange?: (scope: Scope) => void;
   showAreaNavigation?: boolean;
+  beforeTitle?: ReactNode;
   children: ReactNode;
   className?: string;
 }): JSX.Element {
@@ -33,6 +34,7 @@ export function ContextPanel({ title, actions, children, className = "", scope, 
           </span>
         </div>
       ) : null}
+      {beforeTitle}
       {showAreaNavigation ? <AppAreaNavigation /> : null}
       <div className="flex shrink-0 items-center justify-between min-h-12 px-4 py-2">
         <h2 className="text-[13px] font-medium tracking-tight text-[var(--fg)]">{title}</h2>

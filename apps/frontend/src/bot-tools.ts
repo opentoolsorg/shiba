@@ -103,7 +103,7 @@ export function botToolRows(options: {
     detail: webSearchReady === true
       ? "Provided by the workspace chat tools when a search key is configured. Not scoped per bot."
       : webSearchReady === false
-        ? "No search provider is configured on this deployment (WEB_SEARCH_API_KEY)."
+        ? "No search provider is configured on this deployment. Ask the deployment operator to add the web-search credential."
         : "Reading the deployment's search setting…",
     state: webSearchReady === false ? "unavailable" : "workspace",
   });
@@ -175,7 +175,7 @@ export function defaultAgentToolRows(options: { webSearchReady: boolean | null }
     detail: options.webSearchReady === true
       ? "Provided by the workspace chat tools when a search key is configured."
       : options.webSearchReady === false
-        ? "No search provider is configured on this deployment (WEB_SEARCH_API_KEY)."
+        ? "No search provider is configured on this deployment. Ask the deployment operator to add the web-search credential."
         : "Reading the deployment's search setting…",
     state: options.webSearchReady === false ? "unavailable" : "workspace",
   }];

@@ -15,14 +15,16 @@ afterEach(() => {
 beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => Response.json({}))));
 
 describe("SettingsPanel", () => {
-  it("renders Settings header, Back to app, search box, and Workspace items", () => {
+  it("renders the settings directory, Back to app, search, and grouped settings sections", () => {
     const onBack = vi.fn();
     const onSelect = vi.fn();
+    const onNavigate = vi.fn();
     render(
       <SettingsPanel
         active="account"
         onSelect={onSelect}
         onBack={onBack}
+        onNavigate={onNavigate}
       />,
     );
 
@@ -30,30 +32,51 @@ describe("SettingsPanel", () => {
     expect(screen.getByRole("button", { name: "Back to app" })).toBeTruthy();
     expect(screen.getByRole("searchbox", { name: "Search settings" })).toBeTruthy();
 
-    expect(screen.getByRole("button", { name: "Providers" })).toBeTruthy();
+    const directory = screen.getByRole("region", { name: "Settings directory" });
+    expect(within(directory).getAllByRole("button").slice(1).map((button) => button.textContent)).toEqual([
+      "General",
+      "Integrations",
+      "Mailbox",
+      "Activity",
+      "Analytics",
+      "Providers",
+      "MCP",
+      "Remote Access",
+    ]);
 
-    // Verify sections under Workspace: Team and Remote access
-    expect(screen.getByRole("button", { name: "Team" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remote access" })).toBeTruthy();
+    fireEvent.click(within(directory).getByRole("button", { name: "Providers" }));
+    expect(onNavigate).toHaveBeenCalledWith("providers");
+    fireEvent.click(within(directory).getByRole("button", { name: "General" }));
+    expect(onSelect).toHaveBeenCalledWith("overview");
 
-    fireEvent.click(screen.getByRole("button", { name: "Team" }));
-    expect(onSelect).toHaveBeenCalledWith("team");
+    for (const heading of ["Settings", "Features", "Deployment", "Account & access", "Workspace administration"]) {
+      expect(screen.getByRole("region", { name: heading })).toBeTruthy();
+    }
+    expect(screen.getByRole("button", { name: "Repositories" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Environments" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Slack import" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Back to app" }));
     expect(onBack).toHaveBeenCalled();
   });
 
-  it("filters section items via the search input", () => {
-    render(<SettingsPanel active="account" onSelect={vi.fn()} />);
+  it("filters directory destinations and settings sections via the search input", () => {
+    render(<SettingsPanel active="account" onSelect={vi.fn()} onNavigate={vi.fn()} />);
 
     expect(screen.getByRole("button", { name: "Appearance" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Team" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remote Access" })).toBeTruthy();
 
     const searchInput = screen.getByRole("searchbox", { name: "Search settings" });
     fireEvent.change(searchInput, { target: { value: "Remote" } });
 
-    expect(screen.getByRole("button", { name: "Remote access" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remote Access" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Appearance" })).toBeNull();
+
+    fireEvent.change(searchInput, { target: { value: "mailbox" } });
+    expect(screen.getAllByRole("button", { name: "Mailbox" }).length).toBeGreaterThan(1);
+
+    fireEvent.change(searchInput, { target: { value: "no-such-setting" } });
+    expect(screen.getByText(/No settings match/)).toBeTruthy();
   });
 });
 
@@ -91,12 +114,18 @@ describe("SettingsPage", () => {
     const onNavigate = vi.fn();
     const onSectionChange = vi.fn();
     render(<SettingsPage section="slack" onNavigate={onNavigate} onSectionChange={onSectionChange} />);
-    expect(await screen.findByText("Slack approvers")).toBeTruthy();
-    expect(screen.getByText("Slack signing secret")).toBeTruthy();
-    expect(screen.getByText("Slack channel→repo map")).toBeTruthy();
-    expect(screen.getByText("AI Gateway reachable")).toBeTruthy();
-    expect(screen.getByText("Cloudflare Access required")).toBeTruthy();
+    expect(await screen.findByText("Slack app credentials")).toBeTruthy();
+    expect(screen.getByText("Approval access")).toBeTruthy();
+    expect(screen.getByText("Repository routing")).toBeTruthy();
+    expect(screen.getByText("Model gateway")).toBeTruthy();
+    expect(screen.getAllByText("Sign-in protection").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^(Connected|Not connected|Needs attention|On|Off)$/).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Slack readiness")).toBeNull();
     expect(screen.getByText(/An empty approver list means nobody can approve from Slack/)).toBeTruthy();
+    for (const secretName of ["SLACK_SIGNING_SECRET", "SLACK_BOT_TOKEN", "SLACK_APPROVERS", "SLACK_CHANNEL_REPOS", "REQUIRE_ACCESS", "ACCESS_AUD"]) {
+      const match = screen.getByText(new RegExp(secretName));
+      expect(match.closest("details"), `${secretName} must stay inside an operator disclosure`).not.toBeNull();
+    }
     expect(screen.queryByRole("button", { name: /install slack/i })).toBeNull();
     for (const [name, view] of [["Manage agents →", "custom-agents"], ["Open rooms →", "collaboration"], ["Review approvals →", "approvals"], ["Open Mailbox →", "inbox"], ["Review Slack installations in Integrations →", "integrations"]] as const) {
       fireEvent.click(screen.getByRole("button", { name }));
@@ -216,7 +245,7 @@ describe("SettingsPage", () => {
     expect(onNavigate).toHaveBeenLastCalledWith("memory");
     fireEvent.click(screen.getByRole("button", { name: "Model routing →" }));
     expect(onSectionChange).toHaveBeenLastCalledWith("models");
-    fireEvent.click(screen.getByRole("button", { name: "Readiness checks →" }));
+    fireEvent.click(screen.getByRole("button", { name: "Status checks →" }));
     expect(onSectionChange).toHaveBeenLastCalledWith("environments");
   });
 

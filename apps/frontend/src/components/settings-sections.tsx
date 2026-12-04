@@ -147,12 +147,15 @@ function ChecklistRow({
   label,
   ok,
   detail,
+  statusLabel,
 }: {
   label: string;
   /** true = present, false = absent, null = local state could not be read. */
   ok: boolean | null;
   detail: string;
+  statusLabel?: string;
 }): JSX.Element {
+  const status = statusLabel ?? (ok === true ? "Set up" : ok === null ? "Unknown" : "Not set up");
   return (
     <div className="flex items-start gap-2.5 border-b border-[var(--border-1)] px-4 py-2.5 last:border-b-0">
       <span
@@ -160,17 +163,39 @@ function ChecklistRow({
         className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[var(--radius-button)] border text-[10px] font-bold ${
           ok === true
             ? "border-[var(--success)]/40 bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
-            : "border-[var(--border-2)] bg-[var(--secondary)] text-[var(--muted-foreground-2)]"
+            : ok === false
+              ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]"
+              : "border-[var(--border-2)] bg-[var(--secondary)] text-[var(--muted-foreground-2)]"
         }`}
       >
         {ok === true ? "✓" : ok === null ? "?" : "·"}
       </span>
-      <span className="sr-only">{ok === true ? "Configured" : ok === null ? "Unknown" : "Not configured"}</span>
       <div className="min-w-0 flex-1">
         <div className="text-xs font-medium text-[var(--fg)]">{label}</div>
-        <div className="font-mono text-[11px] text-[var(--muted-foreground-2)]">{detail}</div>
+        <div className="mt-0.5 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">{detail}</div>
       </div>
+      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${ok === true ? "border-[var(--success)]/30 text-[var(--success-fg)]" : ok === false ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] text-[var(--warning-fg)]" : "border-[var(--border-1)] text-[var(--muted-foreground-2)]"}`}>
+        {status}
+      </span>
     </div>
+  );
+}
+
+function TechnicalDetails({ items }: { items: readonly (readonly [string, string])[] }): JSX.Element {
+  return (
+    <details className="border-t border-[var(--border-1)] px-4 py-2.5 text-xs text-[var(--muted-foreground-2)]">
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-[var(--text-link)]">
+        Technical details for operators
+      </summary>
+      <dl className="grid gap-2 border-l-2 border-[var(--border-1)] py-1 pl-3">
+        {items.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-[11px] font-medium text-[var(--fg)]">{label}</dt>
+            <dd><code className="font-mono text-[11px] text-[var(--muted-foreground-1)]">{value}</code></dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -236,8 +261,8 @@ function EmailDeliveryStatusPanel(): JSX.Element | null {
 
 const ROLE_SOURCE_LABEL: Record<RoleModelWire["source"], string> = {
   dashboard: "Dashboard pin",
-  "role-map": "ROLE_MODEL_MAP",
-  "role-env": "ROLE_MODEL__",
+  "role-map": "Deployment map",
+  "role-env": "Deployment pin",
   "connection-default": "Single connection",
   default: "Deployment default",
 };
@@ -258,7 +283,7 @@ function RoleModelRow({ row }: { row: RoleModelWire }): JSX.Element {
             row.error
               ? "Pin error"
               : row.source === "role-env"
-                ? roleVar
+                ? "Deployment pin"
                 : ROLE_SOURCE_LABEL[row.source]
           }
         />
@@ -274,9 +299,12 @@ function RoleModelRow({ row }: { row: RoleModelWire }): JSX.Element {
         </div>
       </div>
       {row.error ? <div className="mt-1.5 text-[11px] text-[var(--destructive)]">{row.error}</div> : null}
-      <div className="mt-1.5 font-mono text-[11px] text-[var(--muted-foreground-2)]">
-        set via ROLE_MODEL_MAP["{row.role}"] or {roleVar}
-      </div>
+      <details className="mt-1.5 text-[11px] text-[var(--muted-foreground-2)]">
+        <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
+        <code className="mt-1 block font-mono text-[11px] text-[var(--muted-foreground-1)]">
+          ROLE_MODEL_MAP["{row.role}"] or {roleVar}
+        </code>
+      </details>
     </div>
   );
 }
@@ -328,28 +356,43 @@ function HostedModelsStoppedNotice(): JSX.Element | null {
   );
 }
 
+const SLACK_TECHNICAL_DETAILS = [
+  ["Slack signing secret", "SLACK_SIGNING_SECRET"],
+  ["Slack bot token", "SLACK_BOT_TOKEN"],
+  ["Slack approvers", "SLACK_APPROVERS"],
+  ["Slack channel repository map", "SLACK_CHANNEL_REPOS"],
+] as const;
+
 function SlackReadinessRows({ status }: { status: SetupStatus }): JSX.Element {
+  const credentialCount = Number(status.slack.signingSecret) + Number(status.slack.botToken);
+  const credentialsReady = credentialCount === 2;
   return (
     <>
       <ChecklistRow
-        label="Slack signing secret"
-        ok={status.slack.signingSecret}
-        detail="SLACK_SIGNING_SECRET — real Slack app secret; presence is not live validation"
+        label="Slack app credentials"
+        ok={credentialsReady}
+        statusLabel={credentialsReady ? "Connected" : credentialCount === 1 ? "Needs attention" : "Not connected"}
+        detail={credentialsReady
+          ? "Slack app credentials are saved. Live Slack access is not verified on this page."
+          : credentialCount === 1
+            ? "One Slack app credential is missing. Finish setup in your deployment secret store."
+            : "Slack is not connected yet. Add the credentials from your Slack app."}
       />
       <ChecklistRow
-        label="Slack bot token"
-        ok={status.slack.botToken}
-        detail="SLACK_BOT_TOKEN — real Slack app bot token; presence is not live validation"
-      />
-      <ChecklistRow
-        label="Slack approvers"
+        label="Approval access"
         ok={status.slack.approvers > 0}
-        detail={`SLACK_APPROVERS — ${status.slack.approvers} configured`}
+        statusLabel={status.slack.approvers > 0 ? "Connected" : "Needs attention"}
+        detail={status.slack.approvers > 0
+          ? `${status.slack.approvers} configured approver${status.slack.approvers === 1 ? "" : "s"} can review requests from Slack.`
+          : "Nobody can approve requests from Slack yet."}
       />
       <ChecklistRow
-        label="Slack channel→repo map"
+        label="Repository routing"
         ok={status.slack.channelRepos}
-        detail="SLACK_CHANNEL_REPOS — repo for bare mentions"
+        statusLabel={status.slack.channelRepos ? "Connected" : "Not connected"}
+        detail={status.slack.channelRepos
+          ? "Bare Slack mentions know which repository to use."
+          : "Optional. Bare Slack mentions do not have a default repository yet."}
       />
     </>
   );
@@ -359,14 +402,19 @@ function GatewayTokenRows({ status }: { status: SetupStatus }): JSX.Element {
   return (
     <>
       <ChecklistRow
-        label="AI Gateway token"
+        label="Model gateway credential"
         ok={status.gateway.token}
-        detail="AI_GATEWAY_TOKEN — BYOK provider egress"
+        detail={status.gateway.token
+          ? "This deployment has a credential for approved model traffic."
+          : "This deployment does not have a model gateway credential."}
       />
       <ChecklistRow
-        label="Hosted models available"
+        label="Hosted model access"
         ok={!status.gateway.hostedAccessStopped}
-        detail={status.gateway.hostedAccessStopped ? "SHIBA_HOSTED_PROVIDER_KILL_SWITCH is on — gateway-funded runs are refused; Workers AI features still run" : "SHIBA_HOSTED_PROVIDER_KILL_SWITCH is off"}
+        statusLabel={status.gateway.hostedAccessStopped ? "Needs attention" : "On"}
+        detail={status.gateway.hostedAccessStopped
+          ? "Gateway-funded runs are paused. Workers AI features still run."
+          : "Gateway-funded model access is available."}
       />
     </>
   );
@@ -376,18 +424,32 @@ function GatewayAccessRows({ status }: { status: SetupStatus }): JSX.Element {
   return (
     <>
       <ChecklistRow
-        label="AI Gateway reachable"
+        label="Model gateway"
         ok={status.gateway.reachable === "yes"}
-        detail={`gateway "${status.gateway.id}" — ${status.gateway.reachable}`}
+        statusLabel={status.gateway.reachable === "yes" ? "Connected" : status.gateway.reachable === "unknown" ? "Unknown" : "Needs attention"}
+        detail={status.gateway.reachable === "yes"
+          ? "The model gateway responded to the deployment's check."
+          : status.gateway.reachable === "unknown"
+            ? "The deployment has not verified the model gateway yet."
+            : "The model gateway did not respond to the deployment's check."}
       />
       <ChecklistRow
-        label="Cloudflare Access required"
+        label="Sign-in protection"
         ok={status.access.required}
-        detail="REQUIRE_ACCESS / ACCESS_AUD — identity on every path"
+        statusLabel={status.access.required ? "On" : "Off"}
+        detail={status.access.required
+          ? "People must sign in before using this dashboard."
+          : "This deployment is not requiring its hosted sign-in check on every path."}
       />
     </>
   );
 }
+
+const GATEWAY_TECHNICAL_DETAILS = [
+  ["Model gateway credential variable", "AI_GATEWAY_TOKEN"],
+  ["Hosted model access switch", "SHIBA_HOSTED_PROVIDER_KILL_SWITCH"],
+  ["Sign-in protection variables", "REQUIRE_ACCESS / ACCESS_AUD"],
+] as const;
 
 function AutomationsRows({ status }: { status: SetupStatus }): JSX.Element {
   return (
@@ -395,50 +457,60 @@ function AutomationsRows({ status }: { status: SetupStatus }): JSX.Element {
       <ChecklistRow
         label="Automations enabled"
         ok={status.automations.enabled}
-        detail='AUTOMATIONS_ENABLED kill switch — "false"/"0"/"off" stops every automation firing'
+        statusLabel={status.automations.enabled ? "On" : "Off"}
+        detail={status.automations.enabled
+          ? "Automations can run when their conditions are met."
+          : "The automation emergency stop is on, so no automation fires."}
       />
       <ChecklistRow
-        label="TypeSafe key"
+        label="TypeSafe judgments"
         ok={status.automations.typeSafe}
-        detail="TYPESAFE_API_KEY — System One judgments"
+        detail={status.automations.typeSafe
+          ? "TypeSafe judgments are available to automations."
+          : "TypeSafe judgments are not set up for automations."}
       />
     </>
   );
 }
 
+const AUTOMATION_TECHNICAL_DETAILS = [
+  ["Automations switch variable", "AUTOMATIONS_ENABLED"],
+  ["TypeSafe credential variable", "TYPESAFE_API_KEY"],
+] as const;
+
 function MailboxRows({ status }: { status: SetupStatus }): JSX.Element {
   const emailChannel = status.channels?.email;
   const registeredDetail = emailChannel === undefined
-    ? "REGISTERED_TASK_MAILBOX — backend does not report registry state"
+    ? "This deployment does not report mailbox registration state."
     : emailChannel.registeredMailboxes === null
-      ? "REGISTERED_TASK_MAILBOX — mailbox registry unreadable, so registration is unknown"
-      : `REGISTERED_TASK_MAILBOX — ${emailChannel.registeredMailboxes} mailbox(es) registered locally; intake must map one`;
+      ? "Mailbox registration could not be read, so registration is unknown."
+      : `${emailChannel.registeredMailboxes} mailbox${emailChannel.registeredMailboxes === 1 ? "" : "es"} registered locally; incoming task mail must be routed to one of them.`;
   return (
     <>
       <ChecklistRow
         label="Custom mailbox address"
         ok={status.mailbox.addressOverride}
-        detail="AGENT_MAILBOX override; the built-in default is used when unset."
+        detail={status.mailbox.addressOverride ? "A custom mailbox address is in use." : "The built-in mailbox address is in use."}
       />
       <ChecklistRow
         label="Outbound email binding"
         ok={status.mailbox.sendEnabled}
-        detail="SEND_EMAIL binding required for approved email sends."
+        detail={status.mailbox.sendEnabled ? "Approved email can be sent from this deployment." : "Approved email cannot be sent until outbound mail is connected."}
       />
       <ChecklistRow
         label="Auth verification sender"
         ok={status.transactionalEmail.senderConfigured}
-        detail="BETTER_AUTH_VERIFICATION_FROM — transactional verification, reset, and invitation mail."
+        detail={status.transactionalEmail.senderConfigured ? "Verification, reset, and invitation mail has a sender." : "Verification, reset, and invitation mail does not have a sender yet."}
       />
       <ChecklistRow
         label="Transactional email queue"
         ok={status.transactionalEmail.queueBound}
-        detail="EMAIL_QUEUE binding (WS01) for durable delivery and retries."
+        detail={status.transactionalEmail.queueBound ? "Transactional email is queued for durable delivery and retries." : "Transactional email is not queued for durable delivery yet."}
       />
       <ChecklistRow
         label="Email task intake settings"
         ok={emailChannel ? emailChannel.intakeConfigured : null}
-        detail="EMAIL_TASK_SENDERS + EMAIL_TASK_EMPLOYEES — local intake configuration only."
+        detail={emailChannel?.intakeConfigured ? "Task intake mail is configured locally. Live delivery is not proven here." : "Task intake mail is not fully configured locally."}
       />
       <ChecklistRow
         label="Registered task mailbox"
@@ -451,6 +523,15 @@ function MailboxRows({ status }: { status: SetupStatus }): JSX.Element {
     </>
   );
 }
+
+const MAILBOX_TECHNICAL_DETAILS = [
+  ["Custom mailbox address variable", "AGENT_MAILBOX"],
+  ["Outbound email binding name", "SEND_EMAIL"],
+  ["Auth verification sender variable", "BETTER_AUTH_VERIFICATION_FROM"],
+  ["Transactional email queue binding", "EMAIL_QUEUE"],
+  ["Email task intake variables", "EMAIL_TASK_SENDERS / EMAIL_TASK_EMPLOYEES"],
+  ["Registered task mailbox variable", "REGISTERED_TASK_MAILBOX"],
+] as const;
 
 function EnvironmentsSection({
   status,
@@ -474,18 +555,22 @@ function EnvironmentsSection({
       <GroupCard title="Gateway and access">
         <GatewayTokenRows status={status} />
         <GatewayAccessRows status={status} />
+        <TechnicalDetails items={GATEWAY_TECHNICAL_DETAILS} />
       </GroupCard>
-      <GroupCard title="Slack readiness">
+      <GroupCard title="Slack connection">
         <SlackReadinessRows status={status} />
+        <TechnicalDetails items={SLACK_TECHNICAL_DETAILS} />
       </GroupCard>
       <GroupCard title="Automations" footer={onNavigate ? <ViewLink view="automations" label="Open automations" onNavigate={onNavigate} /> : undefined}>
         <AutomationsRows status={status} />
+        <TechnicalDetails items={AUTOMATION_TECHNICAL_DETAILS} />
       </GroupCard>
       <GroupCard title="Mailbox" footer={onNavigate ? <ViewLink view="inbox" label="Open mailbox" onNavigate={onNavigate} /> : undefined}>
         <MailboxRows status={status} />
+        <TechnicalDetails items={MAILBOX_TECHNICAL_DETAILS} />
       </GroupCard>
       <p className="text-xs text-[var(--muted-foreground-2)]">
-        Read-only readiness surface. Configure bindings and secrets in the deployment, never in this dashboard.
+        Read-only status surface. Secrets and bindings are managed in the deployment, never in this dashboard.
       </p>
     </>
   );
@@ -505,11 +590,12 @@ function SlackSection({
       {!status.slack.botToken || !status.slack.signingSecret ? (
         <SlackSetupCard />
       ) : (
-        <p role="status">Slack signing secret and bot token values are present, but live Slack access is not verified here. <a href="/docs/slack-setup/" className="underline">Check the Slack connection</a>.</p>
+        <p role="status">Slack app credentials are saved, but live Slack access is not verified here. <a href="/docs/slack-setup/" className="underline">Check the Slack connection</a>.</p>
       )}
-      <GroupCard title="Slack readiness">
+      <GroupCard title="Slack connection">
         <SlackReadinessRows status={status} />
         <GatewayAccessRows status={status} />
+        <TechnicalDetails items={[...SLACK_TECHNICAL_DETAILS, ...GATEWAY_TECHNICAL_DETAILS]} />
       </GroupCard>
       <div role="note" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-[var(--warning-subtle)] px-4 py-3 text-xs leading-relaxed text-[var(--fg)]">
         Only configured Slack approvers may approve a request. An empty approver list means nobody can approve from Slack.
@@ -962,7 +1048,7 @@ function ModelsSettingsSection(): JSX.Element {
   return (
     <SectionShell
       title="Models"
-      description="Which agent CLI + model each delegation role runs — resolved live from ROLE_MODEL_MAP / ROLE_MODEL__* env vars. Read-only: the Worker reports env state; set vars at deploy time."
+      description="Which agent and model each kind of work uses, as reported by this deployment. This page is read-only; deployment owners change these values where Shiba is hosted."
     >
       {setup.state.kind === "error" ? (
         <LoadErrorState message={setup.state.message} onRetry={setup.reload} />
@@ -1164,7 +1250,7 @@ export function SettingsSectionBody({
         {onSelectSection ? (
           <LinkRow>
             <SectionLink label="Model routing" onClick={() => onSelectSection("models")} />
-            <SectionLink label="Readiness checks" onClick={() => onSelectSection("environments")} />
+            <SectionLink label="Status checks" onClick={() => onSelectSection("environments")} />
           </LinkRow>
         ) : null}
       </section>
@@ -1192,10 +1278,15 @@ function GitHubReadinessCard(): JSX.Element | null {
       title="GitHub connection (read-only)"
       footer="Repository connection, employee grants and per-task approval are separate controls. Pull request publishing needs its own approval and a configured GitHub credential."
     >
-      <ChecklistRow label="GitHub token" ok={github.token} detail="GITHUB_TOKEN — repository access for runs" />
-      <ChecklistRow label="GitHub App" ok={github.app} detail="GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY" />
+      <ChecklistRow label="GitHub token" ok={github.token} detail={github.token ? "A repository access credential is saved for approved runs." : "No repository access credential is saved."} />
+      <ChecklistRow label="GitHub App" ok={github.app} detail={github.app ? "A GitHub App is connected for repository access." : "No GitHub App is connected."} />
       <ChecklistRow label="Pull request publishing" ok={github.publish} detail="A token or an App installation lets approved runs open pull requests." />
-      <ChecklistRow label="Webhook secret" ok={github.webhookSecret} detail="GITHUB_WEBHOOK_SECRET — verifies repository events" />
+      <ChecklistRow label="Webhook secret" ok={github.webhookSecret} detail={github.webhookSecret ? "Repository events can be verified before they trigger work." : "Repository events cannot be verified yet."} />
+      <TechnicalDetails items={[
+        ["GitHub token variable", "GITHUB_TOKEN"],
+        ["GitHub App variables", "GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY"],
+        ["Webhook secret variable", "GITHUB_WEBHOOK_SECRET"],
+      ]} />
     </GroupCard>
   );
 }

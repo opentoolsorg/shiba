@@ -951,12 +951,18 @@ function PersonalIntegrationsView({
             >
               <p>Open pull requests and react to repo events. PAT or GitHub App installation tokens (multi-repo).</p>
               {status && !(status.github.publish && status.github.webhookSecret) ? (
+                <>
                 <p className="mt-0.5 text-[11px]">
                   {status.github.publish
-                    ? "Publish credentials present — add GITHUB_WEBHOOK_SECRET for automations: npx wrangler secret put GITHUB_WEBHOOK_SECRET."
-                    : "Set GITHUB_TOKEN or GitHub App env vars in deployment settings; set GITHUB_WEBHOOK_SECRET with npx wrangler secret put GITHUB_WEBHOOK_SECRET."}
-                  {status.github.app ? " App credentials detected." : null}
+                    ? "Publishing access is saved. Add webhook verification so repository events can trigger automations."
+                    : "Connect GitHub in your deployment settings, then add webhook verification for repository events."}
+                  {status.github.app ? " GitHub App access detected." : null}
                 </p>
+                <details className="mt-1 text-[11px] text-[var(--muted-foreground-2)]">
+                  <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
+                  <code className="mt-1 block font-mono">GITHUB_TOKEN or GitHub App credentials; GITHUB_WEBHOOK_SECRET</code>
+                </details>
+                </>
               ) : null}
             </IntegrationRow>
             ) : null}
@@ -971,9 +977,15 @@ function PersonalIntegrationsView({
               data-testid="integration-linear"
             >
               <p>Agent sessions: delegate an issue to Shiba and stream progress back via agent activities.</p>
+              <>
               <p className="mt-0.5 text-[11px]">
-                Requires LINEAR_WEBHOOK_SECRET, an API token, and LINEAR_DEFAULT_REPO_URL. Live workspace not verified from mocks.
+                Needs a Linear webhook, an API token, and a default repository. Live workspace access is not verified here.
               </p>
+              <details className="mt-1 text-[11px] text-[var(--muted-foreground-2)]">
+                <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
+                <code className="mt-1 block font-mono">LINEAR_WEBHOOK_SECRET / LINEAR_DEFAULT_REPO_URL</code>
+              </details>
+              </>
             </IntegrationRow>
             ) : null}
           </IntegrationGroup>
