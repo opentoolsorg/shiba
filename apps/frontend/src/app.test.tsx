@@ -277,6 +277,15 @@ describe("app Work and Threads routing", () => {
     expect(within(crumbs).getByText("Remote Access").getAttribute("aria-current")).toBe("page");
   });
 
+  it("highlights the rail area whose side panel is showing", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/collaboration/");
+    render(<App />);
+    await screen.findByRole("complementary", { name: "Chats" });
+    expect(screen.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
+  });
+
   it("keeps the roster at its own address instead of landing on a conversation", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/custom-agents/");
@@ -900,15 +909,16 @@ describe("app Work and Threads routing", () => {
     expect(posts.filter((url) => /\/api\/(runs|sessions|approvals|outputs)|chat-suggestions|video|image/.test(url))).toEqual([]);
   });
 
-  it("opens Agents at root and after popstate", async () => {
+  it("opens the Employees landing at root and after popstate, with the rail on Employees", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
-    await screen.findByRole("heading", { name: "Your employee roster" });
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
-    await screen.findByRole("textbox", { name: "Task draft" });
+    await screen.findByText(/Shiba has no thread yet/);
+    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("heading", { name: "Your employee roster" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Work" }));
     act(() => { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); });
-    await screen.findByRole("heading", { name: "Your employee roster" });
-    expect(window.location.pathname).toBe("/custom-agents/");
+    await screen.findByText(/Shiba has no thread yet/);
+    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
   });
 
   it.each(["/work/", "/tasks/"])("does not redirect explicit %s when first-run progress resolves late", async (path) => {
@@ -1504,7 +1514,7 @@ describe("app Work and Threads routing", () => {
   it("switches destinations with Alt+number shortcuts", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
-    await screen.findByRole("heading", { name: "Your employee roster" });
+    await screen.findByText(/Shiba has no thread yet/);
     fireEvent.keyDown(window, { key: "2", code: "Digit2", altKey: true });
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
   });
@@ -1513,7 +1523,9 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/threads/");
     render(<App />);
     await screen.findByRole("complementary", { name: "Primary Left Rail" });
-    for (const [digit, path] of [["1", "/custom-agents/"], ["3", "/work/"], ["4", "/memory/"], ["7", "/settings/"]] as const) {
+    fireEvent.keyDown(window, { key: "1", code: "Digit1", altKey: true });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page"));
+    for (const [digit, path] of [["3", "/work/"], ["4", "/memory/"], ["7", "/settings/"]] as const) {
       fireEvent.keyDown(window, { key: digit, code: `Digit${digit}`, altKey: true });
       await waitFor(() => expect(window.location.pathname).toBe(path));
     }
