@@ -1,6 +1,7 @@
 import { BookOpen, Download, FileText, Maximize2, PanelsTopLeft, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { MarkdownPreview } from "./TaskDetailSections";
+import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogHeader, DialogTitle } from "./ui/Dialog";
 
 export interface GeneratedDocument {
   kind: "report" | "page";
@@ -65,36 +66,20 @@ function ReportBody({ artifactId }: { artifactId: string }) {
 }
 
 function DocumentViewer({ artifact, onClose }: { artifact: GeneratedDocument; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    const opener = document.activeElement;
-    element.showModal();
-    return () => {
-      element.close();
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
-  }, []);
-  return <dialog
-    ref={dialog}
-    aria-labelledby={titleId}
-    onCancel={(event) => { event.preventDefault(); onClose(); }}
-    onKeyDown={(event) => {
-      event.stopPropagation();
-      if (event.key === "Escape") { event.preventDefault(); onClose(); }
-    }}
-    className={`m-auto max-h-[90dvh] w-[calc(100%-2rem)] overflow-hidden border border-[var(--border-1)] bg-[var(--card)] p-0 text-[var(--fg)] backdrop:bg-[var(--overlay)] open:flex open:flex-col ${artifact.kind === "page" ? "max-w-5xl" : "max-w-2xl"}`}
-  >
-    <header className="flex items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-2">
-      <h2 id={titleId} className="min-w-0 break-words text-base font-semibold">{artifact.title}</h2>
-      <button type="button" className={`${action} shrink-0`} onClick={onClose}><X aria-hidden="true" size={14} />Close</button>
-    </header>
-    <div className="min-h-0 min-w-0 overflow-auto p-4 text-sm leading-relaxed">
-      {artifact.kind === "page" ? <PagePreview artifact={artifact} expanded /> : <ReportBody artifactId={artifact.artifactId} />}
-    </div>
-  </dialog>;
+  return (
+    <Dialog defaultOpen onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
+      <DialogBackdrop />
+      <DialogContent className={`max-h-[90dvh] w-[calc(100%-2rem)] overflow-hidden p-0 ${artifact.kind === "page" ? "max-w-5xl" : "max-w-2xl"}`}>
+        <DialogHeader className="items-center px-4 py-2">
+          <DialogTitle className="min-w-0 break-words text-base">{artifact.title}</DialogTitle>
+          <DialogClose className={`${action} shrink-0`}><X aria-hidden="true" size={14} />Close</DialogClose>
+        </DialogHeader>
+        <DialogBody className="min-w-0 p-4 text-sm leading-relaxed">
+          {artifact.kind === "page" ? <PagePreview artifact={artifact} expanded /> : <ReportBody artifactId={artifact.artifactId} />}
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 export function DocumentActions({ document: artifact, compact = false }: { document: GeneratedDocument; compact?: boolean }) {

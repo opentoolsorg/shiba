@@ -41,7 +41,7 @@ export async function runManagedContextProof({ page, origin, api, report, fixtur
   const corrected = fixture.correctedContent ?? "# Managed brand\n\nOrion launch follows the reviewed checklist on Friday.\n";
   const concurrent = "# Managed brand\n\nAnother reviewer's Orion source correction.\n";
   const snapshotPath = "/api/memory/sources/snapshot";
-  const wizard = page.getByRole("dialog", { name: "Welcome setup" });
+  const wizard = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Close setup" }) });
   if (await wizard.isVisible()) await wizard.getByRole("button", { name: "Close setup" }).click();
   await page.goto(`${origin}/memory/`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Workspace Memory", exact: true }).click();

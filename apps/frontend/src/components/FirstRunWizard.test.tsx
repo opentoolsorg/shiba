@@ -104,6 +104,17 @@ describe("FirstRunWizard persisted progress", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
+  it("dismisses once when the close button is pressed", async () => {
+    setupFetch();
+    const onDismiss = vi.fn(async () => {});
+    const onClose = vi.fn();
+    render(<FirstRunWizard open progress={progress} onDismiss={onDismiss} onClose={onClose} />);
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(onDismiss).toHaveBeenCalledExactlyOnceWith("channels");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("shows server evidence and keeps manual guides usable without account persistence", async () => {
     setupFetch();
     const onClose = vi.fn();
