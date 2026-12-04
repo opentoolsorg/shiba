@@ -25,6 +25,7 @@ import { ShibaMark } from "./ShibaMark";
 import { WorkspaceMenuList } from "./WorkspaceSwitcher";
 import { Dialog, DialogContent } from "./ui/Dialog";
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "./ui/Menu";
+import { ListboxOption, ListboxRoot } from "./ui/Listbox";
 import {
   APP_AREAS,
   MORE_MENU_AREAS,
@@ -182,22 +183,6 @@ export function AppNavRail({
         ?.focus();
     }
   }, [collapsed]);
-  function moveThread(key: string, target: EventTarget) {
-    if (!filteredSessions.length) return;
-    const current = filteredSessions.findIndex((session) => target instanceof HTMLElement && target.id === `${navigationId}-thread-${session.id}`);
-    const last = filteredSessions.length - 1;
-    const nextIndex =
-      key === "Home"
-        ? 0
-        : key === "End"
-          ? last
-          : key === "ArrowDown"
-            ? Math.min(last, current + 1)
-            : Math.max(0, current - 1);
-    const next = filteredSessions[nextIndex];
-    if (!next) return;
-    document.getElementById(`${navigationId}-thread-${next.id}`)?.focus();
-  }
   return (
     <NavigationContainer
       sheet={sheet}
@@ -388,27 +373,34 @@ export function AppNavRail({
                 {threadQuery.trim() ? "No sessions match your search." : "No threads yet."}
               </p>
             ) : (
-              <div
-                role="listbox"
+              <ListboxRoot
+                activation="manual"
                 aria-label="Threads"
-                onKeyDown={(event) => {
-                  if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-                    event.preventDefault();
-                    moveThread(event.key, event.target);
+                value={selectedSessionId ?? null}
+                onValueChange={(next: string | null) => {
+                  if (next) {
+                    onSelectSession?.(next);
+                    onClose?.();
                   }
                 }}
               >
                 {filteredSessions.map((session) => (
-                  <button
-                    type="button"
-                    role="option"
+                  <ListboxOption
                     id={`${navigationId}-thread-${session.id}`}
                     key={session.id}
-                    aria-selected={session.id === selectedSessionId}
-                    className="shiba-area-link"
+                    value={session.id}
+                    className="shiba-area-link flex cursor-pointer"
                     onClick={() => {
-                      onSelectSession?.(session.id);
-                      onClose?.();
+                      if (session.id === selectedSessionId) {
+                        onSelectSession?.(session.id);
+                        onClose?.();
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if ((event.key === "Enter" || event.key === " ") && session.id === selectedSessionId) {
+                        onSelectSession?.(session.id);
+                        onClose?.();
+                      }
                     }}
                   >
                     <span
@@ -427,9 +419,9 @@ export function AppNavRail({
                           .join(" · ")}
                       </span>
                     </span>
-                  </button>
+                  </ListboxOption>
                 ))}
-              </div>
+              </ListboxRoot>
             )}
           </section>
         ) : null}
