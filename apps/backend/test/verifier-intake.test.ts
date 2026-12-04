@@ -3,6 +3,9 @@ import type { CustomAgentRecord } from "@shiba/shared";
 import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import type { Env } from "../src/env.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
+import { createRun, transitionRun } from "../src/runs.js";
+import { formatAgentToolInput, parseAgentToolInput } from "../src/opencode-input.js";
+import { runInputHash } from "@shiba/shared";
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn(), resolveCustom: vi.fn() }));
 vi.mock("@cloudflare/think", () => ({ Think: class {
@@ -85,6 +88,37 @@ describe("verifierKind intake wiring", () => {
     const approval = f.instance.state.pendingApprovals?.[0] as Record<string, unknown> | undefined;
     expect(approval).toBeTruthy();
     expect(approval && "verifierKind" in approval).toBe(false);
+  });
+
+  it("carries verifierKind end-to-end: frozen approval → minted run → dispatch envelope → requeue round-trip", async () => {
+    const f = fixture();
+    expect((await f.queue()).status).toBe(200);
+    const approval = f.instance.state.pendingApprovals?.[0];
+    if (!approval) throw new Error("No approval was frozen");
+    expect(approval.verifierKind).toBe("research_source_ledger");
+
+    // Mint the run exactly as mintApprovedRun does: createRun from the frozen record.
+    const frozen = { ...approval, baseBranch: approval.baseBranch ?? "main", publishPullRequest: approval.publishPullRequest === true };
+    const run = createRun({
+      ...frozen,
+      runId: `agent-tool:${approval.approvalId}`,
+      sandboxId: "verifier-sandbox",
+      approval: { approvalId: approval.approvalId, decidedBy: "human", decidedAt: Date.now(), inputHash: runInputHash(frozen) },
+    });
+    expect(run.verifierKind).toBe("research_source_ledger");
+
+    // Dispatch envelope: the execute input round-trips through the coded wire format.
+    const envelope = parseAgentToolInput([{ role: "user", text: formatAgentToolInput({
+      ...frozen,
+      verifierKind: run.verifierKind as "research_source_ledger",
+      harness: "opencode", sandboxId: "verifier-sandbox",
+      codingModel: approval.route?.modelId ?? "google/gemini-3.5-flash-lite",
+    }) }]);
+    expect(envelope.verifierKind).toBe("research_source_ledger");
+
+    // Requeue round-trip: the pending transition replays the frozen input without conflict.
+    const requeued = transitionRun(run, "pending", undefined, Date.now());
+    expect(requeued.verifierKind).toBe("research_source_ledger");
   });
 
   it("carries no verifierKind when the employee profile has no role template", async () => {

@@ -83,6 +83,8 @@ export interface QueuedRunInput extends OnboardingRunFields {
   testCommand?: string[];
   /** Exact workspace outputs required by this approval. */
   expectedDeliverables?: string[];
+  /** Server-resolved role-keyed deliverable verifier — part of the approval-hashed input. */
+  verifierKind?: string;
   /** Run-fork lineage — part of the approval-hashed input. */
   forkedFrom?: ForkLineage;
   /** Phase 2b subagent lineage — part of the approval-hashed input. */
@@ -238,6 +240,7 @@ function hashMatchesRun(evidence: ApprovalEvidence, run: RunInputFields): boolea
       ...(run.expectedDeliverables !== undefined
         ? { expectedDeliverables: [...run.expectedDeliverables] }
         : {}),
+      ...(run.verifierKind !== undefined ? { verifierKind: run.verifierKind } : {}),
       ...(run.forkedFrom !== undefined ? { forkedFrom: run.forkedFrom } : {}),
       ...(run.parentRunId !== undefined ? { parentRunId: run.parentRunId } : {}),
       ...(run.subagentPath !== undefined ? { subagentPath: run.subagentPath } : {}),
@@ -376,6 +379,9 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
           ...(command.input.expectedDeliverables !== undefined
             ? { expectedDeliverables: [...command.input.expectedDeliverables] }
             : {}),
+          ...(command.input.verifierKind !== undefined
+            ? { verifierKind: command.input.verifierKind }
+            : {}),
           ...(command.input.forkedFrom !== undefined
             ? { forkedFrom: command.input.forkedFrom }
             : {}),
@@ -471,6 +477,7 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
             JSON.stringify(command.input.testCommand ?? []) &&
           JSON.stringify(run.expectedDeliverables) ===
             JSON.stringify(command.input.expectedDeliverables) &&
+          run.verifierKind === command.input.verifierKind &&
           JSON.stringify(run.forkedFrom ?? null) ===
             JSON.stringify(command.input.forkedFrom ?? null) &&
           run.parentRunId === command.input.parentRunId &&
