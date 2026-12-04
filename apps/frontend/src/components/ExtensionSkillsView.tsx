@@ -17,6 +17,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { SegmentedControlItem, SegmentedControlRoot, SegmentedControlSelection } from "./ui/Tabs";
 import type { ExtensionSkillRecord, ExtensionSkillScope, ExtensionSkillView } from "@shiba/shared";
 import {
   ExtensionSkillRequestError,
@@ -244,28 +245,24 @@ export function ExtensionSkillsView({
       </header>
 
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#e4e4e7] px-4 py-2.5 dark:border-zinc-800">
-        <div role="tablist" aria-label="Skill scope" className="flex flex-wrap items-center gap-0.5 rounded-md bg-[#f4f4f5] p-0.5 dark:bg-zinc-800/80">
+        <SegmentedControlRoot
+          aria-label="Skill scope"
+          value={view}
+          onValueChange={(next) => {
+            if (!next) return;
+            setView(next as ExtensionSkillView);
+            setNotice(null);
+            setMutationError(null);
+          }}
+          className="flex-wrap rounded-md bg-[#f4f4f5] dark:bg-zinc-800/80"
+        >
+          <SegmentedControlSelection />
           {VIEWS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={view === item.id}
-              className={`flex min-h-11 items-center rounded px-3 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
-                view === item.id
-                  ? "bg-white text-[#0a0a0a] shadow-sm dark:bg-zinc-900 dark:text-zinc-100"
-                  : "text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-200"
-              }`}
-              onClick={() => {
-                setView(item.id);
-                setNotice(null);
-                setMutationError(null);
-              }}
-            >
+            <SegmentedControlItem key={item.id} value={item.id} className="rounded px-3 text-xs font-medium data-[checked]:bg-white data-[checked]:shadow-sm dark:data-[checked]:bg-zinc-900">
               {item.label}
-            </button>
+            </SegmentedControlItem>
           ))}
-        </div>
+        </SegmentedControlRoot>
 
         <div className="relative ml-auto flex min-w-0 flex-[1_1_12rem] items-center sm:grow-0">
           <Search className="pointer-events-none absolute left-2.5 size-3.5 text-[#71717a] dark:text-zinc-400" />

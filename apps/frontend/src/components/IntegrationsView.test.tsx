@@ -471,11 +471,11 @@ describe("IntegrationsView capability catalog", () => {
 
     // Switch to Skills tab
     fireEvent.click(screen.getByRole("tab", { name: "Skills" }));
-    expect(await screen.findByRole("tablist", { name: "Skill scope" })).toBeTruthy();
+    expect(await screen.findByRole("radiogroup", { name: "Skill scope" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Run-attached skills" }));
     expect(await screen.findByRole("heading", { name: "Skill library" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Workspace skills" }));
-    expect(await screen.findByRole("tablist", { name: "Skill scope" })).toBeTruthy();
+    expect(await screen.findByRole("radiogroup", { name: "Skill scope" })).toBeTruthy();
 
     // Switch to MCP servers tab
     fireEvent.click(screen.getByRole("tab", { name: "MCP servers" }));

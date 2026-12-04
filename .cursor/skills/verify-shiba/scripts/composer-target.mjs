@@ -1,9 +1,9 @@
 /** Select the existing repository mode before exercising coding controls. */
 export async function selectRepositoryTask(page) {
-  const work = page.getByRole("tablist", { name: "Conversation mode", exact: true })
-    .getByRole("tab", { name: "Work", exact: true });
+  const work = page.getByRole("radiogroup", { name: "Conversation mode", exact: true })
+    .getByRole("radio", { name: "Work", exact: true });
   await work.waitFor({ state: "visible" });
-  if (await work.getAttribute("aria-selected") !== "true") await work.click();
+  if (await work.getAttribute("aria-checked") !== "true") await work.click();
   const skip = page.getByRole("button", { name: "Skip for now", exact: true });
   if (await skip.isVisible()) await skip.click();
   const composer = page.getByTestId("task-composer");

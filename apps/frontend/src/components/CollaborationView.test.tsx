@@ -1777,7 +1777,7 @@ it("starts a live DM from a member profile and opens the DM list", async () => {
   await screen.findByRole("button", { name: "Message Peer" });
   fireEvent.click(screen.getByRole("button", { name: "Message Peer" }));
   await screen.findByRole("heading", { name: "Peer DM" });
-  expect(screen.getByRole("tab", { name: /DMs/ }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("radio", { name: /DMs/ }).getAttribute("aria-checked")).toBe("true");
   const call = fetcher.mock.calls.find(([path, init]) => path === "/api/collaboration/dms" && init?.method === "POST");
   expect(JSON.parse(String(call?.[1]?.body))).toEqual({ userId: peer.userId });
 });

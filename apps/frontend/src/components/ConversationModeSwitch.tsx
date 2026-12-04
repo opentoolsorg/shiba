@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 import { MessageCircle, Workflow } from "lucide-react";
 import type { ConversationMode } from "../conversation-mode";
+import { SegmentedControlItem, SegmentedControlRoot, SegmentedControlSelection } from "./ui/Tabs";
 
 export function ConversationModeSwitch({
   value,
@@ -25,30 +26,17 @@ export function ConversationModeSwitch({
 
   return (
     <div className="flex shrink-0 items-center">
-      <div role="tablist" aria-label="Conversation mode" className="inline-flex items-center gap-0.5 rounded-full bg-[var(--surface-muted)] p-0.5">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={value === "chat"}
-          disabled={disabled}
-          onClick={() => onChange("chat")}
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11 ${value === "chat" ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`}
-        >
+      <SegmentedControlRoot aria-label="Conversation mode" value={value} onValueChange={(next) => onChange(next as ConversationMode)}>
+        <SegmentedControlSelection />
+        <SegmentedControlItem value="chat" disabled={disabled} className="min-h-11 gap-1.5 px-3 text-xs font-medium sm:min-h-9 touch:min-h-11">
           <MessageCircle className="size-4" aria-hidden="true" />
           Chat
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={value === "work"}
-          disabled={disabled}
-          onClick={() => onChange("work")}
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11 ${value === "work" ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`}
-        >
+        </SegmentedControlItem>
+        <SegmentedControlItem value="work" disabled={disabled} className="min-h-11 gap-1.5 px-3 text-xs font-medium sm:min-h-9 touch:min-h-11">
           <Workflow className="size-4" aria-hidden="true" />
           Work
-        </button>
-      </div>
+        </SegmentedControlItem>
+      </SegmentedControlRoot>
       <div className="sr-only">
         <p>{copy.title}</p>
         <p>{copy.body}</p>
