@@ -145,6 +145,68 @@ describe("GET /api/library", () => {
   });
 });
 
+describe("library deleted rows, agent roster, and workflows", () => {
+  type Body = import("@shiba/shared").LibraryResponse;
+  const insertAgent = (sqlite: ReturnType<typeof customAgentD1>["sqlite"], id: string, name: string, archivedAt: number | null = null) =>
+    sqlite.prepare("INSERT INTO org_custom_agents (id,org_id,slug,version,config_json,created_at,updated_at,archived_at) VALUES (?,?,?,?,?,?,?,?)")
+      .run(id, "team:ws", id, 1, JSON.stringify({ name }), 1, 1, archivedAt);
+
+  it("keeps deleted knowledge files metadata-only", async () => {
+    const { env, sqlite } = fixture();
+    insertFile(sqlite, { id: "file_live", name: "live.md", mime: "text/markdown" });
+    insertFile(sqlite, { id: "file_gone", name: "gone.md", mime: "text/markdown", archivedAt: 300 });
+    const body = await (await handleLibrary(request(), env))!.json() as Body;
+    expect(body.items[0]).toMatchObject({ downloadPath: "/api/files/file_live/download", previewPath: "/api/files/file_live/download" });
+    expect(body.deletedItems).toHaveLength(1);
+    expect(body.deletedItems[0]!.downloadPath).toBeUndefined();
+    expect(body.deletedItems[0]!.previewPath).toBeUndefined();
+  });
+
+  it("lists the full active agent roster, flags deleted-agent items, and counts them separately", async () => {
+    const { env, sqlite } = fixture();
+    createAgentTable(sqlite);
+    insertAgent(sqlite, "cag-1", "Designer");
+    insertAgent(sqlite, "cag-2", "Analyst");
+    insertAgent(sqlite, "cag-old", "Retired", 5);
+    env.WorkOrchestrator = {} as never;
+    const now = Date.now();
+    internal.fetch.mockImplementation(async (_name: string, req: Request) => {
+      if (new URL(req.url).pathname !== "/internal/operational-state") return Response.json({}, { status: 404 });
+      return Response.json({ runs: [artifactRun(now), { ...artifactRun(now), runId: "run-old", customAgentId: "cag-old" }], processes: [] });
+    });
+    const body = await (await handleLibrary(request(), env))!.json() as Body;
+    expect(body.agents).toEqual([{ id: "cag-2", name: "Analyst", count: 0 }, { id: "cag-1", name: "Designer", count: 2 }]);
+    const oldItems = body.items.filter((item) => item.source.runId === "run-old");
+    expect(oldItems).toHaveLength(2);
+    expect(oldItems.every((item) => item.source.agentDeleted === true)).toBe(true);
+    expect(body.items.filter((item) => item.source.runId === "run-artifact").some((item) => item.source.agentDeleted)).toBe(false);
+    expect(body.counts.deletedAgents).toBe(2);
+    expect(body.counts.all).toBe(4);
+  });
+
+  it("lists every routine as a workflow, including ones with no items", async () => {
+    const { env } = fixture();
+    const routine = (id: string, name: string) => ({ id, name, prompt: name, triggers: [{ kind: "schedule", cron: "0 9 * * *" }], enabled: true });
+    env.WorkOrchestrator = {} as never;
+    env.Automations = {
+      idFromName: () => "id",
+      get: () => ({ fetch: async () => Response.json({ automations: [routine("auto-b", "Weekly digest"), routine("auto-a", "Daily sweep")] }) }),
+    } as never;
+    internal.fetch.mockImplementation(async (_name: string, req: Request) => {
+      if (new URL(req.url).pathname !== "/internal/operational-state") return Response.json({}, { status: 404 });
+      return Response.json({ runs: [
+        { ...artifactRun(), routineRun: { automationId: "auto-b", test: false } },
+        { ...artifactRun(), runId: "run-unknown", routineRun: { automationId: "auto-gone", test: false } },
+      ], processes: [] });
+    });
+    const body = await (await handleLibrary(request(), env))!.json() as Body;
+    expect(body.workflows).toEqual([
+      { id: "auto-a", name: "Daily sweep", count: 0 },
+      { id: "auto-b", name: "Weekly digest", count: 2 },
+      { id: "auto-gone", name: "Workflow auto-gone", count: 2 },
+    ]);
+  });
+});
 
 describe("library team and shared-store scope", () => {
   const hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";

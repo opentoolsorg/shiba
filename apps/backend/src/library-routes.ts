@@ -1,5 +1,5 @@
 /** Read-only library aggregation across knowledge files and retained run artifacts. */
-import type { DelegatedRun, LibraryItem, LibraryResponse } from "@shiba/shared";
+import type { DelegatedRun, LibraryGroup, LibraryItem, LibraryResponse } from "@shiba/shared";
 import { libraryFileTypeFor } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import type { Env } from "./env.js";
@@ -153,13 +153,16 @@ function artifactItems(runs: LibraryRun[], agents: Map<string, string>, automati
   return items;
 }
 
-function countGroups(items: LibraryItem[], key: "agentId" | "workflowId", fallbackName: (id: string) => string) {
-  const groups = new Map<string, number>();
+function countGroups(items: LibraryItem[], key: "agentId" | "workflowId", known: Map<string, string>, fallbackName: (id: string) => string): LibraryGroup[] {
+  const groups = new Map<string, { name: string; count: number }>([...known].map(([id, name]) => [id, { name, count: 0 }]));
   for (const item of items) {
     const id = item.source[key];
-    if (id) groups.set(id, (groups.get(id) ?? 0) + 1);
+    if (!id) continue;
+    const group = groups.get(id) ?? { name: item.source[key === "agentId" ? "agentName" : "workflowName"] ?? fallbackName(id), count: 0 };
+    group.count += 1;
+    groups.set(id, group);
   }
-  return [...groups.entries()].map(([id, count]) => ({ id, name: items.find((item) => item.source[key] === id)?.source[key === "agentId" ? "agentName" : "workflowName"] ?? fallbackName(id), count })).sort((a, b) => a.name.localeCompare(b.name));
+  return [...groups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function handleLibrary(request: Request, env: Env): Promise<Response | null> {
@@ -225,8 +228,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
         folderId: row.folder_id,
         ...(row.folder_name ? { folderName: row.folder_name } : {}),
         description: row.folder_name ? `Knowledge file in ${row.folder_name}` : "Knowledge file not in a folder",
-        downloadPath: `/api/files/${encodeURIComponent(row.id)}/download`,
-        previewPath: `/api/files/${encodeURIComponent(row.id)}/download`,
+        ...(row.archived_at ? {} : { downloadPath: `/api/files/${encodeURIComponent(row.id)}/download`, previewPath: `/api/files/${encodeURIComponent(row.id)}/download` }),
         source: { kind: "knowledge-file", label: "Knowledge file" },
       };
       (row.archived_at ? deletedItems : items).push(item);
@@ -252,6 +254,8 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   if (discovery.failed || state.failed) incompleteSources.add("runs");
   truncated ||= discovery.truncated;
   items.push(...artifactItems(state.runs, agentNames, automations, now));
+  const deletedAgentIds = new Set(archivedAgents.map((agent) => agent.id));
+  for (const item of items) if (item.source.agentId && deletedAgentIds.has(item.source.agentId)) item.source.agentDeleted = true;
 
   try {
     const archives = await env.AGENT_AUDIT.prepare(
@@ -280,6 +284,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
     truncated = true;
   }
   const active = items.filter((item) => !item.deletedAt);
+  const roster = active.filter((item) => !item.source.agentDeleted);
   const recentCutoff = now - 7 * 24 * 60 * 60 * 1000;
   const typeCounts = { images: 0, documents: 0, code: 0, spreadsheets: 0, "audio-video": 0, other: 0 };
   for (const item of active) typeCounts[item.type] += 1;
@@ -290,10 +295,11 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
       recent: active.filter((item) => (item.updatedAt ?? item.createdAt) >= recentCutoff).length,
       notInFolder: active.filter((item) => !item.folderId).length,
       deleted: deletedItems.length,
+      deletedAgents: active.length - roster.length,
       types: typeCounts,
     },
-    agents: countGroups(active, "agentId", (id) => `Agent ${id}`),
-    workflows: countGroups(active, "workflowId", (id) => `Workflow ${id}`),
+    agents: countGroups(roster, "agentId", new Map(activeAgents.map((agent) => [agent.id, agent.config.name])), (id) => `Agent ${id}`),
+    workflows: countGroups(active, "workflowId", automations, (id) => `Workflow ${id}`),
     items: active,
     deletedItems,
     truncated,
