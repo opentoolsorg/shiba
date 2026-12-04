@@ -120,6 +120,8 @@ export const integrationProviderExecuteResponseSchema = z.object({
   output: z.unknown().optional(),
   error: z.string().optional(),
   code: z.string().optional(),
+  /** True only when cancellation happened before provider dispatch, so no external effect was possible. */
+  cancelledBeforeDispatch: z.boolean().optional(),
   sessionId: z.string().optional(),
 });
 export type IntegrationProviderExecuteResponse = z.infer<typeof integrationProviderExecuteResponseSchema>;

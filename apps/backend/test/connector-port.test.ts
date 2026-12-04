@@ -124,7 +124,69 @@ describe("Composio connector identity contract", () => {
     const controller = new AbortController();
     controller.abort();
     const result = await provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.get_current_user", arguments: {}, approvedConnectionId: "unused", signal: controller.signal });
-    expect(result).toMatchObject({ ok: false, status: "cancelled", code: "cancelled", error: "Composio action cancelled." });
+    expect(result).toMatchObject({ ok: false, status: "cancelled", code: "cancelled", error: "Composio action cancelled before dispatch; no external effect was possible.", cancelledBeforeDispatch: true });
+  });
+});
+
+describe("Composio pagination and revocation edge contracts", () => {
+  function paginatedProvider(deleteResult: unknown = { success: true, revoke_job_id: "revoke_job_page2" }, executeHook?: () => void) {
+    const calls: Array<{ path: string; method: string }> = [];
+    let linked = false;
+    const other = { ...composioAccount, id: "ca_other" };
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = new URL(String(input)), path = url.pathname, method = init?.method ?? "GET";
+      calls.push({ path: `${path}${url.search}`, method });
+      if (path === "/connected_accounts" && method === "GET") {
+        const cursor = url.searchParams.get("cursor");
+        if (!linked) return Response.json({ items: [], next_cursor: null });
+        if (!cursor) return Response.json({ items: [other], next_cursor: "page-2" });
+        if (cursor === "page-2") return Response.json({ items: [composioAccount], next_cursor: null });
+      }
+      if (path === "/connected_accounts/link" && method === "POST") { linked = true; return Response.json({ redirect_url: "https://github.example.test/authorize", link_token: "link-token", expires_at: "2026-12-31T23:59:59Z", connected_account_id: "ca_alice" }); }
+      if (path === "/auth_configs") return Response.json({ items: [{ id: "ac_github", auth_scheme: "OAUTH2", is_composio_managed: true, toolkit: { slug: "github" } }] });
+      if (path.startsWith("/connected_accounts/ca_") && method === "DELETE") return Response.json(deleteResult);
+      if (path === "/tools/execute/GITHUB_GET_CURRENT_USER" && method === "POST") { executeHook?.(); if (init?.signal?.aborted) throw new DOMException("Aborted", "AbortError"); return Response.json({ successful: true, data: { login: "alice" }, error: null }); }
+      throw new Error(`Unexpected paginated fake request: ${method}${path}${url.search}`);
+    };
+    return { provider: createConnectorProvider(composioEnv, { fetchImpl }), calls, setLinked: () => { linked = true; } };
+  }
+
+  it("follows connected-account cursors so a page-two account reconciles consent and executes", async () => {
+    const { provider, calls, setLinked } = paginatedProvider();
+    const begun = await provider.beginConnect({ userId: "alice", providerKey: "github", callbackOrigin: "https://shiba.example.test" });
+    expect(begun.ok).toBe(true);
+    setLinked();
+    const rows = await provider.listConnections({ userId: "alice" });
+    const listed = rows.find((row) => row.id === begun.connectionId);
+    expect(listed).toBeTruthy();
+    expect(listed?.authorizationFingerprint).toBe(begun.authorizationFingerprint);
+    const executed = await provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.get_current_user", arguments: {}, approvedConnectionId: listed?.id ?? "" });
+    expect(executed).toMatchObject({ ok: true, status: "completed" });
+    expect(calls.some((call) => call.path.includes("cursor=page-2"))).toBe(true);
+    expect(calls.find((call) => call.path.startsWith("/tools/execute/"))).toBeTruthy();
+  });
+
+  it("disconnects accounts beyond page one", async () => {
+    const { provider, calls, setLinked } = paginatedProvider();
+    setLinked();
+    await expect(provider.disconnect({ userId: "alice", providerKey: "github", callbackOrigin: "https://shiba.example.test" })).rejects.toMatchObject({ code: "revocation_pending", message: expect.stringContaining("revoke_job_page2") });
+    expect(calls.filter((call) => call.method === "DELETE").length).toBe(2);
+  });
+
+  it("treats successful deletion without a revocation job as unconfirmed", async () => {
+    const { provider, setLinked } = paginatedProvider({ success: true });
+    setLinked();
+    await expect(provider.disconnect({ userId: "alice", providerKey: "github", callbackOrigin: "https://shiba.example.test" })).rejects.toMatchObject({ code: "revocation_pending", message: expect.stringContaining("could not be confirmed") });
+  });
+
+  it("classifies cancellation after dispatch as outcome-unknown", async () => {
+    const controller = new AbortController();
+    const { provider, setLinked } = paginatedProvider(undefined, () => controller.abort());
+    setLinked();
+    const rows = await provider.listConnections({ userId: "alice" });
+    const account = rows.find((row) => row.providerKey === "github" && row.identityLabel === "Alice");
+    const result = await provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.get_current_user", arguments: {}, approvedConnectionId: account?.id ?? "", signal: controller.signal });
+    expect(result).toMatchObject({ ok: false, status: "cancelled", code: "cancelled", error: "Composio action cancelled after dispatch; outcome is unknown.", cancelledBeforeDispatch: false });
   });
 });
 

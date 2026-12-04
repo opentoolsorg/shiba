@@ -280,9 +280,24 @@ export class ComposioConnectorProvider implements ConnectorProvider {
 
   private async ownedConnectionRows(userId: string, workspaceId?: string) {
     const externalUserId = await scopedUserId(userId, workspaceId);
-    const params = new URLSearchParams({ limit: "100" });
-    params.append("user_ids", externalUserId);
-    return this.parse(connectionListSchema, await this.request(`/connected_accounts?${params}`)).items;
+    const rows: z.infer<typeof connectionSchema>[] = [];
+    const seenCursors = new Set<string>();
+    let cursor: string | null = null;
+    for (let page = 0; page < 20; page += 1) {
+      const params = new URLSearchParams({ limit: "100" });
+      params.append("user_ids", externalUserId);
+      if (cursor) {
+        if (seenCursors.has(cursor)) throw new ComposioConnectorError("Composio returned a repeated connection pagination cursor.");
+        seenCursors.add(cursor);
+        params.set("cursor", cursor);
+      }
+      const result = this.parse(connectionListSchema, await this.request(`/connected_accounts?${params}`));
+      rows.push(...result.items);
+      cursor = result.next_cursor ?? null;
+      if (!cursor) return rows;
+      if (cursor.length > 2048 || rows.length > 2000) throw new ComposioConnectorError("Composio returned an invalid connection pagination cursor.");
+    }
+    throw new ComposioConnectorError("Composio connection pagination did not terminate safely.");
   }
 
   private async mapConnection(row: z.infer<typeof connectionSchema>, externalUserId: string): Promise<IntegrationProviderConnection> {
@@ -338,7 +353,8 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     await Promise.all(rows.map(async (row) => {
       const result = this.parse(deleteConnectedAccountSchema, await this.request(`/connected_accounts/${encodeURIComponent(row.id)}?revoke_on_delete=true`, { method: "DELETE" }));
       if (!result.success) throw new ComposioConnectorError("Composio did not confirm connected-account revocation.");
-      if (result.revoke_job_id) throw new ComposioConnectorError("Composio account deletion started, but upstream credential revocation is still in progress.", 503, "revocation_pending");
+      if (result.revoke_job_id) throw new ComposioConnectorError(`Composio account deletion started, but upstream credential revocation is still in progress (revocation job ${result.revoke_job_id}).`, 503, "revocation_pending");
+      throw new ComposioConnectorError("Composio account deletion completed, but upstream credential revocation could not be confirmed.", 503, "revocation_pending");
     }));
   }
 
@@ -370,6 +386,7 @@ export class ComposioConnectorProvider implements ConnectorProvider {
   }
 
   async executeTool(context: IntegrationExecuteContext): Promise<IntegrationProviderExecuteResponse> {
+    let dispatchStarted = false;
     try {
       const assertSendCurrent = () => {
         context.signal?.throwIfAborted();
@@ -390,6 +407,7 @@ export class ComposioConnectorProvider implements ConnectorProvider {
       if (!selected) return { ok: false, status: "failed", error: "The approved app consent generation is unavailable or changed. Review the current connection and employee grant again." };
       await context.beforeDispatch?.();
       assertSendCurrent();
+      dispatchStarted = true;
       const result = this.parse(executionSchema, await this.request(`/tools/execute/${encodeURIComponent(composioToolSlug(toolkitSlug, context.toolSlug))}`, {
         method: "POST",
         body: JSON.stringify({ connected_account_id: selected.id, user_id: externalUserId, arguments: context.arguments, version: "latest" }),
@@ -402,7 +420,7 @@ export class ComposioConnectorProvider implements ConnectorProvider {
       return {
         ok: false,
         status: cancelled ? "cancelled" as const : "failed" as const,
-        ...(cancelled ? { code: "cancelled" as const, error: "Composio action cancelled." } : { error: error instanceof ComposioConnectorError || error instanceof IntegrationActionInputPolicyError ? error.message : "Composio action failed." }),
+        ...(cancelled ? { code: "cancelled" as const, error: dispatchStarted ? "Composio action cancelled after dispatch; outcome is unknown." : "Composio action cancelled before dispatch; no external effect was possible.", cancelledBeforeDispatch: !dispatchStarted } : { error: error instanceof ComposioConnectorError || error instanceof IntegrationActionInputPolicyError ? error.message : "Composio action failed." }),
       };
     }
   }

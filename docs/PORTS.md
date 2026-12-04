@@ -71,9 +71,15 @@ stays inside `adapters/connector/composio/`; the rest of the Worker sees only
 the port. Composio user ids are server-derived digests, never raw Shiba user
 ids. Owned account ids and authorization fingerprints bind the external user,
 toolkit, connected account, and auth config, so a replacement consent
-generation cannot borrow the old approval. `approvedConnectionId`,
-`approvedUntil`, and `beforeDispatch` remain Worker-owned permission checks
-after provider preflight.
+generation cannot borrow the old approval. Owned account reads follow bounded
+`next_cursor` pagination and fail closed on repeated or non-terminating cursors
+so consent reconciliation, execution ownership, and disconnect see every owned
+account. `approvedConnectionId`, `approvedUntil`, and `beforeDispatch` remain
+Worker-owned permission checks after provider preflight. Cancellation before
+dispatch is marked `cancelledBeforeDispatch` because no external effect was
+possible; cancellation after dispatch remains outcome-unknown. Composio account
+deletion with a revocation job reports that job as `revocation_pending`, and a
+successful delete without a job is also unconfirmed rather than complete.
 
 The OpenConnector adapter remains for migration. Its API-key and
 custom-credential accounts remain operator-managed and cannot acquire execution

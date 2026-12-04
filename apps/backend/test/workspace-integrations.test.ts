@@ -299,6 +299,18 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     expect(f.effects).toHaveLength(0);
   });
 
+  it("records pre-dispatch cancellation as a failed receipt because no external effect was possible", async () => {
+    const f = await fixture(), { connection } = await f.connect(); await f.grant(connection);
+    const requested = await f.actionRequest(connection), approvalId = String(requested.body.approvalId);
+    actor.email = OWNER; await f.call(`/approvals/${approvalId}/decision`, "POST", { approved: true }); actor.email = MEMBER;
+    const provider = getIntegrationProvider(f.env);
+    vi.spyOn(provider, "executeTool").mockResolvedValue({ ok: false, status: "cancelled", code: "cancelled", error: "Composio action cancelled before dispatch; no external effect was possible." });
+    const result = await f.call(`/approvals/${approvalId}/execute`, "POST", {});
+    expect(result.response.status).toBe(200);
+    expect((result.body.approvals as Array<{ status: string; error: string }>)[0]).toMatchObject({ status: "failed", error: "workspace_action_cancelled_before_dispatch" });
+    expect(f.effects).toHaveLength(0);
+  });
+
   it("retains uncertain POST outcomes without replay and blocks the whole account", async () => {
     const f = await fixture(), { connection } = await f.connect(); await f.grant(connection);
     const requested = await f.actionRequest(connection), approvalId = String(requested.body.approvalId);
