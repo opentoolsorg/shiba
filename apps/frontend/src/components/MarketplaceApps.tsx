@@ -31,8 +31,9 @@ export interface MarketplaceConnectedApp {
   state: string;
   /** True only when the account is active AND upstream-ready/execution-ready. */
   ready: boolean;
-  /** Workspace rows carry the CAS version needed for disconnect; absent for personal rows. */
+  /** Workspace rows carry the CAS version/generation needed for disconnect validation; absent for personal rows. */
   version?: number;
+  generation?: number;
 }
 
 function connectionStatusLabel(state: string, ready: boolean): string {
@@ -166,6 +167,7 @@ export function MarketplaceApps({
                 state: connection.state,
                 ready,
                 version: connection.version,
+                generation: connection.generation,
               };
             }))
           : ownedAppConnections(signal, true).then((rows) => rows.map((connection) => {
@@ -276,11 +278,24 @@ export function MarketplaceApps({
       }
       void (async () => {
         try {
-          await disconnectWorkspaceApp(
+          if (typeof connection.generation !== "number") {
+            setCatalogError("This account state cannot be recovered safely. Refresh before continuing.");
+            return;
+          }
+          const disconnected = await disconnectWorkspaceApp(
             workspaceId,
-            { id: connection.id, version: connection.version } as Parameters<typeof disconnectWorkspaceApp>[1],
+            {
+              id: connection.id,
+              providerKey: connection.providerKey,
+              version: connection.version,
+              generation: connection.generation,
+            } as Parameters<typeof disconnectWorkspaceApp>[1],
             controller.current.signal,
           );
+          if (disconnected.connection.state !== "revoking" && disconnected.connection.state !== "revoked") {
+            setCatalogError("The account did not reach a replaceable state. Refresh before trying again.");
+            return;
+          }
           setRevision((value) => value + 1);
           void workspaceOAuth.beginConnect(item);
         } catch (cause) {

@@ -34,15 +34,26 @@ function mockFetch(connections: unknown[]) {
     if (url.includes("/api/workspace-integrations/catalog") || url.includes("/api/integrations/provider/catalog")) {
       return Response.json(catalogResponse());
     }
+    if (url.includes("/connections") && url.includes("/disconnect")) {
+      const conn = (connections[0] ?? {}) as Record<string, unknown>;
+      return Response.json({ ok: true, workspaceId: "ws_1", connection: { ...conn, state: "revoking" } });
+    }
+    if (url.includes("/api/workspace-integrations") && url.endsWith("/connect") && method === "POST") {
+      const conn = (connections[0] ?? {}) as Record<string, unknown>;
+      return Response.json({
+        ok: true,
+        workspaceId: "ws_1",
+        connection: { ...conn, state: "pending", version: 4, authorizationFingerprint: "a".repeat(64) },
+        pendingId: "pend-1",
+        authorizationFingerprint: "a".repeat(64),
+        redirectUrl: "https://provider.example.com/consent",
+      });
+    }
     if (url.includes("/api/workspace-integrations") && url.includes("/connections")) {
       return Response.json({ ok: true, workspaceId: "ws_1", canManage: true, connections });
     }
     if (url.includes("/api/integrations/provider/connections")) {
       return Response.json({ ok: true, provider: "composio", connections });
-    }
-    if (url.includes("/disconnect")) {
-      const conn = (connections[0] ?? {}) as Record<string, unknown>;
-      return Response.json({ ok: true, workspaceId: "ws_1", connection: { ...conn, state: "revoking" } });
     }
     return Response.json({ ok: true });
   }));
@@ -98,6 +109,7 @@ describe("marketplace connection state honesty", () => {
   });
 
   it("workspace Resume setup disconnects the interrupted row before fresh consent", async () => {
+    vi.stubGlobal("open", vi.fn(() => ({ closed: false, close: vi.fn(), opener: null, location: { replace: vi.fn() } })));
     mockFetch([{
       id: "conn-1",
       scope: "workspace",
@@ -120,6 +132,13 @@ describe("marketplace connection state honesty", () => {
       const disconnects = capturedRequests.filter((r) => r.url.includes("/disconnect") && r.method === "POST");
       expect(disconnects.length).toBe(1);
       expect((disconnects[0]?.body as { expectedVersion?: number } | undefined)?.expectedVersion).toBe(3);
+    });
+    await waitFor(() => {
+      const consents = capturedRequests.filter((r) => r.url.includes("/connect") && !r.url.includes("/connections") && !r.url.includes("/disconnect") && r.method === "POST");
+      expect(consents.length).toBe(1);
+      const disconnectAt = capturedRequests.findIndex((r) => r.url.includes("/disconnect"));
+      const consentAt = capturedRequests.findIndex((r) => r.url.includes("/connect") && !r.url.includes("/connections") && !r.url.includes("/disconnect"));
+      expect(consentAt).toBeGreaterThan(disconnectAt);
     });
   });
 
