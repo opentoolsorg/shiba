@@ -23,8 +23,24 @@ export function CommandDialog({
   wide?: boolean;
   label?: string;
 }): JSX.Element | null {
-  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   if (!open) return null;
+  return <CommandDialogOpen open={open} onClose={onClose} wide={wide} label={label}>{children}</CommandDialogOpen>;
+}
+
+function CommandDialogOpen({
+  open,
+  onClose,
+  children,
+  wide = false,
+  label = "Command menu",
+}: {
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+  label?: string;
+}): JSX.Element {
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogBackdrop />
