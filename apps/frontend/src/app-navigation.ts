@@ -52,7 +52,7 @@ export const APP_NAV_ITEMS: AppNavItem[] = [
   { id: "settings", label: "Settings", description: "Members, memory, providers, and operator settings" },
 ];
 
-/** Canonical flat destinations: one per area, in Overlay order. */
+/** Canonical flat destinations: one per area. */
 export const APP_NAV_DESTINATIONS: AppNavItem[] = APP_NAV_ITEMS;
 
 /** Labels for canonical destinations plus the surfaces hosted beneath them. */
@@ -104,7 +104,7 @@ interface AppAreaDefinition {
 // Still routable (old links, a task's diff tab), but Shiba is AI employees, not a coding-agent
 // console, so coding-run pull requests are not a navigation destination.
 const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "home"]);
-// Overlay order: Agents, Chats and Work are rail icons; Files, Extensions and Automations live in
+// Rail order: Employees, Chats and Work are rail icons; Files, Extensions and Automations live in
 // the rail's More menu; Settings is reached from the account menu. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
   { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "employee-tools", "chief-of-staff"] },
