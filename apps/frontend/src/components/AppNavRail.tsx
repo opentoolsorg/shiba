@@ -2,15 +2,17 @@ import { useEffect, useId, useRef, useState, type JSX, type ComponentPropsWithRe
 import {
   FileText,
   HelpCircle,
-  Home,
+  Blocks,
+  Bot,
   ListChecks,
-  MessagesSquare,
+  MessageSquare,
   Moon,
+  MoreHorizontal,
   PanelLeft,
   Search,
   Settings,
   Sun,
-  Users,
+  Zap,
   X,
 } from "lucide-react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
@@ -21,8 +23,11 @@ import { formatTimeAgo, statusLabel } from "../ui-helpers";
 import { AgentSidebar } from "./AgentExperience";
 import { ShibaMark } from "./ShibaMark";
 import { WorkspaceMenuList } from "./WorkspaceSwitcher";
+import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "./ui/Menu";
 import {
   APP_AREAS,
+  MORE_MENU_AREAS,
+  PRIMARY_RAIL_AREAS,
   areaForView,
   pathForView,
   navigationLabel,
@@ -61,6 +66,8 @@ export interface AppNavRailProps {
   onNewAgentThread?: (agent?: CustomAgentWire) => void;
   /** Opens one bot's page and panel; falls back to the sheet's own navigation. */
   onOpenAgent?: (agentId?: string) => void;
+  /** Opens the roster page of every employee (the sheet's "new employee" action). */
+  onOpenRoster?: () => void;
   workspaceSwitcher?: React.ReactNode;
   workspaces?: TeamWorkspaceSummary[];
   selectedWorkspaceId?: string;
@@ -101,11 +108,12 @@ export function navStatusDotClass(status: string, live?: boolean): string {
 }
 
 const AREA_ICONS = {
-  home: Home,
+  agents: Bot,
+  chat: MessageSquare,
   work: ListChecks,
-  chat: MessagesSquare,
-  team: Users,
-  knowledge: FileText,
+  files: FileText,
+  extensions: Blocks,
+  automations: Zap,
   settings: Settings,
 };
 
@@ -144,10 +152,9 @@ export function AppNavRail({
   agentThreads = [],
   onNewAgentThread,
   onOpenAgent,
+  onOpenRoster,
 }: AppNavRailProps): JSX.Element {
-  const [accountOpen, setAccountOpen] = useState(false);
   const [threadQuery, setThreadQuery] = useState("");
-  const accountRef = useRef<HTMLDivElement>(null);
   const navigationRef = useRef<HTMLElement>(null);
   const restoreToggleFocus = useRef(false);
   const navigationId = useId();
@@ -159,6 +166,9 @@ export function AppNavRail({
   const identity = workspaceLabel(accountEmail);
   const activeArea = areaForView(activeView);
   const sheet = variant === "sheet";
+  // The drawer has no More menu, so it lists every area with its views.
+  const railAreas = sheet ? APP_AREAS : APP_AREAS.filter((area) => PRIMARY_RAIL_AREAS.includes(area.id));
+  const moreAreas = APP_AREAS.filter((area) => MORE_MENU_AREAS.includes(area.id));
   function go(view: AppNavView) {
     onNavigate(view);
     if (sheet) onClose?.();
@@ -171,23 +181,6 @@ export function AppNavRail({
         ?.focus();
     }
   }, [collapsed]);
-  useEffect(() => {
-    function close(event: MouseEvent) {
-      if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false);
-    }
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape" || !accountOpen) return;
-      event.stopPropagation();
-      setAccountOpen(false);
-      accountRef.current?.querySelector<HTMLButtonElement>("[aria-haspopup]")?.focus();
-    }
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", handleEscape, true);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", handleEscape, true);
-    };
-  }, [accountOpen]);
   useEffect(() => {
     if (!sheet) return;
     const panel = navigationRef.current;
@@ -300,7 +293,7 @@ export function AppNavRail({
           sheet ? "min-h-0 flex-1 overflow-y-auto" : "w-full min-h-0 flex-1 overflow-y-auto"
         }
       >
-        {APP_AREAS.map((area) => {
+        {railAreas.map((area) => {
           const Icon = AREA_ICONS[area.id];
           return (
             <div key={area.id} className={sheet ? "pb-2" : "flex justify-center"}>
@@ -341,6 +334,42 @@ export function AppNavRail({
             </div>
           );
         })}
+        {sheet ? null : (
+          <div className="flex justify-center">
+            <Menu>
+              <MenuTrigger
+                aria-label="More"
+                aria-current={moreAreas.some((area) => area.id === activeArea.id) ? "page" : undefined}
+                className="shiba-app-rail-button shiba-area-button"
+              >
+                <MoreHorizontal className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span className="shiba-app-rail-label">More</span>
+              </MenuTrigger>
+              <MenuContent side="right" align="start" className="w-48">
+                <MenuGroup>
+                  <MenuGroupLabel className="sr-only">More areas</MenuGroupLabel>
+                  {moreAreas.map((area) => {
+                    const Icon = AREA_ICONS[area.id];
+                    const current = area.id === activeArea.id;
+                    return (
+                      <MenuItem
+                        key={area.id}
+                        value={area.id}
+                        aria-current={current ? "page" : undefined}
+                        data-active={current ? "" : undefined}
+                        className="text-[13px] data-[active]:bg-[var(--secondary)] data-[active]:font-medium"
+                        onSelect={() => go(area.defaultView)}
+                      >
+                        <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        {area.label}
+                      </MenuItem>
+                    );
+                  })}
+                </MenuGroup>
+              </MenuContent>
+            </Menu>
+          </div>
+        )}
         {sheet && onNewAgentThread ? (
           <AgentSidebar
             agents={customAgentRecords}
@@ -354,7 +383,12 @@ export function AppNavRail({
               onNewAgentThread(agent);
               onClose?.();
             }}
-            onManage={() => go("custom-agents")}
+            onManage={() => {
+              if (onOpenRoster) {
+                onOpenRoster();
+                onClose?.();
+              } else go("custom-agents");
+            }}
             onOpenAgent={onOpenAgent ? (agent) => { onOpenAgent(agent?.id); onClose?.(); } : undefined}
           />
         ) : null}
@@ -493,104 +527,72 @@ export function AppNavRail({
             <HelpCircle className="size-4" />
           </button>
         ) : null}
-        <div ref={accountRef} className="relative">
-          <button
-            type="button"
+        <Menu>
+          <MenuTrigger
             className="shiba-shell-icon"
             aria-label={accountEmail ? `${accountEmail} · workspace` : "Workspace profile"}
-            aria-haspopup="menu"
-            aria-expanded={accountOpen}
-            onClick={() => setAccountOpen(!accountOpen)}
           >
             <ShibaMark className="size-5" decorative />
-          </button>
-          {accountOpen ? (
-            <div
-              className={
-                sheet ? "shiba-account-menu shiba-account-menu-sheet" : "shiba-account-menu"
-              }
-            >
-              <div className="border-b border-[var(--border-1)] px-3 py-2 text-xs">
-                <p className="truncate font-medium">{identity.name}</p>
-                <p className="truncate text-[var(--muted-foreground-2)]">{identity.detail}</p>
-                <p className="pt-2" data-tone={connectionTone}>
-                  {connectionLabel}
-                </p>
-                <p>{activeSandboxCount} active sandboxes</p>
-              </div>
-              {workspaces && onSelectWorkspace ? (
-                <WorkspaceMenuList
-                  workspaces={workspaces}
-                  selectedWorkspaceId={selectedWorkspaceId}
-                  onSelect={(id) => {
-                    onSelectWorkspace(id);
-                    setAccountOpen(false);
+          </MenuTrigger>
+          <MenuContent flush side={sheet ? "top" : "right"} align="end" className="w-60">
+            <div className="border-b border-[var(--border-1)] px-3 py-2 text-xs">
+              <p className="truncate font-medium">{identity.name}</p>
+              <p className="truncate text-[var(--muted-foreground-2)]">{identity.detail}</p>
+              <p className="pt-2" data-tone={connectionTone}>
+                {connectionLabel}
+              </p>
+              <p>{activeSandboxCount} active sandboxes</p>
+            </div>
+            {workspaces && onSelectWorkspace ? (
+              <WorkspaceMenuList
+                workspaces={workspaces}
+                selectedWorkspaceId={selectedWorkspaceId}
+                onSelect={(id) => {
+                  onSelectWorkspace(id);
+                  if (sheet) onClose?.();
+                }}
+                onCreate={() => go("team")}
+              />
+            ) : null}
+            {!workspaces && workspaceSwitcher && !sheet ? (
+              <div className="p-2">{workspaceSwitcher}</div>
+            ) : null}
+            <MenuGroup className="p-1.5">
+              <MenuGroupLabel className="sr-only">Account actions</MenuGroupLabel>
+              {onOpenSetup && setupDone !== null ? (
+                <MenuItem
+                  value="setup"
+                  className="text-[13px]"
+                  onSelect={() => {
+                    onOpenSetup();
                     if (sheet) onClose?.();
                   }}
-                  onCreate={() => {
-                    go("team");
-                    setAccountOpen(false);
-                  }}
-                />
+                >
+                  Setup {setupDone}/{setupTotal}
+                </MenuItem>
               ) : null}
-              {!workspaces && workspaceSwitcher && !sheet ? (
-                <div className="p-2">{workspaceSwitcher}</div>
-              ) : null}
-              <div role="menu" aria-label="Account actions">
-                {onOpenSetup && setupDone !== null ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="shiba-area-link"
-                    onClick={() => {
-                      onOpenSetup();
-                      setAccountOpen(false);
-                      if (sheet) onClose?.();
-                    }}
-                  >
-                    Setup {setupDone}/{setupTotal}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="shiba-area-link"
-                  onClick={() => {
-                    go("remote");
-                    setAccountOpen(false);
+              <MenuItem value="remote" className="text-[13px]" onSelect={() => go("remote")}>
+                Remote access<span className="ml-auto text-xs">{remoteLabel ?? "fleet"}</span>
+              </MenuItem>
+              <MenuItem value="settings" className="text-[13px]" onSelect={() => go("settings")}>
+                Settings
+              </MenuItem>
+              {onSignOut ? (
+                <MenuItem
+                  value="sign-out"
+                  destructive
+                  className="text-[13px]"
+                  onSelect={() => {
+                    onSignOut();
+                    if (sheet) onClose?.();
                   }}
                 >
-                  Remote access<span className="ml-auto text-xs">{remoteLabel ?? "fleet"}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="shiba-area-link"
-                  onClick={() => {
-                    go("settings");
-                    setAccountOpen(false);
-                  }}
-                >
-                  Settings
-                </button>
-                {onSignOut ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="shiba-area-link text-[var(--destructive-fg)]"
-                    onClick={() => {
-                      onSignOut();
-                      setAccountOpen(false);
-                      if (sheet) onClose?.();
-                    }}
-                  >
-                    Sign out
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-        </div>
+                  Sign out
+                </MenuItem>
+              ) : null}
+            </MenuGroup>
+          </MenuContent>
+        </Menu>
       </div>
     </NavigationContainer>
   );

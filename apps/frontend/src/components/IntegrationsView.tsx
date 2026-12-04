@@ -8,7 +8,7 @@
  * supported yet — no fake toggles.
  */
 import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { AGENT_TEMPLATES, type AcpProvidersSnapshot, type AgentPackageTranslationNotice, type EmployeeBundle, type McpCapabilityDirectoryEntry, type McpCapabilityInvocationReceipt, type TeamWorkspaceRole } from "@shiba/shared";
 import { type SetupStatus, useMailboxes, useSetupStatus } from "../live-status";
 import { useSavedSkills } from "../saved";
@@ -27,6 +27,7 @@ import { SkillsView } from "./SkillsView";
 import { ExtensionMcpServersView } from "./ExtensionMcpServersView";
 import { WorkspaceConnectorsPanel } from "./WorkspaceConnectorsPanel";
 import { MainCard, type Scope } from "./ui/ContextPanel";
+import { ViewHeader } from "./ui/ViewChrome";
 import { SlackInstallationsPanel } from "./SlackInstallationsPanel";
 import { DiscordConnectionPanel, DiscordStatusChip, discordBindingInput, useDiscordConnection } from "./DiscordConnectionPanel";
 import { SlackCoworkerPanel } from "./SlackCoworkerPanel";
@@ -171,6 +172,8 @@ interface IntegrationsViewProps {
   allowPersonalScope?: boolean;
   onPersonalScope?: () => void;
   onChooseWorkspace?: () => void;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
   onAdoptSlackTask?: (task: string) => void;
   onOpenSlackHandoff?: (roomId: string, handoffId: string) => void;
 }
@@ -221,7 +224,7 @@ function WorkspaceCapabilityMarketplace({ workspaceId, onNavigate }: { workspace
           <button type="button" onClick={() => setShowPluginImport(false)} className="min-h-9 border border-[var(--border-1)] px-2.5 text-xs">Close</button>
         </div>
         {message ? <p role="status" className="mt-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{message}</p> : null}
-        {bundleRecipe ? <EmployeeBundleReview workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`Imported archived bot with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
+        {bundleRecipe ? <EmployeeBundleReview workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`Imported archived employee with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
         <div className="mt-3"><AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} /></div>
       </div>
     </div> : null}
@@ -324,6 +327,8 @@ function PersonalIntegrationsView({
   actorId,
   scope = "personal",
   onChooseWorkspace,
+  sidebarCollapsed,
+  onToggleSidebar,
 }: IntegrationsViewProps): JSX.Element {
   const setup = useSetupStatus();
   const mailboxes = useMailboxes();
@@ -732,33 +737,10 @@ function PersonalIntegrationsView({
     memory: { crumb: "Memory", title: "Memory sources", copy: "Memory is built into Shiba, inspectable, editable, and forgettable. Add facts and private sources in Memory; they are not third-party plugin packages." },
   };
   const sectionCrumb = tabMeta[activeTab].crumb;
-  const crumbs = [scopeCrumb, "Extensions", sectionCrumb];
 
   return (
     <MainCard className="bg-[var(--card)]">
-      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] bg-[var(--card)] px-4 select-none">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
-          <ol className="flex items-center gap-1.5 min-w-0">
-            {crumbs.map((crumb, idx) => {
-              const isLast = idx === crumbs.length - 1;
-              return (
-                <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
-                  {idx > 0 ? (
-                    <ChevronRight className="size-3.5 text-[var(--muted-foreground-2)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                  ) : null}
-                  <span
-                    className={isLast ? "truncate text-sm font-medium text-[var(--fg)]" : "truncate text-sm text-[var(--muted-foreground-2)]"}
-                    aria-current={isLast ? "page" : undefined}
-                  >
-                    {crumb}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-
-        <div className="flex items-center gap-2 shrink-0">
+      <ViewHeader workspace={scopeCrumb} section="Extensions" view={sectionCrumb} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
           {activeTab === "connectors" ? (
             <button
               type="button"
@@ -774,8 +756,7 @@ function PersonalIntegrationsView({
               <Search className="size-3.5" aria-hidden="true" /> Search connectors
             </button>
           ) : null}
-        </div>
-      </header>
+      </ViewHeader>
 
       <div ref={bodyRef} className="min-h-0 min-w-0 w-full flex-1 flex flex-col h-full overflow-hidden bg-[var(--bg)] text-[var(--fg)]">
         {activeTab !== "marketplace" ? <div className="min-w-0 border-b border-[var(--border-1)] bg-[var(--panel)] px-4 py-6 shrink-0 flex flex-col items-start justify-between gap-4 lg:px-8 lg:flex-row lg:gap-6">
@@ -861,7 +842,7 @@ function PersonalIntegrationsView({
             <div className="mx-auto max-w-6xl">
               <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
                 <h3 className="text-sm font-semibold">Hire from reviewed role briefs</h3>
-                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">These are the same templates available in the Agents directory. Hiring creates configuration only; model access, tools, repositories, schedules, and execution still require explicit setup and approval.</p>
+                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">These are the same templates available in the Employees directory. Hiring creates configuration only; model access, tools, repositories, schedules, and execution still require explicit setup and approval.</p>
                 <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {AGENT_TEMPLATES.map((template) => (
                     <article key={template.id} className="flex min-h-44 flex-col rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-4">
@@ -881,7 +862,7 @@ function PersonalIntegrationsView({
               <h3 className="text-sm font-semibold">Import a static agent package</h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">Works the same in a local self-hosted Worker and a cloud deployment because translation uses the same authenticated `/api/employee-bundles/manifest-preview` route. Remote MCP entries are requirements only until you connect and grant them separately.</p>
               {marketplaceMessage ? <p role="status" className="mt-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{marketplaceMessage}</p> : null}
-              {bundleRecipe ? <EmployeeBundleReview recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMarketplaceMessage(`Imported archived bot with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
+              {bundleRecipe ? <EmployeeBundleReview recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMarketplaceMessage(`Imported archived employee with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
               <AgentPackageManifestImport onTranslated={(recipe, notice) => { setMarketplaceMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} />
             </div>
           </div>
@@ -1004,7 +985,7 @@ function PersonalIntegrationsView({
                   : undefined
               }
             >
-              <p>Approve runs and talk to your agents from Slack.</p>
+              <p>Approve runs and talk to your employees from Slack.</p>
               <p className="mt-0.5 text-[11px]">
                 Requires credentials from a real Slack app. Present credential values do not prove live Slack access or delivery.
               </p>

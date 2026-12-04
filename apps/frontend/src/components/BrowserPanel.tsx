@@ -174,8 +174,12 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
     />
   ) : null;
 
+  // An idle browser (closed, none, still checking) has nothing to show; it
+  // takes space only while a session is live or something needs attention.
+  const idle = !active && !offline && !actionError;
+
   return (
-    <section aria-labelledby={titleId} data-browser-expanded={active && expanded ? "" : undefined}
+    <section aria-labelledby={titleId} hidden={idle} data-browser-expanded={active && expanded ? "" : undefined}
       className={active
         ? "mx-3 mt-3 max-h-[35dvh] min-w-0 shrink-0 overflow-y-auto overscroll-contain rounded-[var(--radius-card-sm)] border border-[var(--border-1)] bg-[var(--card)] sm:mx-5 sm:max-h-[44dvh] xl:mx-8"
         : "mx-3 mt-2 min-w-0 shrink-0 overflow-hidden sm:mx-5 xl:mx-8"}>

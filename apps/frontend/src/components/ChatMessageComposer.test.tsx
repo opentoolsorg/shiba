@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatMessageComposer } from "./ChatMessageComposer";
 
@@ -58,7 +58,7 @@ describe("ChatMessageComposer", () => {
     expect(onSubmit).not.toHaveBeenCalled();
     expect(onChange).not.toHaveBeenCalled();
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Review the release plan");
-    expect(screen.getByText(/Execution requires human approval/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Review as work" }).title).toContain("Execution requires human approval");
     for (const state of [{ value: "" }, { value: "Draft", busy: true }, { value: "Draft", streaming: true }]) {
       view.rerender(<ChatMessageComposer {...props} {...state} />);
       expect((screen.getByRole("button", { name: "Review as work" }) as HTMLButtonElement).disabled).toBe(true);
@@ -77,7 +77,7 @@ describe("ChatMessageComposer", () => {
     render(<ChatMessageComposer value="Draft" onChange={vi.fn()} onSubmit={vi.fn()} onStop={onStop} onRetry={vi.fn()} busy={true} streaming={true} failed={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Stop response" }));
     expect(onStop).toHaveBeenCalledOnce();
-    expect(screen.getByRole("status").textContent).toContain("SHIBA IS RESPONDING");
+    expect(screen.getByRole("status").textContent).toContain("Shiba is responding");
   });
 
   it("retries the existing failed turn without resubmitting its user message", () => {
@@ -92,7 +92,8 @@ describe("ChatMessageComposer", () => {
     render(<ChatMessageComposer value="" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={false} streaming={false} failed={false} />);
     expect(screen.getByText("Shiba can make mistakes. Check important info.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add to message" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Mention" })).toBeTruthy();
+    // No mention menu was supplied, so there is no inert, focusable Mention button.
+    expect(screen.queryByRole("button", { name: "Mention" })).toBeNull();
   });
 
   it("locks the textbox while busy outside streaming, when there is no queued-follow-up path", () => {
@@ -187,5 +188,24 @@ describe("ChatMessageComposer", () => {
     };
     render(<ChatMessageComposer value="" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={false} streaming={false} failed={false} queue={queue} />);
     expect(screen.getByRole("group", { name: "Queued messages" }).textContent).toContain("Paused until you send a message");
+  });
+
+  it("picks a Create output from the keyboard and clears it when the active one is chosen again", async () => {
+    const onCreateChange = vi.fn();
+    const props = { value: "", onChange: vi.fn(), onSubmit: vi.fn(), onStop: vi.fn(), onRetry: vi.fn(), busy: false, streaming: false, failed: false, onCreateChange };
+    const view = render(<ChatMessageComposer {...props} />);
+    const choose = async (name: string) => {
+      const trigger = screen.getByRole("button", { name: "Add to message" });
+      trigger.focus();
+      await act(async () => { fireEvent.keyDown(trigger, { key: "ArrowDown" }); });
+      await act(async () => { screen.getByRole("menuitemradio", { name }).focus(); });
+      await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: "Enter" }); });
+    };
+    await choose("Report");
+    expect(onCreateChange).toHaveBeenLastCalledWith("report");
+    expect(screen.queryByRole("menu")).toBeNull();
+    view.rerender(<ChatMessageComposer {...props} createChoice="report" />);
+    await choose("Report");
+    expect(onCreateChange).toHaveBeenLastCalledWith(undefined);
   });
 });

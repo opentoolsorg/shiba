@@ -24,7 +24,7 @@ export function RouterChip({
       <p>because {reason}</p>
       {runActive ? (
         <p className="mt-1 text-xs text-[var(--ink-2)]">
-          This bot is working. Reassign creates a new handoff that still waits for approval.
+          This employee is working. Reassign creates a new handoff that still waits for approval.
         </p>
       ) : null}
       <label className="mt-2 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
@@ -39,7 +39,7 @@ export function RouterChip({
           }}
           className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-2 text-sm text-[var(--ink)]"
         >
-          <option value="">Choose a bot</option>
+          <option value="">Choose an employee</option>
           {candidates.map((candidate) => (
             <option key={candidate.actorId} value={candidate.actorId}>
               {candidate.name}

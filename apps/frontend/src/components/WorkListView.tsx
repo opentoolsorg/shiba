@@ -55,7 +55,7 @@ export function WorkStatusIcon({
           fill="none"
           strokeWidth="1.5"
           strokeDasharray="2.4 2"
-          className="stroke-zinc-400 dark:stroke-zinc-500"
+          className="stroke-[var(--muted)]"
         />
       ) : group === "todo" ? (
         <circle
@@ -64,21 +64,21 @@ export function WorkStatusIcon({
           r="6"
           fill="none"
           strokeWidth="1.5"
-          className="stroke-zinc-400 dark:stroke-zinc-500"
+          className="stroke-[var(--muted)]"
         />
       ) : group === "in_progress" ? (
-        <g className="stroke-orange-500 fill-orange-500">
+        <g className="stroke-[var(--warning)] fill-[var(--warning)]">
           <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
           <path d="M8 4a4 4 0 0 1 0 8z" stroke="none" />
         </g>
       ) : group === "in_review" ? (
-        <g className="stroke-violet-500 fill-violet-500">
+        <g className="stroke-[var(--accent)] fill-[var(--accent)]">
           <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
           <circle cx="8" cy="8" r="2.5" stroke="none" />
         </g>
       ) : (
         <g>
-          <circle cx="8" cy="8" r="7" className="fill-emerald-500" />
+          <circle cx="8" cy="8" r="7" className="fill-[var(--success)]" />
           <path
             d="M5 8.2l2 2 4-4.2"
             fill="none"
@@ -102,8 +102,8 @@ function dueLabel(value?: string): string | null {
 }
 
 function taskStateLabel(task: TeamWorkItem): { label: string; className: string } | null {
-  if (task.blocked || task.status === "blocked") return { label: "Blocked", className: "text-red-600 dark:text-red-400" };
-  if (workListGroup(task.status) === "in_review") return { label: "Ready for review", className: "text-violet-600 dark:text-violet-400" };
+  if (task.blocked || task.status === "blocked") return { label: "Blocked", className: "text-[var(--danger-fg)]" };
+  if (workListGroup(task.status) === "in_review") return { label: "Ready for review", className: "text-[var(--accent)]" };
   return null;
 }
 
@@ -114,8 +114,8 @@ function WorkRowMetadata({ task }: { task: TeamWorkItem }): JSX.Element {
   return (
     <span className="hidden min-w-0 items-center gap-3 text-xs sm:flex sm:justify-end">
       {state ? <span className={`shrink-0 font-medium ${state.className}`}>{state.label}</span> : null}
-      {task.roomTitle ? <span className="max-w-40 truncate text-zinc-500 dark:text-zinc-400" title={task.roomTitle}>{task.roomTitle}</span> : null}
-      {due ? <span className="shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400">{due}</span> : null}
+      {task.roomTitle ? <span className="max-w-40 truncate text-[var(--muted)]" title={task.roomTitle}>{task.roomTitle}</span> : null}
+      {due ? <span className="shrink-0 tabular-nums text-[var(--muted)]">{due}</span> : null}
     </span>
   );
 }

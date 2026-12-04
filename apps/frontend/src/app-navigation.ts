@@ -45,24 +45,26 @@ export interface AppNavItem {
 }
 
 export const APP_NAV_ITEMS: AppNavItem[] = [
-  { id: "home", label: "Home", description: "Needs you, working now, and recent completions" },
-  { id: "threads", label: "Chat", description: "Conversations and live sessions" },
-  { id: "work", label: "Work", description: "Tasks, runs, automations, and outputs" },
-  { id: "custom-agents", label: "Team", description: "Employees, members, access, and agents" },
-  { id: "memory", label: "Knowledge", description: "Memory, files, notes, projects, and skills" },
-  { id: "settings", label: "Settings", description: "Deployment, integrations, and operator settings" },
+  { id: "custom-agents", label: "Employees", description: "AI employees, their tools, and chief of staff" },
+  { id: "threads", label: "Chats", description: "Conversations, rooms, and live sessions" },
+  { id: "work", label: "Work", description: "Needs you, tasks, approvals, and runs" },
+  { id: "files", label: "Files", description: "Files, notes, projects, and outputs" },
+  { id: "integrations", label: "Extensions", description: "Integrations, skills, MCP, spaces, and mailbox" },
+  { id: "automations", label: "Automations", description: "Automations & Triggers" },
+  { id: "settings", label: "Settings", description: "Members, memory, providers, and operator settings" },
 ];
 
-/** Canonical flat destinations. This list intentionally has exactly the six rail destinations. */
+/** Canonical flat destinations: one per area. */
 export const APP_NAV_DESTINATIONS: AppNavItem[] = APP_NAV_ITEMS;
 
 /** Labels for canonical destinations plus the surfaces hosted beneath them. */
 export const APP_SURFACE_ITEMS: AppNavItem[] = [
   ...APP_NAV_ITEMS,
+  { id: "home", label: "Home", description: "Needs you, working now, and recent completions" },
+  { id: "memory", label: "Memory", description: "Facts, sources, sessions and wiki" },
   { id: "operations", label: "Inbox", description: "Operational approvals, stalls and orphaned work" },
   { id: "tasks", label: "Tasks", description: "Agent task queues & handoff" },
   { id: "diff", label: "Pull requests", description: "Code Changes & Git Diffs" },
-  { id: "automations", label: "Automations", description: "Automations & Triggers" },
   { id: "activity", label: "Activity", description: "Workspace activity & event log" },
   { id: "analytics", label: "Analytics", description: "Usage & Run Insights" },
   { id: "approvals", label: "Approvals", description: "Review & Decision Queue" },
@@ -75,12 +77,10 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "employee-tools", label: "Tool policy", description: "Employee tool grants & approvals" },
   { id: "agents", label: "MCP", description: "Client configuration, gateway & agent tokens" },
   { id: "inbox", label: "Mailbox", description: "Cloudflare Email Routing & Send" },
-  { id: "files", label: "Files", description: "Folders, uploads and document previews" },
   { id: "library", label: "Library", description: "Files, attachments, deliverables and generated outputs" },
   { id: "notes", label: "Notes", description: "Markdown notes with slash commands" },
   { id: "projects", label: "Projects", description: "Group files and notes" },
   { id: "outputs", label: "Outputs", description: "Run deliverables and generated media" },
-  { id: "integrations", label: "Integrations", description: "Providers, Channels & Platform Services" },
   { id: "marketplace", label: "Marketplace", description: "Apps, agents, skills and extension types" },
   { id: "remote", label: "Remote Access", description: "Paired Local Computers & Daemon Fleet" },
 ];
@@ -91,28 +91,60 @@ const APP_NAV_TARGET_IDS = new Set<string>([
   "chief-of-staff",
 ]);
 
-export type AppArea = "home" | "work" | "chat" | "team" | "knowledge" | "settings";
-export const APP_AREAS: readonly {
+export type AppArea =
+  | "agents"
+  | "chat"
+  | "work"
+  | "files"
+  | "extensions"
+  | "automations"
+  | "settings";
+interface AppAreaDefinition {
   id: AppArea;
   label: string;
   defaultView: AppNavView;
   views: readonly AppNavView[];
-}[] = [
-  { id: "home", label: "Home", defaultView: "home", views: ["home", "operations", "approvals"] },
-  { id: "chat", label: "Chat", defaultView: "threads", views: ["threads", "collaboration"] },
-  { id: "work", label: "Work", defaultView: "work", views: ["work", "tasks", "diff", "swarm", "automations", "outputs"] },
-  { id: "team", label: "Team", defaultView: "custom-agents", views: ["custom-agents", "employee-tools", "team"] },
-  { id: "knowledge", label: "Knowledge", defaultView: "memory", views: ["memory", "skills", "spaces", "files", "library", "notes", "projects"] },
-  {
-    id: "settings",
-    label: "Settings",
-    defaultView: "settings",
-    views: ["settings", "marketplace", "integrations", "inbox", "activity", "analytics", "providers", "agents", "remote"],
-  },
+}
+// Still routable (old links, a task's diff tab), but Shiba is AI employees, not a coding-agent
+// console, so coding-run pull requests are not a navigation destination.
+const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "home"]);
+// Rail order: Employees, Chats and Work are rail icons; Files, Extensions and Automations live in
+// the rail's More menu; Settings is reached from the account menu. Each view is in exactly one area.
+const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
+  { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "employee-tools", "chief-of-staff"] },
+  { id: "chat", label: "Chats", defaultView: "threads", views: ["threads", "collaboration", "activity"] },
+  { id: "work", label: "Work", defaultView: "work", views: ["work", "home", "operations", "approvals", "tasks", "swarm", "diff"] },
+  { id: "files", label: "Files", defaultView: "files", views: ["files", "library", "notes", "projects", "outputs"] },
+  { id: "extensions", label: "Extensions", defaultView: "integrations", views: ["integrations", "marketplace", "skills", "agents", "spaces", "inbox"] },
+  { id: "automations", label: "Automations", defaultView: "automations", views: ["automations"] },
+  { id: "settings", label: "Settings", defaultView: "settings", views: ["settings", "team", "memory", "providers", "remote", "analytics"] },
 ];
+/** Areas as navigation shows them: hidden views are left out of every destination list. */
+export const APP_AREAS: readonly AppAreaDefinition[] = AREA_DEFINITIONS.map((area) => ({
+  ...area,
+  views: area.views.filter((view) => !NAV_HIDDEN_VIEWS.has(view)),
+}));
+/** Areas that get their own rail icon; the other areas the rail offers live in its More menu. */
+export const PRIMARY_RAIL_AREAS: readonly AppArea[] = ["agents", "chat", "work"];
+export const MORE_MENU_AREAS: readonly AppArea[] = ["files", "extensions", "automations"];
+
+/** Alt+1..7 jump targets. Explicit so the shortcut order never drifts with APP_AREAS. */
+export const AREA_SHORTCUT_ORDER: readonly AppArea[] = [
+  "agents",
+  "chat",
+  "work",
+  "files",
+  "extensions",
+  "automations",
+  "settings",
+];
+export function areaShortcutTarget(digit: number): AppNavView | null {
+  const id = AREA_SHORTCUT_ORDER[digit - 1];
+  return APP_AREAS.find((area) => area.id === id)?.defaultView ?? null;
+}
 export function areaForView(view: AppNavView) {
-  const normalized = view === "dashboard" || view === "chief-of-staff" ? "home" : view;
-  const area = APP_AREAS.find((item) => item.views.includes(normalized));
+  const normalized = view === "dashboard" ? "home" : view;
+  const area = APP_AREAS[AREA_DEFINITIONS.findIndex((item) => item.views.includes(normalized))];
   if (!area) throw new Error(`Unmapped dashboard view: ${view}`);
   return area;
 }
@@ -182,7 +214,7 @@ export function readNavigationView(pathname: string, search: string): AppNavView
 
   const querySelected = readView(params.get("tab")) ?? readView(params.get("view"));
   if (querySelected) return querySelected;
-  return ["/", "/app", "/app/"].includes(pathname) ? "home" : null;
+  return ["/", "/app", "/app/"].includes(pathname) ? "custom-agents" : null;
 }
 
 /** Destination labels distinguish a surface from its containing area. */
@@ -192,6 +224,7 @@ export function navigationLabel(view: AppNavView): string {
     settings: "General",
     team: "Members",
     collaboration: "Rooms",
+    "chief-of-staff": "Chief of staff",
   };
   return labels[view] ?? APP_SURFACE_ITEMS.find((item) => item.id === view)?.label ?? view;
 }

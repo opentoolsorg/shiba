@@ -63,7 +63,7 @@ describe("dashboard components SSR (T14 sweep)", () => {
     expect(html).toContain("Ship the inbox tab");
     expect(html).toContain("Recent");
     expect(html).toContain("Fix flaky audit test");
-    expect(html).toContain("Agents");
+    expect(html).toContain('aria-label="Employees"');
     expect(html).toContain("ci-bot");
     expect(html).toContain("Setup 2/6");
   });
@@ -194,7 +194,7 @@ describe("dashboard components SSR (T14 sweep)", () => {
     const html = renderToStaticMarkup(
       React.createElement(AppNavRail, {
         variant: "sheet",
-        activeView: "diff",
+        activeView: "approvals",
         onNavigate: () => {},
         activeSandboxCount: 2,
         pendingApprovalCount: 3,
@@ -206,12 +206,18 @@ describe("dashboard components SSR (T14 sweep)", () => {
     );
     expect(html).toContain("New thread");
     expect(html).toContain("Threads");
-    expect(html).toContain("Pull requests");
-    expect(html).toContain("Automations");
-    for (const area of ["Work", "Chat", "Team", "Knowledge", "Settings"]) expect(html).toContain(area);
+    // The drawer lists all seven areas, in rail order.
+    const areaLabels = ["Employees", "Chats", "Work", "Files", "Extensions", "Automations", "Settings"];
+    const areaPositions = areaLabels.map((area) => html.indexOf(`aria-label="${area}"`));
+    for (const [index, position] of areaPositions.entries()) expect(position, areaLabels[index]).toBeGreaterThan(-1);
+    expect(areaPositions).toEqual([...areaPositions].sort((a, b) => a - b));
+    // Home and coding-run pull requests stay routable but are not navigation destinations.
+    expect(html).not.toContain("Pull requests");
+    expect(html).not.toContain(">Home<");
     expect(html).not.toContain("Architecture");
-    expect(html).toContain("3"); // Real pending approval badge on the Work area
-    expect(html).toContain("aria-current");
+    expect(html).toContain('aria-label="3 pending approvals"'); // Real badge on the Work area
+    expect(html).toMatch(/aria-label="Work" aria-current="page"/);
+    expect(html).toMatch(/aria-current="page"[^>]*>Approvals</);
   });
 
   it("DiffView renders diff inspection and run switcher", () => {

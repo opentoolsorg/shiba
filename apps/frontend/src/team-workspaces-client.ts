@@ -94,6 +94,14 @@ export function rememberLastTeamWorkspace(actorId: string, id: string): void {
     /* Storage is optional. */
   }
 }
+/**
+ * The personal workspace needs no membership check: with no remembered team selection and no
+ * revoked flag there is no team authority to verify, so first paint need not wait for
+ * /api/workspaces. The Worker still rechecks every route.
+ */
+function personalOnly(actorId: string): boolean {
+  return !remembered(actorId) && !revokedWorkspace(actorId);
+}
 interface DirectoryState {
   verified: boolean;
   scope: string;
@@ -134,7 +142,8 @@ export function useTeamWorkspaceDirectory({
       !request.signal.aborted && current.current === scope && epoch.current === requestEpoch;
     // Hide old authority until the current membership has been checked again.
     setState((previous) => ({
-      verified: previous.scope === scope && previous.verified && !previous.error,
+      verified:
+        previous.scope === scope ? previous.verified && !previous.error : personalOnly(scope),
       scope,
       workspaces: previous.scope === scope ? previous.workspaces : [],
       selectedWorkspaceId:
@@ -215,7 +224,13 @@ export function useTeamWorkspaceDirectory({
   const visible =
     state.scope === scope && scope
       ? state
-      : { verified: false, workspaces: [], selectedWorkspaceId: "", loading: Boolean(scope), error: null };
+      : {
+          verified: Boolean(scope) && personalOnly(scope),
+          workspaces: [],
+          selectedWorkspaceId: "",
+          loading: Boolean(scope),
+          error: null,
+        };
   return {
     workspaces: visible.workspaces,
     selectedWorkspaceId: visible.selectedWorkspaceId,

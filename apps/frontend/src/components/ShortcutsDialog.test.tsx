@@ -20,6 +20,7 @@ describe("ShortcutsDialog", () => {
   it("lists the implemented rail, work and chat shortcuts without upcoming markers", () => {
     render(<ShortcutsDialog open onClose={vi.fn()} />);
     expect(screen.getByText("⌥1–7")).toBeTruthy();
+    expect(screen.getByText("Go to Employees, Chats, Work, Files, Extensions, Automations, Settings")).toBeTruthy();
     expect(screen.getByText("⌘,")).toBeTruthy();
     expect(screen.getByText("C")).toBeTruthy();
     expect(screen.getByText("/")).toBeTruthy();

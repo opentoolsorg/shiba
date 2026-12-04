@@ -26,6 +26,7 @@ import {
 } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { IntegrationLogo } from "./IntegrationLogo";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "./ui/Menu";
 
 type MarketplaceLogo =
   | { kind: "icon"; icon: LucideIcon }
@@ -151,7 +152,7 @@ function matches(query: string, entry: MarketplaceEntry): boolean {
 function detailFor(entry: MarketplaceEntry): { title: string; steps: string[]; action: string; caution: string } {
   if (entry.id.startsWith("template-")) return {
     title: "Hire this employee safely",
-    steps: ["Review the role brief and instructions.", "Create the employee configuration in Agents.", "Connect only the tools it needs.", "Approve its first run before execution."],
+    steps: ["Review the role brief and instructions.", "Create the employee configuration in Employees.", "Connect only the tools it needs.", "Approve its first run before execution."],
     action: "Open agent setup",
     caution: "Hiring creates configuration only. It does not connect accounts, grant tools, or start work.",
   };
@@ -248,7 +249,6 @@ export function CapabilityMarketplaceCatalog({
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<"browse" | "added">("browse");
   const [category, setCategory] = useState<string | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
   const [skills, setSkills] = useState<LibrarySkillRow[]>([]);
   const [skillsLoading, setSkillsLoading] = useState(true);
   const [installing, setInstalling] = useState<string | null>(null);
@@ -353,7 +353,7 @@ export function CapabilityMarketplaceCatalog({
     }));
     return [
       { id: "start", title: "Start here", entries: [
-        { id: "agents-directory", name: "Agents directory", description: "Review employees, role briefs, permissions and runtime state.", logo: { kind: "icon", icon: Bot } as const, status: "Core", onOpen: () => onOpenAgents?.() },
+        { id: "agents-directory", name: "Employees directory", description: "Review employees, role briefs, permissions and runtime state.", logo: { kind: "icon", icon: Bot } as const, status: "Core", onOpen: () => onOpenAgents?.() },
         { id: "memory-home", name: "Memory", description: "Open inspectable, editable and forgettable memory.", logo: { kind: "icon", icon: Brain } as const, status: "Built in", onOpen: () => onOpenMemory?.() },
       ] },
       { id: "templates", title: "Employee templates", entries: templateEntries },
@@ -439,17 +439,18 @@ export function CapabilityMarketplaceCatalog({
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search capabilities" aria-label="Search capabilities" className="h-9 w-full rounded-[10px] border border-[var(--border-1)] bg-transparent pl-[33px] pr-[30px] text-[13px] text-[var(--fg)] outline-none focus:border-[var(--primary)]" />
             {query ? <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 inline-flex size-6 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--panel)]"><X className="size-3.5" aria-hidden="true" /></button> : null}
           </div>
-          <div className="relative">
-            <button type="button" aria-expanded={addOpen} onClick={() => setAddOpen((open) => !open)} className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border-1)] bg-[var(--button)] px-0 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--button-hover)] md:w-auto md:px-3 md:justify-start" aria-label="Add capability">
+          <Menu>
+            <MenuTrigger className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border-1)] bg-[var(--button)] px-0 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--button-hover)] md:w-auto md:px-3 md:justify-start" aria-label="Add capability">
               <Plus className="size-[15px]" aria-hidden="true" /><span className="hidden md:inline">Add</span><ChevronDown className="-ml-px hidden size-[13px] text-[var(--muted-foreground-2)] md:inline" aria-hidden="true" />
-            </button>
-            {addOpen ? <>
-              <button type="button" aria-label="Close add menu" className="fixed inset-0 z-10 cursor-default bg-transparent" onClick={() => setAddOpen(false)} />
-              <div role="menu" className="absolute right-0 z-20 mt-1 min-w-48 rounded-[10px] border border-[var(--border-1)] bg-[var(--card)] p-1 shadow-[var(--sh-card)]">
-                {addActions.map((action) => <button key={action.id} type="button" role="menuitem" onClick={() => { setAddOpen(false); action.run(); }} className="flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-[var(--fg)] hover:bg-[var(--panel)]"><action.icon className="size-3.5 text-[var(--muted-foreground-2)]" aria-hidden="true" />{action.label}</button>)}
-              </div>
-            </> : null}
-          </div>
+            </MenuTrigger>
+            <MenuContent align="end" sideOffset={4} className="min-w-48">
+              {addActions.map((action) => (
+                <MenuItem key={action.id} value={action.id} onSelect={action.run} className="gap-2 text-[13px]">
+                  <action.icon className="size-3.5 text-[var(--muted-foreground-2)]" aria-hidden="true" />{action.label}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
         </div>
       </div>
       {!q && !inCategory ? (

@@ -51,7 +51,7 @@ describe("role drafts in the Bots directory", () => {
     change("Name", "My Research Helper");
     change(/^Instructions/, "Review the supplied sources and write a brief.");
     fireEvent.keyDown(screen.getByLabelText(/^Instructions/), { key: "Enter", ctrlKey: true });
-    await screen.findByText("Bot created.");
+    await screen.findByText("Employee created.");
     expect(server.writes).toEqual([{ method: "POST", url: "/api/custom-agents", body: {
       slug: "my-research-helper", config: { name: "My Research Helper", instructions: "Review the supplied sources and write a brief." },
     } }]);
@@ -98,8 +98,8 @@ describe("role drafts in the Bots directory", () => {
     expect(value("Default repository")).toBe("https://github.com/example/research");
     expect(screen.getByRole("alertdialog", { name: /Marketing/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Keep current draft" }));
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
-    await screen.findByText("Bot created.");
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Employee created.");
     expect(server.writes).toHaveLength(1);
     resumed.unmount();
     render(<CustomAgentsView draftScope="owner-a" />);
@@ -129,7 +129,7 @@ describe("role drafts in the Bots directory", () => {
     fireEvent.keyDown(instructions, { key: "Enter", ctrlKey: true });
     expect(request.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
     finish?.(Response.json({ agent: { id: "operations", slug: "operations-bot", version: 1, config: { name: "Operations bot", instructions: "Write a runbook", harness: "opencode" } } }));
-    await screen.findByText("Bot created.");
+    await screen.findByText("Employee created.");
   });
 
   it("renders a renamed employee by slug and an unknown slug as custom without saving", async () => {
@@ -147,11 +147,11 @@ describe("role drafts in the Bots directory", () => {
 
   });
 
-  it.each(EMPLOYEE_TEMPLATES)("turns $label into an editable draft, then saves only when Create bot is chosen", async (template) => {
+  it.each(EMPLOYEE_TEMPLATES)("turns $label into an editable draft, then saves only when Create employee is chosen", async (template) => {
     const server = stubDirectory();
     const launch = vi.fn();
     render(<CustomAgentsView onStartThread={launch} />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     const roleCard = screen.getByRole("button", { name: template.label });
     expect(roleCard.querySelector(`[data-employee-role="${template.id}"]`)).toBeTruthy();
     fireEvent.click(roleCard);
@@ -166,7 +166,7 @@ describe("role drafts in the Bots directory", () => {
 
     const editedName = `${template.label} assistant`;
     change("Name", editedName);
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
     await waitFor(() => expect(launch).toHaveBeenCalledOnce());
     expect(server.writes).toHaveLength(1);
     expect(server.writes[0]).toEqual({
@@ -192,14 +192,14 @@ describe("role drafts in the Bots directory", () => {
     change("Slug", "budget-partner");
     view.unmount();
     render(<CustomAgentsView draftScope="role-owner" />);
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
-    await screen.findByText("Bot created.");
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Employee created.");
     expect(server.writes[0]?.body).toMatchObject({ slug: "budget-partner", config: { name: "Budget partner", roleTemplateId: "finance" } });
     expect((await screen.findByText("Budget partner")).closest("li")?.querySelector('[data-employee-role="finance"]')).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Edit bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit employee" }));
     change("Name", "Renamed budget partner");
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await screen.findByText("Bot updated.");
+    await screen.findByText("Employee updated.");
     expect(server.writes[1]?.body.config.roleTemplateId).toBe("finance");
     expect(server.writes.every((write) => !write.body.config.connectionId && !write.body.config.toolScopes)).toBe(true);
   });
@@ -212,15 +212,15 @@ describe("role drafts in the Bots directory", () => {
     }));
     render(<CustomAgentsView draftScope="legacy-owner" />);
     expect(value("Name")).toBe("Existing draft");
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
-    await screen.findByText("Bot created.");
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Employee created.");
     expect(server.writes[0]?.body.config).toEqual({ name: "Existing draft", instructions: "Keep my draft", harness: "opencode" });
   });
 
   it("keeps a nonempty draft on cancel or Escape and prevents saving an unresolved replacement", async () => {
     const server = stubDirectory();
     render(<CustomAgentsView />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     change("Name", "My draft"); change("Slug", "my-draft"); change("Mark", "X");
     change(/^Instructions/, "Keep this content.");
     change(/^Required deliverables/, "existing/notes.md");
@@ -229,7 +229,7 @@ describe("role drafts in the Bots directory", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep current draft" }));
     expect(value("Name")).toBe("My draft");
     expect(value(/^Instructions/)).toBe("Keep this content.");
-    expect((screen.getByRole("button", { name: "Create bot" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Create employee" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(confirmation, { key: "Enter", ctrlKey: true });
     expect(server.writes).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Keep current draft" }));
@@ -248,7 +248,7 @@ describe("role drafts in the Bots directory", () => {
   it("replaces only the confirmed role fields and preserves the latest selected routing and repository", async () => {
     const server = stubDirectory();
     render(<CustomAgentsView connections={connections} />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     change("Name", "Prior draft"); change(/^Instructions/, "Prior instructions");
     change("Harness", "codex"); change("Coding model", "openai/gpt-6-sol");
     change(/^Model connection/, "conn-openai"); change(/^Sandbox/, "docker-local");
@@ -263,8 +263,8 @@ describe("role drafts in the Bots directory", () => {
     expect(value(/^Model connection/)).toBe("conn-openai");
     expect(value(/^Sandbox/)).toBe("docker-local");
     expect(value("Default repository")).toBe("https://github.com/example/latest");
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
-    await screen.findByText("Bot created.");
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Employee created.");
     expect(server.writes[0]?.body.config).toMatchObject({
       name: "Marketing bot", harness: "codex", codingModel: "openai/gpt-6-sol", connectionId: "conn-openai",
       sandboxProvider: "docker-local", defaultRepoUrl: "https://github.com/example/latest",
@@ -280,7 +280,7 @@ describe("role drafts in the Bots directory", () => {
     } };
     const server = stubDirectory([bot]);
     render(<CustomAgentsView connections={connections} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Edit bot" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit employee" }));
     expect(screen.getByText("Advanced settings").closest("details")?.open).toBe(true);
     for (const template of EMPLOYEE_TEMPLATES) {
       const button = screen.getByRole("button", { name: template.label }) as HTMLButtonElement;
@@ -293,7 +293,7 @@ describe("role drafts in the Bots directory", () => {
     expect(server.writes).toEqual([]);
     change(/^Instructions/, "Updated by the user");
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await screen.findByText("Bot updated.");
+    await screen.findByText("Employee updated.");
     expect(server.writes[0]).toEqual({ method: "PATCH", url: "/api/custom-agents/existing", body: {
       expectedVersion: 7, config: { ...bot.config, instructions: "Updated by the user" },
     } });
@@ -304,10 +304,10 @@ describe("role drafts in the Bots directory", () => {
       name: "Existing bot", instructions: "Keep instructions", harness: "opencode", expectedDeliverables: ["existing/report.md"],
     } }]);
     render(<CustomAgentsView />);
-    fireEvent.click(await screen.findByRole("button", { name: "Edit bot" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit employee" }));
     change(/^Required deliverables/, "");
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await screen.findByText("Bot updated.");
+    await screen.findByText("Employee updated.");
     expect(server.writes[0]?.body.config).not.toHaveProperty("expectedDeliverables");
     expect(server.writes[0]?.body.config.instructions).toBe("Keep instructions");
   });
@@ -315,11 +315,11 @@ describe("role drafts in the Bots directory", () => {
   it("rejects more than eight requested paths without saving or discarding the draft", async () => {
     const server = stubDirectory();
     render(<CustomAgentsView />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     fireEvent.click(screen.getByRole("button", { name: "Operations" }));
     const paths = Array.from({ length: 9 }, (_, index) => `reports/file-${index}.md`).join("\n");
     change(/^Required deliverables/, paths);
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("at most 8"));
     expect(value(/^Required deliverables/)).toBe(paths);
     expect(value("Name")).toBe("Operations bot");

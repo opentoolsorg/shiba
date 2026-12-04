@@ -29,7 +29,7 @@ describe("RunProgressCard", () => {
   });
   it("shows the profile revision actually retained by a run", () => {
     render(<RunProgressCard run={baseRun({ customAgentId: "cag-a", customAgentVersion: 2 })} />);
-    expect(screen.getByTestId("run-agent-version").textContent).toBe("Bot profile v2");
+    expect(screen.getByTestId("run-agent-version").textContent).toBe("Employee profile v2");
   });
   it("returns null without a run", () => {
     const { container } = render(<RunProgressCard run={undefined} />);

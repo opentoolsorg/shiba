@@ -24,9 +24,9 @@ describe("reviewed employee bundles", () => {
     const onImported = vi.fn();
     render(<EmployeeBundleReview recipe={recipe()} workspaceId="team-selected" onClose={vi.fn()} onImported={onImported}/>);
     expect(screen.getByText("Prepare reviewed drafts only.")).toBeTruthy();
-    expect(screen.getByText(/workspace-visible archived bot and personal draft skills/)).toBeTruthy();
+    expect(screen.getByText(/workspace-visible archived employee and personal draft skills/)).toBeTruthy();
     expect(screen.getByText(/executable schedules are not installed/)).toBeTruthy();
-    const action = screen.getByRole("button", { name: "Import archived bot and draft skills" }) as HTMLButtonElement;
+    const action = screen.getByRole("button", { name: "Import archived employee and draft skills" }) as HTMLButtonElement;
     expect(action.disabled).toBe(true);
     await screen.findByText(/Review digest:/);
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -52,7 +52,7 @@ describe("reviewed employee bundles", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)).recipe.skills).toEqual([]);
     expect((screen.getByRole("checkbox", { name: /I reviewed/ }) as HTMLInputElement).checked).toBe(false);
-    expect((screen.getByRole("button", { name: "Import archived bot and draft skills" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Import archived employee and draft skills" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("keeps the same idempotency key when retrying a failed import", async () => {
@@ -67,9 +67,9 @@ describe("reviewed employee bundles", () => {
     render(<EmployeeBundleReview recipe={recipe()} onClose={vi.fn()} onImported={onImported}/>);
     await screen.findByText(/Review digest:/);
     fireEvent.click(screen.getByRole("checkbox", { name: /I reviewed/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Import archived bot and draft skills" }));
+    fireEvent.click(screen.getByRole("button", { name: "Import archived employee and draft skills" }));
     await screen.findByRole("alert");
-    fireEvent.click(screen.getByRole("button", { name: "Import archived bot and draft skills" }));
+    fireEvent.click(screen.getByRole("button", { name: "Import archived employee and draft skills" }));
     await waitFor(() => expect(onImported).toHaveBeenCalledOnce());
     const writes = fetchMock.mock.calls.filter(([url]) => url.endsWith("import")).map(([, init]) => JSON.parse(String(init?.body)));
     expect(writes[0]).toEqual(writes[1]);
