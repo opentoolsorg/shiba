@@ -9,6 +9,7 @@ import { userProviderOAuthReady } from "../user-provider-oauth-store.js";
 import { AcpHarness, type AcpHarnessName, type AcpLane, type NonAcpHarnessName } from "./acp.js";
 import { AcpRegistryHarness, acpRegistryEnabled } from "./acp-registry.js";
 import { antigravityHarness } from "./antigravity.js";
+import { builtinHarness } from "./builtin.js";
 import { antigravitySubscriptionHarness } from "./antigravity-subscription.js";
 import { claudeCodeHarness } from "./claude-code.js";
 import { claudeLoginHarness } from "./claude-login.js";
@@ -135,6 +136,8 @@ const REGISTRY = {
   antigravity: antigravityHarness,
   "antigravity-subscription": antigravitySubscriptionHarness,
   "cursor-subscription": cursorSubscriptionHarness,
+  // API-key lane like opencode — ungated; the container holds only the dummy key.
+  builtin: builtinHarness,
   ...ACP_HARNESSES,
 } satisfies Record<AgentHarnessName, AgentHarness>;
 
@@ -327,6 +330,7 @@ const CORE_DEFAULT_MODELS = {
   // "auto" is cursor-agent's own model picker — the subscription lane's
   // sensible default since the operator's plan governs what resolves.
   "cursor-subscription": "cursor-subscription/auto",
+  builtin: "deepseek/deepseek-chat",
 } satisfies Record<NonAcpHarnessName, string>;
 
 export const HARNESS_DEFAULT_MODELS: Record<string, string> = {
@@ -360,6 +364,9 @@ const CORE_MODEL_ENV = {
   antigravity: "CODING_MODEL",
   "antigravity-subscription": "ANTIGRAVITY_SUBSCRIPTION_MODEL",
   "cursor-subscription": "CURSOR_SUBSCRIPTION_MODEL",
+  // Own var: CODING_MODEL ships an opencode default (and may name a provider
+  // the builtin lane cannot reach, e.g. opencode-go).
+  builtin: "BUILTIN_MODEL",
 } satisfies Record<NonAcpHarnessName, StringEnvKey | undefined>;
 
 export const HARNESS_MODEL_ENV: Record<AgentHarnessName, StringEnvKey | undefined> = {

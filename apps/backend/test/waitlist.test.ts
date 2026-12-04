@@ -21,7 +21,7 @@ describe("waitlist boundary", () => {
       expect(isPublicRequest(new Request(`${ORIGIN}${path}`))).toBe(true);
     }
     expect(isPublicRequest(post(entry))).toBe(true);
-    for (const path of ["/app/", "/api/runs", "/api/admin/waitlist", "/api/waitlist/", "/agents/coding-orchestrator/default"]) {
+    for (const path of ["/app/", "/api/runs", "/api/admin/waitlist", "/api/waitlist/", "/agents/work-orchestrator/default"]) {
       expect(isPublicRequest(new Request(`${ORIGIN}${path}`))).toBe(false);
     }
     expect(isPublicRequest(new Request(`${ORIGIN}/api/waitlist`, { method: "GET" }))).toBe(false);

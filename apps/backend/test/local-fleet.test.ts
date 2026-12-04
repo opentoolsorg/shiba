@@ -42,7 +42,7 @@ function makeFleet(extraEnv: Record<string, unknown> = {}) {
   };
   const obj = new LocalDispatch({ storage, waitUntil: () => {} } as never, {} as never);
   const env = {
-    CodingOrchestrator: {} as never,
+    WorkOrchestrator: {} as never,
     LocalDispatch: { idFromName: (name: string) => name, get: () => ({ fetch: (r: Request) => obj.fetch(r) }) },
     [LOCAL_RUNTIME_FLAG]: "1",
     PAIRING_SECRET: "pairing-secret",

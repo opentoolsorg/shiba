@@ -28,7 +28,7 @@ import { handleRuns, queueCollaborationRun } from "../src/runs-routes.js";
 import { activateSkill, createSkill, reviewSkill } from "../src/skills-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
-const env = { CodingOrchestrator: {} } as unknown as Env;
+const env = { WorkOrchestrator: {} } as unknown as Env;
 
 describe("handleRuns voucher hygiene", () => {
   it("vouches the current human for screen requests and rejects cross-site or bearer inputs", async () => {

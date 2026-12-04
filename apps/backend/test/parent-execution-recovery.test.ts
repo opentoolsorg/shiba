@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RUN_DEADLINE_MS, type ApprovedRoute } from "@shiba/shared";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { sealChildDispatch } from "../src/child-dispatch.js";
 import { formatAgentResult, parseAgentToolInput, type CodingTaskInput } from "../src/opencode-input.js";
 import { parentRecoveryKey, validateParentExecutionRecovery, type ParentExecutionRecovery } from "../src/parent-execution-recovery.js";
@@ -32,7 +32,7 @@ function host(records = new Map<string, unknown>()) {
     delete: async (key: string) => records.delete(key),
     list: async ({ prefix }: { prefix: string }) => new Map([...records].filter(([key]) => key.startsWith(prefix))),
   };
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: {} }, name: "default", messages: [], state: { runs: [] } as OrchestratorState,
     setState(next: OrchestratorState) { setStateLikeProduction(this, next); },
     ctx: { storage, waitUntil(promise: Promise<unknown>) { held.push(promise); } },

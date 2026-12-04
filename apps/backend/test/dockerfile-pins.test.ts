@@ -66,7 +66,8 @@ describe("Dockerfile pins", () => {
   const args = argPins(DOCKERFILE);
 
   it("catalog versions match the image's pinned CLI versions", () => {
-    for (const cli of agentCliCatalog({})) {
+    // The builtin lane has no vendor CLI to pin — its script ships with the backend.
+    for (const cli of agentCliCatalog({}).filter(({ version }) => version !== "built-in")) {
       const source = PIN_SOURCE[cli.id];
       expect(source, `no Dockerfile pin source mapped for harness ${cli.id}`).toBeDefined();
       const pinned = source!.npm ? npmPins[source!.npm] : args[source!.arg!];

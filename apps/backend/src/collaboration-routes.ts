@@ -174,7 +174,7 @@ async function handoffExecutor(
   if (authenticatedUserId.trim().toLowerCase() === handoff.senderUserId) candidates.add(authenticatedUserId);
   const matches: string[] = [];
   for (const name of candidates) {
-    const stub = await getAgentByName(env.CodingOrchestrator, name);
+    const stub = await getAgentByName(env.WorkOrchestrator, name);
     const approvals = await stub.fetch("https://internal/api/approvals");
     if (!approvals.ok) continue;
     const body = await approvals.json() as { approvals?: Array<{ approvalId: string; collaborationHandoffId?: string }>; decided?: Array<{ approvalId: string; collaborationHandoffId?: string }> };
@@ -205,7 +205,7 @@ async function cancelLinkedHandoffExecutors(
     try {
       const executor = await handoffExecutor(env, item, authenticatedUserId);
       if (!executor) { executorCancellationPending = true; continue; }
-      const stub = await getAgentByName(env.CodingOrchestrator, executor);
+      const stub = await getAgentByName(env.WorkOrchestrator, executor);
       const internal = new Request("https://internal/internal/collaboration-handoff-cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -671,11 +671,11 @@ export async function handleCollaboration(
             const humanRequest = await readCollaborationHumanAssignment(env, scope, roomId, handoff.handoffId);
             return humanRequest ? { ...handoff, humanRequest } : handoff;
           }
-          if (!handoff.approvalId || !handoff.runId || !env.CodingOrchestrator) return handoff;
+          if (!handoff.approvalId || !handoff.runId || !env.WorkOrchestrator) return handoff;
           try {
             const executor = await handoffExecutor(env, handoff, resolvedUserId);
             if (!executor) return { ...handoff, execution: { unavailable: true, runStatus: "unknown", error: "The historical executor owner has not been verified. Sign in as the requesting owner to reconcile it." } };
-            const owner = await getAgentByName(env.CodingOrchestrator, executor);
+            const owner = await getAgentByName(env.WorkOrchestrator, executor);
             const [approvalResponse, runResponse] = await Promise.all([
               owner.fetch("https://internal/api/approvals"),
               owner.fetch(`https://internal/api/runs/${encodeURIComponent(handoff.runId)}`),

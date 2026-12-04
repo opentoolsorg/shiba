@@ -39,7 +39,7 @@ describe("employee route through the real OpenConnector provider with fixture HT
       if (init?.method === "POST") { posts.push(init.body); throw new Error("No action should execute before approval"); }
       return Response.json({ success: true, data: { id: "googleads.fixture", service: "googleads", name: "Fixture", inputSchema: scenario === "required credential" ? { required: ["developerToken"], properties: { developerToken: { type: "string" } } } : { type: "object", properties: {} } } });
     });
-    const env = { AGENT_AUDIT: database, CodingOrchestrator: {}, OPEN_CONNECTOR: { fetch: transport }, OPEN_CONNECTOR_ADMIN_TOKEN: "fixture-admin", OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime", DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
+    const env = { AGENT_AUDIT: database, WorkOrchestrator: {}, OPEN_CONNECTOR: { fetch: transport }, OPEN_CONNECTOR_ADMIN_TOKEN: "fixture-admin", OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime", DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
     const employee = await createCustomAgent(env, "self-hosted", "googleads-input-policy", { name: "Ads", instructions: "No secrets in action arguments", harness: "opencode" });
     expect((await handleEmployeeTools(new Request(`https://shiba.test/api/employee-tools/${employee.id}/policy`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ expectedVersion: 1, actorId: "agent-a", role: "operator", resourcesByCapability: { "mcp:shiba:integrations.execute": ["googleads"] } }) }), env))?.status).toBe(200);
     auth.human = false; transport.mockClear();
@@ -63,7 +63,7 @@ describe("employee route through the real OpenConnector provider with fixture HT
       if (path === "/v1/actions/linear.run_query" && init?.method !== "POST") return Response.json({ success: true, data: metadata });
       posts.push({ path, body: init?.body }); throw new Error("An unapproved action must never be sent");
     });
-    const env = { AGENT_AUDIT: database, CodingOrchestrator: {}, OPEN_CONNECTOR: { fetch: transport }, OPEN_CONNECTOR_ADMIN_TOKEN: "fixture-admin", OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime", DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
+    const env = { AGENT_AUDIT: database, WorkOrchestrator: {}, OPEN_CONNECTOR: { fetch: transport }, OPEN_CONNECTOR_ADMIN_TOKEN: "fixture-admin", OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime", DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
     const adapter = new OpenConnectorIntegrationProvider({ env, fetchImpl: transport });
     expect((await adapter.searchActions({ userId: ACCOUNT, toolkitSlug: "linear", actionId: "linear.run_query", limit: 1 }))[0]?.operationType).toBe("read");
     const employee = await createCustomAgent(env, "self-hosted", "advisory-read", { name: "Connector", instructions: "Always request exact human approval", harness: "opencode" });
@@ -132,7 +132,7 @@ describe("employee route through the real OpenConnector provider with fixture HT
       }
       throw new Error(`Unexpected fixture request: ${path}`);
     });
-    const env = { AGENT_AUDIT: database, CodingOrchestrator: {}, OPEN_CONNECTOR: { fetch: transport },
+    const env = { AGENT_AUDIT: database, WorkOrchestrator: {}, OPEN_CONNECTOR: { fetch: transport },
       OPEN_CONNECTOR_ADMIN_TOKEN: "fixture-admin", OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime", DASHBOARD_APPROVERS: "owner@example.test",
     } as unknown as Env;
     const employee = await createCustomAgent(env, "self-hosted", "real-provider-preflight", { name: "Connector", instructions: "Use approved GitHub actions", harness: "opencode" });

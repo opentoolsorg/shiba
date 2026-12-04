@@ -58,7 +58,7 @@ function env(lines: string[]) {
     bindings: {
       REQUIRE_ACCESS: true,
       AGENT_AUDIT: d1.database,
-      CodingOrchestrator: {},
+      WorkOrchestrator: {},
       ConversationRoom: {
         getByName: (name: string) => {
           mocks.roomNames.push(name);

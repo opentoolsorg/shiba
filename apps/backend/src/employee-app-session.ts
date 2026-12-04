@@ -27,8 +27,8 @@ export async function resolveEmployeeRuntimeExecutionContext(
 export async function resolveOwnedAppSession(env: Env, executionContextId: string): Promise<WebSessionRecord | null> {
   try {
     const parsed = parseSessionAgentName(executionContextId);
-    if (!parsed || !env.CodingOrchestrator) return null;
-    const base = await getAgentByName(env.CodingOrchestrator, parsed.userId);
+    if (!parsed || !env.WorkOrchestrator) return null;
+    const base = await getAgentByName(env.WorkOrchestrator, parsed.userId);
     const response = await base.fetch("https://internal/internal/web-sessions");
     if (!response.ok) return null;
     const body = await response.json() as { sessions?: unknown };

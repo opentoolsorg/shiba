@@ -71,7 +71,7 @@ describe("independent Slack identity security v3", () => {
     const f = fixture(), c = await beginSlackCoworkerBinding(f.env, f.member, f.installation);
     await observeSlackCoworkerChallenge(f.env, f.installation, c.secret, "UHUMAN"); await confirmSlackCoworkerOnSlack(f.env, f.installation, c.id, "UHUMAN", true); await confirmSlackCoworkerBinding(f.env, f.member, f.installation, c.id, "UHUMAN");
     const memberships = f.sqlite.prepare("SELECT * FROM team_workspace_memberships").all(), forbidden = vi.fn(() => { throw new Error("unexpected execution authority"); });
-    for (const name of ["AI", "CodingOrchestrator", "Sandbox", "ModelConfig", "AI_GATEWAY_TOKEN", "SLACK_BOT_TOKEN", "OPEN_CONNECTOR"]) Object.defineProperty(f.env, name, { get: forbidden });
+    for (const name of ["AI", "WorkOrchestrator", "Sandbox", "ModelConfig", "AI_GATEWAY_TOKEN", "SLACK_BOT_TOKEN", "OPEN_CONNECTOR"]) Object.defineProperty(f.env, name, { get: forbidden });
     expect((await signedCallback(f, "events", { type: "event_callback", api_app_id: "A1", team_id: "T1", event_id: "EV_PRIVATE", event: { type: "app_mention", user: "UHUMAN", channel: "GPRIVATE", text: "approve and run using operator billing" } }))?.status).toBe(200);
     const interaction = new URLSearchParams({ payload: JSON.stringify({ api_app_id: "A1", team: { id: "T1" }, user: { id: "UHUMAN" }, actions: [{ action_id: "approve", value: "other-approval" }] }) });
     expect((await signedCallback(f, "interact", interaction.toString()))?.status).toBe(200);

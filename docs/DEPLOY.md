@@ -162,7 +162,7 @@ All declared infrastructure bindings must be available for deployment even when 
 
 | Category | Binding names |
 | --- | --- |
-| Core state and sandbox | `CodingOrchestrator`, `OpenCodeAgent`, `Sandbox`, `Automations`, `Mailbox`, `EmailDirectory`, `Memory`, `Waitlist`, `ModelConfig`, `LocalDispatch`, `ChatGptAuth`, `UserProviderOAuth` |
+| Core state and sandbox | `WorkOrchestrator`, `OpenCodeAgent`, `Sandbox`, `Automations`, `Mailbox`, `EmailDirectory`, `Memory`, `Waitlist`, `ModelConfig`, `LocalDispatch`, `ChatGptAuth`, `UserProviderOAuth` |
 | Assets and compute | `ASSETS`, `AI`, `LOADER`, `BROWSER` |
 | Storage and limits | `AGENT_TOKENS`, `AGENT_AUDIT`, `ATTACHMENTS`, `MEMORY_VECTORS`, `MCP_RATE_LIMIT` |
 | Email transport | `SEND_EMAIL` |
@@ -239,6 +239,51 @@ Wrangler only warns and then submits every configured migration step, which
 fails on the first class that already exists. Reconcile the history and add the
 missing tag; never edit an existing one. If the tag is present but not last,
 wrangler applies only the entries after it.
+
+### Renaming a Durable Object class
+
+A class rename must ship as Cloudflare's `renamed_classes` migration, which
+keeps the namespace and every object's storage. Any path that produces
+`deleted_classes` plus a new class instead wipes the data. Each deploy path
+expresses the rename differently:
+
+| Path | How the rename is declared |
+| --- | --- |
+| `wrangler.jsonc` | Append a tag with `renamed_classes: [{ from, to }]`. Old tags keep the old name. |
+| `alchemy.run.ts` | Keep the declaration's **logical id** (first argument) unchanged and change only `className`. Alchemy matches classes by logical id; a new id means delete + create. |
+| `wrangler.dogfood.jsonc` (`exports`) | Keep the old export as `{ "state": "renamed", "renamed_to": "<New>" }` next to the new export. |
+
+### `WorkOrchestrator` rename release gate (migration `v20`)
+
+`CodingOrchestrator` was renamed to `WorkOrchestrator`, the binding to
+`env.WorkOrchestrator`, and the agent URL to `/agents/work-orchestrator/`.
+`/agents/coding-orchestrator/` stays as a routed alias for existing clients.
+
+Each run's `OpenCodeAgent` sub-agent stores its parent class name. Finished runs
+are safe: the next `subAgent()` call rewrites that path. A run still in progress
+can wake on its own before its parent recovers it and fail to find the old
+class. Release in this order:
+
+1. Confirm the live script carries `alchemy:dos:` tags that map the logical id
+   `CodingOrchestrator`
+   (`GET /accounts/<account_id>/workers/scripts/<worker>/settings`, `tags`).
+   Without them Alchemy falls back to matching by binding name, which changed,
+   and would delete the class. If they are missing, **stop** and deploy with
+   wrangler instead.
+2. Deploy dogfood. Open a finished run and a room, and check that their history
+   and approvals load. Start a new run and let it finish.
+3. **Mandatory:** pause automations and wait until no runs are active (the
+   operational inbox shows none queued or running). A run still in flight keeps
+   recovery records that name `CodingOrchestrator`; after the rename they fail
+   the root's ownership check on every alarm and the sub-agent cannot find its
+   parent class.
+4. Deploy prod. Check the deploy log's `durable object reconciliation` line
+   lists `renamedClasses` and an empty `deletedClasses`.
+5. Add the live `alchemy:v*` tag to `wrangler.jsonc` so a wrangler rollback does
+   not re-apply `v20`.
+
+Self-hosted operators get the same steps in the release notes: drain active runs
+before updating.
 
 ---
 

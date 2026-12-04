@@ -44,7 +44,7 @@ import {
 } from "../src/slack-installations-store.js";
 import { resolveWorkspaceNativeMember } from "../src/workspace-native-authority.js";
 import { resolveOrgForApiRequest } from "../src/org-request-auth.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { parseAgentToolInput, formatAgentResult } from "../src/opencode-input.js";
 import { assertChildDispatchAuthorized } from "../src/child-dispatch.js";
@@ -463,7 +463,7 @@ async function execution(options: { privateStatus?: boolean; consent?: boolean }
           }),
         }
       : {}),
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     AI_GATEWAY_TOKEN: undefined,
   });
   const deployment = vi.fn(() => {
@@ -471,13 +471,13 @@ async function execution(options: { privateStatus?: boolean; consent?: boolean }
   });
   f.env.ModelConfig = { idFromName: deployment } as unknown as Env["ModelConfig"];
   f.env.Sandbox = { idFromName: deployment } as unknown as Env["Sandbox"];
-  const hosts = new Map<string, CodingOrchestrator>(),
+  const hosts = new Map<string, WorkOrchestrator>(),
     dispatches = vi.fn();
   routed.fetch = async (name, request) => {
     if (!hosts.has(name))
       hosts.set(
         name,
-        Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+        Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
           env: f.env,
           name,
           messages: [],

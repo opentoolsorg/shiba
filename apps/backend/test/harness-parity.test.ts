@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HARNESS_IDS, queueRunInputSchema } from "@shiba/shared";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator, type OrchestratorState, delegateInputSchema } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState, delegateInputSchema } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { agentCliCatalog } from "../src/harness/catalog.js";
 import { HARNESS_DEFAULT_MODELS, HARNESSES, HARNESS_NAMES } from "../src/harness/index.js";
@@ -41,7 +41,7 @@ function env(overrides: Partial<Env> = {}): Env {
 }
 
 function agent(overrides: Partial<Env> = {}) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: env(overrides),
     state: { runs: [] } as OrchestratorState,
     setState(state: OrchestratorState) {
@@ -50,7 +50,7 @@ function agent(overrides: Partial<Env> = {}) {
   });
 }
 
-function queueRun(instance: CodingOrchestrator, harness: string) {
+function queueRun(instance: WorkOrchestrator, harness: string) {
   return instance.onRequest(
     new Request("https://internal/api/runs", {
       method: "POST",

@@ -15,7 +15,7 @@ import { isBetterAuthConfigured } from "../better-auth.js";
 type RunRow = { sandboxId?: string };
 
 async function runsForAgent(env: Env, agentName: string): Promise<RunRow[]> {
-  const stub = await getAgentByName(env.CodingOrchestrator, agentName);
+  const stub = await getAgentByName(env.WorkOrchestrator, agentName);
   const response = await stub.fetch(
     new Request("https://internal/api/runs?limit=500&view=summary", { method: "GET" }),
   );

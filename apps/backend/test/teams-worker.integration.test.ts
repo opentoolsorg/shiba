@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import { afterEach, expect, it, vi } from "vitest";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { postToChatThread } from "../src/chat-lane.js";
 import type { Env } from "../src/env.js";
 import worker from "../src/index.js";
@@ -101,7 +101,7 @@ it("fixture: verifies Teams install, deployment-level self-hosted execution, exa
       SHIBA_VERIFY_STANDIN: "1",
       TEAMS_APP_ID: APP_ID, TEAMS_APP_PASSWORD: CLIENT_SECRET, TEAMS_APP_TENANT_ID: TENANT, TEAMS_APPROVERS: APPROVER,
     } as unknown as Env;
-    const instances = new Map<string, CodingOrchestrator>();
+    const instances = new Map<string, WorkOrchestrator>();
     const deliveries = new Set<string>();
     env.Automations = {
       idFromName: () => "fixture-automations",
@@ -112,12 +112,12 @@ it("fixture: verifies Teams install, deployment-level self-hosted execution, exa
         return Response.json({ seen });
       } }),
     } as unknown as Env["Automations"];
-    env.CodingOrchestrator = {} as Env["CodingOrchestrator"];
+    env.WorkOrchestrator = {} as Env["WorkOrchestrator"];
     mocks.getAgentByName.mockImplementation(async (namespace: unknown, name: string) => {
-      if (namespace !== env.CodingOrchestrator) throw new Error("Unexpected fixture DO");
+      if (namespace !== env.WorkOrchestrator) throw new Error("Unexpected fixture DO");
       let instance = instances.get(name);
       if (!instance) {
-        instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+        instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
           name, env, messages: [], state: { runs: [] },
           setState(next: OrchestratorState) { setStateLikeProduction(this, next); },
         });

@@ -21,7 +21,7 @@ export async function handleSideQuestion(request: Request, env: Env): Promise<Re
     return Response.json({ error: "Provide a threadId, a question of 1–4000 characters, and at most 20 earlier question/answer pairs." }, { status: 400 });
   }
   const userId = (await resolveUserId(request, env)) ?? "default";
-  const owner = await getAgentByName(env.CodingOrchestrator, userId);
+  const owner = await getAgentByName(env.WorkOrchestrator, userId);
   const check = await owner.fetch(`https://internal/internal/web-sessions/${encodeURIComponent(parsed.data.threadId)}`);
   const body = check.ok ? await check.json() as { session?: { id: string; userId: string; metadata?: Record<string, unknown> } } : null;
   const session = body?.session;
@@ -34,6 +34,6 @@ export async function handleSideQuestion(request: Request, env: Env): Promise<Re
   }
   const employee = await getCustomAgentById(env, DASHBOARD_ORG_ID, employeeId, {});
   if (!employee) return Response.json({ error: "Employee not found." }, { status: 404 });
-  const thread = await getAgentByName(env.CodingOrchestrator, buildSessionAgentName(userId, parsed.data.threadId));
+  const thread = await getAgentByName(env.WorkOrchestrator, buildSessionAgentName(userId, parsed.data.threadId));
   return thread.fetch(new Request("https://internal/internal/side-question", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...parsed.data, instructions: employee.config.instructions ?? "" }) }));
 }

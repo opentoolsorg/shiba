@@ -4,7 +4,7 @@
  * Worker code.
  */
 import type { OpenCodeAgent } from "./agents/opencode-agent.js";
-import type { CodingOrchestrator } from "./agents/orchestrator.js";
+import type { WorkOrchestrator } from "./agents/orchestrator.js";
 import type { Sandbox } from "./sandbox.js";
 import type { ConversationRoom } from "./conversation-room-do.js";
 import type { EmployeeRuntime } from "./employee-runtime-do.js";
@@ -31,7 +31,7 @@ export interface Env {
    * Optional so local/typecheck without the binding degrades to no tool.
    */
   LOADER?: WorkerLoader;
-  CodingOrchestrator: DurableObjectNamespace<CodingOrchestrator>;
+  WorkOrchestrator: DurableObjectNamespace<WorkOrchestrator>;
   /** Per-owner, per-session live viewer presence and persisted chat stream deltas. */
   ConversationRoom: DurableObjectNamespace<ConversationRoom>;
   /** Provider-independent per-employee runtime coordination boundary. */
@@ -208,6 +208,8 @@ export interface Env {
   SHIBA_ROUTER_CLASSIFY?: string;
   /** Optional default model for the pi harness, e.g. anthropic/claude-sonnet-4-6. */
   PI_MODEL?: string;
+  /** Optional default model for the builtin (Shiba agent) harness, e.g. deepseek/deepseek-chat. */
+  BUILTIN_MODEL?: string;
   /**
    * Optional per-role routing pins (T52, `agents/roles.ts`). A delegation
    * carrying `role` resolves harness+model from `ROLE_MODEL_MAP` (one JSON

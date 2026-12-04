@@ -45,7 +45,7 @@ function principal(): TokenRecord {
 
 async function fixture() {
   const db = customAgentD1();
-  const env = { AGENT_AUDIT: db.database, CodingOrchestrator: {}, WorkspaceEvents: { getByName: () => ({ fetch: async () => Response.json({ ok: true }) }) }, DASHBOARD_APPROVERS: OWNER } as unknown as Env;
+  const env = { AGENT_AUDIT: db.database, WorkOrchestrator: {}, WorkspaceEvents: { getByName: () => ({ fetch: async () => Response.json({ ok: true }) }) }, DASHBOARD_APPROVERS: OWNER } as unknown as Env;
   authState.dashboard = true;
   // Grants can only be saved against a ready account; the pause starts after.
   integrations.ready = true;

@@ -11,7 +11,7 @@ import { createRun } from "../src/runs.js";
 import { runInputHash } from "@shiba/shared";
 
 const ENV = { INTERNAL_SIGNING_KEY: "test-specialist-signing-key-at-least-32" };
-const PARENT_IDENTITY = { className: "CodingOrchestrator", name: "dashboard:owner" };
+const PARENT_IDENTITY = { className: "WorkOrchestrator", name: "dashboard:owner" };
 const PARENT = [PARENT_IDENTITY];
 const INPUT = { goal: "Find the handler", context: "Explicit only", files: [{ path: "src/handler.ts", content: "export function handler() { return 1; }" }] };
 

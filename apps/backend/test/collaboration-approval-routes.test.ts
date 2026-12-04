@@ -43,7 +43,7 @@ const SESSION = "11111111-1111-4111-8111-111111111111", EXECUTOR = buildSessionA
 beforeEach(() => { state.approval = null; state.names.length = 0; state.calls.length = 0; state.decisions = 0; state.duringRead = undefined; state.duringWrite = undefined; });
 async function fixture() {
   const { database, sqlite } = customAgentD1();
-  const env = { AGENT_AUDIT: database, CodingOrchestrator: {}, INTERNAL_SIGNING_KEY: "fixture-internal-worker-signing-key" } as unknown as Env;
+  const env = { AGENT_AUDIT: database, WorkOrchestrator: {}, INTERNAL_SIGNING_KEY: "fixture-internal-worker-signing-key" } as unknown as Env;
   const workspace = await createTeamWorkspace(env, OWNER, { name: "Team" });
   const invitation = await createTeamWorkspaceInvitation(env, workspace.workspaceId, OWNER, { email: MEMBER, role: "member" });
   await acceptTeamWorkspaceInvitation(env, MEMBER, invitation.token);
