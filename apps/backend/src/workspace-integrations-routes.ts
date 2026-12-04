@@ -83,7 +83,7 @@ export async function handleWorkspaceIntegrations(request: Request, env: Env): P
     }
     return result;
   } catch (error) {
-    if (error instanceof WorkspaceIntegrationError) return json({ error: error.code }, error.status);
+    if (error instanceof WorkspaceIntegrationError) return json({ error: error.code, ...(error.detail ? { detail: error.detail } : {}), ...(error.revocationJobId ? { revocationJobId: error.revocationJobId } : {}) }, error.status);
     if (error instanceof IntegrationActionInputPolicyError) return json({ error: CREDENTIAL_INPUT_UNAVAILABLE }, 409);
     return json({ error: "workspace_integrations_unavailable" }, 503);
   }

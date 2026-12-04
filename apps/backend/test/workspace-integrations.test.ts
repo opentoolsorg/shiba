@@ -138,10 +138,11 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
   it("records pending provider revocation as unknown rather than revocation-complete", async () => {
     const f = await fixture(), { connection } = await f.connect();
     const provider = getIntegrationProvider(f.env);
-    const spy = vi.spyOn(provider, "disconnect").mockRejectedValue(new ConnectorProviderError("Upstream credential revocation is still in progress.", "revocation_pending"));
+    const spy = vi.spyOn(provider, "disconnect").mockRejectedValue(new ConnectorProviderError("Upstream credential revocation is still in progress.", "revocation_pending", 503, "job_test_123"));
     const disconnected = await f.call(`/connections/${connection.id}/disconnect`, "POST", { expectedVersion: connection.version });
-    expect(disconnected.response.status).toBe(200);
-    expect(disconnected.body.connection).toMatchObject({ state: "unknown", upstreamReady: false, health: "unknown" });
+    expect(disconnected.response.status).toBe(503);
+    expect(disconnected.body).toMatchObject({ error: "workspace_disconnect_revocation_pending", revocationJobId: "job_test_123" });
+    expect(disconnected.body.detail).toContain("revocation");
     expect(spy).toHaveBeenCalled();
   });
 

@@ -134,8 +134,8 @@ function toolkitAuthTypes(row: Pick<z.infer<typeof toolkitSchema>, "auth_schemes
 }
 
 export class ComposioConnectorError extends ConnectorProviderError {
-  constructor(message: string, status = 503, code: ConnectorErrorCode = "unavailable") {
-    super(message, code, status);
+  constructor(message: string, status = 503, code: ConnectorErrorCode = "unavailable", revocationJobId?: string) {
+    super(message, code, status, revocationJobId);
     this.name = "ComposioConnectorError";
   }
 }
@@ -293,6 +293,7 @@ export class ComposioConnectorProvider implements ConnectorProvider {
       }
       const result = this.parse(connectionListSchema, await this.request(`/connected_accounts?${params}`));
       rows.push(...result.items);
+      if (result.next_cursor === "") throw new ComposioConnectorError("Composio returned a malformed empty connection pagination cursor.");
       cursor = result.next_cursor ?? null;
       if (!cursor) return rows;
       if (cursor.length > 2048 || rows.length > 2000) throw new ComposioConnectorError("Composio returned an invalid connection pagination cursor.");
@@ -353,7 +354,7 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     await Promise.all(rows.map(async (row) => {
       const result = this.parse(deleteConnectedAccountSchema, await this.request(`/connected_accounts/${encodeURIComponent(row.id)}?revoke_on_delete=true`, { method: "DELETE" }));
       if (!result.success) throw new ComposioConnectorError("Composio did not confirm connected-account revocation.");
-      if (result.revoke_job_id) throw new ComposioConnectorError(`Composio account deletion started, but upstream credential revocation is still in progress (revocation job ${result.revoke_job_id}).`, 503, "revocation_pending");
+      if (result.revoke_job_id) throw new ComposioConnectorError(`Composio account deletion started, but upstream credential revocation is still in progress (revocation job ${result.revoke_job_id}).`, 503, "revocation_pending", result.revoke_job_id);
       throw new ComposioConnectorError("Composio account deletion completed, but upstream credential revocation could not be confirmed.", 503, "revocation_pending");
     }));
   }

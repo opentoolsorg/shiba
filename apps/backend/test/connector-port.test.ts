@@ -129,7 +129,7 @@ describe("Composio connector identity contract", () => {
 });
 
 describe("Composio pagination and revocation edge contracts", () => {
-  function paginatedProvider(deleteResult: unknown = { success: true, revoke_job_id: "revoke_job_page2" }, executeHook?: () => void) {
+  function paginatedProvider(deleteResult: unknown = { success: true, revoke_job_id: "revoke_job_page2" }, executeHook?: () => void, firstNextCursor = "page-2") {
     const calls: Array<{ path: string; method: string }> = [];
     let linked = false;
     const other = { ...composioAccount, id: "ca_other" };
@@ -139,7 +139,7 @@ describe("Composio pagination and revocation edge contracts", () => {
       if (path === "/connected_accounts" && method === "GET") {
         const cursor = url.searchParams.get("cursor");
         if (!linked) return Response.json({ items: [], next_cursor: null });
-        if (!cursor) return Response.json({ items: [other], next_cursor: "page-2" });
+        if (!cursor) return Response.json({ items: [other], next_cursor: firstNextCursor });
         if (cursor === "page-2") return Response.json({ items: [composioAccount], next_cursor: null });
       }
       if (path === "/connected_accounts/link" && method === "POST") { linked = true; return Response.json({ redirect_url: "https://github.example.test/authorize", link_token: "link-token", expires_at: "2026-12-31T23:59:59Z", connected_account_id: "ca_alice" }); }
@@ -164,6 +164,12 @@ describe("Composio pagination and revocation edge contracts", () => {
     expect(executed).toMatchObject({ ok: true, status: "completed" });
     expect(calls.some((call) => call.path.includes("cursor=page-2"))).toBe(true);
     expect(calls.find((call) => call.path.startsWith("/tools/execute/"))).toBeTruthy();
+  });
+
+  it("rejects an empty connection pagination cursor instead of treating it as terminal", async () => {
+    const { provider, setLinked } = paginatedProvider(undefined, undefined, "");
+    setLinked();
+    await expect(provider.listConnections({ userId: "alice" })).rejects.toMatchObject({ message: expect.stringContaining("malformed empty connection pagination cursor") });
   });
 
   it("disconnects accounts beyond page one", async () => {

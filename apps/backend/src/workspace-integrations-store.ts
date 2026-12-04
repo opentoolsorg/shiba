@@ -4,11 +4,12 @@ import { COLLAB_TENANT_ID } from "./collaboration-store.js";
 import { ensureTeamWorkspacesSchema, getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 import { getCustomAgentById, listCustomAgents } from "./custom-agents-store.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
+import { ConnectorProviderError } from "./ports/connector/errors.js";
 import { promoteConnectorToWorkspaceScope } from "./extensions/connectors-store.js";
 import { isWorkspaceNativeAccountCurrent, nativeWorkspaceAccountSql, resolveWorkspaceNativeGrantTarget, type WorkspaceNativeMember } from "./workspace-native-authority.js";
 
 export class WorkspaceIntegrationError extends Error {
-  constructor(readonly code: string, readonly status = 409) { super(code); }
+  constructor(readonly code: string, readonly status = 409, readonly detail?: string, readonly revocationJobId?: string) { super(detail ?? code); }
 }
 export interface WorkspaceConnectionRow {
   id: string; workspace_id: string; provider_key: string; version: number; generation: number;
@@ -140,10 +141,14 @@ export async function disconnectWorkspaceConnection(env: Env, member: WorkspaceN
   requireChanged(await updateGuarded(env, "workspace_app_connections", { state: "revoking", version: row.version + 1, updated_at: Date.now() },
     `id=? AND workspace_id=? AND version=? AND ${guard.sql}`, [id, member.workspaceId, row.version, ...guard.values]).run());
   let confirmed = false;
-  try { await getIntegrationProvider(env).disconnect({ userId: member.userId, workspaceId: member.workspaceId, providerKey: row.provider_key, callbackOrigin: "" }); confirmed = true; } catch { /* The write may have reached the sibling; never repeat it automatically. */ }
+  let disconnectError: unknown;
+  try { await getIntegrationProvider(env).disconnect({ userId: member.userId, workspaceId: member.workspaceId, providerKey: row.provider_key, callbackOrigin: "" }); confirmed = true; } catch (error) { disconnectError = error; /* The write may have reached the sibling; never repeat it automatically. */ }
   await assertWorkspaceMemberCurrent(env, member, true);
   requireChanged(await updateGuarded(env, "workspace_app_connections", { state: confirmed ? "revoked" : "unknown", version: row.version + 2, updated_at: Date.now() },
     `id=? AND version=? AND state='revoking' AND ${guard.sql}`, [id, row.version + 1, ...guard.values]).run());
+  if (!confirmed && disconnectError instanceof ConnectorProviderError && disconnectError.code === "revocation_pending") {
+    throw new WorkspaceIntegrationError("workspace_disconnect_revocation_pending", 503, disconnectError.message, disconnectError.revocationJobId);
+  }
   return requireWorkspaceConnection(env, member.workspaceId, id);
 }
 export function grantDto(row: WorkspaceGrantRow): WorkspaceIntegrationGrant {
