@@ -17,6 +17,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 import type { ExtensionSkillRecord, ExtensionSkillScope, ExtensionSkillView } from "@shiba/shared";
 import {
   ExtensionSkillRequestError,
@@ -682,22 +683,18 @@ function SkillDialog({
               </p>
             </div>
             {canEdit ? (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={values.enabled}
-                aria-label={values.enabled ? "Enabled" : "Disabled"}
-                disabled={disabledDraft && !skill}
-                onClick={() => update("enabled", !values.enabled)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-              >
-                {values.enabled ? (
-                  <ToggleRight className="size-6 text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <ToggleLeft className="size-6" />
-                )}
+              <label className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-[#71717a] dark:text-zinc-400">
+                <SwitchControl
+                  aria-label={values.enabled ? "Enabled" : "Disabled"}
+                  checked={values.enabled}
+                  disabled={disabledDraft && !skill}
+                  onCheckedChange={(checked) => update("enabled", checked)}
+                  className="data-[checked]:bg-emerald-600"
+                >
+                  <SwitchControlThumb />
+                </SwitchControl>
                 <span>{values.enabled ? "Enabled" : "Disabled"}</span>
-              </button>
+              </label>
             ) : (
               <span className="text-xs text-[#71717a]">{values.enabled ? "Enabled" : "Disabled"}</span>
             )}

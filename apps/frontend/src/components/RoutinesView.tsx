@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { routineCadence, routineCron, routineInfo, WEEKDAYS, type RoutinePreset, type RoutineRecord, type RoutineSource, type RoutineTestRun } from "../routines";
 import { WorkDetailModal } from "./WorkDetailModal";
+import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 
 const control = "min-h-11 rounded border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--fg)] disabled:opacity-50";
 
@@ -175,7 +176,10 @@ export function RoutinesList({ routines, error, onChanged }: { routines: Routine
         </div>
         <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={control} disabled={busy === `test-${record.id}`} onClick={() => void startTestRun(record)}>Start test run</button>
-        <button type="button" role="switch" aria-checked={record.enabled} aria-label={`Enable ${routine.name}`} disabled={busy === record.id} className={control} onClick={() => void toggle(record)}>{record.enabled ? "On" : "Off"}</button>
+        <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--fg)]">
+          <SwitchControl aria-label={`Enable ${routine.name}`} checked={record.enabled} disabled={busy === record.id} onCheckedChange={() => void toggle(record)}><SwitchControlThumb /></SwitchControl>
+          <span>{record.enabled ? "On" : "Off"}</span>
+        </label>
         </div>
         <p className="w-full min-w-0 text-xs text-[var(--muted-foreground-2)]">
           A test run executes the routine once with every write refused and recorded, and it starts only after you approve it in Approvals.

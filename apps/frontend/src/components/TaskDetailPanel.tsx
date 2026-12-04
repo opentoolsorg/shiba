@@ -9,6 +9,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 import { type JSX, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { EmployeeRole } from "../employee-templates";
@@ -368,19 +369,14 @@ export function TaskDetailPanel({
             label="Blocked"
             htmlFor={id("blocked")}
           >
-            <button
+            <SwitchControl
               id={id("blocked")}
-              type="button"
-              role="switch"
-              aria-checked={task.blocked === true}
-              onClick={() => onChange({ blocked: !task.blocked })}
-              className="relative ml-2 inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-zinc-300 transition-colors motion-reduce:transition-none aria-checked:bg-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[var(--ring,#a1a1aa)] dark:bg-zinc-600"
+              checked={task.blocked === true}
+              onCheckedChange={(checked) => onChange({ blocked: checked })}
+              className="ml-2 h-5 w-9 data-[checked]:bg-red-500 dark:bg-zinc-600"
             >
-              <span
-                aria-hidden="true"
-                className={`inline-block size-4 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${task.blocked ? "translate-x-[18px]" : "translate-x-0.5"}`}
-              />
-            </button>
+              <SwitchControlThumb className="size-4 data-[checked]:translate-x-[18px]" />
+            </SwitchControl>
           </PropertyRow>
         </div>
 
