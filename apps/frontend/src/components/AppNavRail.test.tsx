@@ -87,6 +87,18 @@ describe("six-area desktop shell", () => {
       expect(onNavigate).toHaveBeenLastCalledWith(area.defaultView);
     }
   });
+  it("shows the pending-approvals badge on the Work icon, not on Home or another area", () => {
+    render(<AppNavRail activeView="approvals" onNavigate={vi.fn()} pendingApprovalCount={3} />);
+    const rail = screen.getByRole("navigation", { name: "Workspace areas" });
+    expect(within(within(rail).getByRole("button", { name: "Work" })).getByLabelText("3 pending approvals")).toBeTruthy();
+    expect(within(rail).getAllByLabelText("3 pending approvals")).toHaveLength(1);
+    expect(within(rail).queryByRole("button", { name: "Home" })).toBeNull();
+  });
+  it("lists Agents, Chats and Work first, in that order", () => {
+    render(<AppNavRail activeView="work" onNavigate={vi.fn()} />);
+    const rail = screen.getByRole("navigation", { name: "Workspace areas" });
+    expect(within(rail).getAllByRole("button").map((button) => button.getAttribute("aria-label")).slice(0, 3)).toEqual(["Agents", "Chats", "Work"]);
+  });
   it("preserves collapse focus across shortcuts without stealing main-stage focus", () => {
     function Navigation() {
       const [collapsed, setCollapsed] = useState(false);

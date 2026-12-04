@@ -1445,6 +1445,16 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
   });
 
+  it("follows the rail order for Alt+number shortcuts", async () => {
+    window.history.replaceState(null, "", "/threads/");
+    render(<App />);
+    await screen.findByRole("complementary", { name: "Primary Left Rail" });
+    for (const [digit, path] of [["1", "/custom-agents/"], ["3", "/work/"], ["4", "/memory/"], ["7", "/settings/"]] as const) {
+      fireEvent.keyDown(window, { key: digit, code: `Digit${digit}`, altKey: true });
+      await waitFor(() => expect(window.location.pathname).toBe(path));
+    }
+  });
+
   it("keeps personal sessions out of the Chats panel in workspace scope", async () => {
     const id = `ws_${"e".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", "/threads/");

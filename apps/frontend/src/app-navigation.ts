@@ -120,6 +120,20 @@ export const APP_AREAS: readonly AppAreaDefinition[] = AREA_DEFINITIONS.map((are
   ...area,
   views: area.views.filter((view) => !NAV_HIDDEN_VIEWS.has(view)),
 }));
+/** Alt+1..7 jump targets. Explicit so the shortcut order never drifts with APP_AREAS. */
+export const AREA_SHORTCUT_ORDER: readonly AppArea[] = [
+  "agents",
+  "chat",
+  "work",
+  "files",
+  "extensions",
+  "automations",
+  "settings",
+];
+export function areaShortcutTarget(digit: number): AppNavView | null {
+  const id = AREA_SHORTCUT_ORDER[digit - 1];
+  return APP_AREAS.find((area) => area.id === id)?.defaultView ?? null;
+}
 export function areaForView(view: AppNavView) {
   const normalized = view === "dashboard" ? "home" : view;
   const area = APP_AREAS[AREA_DEFINITIONS.findIndex((item) => item.views.includes(normalized))];
