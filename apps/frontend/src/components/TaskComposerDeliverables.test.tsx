@@ -13,7 +13,7 @@ it("shows the chosen bot's required output contract before submission and update
     onRepoUrlChange: vi.fn(), onTaskChange: vi.fn(), onBaseBranchChange: vi.fn(), onPublishPullRequestChange: vi.fn(),
     onHarnessChange: vi.fn(), onSubmit: vi.fn(), onClear: vi.fn(),
     customAgents: [
-      { id: "marketing", name: "Marketing bot", slug: "marketing", expectedDeliverables: ["marketing/brief.md", "marketing/campaign.md"] },
+      { id: "marketing", name: "Marketing bot", slug: "marketing", expectedDeliverables: ["marketing/brief.md", "marketing/campaign.md", "marketing/claims.json"] },
       { id: "research", name: "Research bot", slug: "research", expectedDeliverables: ["research/report.md"] },
     ],
   };
