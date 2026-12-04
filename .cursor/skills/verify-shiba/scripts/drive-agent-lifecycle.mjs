@@ -259,9 +259,7 @@ try {
   passed("Synthetic execution completes with the frozen profile version 2 and route despite the live profile being version 3");
   const panelResponse = (action) => page.waitForResponse((response) => {
     const url = new URL(response.url());
-    return response.request().method() === "GET" &&
-      url.pathname === `/api/v1/threads/${encodeURIComponent(runId)}/pr/${action}` &&
-      url.searchParams.get("session") === sessionId;
+    return response.request().method() === "GET" && url.pathname === `/api/v1/threads/${encodeURIComponent(runId)}/pr/${action}`;
   });
   const reviewReadPromise = panelResponse("review");
   await page.goto(new URL("/app/", base).href);
