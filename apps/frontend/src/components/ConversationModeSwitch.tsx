@@ -28,11 +28,11 @@ export function ConversationModeSwitch({
     <div className="flex shrink-0 items-center">
       <SegmentedControlRoot aria-label="Conversation mode" value={value} onValueChange={(next) => onChange(next as ConversationMode)}>
         <SegmentedControlSelection />
-        <SegmentedControlItem value="chat" disabled={disabled} className="gap-1.5 px-3 text-xs font-medium sm:min-h-9">
+        <SegmentedControlItem value="chat" disabled={disabled} className="min-h-11 gap-1.5 px-3 text-xs font-medium sm:min-h-9 touch:min-h-11">
           <MessageCircle className="size-4" aria-hidden="true" />
           Chat
         </SegmentedControlItem>
-        <SegmentedControlItem value="work" disabled={disabled} className="gap-1.5 px-3 text-xs font-medium sm:min-h-9">
+        <SegmentedControlItem value="work" disabled={disabled} className="min-h-11 gap-1.5 px-3 text-xs font-medium sm:min-h-9 touch:min-h-11">
           <Workflow className="size-4" aria-hidden="true" />
           Work
         </SegmentedControlItem>

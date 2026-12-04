@@ -286,7 +286,7 @@ export function WorkPeek(props: WorkPeekProps) {
           <X className="size-4" aria-hidden="true" />
         </button>
       </header>
-      <Tabs value={tab} onValueChange={(next) => { if (next) onTabChange(next as WorkPeekTab); }}>
+      <Tabs className="flex min-h-0 flex-1 flex-col" value={tab} onValueChange={(next) => { if (next) onTabChange(next as WorkPeekTab); }}>
         <TabsList aria-label="Work inspector sections" className="shrink-0 overflow-x-auto">
           {TABS.map((item) => (
             <TabsTab key={item.id} value={item.id} className={`${control} flex-1 border-0 border-b-2 data-[selected]:border-b-[var(--primary)] data-[selected]:font-semibold`}>

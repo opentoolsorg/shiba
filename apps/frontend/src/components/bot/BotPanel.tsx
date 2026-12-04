@@ -77,7 +77,7 @@ export const BOT_TABS: readonly { id: BotPanelTab; label: string }[] = [
 
 export function BotTabList({ active, onChange, children }: { active: BotPanelTab; onChange: (tab: BotPanelTab) => void; children?: ReactNode }) {
   return (
-    <Tabs value={active} onValueChange={(next) => { if (next) onChange(next as BotPanelTab); }}>
+    <Tabs className="flex min-h-0 flex-1 flex-col" value={active} onValueChange={(next) => { if (next) onChange(next as BotPanelTab); }}>
       <TabsList aria-label="Agent details tabs" className="gap-1 border-b-0 pt-1">
         {BOT_TABS.map((tab) => (
           <TabsTab

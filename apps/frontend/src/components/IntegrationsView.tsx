@@ -820,7 +820,7 @@ function PersonalIntegrationsView({
             />
           </div>
         ) : null}
-        {activeTab !== "marketplace" ? <Tabs value={activeTab} onValueChange={(next) => { if (next) selectTab(next as typeof activeTab); }}>
+        {activeTab !== "marketplace" ? <Tabs className="flex min-h-0 flex-1 flex-col" value={activeTab} onValueChange={(next) => { if (next) selectTab(next as typeof activeTab); }}>
           <TabsList aria-label="Integration category" className="shrink-0 gap-1 overflow-x-auto bg-[var(--panel)] px-4 lg:px-8">
             {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['connectors', 'Connectors'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
               <TabsTab key={id} value={id} className="min-h-11 shrink-0 px-3 text-xs font-semibold data-[selected]:text-[var(--text-link)]">
