@@ -66,7 +66,7 @@ it("sends exactly one Create choice, leaves it out by default, and keeps lookup 
   await create();
   const metadata = { shibaMode: "chat", shibaRoomViewerId: "viewer" };
   expect(await send("Just chatting")).toEqual({ text: "Just chatting", metadata });
-  expect(within(menu().getByRole("group", { name: "Create for this message" })).getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Image", "Video", "Report", "Page"]);
+  await waitFor(() => expect(within(menu().getByRole("group", { name: "Create one output, this message only" })).getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Image", "Video", "Report", "Page"]));
   fireEvent.click(menu().getByRole("menuitemcheckbox", { name: "Web" }));
   fireEvent.click(menu().getByRole("menuitemcheckbox", { name: "Knowledge" }));
   const withLookups = { ...metadata, shibaChatTools: ["web_search", "knowledge_search"] };
@@ -99,7 +99,7 @@ it("drops the unsent grant when clearing a draft or reviewing it as Work", async
   expect(activeCreate()).toBe("Turn off Create image");
   fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
   expect(screen.queryByRole("button", { name: /^Turn off Create / })).toBeNull();
-  expect(screen.queryByRole("group", { name: "Create for this message" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Create one output, this message only" })).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: "Chat" }));
   await create();
   expect(activeCreate()).toBe("");
@@ -116,7 +116,7 @@ it("keeps the choice with a rejected draft and consumes it on the successful ret
   let reject!: (error: Error) => void;
   mocks.chat.sendMessage.mockImplementationOnce(() => new Promise((_resolve, failure) => { reject = failure; }));
   fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
-  await waitFor(() => expect(menu().getByRole("menuitemradio", { name: "Report" })).toHaveProperty("disabled", true));
+  await waitFor(() => expect(menu().getByRole("menuitemradio", { name: "Report" }).getAttribute("aria-disabled")).toBe("true"));
   await act(async () => reject(new Error("Disconnected")));
   expect(screen.getByRole("textbox", { name: "Message Shiba" })).toHaveProperty("value", draft);
   expect(activeCreate()).toBe("Turn off Create report");
