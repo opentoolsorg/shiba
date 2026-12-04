@@ -73,7 +73,7 @@ import {
   type WebSessionRecord,
 } from "../src/web-sessions.js";
 import {
-  CodingOrchestrator,
+  WorkOrchestrator,
   SESSION_DELETED_CLOSE_CODE,
   type OrchestratorState,
 } from "../src/agents/orchestrator.js";
@@ -350,7 +350,7 @@ describe("web-sessions module (T30/T32)", () => {
   });
 });
 
-describe("CodingOrchestrator internal web-sessions handler and teardown", () => {
+describe("WorkOrchestrator internal web-sessions handler and teardown", () => {
   function mockConnection() {
     return { close: vi.fn(), send: vi.fn() };
   }
@@ -358,8 +358,8 @@ describe("CodingOrchestrator internal web-sessions handler and teardown", () => 
   function createTestOrchestrator(
     initialSessions: WebSessionRecord[] = [],
     connections: ReturnType<typeof mockConnection>[] = [],
-  ): CodingOrchestrator {
-    const orchestrator = Object.create(CodingOrchestrator.prototype) as CodingOrchestrator;
+  ): WorkOrchestrator {
+    const orchestrator = Object.create(WorkOrchestrator.prototype) as WorkOrchestrator;
     const state: OrchestratorState = { runs: [], webSessions: initialSessions, pendingApprovals: [] };
     Object.assign(orchestrator, {
       env: productionEnvStubs() as unknown as Env,
@@ -558,7 +558,7 @@ describe("CodingOrchestrator internal web-sessions handler and teardown", () => 
     expect(getRes2.status).toBe(200);
   });
 
-  const teardown = (orchestrator: CodingOrchestrator, force = false) =>
+  const teardown = (orchestrator: WorkOrchestrator, force = false) =>
     orchestrator.onRequest(
       new Request(`https://internal/internal/session-teardown${force ? "?force=true" : ""}`, { method: "POST" }),
     );
@@ -701,7 +701,7 @@ function makeMockEnv() {
               return snapshot ? Response.json(snapshot) : Response.json({ error: "Not found." }, { status: 404 });
             }
 
-            if (url.pathname.startsWith("/agents/coding-orchestrator/")) {
+            if (url.pathname.startsWith("/agents/work-orchestrator/")) {
               return Response.json({ target: name });
             }
 
@@ -815,7 +815,7 @@ function makeMockEnv() {
     };
 
     const env = {
-      CodingOrchestrator: {
+      WorkOrchestrator: {
         get: vi.fn((id: unknown) => getStub(String(id))),
         idFromName: vi.fn((name: string) => name),
       },
@@ -890,7 +890,7 @@ describe("Worker End-to-End: /api/sessions, /api/runs, /api/approvals, and /agen
     expect((await worker.fetch(new Request(`https://example.com/api/sessions/${aliceSession.id}/realtime?viewer=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, {
       headers: { ...(await accessHeaders(viewer)), Upgrade: "websocket", Origin: "https://example.com", "x-shiba-room-actor": owner },
     }), env)).status).toBe(404);
-    expect((await worker.fetch(new Request(`https://example.com/agents/coding-orchestrator/${encodeURIComponent(owner)}`, { headers: await accessHeaders(viewer) }), env)).status).toBe(403);
+    expect((await worker.fetch(new Request(`https://example.com/agents/work-orchestrator/${encodeURIComponent(owner)}`, { headers: await accessHeaders(viewer) }), env)).status).toBe(403);
     env.SLACK_CANVAS_OWNERS = JSON.stringify([{ teamId: "T1", channelId: "C1", ownerId: owner }]);
     expect((await worker.fetch(new Request(`https://example.com/api/slack-canvas?${query}`, { headers: await accessHeaders(viewer) }), env)).status).toBe(404);
     expect((await worker.fetch(new Request(`https://example.com/api/slack-canvas/websocket?${query}`, { headers: { ...(await accessHeaders(viewer)), Upgrade: "websocket", Origin: "https://example.com" } }), env)).status).toBe(404);
@@ -1148,7 +1148,7 @@ describe("Worker End-to-End: /api/sessions, /api/runs, /api/approvals, and /agen
 
     // 3. /agents/ route with registered session -> allowed
     const reqAgentReal = new Request(
-      `https://example.com/agents/coding-orchestrator/${registered.agentName}`,
+      `https://example.com/agents/work-orchestrator/${registered.agentName}`,
       { headers: { ...(await accessHeaders(alice)) } },
     );
     const resAgentReal = await worker.fetch(reqAgentReal, env);
@@ -1157,7 +1157,7 @@ describe("Worker End-to-End: /api/sessions, /api/runs, /api/approvals, and /agen
 
     // 4. /agents/ route with arbitrary unregistered session -> 404
     const reqAgentFake = new Request(
-      `https://example.com/agents/coding-orchestrator/web:${alice}:${arbitraryUuid}`,
+      `https://example.com/agents/work-orchestrator/web:${alice}:${arbitraryUuid}`,
       { headers: { ...(await accessHeaders(alice)) } },
     );
     const resAgentFake = await worker.fetch(reqAgentFake, env);
@@ -1331,7 +1331,7 @@ describe("Forged session records cannot steer Worker trust points", () => {
   });
 
   it("client-sourced state writes are rejected while server writes pass", () => {
-    const orchestrator = Object.create(CodingOrchestrator.prototype) as CodingOrchestrator;
+    const orchestrator = Object.create(WorkOrchestrator.prototype) as WorkOrchestrator;
     const fakeConnection = { id: "conn-1" } as any;
     expect(() =>
       orchestrator.validateStateChange(
@@ -1347,7 +1347,7 @@ describe("Forged session records cannot steer Worker trust points", () => {
 
   it("GET /api/approvals omits integrity-failing records from webSessions", async () => {
     const forged = forgedRecord(alice, victim);
-    const orchestrator = Object.create(CodingOrchestrator.prototype) as CodingOrchestrator;
+    const orchestrator = Object.create(WorkOrchestrator.prototype) as WorkOrchestrator;
     Object.assign(orchestrator, {
       env: productionEnvStubs() as unknown as Env,
       state: { runs: [], webSessions: [forged], pendingApprovals: [] } as OrchestratorState,

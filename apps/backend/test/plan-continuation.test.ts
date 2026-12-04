@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ChatResponseResult } from "@cloudflare/think";
 import { continuationDecision, type PlanStep } from "../src/agents/plan-continuation.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { onboardingTaskText } from "@shiba/shared";
 import { resolvePreparedOnboardingDraft } from "../src/onboarding-progress.js";
@@ -59,7 +59,7 @@ describe("continuation policy", () => {
 function host() {
   const held: Promise<unknown>[] = [];
   const runTurn = vi.fn(async () => ({}));
-  const instance: CodingOrchestrator = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance: WorkOrchestrator = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name: "session:private", env: productionEnvStubs(),
     state: { runs: [] } as OrchestratorState,
     messages: [{ id: "request-1", role: "user", metadata: { shibaWorkTarget: "app-tools" }, parts: [{ type: "text", text: "Do the work" }] }],

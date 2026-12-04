@@ -5,7 +5,7 @@ vi.mock("@cloudflare/think", () => ({ Think: class {} }));
 vi.mock("agents/agent-tools", () => ({ agentTool: () => ({ execute: vi.fn() }) }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 
 const run: DelegatedRun = {
   runId: "run-1", sandboxId: "sb-1", repoUrl: "https://github.com/o/r", task: "fix",
@@ -15,8 +15,8 @@ const run: DelegatedRun = {
   signals: [{ kind: "harness.idle", at: 2 }],
 };
 
-function host(runs: DelegatedRun[]): CodingOrchestrator {
-  return Object.assign(Object.create(CodingOrchestrator.prototype), {
+function host(runs: DelegatedRun[]): WorkOrchestrator {
+  return Object.assign(Object.create(WorkOrchestrator.prototype), {
     state: { runs }, env: {}, reclaimRunsForRead: async () => {},
   });
 }

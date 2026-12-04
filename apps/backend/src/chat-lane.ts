@@ -116,7 +116,7 @@ export interface OrchestratorStub {
 export type ResolveOrchestrator = (threadKey: string) => Promise<OrchestratorStub>;
 
 function defaultResolver(env: Env): ResolveOrchestrator {
-  return async (threadKey) => (await getAgentByName(env.CodingOrchestrator, threadKey)) as unknown as OrchestratorStub;
+  return async (threadKey) => (await getAgentByName(env.WorkOrchestrator, threadKey)) as unknown as OrchestratorStub;
 }
 
 /** Queue a pending approval on the conversation's orchestrator. Never throws. */

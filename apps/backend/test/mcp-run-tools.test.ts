@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { storedApprovalInputHash } from "@shiba/shared";
 
-// Route every getAgentByName stub to one real CodingOrchestrator, recording the instance name.
+// Route every getAgentByName stub to one real WorkOrchestrator, recording the instance name.
 const route = vi.hoisted(() => ({ names: [] as string[], fetch: (_r: Request): Promise<Response> => Promise.reject(new Error("unset")) }));
 vi.mock("agents/routing", () => ({
   getAgentByName: async (_ns: unknown, name: string) => {
@@ -35,7 +35,7 @@ vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 // dynamic-import interception and load the real SDK.
 const sandboxDestroy = vi.hoisted(() => vi.fn(async () => {}));
 
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import type { TokenRecord } from "../src/agent-tokens.js";
 import type { Env } from "../src/env.js";
@@ -67,7 +67,7 @@ class FakeD1 {
 const agent: TokenRecord = { principal: "claude-code", scopes: ["sandbox:exec", "runs:read"], created: 0, revoked: false };
 
 function setup() {
-  const orchestrator = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const orchestrator = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: {
       ...productionEnvStubs(),
       Sandbox: {},
@@ -90,7 +90,7 @@ function setup() {
   route.names.length = 0;
   route.fetch = (request) => orchestrator.onRequest(request);
   const d1 = new FakeD1();
-  const env = { INTERNAL_SIGNING_KEY: orchestrator.env.INTERNAL_SIGNING_KEY, AGENT_AUDIT: d1, CodingOrchestrator: {} } as unknown as Env;
+  const env = { INTERNAL_SIGNING_KEY: orchestrator.env.INTERNAL_SIGNING_KEY, AGENT_AUDIT: d1, WorkOrchestrator: {} } as unknown as Env;
   const registry = createToolRegistry(env);
   registerRunTools(registry, env);
   // Audit row params: [id, ts, principal, tool, args_hash, outcome, detail].

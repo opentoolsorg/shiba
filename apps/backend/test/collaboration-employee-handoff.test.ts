@@ -137,7 +137,7 @@ vi.mock("agents/routing", () => ({
 
 function fixture() {
   const { database, sqlite } = customAgentD1();
-  const env = { AGENT_AUDIT: database, CodingOrchestrator: {} } as unknown as Env;
+  const env = { AGENT_AUDIT: database, WorkOrchestrator: {} } as unknown as Env;
   const send = async (path: string, method = "GET", body?: unknown) =>
     handleCollaboration(
       new Request(`https://worker.test/api/collaboration${path}`, {

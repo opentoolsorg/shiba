@@ -24,7 +24,7 @@ const OWNER = "owner@example.test";
 const SESSION = "11111111-1111-4111-8111-111111111111";
 const AGENT = `web:${OWNER}:${SESSION}`;
 const request = () => new Request("https://dashboard/artifact");
-const env = { CodingOrchestrator: {}, DASHBOARD_APPROVERS: OWNER } as unknown as Env;
+const env = { WorkOrchestrator: {}, DASHBOARD_APPROVERS: OWNER } as unknown as Env;
 function record(overrides: Record<string, unknown> = {}) {
   return { id: SESSION, userId: OWNER, agentName: AGENT, name: "Private chat", createdAt: 1, updatedAt: 2, ...overrides };
 }
@@ -52,7 +52,7 @@ it("does not accept a spoofed Access header as shared-artifact approver identity
 describe("named-session screenshot and E2E artifact authority", () => {
   it("denies a known unregistered isolated team executor even for its owning approver", async () => {
     expect((await assertSandboxArtifactAccess(request(), env, "team-sandbox", AGENT))?.status).toBe(404);
-    expect(mocks.getAgentByName).toHaveBeenCalledExactlyOnceWith(env.CodingOrchestrator, OWNER);
+    expect(mocks.getAgentByName).toHaveBeenCalledExactlyOnceWith(env.WorkOrchestrator, OWNER);
     expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(`https://internal/internal/web-sessions/${SESSION}`);
     // The stored pin must not fall through to an owner/shared run search.
     expect(mocks.fetch.mock.calls.some(([url]) => String(url).includes("/api/runs"))).toBe(false);
@@ -132,7 +132,7 @@ describe("generic screenshot and E2E download routes", () => {
     const response = await handler(new Request(`https://dashboard${path}`), imageEnv());
     expect(response?.status).toBe(404);
     expect(await response?.text()).not.toContain(privateBytes);
-    expect(mocks.getAgentByName).toHaveBeenCalledExactlyOnceWith(env.CodingOrchestrator, OWNER);
+    expect(mocks.getAgentByName).toHaveBeenCalledExactlyOnceWith(env.WorkOrchestrator, OWNER);
   });
 
   it.each(routes)("denies a $name from a registry entry marked as team-scoped", async ({ path, handler }) => {

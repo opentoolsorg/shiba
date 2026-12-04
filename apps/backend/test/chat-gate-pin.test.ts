@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 
@@ -19,7 +19,7 @@ type Delegate = {
 const LLM = { repoUrl: "https://github.com/o/b", task: "llm task", baseBranch: "main", publishPullRequest: false };
 
 function agent(messages: unknown[] = []) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: {}, GITHUB_TOKEN: "t" },
     state: { runs: [] } as OrchestratorState,
     messages,
@@ -34,7 +34,7 @@ const user = (shibaTask?: unknown) => ({
   ...(shibaTask !== undefined ? { metadata: { shibaTask } } : {}),
 });
 
-async function gate(instance: CodingOrchestrator, input: unknown = LLM, id = "call-1") {
+async function gate(instance: WorkOrchestrator, input: unknown = LLM, id = "call-1") {
   const delegate = instance.getTools()["delegate_coding_task"] as unknown as Delegate;
   const needs = await delegate.needsApproval(input, { toolCallId: id });
   return { needs, delegate, record: instance.state.pendingApprovals?.find((a) => a.approvalId === id) };

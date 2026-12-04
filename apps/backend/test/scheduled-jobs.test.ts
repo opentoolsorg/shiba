@@ -10,7 +10,7 @@ import { scheduledJobRegistry, scheduledJobs } from "../src/scheduled-jobs.js";
 vi.mock("@cloudflare/sandbox", () => ({ Sandbox: class {}, ContainerProxy: class {}, proxyToSandbox: vi.fn(), getSandbox: vi.fn() }));
 vi.mock("agents/routing", () => ({ getAgentByName: vi.fn(), routeAgentRequest: vi.fn() }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 vi.mock("../src/observability.js", () => ({ reportError: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../src/platform/queues.js", () => ({ dispatchQueueBatch: vi.fn().mockResolvedValue(undefined) }));
 

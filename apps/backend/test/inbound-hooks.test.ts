@@ -14,7 +14,7 @@ import type { FireAutomationDeps } from "../src/automation-runner.js";
 
 async function fixture() {
   const secret = generateInboundSecret();
-  const env = { MODEL_CREDENTIAL_KEY: "ab".repeat(32), CodingOrchestrator: {} } as unknown as Env;
+  const env = { MODEL_CREDENTIAL_KEY: "ab".repeat(32), WorkOrchestrator: {} } as unknown as Env;
   const automation = createAutomation({ id: "hook", prompt: "Review event", repoUrl: "https://github.com/owner/repo", triggers: [{ kind: "webhook" }] }).automation;
   automation.hookSecret = await sealInboundSecret(env, automation.id, secret);
   const data = new Map<string, unknown>([["state", { items: [automation] }]]);

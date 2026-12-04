@@ -262,7 +262,7 @@ describe("employee goal routes", () => {
     routing.getAgentByName.mockResolvedValue({ fetch: fetchStub });
 
     const awaitingReviewResponse = await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env);
-    expect(routing.getAgentByName).toHaveBeenCalledWith(f.env.CodingOrchestrator, "Alice@Example.Test");
+    expect(routing.getAgentByName).toHaveBeenCalledWith(f.env.WorkOrchestrator, "Alice@Example.Test");
     expect(awaitingReviewResponse?.status).toBe(200);
     const awaitingReview = await json<EmployeeGoalDetail>(must(awaitingReviewResponse));
     expect(awaitingReview.goal.state).toBe("awaiting_review");

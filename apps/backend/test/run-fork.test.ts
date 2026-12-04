@@ -5,7 +5,7 @@
  * the input hash all carry it.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import type { SpineEvent } from "@shiba/shared";
 import {
@@ -61,12 +61,12 @@ const CP0 = "refs/shiba/checkpoints/sbx-parent/0";
 const CP1 = "refs/shiba/checkpoints/sbx-parent/1";
 
 function agent() {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: {}, GITHUB_TOKEN: "test-token", DASHBOARD_APPROVERS: "U1" },
     name: "dashboard:test",
     ctx: { waitUntil: (promise: Promise<unknown>) => void promise.catch(() => undefined) },
     state: { runs: [] } as OrchestratorState,
-    setState(this: CodingOrchestrator, next: OrchestratorState) {
+    setState(this: WorkOrchestrator, next: OrchestratorState) {
       setStateLikeProduction(this, next);
     },
   });
@@ -82,7 +82,7 @@ const forkBody = (parentRunId: string, body: Record<string, unknown> = {}, princ
     body: JSON.stringify(body),
   });
 
-const resolveBody = (instance: CodingOrchestrator, approvalId: string) =>
+const resolveBody = (instance: WorkOrchestrator, approvalId: string) =>
   new Request("https://internal/api/approvals", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -90,7 +90,7 @@ const resolveBody = (instance: CodingOrchestrator, approvalId: string) =>
   });
 
 /** Mint a real run on the host, then stamp checkpoint signals onto it. */
-async function seedParent(instance: CodingOrchestrator, withCheckpoints: boolean) {
+async function seedParent(instance: WorkOrchestrator, withCheckpoints: boolean) {
   const run = createRun({
     runId: "run-parent",
     sandboxId: "sbx-parent",

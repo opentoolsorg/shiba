@@ -26,7 +26,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 async function fixture() {
   const { database, sqlite } = externalMcpD1();
-  const env = { AGENT_AUDIT: database, CodingOrchestrator: {}, MCP_TRUSTED_HOSTS: "mcp.example.com" } as unknown as Env;
+  const env = { AGENT_AUDIT: database, WorkOrchestrator: {}, MCP_TRUSTED_HOSTS: "mcp.example.com" } as unknown as Env;
   const schema = { type: "object", properties: { resourceId: { type: "string" }, body: { type: "string" } }, required: ["resourceId"], additionalProperties: false };
   let remote = [
     { name: "read_item", description: "Read selected record", inputSchema: schema },

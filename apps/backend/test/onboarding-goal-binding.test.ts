@@ -5,7 +5,7 @@ import { preparedGoal } from "./fixtures/onboarding-goal.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { createSkill, reviewSkill, activateSkill } from "../src/skills-store.js";
-import { CodingOrchestrator, delegateInputSchema, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, delegateInputSchema, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { handleRuns } from "../src/runs-routes.js";
 import type { createRun } from "../src/runs.js";
@@ -19,7 +19,7 @@ vi.mock("agents/agent-tools", () => ({ agentTool: () => ({ execute: mocks.execut
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 vi.mock("agents/routing", () => ({ getAgentByName: async () => ({ fetch: async (request: Request) => {
   mocks.forwarded.push(await request.clone().json());
-  return (mocks.target as CodingOrchestrator).onRequest(request);
+  return (mocks.target as WorkOrchestrator).onRequest(request);
 } }) }));
 vi.mock("../src/request-auth.js", async (original) => ({
   ...await original<typeof import("../src/request-auth.js")>(),
@@ -28,13 +28,13 @@ vi.mock("../src/request-auth.js", async (original) => ({
 }));
 
 async function fixture() {
-  const env = { ...productionEnvStubs(), AGENT_AUDIT: customAgentD1().database, CodingOrchestrator: {}, Sandbox: {} } as unknown as Env;
+  const env = { ...productionEnvStubs(), AGENT_AUDIT: customAgentD1().database, WorkOrchestrator: {}, Sandbox: {} } as unknown as Env;
   const employee = await createCustomAgent(env, "self-hosted", "research", { name: "Research", instructions: "Produce an editable draft", harness: "opencode" });
   const goal = await preparedGoal(env, "owner@example.test", employee.id, employee.version);
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype), {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype), {
     name: "owner@example.test", env, state: { runs: [] },
     setState(next: OrchestratorState) { setStateLikeProduction(this, next); },
-  }) as CodingOrchestrator;
+  }) as WorkOrchestrator;
   mocks.target = instance;
   const http = (extra: Record<string, unknown> = {}) => handleRuns(new Request("https://shiba.test/api/runs", {
     method: "POST", headers: { "Content-Type": "application/json", Origin: "https://shiba.test" },

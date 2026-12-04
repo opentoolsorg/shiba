@@ -3,7 +3,7 @@
  * the scoped exec trail, the DO route, and the MCP tool registrations.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { COMPUTER_TOOL_NAMES, LOCAL_INTAKE_HEADER, runInputHash, type RunSignal } from "@shiba/shared";
 import {
@@ -71,7 +71,7 @@ const okExec = vi.fn(async (_cmd: string): Promise<ExecResult> => ({
 
 function agent() {
   const storage = new Map<string, unknown>();
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: {} },
     name: "dashboard:test",
     ctx: { storage: { kv: {
@@ -79,13 +79,13 @@ function agent() {
       put: (key: string, value: unknown) => storage.set(key, structuredClone(value)),
     } }, waitUntil: (promise: Promise<unknown>) => void promise.catch(() => undefined) },
     state: { runs: [] } as OrchestratorState,
-    setState(this: CodingOrchestrator, next: OrchestratorState) {
+    setState(this: WorkOrchestrator, next: OrchestratorState) {
       setStateLikeProduction(this, next);
     },
   });
 }
 
-function seedRun(instance: CodingOrchestrator, status: "running" | "completed") {
+function seedRun(instance: WorkOrchestrator, status: "running" | "completed") {
   const run = {
     ...createRun({
       runId: "run-1",
@@ -553,7 +553,7 @@ describe("screen_* MCP tools", () => {
   it("register under sandbox:exec like the other mutating tools", async () => {
     const { createToolRegistry } = await import("../src/mcp-gateway.js");
     const { registerScreenTools } = await import("../src/mcp-screen-tools.js");
-    const env = { AGENT_AUDIT: undefined, CodingOrchestrator: {} } as never;
+    const env = { AGENT_AUDIT: undefined, WorkOrchestrator: {} } as never;
     const registry = createToolRegistry(env);
     registerScreenTools(registry, env);
     const tools = registry.tools();

@@ -39,7 +39,7 @@ async function fixture(enabled = true) {
     return held ? await held : aiResponse("Fixture text response");
   });
   const env = { AGENT_AUDIT: db.database, AI: { run }, SHIBA_TEAM_MODEL_SESSIONS: enabled ? "1" : "0", SHIBA_TEAM_MODEL_MODEL: TEAM_MODEL_TEXT_MODEL } as unknown as Env;
-  for (const field of ["CodingOrchestrator", "Sandbox", "Memory", "OPEN_CONNECTOR", "OPEN_CONNECTOR_ADMIN_TOKEN", "AI_GATEWAY_TOKEN", "GITHUB_TOKEN", "SLACK_BOT_TOKEN"])
+  for (const field of ["WorkOrchestrator", "Sandbox", "Memory", "OPEN_CONNECTOR", "OPEN_CONNECTOR_ADMIN_TOKEN", "AI_GATEWAY_TOKEN", "GITHUB_TOKEN", "SLACK_BOT_TOKEN"])
     Object.defineProperty(env, field, { get() { throw new Error(`Team text must not access ${field}`); } });
   const workspace = await createTeamWorkspace(env, OPERATOR, { name: "Funded workspace" });
   const other = await createTeamWorkspace(env, "other@example.test", { name: "Other workspace" });

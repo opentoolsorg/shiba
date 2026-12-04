@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { unzipSync } from "fflate";
 import type { UIMessageChunk } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { OpenCodeAgent } from "../src/agents/opencode-agent.js";
 import { handleArtifactDownload } from "../src/artifact-download.js";
 import { tokenizeCommand } from "../src/exec-allowlist.js";
@@ -107,7 +107,7 @@ function fixture(mode: "local-outputs" | "outputs" | "empty" | "storage-failure"
     ...(mode === "missing-config" ? {} : { ARTIFACT_SIGNING_KEY: "test-ephemeral-signing-key-32-bytes", ARTIFACTS: { put, get } }),
   } as unknown as Env;
   const storage = { get: async () => undefined, put: async () => {}, delete: async () => {}, list: async () => new Map() };
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name: mode === "local-outputs" ? "U_PHASE1" : THREAD, env, messages: [], state: { runs: [] } as OrchestratorState,
     ctx: { storage, waitUntil: (promise: Promise<unknown>) => held.push(promise) },
     setState(next: OrchestratorState) {

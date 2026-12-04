@@ -49,7 +49,7 @@ export const OPENCODE_PROVIDERS = [
  * Providers OpenCode reaches through @ai-sdk/openai-compatible. The base URL
  * names the real host so egress can match it; the key stays a placeholder.
  */
-const OPENAI_COMPATIBLE_PROVIDERS: Partial<Record<string, { name: string; baseURL: string }>> = {
+export const OPENAI_COMPATIBLE_PROVIDERS: Partial<Record<string, { name: string; baseURL: string }>> = {
   "github-copilot": { name: "GitHub Copilot", baseURL: "https://api.githubcopilot.com" },
   "kimi-code": { name: "Kimi Code", baseURL: "https://api.kimi.ai/coding/v1" },
   meta: { name: "Meta Model API", baseURL: "https://api.meta.ai/v1" },

@@ -35,7 +35,7 @@ export function localDispatchNameFor(env: Pick<Env, "SHIBA_SCOPED_DO">, scope: D
 }
 
 export async function orchestratorFor(env: Env, scope: DoScope) {
-  return getAgentByName(env.CodingOrchestrator, orchestratorNameFor(env, scope));
+  return getAgentByName(env.WorkOrchestrator, orchestratorNameFor(env, scope));
 }
 
 export function automationsFor(env: Env, scope: DoScope) {

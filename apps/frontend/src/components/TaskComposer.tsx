@@ -194,6 +194,7 @@ const HARNESS_OPTIONS: { value: string; label: string; desc: string }[] = [
     desc: "Your ChatGPT subscription — no AI Gateway token",
   },
   { value: "pi", label: "Pi", desc: "Earendil Pi agent — Anthropic, OpenAI, Google, xAI" },
+  { value: "builtin", label: "Shiba agent", desc: "Shiba's built-in agent — any API-key model, no CLI" },
 ];
 
 // Only these harnesses declare local support — the backend refuses anything

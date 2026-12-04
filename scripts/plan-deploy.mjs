@@ -199,7 +199,7 @@ function collectDeclared(cfg) {
 // Real shape (wrangler 4.x):
 //   Your Worker has access to the following bindings:
 //   Binding                          Resource
-//   env.CodingOrchestrator (CodingOrchestrator)   Durable Object
+//   env.WorkOrchestrator (WorkOrchestrator)   Durable Object
 //   env.GATEWAY_ID ("default")       Environment Variable
 //   The following containers are available:
 //   - shiba-ai-coworker-sandbox (/repo/Dockerfile)

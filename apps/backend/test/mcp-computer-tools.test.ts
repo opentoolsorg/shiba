@@ -32,7 +32,7 @@ const principal: TokenRecord = {
 function setup() {
   const env = {
     AGENT_AUDIT: new FakeD1(),
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     INTERNAL_SIGNING_KEY: "test-signing-key-with-at-least-32-chars",
   } as unknown as Env;
   const registry = createToolRegistry(env);

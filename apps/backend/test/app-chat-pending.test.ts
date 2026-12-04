@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { loadThreadMessages } from "../../frontend/src/agent-threads";
 
 // Regression guard for the one-shot 403 on
-// /agents/coding-orchestrator/identity-pending/get-messages.
+// /agents/work-orchestrator/identity-pending/get-messages.
 //
 // useAgentChat's prefetch gate is `getInitialMessages ? true : !!agentUrl`.
 // The pending placeholder URL is truthy, so making getInitialMessages
