@@ -87,6 +87,7 @@ import {
 import { DashboardView } from "./components/DashboardView";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
+import { FilesPanel } from "./components/FilesPanel";
 import {
   type FirstRunProgressSnapshot,
   type FirstRunStepId,
@@ -4720,7 +4721,7 @@ export function App(): React.JSX.Element {
         onSearchClick={() => setCommandMenuOpen(true)}
       />
     );
-  } else if (["integrations", "skills", "agents", "providers", "spaces"].includes(mainView)) {
+  } else if (["integrations", "skills", "agents", "spaces"].includes(mainView)) {
     destinationPanel = (
       <ExtensionsPanel
         {...panelProps}
@@ -4729,6 +4730,30 @@ export function App(): React.JSX.Element {
           if (isNavId(id)) openView(id);
         }}
         onSearchClick={() => setCommandMenuOpen(true)}
+      />
+    );
+  } else if (["files", "notes", "projects", "outputs"].includes(mainView)) {
+    destinationPanel = (
+      <FilesPanel
+        {...panelProps}
+        active={mainView}
+        onSelect={(id) => {
+          if (isNavId(id)) openView(id);
+        }}
+      />
+    );
+  } else if (mainView === "providers") {
+    // Providers is a Settings view: show the Settings panel; picking another section opens Settings there.
+    destinationPanel = (
+      <SettingsPanel
+        {...panelProps}
+        active="providers"
+        onSelect={(section) => {
+          if (section === "providers") return;
+          setSettingsSection(section);
+          openView("settings");
+        }}
+        onBack={() => openView(DEFAULT_VIEW)}
       />
     );
   } else if (mainView === "inbox") {
