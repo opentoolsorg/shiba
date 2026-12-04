@@ -632,7 +632,7 @@ describe("threadless bot page", () => {
   it("shows that bot's own empty surface with one action and no previous conversation", () => {
     const onStart = vi.fn();
     render(<BotThreadlessState name="Engineering bot" onStart={onStart} />);
-    expect(screen.getByRole("heading", { name: "Engineering bot has no thread yet" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "What should Engineering bot work on?" })).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start a thread with Engineering bot" }));
     expect(onStart).toHaveBeenCalledOnce();

@@ -298,7 +298,7 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Your employee roster" })).toBeTruthy();
-    expect(screen.queryByText(/has no thread yet/)).toBeNull();
+    expect(screen.queryByText(/What should .+ work on\?/)).toBeNull();
   });
 
   it("shows employee threads in personal Chat despite a legacy collapsed sidebar preference", async () => {
@@ -912,12 +912,12 @@ describe("app Work and Threads routing", () => {
   it("opens the Employees landing at root and after popstate, with the rail on Employees", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
-    await screen.findByText(/Shiba has no thread yet/);
+    await screen.findByText(/What should Shiba work on\?/);
     expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("heading", { name: "Your employee roster" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Work" }));
     act(() => { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); });
-    await screen.findByText(/Shiba has no thread yet/);
+    await screen.findByText(/What should Shiba work on\?/);
     expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
   });
 
@@ -1514,7 +1514,7 @@ describe("app Work and Threads routing", () => {
   it("switches destinations with Alt+number shortcuts", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
-    await screen.findByText(/Shiba has no thread yet/);
+    await screen.findByText(/What should Shiba work on\?/);
     fireEvent.keyDown(window, { key: "2", code: "Digit2", altKey: true });
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
   });
@@ -2225,7 +2225,7 @@ describe("bot page without a thread", () => {
 
     await openBotFromAgentsView(/Engineering bot/);
 
-    await screen.findByRole("heading", { name: "Engineering bot has no thread yet" });
+    await screen.findByRole("heading", { name: "What should Engineering bot work on?" });
     expect(screen.queryByTestId("task-composer")).toBeNull();
     expect(screen.queryByLabelText(/Thread name|Rename thread/i)).toBeNull();
     await waitFor(() => expect(new URLSearchParams(window.location.search).has("session")).toBe(false));
@@ -2236,7 +2236,7 @@ describe("bot page without a thread", () => {
       body: JSON.stringify({ name: "Engineering bot", metadata: { customAgentId: engineering.id } }),
     })));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe("55555555-5555-4555-8555-555555555555"));
-    expect(screen.queryByRole("heading", { name: "Engineering bot has no thread yet" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "What should Engineering bot work on?" })).toBeNull();
   });
 
   it("keeps thread rename available when prior work exists", async () => {
@@ -2307,7 +2307,7 @@ describe("bot page without a thread", () => {
     // The panel can re-mount while the registry settles, so look it up fresh each time.
     const engineeringRow = await waitFor(() => within(screen.getByRole("list", { name: "Employees" })).getByRole("button", { name: employeeRowName("Engineering bot") }));
     fireEvent.click(engineeringRow);
-    await screen.findByRole("heading", { name: "Engineering bot has no thread yet" });
+    await screen.findByRole("heading", { name: "What should Engineering bot work on?" });
     expect(request.mock.calls.filter(([url, options]) => String(url) === "/api/sessions" && (options as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
     expect(screen.getByRole("button", { name: "Start a thread with Engineering bot" })).toBeTruthy();
   });
@@ -2329,7 +2329,7 @@ describe("bot page without a thread", () => {
         : bots(url, options)));
     render(<App />);
 
-    const emptyPage = { name: "Engineering bot has no thread yet" };
+    const emptyPage = { name: "What should Engineering bot work on?" };
     const employees = await screen.findByRole("list", { name: "Employees" });
     fireEvent.click(within(employees).getByRole("button", { name: employeeRowName("Engineering bot") }));
     await screen.findByRole("heading", emptyPage);
@@ -2580,12 +2580,12 @@ describe("bot page without a thread", () => {
     render(<App />);
     await openSidebarThread(/Competitor brief/, "Research bot");
     await openBotFromAgentsView(/Engineering bot/);
-    await screen.findByRole("heading", { name: "Engineering bot has no thread yet" });
+    await screen.findByRole("heading", { name: "What should Engineering bot work on?" });
 
     await act(async () => { release?.(); await held; });
     await act(async () => { await Promise.resolve(); });
 
-    expect(screen.getByRole("heading", { name: "Engineering bot has no thread yet" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "What should Engineering bot work on?" })).toBeTruthy();
     await waitFor(() => expect(new URLSearchParams(window.location.search).has("session")).toBe(false));
     expect(screen.queryAllByRole("navigation", { name: "Breadcrumb" }).map((nav) => nav.textContent).join(" ")).not.toContain("Research bot");
   });
