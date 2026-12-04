@@ -3,7 +3,6 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
-  PanelLeft,
   Plus,
   Search,
   Webhook,
@@ -13,6 +12,7 @@ import { useSetupStatus } from "../live-status";
 import { LoadErrorState } from "./LoadErrorState";
 import { useCustomAgentOptions } from "./CustomAgentsView";
 import { ContextPanel, MainCard, PanelNavItem, type Scope } from "./ui/ContextPanel";
+import { ViewHeader } from "./ui/ViewChrome";
 
 export interface AutomationRecord {
   id: string;
@@ -504,45 +504,7 @@ export function AutomationsView({
 
   return (
     <MainCard className={className}>
-      {/* 48px Header */}
-      <header className="flex min-h-[48px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#e4e4e7] px-4 py-0.5 select-none dark:border-zinc-800">
-        <div className="flex items-center gap-2.5 min-w-0">
-          {onToggleSidebar ? (
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-expanded={!sidebarCollapsed}
-              className="flex size-7 items-center justify-center rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 min-h-11"
-            >
-              <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          ) : null}
-
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
-            <ol className="flex items-center gap-1.5 min-w-0">
-              <li className="flex items-center gap-1.5 min-w-0">
-                <span className="text-[14px] text-[#71717a] dark:text-zinc-400 truncate">{scopeLabel}</span>
-              </li>
-              <li className="flex items-center gap-1.5 min-w-0">
-                <ChevronRight className="size-3.5 text-[#71717a] dark:text-zinc-500 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <span className="text-[14px] text-[#71717a] dark:text-zinc-400 truncate">Automations</span>
-              </li>
-              <li className="flex items-center gap-1.5 min-w-0">
-                <ChevronRight className="size-3.5 text-[#71717a] dark:text-zinc-500 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <h1 className="text-[14px] font-medium text-[#0a0a0a] dark:text-zinc-100 truncate" aria-current="page">
-                  {tabLabel}
-                </h1>
-              </li>
-            </ol>
-            {automations && automations.length > 0 ? (
-              <span className="ml-2 rounded-full bg-[#f4f4f5] dark:bg-zinc-800 px-2 py-0.5 text-xs text-[#71717a] dark:text-zinc-400 tabular-nums">
-                {automations.length}
-              </span>
-            ) : null}
-          </nav>
-        </div>
-
+      <ViewHeader workspace={scopeLabel} section="Automations" view={tabLabel} count={automations && automations.length > 0 ? String(automations.length) : undefined} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
         <div className="ml-auto flex flex-wrap items-center justify-between gap-2 max-sm:w-full sm:justify-end">
           <label className="relative flex w-full items-center sm:w-48">
             <Search className="absolute left-2.5 size-3.5 text-[#71717a] dark:text-zinc-400 pointer-events-none" />
@@ -591,7 +553,7 @@ export function AutomationsView({
             New automation
           </button>
         </div>
-      </header>
+      </ViewHeader>
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto p-4 lg:p-6 min-h-0 text-[#0a0a0a] dark:text-zinc-100">

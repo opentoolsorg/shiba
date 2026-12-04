@@ -30,6 +30,7 @@ import {
   type WebThread,
 } from "./agent-threads";
 import {
+  areaForView,
   areaShortcutTarget,
   APP_NAV_DESTINATIONS,
   isAppNavView,
@@ -133,6 +134,7 @@ import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
 import { Tooltip } from "./components/Tooltip";
 import { UiBlockQuestions } from "./components/UiBlockQuestions";
 import { MainCard, type Scope } from "./components/ui/ContextPanel";
+import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { WorkView, type WorkViewMode } from "./components/WorkView";
@@ -502,6 +504,17 @@ const DEFAULT_VIEW: MainView = "custom-agents";
 function settingsSectionFromSearch(search: string): string {
   return normalizeSettingsSection(new URLSearchParams(search).get("section") || "overview");
 }
+/** Views that carry no header of their own; the app renders the shared view header above them. */
+const AREA_HEADER_VIEWS: readonly MainView[] = [
+  "files",
+  "notes",
+  "projects",
+  "outputs",
+  "team",
+  "remote",
+  "employee-tools",
+  "chief-of-staff",
+];
 /** Views that work inside a team workspace; every other view is personal-only. */
 const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "home",
@@ -5249,6 +5262,15 @@ export function App(): React.JSX.Element {
 
         <div className="shiba-app-content flex-1 flex min-w-0 min-h-0">
           <MainCard className="!rounded-none !border-0 !bg-transparent !shadow-none">
+            {AREA_HEADER_VIEWS.includes(mainView) ? (
+              <ViewHeader
+                workspace={teamWorkspace?.name ?? "Personal"}
+                section={areaForView(mainView).label}
+                view={navigationLabel(mainView)}
+                sidebarCollapsed={sessionsCollapsed}
+                onToggleSidebar={toggleSessionsCollapsed}
+              />
+            ) : null}
             {inboxMounted && privateDataEnabled ? (
               <div
                 className="flex flex-1 flex-col h-full min-h-0 overflow-hidden"
@@ -5994,6 +6016,14 @@ export function App(): React.JSX.Element {
                   aria-busy={busy}
                 >
                   {botPage !== "chat" ? (
+                    <>
+                    <ViewHeader
+                      workspace={teamWorkspace?.name ?? "Personal"}
+                      section="Employees"
+                      view={chatAgent.name}
+                      sidebarCollapsed={sessionsCollapsed}
+                      onToggleSidebar={toggleSessionsCollapsed}
+                    />
                     <BotThreadlessState
                       name={chatAgent.name}
                       slug={activeEmployee?.slug}
@@ -6007,6 +6037,7 @@ export function App(): React.JSX.Element {
                       message={botPageMessage ?? undefined}
                       onStart={() => void startSidebarAgentThread(activeEmployee)}
                     />
+                    </>
                   ) : (
                     <>
                       <AgentChatHeader
@@ -6057,6 +6088,8 @@ export function App(): React.JSX.Element {
                             : undefined
                         }
                         workspaceLabel={teamWorkspace?.name ?? "Personal"}
+                        sidebarCollapsed={sessionsCollapsed}
+                        onToggleSidebar={toggleSessionsCollapsed}
                         threadAccessory={
                           <>
                             {sessionApiAvailable &&
@@ -6084,9 +6117,6 @@ export function App(): React.JSX.Element {
                           </>
                         }
                         actions={[
-                          ...(sessionsCollapsed
-                            ? [{ label: "Show sidebar", onSelect: toggleSessionsCollapsed }]
-                            : []),
                           {
                             label: "Start shared conversation",
                             onSelect: () => {
@@ -7167,6 +7197,8 @@ export function App(): React.JSX.Element {
                   <CustomAgentsView
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
                     onOpenWorkspace={setWorkspaceEmployee}
+                    sidebarCollapsed={sessionsCollapsed}
+                    onToggleSidebar={toggleSessionsCollapsed}
                     workspaceId={teamWorkspaceId || undefined}
                     actorId={orchestratorName ?? undefined}
                     draftScope={
@@ -7262,7 +7294,11 @@ export function App(): React.JSX.Element {
                 }
               />
             ) : mainView === "agents" ? (
-              <AgentsView />
+              <AgentsView
+                workspace={teamWorkspace?.name ?? "Personal"}
+                sidebarCollapsed={sessionsCollapsed}
+                onToggleSidebar={toggleSessionsCollapsed}
+              />
             ) : mainView === "integrations" ? (
               <IntegrationsView
                 onNavigate={openView}
@@ -7276,6 +7312,8 @@ export function App(): React.JSX.Element {
                 allowPersonalScope={!restrictedTeamMember}
                 onPersonalScope={() => teamDirectory.selectWorkspace("")}
                 onChooseWorkspace={() => openView("team")}
+                sidebarCollapsed={sessionsCollapsed}
+                onToggleSidebar={toggleSessionsCollapsed}
               />
             ) : mainView === "remote" ? (
               <RemoteAccessView />
@@ -7292,6 +7330,8 @@ export function App(): React.JSX.Element {
                 section={settingsSection}
                 onSectionChange={setSettingsSection}
                 onBack={closeSettings}
+                sidebarCollapsed={sessionsCollapsed}
+                onToggleSidebar={toggleSessionsCollapsed}
                 onNavigate={openView}
                 onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
                 scope={scope}
