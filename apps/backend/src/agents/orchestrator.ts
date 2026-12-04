@@ -11094,6 +11094,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
             ...(run.expectedDeliverables !== undefined ? { expectedDeliverables: run.expectedDeliverables } : {}),
             ...(run.deliverables !== undefined ? { deliverables: run.deliverables } : {}),
             ...(run.artifactBundle !== undefined ? { artifactBundle: run.artifactBundle } : {}),
+            ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
           })),
           processes: Object.values(this.state?.leakedContainers ?? {}),
         },

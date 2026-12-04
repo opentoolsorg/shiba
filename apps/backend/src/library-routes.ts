@@ -14,13 +14,14 @@ import { ORCHESTRATOR_NAME } from "./slack-routes.js";
 import { isApprover, parseApproverAllowlist } from "./slack-approval.js";
 import { readRoutines, routineMetadata } from "./routine-metadata.js";
 import { deliverableResponse, deliverableViewOptions } from "./deliverable-response.js";
-import { resolveRunStoreTarget } from "./runs-routes.js";
+import { isTeamScopedRecord, resolveRunStoreTarget } from "./runs-routes.js";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
 const LIBRARY_ITEM_LIMIT = 500;
 const ARCHIVE_TYPE = "application/json";
 
-type RunRecord = Pick<DelegatedRun, "runId" | "task" | "status" | "createdAt" | "updatedAt" | "archivedAt" | "sandboxId" | "customAgentId" | "routineRun" | "attachments" | "deliverables" | "artifactBundle" | "expectedDeliverables">;
+type RunRecord = Pick<DelegatedRun, "runId" | "task" | "status" | "createdAt" | "updatedAt" | "archivedAt" | "sandboxId" | "customAgentId" | "routineRun" | "attachments" | "deliverables" | "artifactBundle" | "expectedDeliverables" | "orgId">;
+type LibraryRun = RunRecord & { sessionId?: string; byteLinks?: boolean };
 type FileRow = { id: string; folder_id: string | null; folder_name?: string | null; name: string; mime: string; size: number; sha256: string; created_at: number; updated_at: number; archived_at: number | null };
 
 async function identity(request: Request, env: Env): Promise<{ error: Response } | { userId: string; org: ResolvedOrgAuth }> {
@@ -39,7 +40,7 @@ function sessionForAgent(name: string, owner: string, sharedName: string, teamSc
   return undefined;
 }
 
-async function readRunStates(env: Env, names: string[], owner: string, sharedName: string, teamScope: boolean) {
+async function readRunStates(env: Env, names: string[], owner: string, sharedName: string, teamScope: boolean, orgId: string) {
   const states = await Promise.all(names.map(async (name) => {
     try {
       const stub = await getAgentByName(env.CodingOrchestrator, name);
@@ -47,16 +48,18 @@ async function readRunStates(env: Env, names: string[], owner: string, sharedNam
       if (!response.ok) return { runs: [] as RunRecord[], failed: true };
       const body = await response.json().catch(() => ({})) as { runs?: RunRecord[] };
       const sessionId = sessionForAgent(name, owner, sharedName, teamScope);
-      return { runs: (body.runs ?? []).map((run) => ({ ...run, sessionId, storeOwner: name })), failed: false };
+      const byteLinks = !teamScope && (name === owner || parseSessionAgentName(name)?.userId === owner);
+      const visible = (body.runs ?? []).filter((run) => teamScope ? !run.orgId || run.orgId === orgId : !isTeamScopedRecord(run));
+      return { runs: visible.map((run): LibraryRun => ({ ...run, sessionId, byteLinks })), failed: false };
     } catch {
       return { runs: [] as RunRecord[], failed: true };
     }
   }));
-  const byId = new Map<string, RunRecord & { sessionId?: string }>();
+  const byId = new Map<string, LibraryRun>();
   let failed = false;
   for (const state of states) {
     failed ||= state.failed;
-    for (const run of state.runs) if (!run.archivedAt) byId.set(run.runId, run as RunRecord & { sessionId?: string });
+    for (const run of state.runs) if (!run.archivedAt && !byId.get(run.runId)?.byteLinks) byId.set(run.runId, run);
   }
   return { runs: [...byId.values()], failed };
 }
@@ -66,7 +69,7 @@ function clip(text: string | undefined, length = 140) {
   return clean.length > length ? `${clean.slice(0, length - 1)}…` : clean;
 }
 
-function runContext(run: RunRecord & { sessionId?: string }, agents: Map<string, string>, automations: Map<string, string>) {
+function runContext(run: LibraryRun, agents: Map<string, string>, automations: Map<string, string>) {
   const agentName = run.customAgentId ? agents.get(run.customAgentId) : undefined;
   const workflowId = run.routineRun?.automationId;
   return {
@@ -85,7 +88,7 @@ function libraryOrchestratorNames(names: string[], userId: string, orgId: string
   return names.filter((name) => name === owner || parseSessionAgentName(name)?.userId === owner);
 }
 
-function artifactItems(runs: Array<RunRecord & { sessionId?: string }>, agents: Map<string, string>, automations: Map<string, string>, now: number, teamScope: boolean): LibraryItem[] {
+function artifactItems(runs: LibraryRun[], agents: Map<string, string>, automations: Map<string, string>, now: number): LibraryItem[] {
   const items: LibraryItem[] = [];
   for (const run of runs) {
     const context = runContext(run, agents, automations);
@@ -110,13 +113,13 @@ function artifactItems(runs: Array<RunRecord & { sessionId?: string }>, agents: 
         createdAt: run.createdAt,
         updatedAt: run.updatedAt,
         description: `Attached to run: ${contextText}`,
-        ...(teamScope ? {} : { downloadPath: `/api/library/run-attachments/${encodeURIComponent(run.runId)}/${index}${query}`, previewPath: `/api/library/run-attachments/${encodeURIComponent(run.runId)}/${index}${query}` }),
+        ...(!run.byteLinks ? {} : { downloadPath: `/api/library/run-attachments/${encodeURIComponent(run.runId)}/${index}${query}`, previewPath: `/api/library/run-attachments/${encodeURIComponent(run.runId)}/${index}${query}` }),
         source: { kind: "run-attachment", label: "Run attachment", ...sourceBase },
       });
     }
     for (const [index, deliverable] of (run.deliverables ?? []).entries()) {
       const query = run.sessionId ? `?session=${encodeURIComponent(run.sessionId)}` : "";
-      const path = teamScope ? undefined : `/api/runs/${encodeURIComponent(run.runId)}/deliverables/${index}${query}`;
+      const path = !run.byteLinks ? undefined : `/api/runs/${encodeURIComponent(run.runId)}/deliverables/${index}${query}`;
       items.push({
         id: `run-deliverable:${run.runId}:${index}`,
         type: libraryFileTypeFor(deliverable.mediaType, deliverable.path),
@@ -142,7 +145,7 @@ function artifactItems(runs: Array<RunRecord & { sessionId?: string }>, agents: 
         createdAt: run.updatedAt,
         updatedAt: run.updatedAt,
         description: `Workspace output archive from run: ${contextText}`,
-        downloadPath: run.artifactBundle.downloadUrl,
+        ...(run.byteLinks ? { downloadPath: run.artifactBundle.downloadUrl } : {}),
         source: { kind: "workspace-archive", label: "Workspace archive", ...sourceBase },
       });
     }
@@ -182,7 +185,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
     const index = Number(attachmentMatch[2]);
     const run = state.runs?.find((item) => item.runId === runId);
     const attachment = run?.attachments?.[index];
-    if (!run || !attachment) return json({ error: "Attachment not found." }, 404);
+    if (!run || !attachment || isTeamScopedRecord(run)) return json({ error: "Attachment not found." }, 404);
     const object = await env.ATTACHMENTS.get(runAttachmentObjectKey(target.agentName, attachment.sha256));
     if (!object || object.size !== attachment.size) return json({ error: "Attachment not found." }, 404);
     const bytes = await object.arrayBuffer();
@@ -245,10 +248,10 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
 
   const discovery = await orchestratorNames(env, auth.userId, auth.org.orgId);
   const sharedName = orchestratorNameFor(env, { workspaceId: auth.org.orgId });
-  const state = await readRunStates(env, libraryOrchestratorNames(discovery.names, auth.userId, auth.org.orgId, env), auth.userId.trim() || ORCHESTRATOR_NAME, sharedName, teamScope);
+  const state = await readRunStates(env, libraryOrchestratorNames(discovery.names, auth.userId, auth.org.orgId, env), auth.userId.trim() || ORCHESTRATOR_NAME, sharedName, teamScope, auth.org.orgId);
   if (discovery.failed || state.failed) incompleteSources.add("runs");
   truncated ||= discovery.truncated;
-  items.push(...artifactItems(state.runs, agentNames, automations, now, teamScope));
+  items.push(...artifactItems(state.runs, agentNames, automations, now));
 
   try {
     const archives = await env.AGENT_AUDIT.prepare(
@@ -262,7 +265,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
         mime: ARCHIVE_TYPE,
         createdAt: row.created_at,
         description: `Captured terminal output for run ${row.run_id}`,
-        downloadPath: `/api/run-output-archives/${row.id}`,
+        ...(teamScope ? {} : { downloadPath: `/api/run-output-archives/${row.id}` }),
         source: { kind: "output-archive", label: "Output archive", runId: row.run_id, sessionId: row.session_id },
       });
     }

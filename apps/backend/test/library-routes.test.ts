@@ -145,3 +145,84 @@ describe("GET /api/library", () => {
   });
 });
 
+
+describe("library team and shared-store scope", () => {
+  const hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  const bundle = (now: number) => ({ path: "out.zip", mediaType: "application/zip", bytes: 9, sha256: "c".repeat(64), downloadUrl: "/api/artifacts/signed", expiresAt: now + 60_000 });
+  type Body = import("@shiba/shared").LibraryResponse;
+
+  it("fences team-scoped records out of personal aggregation and attachment bytes", async () => {
+    const { env } = fixture();
+    env.CodingOrchestrator = {} as never;
+    let bytesRead = 0;
+    env.ATTACHMENTS = { get: async () => { bytesRead += 1; return { size: 3, arrayBuffer: async () => new TextEncoder().encode("abc").buffer as ArrayBuffer }; } } as never;
+    const teamRun = { ...artifactRun(), runId: "run-team", orgId: "team:ws" };
+    internal.fetch.mockImplementation(async (name: string, req: Request) => {
+      const path = new URL(req.url).pathname;
+      if (path === "/internal/web-sessions") return Response.json({ sessions: [] });
+      if (path === "/internal/operational-state" && name === "alice") return Response.json({ runs: [artifactRun(), teamRun], processes: [] });
+      return Response.json({ error: "not found" }, { status: 404 });
+    });
+    const list = await (await handleLibrary(request("alice", "personal"), env))!.json() as Body;
+    expect(list.items.some((item) => item.source.runId === "run-team")).toBe(false);
+    expect(list.items.some((item) => item.source.runId === "run-artifact")).toBe(true);
+    const denied = await handleLibrary(request("alice", "personal", "/api/library/run-attachments/run-team/0?session=default"), env);
+    expect(denied?.status).toBe(404);
+    expect(bytesRead).toBe(0);
+  });
+
+  it("keeps team scope metadata-only and drops other workspaces' runs", async () => {
+    const { env, sqlite } = fixture();
+    sqlite.exec("CREATE TABLE IF NOT EXISTS run_output_archive_reservations (id TEXT PRIMARY KEY, run_id TEXT, session_id TEXT, owner_id TEXT, state TEXT, created_at INTEGER, expires_at INTEGER)");
+    sqlite.prepare("INSERT INTO run_output_archive_reservations VALUES ('arc1','run-mine','default','alice','reserved',1,?)").run(Date.now() + 60_000);
+    env.CodingOrchestrator = {} as never;
+    const now = Date.now();
+    internal.fetch.mockImplementation(async (_name: string, req: Request) => {
+      if (new URL(req.url).pathname !== "/internal/operational-state") return Response.json({}, { status: 404 });
+      return Response.json({ runs: [
+        { ...artifactRun(now), runId: "run-mine", orgId: "team:ws", artifactBundle: bundle(now) },
+        { ...artifactRun(now), runId: "run-other", orgId: "team:other", artifactBundle: bundle(now) },
+      ], processes: [] });
+    });
+    const body = await (await handleLibrary(request(), env))!.json() as Body;
+    const runIds = new Set(body.items.map((item) => item.source.runId));
+    expect(runIds.has("run-mine")).toBe(true);
+    expect(runIds.has("run-other")).toBe(false);
+    expect(body.items.some((item) => item.source.kind === "workspace-archive")).toBe(true);
+    expect(body.items.filter((item) => item.source.kind !== "knowledge-file").every((item) => !item.downloadPath && !item.previewPath)).toBe(true);
+  });
+
+  it("never returns byte capabilities to a non-approver team member from the unscoped default store", async () => {
+    const { env } = fixture();
+    env.CodingOrchestrator = {} as never;
+    const now = Date.now();
+    internal.fetch.mockImplementation(async () => Response.json({ runs: [{ ...artifactRun(now), artifactBundle: bundle(now) }], processes: [] }));
+    const body = await (await handleLibrary(request("alice", "team"), env))!.json() as Body;
+    const runItems = body.items.filter((item) => item.source.runId === "run-artifact");
+    expect(runItems).toHaveLength(3);
+    expect(runItems.every((item) => !item.downloadPath && !item.previewPath)).toBe(true);
+    expect(JSON.stringify(body)).not.toContain("/api/artifacts/signed");
+  });
+
+  it("lists shared-store entries for personal approvers without byte links, keeping own-store links", async () => {
+    const { env } = fixture();
+    env.CodingOrchestrator = {} as never;
+    env.DASHBOARD_APPROVERS = "alice";
+    const now = Date.now();
+    internal.fetch.mockImplementation(async (name: string, req: Request) => {
+      const path = new URL(req.url).pathname;
+      if (path === "/internal/web-sessions") return Response.json({ sessions: [] });
+      if (path !== "/internal/operational-state") return Response.json({}, { status: 404 });
+      if (name === "default") return Response.json({ runs: [{ ...artifactRun(now), runId: "run-shared", artifactBundle: bundle(now) }], processes: [] });
+      if (name === "alice") return Response.json({ runs: [{ ...artifactRun(now), runId: "run-own", artifactBundle: bundle(now) }], processes: [] });
+      return Response.json({ runs: [], processes: [] });
+    });
+    const body = await (await handleLibrary(request("alice", "personal"), env))!.json() as Body;
+    const shared = body.items.filter((item) => item.source.runId === "run-shared");
+    const own = body.items.filter((item) => item.source.runId === "run-own");
+    expect(shared).toHaveLength(3);
+    expect(shared.every((item) => !item.downloadPath && !item.previewPath)).toBe(true);
+    expect(own.every((item) => item.downloadPath && item.previewPath !== undefined || item.source.kind === "workspace-archive")).toBe(true);
+    expect(own.find((item) => item.source.kind === "workspace-archive")?.downloadPath).toBe("/api/artifacts/signed");
+  });
+});
