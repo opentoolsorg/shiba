@@ -42,7 +42,7 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
         setSource(body.source);
         setLoaded(true);
       } catch (cause) {
-        if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load the primary bot.");
+        if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load the primary employee.");
       } finally {
         if (!request.signal.aborted) {
           pending.current = false;
@@ -71,7 +71,7 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
       setActorId(body.actorId ?? "");
       setSource(body.source);
     } catch (cause) {
-      if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not save the primary bot.");
+      if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not save the primary employee.");
     } finally {
       if (!request.signal.aborted) {
         pending.current = false;
@@ -81,20 +81,20 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
   };
 
   return (
-    <section aria-label="Primary bot" className="border border-[var(--line)] bg-[var(--card)] p-4">
+    <section aria-label="Primary employee" className="border border-[var(--line)] bg-[var(--card)] p-4">
       <label className="flex max-w-md flex-col gap-1 text-xs text-[var(--ink-2)]">
-        Primary bot
+        Primary employee
         <select
-          aria-label="Primary bot"
+          aria-label="Primary employee"
           aria-busy={busy}
           disabled={!loaded || busy}
           value={actorId}
           onChange={(event) => void save(event.target.value)}
           className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-2 text-sm text-[var(--ink)]"
         >
-          <option value="" disabled>Choose a bot</option>
+          <option value="" disabled>Choose an employee</option>
           {actorId && !agents.some((agent) => `agent:${agent.slug}` === actorId) ? (
-            <option value={actorId} disabled>Current primary bot (unavailable)</option>
+            <option value={actorId} disabled>Current primary employee (unavailable)</option>
           ) : null}
           {agents.map((agent) => (
             <option key={agent.slug} value={`agent:${agent.slug}`}>
@@ -103,9 +103,9 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
           ))}
         </select>
       </label>
-      {busy ? <p role="status" className="mt-2 text-xs">{loaded ? "Saving primary bot…" : "Loading primary bot…"}</p> : null}
+      {busy ? <p role="status" className="mt-2 text-xs">{loaded ? "Saving primary employee…" : "Loading primary employee…"}</p> : null}
       {source === "default" ? (
-        <p className="mt-2 text-xs text-[var(--ink-2)]">Using the earliest saved bot until you choose one.</p>
+        <p className="mt-2 text-xs text-[var(--ink-2)]">Using the earliest saved employee until you choose one.</p>
       ) : null}
       {error ? <p role="alert" className="mt-2 text-xs">{error}</p> : null}
       {error && !loaded && !busy ? (
@@ -114,7 +114,7 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
           setBusy(true);
           setError("");
           setAttempt((value) => value + 1);
-        }}>Retry loading primary bot</button>
+        }}>Retry loading primary employee</button>
       ) : null}
     </section>
   );

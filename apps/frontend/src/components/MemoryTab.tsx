@@ -516,13 +516,13 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
 
                 {availableAgents.length > 1 ? (
                   <div className="flex items-center gap-1.5">
-                    <span className="uppercase tracking-wider text-[10px] font-mono">Agent:</span>
+                    <span className="uppercase tracking-wider text-[10px] font-mono">Employee:</span>
                     <select
                       value={agentFilter}
                       onChange={(e) => setAgentFilter(e.target.value)}
                       className="text-xs font-mono bg-white dark:bg-zinc-800 border border-[#e4e4e7] dark:border-zinc-700 rounded-md px-2 py-0.5 text-[#0a0a0a] dark:text-zinc-100 focus:outline-none touch:min-h-11"
                     >
-                      <option value="all">All agents</option>
+                      <option value="all">All employees</option>
                       {availableAgents.map((ag) => (
                         <option key={ag} value={ag}>
                           @{ag}

@@ -1,6 +1,7 @@
-import { ChevronRight, PanelLeft, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import type { JSX } from "react";
 import { Tooltip } from "./Tooltip";
+import { Breadcrumbs, SidebarToggle } from "./ui/ViewChrome";
 
 export type WorkHeaderViewMode = "list" | "board" | "timeline" | "organization";
 
@@ -48,57 +49,8 @@ export function WorkHeader({
     >
       {/* Left: sidebar toggle + breadcrumbs */}
       <div className="flex items-center gap-2.5 min-w-0">
-        <Tooltip
-          content={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          shortcut="⌘B"
-          side="bottom"
-        >
-          <button
-            type="button"
-            onClick={onToggleSidebar}
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!sidebarCollapsed}
-            className="hidden size-7 rounded-md lg:flex items-center justify-center text-[var(--icon-muted,#71717a)] hover:text-[var(--fg,#0a0a0a)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400"
-          >
-            <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        </Tooltip>
-
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
-          <ol className="flex items-center gap-1.5 min-w-0">
-            {crumbs.map((crumb, idx) => {
-              const isLast = idx === crumbs.length - 1;
-              return (
-                <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
-                  {idx > 0 ? (
-                    <ChevronRight
-                      className="size-3.5 text-[var(--muted-foreground-3,#a5a69b)] shrink-0"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  <span
-                    className={
-                      isLast
-                        ? "max-w-[12rem] sm:max-w-[20rem] text-[14px] font-medium text-[var(--fg,#0a0a0a)] truncate"
-                        : "text-[14px] text-[var(--muted-foreground-2,#71717a)] truncate"
-                    }
-                    title={crumb}
-                    aria-current={isLast ? "page" : undefined}
-                  >
-                    {crumb}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-
-          {countLabel ? (
-            <span className="text-[12px] text-[var(--muted-foreground-3,#a5a69b)] select-none shrink-0 font-normal ml-1">
-              {countLabel}
-            </span>
-          ) : null}
-        </nav>
+        <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} />
+        <Breadcrumbs crumbs={crumbs} count={countLabel} />
       </div>
 
       {/* Center: view switcher shown when sidebarCollapsed or below lg */}

@@ -13,7 +13,7 @@ describe("NotificationPrefsSection", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ prefs: { mentions: true, threadReplies: true, agentApprovals: false } })));
     const onNavigate = vi.fn();
     render(<NotificationPrefsSection onNavigate={onNavigate} />);
-    expect(await screen.findByText("Agent approvals")).toBeTruthy();
+    expect(await screen.findByText("Employee approvals")).toBeTruthy();
     const note = screen.getByRole("note", { name: "Preferences do not grant approval" });
     expect(note.textContent).toMatch(/does not approve a run or publish a pull request/);
     fireEvent.click(screen.getByRole("button", { name: "Open notification inbox →" }));

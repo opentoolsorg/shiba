@@ -8,7 +8,7 @@ import { WebPushCard } from "./WebPushCard";
 const PREFS: Array<{ key: keyof WorkspaceNotificationPrefs; label: string; blurb: string }> = [
   { key: "mentions", label: "Mentions", blurb: "When someone @-mentions you in a channel or DM." },
   { key: "threadReplies", label: "Thread replies", blurb: "Replies on threads you follow." },
-  { key: "agentApprovals", label: "Agent approvals", blurb: "When an employee needs human approval." },
+  { key: "agentApprovals", label: "Employee approvals", blurb: "When an employee needs human approval." },
 ];
 
 /** Preference toggles plus the reminder that muting an alert never approves work. */

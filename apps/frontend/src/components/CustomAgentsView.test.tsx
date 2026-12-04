@@ -22,10 +22,10 @@ describe("CustomAgentsView", () => {
       return Response.json({ agents: [agent] });
     }));
     render(<CustomAgentsView workspaceId={`ws_${"a".repeat(24)}`} onStartThread={vi.fn()} />);
-    const edit = await screen.findByRole("button", { name: "Edit bot" }) as HTMLButtonElement;
+    const edit = await screen.findByRole("button", { name: "Edit employee" }) as HTMLButtonElement;
     await waitFor(() => expect(edit.disabled).toBe(level !== "manage"));
-    expect((screen.getByRole("button", { name: "Archive bot Finance" }) as HTMLButtonElement).disabled).toBe(level !== "manage");
-    expect((screen.getByRole("button", { name: "Delete bot" }) as HTMLButtonElement).disabled).toBe(level !== "manage");
+    expect((screen.getByRole("button", { name: "Archive employee Finance" }) as HTMLButtonElement).disabled).toBe(level !== "manage");
+    expect((screen.getByRole("button", { name: "Delete employee" }) as HTMLButtonElement).disabled).toBe(level !== "manage");
     fireEvent.click(screen.getByRole("button", { name: "View profile Finance" }));
     expect((screen.getByRole("button", { name: "Edit profile" }) as HTMLButtonElement).disabled).toBe(level !== "manage");
     fireEvent.click(edit);
@@ -59,11 +59,11 @@ describe("CustomAgentsView", () => {
     expect(within(roster).getAllByRole("listitem")).toHaveLength(2);
   });
 
-  it("brings the name field into focus for New bot and look starters", async () => {
+  it("brings the name field into focus for New employee and look starters", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView />);
-    await screen.findByText("No bots");
-    fireEvent.click(screen.getByRole("button", { name: "New bot" }));
+    await screen.findByText("No employees");
+    fireEvent.click(screen.getByRole("button", { name: "New employee" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
     fireEvent.click(screen.getByRole("button", { name: "Sleepy" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
@@ -81,17 +81,17 @@ describe("CustomAgentsView", () => {
     });
     vi.stubGlobal("fetch", request);
     render(<CustomAgentsView modelSuggestions={["google/gemini-2.5-pro"]} />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "My dog" } });
     fireEvent.change(screen.getByLabelText("Instructions"), { target: { value: "Review project notes." } });
     fireEvent.change(screen.getByLabelText("Coding model"), { target: { value: "google/gemini-2.5-pro" } });
     fireEvent.change(screen.getByLabelText("Conversation model"), { target: { value: "@cf/test/chat-model" } });
     fireEvent.change(screen.getByLabelText("Default repository"), { target: { value: "https://github.com/example/project" } });
     fireEvent.click(screen.getByRole("button", { name: "Sleepy" }));
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
     await waitFor(() => expect(saved?.config).toMatchObject({ look: { eyes: "sleepy" }, codingModel: "google/gemini-2.5-pro", model: "@cf/test/chat-model", defaultRepoUrl: "https://github.com/example/project" }));
     expect(saved?.config).not.toHaveProperty("mascotPreset");
-    fireEvent.click(await screen.findByRole("button", { name: "Edit bot" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit employee" }));
     expect(screen.getByRole("button", { name: "Sleepy" }).getAttribute("aria-pressed")).toBe("true");
     expect((screen.getByLabelText("Coding model") as HTMLInputElement).value).toBe("google/gemini-2.5-pro");
     expect((screen.getByLabelText("Conversation model") as HTMLInputElement).value).toBe("@cf/test/chat-model");
@@ -104,7 +104,7 @@ describe("CustomAgentsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saved?.config.look).toMatchObject({ eyes: "sleepy", acc: "wrench" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Edit bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit employee" }));
     fireEvent.click(screen.getByRole("button", { name: "Automatic" }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saved?.config).not.toHaveProperty("look"));
@@ -149,7 +149,7 @@ describe("CustomAgentsView", () => {
     vi.stubGlobal("fetch", request);
     render(<CustomAgentsView actorId={self.userId} />);
     const card = (await screen.findByRole("button", { name: "View profile Support assistant" })).closest("li")!;
-    fireEvent.click(within(card).getByRole("button", { name: "Edit bot" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Edit employee" }));
     const picker = screen.getByRole("combobox", { name: "Reports to" });
     expect(within(picker).getByRole("option", { selected: true }).textContent).toBe(initialLabel);
     expect(within(picker).queryByRole("option", { name: "Support assistant (general)" })).toBeNull();
@@ -158,7 +158,7 @@ describe("CustomAgentsView", () => {
       fireEvent.change(picker, { target: { value: option.value } });
     }
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await screen.findByText("Bot updated.");
+    await screen.findByText("Employee updated.");
     if (after) expect(saved.config.reportsTo).toEqual(after);
     else expect(saved.config).not.toHaveProperty("reportsTo");
   });
@@ -166,7 +166,7 @@ describe("CustomAgentsView", () => {
   it("does not offer assignment to yourself without a current person", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     const picker = screen.getByRole("combobox", { name: "Reports to" });
     expect(within(picker).getByRole("option", { name: "No manager", selected: true })).toBeTruthy();
     expect(within(picker).queryByRole("option", { name: "Directly to you" })).toBeNull();
@@ -175,7 +175,7 @@ describe("CustomAgentsView", () => {
   it("does not offer assignment to yourself for the unauthenticated fallback identity", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView actorId="default" />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     const picker = screen.getByRole("combobox", { name: "Reports to" });
     expect(within(picker).queryByRole("option", { name: "Directly to you" })).toBeNull();
   });
@@ -201,8 +201,8 @@ describe("CustomAgentsView", () => {
       render(<CustomAgentsView actorId={self.userId} draftScope={scope} />);
       const picker = screen.getByRole("combobox", { name: "Reports to" });
       await within(picker).findByRole("option", { name: employeeLabel, selected: true });
-      fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
-      await screen.findByText("Bot created.");
+      fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+      await screen.findByText("Employee created.");
       const post = request.mock.calls.find(([, init]) => init?.method === "POST");
       expect(JSON.parse(String(post?.[1]?.body)).config.reportsTo).toEqual(employee);
     } finally {
@@ -257,7 +257,7 @@ describe("CustomAgentsView", () => {
     expect(result.current.agents).toEqual([]);
   });
 
-  it("shows only this bot's named threads and opens the selected conversation", async () => {
+  it("shows only this employee's named threads and opens the selected conversation", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ agents: [{
       id: "ag-1", slug: "reviewer", version: 1,
       config: { name: "Reviewer", instructions: "Review carefully.", harness: "codex" },
@@ -296,7 +296,7 @@ describe("CustomAgentsView", () => {
     let finish!: () => void;
     const onStartThread = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
     render(<CustomAgentsView onStartThread={onStartThread} />);
-    const start = await screen.findByRole("button", { name: "Launch bot Reviewer" });
+    const start = await screen.findByRole("button", { name: "Launch employee Reviewer" });
     fireEvent.click(start);
     fireEvent.click(start);
     expect(onStartThread).toHaveBeenCalledOnce();
@@ -314,9 +314,9 @@ describe("CustomAgentsView", () => {
     }] })));
     const onStartThread = vi.fn().mockRejectedValueOnce(new Error("Session limit reached")).mockResolvedValue(undefined);
     render(<CustomAgentsView onStartThread={onStartThread} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Launch bot Reviewer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Launch employee Reviewer" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Session limit reached"));
-    fireEvent.click(screen.getByRole("button", { name: "Launch bot Reviewer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Launch employee Reviewer" }));
     await waitFor(() => expect(onStartThread).toHaveBeenCalledTimes(2));
   });
 
@@ -351,9 +351,9 @@ describe("CustomAgentsView", () => {
       expect(screen.getByText("Reviewer")).toBeTruthy();
     });
     expect(screen.getByText(/reviewer/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Create bot" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create employee" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit employee" }));
     expect(screen.getByDisplayValue("Reviewer")).toBeTruthy();
   });
 
@@ -388,7 +388,7 @@ describe("CustomAgentsView", () => {
     expect(screen.getByDisplayValue(/Create research\/report\.md/)).toBeTruthy();
     expect(onApplied).toHaveBeenCalledOnce();
 
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
     await waitFor(() => expect(onStartThread).toHaveBeenCalledOnce());
     const createCall = fetchMock.mock.calls.find((call) => call[0] === "/api/custom-agents" && call[1]?.method === "POST");
     expect(createCall).toBeTruthy();
@@ -415,12 +415,12 @@ describe("CustomAgentsView", () => {
     }] })));
     const onStartThread = vi.fn(() => request);
     render(<CustomAgentsView onStartThread={onStartThread} />);
-    const launch = await screen.findByRole("button", { name: "Launch bot Research bot" });
+    const launch = await screen.findByRole("button", { name: "Launch employee Research bot" });
     fireEvent.click(launch);
     fireEvent.click(launch);
     expect(onStartThread).toHaveBeenCalledOnce();
     release();
-    await waitFor(() => expect((screen.getByRole("button", { name: "Launch bot Research bot" }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Launch employee Research bot" }) as HTMLButtonElement).disabled).toBe(false));
   });
 
   it("shows a skeleton, then an error with retry", async () => {
@@ -429,7 +429,7 @@ describe("CustomAgentsView", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const { rerender } = render(<CustomAgentsView />);
-    expect(screen.getByLabelText("Loading bots")).toBeTruthy();
+    expect(screen.getByLabelText("Loading employees")).toBeTruthy();
 
     const failed = vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) }));
     vi.stubGlobal("fetch", failed);
@@ -451,9 +451,9 @@ describe("CustomAgentsView", () => {
     );
     render(<CustomAgentsView />);
     await waitFor(() => {
-      expect(screen.getByText("No bots")).toBeTruthy();
+      expect(screen.getByText("No employees")).toBeTruthy();
     });
-    const createBtn = screen.getByRole("button", { name: "Create bot" });
+    const createBtn = screen.getByRole("button", { name: "Create employee" });
     expect(createBtn.hasAttribute("disabled")).toBe(true);
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Reviewer" } });
     expect(createBtn.hasAttribute("disabled")).toBe(true);
@@ -481,11 +481,11 @@ describe("CustomAgentsView", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<CustomAgentsView />);
     await waitFor(() => expect(screen.getByText("Reviewer")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Delete bot" }));
-    expect(screen.getByRole("button", { name: "Confirm delete bot" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm delete bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete employee" }));
+    expect(screen.getByRole("button", { name: "Confirm delete employee" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete employee" }));
     await waitFor(() => {
-      expect(screen.getByText("Bot deleted.")).toBeTruthy();
+      expect(screen.getByText("Employee deleted.")).toBeTruthy();
     });
   });
 });
@@ -613,20 +613,20 @@ describe("account-scoped employee directory", () => {
     vi.stubGlobal("fetch", fetcher);
     const view = render(<CustomAgentsView actorId="a@example.test" workspaceId={scopeWorkspace} />);
     await screen.findByText("Old employee");
-    await waitFor(() => expect((screen.getByRole("button", { name: "Edit bot" }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Edit employee" }) as HTMLButtonElement).disabled).toBe(false));
     if (operation === "create") {
       fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Old saved employee" } });
       fireEvent.change(screen.getByRole("textbox", { name: /instructions|description/i }), { target: { value: "Old private draft" } });
-      fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
+      fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
     } else if (operation === "save") {
-      fireEvent.click(screen.getByRole("button", { name: "Edit bot" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit employee" }));
       fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Old saved employee" } });
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     } else if (operation === "archive") {
-      fireEvent.click(screen.getByRole("button", { name: "Archive bot Old employee" }));
+      fireEvent.click(screen.getByRole("button", { name: "Archive employee Old employee" }));
     } else {
-      fireEvent.click(screen.getByRole("button", { name: "Delete bot" }));
-      fireEvent.click(screen.getByRole("button", { name: "Confirm delete bot" }));
+      fireEvent.click(screen.getByRole("button", { name: "Delete employee" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm delete employee" }));
     }
     currentActor = "b";
     view.rerender(<CustomAgentsView actorId="b@example.test" workspaceId={scopeWorkspace} />);
@@ -686,7 +686,7 @@ describe("account-scoped employee directory", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save avatar" }));
 
     const alert = await within(await screen.findByRole("dialog")).findByRole("alert");
-    expect(alert.textContent).toContain("This bot changed since you opened it");
+    expect(alert.textContent).toContain("This employee changed since you opened it");
     expect(alert.textContent).toContain("save again");
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save avatar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -744,8 +744,8 @@ describe("account-scoped employee directory", () => {
       assigneeKind: "agent" as const, assigneeActorId: "agent:old-2", status: "todo" as const, updatedAt: 100,
     };
     render(<CustomAgentsView workspaceId={designWorkspace} sharedTasks={[task]} onUpdateSharedTask={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Archived bots" }));
-    const restore = await screen.findByRole("button", { name: "Restore bot Archived Helper" });
+    fireEvent.click(await screen.findByRole("button", { name: "Archived employees" }));
+    const restore = await screen.findByRole("button", { name: "Restore employee Archived Helper" });
     await waitFor(() => expect(restore).toHaveProperty("disabled", false));
     fireEvent.click(restore);
     await waitFor(() => expect(screen.queryByRole("button", { name: "View profile Archived Helper" })).toBeNull());
@@ -765,7 +765,7 @@ describe("account-scoped employee directory", () => {
     };
     const onUpdateSharedTask = vi.fn();
     render(<CustomAgentsView workspaceId={designWorkspace} sharedTasks={[task]} onUpdateSharedTask={onUpdateSharedTask} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Archived bots" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Archived employees" }));
     fireEvent.click(await screen.findByRole("button", { name: "View profile Archived Helper" }));
     const queue = await screen.findByRole("region", { name: "Archived Helper task queue" });
     const select = await within(queue).findByLabelText("Reassign Archived queue task");
@@ -806,9 +806,9 @@ function stubWorkspaceDirectory(agents: CustomAgentWire[]) {
   return writes;
 }
 
-/** The small avatar beside the New bot / Edit bot heading. */
+/** The small avatar beside the New employee / Edit employee heading. */
 function formPreview(): Element | null {
-  const heading = screen.getByRole("heading", { name: /^(New|Edit) bot$/ });
+  const heading = screen.getByRole("heading", { name: /^(New|Edit) employee$/ });
   return heading.parentElement?.parentElement?.querySelector("svg.shiba-agent-mascot") ?? null;
 }
 
@@ -901,13 +901,13 @@ describe("employee directory and hire design", () => {
       return Response.json({ agents: created ? [created] : [] });
     }));
     render(<CustomAgentsView onOpenToolPolicy={onOpenToolPolicy} />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     expect(screen.getByRole("list", { name: "Hire steps" }).textContent).toContain("Define the role");
     expect(screen.getByRole("list", { name: "Hire steps" }).textContent).toContain("Set boundaries");
     expect(screen.getByRole("list", { name: "Hire steps" }).textContent).toContain("Review the hire");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Finance helper" } });
     fireEvent.change(screen.getByLabelText("Instructions"), { target: { value: "Review supplied data." } });
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
     const button = await screen.findByRole("button", { name: "Set up tool access" });
     expect(screen.getByText("Tool access is a separate decision; this profile granted nothing.")).toBeTruthy();
     expect(onOpenToolPolicy).not.toHaveBeenCalled();
@@ -920,7 +920,7 @@ describe("employee directory and hire design", () => {
   it("links the tool policy from the hire stage in personal scope", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
     expect(within(stage).getByText(/need your approval of the exact task before anything runs/)).toBeTruthy();
     expect(within(stage).getByRole("link", { name: /Review employee tool policy/ }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
@@ -954,7 +954,7 @@ describe("employee directory and hire design", () => {
       return Response.json({ agent: { id: "new-1", slug: body?.slug ?? "", version: 1, config: body?.config } }, { status: 201 });
     }));
     render(<CustomAgentsView workspaceId={designWorkspace} connections={[{ id: "conn-1", label: "Team OpenAI", status: "ready" } as never]} />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     expect(screen.getByRole("heading", { name: "Define the role" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Set boundaries" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Review the hire" })).toBeTruthy();
@@ -966,7 +966,7 @@ describe("employee directory and hire design", () => {
     const review = screen.getByRole("heading", { name: "Review the hire" }).closest("section") as HTMLElement;
     expect(within(review).getByText("Not named yet · Custom")).toBeTruthy();
     expect(within(review).getByText("None required")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Create bot" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Create employee" }).hasAttribute("disabled")).toBe(true);
 
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Finance Auditor" } });
     fireEvent.change(screen.getByLabelText("Role"), { target: { value: "finance" } });
@@ -985,8 +985,8 @@ describe("employee directory and hire design", () => {
     expect(within(review).getByText("Interactive tasks and automated runs require human approval.")).toBeTruthy();
     expect(within(review).getByText(/opens its first conversation; it does not start a computer or run/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
-    await screen.findByText("Bot created.");
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Employee created.");
     expect(body?.config).toEqual({
       name: "Finance Auditor", instructions: "Review approved invoices.", roleTemplateId: "finance", department: "finance",
       codingModel: "gpt-review", connectionId: "conn-1", defaultRepoUrl: "https://github.com/example/books", expectedDeliverables: ["reports/a.md", "reports/b.md"],
@@ -1005,15 +1005,15 @@ describe("employee directory and hire design", () => {
       return Response.json({ agent: { id: "new-1", slug: "scout", version: 1, config: body?.config } }, { status: 201 });
     }));
     render(<CustomAgentsView />);
-    await screen.findByText("No bots");
+    await screen.findByText("No employees");
     const picker = screen.getByRole("group", { name: "Avatar" });
     fireEvent.click(screen.getByRole("button", { name: "Sleepy" }));
     expect(picker.querySelector('svg.shiba-agent-mascot[data-eyes="sleepy"]')).toBeTruthy();
     expect(formPreview()?.getAttribute("data-eyes")).toBe("sleepy");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Scout" } });
     fireEvent.change(screen.getByLabelText("Instructions"), { target: { value: "Look around." } });
-    fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
-    await screen.findByText("Bot created.");
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Employee created.");
     expect(body?.config).toMatchObject({ look: { eyes: "sleepy" } });
     expect(body?.config).not.toHaveProperty("avatar");
   });
@@ -1054,7 +1054,7 @@ describe("employee directory and hire design", () => {
     expect(formPreview()?.getAttribute("data-eyes")).toBe("code");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Builder Prime" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await screen.findByText("Bot updated.");
+    await screen.findByText("Employee updated.");
     // ...and the save carries the avatar forward untouched.
     expect(patched?.expectedVersion).toBe(4);
     expect(patched?.config.avatar).toEqual(avatar);
@@ -1067,7 +1067,7 @@ describe("employee directory and hire design", () => {
     render(<CustomAgentsView />);
     await screen.findByRole("list", { name: "Saved employees" });
     expect(screen.queryByText(/saved avatar, which takes precedence/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Edit bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit employee" }));
     expect(screen.queryByText(/saved avatar, which takes precedence/)).toBeNull();
   });
 
@@ -1107,7 +1107,7 @@ describe("employee directory and hire design", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "Ledger" } });
     expect(screen.getByRole("heading", { name: "Department: finance (1)" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Open workspace Ledger" }) as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit bot" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit employee" })[0]!);
     expect((screen.getByRole("button", { name: "Open workspace Ledger" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

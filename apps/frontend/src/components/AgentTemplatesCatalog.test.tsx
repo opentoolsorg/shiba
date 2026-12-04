@@ -54,7 +54,7 @@ describe("AgentTemplatesCatalog", () => {
     if (!first || !firstButton) throw new Error("Expected a featured teammate.");
     fireEvent.click(firstButton);
     await waitFor(() => expect(onUse).toHaveBeenCalledWith(first));
-    expect((await screen.findByRole("status")).textContent).toContain(`${first.name} added to your bots`);
+    expect((await screen.findByRole("status")).textContent).toContain(`${first.name} added to your employees`);
     fireEvent.click(screen.getByRole("button", { name: "ops" }));
     expect(screen.queryByRole("region", { name: "Featured teammates" })).toBeNull();
   });
@@ -69,7 +69,7 @@ describe("AgentTemplatesCatalog", () => {
     expect(card.querySelector(".agent-category")?.textContent).toBe("engineering");
     expect(Array.from(card.querySelectorAll(".agent-capabilities span"), (chip) => chip.textContent)).toEqual(["repository work", "slack threads", "Approval-gated"]);
   });
-  it("reviews a complete catalog bundle without creating a bot or installing metadata skills", async () => {
+  it("reviews a complete catalog bundle without creating an employee or installing metadata skills", async () => {
     const request = vi.fn(async (_url: string, init?: RequestInit) => Response.json({
       recipe: JSON.parse(String(init?.body)).recipe, previewId: "ebp-preview", digest: "d".repeat(64), expiresAt: Date.now() + 60_000,
     }));
@@ -84,7 +84,7 @@ describe("AgentTemplatesCatalog", () => {
     expect(body.recipe.skills).toEqual([]);
     expect(body.recipe.requirements).toEqual([expect.objectContaining({ kind: "skill", name: "repository-work" })]);
     expect(screen.getByText(/no managed skill body is included/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Import archived bot and draft skills" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Import archived employee and draft skills" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("offers a reviewed new archived copy without claiming ownership of a legacy shared bot", async () => {
@@ -94,7 +94,7 @@ describe("AgentTemplatesCatalog", () => {
     vi.stubGlobal("fetch", request);
     render(<AgentTemplatesCatalog onUse={vi.fn()}/>);
     fireEvent.change(screen.getByRole("combobox", { name: "Template category" }), { target: { value: "my" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Save as new archived bot" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save as new archived employee" }));
     await screen.findByText(/Review digest:/);
     expect(request.mock.calls.map(([url]) => url)).toEqual(["/api/v1/employees", "/api/employee-bundles/preview"]);
     expect(JSON.parse(String(request.mock.calls[1]?.[1]?.body)).recipe.profile.provenance).toEqual({ kind: "employee", id: "cag-old", revision: "4" });
@@ -126,7 +126,7 @@ describe("AgentTemplatesCatalog", () => {
     await waitFor(() => expect(copied).toContain("--- INSTRUCTIONS.md ---"));
     fireEvent.click(screen.getByText("Paste import"));
     fireEvent.change(screen.getByLabelText("Template pack JSON"), { target: { value: copied } });
-    fireEvent.click(screen.getByRole("button", { name: "Create bot from pack" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create employee from pack" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
     const request = fetchMock.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(String(request[1].body)) as { slug: string; config: { name: string; instructions: string } };
@@ -162,7 +162,7 @@ describe("AgentTemplatesCatalog", () => {
       manifest: { name: "Research assistant" },
       mcp: { mcpServers: { crm: { url: "https://mcp.example.com/mcp" } } },
     });
-    expect((screen.getByRole("button", { name: "Import archived bot and draft skills" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Import archived employee and draft skills" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("uses a catalog template by creating a custom bot", async () => {
@@ -188,8 +188,8 @@ describe("AgentTemplatesCatalog", () => {
     await waitFor(() => expect(copied).toContain('"roleTemplateId": "hr"'));
     fireEvent.click(screen.getByText("Paste import"));
     fireEvent.change(screen.getByLabelText("Template pack JSON"), { target: { value: copied } });
-    fireEvent.click(screen.getByRole("button", { name: "Create bot from pack" }));
-    await screen.findByText("People partner imported as a bot.");
+    fireEvent.click(screen.getByRole("button", { name: "Create employee from pack" }));
+    await screen.findByText("People partner imported as an employee.");
     const write = request.mock.calls.find(([, init]) => init?.method === "POST");
     expect(write?.[0]).toBe("/api/custom-agents");
     expect(JSON.parse(String(write?.[1]?.body))).toEqual({ slug: "people-partner", config: {
@@ -203,7 +203,7 @@ describe("AgentTemplatesCatalog", () => {
     render(<AgentTemplatesCatalog onUse={vi.fn()} />);
     fireEvent.click(screen.getByText("Paste import"));
     fireEvent.change(screen.getByLabelText("Template pack JSON"), { target: { value: JSON.stringify({ template: { ...AGENT_TEMPLATES[0], roleTemplateId: "administrator" }, instructions: "Draft." }) } });
-    fireEvent.click(screen.getByRole("button", { name: "Create bot from pack" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create employee from pack" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("roleTemplateId"));
     expect(request).not.toHaveBeenCalled();
   });
@@ -295,13 +295,13 @@ describe("AgentTemplatesCatalog", () => {
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Hire" }));
     await waitFor(() => expect(onUse).toHaveBeenCalledExactlyOnceWith(template));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect((await screen.findByRole("status")).textContent).toContain(`${template.name} added to your bots`);
+    expect((await screen.findByRole("status")).textContent).toContain(`${template.name} added to your employees`);
   });
 
   it("states that imported bundles arrive archived with no grants", () => {
     render(<AgentTemplatesCatalog onUse={vi.fn()} />);
     const share = within(screen.getByRole("region", { name: "Share an employee" }));
-    expect(share.getByText(/creates an archived bot with no grants/).textContent).toContain("no tool access is given");
+    expect(share.getByText(/creates an archived employee with no grants/).textContent).toContain("no tool access is given");
     expect(share.getByText(/templates\/ directory/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "MCP servers" }));
     expect(screen.queryByRole("region", { name: "Share an employee" })).toBeNull();

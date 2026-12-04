@@ -1,10 +1,11 @@
-import { CheckSquare, ChevronRight, Command, MessageSquare, Network, PanelRight, Pin, Plus, Search, Sliders, X } from "lucide-react";
+import { CheckSquare, ChevronRight, Command, MessageSquare, Network, Pin, Plus, Search, Sliders, Users, X } from "lucide-react";
 import { type JSX, useId, useState } from "react";
 import type { WebThread } from "../agent-threads";
 import { threadAgentId } from "../agent-threads";
 import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel } from "../employee-templates";
+import { summarizeAgentStatus } from "../agent-status";
 import { AgentAvatar } from "./AgentAvatar";
-import { AgentThreadList, agentRunState, threadRunState, type ThreadRunState } from "./AgentThreadList";
+import { AgentThreadList, agentRunState, type ThreadRunState } from "./AgentThreadList";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { statusLabel } from "../ui-helpers";
 import type { SessionItem } from "./SessionsSidebar";
@@ -53,6 +54,9 @@ export interface AgentsPanelProps {
   /** Opens this bot's page with its own panel, instead of leaving for the roster. */
   onOpenAgent?: (id?: string) => void;
   onNewAgent?: () => void;
+  /** Opens the roster page of every employee. */
+  onOpenRoster?: () => void;
+  rosterActive?: boolean;
   ownerName?: string;
   workspaceName?: string;
   /** The bot registry is still loading; rows appear as placeholders rather than an empty Shiba row. */
@@ -71,7 +75,10 @@ interface AgentRow {
 }
 
 const rowAction =
-  "flex size-11 shrink-0 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] sm:size-8 sm:pointer-events-none sm:group-focus-within:pointer-events-auto sm:group-hover:pointer-events-auto touch:size-11";
+  "flex size-11 shrink-0 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] sm:size-8 touch:size-11";
+/** Secondary actions stay out of the way on desktop until the row is hovered or focused. */
+const hoverReveal =
+  "transition-opacity sm:w-0 sm:overflow-hidden sm:opacity-0 sm:group-focus-within:w-8 sm:group-focus-within:opacity-100 sm:group-hover:w-8 sm:group-hover:opacity-100";
 
 /** Secondary panel for Agents: the default chief of staff plus every custom agent, each with its threads. */
 export function AgentsPanel({
@@ -94,6 +101,8 @@ export function AgentsPanel({
   onSelectAgent,
   onOpenAgent,
   onNewAgent,
+  onOpenRoster,
+  rosterActive = false,
   ownerName,
   workspaceName,
   loading = false,
@@ -211,7 +220,7 @@ export function AgentsPanel({
         )}
       </PanelIconButton>
       {onNewAgent ? (
-        <PanelIconButton label="Hire employee" onClick={onNewAgent}>
+        <PanelIconButton label="New employee" onClick={onNewAgent}>
           <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </PanelIconButton>
       ) : null}
@@ -273,6 +282,7 @@ export function AgentsPanel({
             No matching employees
           </p>
         ) : null}
+        {onOpenRoster ? <PanelNavItem icon={Users} label="All employees" active={rosterActive} onClick={onOpenRoster} /> : null}
         <ul className="flex flex-col gap-0.5" aria-label="Employees">
           {rows.map((row) => {
             const isDefault = row.id === DEFAULT_AGENT_ID;
@@ -288,14 +298,9 @@ export function AgentsPanel({
             ));
             const visibleThreads = query && !identityMatches ? threadMatches : row.threads;
             const status = agentRunState(row.threads, threadStates);
-            const workingCount = row.threads.filter((thread) => threadRunState(thread, threadStates) === "working").length;
-            const waitingCount = row.threads.filter((thread) => threadRunState(thread, threadStates) === "waiting").length;
-            const progressLabel = row.id.startsWith("unavailable:")
-              ? row.subtitle
-              : [
-                  workingCount ? `${workingCount} working` : null,
-                  waitingCount ? `${waitingCount} waiting` : null,
-                ].filter(Boolean).join(" · ");
+            const summary = summarizeAgentStatus(row.threads, threadStates);
+            const progressLabel = row.id.startsWith("unavailable:") ? row.subtitle : (summary.headline?.label ?? "");
+            const progressClass = summary.headline?.tone === "needs-you" ? "text-[var(--warning-fg)]" : "text-[var(--muted-foreground-2)]";
             const threadsId = `${listId}-${row.id}`;
             const toggleExpanded = () => setExpanded((prev) => ({ ...prev, [row.id]: !isExpanded }));
 
@@ -347,17 +352,18 @@ export function AgentsPanel({
               );
             }
 
+            const unavailable = row.id.startsWith("unavailable:");
+            // Row body opens the agent (newest thread or its empty page); `>` is the only expander.
+            const openHandler = onSelectAgent ?? onOpenAgent;
+            const openAgent = row.agent && openHandler ? () => openHandler(row.id) : undefined;
             return (
               <li key={row.id} className="flex flex-col">
-                <div className="group relative flex min-h-11 items-center gap-0.5 rounded-lg px-1 transition-colors hover:bg-[var(--card-hover)]">
+                <div className="group relative flex min-h-11 items-center rounded-lg px-1 transition-colors hover:bg-[var(--card-hover)]">
                   <button
                     type="button"
-                    aria-label={`${isExpanded ? "Collapse" : "Expand"} ${row.name} threads`}
-                    aria-expanded={isExpanded}
-                    aria-controls={threadsId}
-                    disabled={revealMatches}
-                    onClick={toggleExpanded}
-                    className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-default ${row.id.startsWith("unavailable:") ? "" : "sm:group-focus-within:mr-[104px] sm:group-hover:mr-[104px]"}`}
+                    disabled={!openAgent && revealMatches}
+                    onClick={openAgent ?? toggleExpanded}
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                   >
                     <AgentAvatar
                       id={row.id}
@@ -372,25 +378,9 @@ export function AgentsPanel({
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-[var(--fg)]">{row.name}</span>
-                      {progressLabel ? <span className="block truncate text-[11px] text-[var(--muted-foreground-2)]">{progressLabel}</span> : null}
+                      {progressLabel ? <span className={`block truncate text-[11px] ${progressClass}`}>{progressLabel}</span> : null}
                     </span>
-                    <ChevronRight
-                      className={`size-3.5 shrink-0 text-[var(--muted-foreground-2)] motion-safe:transition-transform motion-safe:duration-150 ${isExpanded ? "rotate-90" : ""}`}
-                      strokeWidth={2}
-                      aria-hidden="true"
-                    />
                   </button>
-                  {row.agent && onOpenAgent ? (
-                    <button
-                      type="button"
-                      aria-label={`Open ${row.name} details`}
-                      title={`Open ${row.name} details`}
-                      onClick={() => onOpenAgent(row.id)}
-                      className={`${rowAction} absolute right-[70px] top-1/2 -translate-y-1/2 bg-[var(--sidebar-surface)] opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100`}
-                    >
-                      <PanelRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  ) : null}
                   {row.agent ? (
                     <button
                       type="button"
@@ -398,23 +388,38 @@ export function AgentsPanel({
                       title={`${isPinned ? "Unpin" : "Pin"} ${row.name}`}
                       aria-pressed={isPinned}
                       onClick={() => togglePin(row.id)}
-                      className={`${rowAction} absolute right-[38px] top-1/2 -translate-y-1/2 bg-[var(--sidebar-surface)] opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 ${isPinned ? "sm:opacity-100" : ""}`}
+                      className={`${rowAction} ${hoverReveal} ${isPinned ? "sm:w-8 sm:opacity-100" : ""}`}
                     >
                       <Pin className={`size-3.5 ${isPinned ? "fill-current" : ""}`} strokeWidth={2} aria-hidden="true" />
                     </button>
                   ) : null}
-                  {!row.id.startsWith("unavailable:") ? (
+                  {!unavailable ? (
                     <button
                       type="button"
                       aria-label={`New thread with ${row.name}`}
                       title={newThreadDisabledReason ?? `New thread with ${row.name}`}
                       disabled={Boolean(newThreadDisabledReason)}
                       onClick={() => onNewThread?.(row.agent?.id)}
-                      className={`${rowAction} absolute right-1 top-1/2 -translate-y-1/2 bg-[var(--sidebar-surface)] opacity-100 transition-opacity disabled:cursor-not-allowed disabled:opacity-40 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100`}
+                      className={`${rowAction} disabled:cursor-not-allowed disabled:opacity-40`}
                     >
                       <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
                     </button>
                   ) : null}
+                  <button
+                    type="button"
+                    aria-label={`Show ${row.name} threads`}
+                    aria-expanded={isExpanded}
+                    aria-controls={threadsId}
+                    disabled={revealMatches}
+                    onClick={toggleExpanded}
+                    className={`${rowAction} disabled:cursor-default`}
+                  >
+                    <ChevronRight
+                      className={`size-3.5 motion-safe:transition-transform motion-safe:duration-150 ${isExpanded ? "rotate-90" : ""}`}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </button>
                 </div>
                 {isExpanded && !threadsLoading ? (
                   <AgentThreadList

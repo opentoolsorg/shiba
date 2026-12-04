@@ -47,13 +47,13 @@ describe("FounderSkillLibrary", () => {
     render(<FounderSkillLibrary />);
     fireEvent.click(await screen.findByRole("button", { name: "Review employee setup: Stripe revenue pulse" }));
     await screen.findByText(`Review digest: ${"b".repeat(64)}`);
-    const submit = screen.getByRole("button", { name: "Import archived bot and draft skills" }) as HTMLButtonElement;
+    const submit = screen.getByRole("button", { name: "Import archived employee and draft skills" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     expect(imports).toEqual([]);
     expect(screen.getByText(/executable schedules are not installed/)).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: /I reviewed these instructions/ }));
     fireEvent.click(submit);
-    await screen.findByText(/Archived bot employee-draft and 1 draft skill/);
+    await screen.findByText(/Archived employee employee-draft and 1 draft skill/);
     expect(imports).toEqual([expect.objectContaining({ expectedDigest: "b".repeat(64), reviewed: true, recipe })]);
     expect(reloadSavedSkills).toHaveBeenCalledOnce();
     expect(vi.mocked(fetch).mock.calls.some(([url]) => /\/deploy|\/activate|\/connections|\/automations/.test(String(url)))).toBe(false);
