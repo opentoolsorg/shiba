@@ -27,55 +27,59 @@ describe("chat lookup options", () => {
 });
 
 describe("ChatMessageComposer lookups", () => {
+  const openTools = () => within(screen.getByRole("menu", { name: "Add to message" }));
   const props = { value: "", onChange: vi.fn(), onSubmit: vi.fn(), onStop: vi.fn(), onRetry: vi.fn(), busy: false, failed: false };
 
   it("toggles a lookup for the next message and reports it in the mode label", () => {
     const onToggleLookup = vi.fn();
     const view = render(<ChatMessageComposer {...props} streaming={false} lookups={chatLookupOptions(setup, [])} onToggleLookup={onToggleLookup} />);
-    const group = screen.getByRole("group", { name: "Tools for this message" });
-    const web = within(group).getByRole("button", { name: "Web" });
-    expect(web.getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByText("CHAT MODE")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
+    const web = openTools().getByRole("menuitemcheckbox", { name: "Web" });
+    expect(web.getAttribute("aria-checked")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Turn off Web" })).toBeNull();
     fireEvent.click(web);
     expect(onToggleLookup).toHaveBeenCalledWith("web_search");
     view.rerender(<ChatMessageComposer {...props} streaming={false} lookups={chatLookupOptions(setup, ["web_search"])} onToggleLookup={onToggleLookup} />);
-    expect(within(group).getByRole("button", { name: "Web" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("CHAT MODE · WEB LOOKUP")).toBeTruthy();
+    expect(openTools().getByRole("menuitemcheckbox", { name: "Web" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: "Turn off Web" })).toBeTruthy();
   });
 
   it("opts in to the Browser turn marker explicitly and explains saved sign-in approval", () => {
     const onToggleLookup = vi.fn();
     const lookups = chatLookupOptions(setup, []);
     const view = render(<ChatMessageComposer {...props} streaming={false} lookups={lookups} onToggleLookup={onToggleLookup} />);
-    const button = screen.getByRole("button", { name: "Browser" });
-    expect(button.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
+    const button = openTools().getByRole("menuitemcheckbox", { name: "Browser" });
+    expect(button.getAttribute("aria-checked")).toBe("false");
     expect(button.title).toContain("requires your approval");
     expect(selectedChatLookups(lookups)).toEqual([]);
     fireEvent.click(button);
     expect(onToggleLookup).toHaveBeenCalledWith("browser");
     const optedIn = chatLookupOptions(setup, ["browser"]);
     view.rerender(<ChatMessageComposer {...props} streaming={false} lookups={optedIn} onToggleLookup={onToggleLookup} />);
-    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(button.getAttribute("aria-checked")).toBe("true");
     expect(selectedChatLookups(optedIn)).toEqual(["browser"]);
-    expect(screen.getByText("CHAT MODE · BROWSER")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Turn off Browser" })).toBeTruthy();
   });
 
   it("disables an unconfigured lookup with the reason, and every lookup while streaming", () => {
     const view = render(<ChatMessageComposer {...props} streaming={false} lookups={chatLookupOptions(setup, [])} onToggleLookup={vi.fn()} />);
-    const knowledge = screen.getByRole("button", { name: "Knowledge" }) as HTMLButtonElement;
+    fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
+    const knowledge = openTools().getByRole("menuitemcheckbox", { name: "Knowledge" }) as HTMLButtonElement;
     expect(knowledge.disabled).toBe(true);
     expect(knowledge.title).toContain("MEMORY_VECTORS");
     view.rerender(<ChatMessageComposer {...props} streaming lookups={chatLookupOptions(setup, [])} onToggleLookup={vi.fn()} />);
-    expect((screen.getByRole("button", { name: "Web" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((openTools().getByRole("menuitemcheckbox", { name: "Web" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("describes the toggle as staying on, not as a one-message choice", () => {
     const ready = [setup[0]!, { ...setup[1]!, ready: true }];
     render(<ChatMessageComposer {...props} streaming={false} lookups={chatLookupOptions(ready, ["web_search"])} onToggleLookup={vi.fn()} />);
-    const web = screen.getByRole("button", { name: "Web" });
+    fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
+    const web = openTools().getByRole("menuitemcheckbox", { name: "Web" });
     expect(web.title).toBe("Turn off the web lookup. It stays on for later Chat messages until you turn it off.");
     expect(web.title).not.toContain("for this message");
-    expect(screen.getByRole("button", { name: "Knowledge" }).title)
+    expect(openTools().getByRole("menuitemcheckbox", { name: "Knowledge" }).title)
       .toBe("Turn on the knowledge lookup. It searches your personal files and notes. It stays on for later Chat messages until you turn it off.");
   });
 

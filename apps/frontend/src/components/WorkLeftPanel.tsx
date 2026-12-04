@@ -118,7 +118,7 @@ export function WorkLeftPanel({
                 aria-expanded={open}
                 aria-controls={listId}
                 onClick={() => toggle(section.id)}
-                className={`shiba-label flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12px] font-medium text-[var(--muted-foreground-2)] hover:text-[var(--fg)] ${focusRing}`}
+                className={`flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12px] font-medium text-[var(--muted)] hover:text-[var(--fg)] ${focusRing}`}
               >
                 <ChevronRight aria-hidden="true" className={`size-3.5 motion-safe:transition-transform ${open ? "rotate-90" : ""}`} />
                 <span>{section.label}</span>

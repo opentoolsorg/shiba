@@ -38,7 +38,7 @@ export function AppShell({ children, ...navigation }: ShellNavigation & { childr
 /** Rendered above the current surface's own filters, lists and actions. */
 export function AppAreaNavigation() {
   const shell = useContext(ShellNavigationContext);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   if (!shell) return null;
   const area = areaForView(shell.activeView);
   return (

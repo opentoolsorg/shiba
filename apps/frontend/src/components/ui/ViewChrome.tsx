@@ -15,12 +15,12 @@ export function ViewHeader({ section, view, count, children, leading }: { sectio
   );
 }
 
-export function ViewGroup({ title, count, children, dotClass }: { title: string; count?: number; children: ReactNode; dotClass?: string }) {
+export function ViewGroup({ title, count, children, dotClass, icon }: { title: string; count?: number; children: ReactNode; dotClass?: string; icon?: ReactNode }) {
   return (
     <details open className="group">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] [&::-webkit-details-marker]:hidden">
         <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90 text-[var(--icon-muted)] group-open:rotate-0" />
-        <span aria-hidden="true" className={`size-2 rounded-full border border-[var(--border-3)] ${dotClass ?? ""}`} />
+        {icon ?? <span aria-hidden="true" className={`size-2 rounded-full border border-[var(--border-3)] ${dotClass ?? ""}`} />}
         {title}
         {count !== undefined ? <span className="font-normal tabular-nums text-[var(--muted-foreground-2)]">{count}<span className="sr-only"> {count === 1 ? "item" : "items"}</span></span> : null}
       </summary>

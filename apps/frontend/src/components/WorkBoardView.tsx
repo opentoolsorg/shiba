@@ -298,7 +298,10 @@ export function WorkBoardView({
                               </select>
                             </label>
                           ) : execution ? (
-                            <span className="text-[11px] text-[var(--muted-foreground-2)]">{task.status === "pr-open" ? "PR linked" : statusLabel(task.status)}</span>
+                            <span className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
+                              <WorkStatusIcon group={col.icon} />
+                              {task.status === "pr-open" ? "PR linked" : statusLabel(task.status)}
+                            </span>
                           ) : (
                             <WorkStatusIcon group={boardColumn(task.status)} />
                           )}

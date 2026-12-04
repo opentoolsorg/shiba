@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentComposerShell, type MentionableAgent } from "./AgentComposerShell";
@@ -35,7 +35,8 @@ describe("AgentComposerShell", () => {
     render(<AgentComposerShell agentName="Agni" agents={agents} value="Make a report"
       onChange={vi.fn()} onSubmit={onSubmit} onStop={vi.fn()} onRetry={vi.fn()}
       busy={false} streaming={false} failed={false} computerRunId="approved-run" />);
-    fireEvent.change(screen.getByLabelText("Create for this message"), { target: { value: "report" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Create for this message" })).getByRole("menuitemradio", { name: "Report" }));
     const checkbox = screen.getByRole("checkbox", { name: /use this run’s cloud computer/i });
     fireEvent.click(checkbox);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send message" })); });
