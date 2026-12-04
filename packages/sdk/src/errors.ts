@@ -1,4 +1,6 @@
 const REDACT_PATTERNS: RegExp[] = [
+  /\bshdr_[a-zA-Z0-9_-]{8,}\b/g,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
   /\bshk_[a-zA-Z0-9_-]{8,}\b/g,
   /\bshb_[a-zA-Z0-9_-]{8,}\b/g,
   /Bearer\s+[A-Za-z0-9._~+/=-]+/gi,
