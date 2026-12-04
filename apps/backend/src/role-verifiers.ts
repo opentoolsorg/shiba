@@ -8,7 +8,7 @@ import type { RunTestEvidence } from "@shiba/shared";
  * research and repository have real validators; marketing and operations
  * verifier kinds remain declared-but-unimplemented.
  */
-export { VERIFIER_KINDS, type VerifierKind } from "@shiba/shared";
+export type { VerifierKind } from "@shiba/shared";
 
 export interface RepositoryEvidenceInput {
   /** True when the run claims completion; dishonest evidence is judged against that claim. */
