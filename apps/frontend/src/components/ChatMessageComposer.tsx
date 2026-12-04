@@ -1,10 +1,14 @@
 import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
-import { ArrowUp, AtSign, BookOpen, Globe2, ListEnd, LoaderCircle, Mic, Monitor, Pencil, Plus, Square, X } from "lucide-react";
+import { ArrowUp, AtSign, BookOpen, Globe2, ListEnd, LoaderCircle, Mic, Monitor, Paperclip, Pencil, Plus, Square, X } from "lucide-react";
 import type { ChatLookupId, ChatLookupOption } from "../chat-lookups";
 import { useVoiceInput } from "../hooks/useVoiceInput";
+import type { MenuController } from "@ui-sdk/react/menu";
+import { Menu, MenuCheckboxItem, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/Menu";
 
 const CREATE_CHOICES = ["image", "video", "report", "page"] as const;
 export type ChatCreateChoice = typeof CREATE_CHOICES[number];
+
+const ICON_BUTTON = "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:size-11";
 
 /** A follow-up the person typed while a response was still streaming. */
 export interface ChatQueueItem {
@@ -39,8 +43,7 @@ export function ChatMessageComposer({
   placeholder = "What do you want to get done?",
   agentName = "Shiba",
   onAttach,
-  onMention,
-  mentionOpen,
+  mentionMenu,
   textareaRef,
   onPrepareWork,
   lookups = [],
@@ -62,8 +65,8 @@ export function ChatMessageComposer({
   placeholder?: string;
   agentName?: string;
   onAttach?: () => void;
-  onMention?: () => void;
-  mentionOpen?: boolean;
+  /** Connects the Mention button to a menu the parent renders; without it there is no Mention button. */
+  mentionMenu?: MenuController;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   /** Opens the existing Work editor with this same draft; never submits or approves it. */
   onPrepareWork?: () => void;
@@ -83,6 +86,12 @@ export function ChatMessageComposer({
     disabled: busy || streaming,
     onTranscript: (text) => onChange(value.trim() ? `${value.trim()} ${text}` : text),
   });
+
+  const hasToolsMenu = Boolean(onAttach || (onToggleLookup && lookups.length) || onCreateChange);
+  const activeChips = [
+    ...lookups.filter((lookup) => lookup.on && onToggleLookup).map((lookup) => ({ key: lookup.id, label: lookup.label, clear: () => onToggleLookup?.(lookup.id) })),
+    ...(createChoice && onCreateChange ? [{ key: "create", label: `Create ${createChoice}`, clear: () => onCreateChange(undefined) }] : []),
+  ];
 
   useEffect(() => {
     const area = resolvedTextareaRef.current;
@@ -134,7 +143,7 @@ export function ChatMessageComposer({
             onSubmit(event, { computerRunId });
           } else onSubmit(event);
         }}
-        className="w-full [container-type:inline-size] rounded-[var(--radius-card-lg)] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--shadow-card)] flex flex-col px-2 py-2 relative group focus-within:border-[var(--ring)] transition-colors"
+        className="w-full [container-type:inline-size] rounded-[var(--radius-card-lg)] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--shadow-card)] flex flex-col gap-0.5 px-2 py-2 relative group focus-within:border-[var(--ring)] transition-colors"
       >
         {queue && queue.items.length > 0 ? (
           <div role="group" aria-label="Queued messages" data-testid="chat-queue" className="flex flex-col gap-0.5 border-b border-[var(--line)] pb-2">
@@ -176,17 +185,6 @@ export function ChatMessageComposer({
           </div>
         ) : null}
         <label htmlFor="chat-message" className="sr-only">Message {agentName}</label>
-        <div className="flex items-end gap-1">
-          <button
-            type="button"
-            aria-label="Add to message"
-            title={onAttach ? "Add to message" : "Attachments are not available in Chat yet"}
-            disabled={!onAttach}
-            onClick={onAttach}
-            className="mb-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40 touch:size-11"
-          >
-            <Plus aria-hidden="true" className="size-4" />
-          </button>
         <textarea
           ref={resolvedTextareaRef}
           id="chat-message"
@@ -198,94 +196,105 @@ export function ChatMessageComposer({
           placeholder={placeholder}
           rows={1}
           maxLength={8000}
-          className="max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-sm leading-5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:opacity-60"
+          className="max-h-40 min-h-12 w-full min-w-0 resize-none bg-transparent px-2 py-2.5 text-sm leading-5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:opacity-60"
         />
-        <button
-              type="submit"
-              disabled={value.trim() === "" || (streaming ? !queue : busy)}
-              title={streaming && queue ? "Queue this message to send when the response finishes" : undefined}
-              className="inline-flex items-center justify-center size-11 rounded-full bg-[var(--primary)] text-[var(--primary-text)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 transition-all active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-              aria-label={streaming && queue ? "Queue message" : "Send message"}
+        <div className="flex items-center gap-1 px-0.5 text-[var(--muted-foreground-1)]">
+          <Menu>
+            <MenuTrigger
+              disabled={!hasToolsMenu}
+              aria-label="Add to message"
+              title={hasToolsMenu ? "Add to message" : "Attachments are not available in Chat yet"}
+              className={`${ICON_BUTTON} disabled:cursor-not-allowed disabled:opacity-40`}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+            </MenuTrigger>
+            <MenuContent side="top" align="start" className="w-60">
+              {onAttach ? (
+                <MenuItem value="attach" onSelect={onAttach}>
+                  <Paperclip aria-hidden="true" className="size-4" />Attach a file
+                </MenuItem>
+              ) : null}
+              {onToggleLookup && lookups.length ? (
+                <MenuGroup>
+                  <MenuGroupLabel>Tools for this message</MenuGroupLabel>
+                  {lookups.map((lookup) => {
+                    const Icon = lookup.id === "browser" ? Monitor : lookup.id === "web_search" ? Globe2 : BookOpen;
+                    return (
+                      <MenuCheckboxItem
+                        key={lookup.id}
+                        value={lookup.id}
+                        checked={lookup.on}
+                        onCheckedChange={() => onToggleLookup(lookup.id)}
+                        disabled={!lookup.available || streaming}
+                        title={lookup.available
+                          ? lookup.id === "browser" ? `${lookup.on ? "Turn off" : "Turn on"} the browser for Chat in this thread. Saved sign-in requires your approval.`
+                          : `${lookup.on ? "Turn off" : "Turn on"} the ${lookup.label.toLowerCase()} lookup.${
+                            lookup.id === "knowledge_search" ? " It searches your personal files and notes." : ""
+                          } It stays on for later Chat messages until you turn it off.`
+                          : lookup.unavailableReason}
+                      >
+                        <Icon aria-hidden="true" className="size-4" />
+                        {lookup.label}
+                      </MenuCheckboxItem>
+                    );
+                  })}
+                </MenuGroup>
+              ) : null}
+              {onCreateChange ? (
+                <MenuGroup>
+                  <MenuGroupLabel>Create one output, this message only</MenuGroupLabel>
+                  <MenuRadioGroup value={createChoice ?? ""} onValueChange={(choice) => onCreateChange(CREATE_CHOICES.find((option) => option === choice))}>
+                    {CREATE_CHOICES.map((choice) => (
+                      <MenuRadioItem
+                        key={choice}
+                        value={choice}
+                        closeOnSelect
+                        disabled={busy || streaming}
+                        onClick={() => { if (createChoice === choice) onCreateChange(undefined); }}
+                        onKeyDown={(event) => { if (createChoice === choice && (event.key === "Enter" || event.key === " ")) onCreateChange(undefined); }}
+                      >
+                        {choice.charAt(0).toUpperCase() + choice.slice(1)}
+                      </MenuRadioItem>
+                    ))}
+                  </MenuRadioGroup>
+                </MenuGroup>
+              ) : null}
+            </MenuContent>
+          </Menu>
+          {mentionMenu ? (
+            <MenuTrigger controller={mentionMenu} aria-label="Mention" className={ICON_BUTTON}>
+              <AtSign aria-hidden="true" className="size-4" />
+            </MenuTrigger>
+          ) : null}
+          <button
+            type="button"
+            aria-label={voice.recording ? "Stop voice input" : "Voice input"}
+            disabled={busy || streaming || voice.busy}
+            onClick={voice.toggle}
+            className={`${ICON_BUTTON} disabled:opacity-50`}
           >
-            <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />
+            <Mic aria-hidden="true" className={`size-4 ${voice.recording ? "text-[var(--destructive)]" : ""}`} />
           </button>
-        </div>
-        <div className="flex items-center gap-1 overflow-x-auto px-1 pb-0.5 pt-1 text-[var(--muted-foreground-1)]">
-          <div className="flex shrink-0 items-center gap-0.5">
+          {activeChips.map((chip) => (
             <button
+              key={chip.key}
               type="button"
-              aria-label={voice.recording ? "Stop voice input" : "Voice input"}
-              disabled={busy || streaming || voice.busy}
-              onClick={voice.toggle}
-              className="inline-flex size-9 items-center justify-center rounded-full hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 touch:size-11"
+              aria-label={`Turn off ${chip.label}`}
+              disabled={streaming}
+              onClick={chip.clear}
+              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 text-[11px] font-medium text-[var(--text-link)] transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11"
             >
-              <Mic aria-hidden="true" className={`size-3.5 ${voice.recording ? "text-[var(--destructive)]" : ""}`} />
+              {chip.label}
+              <X aria-hidden="true" className="size-3" />
             </button>
-            <button
-              type="button"
-              aria-label="Mention"
-              aria-haspopup={onMention ? "menu" : undefined}
-              aria-expanded={onMention ? Boolean(mentionOpen) : undefined}
-              onClick={onMention}
-              className="inline-flex size-9 items-center justify-center rounded-full hover:bg-[var(--secondary)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:size-11"
-            >
-              <AtSign aria-hidden="true" className="size-3.5" />
-            </button>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {onToggleLookup && lookups.length ? (
-              <div role="group" aria-label="Tools for this message" className="flex shrink-0 items-center gap-1">
-                {lookups.map((lookup) => {
-                  const Icon = lookup.id === "browser" ? Monitor : lookup.id === "web_search" ? Globe2 : BookOpen;
-                  return (
-                    <button
-                      key={lookup.id}
-                      type="button"
-                      aria-pressed={lookup.on}
-                      disabled={!lookup.available || streaming}
-                      title={lookup.available
-                        ? lookup.id === "browser" ? `${lookup.on ? "Turn off" : "Turn on"} the browser for Chat in this thread. Saved sign-in requires your approval.`
-                        : `${lookup.on ? "Turn off" : "Turn on"} the ${lookup.label.toLowerCase()} lookup.${
-                          lookup.id === "knowledge_search" ? " It searches your personal files and notes." : ""
-                        } It stays on for later Chat messages until you turn it off.`
-                        : lookup.unavailableReason}
-                      onClick={() => onToggleLookup(lookup.id)}
-                      className={`inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11 ${
-                        lookup.on
-                          ? "bg-[var(--primary-soft)] text-[var(--text-link)]"
-                          : "bg-[var(--surface-muted)]/50 text-[var(--muted-foreground-1)] hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
-                      }`}
-                    >
-                      <Icon aria-hidden="true" className="size-3" />
-                      {lookup.label}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-            {onCreateChange ? (
-              <select
-                aria-label="Create for this message"
-                title="Choose one output for this message only. Choose None to clear."
-                value={createChoice ?? ""}
-                onChange={(event) => onCreateChange(CREATE_CHOICES.find((choice) => choice === event.target.value))}
-                disabled={busy || streaming}
-                className="min-h-8 max-w-full rounded-full border border-transparent bg-[var(--surface-muted)]/50 px-2.5 text-[11px] font-medium text-[var(--muted-foreground-1)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 touch:min-h-11"
-              >
-                <option value="">Create: None</option>
-                {CREATE_CHOICES.map((choice) => <option key={choice} value={choice}>{choice.charAt(0).toUpperCase() + choice.slice(1)}</option>)}
-              </select>
-            ) : null}
-          </div>
-          <span className="sr-only min-w-0 shrink-0 whitespace-nowrap text-[10px] font-mono text-[var(--muted-foreground-3)] [@container(min-width:42rem)]:not-sr-only">
+          ))}
+          <span className="sr-only min-w-0 flex-1 truncate px-2 text-[11px] text-[var(--muted-foreground-3)] [@container(min-width:36rem)]:not-sr-only">
             {streaming ? (
               <span role="status" aria-live="polite" className="inline-flex items-center gap-1.5">
                 <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
-                SHIBA IS RESPONDING
+                {agentName} is responding
               </span>
-            ) : lookups.some((lookup) => lookup.on)
-              ? `CHAT MODE · ${lookups.filter((lookup) => lookup.on).map((lookup) => lookup.id === "browser" ? "BROWSER" : `${lookup.label.toUpperCase()} LOOKUP`).join(" + ")}`
-              : "CHAT MODE"}
+            ) : "Enter to send · Shift+Enter for a new line"}
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {failed ? (
@@ -310,6 +319,26 @@ export function ChatMessageComposer({
                 Stop
               </button>
             ) : null}
+            {onPrepareWork ? (
+              <button
+                type="button"
+                onClick={onPrepareWork}
+                disabled={busy || streaming || !value.trim()}
+                title="Review this draft's target, employee and instructions in Work. Execution requires human approval."
+                className="inline-flex min-h-8 items-center rounded-full px-2.5 text-[11px] font-medium text-[var(--text-link)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11"
+              >
+                Review as work
+              </button>
+            ) : null}
+            <button
+              type="submit"
+              disabled={value.trim() === "" || (streaming ? !queue : busy)}
+              title={streaming && queue ? "Queue this message to send when the response finishes" : undefined}
+              className="inline-flex size-11 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              aria-label={streaming && queue ? "Queue message" : "Send message"}
+            >
+              <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />
+            </button>
           </div>
         </div>
         {children}
@@ -318,15 +347,6 @@ export function ChatMessageComposer({
             <input type="checkbox" name="useComputer" disabled={busy || streaming} />
             Use this run’s cloud computer for this message
           </label>
-        ) : null}
-        {onPrepareWork ? (
-          <aside aria-label="Turn this draft into work" className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--line)] px-1 pt-2 text-[11px] leading-4 text-[var(--muted-foreground-2)]">
-            <p className="min-w-0 flex-1 basis-56">Ready to delegate? Review this draft’s target, employee and instructions in Work. Execution requires human approval.</p>
-            <button type="button" onClick={onPrepareWork} disabled={busy || streaming || !value.trim()}
-              className="min-h-8 shrink-0 rounded-[var(--radius-control)] px-2 font-medium text-[var(--text-link)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11">
-              Review as work
-            </button>
-          </aside>
         ) : null}
       </form>
       <p className="mt-1.5 text-center text-[11px] leading-4 text-[var(--muted-foreground-3)]">

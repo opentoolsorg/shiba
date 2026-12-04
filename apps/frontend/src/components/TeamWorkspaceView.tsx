@@ -568,7 +568,7 @@ function TeamWorkspaceSurface({
                   {onOpenApps && <button type="button" className="mt-2 min-h-11 border border-[var(--line)] px-3 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]" onClick={onOpenApps}>Open Slack setup</button>}
                 </li>
               </ol>
-              {onOpenAgents && <button type="button" className="mt-4 min-h-11 border border-[var(--line)] px-3 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]" onClick={onOpenAgents}>Set up the team’s agents</button>}
+              {onOpenAgents && <button type="button" className="mt-4 min-h-11 border border-[var(--line)] px-3 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]" onClick={onOpenAgents}>Set up the team’s employees</button>}
             </section>
             {/* General Settings Tab (Workspace name & info) */}
             <div className={`${PANEL} ${activeTab === "settings" ? "block" : "hidden"}`}>

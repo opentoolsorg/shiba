@@ -64,12 +64,12 @@ async function json(path) {
 const card = () => page.locator("li").filter({ hasText: slug }).first();
 async function directory(archived = false) {
   await page.goto(new URL("/app/", base).href);
-  await openAppView(page, "Agents");
-  await page.getByRole("button", { name: archived ? "Archived bots" : "Active bots", exact: true }).click();
+  await openAppView(page, "Roster");
+  await page.getByRole("button", { name: archived ? "Archived employees" : "Active employees", exact: true }).click();
 }
 async function editProfile(version) {
   await directory();
-  await card().getByRole("button", { name: "Edit bot", exact: true }).click();
+  await card().getByRole("button", { name: "Edit employee", exact: true }).click();
   await page.getByLabel(/^Instructions/).fill(instructions(version));
   await page.getByLabel("Coding model", { exact: true }).fill(version === 3 ? "openai/gpt-6-sol" : model);
   const savedResponse = page.waitForResponse((response) => response.url().endsWith(`/api/custom-agents/${agentId}`) && response.request().method() === "PATCH");
@@ -109,7 +109,7 @@ try {
   await page.getByLabel("Default repository", { exact: true }).fill("https://github.com/cloudflare/ai-chat");
   const createResponse = page.waitForResponse((response) => response.url().endsWith("/api/custom-agents") && response.request().method() === "POST");
   const setupSessionResponse = page.waitForResponse((response) => response.url().endsWith("/api/sessions") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Create bot", exact: true }).click();
+  await page.getByRole("button", { name: "Create employee", exact: true }).click();
   const [created, setupSessionCreated] = await Promise.all([createResponse, setupSessionResponse]);
   assert.equal(created.status(), 201, await created.text());
   assert.equal(setupSessionCreated.status(), 201, await setupSessionCreated.text());
@@ -130,7 +130,7 @@ try {
   const persisted = await json(`/api/custom-agents/${agentId}`);
   assert.deepEqual(persisted.agent.config, edited.config);
   await page.reload();
-  await card().getByRole("button", { name: "Edit bot", exact: true }).click();
+  await card().getByRole("button", { name: "Edit employee", exact: true }).click();
   assert.equal(await page.getByLabel("Coding model", { exact: true }).inputValue(), model);
   assert.equal(await page.getByLabel(/^Instructions/).inputValue(), instructions(2));
   passed("Edit to version 2 and verify profile controls survive refresh");
@@ -138,7 +138,7 @@ try {
   stage = "thread";
   await directory();
   const sessionResponse = page.waitForResponse((response) => response.url().endsWith("/api/sessions") && response.request().method() === "POST");
-  await page.getByRole("button", { name: `Launch bot ${name}`, exact: true }).click();
+  await page.getByRole("button", { name: `Launch employee ${name}`, exact: true }).click();
   const sessionCreated = await sessionResponse;
   assert.equal(sessionCreated.status(), 201, await sessionCreated.text());
   const { session } = await sessionCreated.json();
@@ -237,7 +237,7 @@ try {
   await openAppView(page, "Approvals");
   const approvalCard = page.locator("div").filter({ has: page.getByRole("button", { name: "Approve", exact: true }) }).filter({ hasText: task }).last();
   await approvalCard.getByRole("button", { name: "Approve", exact: true }).waitFor();
-  await approvalCard.getByText("Bot profile v2", { exact: true }).waitFor();
+  await approvalCard.getByText("Employee profile v2", { exact: true }).waitFor();
   await page.screenshot({ path: resolve(output, "pending-approval.png"), fullPage: true });
   const approvalResponse = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/approvals" && response.request().method() === "POST");
   await approvalCard.getByRole("button", { name: "Approve", exact: true }).click();
@@ -265,7 +265,7 @@ try {
   await page.goto(new URL("/app/", base).href);
   await openAppView(page, "Chats");
   await openEmployeeThread(page, name, session.name);
-  await page.getByTestId("run-agent-version").filter({ hasText: "Bot profile v2" }).first().waitFor();
+  await page.getByTestId("run-agent-version").filter({ hasText: "Employee profile v2" }).first().waitFor();
   const reviewRead = await reviewReadPromise;
   assert.equal(new URL(reviewRead.url()).searchParams.get("session"), sessionId);
   assert.equal(reviewRead.status(), 200, "Named conversation review must resolve its own run");
@@ -287,12 +287,12 @@ try {
   stage = "archive";
   await directory();
   const archiveResponse = page.waitForResponse((response) => response.url().endsWith(`/api/custom-agents/${agentId}/archive`) && response.request().method() === "POST");
-  await page.getByRole("button", { name: `Archive bot ${name}`, exact: true }).click();
+  await page.getByRole("button", { name: `Archive employee ${name}`, exact: true }).click();
   assert.equal((await archiveResponse).status(), 200);
-  await page.getByRole("button", { name: `Launch bot ${name}`, exact: true }).waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "Archived bots", exact: true }).click();
-  await page.getByRole("button", { name: `Restore bot ${name}`, exact: true }).waitFor();
-  assert.equal(await card().getByRole("button", { name: `Launch bot ${name}`, exact: true }).count(), 0);
+  await page.getByRole("button", { name: `Launch employee ${name}`, exact: true }).waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Archived employees", exact: true }).click();
+  await page.getByRole("button", { name: `Restore employee ${name}`, exact: true }).waitFor();
+  assert.equal(await card().getByRole("button", { name: `Launch employee ${name}`, exact: true }).count(), 0);
   const forbiddenSession = await page.request.post(new URL("/api/sessions", base).href, { headers: { origin: base.origin }, data: { name: "must not exist", metadata: { customAgentId: agentId } } });
   assert([404, 409].includes(forbiddenSession.status()), `Archived profile admitted a new thread: ${forbiddenSession.status()}`);
   const forbiddenRun = await page.request.post(new URL(`/api/runs?session=${sessionId}`, base).href, { headers: { origin: base.origin }, data: { task: "must not execute", customAgentId: agentId } });
@@ -306,10 +306,10 @@ try {
   stage = "restore";
   await directory(true);
   const restoreResponse = page.waitForResponse((response) => response.url().endsWith(`/api/custom-agents/${agentId}/restore`) && response.request().method() === "POST");
-  await page.getByRole("button", { name: `Restore bot ${name}`, exact: true }).click();
+  await page.getByRole("button", { name: `Restore employee ${name}`, exact: true }).click();
   assert.equal((await restoreResponse).status(), 200);
-  await page.getByRole("button", { name: "Active bots", exact: true }).click();
-  await page.getByRole("button", { name: `Launch bot ${name}`, exact: true }).waitFor();
+  await page.getByRole("button", { name: "Active employees", exact: true }).click();
+  await page.getByRole("button", { name: `Launch employee ${name}`, exact: true }).waitFor();
   const restored = await json(`/api/custom-agents/${agentId}`);
   assert.equal(restored.agent.version, 3);
   assert.equal(restored.agent.config.instructions, instructions(3));

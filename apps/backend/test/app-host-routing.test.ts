@@ -1,4 +1,4 @@
-import { APP_NAV_DESTINATIONS } from "../../frontend/src/app-navigation.js";
+import { APP_NAV_DESTINATIONS, pathForView } from "../../frontend/src/app-navigation.js";
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import worker from "../src/index.js";
@@ -172,8 +172,22 @@ describe("app host routing", () => {
   });
 
   it("has a canonical server path for every primary rail destination", () => {
-    expect(APP_NAV_DESTINATIONS).toHaveLength(6);
+    expect(APP_NAV_DESTINATIONS.map((item) => item.label)).toEqual([
+      "Employees",
+      "Chats",
+      "Work",
+      "Files",
+      "Extensions",
+      "Automations",
+      "Settings",
+    ]);
+    // Files, Extensions and Automations still live as tabs under an older container URL, so each
+    // destination's emitted path must land on a container the shell serves.
     const dashboardViews = getDashboardViews();
-    for (const { id } of APP_NAV_DESTINATIONS) expect(dashboardViews.has(id), id).toBe(true);
+    for (const { id } of APP_NAV_DESTINATIONS) {
+      const path = pathForView(id);
+      const container = path.split("?")[0]?.split("/")[1] ?? "";
+      expect(dashboardViews.has(container), `${id} -> ${path}`).toBe(true);
+    }
   });
 });

@@ -78,7 +78,7 @@ it('inserts a palette bot mention into the visible room composer without submitt
  fireEvent.change(screen.getByRole('textbox',{name:'Message'}),{target:{value:'Please review'}});
  fireEvent.keyDown(window,{key:'k',metaKey:true});
  await screen.findByRole('option',{name:'Fixer, idle'});
- fireEvent.click(screen.getByRole('option',{name:'@bot in this thread'}));
+ fireEvent.click(screen.getByRole('option',{name:'Mention an employee in this thread'}));
  fireEvent.click(await screen.findByRole('option',{name:'Fixer, idle'}));
  await waitFor(()=>expect(screen.getByRole('textbox',{name:'Message'})).toHaveProperty('value','Please review @agent:fixer '));
  expect(screen.queryByRole('dialog',{name:'Search'})).toBeNull();

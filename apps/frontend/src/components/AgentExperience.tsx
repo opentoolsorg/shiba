@@ -57,10 +57,10 @@ export function BotThreadlessState({ name, slug, role, agentId, mascotPreset, lo
   onStart: () => void;
 }) {
   const text = state === "pending"
-    ? { heading: `Opening ${name}…`, body: "Its newest thread is loading. Nothing from another bot is shown or sent while this finishes." }
+    ? { heading: `Opening ${name}…`, body: "Its newest thread is loading. Nothing from another employee is shown or sent while this finishes." }
     : state === "unavailable"
-      ? { heading: `${name}'s thread could not be opened`, body: "Nothing from this bot's conversation is shown, and this bot's composer is not open. Reload to try again, or start a new thread." }
-      : { heading: `${name} has no thread yet`, body: "Details, Library and Computer show what this bot is and what it has done. A thread is where you give it work to start." };
+      ? { heading: `${name}'s thread could not be opened`, body: "Nothing from this employee's conversation is shown, and this employee's composer is not open. Reload to try again, or start a new thread." }
+      : { heading: `What should ${name} work on?`, body: "Start a new thread, or pick an earlier one from the list. Details, Library and Computer show what this employee is and what it has done." };
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center" aria-busy={state === "pending"}>
       <AgentAvatar agentId={agentId} name={name} mascotPreset={mascotPreset} avatar={avatar} look={look} slug={slug} role={role} large />
@@ -87,10 +87,10 @@ export function AgentSidebar({ agents, threads, selectedId, onOpenThread, onNewT
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ shiba: true });
   const id = useId();
   const rows = [{ id: "shiba", name: "Shiba", agent: undefined as CustomAgentWire | undefined }, ...agents.map((agent) => ({ id: agent.id, name: agent.config.name, agent }))];
-  return <section aria-label="Agents" className="min-h-0 overflow-y-auto border-t border-[var(--border-1)] py-2">
+  return <section aria-label="Employees" className="min-h-0 overflow-y-auto border-t border-[var(--border-1)] py-2">
     <div className="flex items-center justify-between">
-      <button type="button" className={`${quietButton} gap-2 text-xs`} aria-expanded={open} aria-controls={`${id}-agents`} onClick={() => setOpen(!open)}><ChevronDown aria-hidden="true" className={`size-3.5 ${open ? "" : "-rotate-90"}`} />Agents</button>
-      <button type="button" className={quietButton} aria-label="Add agent" onClick={onManage}><Plus aria-hidden="true" className="size-4" /></button>
+      <button type="button" className={`${quietButton} gap-2 text-xs`} aria-expanded={open} aria-controls={`${id}-agents`} onClick={() => setOpen(!open)}><ChevronDown aria-hidden="true" className={`size-3.5 ${open ? "" : "-rotate-90"}`} />Employees</button>
+      <button type="button" className={quietButton} aria-label="New employee" onClick={onManage}><Plus aria-hidden="true" className="size-4" /></button>
     </div>
     <div id={`${id}-agents`} hidden={!open}>{rows.map((row) => {
       const isExpanded = expanded[row.id] ?? false;
@@ -159,10 +159,10 @@ export function AgentPageHeader({ name, slug, role, agentId, mascotPreset, look,
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [participantsOpen]);
-  return <div ref={headerRef} className="relative"><ViewHeader section="Agents" view={name} leading={<>{onExpandSidebar ? <button type="button" className={`${quietButton} hidden lg:inline-flex`} aria-label="Expand sidebar" onClick={onExpandSidebar}><PanelLeft aria-hidden="true" className="size-4" /></button> : null}<AgentAvatar agentId={agentId} name={name} mascotPreset={mascotPreset} look={look} slug={slug} role={role} size={28} /></>}>
+  return <div ref={headerRef} className="relative"><ViewHeader section="Employees" view={name} leading={<>{onExpandSidebar ? <button type="button" className={`${quietButton} hidden lg:inline-flex`} aria-label="Expand sidebar" onClick={onExpandSidebar}><PanelLeft aria-hidden="true" className="size-4" /></button> : null}<AgentAvatar agentId={agentId} name={name} mascotPreset={mascotPreset} look={look} slug={slug} role={role} size={28} /></>}>
     {onShareWithTeam ? <button type="button" className={`${quietButton} gap-2 text-xs`} onClick={() => onShareWithTeam()} aria-describedby={`${id}-share-context`}><Users aria-hidden="true" className="size-4" />Start shared conversation</button> : null}
     <button type="button" className={quietButton} aria-label="Participants" aria-expanded={participantsOpen} aria-controls={`${id}-participants`} onClick={() => setParticipantsOpen(!participantsOpen)}><Users aria-hidden="true" className="size-4" /><span className="ml-2 hidden sm:inline">You and agent</span></button>
-    <button type="button" className={quietButton} aria-label="Toggle agent details" aria-expanded={detailsOpen} aria-controls="agent-details" onClick={onToggleDetails}><PanelRight aria-hidden="true" className="size-4" /></button>
+    <button type="button" className={quietButton} aria-label="Toggle employee details" aria-expanded={detailsOpen} aria-controls="agent-details" onClick={onToggleDetails}><PanelRight aria-hidden="true" className="size-4" /></button>
   </ViewHeader>{onShareWithTeam ? <p id={`${id}-share-context`} className="border-b border-[var(--border-1)] px-4 py-2 text-xs text-[var(--muted-foreground-2)]">A shared conversation starts separately. Your private history is not automatically included; choose what to share in the team chat.</p> : null}{participantsOpen ? <div id={`${id}-participants`} className="absolute right-4 top-full z-20 w-60 rounded-xl border border-[var(--border-1)] bg-[var(--popover)] p-4 text-sm text-[var(--fg)] shadow-overlay"><p className="font-medium">Participants</p><p className="mt-3">You</p><p className="mt-2">{name}</p><p className="mt-3 text-xs text-[var(--muted-foreground-2)]">You and this agent work in your Shiba workspace.</p></div> : null}</div>;
 }
 
@@ -343,7 +343,7 @@ export function AgentDetailsPanel({
       await onConfigSave(edit);
       setSaveNotice({ tone: "ok", text: ok });
     } catch (error) {
-      setSaveNotice({ tone: "err", text: error instanceof Error ? error.message : "Could not save this bot." });
+      setSaveNotice({ tone: "err", text: error instanceof Error ? error.message : "Could not save this employee." });
     } finally {
       setSaveBusy(false);
     }
@@ -364,7 +364,7 @@ export function AgentDetailsPanel({
     <aside
       ref={panelRef}
       id="agent-details"
-      aria-label="Agent details"
+      aria-label="Employee details"
       className="flex w-full min-w-0 shrink-0 flex-col border-t border-[var(--border-1)] bg-[var(--chrome)] p-5 text-[var(--fg)] xl:w-[370px] xl:overflow-y-auto xl:border-t-0"
     >
       <div className="flex items-start gap-3 pb-4 pt-1">
@@ -374,7 +374,7 @@ export function AgentDetailsPanel({
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <h2 className="shiba-agent-display min-w-0 flex-1 truncate text-[24px] leading-tight">{name}</h2>
-            {agent ? null : <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-3)]">Pinned</span>}
+            {agent ? null : <span className="shrink-0 text-[11px] text-[var(--muted-foreground-3)]">Pinned</span>}
           </div>
           <p className="mt-1 truncate text-[11px] text-[var(--muted-foreground-2)]">
             {workspaceName ? `${workspaceName} · ` : ""}
@@ -382,7 +382,7 @@ export function AgentDetailsPanel({
             {agent ? employeeRoleLabel(role) : "Shiba"} · Runs on {agent?.config.harness ?? "workspace default"}
           </p>
           {directoryLoading ? (
-            <p role="status" className="mt-2 text-[11px] text-[var(--muted-foreground-2)]">Loading this bot…</p>
+            <p role="status" className="mt-2 text-[11px] text-[var(--muted-foreground-2)]">Loading this employee…</p>
           ) : (
             <>
               <div className="mt-2">
@@ -424,7 +424,7 @@ export function AgentDetailsPanel({
                 </div>
               </div>
 
-              <section aria-label="Agent operating state" className="mt-3 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+              <section aria-label="Employee operating state" className="mt-3 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
                 <p>
                   {activeRuns.length ? `${activeRuns.length} working` : "Ready"}
                   <span aria-hidden="true"> · </span>
@@ -441,7 +441,7 @@ export function AgentDetailsPanel({
             </>
           )}
         </div>
-        <button type="button" className={`${QUIET_BUTTON} -mr-2 shrink-0`} aria-label="Close agent details" onClick={onClose}>
+        <button type="button" className={`${QUIET_BUTTON} -mr-2 shrink-0`} aria-label="Close employee details" onClick={onClose}>
           <X aria-hidden="true" className="size-4" />
         </button>
       </div>
@@ -456,7 +456,7 @@ export function AgentDetailsPanel({
             instructions={instructions}
             instructionsSaved={savedInstructions}
             onInstructionsChange={setInstructions}
-            onInstructionsSave={() => void saveEdit({ instructions: instructions.trim() }, "Instructions saved for this bot.")}
+            onInstructionsSave={() => void saveEdit({ instructions: instructions.trim() }, "Instructions saved for this employee.")}
             notice={saveNotice}
             saveBusy={saveBusy}
             toolsRows={toolRows}
@@ -501,7 +501,7 @@ export function AgentDetailsPanel({
       </div>
 
       {agent ? (
-        <button type="button" className={`${QUIET_BUTTON} mt-3 w-full justify-start px-2 text-xs`} onClick={onEdit}>Manage agents</button>
+        <button type="button" className={`${QUIET_BUTTON} mt-3 w-full justify-start px-2 text-xs`} onClick={onEdit}>All employees</button>
       ) : null}
     </aside>
   );

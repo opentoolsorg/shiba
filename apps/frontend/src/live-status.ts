@@ -99,6 +99,34 @@ export type LoadState<T> =
   | { kind: "error"; message: string }
   | { kind: "data"; data: T };
 
+const inflightGets = new Map<string, Promise<Response>>();
+
+/**
+ * Concurrent identical read-only GETs share one network request; every caller
+ * still reads its own cloned body, and its own abort signal only detaches that
+ * caller. Used where two hooks load the same catalog on first paint.
+ */
+export function fetchSharedGet(path: string, signal?: AbortSignal): Promise<Response> {
+  let shared = inflightGets.get(path);
+  if (!shared) {
+    const request = fetch(path, { credentials: "same-origin", cache: "no-store" });
+    shared = request;
+    inflightGets.set(path, request);
+    const clear = () => {
+      if (inflightGets.get(path) === request) inflightGets.delete(path);
+    };
+    request.then(clear, clear);
+  }
+  const mine = shared.then((response) => (typeof response.clone === "function" ? response.clone() : response));
+  if (!signal) return mine;
+  return new Promise<Response>((resolve, reject) => {
+    const abort = () => reject(new DOMException("Aborted", "AbortError"));
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    mine.then(resolve, reject);
+  });
+}
+
 function useApiJson<T>(path: string, enabled = true): {
   state: LoadState<T>;
   reload: () => void;
@@ -118,7 +146,10 @@ function useApiJson<T>(path: string, enabled = true): {
     const timer = window.setTimeout(() => controller.abort(), 12_000);
     let cancelled = false;
     setInFlight(true);
-    void fetch(path, { credentials: "same-origin", signal: controller.signal, cache: "no-store" })
+    void (path === "/api/agents"
+      ? fetchSharedGet(path, controller.signal)
+      : fetch(path, { credentials: "same-origin", signal: controller.signal, cache: "no-store" })
+    )
       .then(async (response) => {
         if (!response.ok) throw new Error(`GET ${path} failed: ${response.status}`);
         const body = (await response.json()) as T;

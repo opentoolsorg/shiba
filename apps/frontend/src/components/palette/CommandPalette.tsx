@@ -91,8 +91,8 @@ export function CommandPalette({
   const actions = useMemo<PaletteAction[]>(() => [
     { id: "new-task", label: "New task…", hint: newTaskBlockedReason, disabled: Boolean(newTaskBlockedReason), run: onNewTask },
     { id: "new-channel", label: "New channel", run: onNewChannel },
-    { id: "message-bot", label: "Message @bot…", run: () => setPick("dm") },
-    ...(roomThreadOpen ? [{ id: "mention-thread", label: "@bot in this thread", run: () => setPick("mention") }] : []),
+    { id: "message-bot", label: "Message an employee…", run: () => setPick("dm") },
+    ...(roomThreadOpen ? [{ id: "mention-thread", label: "Mention an employee in this thread", run: () => setPick("mention") }] : []),
     { id: "needs-you", label: `Open Needs you${needs == null ? "" : ` (${needs})`}`, run: onOpenNeedsYou },
     { id: "theme", label: "Toggle theme", run: onToggleTheme },
     { id: "shortcuts", label: "Keyboard shortcuts", run: onOpenShortcuts },
@@ -166,12 +166,12 @@ export function CommandPalette({
 
   return (
     <CommandDialog open={open} onClose={onClose} wide label="Search">
-      <Command key={trimmed ? "query" : visibleBots[0]?.agentId ?? "empty"} label="Search bots, chats, tasks, settings" shouldFilter loop onKeyDownCapture={(event) => { if (event.key === "Enter") modifier.current = event.metaKey || event.ctrlKey; }}>
-        <Command.Input autoFocus placeholder="Search bots, chats, tasks, settings…" value={query} onValueChange={setQuery} className="w-full bg-transparent px-4 py-3 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] border-b border-[var(--border-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--ring)]" />
+      <Command key={trimmed ? "query" : visibleBots[0]?.agentId ?? "empty"} label="Search employees, chats, tasks, settings" shouldFilter loop onKeyDownCapture={(event) => { if (event.key === "Enter") modifier.current = event.metaKey || event.ctrlKey; }}>
+        <Command.Input autoFocus placeholder="Search employees, chats, tasks, settings…" value={query} onValueChange={setQuery} className="w-full bg-transparent px-4 py-3 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] border-b border-[var(--border-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--ring)]" />
           {!trimmed && !pick ? <p className="px-4 pt-2 text-xs text-[var(--muted-foreground-2)]">Try a page name such as Providers or Memory</p> : null}
         <Command.List className="max-h-96 overflow-y-auto py-1.5" onKeyDown={onTab}>
-          {pick ? <p className="px-4 py-2 text-xs text-[var(--muted-foreground-2)]">Choose a bot</p> : null}
-          <Group id="palette-bots" title={pick ? "Bots" : "Bots"} show={visibleBots.length > 0}>
+          {pick ? <p className="px-4 py-2 text-xs text-[var(--muted-foreground-2)]">Choose an employee</p> : null}
+          <Group id="palette-bots" title={pick ? "Employees" : "Employees"} show={visibleBots.length > 0}>
             {visibleBots.map((bot) => (
               <Command.Item key={bot.agentId} value={`bot ${bot.name}`} data-group="bots" data-agent={bot.agentId} className={itemClass} aria-label={botOptionName(bot)} aria-keyshortcuts={bot.pinnedSlot ? jumpKeyAria(bot.pinnedSlot, platform, standalone) : undefined} onContextMenu={(event) => { event.preventDefault(); setMenu({ id: bot.agentId, slot: nextSlot(bots, bot) }); }} onSelect={() => { const focus = modifier.current; modifier.current = false; openBot(bot, focus); }}>
                 <BotRow bot={bot} shortcut={bot.pinnedSlot ? jumpKeyLabel(bot.pinnedSlot, platform, standalone) : null} />
@@ -198,7 +198,7 @@ export function CommandPalette({
           </Group> : null}
           {search.skeleton ? <div data-testid="palette-skeleton" aria-hidden="true"><div className="min-h-11" /><div className="min-h-11" /></div> : null}
           {search.unavailable ? <p className="px-4 py-2 text-xs text-[var(--muted-foreground-2)]">Message search is unavailable right now</p> : null}
-          {empty ? <div className="px-4 py-4 text-sm text-[var(--muted-foreground-2)]"><p>No matches for ‘{trimmed}’.</p><button type="button" className="min-h-11" onClick={() => { onSearchAll(trimmed); onClose(); }}>Search all messages for ‘{trimmed}’</button><button type="button" className="min-h-11" onClick={() => setPick("about")}>Message @bot about ‘{trimmed}’</button></div> : null}
+          {empty ? <div className="px-4 py-4 text-sm text-[var(--muted-foreground-2)]"><p>No matches for ‘{trimmed}’.</p><button type="button" className="min-h-11" onClick={() => { onSearchAll(trimmed); onClose(); }}>Search all messages for ‘{trimmed}’</button><button type="button" className="min-h-11" onClick={() => setPick("about")}>Message @employee about ‘{trimmed}’</button></div> : null}
         </Command.List>
           {!trimmed && !pick ? <details className="max-h-56 overflow-y-auto border-t border-[var(--border-1)] px-4 py-2"><summary className="min-h-11 cursor-pointer text-xs">Keyboard shortcuts</summary>{KEYBOARD_SHORTCUT_GROUPS.map((group) => <div key={group.group} className="py-1 text-xs"><strong>{group.group}</strong>{group.items.map((row) => <p key={row.id} className="flex justify-between gap-4"><span>{row.label}</span><kbd>{row.keys}</kbd></p>)}</div>)}</details> : null}
         <div aria-live="polite" className="sr-only">{live}</div>

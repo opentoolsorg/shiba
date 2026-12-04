@@ -195,7 +195,7 @@ describe("IntegrationsView native catalog", () => {
     render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" onNavigate={onNavigate} />);
     expect((await screen.findAllByRole("heading", { name: "Capability marketplace" })).length).toBeGreaterThan(0);
     expect(screen.getByText(/Workspace discovery for employees, skills, MCP servers, connectors and memory/)).toBeTruthy();
-    fireEvent.click((await screen.findAllByText("Agents directory"))[0]!);
+    fireEvent.click((await screen.findAllByText("Employees directory"))[0]!);
     fireEvent.click(await screen.findByRole("button", { name: "Open capability" }));
     expect(onNavigate).toHaveBeenCalledWith("custom-agents");
     fireEvent.click(screen.getAllByText("Banked facts")[0]!);

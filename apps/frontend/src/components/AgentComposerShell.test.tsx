@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentComposerShell, type MentionableAgent } from "./AgentComposerShell";
@@ -35,7 +35,8 @@ describe("AgentComposerShell", () => {
     render(<AgentComposerShell agentName="Agni" agents={agents} value="Make a report"
       onChange={vi.fn()} onSubmit={onSubmit} onStop={vi.fn()} onRetry={vi.fn()}
       busy={false} streaming={false} failed={false} computerRunId="approved-run" />);
-    fireEvent.change(screen.getByLabelText("Create for this message"), { target: { value: "report" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
+    fireEvent.click(within(await screen.findByRole("group", { name: "Create one output, this message only" })).getByRole("menuitemradio", { name: "Report" }));
     const checkbox = screen.getByRole("checkbox", { name: /use this run’s cloud computer/i });
     fireEvent.click(checkbox);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send message" })); });
@@ -74,19 +75,19 @@ describe("AgentComposerShell", () => {
     fireEvent.click(mention);
     expect(textbox().value).toBe("Ask @");
     expect(mention.getAttribute("aria-expanded")).toBe("true");
-    const menu = screen.getByRole("menu", { name: "Mention an agent" });
-    expect(document.activeElement?.textContent).toBe("Agni");
-    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(screen.getByRole("menu", { name: "Mention" })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Agni"));
+    await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: "ArrowDown" }); });
     expect(document.activeElement?.textContent).toBe("Ved");
     await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Ved" })); });
     expect(textbox().value).toBe("Ask @Ved ");
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("closes the mention list on Escape and keeps the typed @", () => {
+  it("closes the mention list on Escape and keeps the typed @", async () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: "Mention" }));
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await act(async () => { fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" }); });
     expect(screen.queryByRole("menu")).toBeNull();
     expect(textbox().value).toBe("@");
   });
@@ -94,6 +95,6 @@ describe("AgentComposerShell", () => {
   it("says so when there are no agents to mention", () => {
     render(<Harness list={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Mention" }));
-    expect(screen.getByText("No agents to mention")).toBeTruthy();
+    expect(screen.getByText("No employees to mention")).toBeTruthy();
   });
 });
