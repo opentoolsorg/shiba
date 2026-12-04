@@ -9,7 +9,6 @@ import {
   ArrowLeft,
   Box,
   Building2,
-  ChevronRight,
   Cpu,
   Download,
   GitBranch,
@@ -48,6 +47,7 @@ import { GroupsSettings } from "./settings/Groups";
 import { SharingSettings } from "./settings/Sharing";
 import { ArchivedSettings } from "./settings/Archived";
 import { AdminSettings } from "./settings/Admin";
+import { ViewHeader } from "./ui/ViewChrome";
 
 export type SettingsPageSectionId = SettingsSectionId | "overview" | "team" | "remote" | "groups" | "sharing" | "archived" | "admin";
 
@@ -234,6 +234,8 @@ export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
   initialSection?: string;
   onSectionChange?: (section: string) => void;
   onBack?: () => void;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
   onNavigate?: (view: AppNavView) => void;
   onOpenSessions?: () => void;
   onFocusRestore?: () => void;
@@ -523,6 +525,8 @@ export function SettingsPage({
   initialSection = "overview",
   onSectionChange,
   onBack,
+  sidebarCollapsed,
+  onToggleSidebar,
   onNavigate,
   onSignOut,
   scope,
@@ -560,23 +564,7 @@ export function SettingsPage({
   const currentLabel = getSectionLabel(activeSection);
   const mainCardContent = (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      {/* 48px standard header row */}
-      <header className="h-12 min-h-[48px] w-full px-5 flex items-center justify-between border-b border-[#e4e4e7] dark:border-zinc-800 shrink-0 bg-white dark:bg-[#121214] select-none">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs min-w-0">
-          <span className="text-[#71717a] dark:text-zinc-400">Settings</span>
-          <ChevronRight
-            className="size-3.5 text-[#71717a] dark:text-zinc-500 shrink-0"
-            strokeWidth={1.5}
-            aria-hidden="true"
-          />
-          <span
-            className="font-semibold text-[#0a0a0a] dark:text-zinc-100 truncate"
-            aria-current="page"
-          >
-            {currentLabel}
-          </span>
-        </nav>
-
+      <ViewHeader workspace={workspaceId ? "Workspace" : "Personal"} section="Settings" view={currentLabel} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
         {onBack ? (
           <button
             type="button"
@@ -586,7 +574,7 @@ export function SettingsPage({
             Back to app
           </button>
         ) : null}
-      </header>
+      </ViewHeader>
 
       {/* Compact section switcher: phones and a collapsed context panel */}
       <div className={`shrink-0 border-b border-[#e4e4e7] px-4 py-2 dark:border-zinc-800 ${showSectionSwitcher ? "" : "lg:hidden"}`}>

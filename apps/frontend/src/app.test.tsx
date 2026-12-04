@@ -268,6 +268,15 @@ describe("app Work and Threads routing", () => {
     expect(await screen.findByRole("heading", { name: "Your employee roster" })).toBeTruthy();
   });
 
+  it("shows the same workspace, area and item breadcrumb above a view that has no header of its own", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/remote/");
+    render(<App />);
+    const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Personal", "Settings", "Remote Access"]);
+    expect(within(crumbs).getByText("Remote Access").getAttribute("aria-current")).toBe("page");
+  });
+
   it("keeps the roster at its own address instead of landing on a conversation", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/custom-agents/");

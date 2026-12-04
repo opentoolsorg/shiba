@@ -1,7 +1,8 @@
 import { EmployeeRoutines } from "./RoutinesView";
 import { EmployeeAccessSettings } from "./EmployeeAccessSettings";
 import { useCallback, useEffect, useId, useRef, useState, type JSX, type KeyboardEvent } from "react";
-import { ChevronRight, Plus, ShieldCheck } from "lucide-react";
+import { Plus, ShieldCheck } from "lucide-react";
+import { ViewHeader } from "./ui/ViewChrome";
 import { pathForView } from "../app-navigation";
 import { LoadErrorState } from "./LoadErrorState";
 import { EmptyState, SkeletonLines, StatusNotice } from "./surface";
@@ -26,7 +27,7 @@ const FIELD =
 
 const SANDBOX_PROVIDERS = ["cloudflare", "docker-local", "computesdk", "e2b"] as const;
 
-const OVERLINE = "font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]";
+const OVERLINE = "text-xs text-[var(--muted-foreground-2)]";
 const BTN =
   "min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50";
 const BTN_PRIMARY =
@@ -152,6 +153,8 @@ export interface CustomAgentsViewProps {
   onOpenToolPolicy?: (employeeId?: string) => void;
   /** Opens the per-employee workspace page; the action is hidden when absent. */
   onOpenWorkspace?: (employee: CustomAgentWire) => void;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 /** Keep drafts and async callbacks in the account/workspace that created them. */
@@ -171,6 +174,8 @@ function ScopedCustomAgentsView({
   onOpenThread,
   onOpenToolPolicy,
   onOpenWorkspace,
+  sidebarCollapsed,
+  onToggleSidebar,
   connections = [],
   modelSuggestions = [],
   initialTemplateId = null,
@@ -760,18 +765,7 @@ function ScopedCustomAgentsView({
 
   return (
     <div className="employee-directory flex h-full min-w-0 flex-1 flex-col overflow-hidden border border-[var(--border-1)] bg-[var(--bg)] text-[var(--fg)]">
-      <header className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-2">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px]">
-          <span className="text-[var(--muted-foreground-2)]">
-            {workspaceId ? "Workspace" : "Personal"}
-          </span>
-          <ChevronRight className="size-3.5 text-[var(--muted-foreground-3)]" aria-hidden="true" />
-          <span className="text-[var(--muted-foreground-2)]">Employees</span>
-          <ChevronRight className="size-3.5 text-[var(--muted-foreground-3)]" aria-hidden="true" />
-          <span className="font-medium text-[var(--fg)]" aria-current="page">
-            {showArchived ? "Archived" : "All"}
-          </span>
-        </nav>
+      <ViewHeader workspace={workspaceId ? "Workspace" : "Personal"} section="Employees" view={showArchived ? "Archived" : "All employees"} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="hidden items-center gap-1.5 text-xs text-[var(--muted-foreground-2)] sm:inline-flex">
             <ShieldCheck className="size-4" aria-hidden="true" />Interactive runs require approval
@@ -799,15 +793,14 @@ function ScopedCustomAgentsView({
             ))}
           </div>
         </div>
-      </header>
+      </ViewHeader>
 
       <div className="flex-1 overflow-y-auto p-4 lg:p-8">
         <div className="max-w-6xl mx-auto flex flex-col gap-6">
           <section aria-label="Employee directory" className="flex flex-col gap-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className={OVERLINE}>Team / Saved employees</p>
-                <h1 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--fg)]">Your employee roster</h1>
+                <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--fg)]">Your employee roster</h1>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted-foreground-2)]">Find a saved employee, inspect its defaults, or launch a dedicated thread. Interactive tasks require approval before execution.</p>
               </div>
               {!showArchived ? (
