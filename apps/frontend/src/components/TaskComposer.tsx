@@ -1319,9 +1319,9 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                 </MenuSubTrigger>
                 <MenuSubContent className="w-64">
                   {skills.length === 0 ? (
-                    <p className="px-3.5 py-3 text-[11px] text-[var(--muted-foreground-2)]">
+                    <MenuItem value="no-saved-skills" disabled className={sdkRowClass}>
                       No saved skills — add them in the Skills view.
-                    </p>
+                    </MenuItem>
                   ) : (
                     skills.map((skill) => (
                       <MenuCheckboxItem
