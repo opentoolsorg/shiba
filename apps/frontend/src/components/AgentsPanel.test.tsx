@@ -87,13 +87,13 @@ describe("AgentsPanel", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Employees" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Agents" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Search employees" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     expect(onNewChat).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Search all" }));
     expect(onSearchAll).toHaveBeenCalledOnce();
-    const newBtn = screen.getByRole("button", { name: "Hire employee" });
+    const newBtn = screen.getByRole("button", { name: "New agent" });
     expect(newBtn).toBeTruthy();
     fireEvent.click(newBtn);
     expect(onNewAgent).toHaveBeenCalledOnce();
@@ -155,7 +155,7 @@ describe("AgentsPanel", () => {
     );
 
     fireEvent.click(screen.getByText("Research Partner"));
-    expect(screen.getByRole("button", { name: "Collapse Research Partner threads" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true })).toBeTruthy();
     expect(onSelectAgent).not.toHaveBeenCalled();
     expect(onSelect).not.toHaveBeenCalled();
 
@@ -184,8 +184,8 @@ describe("AgentsPanel", () => {
     fireEvent.click(screen.getByText("Engineering Lead"));
     expect(onOpenAgent).not.toHaveBeenCalled();
     expect(onSelectAgent).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Collapse Research Partner threads" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Collapse Engineering Lead threads" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show Engineering Lead threads", expanded: true })).toBeTruthy();
   });
 
   it("keeps the row expansion-only when no bot entry point is supplied", () => {
@@ -203,7 +203,7 @@ describe("AgentsPanel", () => {
     );
     fireEvent.click(screen.getByText("Research Partner"));
     expect(onSelectAgent).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Collapse Research Partner threads" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true })).toBeTruthy();
   });
 
   it("shows thread matches when searching by employee role or thread title", () => {
@@ -231,9 +231,9 @@ describe("AgentsPanel", () => {
 
   it("reveals a matching thread without overwriting the employee's collapsed state", () => {
     render(<AgentsPanel scope="personal" onScopeChange={vi.fn()} active="" onSelect={vi.fn()} agents={mockAgents} threads={mockThreads} />);
-    const employee = screen.getByRole("button", { name: /^Expand .*Research/ });
+    const employee = screen.getByRole("button", { name: "Show Research Partner threads", expanded: false });
     fireEvent.click(employee);
-    fireEvent.click(screen.getByRole("button", { name: /^Collapse .*Research/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true }));
     expect(screen.queryByText("Competitor analysis")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Search employees" }));
@@ -244,7 +244,7 @@ describe("AgentsPanel", () => {
 
     fireEvent.change(search, { target: { value: "" } });
     expect(screen.queryByText("Competitor analysis")).toBeNull();
-    expect(screen.getByRole("button", { name: /^Expand .*Research/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show Research Partner threads", expanded: false })).toBeTruthy();
   });
 
   it("keeps the selected older run available and sorts recent runs by update time", () => {
@@ -301,9 +301,10 @@ describe("AgentsPanel", () => {
     );
 
     expect(screen.queryByText("Competitor analysis")).toBeNull();
-    const expandBtn = screen.getByRole("button", { name: "Expand Research Partner threads" });
+    const expandBtn = screen.getByRole("button", { name: "Show Research Partner threads", expanded: false });
     expect(expandBtn.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getByRole("button", { name: "Open Research Partner details" }).className).toContain("sm:pointer-events-none");
+    expect(screen.getByRole("button", { name: "Open Research Partner details" }).className).toContain("sm:opacity-0");
+    expect(screen.getByRole("button", { name: "New thread with Research Partner" }).className).not.toContain("sm:opacity-0");
     fireEvent.click(expandBtn);
     expect(expandBtn.getAttribute("aria-expanded")).toBe("true");
 
@@ -317,7 +318,7 @@ describe("AgentsPanel", () => {
     expect(onSelectThread).toHaveBeenCalledWith("thread-1");
     expect(onSelect).toHaveBeenCalledWith("thread-1");
 
-    fireEvent.click(screen.getByRole("button", { name: "Collapse Research Partner threads" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true }));
     expect(screen.queryByText("Competitor analysis")).toBeNull();
   });
 
@@ -407,11 +408,54 @@ describe("AgentsPanel", () => {
     expect(screen.queryByText("Research · opencode")).toBeNull();
     expect(screen.queryByText("Custom · opencode")).toBeNull();
     // The row holding the active thread opens on its own.
-    expect(screen.getByRole("button", { name: "Collapse Research Partner threads" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Literature review/ }).textContent).toContain(
       "Working",
     );
     expect(screen.getAllByRole("img", { name: "working" }).length).toBe(1);
+  });
+
+  it("shows the most urgent status as the row subtitle, amber for needs-you", () => {
+    render(
+      <AgentsPanel
+        scope="personal"
+        onScopeChange={vi.fn()}
+        active="default"
+        onSelect={vi.fn()}
+        agents={mockAgents}
+        threads={mockThreads}
+        threadStates={{ "thread-1": "waiting", "thread-3": "working", "thread-2": "working" }}
+      />,
+    );
+
+    const needsYou = screen.getByText("1 needs you");
+    expect(needsYou.className).toContain("--warning-fg");
+    expect(screen.queryByText("2 working")).toBeNull();
+    expect(screen.getByText("1 working").className).toContain("--muted-foreground-2");
+  });
+
+  it("row actions start a thread and toggle the thread list", () => {
+    const onNewThread = vi.fn();
+    render(
+      <AgentsPanel
+        scope="personal"
+        onScopeChange={vi.fn()}
+        active="default"
+        onSelect={vi.fn()}
+        onNewThread={onNewThread}
+        agents={mockAgents}
+        threads={mockThreads}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "New thread with Engineering Lead" }));
+    expect(onNewThread).toHaveBeenCalledWith("agent-2");
+
+    const show = screen.getByRole("button", { name: "Show Engineering Lead threads" });
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(show);
+    expect(show.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("group", { name: "Engineering Lead threads" })).toBeTruthy();
   });
 
   it("pins an agent to the top of the list and remembers it", () => {
@@ -508,7 +552,7 @@ describe("AgentsPanel", () => {
         threads={[{ id: "orphan", name: "Archived employee thread", agentName: "web:user:orphan", updatedAt: 500, metadata: { customAgentId: "archived-agent" } }]}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Expand Unavailable employee threads" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Unavailable employee threads", expanded: false }));
     const orphanGroup = screen.getByRole("group", { name: "Unavailable employee threads" });
     expect(orphanGroup.textContent).toContain("Archived employee thread");
     expect(screen.queryByRole("button", { name: "New thread with Unavailable employee" })).toBeNull();

@@ -300,13 +300,13 @@ describe("Agents page", () => {
       [thread("t1", "Fix login", "a1", 2), thread("t2", "Other agent", "a2")],
       { onSelectThread },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Expand Coder threads" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Coder threads" }));
     const threads = screen.getByRole("group", { name: "Coder threads" });
     expect(within(threads).getByText("Fix login")).toBeTruthy();
     expect(within(threads).queryByText("Other agent")).toBeNull();
     fireEvent.click(within(threads).getByRole("button", { name: /Fix login/ }));
     expect(onSelectThread).toHaveBeenCalledWith("t1");
-    const toggle = screen.getByRole("button", { name: "Collapse Coder threads" });
+    const toggle = screen.getByRole("button", { name: "Show Coder threads" });
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(toggle);
     expect(screen.queryByRole("group", { name: "Coder threads" })).toBeNull();
@@ -325,7 +325,7 @@ describe("Agents page", () => {
     const list = screen.getByRole("list", { name: "Employees" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("Shiba")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+    fireEvent.click(screen.getByRole("button", { name: "New agent" }));
     expect(onNewAgent).toHaveBeenCalledOnce();
   });
 });

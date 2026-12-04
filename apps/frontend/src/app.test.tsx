@@ -110,11 +110,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(
  * expanded; any other stays collapsed until its Expand control is used, as a person would.
  */
 /** The explicit Open details control for an employee, not the Pin, New thread or Expand controls beside it. */
-const employeeRowName = (employee: string) => (name: string) => name.includes(employee) && !/^(Pin|Unpin|New thread|Expand|Collapse)\b/.test(name);
+const employeeRowName = (employee: string) => (name: string) => name.includes(employee) && !/^(Pin|Unpin|New thread|Expand|Collapse|Show|Open)\b/.test(name);
 
 async function openSidebarThread(thread: RegExp, employee: string) {
   if (screen.queryAllByRole("button", { name: thread }).length === 0) {
-    fireEvent.click(await screen.findByRole("button", { name: `Expand ${employee} threads` }));
+    fireEvent.click(await screen.findByRole("button", { name: `Show ${employee} threads` }));
   }
   fireEvent.click(await screen.findByRole("button", { name: thread }));
 }
@@ -263,8 +263,8 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await waitFor(() => expect(document.querySelector('aside[aria-label="Employees"]')).not.toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Expand Finance Auditor threads" }));
+    await waitFor(() => expect(document.querySelector('aside[aria-label="Agents"]')).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(screen.getByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
@@ -326,8 +326,8 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
 
-    const panel = await screen.findByRole("complementary", { name: "Employees" });
-    fireEvent.click(await within(panel).findByRole("button", { name: "Expand Finance Auditor threads" }));
+    const panel = await screen.findByRole("complementary", { name: "Agents" });
+    fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
@@ -2203,7 +2203,7 @@ describe("bot page without a thread", () => {
     // A ready personal registry lists employees in place of the flat chat list; their threads stay collapsed.
     const employees = async () => within(await screen.findByRole("list", { name: "Employees" }));
     expect((await employees()).queryByText("Older brief")).toBeNull();
-    fireEvent.click(await (await employees()).findByRole("button", { name: "Expand Research bot threads" }));
+    fireEvent.click(await (await employees()).findByRole("button", { name: "Show Research bot threads" }));
     expect((await employees()).getByRole("group", { name: "Research bot threads" })).toBeTruthy();
     expect((await employees()).getByText("Competitor brief")).toBeTruthy();
     expect((await employees()).getByText("Older brief")).toBeTruthy();

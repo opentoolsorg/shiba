@@ -677,6 +677,7 @@ export function App(): React.JSX.Element {
   };
   const [projectContextId, setProjectContextId] = useState("");
   const [initialEmployeeId, setInitialEmployeeId] = useState<string | null>(null);
+  const [newAgentRequest, setNewAgentRequest] = useState(0);
   const [toolPolicyIntent, setToolPolicyIntent] = useState<{
     scope: string;
     employeeId: string;
@@ -4700,7 +4701,10 @@ export function App(): React.JSX.Element {
         }
         onSearchAll={mainView === "threads" ? () => setCommandMenuOpen(true) : undefined}
         newThreadDisabledReason={taskCreationBlocker ?? undefined}
-        onNewAgent={mainView === "custom-agents" ? undefined : () => openView("custom-agents")}
+        onNewAgent={() => {
+          setNewAgentRequest((request) => request + 1);
+          openView("custom-agents");
+        }}
       />
     );
   } else if (mainView === "collaboration" || mainView === "threads") {
@@ -7128,6 +7132,7 @@ export function App(): React.JSX.Element {
                     onInitialTemplateApplied={() => setInitialEmployeeTemplateId(null)}
                     initialAgentId={initialEmployeeId}
                     onInitialAgentApplied={() => setInitialEmployeeId(null)}
+                    newAgentRequest={newAgentRequest}
                     connections={modelConnections}
                     modelSuggestions={
                       agentsDirectory.state.kind === "data"

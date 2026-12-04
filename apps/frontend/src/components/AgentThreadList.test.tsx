@@ -68,4 +68,23 @@ describe("AgentThreadList", () => {
     render(<AgentThreadList agentName="Shiba" threads={[]} onSelect={vi.fn()} />);
     expect(screen.getByText("No threads yet")).toBeTruthy();
   });
+
+  it("shows a spinner while running and a check once completed", () => {
+    render(
+      <AgentThreadList
+        agentName="Shiba"
+        threads={[
+          thread("run", "Running thread", { status: "running" }),
+          thread("done", "Done thread", { status: "completed" }),
+        ]}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    const glyph = (name: RegExp) => screen.getByRole("button", { name }).querySelector("svg");
+    expect(glyph(/Running thread/)?.getAttribute("class")).toContain("animate-spin");
+    const done = glyph(/Done thread/)?.getAttribute("class") ?? "";
+    expect(done).toContain("--success-fg");
+    expect(done).not.toContain("animate-spin");
+  });
 });

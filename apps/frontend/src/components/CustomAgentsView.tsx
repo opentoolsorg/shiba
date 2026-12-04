@@ -138,6 +138,8 @@ export interface CustomAgentsViewProps {
   /** Opens this saved employee for editing once the directory has loaded. */
   initialAgentId?: string | null;
   onInitialAgentApplied?: () => void;
+  /** Increment to open the hire form from outside (the Agents panel's + button). */
+  newAgentRequest?: number;
   draftScope?: string;
   workspaceId?: string;
   actorId?: string;
@@ -175,6 +177,7 @@ function ScopedCustomAgentsView({
   onInitialTemplateApplied,
   initialAgentId = null,
   onInitialAgentApplied,
+  newAgentRequest = 0,
   draftScope,
   workspaceId,
   actorId,
@@ -502,6 +505,16 @@ function ScopedCustomAgentsView({
     if (agent) { setSelectedAgentId(agent.id); startEdit(agent); }
     onInitialAgentApplied?.();
   }, [initialAgentId, agents, onInitialAgentApplied, callerLevels, workspaceId]);
+
+  const handledNewAgentRequest = useRef(newAgentRequest);
+  // resetForm/focusName only set component state; the request counter is the sole trigger.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    if (newAgentRequest === handledNewAgentRequest.current) return;
+    handledNewAgentRequest.current = newAgentRequest;
+    resetForm();
+    focusName();
+  }, [newAgentRequest]);
 
   /** Avatar saves only the avatar: it patches the bot's own saved version, so a
    *  half-filled form can never ride along, and a version conflict is reported. */
