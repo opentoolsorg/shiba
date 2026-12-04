@@ -29,7 +29,7 @@ export interface PaletteBotHit {
   updatedAt: number | null;
 }
 
-type StoreEnv = Pick<Env, "AGENT_AUDIT" | "CodingOrchestrator">;
+type StoreEnv = Pick<Env, "AGENT_AUDIT" | "WorkOrchestrator">;
 
 interface ActivityRow {
   actor_id: string;
@@ -137,9 +137,9 @@ async function botStates(env: StoreEnv, workspaceId: string, ownerId: string): P
 
 async function sessionFallbacks(env: StoreEnv, userId: string): Promise<Map<string, { name: string; updatedAt: number }>> {
   const map = new Map<string, { name: string; updatedAt: number }>();
-  if (!env.CodingOrchestrator) return map;
+  if (!env.WorkOrchestrator) return map;
   try {
-    const stub = await getAgentByName(env.CodingOrchestrator, userId);
+    const stub = await getAgentByName(env.WorkOrchestrator, userId);
     const response = await stub.fetch("https://internal/internal/web-sessions");
     if (!response.ok) return map;
     const body = await response.json() as { sessions?: Array<{ name?: string; updatedAt?: number; deletingAt?: number; metadata?: { customAgentId?: unknown } }> };

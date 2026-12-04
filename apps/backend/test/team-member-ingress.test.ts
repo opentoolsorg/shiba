@@ -19,7 +19,7 @@ vi.mock("@cloudflare/sandbox", () => ({
   getSandbox: vi.fn(),
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 const BASE = "https://team-ingress.example.test",
   OWNER = "owner@example.test",
@@ -83,7 +83,7 @@ function fixture() {
     ACCESS_AUD: TEST_ACCESS_AUD,
     REQUIRE_ACCESS: "1",
     SEND_EMAIL: { send },
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     Memory: {
       idFromName: (name: string) => {
         memoryNames.push(name);

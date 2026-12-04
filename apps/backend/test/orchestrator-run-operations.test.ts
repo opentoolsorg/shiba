@@ -1,6 +1,6 @@
 import { AGENT_PRINCIPAL_HEADER } from "@shiba/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { formatAgentResult } from "../src/opencode-input.js";
 import { createRun, type DelegatedRun } from "../src/runs.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
@@ -46,7 +46,7 @@ vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 setSandboxHandleResolver(() => ({ destroy: mocks.destroy }));
 
 function agent() {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name: "default",
     messages: [],
     env: {

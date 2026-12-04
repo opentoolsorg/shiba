@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { orchestratorStateSql } from "../src/agents/orchestrator-state-sql.js";
 import { OrchestratorReviews } from "../src/agents/orchestrator-reviews.js";
 import { createRun } from "../src/runs.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import type { ReviewRound } from "@shiba/shared";
 
 vi.mock("@cloudflare/think", () => ({ Think: class {} }));
@@ -99,7 +99,7 @@ describe("orchestrator SQLite collection persistence", () => {
     },
   );
   it("can read an empty run store before the SDK assigns an agent name", () => {
-    const host = Object.create(CodingOrchestrator.prototype);
+    const host = Object.create(WorkOrchestrator.prototype);
     Object.defineProperty(host, "state", { value: { runs: [] } });
     Object.defineProperty(host, "name", {
       get() {

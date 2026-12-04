@@ -24,7 +24,7 @@ dashboard / channel / automation / API / MCP
 
 The implementation labels are still legacy:
 
-- `CodingOrchestrator` is the live Employee Orchestrator implementation.
+- `WorkOrchestrator` is the live Work Orchestrator implementation (renamed from `CodingOrchestrator`).
 - `OpenCodeAgent` is the live Run Execution Agent implementation for sandbox
   execution.
 - Harness names describe execution CLIs or transports. They do not own product
@@ -53,7 +53,7 @@ the action executable.
 
 The sandbox lane is the most complete execution lane:
 
-1. `CodingOrchestrator` approves and dispatches a structured run.
+1. `WorkOrchestrator` approves and dispatches a structured run.
 2. `OpenCodeAgent` receives the structured envelope.
 3. `SandboxRuntimeAdapter` prepares an ephemeral container.
 4. Repository targets clone the approved repository/ref. Artifact workspace
@@ -257,9 +257,9 @@ DOM dependencies, and credentials.
 1. `apps/backend/src/agents/orchestrator.ts` is 8,057 lines. It owns too much:
    conversation, employee policy, intake, approval, dispatch, recovery,
    artifacts, publication, and channel behavior.
-2. Legacy names still shape the execution contract. `delegate_coding_task`,
-   `CodingOrchestrator`, and `OpenCodeAgent` make non-coding work look like a
-   special case even when the implementation has outgrown that model.
+2. Legacy names still shape the execution contract. `delegate_coding_task`
+   and `OpenCodeAgent` make non-coding work look like a special case even
+   when the implementation has outgrown that model.
 3. Documentation must not claim that connected-app execution or employee-to-
    employee execution is production-ready before the adapters, approval, and
    receipt gates exist.

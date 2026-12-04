@@ -9,7 +9,7 @@ vi.mock("agents/agent-tools", () => ({ agentTool: vi.fn() }));
 vi.mock("ai", () => ({ tool: vi.fn() }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
 
 // Same seam as orchestrator-result: run completion always destroys the
@@ -404,14 +404,14 @@ describe("T10 distillSession", () => {
 describe("T10 orchestrator wiring", () => {
   function makeOrchestrator(env: Env) {
     const pending: Promise<unknown>[] = [];
-    const instance: any = Object.create(CodingOrchestrator.prototype);
+    const instance: any = Object.create(WorkOrchestrator.prototype);
     instance.state = { runs: [] };
     instance.env = env;
     instance.name = "intern";
     instance.ctx = { waitUntil: (p: Promise<unknown>) => pending.push(p) };
     instance.keepAliveWhile = (fn: () => Promise<unknown>) => fn();
     instance.setState = (s: unknown) => {
-      setStateLikeProduction(instance, s as Parameters<CodingOrchestrator["setState"]>[0]);
+      setStateLikeProduction(instance, s as Parameters<WorkOrchestrator["setState"]>[0]);
     };
     return { instance, pending };
   }

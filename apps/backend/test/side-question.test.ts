@@ -13,7 +13,7 @@ vi.mock("../src/request-auth.js", () => ({ isAuthorizedRequest: vi.fn(async () =
 vi.mock("../src/custom-agents-store.js", () => ({ getCustomAgentById: vi.fn(async () => ({ config: { instructions: "You are Scout." } })) }));
 
 const threadId = "11111111-1111-4111-8111-111111111111";
-const env = { CodingOrchestrator: {} } as Env;
+const env = { WorkOrchestrator: {} } as Env;
 const input = { question: "Progress?", threadId, earlier: [] };
 const model = {} as LanguageModel;
 const send = (body: unknown = input, headers = {}) => handleSideQuestion(new Request("http://localhost/api/employees/scout/side-question", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) }), env);

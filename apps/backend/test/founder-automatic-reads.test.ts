@@ -33,7 +33,7 @@ async function fixture(libraryId=LIBRARY){
  });
  let afterOAuth:(()=>void)|undefined,loseStage:string|undefined,holdResolve:(()=>void)|undefined,arrived:(()=>void)|undefined,hold:Promise<void>|undefined;
  const env={AGENT_AUDIT:db.database,FOUNDER_AUTOMATIC_READS_ENABLED:"true",OPEN_CONNECTOR_READ_VERSION_ID:VERSION,OPEN_CONNECTOR_READ_MANIFEST_SHA256:manifestHash,OPEN_CONNECTOR_RUNTIME_TOKEN:`oct_${"m".repeat(43)}`,OPEN_CONNECTOR_READ_RUNTIME_TOKEN:`oct_${"r".repeat(43)}`,INTERNAL_SIGNING_KEY:"fixture-internal-signing-key-must-be-at-least-32"}as unknown as Env;
- for(const name of["AI","CodingOrchestrator","Sandbox","AI_GATEWAY_TOKEN"])Object.defineProperty(env,name,{get(){throw new Error(`Automatic reads must not access ${name}`);}});
+ for(const name of["AI","WorkOrchestrator","Sandbox","AI_GATEWAY_TOKEN"])Object.defineProperty(env,name,{get(){throw new Error(`Automatic reads must not access ${name}`);}});
  const workspace=await createTeamWorkspace(env,OWNER,{name:"Automatic fixed reads"}),invite=await createTeamWorkspaceInvitation(env,workspace.workspaceId,OWNER,{email:ADMIN,role:"admin"});await acceptTeamWorkspaceInvitation(env,ADMIN,invite.token);
  const owner={...(await getTeamWorkspaceMembership(env,workspace.workspaceId,OWNER))!,accountId:actor.accounts[OWNER]!},admin={...(await getTeamWorkspaceMembership(env,workspace.workspaceId,ADMIN))!,accountId:actor.accounts[ADMIN]!};
  await ensureWorkspaceIntegrationSchema(env);const employee=await createCustomAgent(env,`team:${workspace.workspaceId}`,"fixed-read-helper",{name:"Fixed read helper",instructions:"Use supplied bounded receipts only",harness:"opencode"});

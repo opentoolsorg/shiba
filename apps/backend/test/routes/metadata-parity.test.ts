@@ -15,7 +15,7 @@ vi.mock("agents/routing", () => ({
   getAgentByName: vi.fn(),
   routeAgentRequest: vi.fn().mockResolvedValue(null),
 }));
-vi.mock("../../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 vi.mock("../../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 
 const origin = "https://metadata.example.test";

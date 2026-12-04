@@ -316,7 +316,7 @@ async function readObserved(env: Env, row: Row) {
     handoff.profileVersion !== p.employeeVersion
   )
     return null;
-  const host = await getAgentByName(env.CodingOrchestrator, executor.agentName);
+  const host = await getAgentByName(env.WorkOrchestrator, executor.agentName);
   const read = async (path: string) => {
     const req = new Request(`https://internal${path}`);
     await signInternalRequest(req, env);
@@ -496,7 +496,7 @@ export async function tickSlackCoworkerPrivateStatus(
   env: Env,
   deps: SlackCoworkerPrivateStatusDeps = {},
 ) {
-  if (!configured(env) || !env.AGENT_AUDIT || !env.CodingOrchestrator)
+  if (!configured(env) || !env.AGENT_AUDIT || !env.WorkOrchestrator)
     return { accepted: 0, unavailable: true };
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT * FROM slack_coworker_private_status WHERE state='active' AND next_check_at<=${nowSql} ORDER BY next_check_at,preview_id LIMIT 20`,

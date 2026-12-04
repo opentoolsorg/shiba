@@ -37,7 +37,7 @@ async function share(request: Request, env: Env, roomId: string): Promise<Respon
   // Only the owner's own completed run can be shared; team-scoped runs are never copied out.
   const lookup = new Request(`https://internal/api/runs/${encodeURIComponent(body.runId)}`);
   await signInternalRequest(lookup, env);
-  const found = await (await getAgentByName(env.CodingOrchestrator, agentName)).fetch(lookup);
+  const found = await (await getAgentByName(env.WorkOrchestrator, agentName)).fetch(lookup);
   if (!found.ok) return fail(404, "Deliverable not found.");
   const { run } = await found.json() as { run?: { status?: string; sandboxId?: string; expectedDeliverables?: string[];
     deliverables?: Array<{ path: string; bytes: number; sha256: string }>; approval?: unknown; collaborationHandoffId?: string } };
@@ -94,7 +94,7 @@ export async function handleCollaborationShare(request: Request, env: Env): Prom
   const match = url.pathname.match(ROUTE);
   if (!match) return null;
   if (!await isAuthorizedRequest(request, env)) return fail(401, "Authentication required.");
-  if (!env.AGENT_AUDIT || !env.CodingOrchestrator || !env.ATTACHMENTS) return fail(503, "Sharing is unavailable.");
+  if (!env.AGENT_AUDIT || !env.WorkOrchestrator || !env.ATTACHMENTS) return fail(503, "Sharing is unavailable.");
   const origin = request.headers.get("Origin");
   if ((origin !== null && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") return fail(403, "Cross-site request refused.");
   try {

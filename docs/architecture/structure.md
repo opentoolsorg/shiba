@@ -34,7 +34,7 @@ Queues and Workflows carry asynchronous work. `EmployeeRuntime` is the
 provider-independent per-employee boundary for actor-private chat, memory,
 routines, cancellation, recovery, resumable streams, and lightweight tool turns.
 The shared-room and repository-work spine is exported as
-`CodingOrchestrator`; it coordinates room/repository work while `EmployeeRuntime`
+`WorkOrchestrator`; it coordinates room/repository work while `EmployeeRuntime`
 owns the employee boundary. Approved work enters the run/event spine and is claimed by one
 execution lane. Repository work uses an ephemeral Sandbox
 container and a sandbox-side **Run Execution Agent** — currently implemented as
@@ -99,7 +99,7 @@ authority.
 | **Ingress/API** | `apps/backend/src/index.ts`, `routes/`, channel ingress | Authentication, workspace selection, REST/RPC, Slack/Teams/Discord/Telegram/email/webhook/MCP ingress. |
 | **Employee runtime** | `apps/backend/src/employee-runtime-do.ts`, `employee-runtime-store.ts`, `employee-runtime-routes.ts` | Provider-independent actor-private conversation state, memory, routines, execution checkpoints, stream cursors, cancellation, recovery, turn guards, memory review/undo, inspectable memory projections, and lightweight tool turns. |
 | **Goal planning ledger** | `apps/backend/src/employee-goals-store.ts`, `employee-goals-routes.ts`, `role-journey-contracts.ts`, `apps/frontend/src/components/EmployeeGoalsPanel.tsx` | Workspace-scoped employee goals, immutable plan versions, links to execution/lineage, honest readiness explanation, and a narrow personal artifact-workspace execution request path. That path only mints the ordinary frozen approval and records lineage; it performs no execution, publication, or permission grants itself. |
-| **Room/coding orchestration** | `apps/backend/src/agents/orchestrator.ts` | Shared-room conversation, goal/plan/task interpretation, approval queue, delegation, and run lineage. Current implementation `CodingOrchestrator`. |
+| **Work orchestration** | `apps/backend/src/agents/orchestrator.ts` | Shared-room conversation, goal/plan/task interpretation, approval queue, delegation, and run lineage. Current implementation `WorkOrchestrator`. |
 | **Run execution control** | `apps/backend/src/agents/opencode-agent.ts`, sandbox/run modules | Structured execution envelope, progress/events, result envelopes. Conceptual Run Execution Agent; current implementation `OpenCodeAgent`. |
 | **Authority and policy** | approvals, workspace/employee access, tool policy, funding/receipt modules | Decide whether a run/action is executable, what exact resources it may use, and whether a result may be published. |
 | **Execution lanes** | sandbox harnesses, artifact workspace, integrations, local daemon, browser/computer sessions | Perform approved work. Lanes share lineage and evidence contracts but have lane-specific runtimes. |

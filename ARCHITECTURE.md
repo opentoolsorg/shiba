@@ -32,14 +32,19 @@ Use product-role names in architecture and implementation names only where the c
 | --- | --- | --- |
 | **Employee Runtime** | `EmployeeRuntime` Durable Object | Provider-independent per-employee boundary for actor-private conversation state, working memory, routines, cancellation, recovery, resumable streams, lightweight inference/tool turns, and bounded inference-only employee delegation. It never edits a repository or directly performs external effects. |
 | **Goal/Plan Ledger** | D1 tables behind `/api/employee-goals` | Workspace-scoped planning and visibility records: owner, lead employee pinned to an immutable profile version, materials, deliverable contract, success criteria, limits, immutable plan versions, lineage links, and computed readiness. A personal artifact-workspace goal may request execution through the existing run intake; that request only mints the normal frozen human approval and records approval/run lineage. The ledger itself never starts work or grants authority. |
-| **Room/Coding Orchestrator** | `CodingOrchestrator` Durable Object | Shared-room and repository-run spine: planning, approval queue, run lineage, delegation, and events. It coordinates room and repository work while `EmployeeRuntime` owns employee identity, conversation, memory, recovery, and lightweight execution state. |
+| **Work Orchestrator** | `WorkOrchestrator` Durable Object | Shared-room and run spine for every employee, not only coding: planning, approval queue, run lineage, delegation, and events. It coordinates room and run work while `EmployeeRuntime` owns employee identity, conversation, memory, recovery, and lightweight execution state. |
 | **Run Execution Agent** | `OpenCodeAgent` Durable Object | Optional sandbox-side execution child. Despite the historical implementation name, it coordinates the selected harness/runtime and makes no model product decisions of its own. |
 | **Harness** | `opencode`, `claude-code`, `codex`, ACP lanes, etc. | A pluggable coding CLI/transport inside the repository execution lane, not the center of the product and not required for ordinary employee chat. |
 | **Local Machine Host** | `scripts/shiba-local-daemon.mjs` plus `LocalDispatch` | Outbound-only execution host for operator-approved local machines. It authenticates machine enrollment with an Ed25519 device key and short-lived signed credentials; it is an execution lane, not an approval authority. An optional Docker executor can confine non-personal API-key harness commands without changing the approval or mailbox control plane. |
 
-`CodingOrchestrator` and `OpenCodeAgent` are implementation/binding names. Product architecture uses the role names above. Do not claim either binding has been renamed until the code and Durable Object migration actually land.
+`WorkOrchestrator` was renamed from `CodingOrchestrator` by the data-preserving
+`v20` Durable Object migration; `/agents/coding-orchestrator/` remains a routed
+alias of `/agents/work-orchestrator/`. `OpenCodeAgent` is still a historical
+implementation name. Product architecture uses the role names above. See
+[Renaming a Durable Object class](docs/DEPLOY.md#renaming-a-durable-object-class)
+before renaming any other binding.
 
-The room/coding orchestrator now exposes its run/approval control slice through
+The work orchestrator now exposes its run/approval control slice through
 `agents/orchestrator-operations.ts`. Each operation declares its authority
 `level`, state-changing `effect`, allowed `callers`, and hard `ceiling`; the
 same definition drives the authenticated HTTP route and the MCP/tool exposure.
@@ -83,12 +88,105 @@ people and channels
   → goal/plan/task with exact scope
   → human approval
   → run orchestration and event spine
-    (CodingOrchestrator coordinates room/repository work)
+    (WorkOrchestrator coordinates room and run work)
   → execution lane
   → deliverables, provenance, verification, receipts
   → human review
   → separately approved publication or follow-up
 ```
+
+## Cloudflare platform map
+
+Shiba is one Cloudflare Worker (`shiba-ai-coworker`) plus one container
+application. Every binding below is declared in `apps/backend/wrangler.jsonc`
+and mirrored in `alchemy.run.ts`; `pnpm check:deploy` fails when they drift.
+
+```text
+                 app.tryshiba.dev  (Cloudflare Access on the dashboard;
+                        │           machine callers bypass and authenticate in the Worker)
+                        ▼
+┌──────────────── Worker: apps/backend/src/index.ts ────────────────┐
+│ fetch     dashboard, /api, /agents/*, /mcp, channel webhooks      │
+│ queue     shiba-ingest · shiba-webhooks · shiba-email · shiba-jobs│
+│ scheduled */5 cron: runScheduledJobs                              │
+│ email     inbound employee mail → EmailDirectory → Mailbox        │
+└───────┬───────────────────────┬───────────────────────┬───────────┘
+        ▼                       ▼                       ▼
+  Durable Objects          Shared stores          Async + compute
+  (live state,             D1 · R2 · KV ·         Queues + DLQs · Workflows ·
+   one SQLite each)        Vectorize              Workers AI · Browser ·
+        │                                         Worker Loaders · Send Email
+        ▼  only after human approval
+  OpenCodeAgent sub-agent ──► Sandbox DO ──► container (harness runs here;
+                                              credentials stay in the Worker)
+```
+
+### Worker entry points
+
+| Handler | Carries |
+| --- | --- |
+| `fetch` | Dashboard assets, REST `/api/*`, agent WebSockets under `/agents/work-orchestrator/` (alias `/agents/coding-orchestrator/`), the stateless `/mcp` gateway, and signed channel webhooks (Slack, Teams, Discord, Telegram, GitHub, Linear, Sentry, Stripe). |
+| `queue` | Four queues, each with a dead-letter queue and a retry cap. `shiba-jobs` is consumed by `consumeScheduledJobs`; ingest, webhooks and email go through `dispatchQueueBatch`. |
+| `scheduled` | One `*/5 * * * *` cron (off on PR previews) that runs `runScheduledJobs`. |
+| `email` | Inbound mail for employees with an enabled address, routed by `EmailDirectory`. |
+
+### Durable Objects: who owns live state
+
+Each object owns its own SQLite; nothing else writes to it. Full table:
+[State ownership](docs/architecture/durable-objects.md).
+
+| Group | Objects | Keyed by |
+| --- | --- | --- |
+| Employee | `EmployeeRuntime`, `Memory`, `ModelConfig` | Employee or user |
+| Work | `WorkOrchestrator` (runs, approvals, rooms), `OpenCodeAgent` (one per run, a sub-agent stored inside `WorkOrchestrator`), `Automations` | Owner or room, then run |
+| Execution | `Sandbox` (container lifecycle), `LocalDispatch` (paired machines), `BrowserSession` | Run, device, or session |
+| Collaboration | `ConversationRoom`, `WorkspaceEvents`, `Spaces` | Room or workspace |
+| Channels and mail | `Mailbox`, `EmailDirectory`, `DiscordGateway` | Mailbox, global index, gateway |
+| Auth and onboarding | `ChatGptAuth`, `UserProviderOAuth`, `Waitlist` | User |
+
+### Shared stores
+
+| Binding | Store | Owns |
+| --- | --- | --- |
+| `AGENT_AUDIT` | D1 `shiba-audit` | Durable, queryable workspace records: membership, goals and plans, collaboration, integrations, audit. Schema changes only through `apps/backend/migrations/`. |
+| `ATTACHMENTS`, `ARTIFACTS`, `FILES` | R2 | Private bytes: email attachments over 256 KB, run artifacts, workspace files. |
+| `AGENT_TOKENS` | KV | Agent bearer-token records keyed by token hash. |
+| `MEMORY_VECTORS` | Vectorize `shiba-memory` | Memory embeddings (768-dim, cosine), filtered by employee. |
+
+### Async work and compute
+
+| Binding | Used for |
+| --- | --- |
+| Queues (`INGEST_QUEUE`, `WEBHOOK_QUEUE`, `EMAIL_QUEUE`, `JOBS_QUEUE`) | Retryable work off the request path; failures land in the matching `-dlq` queue. |
+| Workflows (`SLACK_IMPORT_WORKFLOW`, `SLACK_MEDIA_WORKFLOW`, `AUTOMATION_RUN_WORKFLOW`, `MEETING_SUMMARY_WORKFLOW`) | Long multi-step jobs that must survive restarts. |
+| `AI`, `LOADER`, `BROWSER`, `SEND_EMAIL` | Workers AI inference, Code Mode isolates, headless Chromium, approval-gated outbound mail. |
+| Rate limits (`MCP_`, `OAUTH_`, `AUTH_`, `UPLOAD_RATE_LIMIT`) | Per-IP limits checked before authentication on the matching routes. |
+| `Sandbox` container | One container per approved run, sized by `INSTANCE_TYPE`. It never receives real credentials; the Worker egress proxy attaches them. |
+
+### Why a run needs `OpenCodeAgent`
+
+`WorkOrchestrator` decides *what* runs and holds the approval. It must stay
+responsive for every room and every other run, so it does not drive a
+long-running harness itself. For each approved run it creates one `OpenCodeAgent`
+sub-agent (`subAgent(OpenCodeAgent, runId)`), which:
+
+- owns that run's execution session, progress stream, and result envelope;
+- talks to the `Sandbox` Durable Object, which owns the container;
+- survives a Worker restart, so recovery can ask it what already happened
+  instead of guessing (`inspectExecutionRecovery`);
+- isolates a hung or crashed harness to one run.
+
+The name is historical: it drives whichever harness the run selected (OpenCode,
+Claude Code, Codex, ACP), not only OpenCode. Ordinary employee chat never
+creates one.
+
+### Deploy path
+
+Alchemy (`alchemy.run.ts`, ADR 0015) deploys every stage: `live`, dogfood, and
+`pr-<n>` previews with suffixed resource names. Wrangler (`wrangler.jsonc`) is
+the binding source of truth and the prod rollback path. Durable Object migration
+tags are append-only. Read [docs/DEPLOY.md](docs/DEPLOY.md) before changing a
+binding or a class name.
 
 ## Topic index
 

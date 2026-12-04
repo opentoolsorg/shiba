@@ -79,7 +79,7 @@ await context.addInitScript(() => {
 await context.routeWebSocket("**/agents/**", (socket) => {
   const name = decodeURIComponent(new URL(socket.url()).pathname.split("/").at(-1));
   if (!useShortScreenThread || !name.endsWith(shortScreenThread.id)) return socket.close();
-  const identify = () => socket.send(JSON.stringify({ type: "cf_agent_identity", agent: "coding-orchestrator", name }));
+  const identify = () => socket.send(JSON.stringify({ type: "cf_agent_identity", agent: "work-orchestrator", name }));
   socket.onMessage((message) => {
     if (typeof message === "string" && JSON.parse(message).type === "cf_agent_identity") identify();
   });
@@ -98,8 +98,8 @@ await context.route("**/*", async (route) => {
   if (!url.pathname.startsWith("/api/") && !/^\/agents\/[^/]+\//.test(url.pathname)) return route.continue();
   if (!["GET", "HEAD"].includes(request.method())) {
     const agentPath = decodeURIComponent(url.pathname);
-    if (request.method() === "POST" && (agentPath === "/agents/coding-orchestrator/ux-fixture/chat-suggestions" ||
-      (useShortScreenThread && agentPath === `/agents/coding-orchestrator/${shortScreenThread.agentName}/chat-suggestions`))) {
+    if (request.method() === "POST" && (agentPath === "/agents/work-orchestrator/ux-fixture/chat-suggestions" ||
+      (useShortScreenThread && agentPath === `/agents/work-orchestrator/${shortScreenThread.agentName}/chat-suggestions`))) {
       return route.fulfill({ json: { suggestions: [] } });
     }
     if (useShortScreenThread && request.method() === "POST" && url.pathname === `/api/sessions/${shortScreenThread.id}/resume`) {

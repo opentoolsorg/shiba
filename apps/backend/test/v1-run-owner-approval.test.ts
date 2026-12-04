@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { storedApprovalInputHash } from "@shiba/shared";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { createWebSession } from "../src/web-sessions.js";
 import { handleV1 } from "../src/v1-routes.js";
@@ -41,7 +41,7 @@ vi.mock("agents/routing", () => ({ getAgentByName: async (_namespace: unknown, n
 const OWNER = "ordinary-owner";
 let env: Env;
 function actor(name: string) {
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name, env, state: { runs: [] } as OrchestratorState,
     setState(next: OrchestratorState) { setStateLikeProduction(this, next); },
   });
@@ -51,7 +51,7 @@ function actor(name: string) {
 beforeEach(() => {
   fixtures.actors.clear(); fixtures.execute.mockReset(); fixtures.resolveProfile.mockReset();
   const statement = { bind: (..._values: unknown[]) => statement, run: async () => ({ success: true }), first: async () => null, all: async () => ({ results: [] }) };
-  env = { ...productionEnvStubs(), CodingOrchestrator: {}, Sandbox: {}, AGENT_AUDIT: { prepare: () => statement } } as unknown as Env;
+  env = { ...productionEnvStubs(), WorkOrchestrator: {}, Sandbox: {}, AGENT_AUDIT: { prepare: () => statement } } as unknown as Env;
   setSandboxHandleResolver(() => ({ destroy: async () => undefined }));
   fixtures.execute.mockResolvedValue(formatAgentResult({ status: "completed", summary: "fixture completed", exitCode: 0, stderrTail: "", changedFiles: ["README.md"], diff: "+fixture", files: [] }));
 });

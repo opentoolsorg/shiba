@@ -21,19 +21,19 @@ vi.mock("../src/extension-skills-tools.js", async (original) => ({
   ...await original<typeof import("../src/extension-skills-tools.js")>(), createExtensionSkillAgentTools: () => ({}),
 }));
 
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { createRun, type DelegatedRun } from "../src/runs.js";
 
 const SESSION = "12345678-1234-1234-1234-123456789abc";
 
 function host(name: string) {
   const pending: Promise<unknown>[] = [];
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as object, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
     env: {}, state: { runs: [] }, name, messages: [],
     ctx: { waitUntil: (promise: Promise<unknown>) => pending.push(promise) },
     approvedRunDelegate: () => ({}),
     employeeToolOrgId: () => "self-hosted", employeeDraftStore: () => ({}),
-  }) as unknown as CodingOrchestrator;
+  }) as unknown as WorkOrchestrator;
   return { instance, pending };
 }
 
@@ -41,7 +41,7 @@ function run(): DelegatedRun {
   return createRun({ runId: "memory-run", sandboxId: "memory-sandbox", task: "test", repoUrl: "https://github.com/example/repo", baseBranch: "main", publishPullRequest: false });
 }
 
-async function distill(instance: CodingOrchestrator, value: DelegatedRun, pending: Promise<unknown>[]) {
+async function distill(instance: WorkOrchestrator, value: DelegatedRun, pending: Promise<unknown>[]) {
   (instance as unknown as { dispatchSessionDistill(value: DelegatedRun): void }).dispatchSessionDistill(value);
   await Promise.all(pending);
 }

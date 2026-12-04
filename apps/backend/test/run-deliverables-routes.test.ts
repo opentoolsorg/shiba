@@ -62,7 +62,7 @@ beforeEach(() => {
     const bytes = objects.get(key);
     return bytes ? { size: bytes.byteLength, arrayBuffer: async () => Uint8Array.from(bytes).buffer } : null;
   });
-  env = { CodingOrchestrator: {}, DASHBOARD_APPROVERS: "owner-a", AGENT_TOKENS: {
+  env = { WorkOrchestrator: {}, DASHBOARD_APPROVERS: "owner-a", AGENT_TOKENS: {
     get: async (key: string) => credentialRows.get(key) ?? null,
     put: async (key: string, value: string) => { credentialRows.set(key, value); },
   }, ATTACHMENTS: {

@@ -9,7 +9,7 @@ import { createHmac } from "node:crypto";
 import { getAgentByName } from "agents/routing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { createRun } from "../src/runs.js";
 import { stagePrPublishApproval } from "../src/pr-publish-approval.js";
 import type { CodingTaskResult } from "../src/opencode-input.js";
@@ -216,7 +216,7 @@ function env(overrides: Partial<Env> = {}): Env {
 }
 
 function agent(overrides: Partial<Env> = {}) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: env(overrides),
     name: "default", messages: [],
     state: { runs: [] } as OrchestratorState,
@@ -226,7 +226,7 @@ function agent(overrides: Partial<Env> = {}) {
   });
 }
 
-async function queueAndApprove(instance: CodingOrchestrator, body: Record<string, unknown> = {}) {
+async function queueAndApprove(instance: WorkOrchestrator, body: Record<string, unknown> = {}) {
   const queued = await instance.onRequest(
     new Request("https://internal/api/runs", {
       method: "POST",
@@ -463,7 +463,7 @@ it("runs the operator-provisioned Slack mention and command journeys through the
 
 
 /** Retained legacy publications carry their original human review authorization. */
-async function seedApprovedHistoricalPull(instance: CodingOrchestrator) {
+async function seedApprovedHistoricalPull(instance: WorkOrchestrator) {
   const fields = { repoUrl: REPO, task: "Add a README", baseBranch: "main", publishPullRequest: true, reviewAfterPublish: true };
   const codingRunId = "agent-tool:historical-publication";
   const coding = {
@@ -482,7 +482,7 @@ async function seedApprovedHistoricalPull(instance: CodingOrchestrator) {
   return { codingRunId };
 }
 
-async function approvePublication(instance: CodingOrchestrator, codingRunId: string) {
+async function approvePublication(instance: WorkOrchestrator, codingRunId: string) {
   const approvalId = `pr-publish:${codingRunId}`;
   await vi.waitFor(() => expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId)?.status).toBe("pending"));
   const approved = await instance.onRequest(new Request("https://internal/api/approvals", {

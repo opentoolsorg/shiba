@@ -56,9 +56,9 @@ vi.mock("../src/request-auth.js", async (original) => ({
 }));
 
 const { default: worker } = await import("../src/index.js");
-const { CodingOrchestrator } = await import("../src/agents/orchestrator.js");
+const { WorkOrchestrator } = await import("../src/agents/orchestrator.js");
 const { handleDiscordMention } = await import("../src/discord-mentions.js");
-type Orchestrator = InstanceType<typeof CodingOrchestrator>;
+type Orchestrator = InstanceType<typeof WorkOrchestrator>;
 
 setSandboxHandleResolver(() => ({ destroy: mocks.destroy }));
 
@@ -103,7 +103,7 @@ async function fixture(channel = CHANNEL) {
   const env = {
     ...productionEnvStubs(),
     Sandbox: {},
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     AGENT_AUDIT: db.database,
     ATTACHMENTS: attachments,
     GITHUB_TOKEN: "ghp_fixture_not_real",
@@ -168,7 +168,7 @@ async function fixture(channel = CHANNEL) {
     });
   };
   const orchestrator = (name: string): Orchestrator => {
-    const host = Object.assign(Object.create(CodingOrchestrator.prototype) as Orchestrator, {
+    const host = Object.assign(Object.create(WorkOrchestrator.prototype) as Orchestrator, {
       env, name, messages: [],
       ctx: { waitUntil: (promise: Promise<unknown>) => { waits.push(promise); } },
       state: { runs: [] },

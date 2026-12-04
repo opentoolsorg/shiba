@@ -15,7 +15,7 @@ vi.mock("agents/routing", () => ({
   routeAgentRequest: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 // ASSETS echoes the path it was asked for, so a test sees which file the worker served.
 const env = {
@@ -167,7 +167,7 @@ describe("app host routing", () => {
   });
 
   it("keeps deeper /agents/* paths off the shell", async () => {
-    const res = await get("/agents/coding-orchestrator/x");
+    const res = await get("/agents/work-orchestrator/x");
     expect(await res.text()).not.toBe("/app/");
   });
 

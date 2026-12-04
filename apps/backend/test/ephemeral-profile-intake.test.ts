@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { executionTargetSchema, runInputHash, type CustomAgentRecord, type PendingApproval } from "@shiba/shared";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import type { Env } from "../src/env.js";
 import { formatAgentToolInput, parseAgentToolInput } from "../src/opencode-input.js";
 import { createRun } from "../src/runs.js";
@@ -38,7 +38,7 @@ const INPUT = {
 
 function fixture(metadata?: Record<string, unknown>) {
   const statement = { bind: (..._values: unknown[]) => statement, run: async () => ({ success: true }), first: async () => null };
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: {}, AGENT_AUDIT: { prepare: () => statement } } as unknown as Env,
     name: "default",
     messages: metadata ? [{ role: "user", parts: [{ type: "text", text: "Human request" }], metadata: { shibaTask: metadata } }] : [],
