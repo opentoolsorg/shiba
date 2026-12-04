@@ -21,6 +21,7 @@ import { formatTimeAgo, statusLabel } from "../ui-helpers";
 import { AgentSidebar } from "./AgentExperience";
 import { ShibaMark } from "./ShibaMark";
 import { WorkspaceMenuList } from "./WorkspaceSwitcher";
+import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "./ui/Menu";
 import {
   APP_AREAS,
   areaForView,
@@ -145,9 +146,7 @@ export function AppNavRail({
   onNewAgentThread,
   onOpenAgent,
 }: AppNavRailProps): JSX.Element {
-  const [accountOpen, setAccountOpen] = useState(false);
   const [threadQuery, setThreadQuery] = useState("");
-  const accountRef = useRef<HTMLDivElement>(null);
   const navigationRef = useRef<HTMLElement>(null);
   const restoreToggleFocus = useRef(false);
   const navigationId = useId();
@@ -171,23 +170,6 @@ export function AppNavRail({
         ?.focus();
     }
   }, [collapsed]);
-  useEffect(() => {
-    function close(event: MouseEvent) {
-      if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false);
-    }
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape" || !accountOpen) return;
-      event.stopPropagation();
-      setAccountOpen(false);
-      accountRef.current?.querySelector<HTMLButtonElement>("[aria-haspopup]")?.focus();
-    }
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", handleEscape, true);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", handleEscape, true);
-    };
-  }, [accountOpen]);
   useEffect(() => {
     if (!sheet) return;
     const panel = navigationRef.current;
@@ -493,104 +475,72 @@ export function AppNavRail({
             <HelpCircle className="size-4" />
           </button>
         ) : null}
-        <div ref={accountRef} className="relative">
-          <button
-            type="button"
+        <Menu>
+          <MenuTrigger
             className="shiba-shell-icon"
             aria-label={accountEmail ? `${accountEmail} · workspace` : "Workspace profile"}
-            aria-haspopup="menu"
-            aria-expanded={accountOpen}
-            onClick={() => setAccountOpen(!accountOpen)}
           >
             <ShibaMark className="size-5" decorative />
-          </button>
-          {accountOpen ? (
-            <div
-              className={
-                sheet ? "shiba-account-menu shiba-account-menu-sheet" : "shiba-account-menu"
-              }
-            >
-              <div className="border-b border-[var(--border-1)] px-3 py-2 text-xs">
-                <p className="truncate font-medium">{identity.name}</p>
-                <p className="truncate text-[var(--muted-foreground-2)]">{identity.detail}</p>
-                <p className="pt-2" data-tone={connectionTone}>
-                  {connectionLabel}
-                </p>
-                <p>{activeSandboxCount} active sandboxes</p>
-              </div>
-              {workspaces && onSelectWorkspace ? (
-                <WorkspaceMenuList
-                  workspaces={workspaces}
-                  selectedWorkspaceId={selectedWorkspaceId}
-                  onSelect={(id) => {
-                    onSelectWorkspace(id);
-                    setAccountOpen(false);
+          </MenuTrigger>
+          <MenuContent flush side={sheet ? "top" : "right"} align="end" className="w-60">
+            <div className="border-b border-[var(--border-1)] px-3 py-2 text-xs">
+              <p className="truncate font-medium">{identity.name}</p>
+              <p className="truncate text-[var(--muted-foreground-2)]">{identity.detail}</p>
+              <p className="pt-2" data-tone={connectionTone}>
+                {connectionLabel}
+              </p>
+              <p>{activeSandboxCount} active sandboxes</p>
+            </div>
+            {workspaces && onSelectWorkspace ? (
+              <WorkspaceMenuList
+                workspaces={workspaces}
+                selectedWorkspaceId={selectedWorkspaceId}
+                onSelect={(id) => {
+                  onSelectWorkspace(id);
+                  if (sheet) onClose?.();
+                }}
+                onCreate={() => go("team")}
+              />
+            ) : null}
+            {!workspaces && workspaceSwitcher && !sheet ? (
+              <div className="p-2">{workspaceSwitcher}</div>
+            ) : null}
+            <MenuGroup className="p-1.5">
+              <MenuGroupLabel className="sr-only">Account actions</MenuGroupLabel>
+              {onOpenSetup && setupDone !== null ? (
+                <MenuItem
+                  value="setup"
+                  className="text-[13px]"
+                  onSelect={() => {
+                    onOpenSetup();
                     if (sheet) onClose?.();
                   }}
-                  onCreate={() => {
-                    go("team");
-                    setAccountOpen(false);
-                  }}
-                />
+                >
+                  Setup {setupDone}/{setupTotal}
+                </MenuItem>
               ) : null}
-              {!workspaces && workspaceSwitcher && !sheet ? (
-                <div className="p-2">{workspaceSwitcher}</div>
-              ) : null}
-              <div role="menu" aria-label="Account actions">
-                {onOpenSetup && setupDone !== null ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="shiba-area-link"
-                    onClick={() => {
-                      onOpenSetup();
-                      setAccountOpen(false);
-                      if (sheet) onClose?.();
-                    }}
-                  >
-                    Setup {setupDone}/{setupTotal}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="shiba-area-link"
-                  onClick={() => {
-                    go("remote");
-                    setAccountOpen(false);
+              <MenuItem value="remote" className="text-[13px]" onSelect={() => go("remote")}>
+                Remote access<span className="ml-auto text-xs">{remoteLabel ?? "fleet"}</span>
+              </MenuItem>
+              <MenuItem value="settings" className="text-[13px]" onSelect={() => go("settings")}>
+                Settings
+              </MenuItem>
+              {onSignOut ? (
+                <MenuItem
+                  value="sign-out"
+                  destructive
+                  className="text-[13px]"
+                  onSelect={() => {
+                    onSignOut();
+                    if (sheet) onClose?.();
                   }}
                 >
-                  Remote access<span className="ml-auto text-xs">{remoteLabel ?? "fleet"}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="shiba-area-link"
-                  onClick={() => {
-                    go("settings");
-                    setAccountOpen(false);
-                  }}
-                >
-                  Settings
-                </button>
-                {onSignOut ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="shiba-area-link text-[var(--destructive-fg)]"
-                    onClick={() => {
-                      onSignOut();
-                      setAccountOpen(false);
-                      if (sheet) onClose?.();
-                    }}
-                  >
-                    Sign out
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-        </div>
+                  Sign out
+                </MenuItem>
+              ) : null}
+            </MenuGroup>
+          </MenuContent>
+        </Menu>
       </div>
     </NavigationContainer>
   );
