@@ -47,7 +47,7 @@ async function fixture() {
     }
     return instances.get(value.name)!;
   } } as unknown as NonNullable<SharedComputerEnv["ComputerSession"]>;
-  for (const key of ["AI", "Sandbox", "CodingOrchestrator", "Memory", "LOCAL_ADAPTER_TOKEN", "GITHUB_TOKEN", "SLACK_BOT_TOKEN", "AI_GATEWAY_TOKEN"])
+  for (const key of ["AI", "Sandbox", "WorkOrchestrator", "Memory", "LOCAL_ADAPTER_TOKEN", "GITHUB_TOKEN", "SLACK_BOT_TOKEN", "AI_GATEWAY_TOKEN"])
     Object.defineProperty(env, key, { get() { throw new Error(`Offline computer must not access ${key}`); } });
   const workspace = await createTeamWorkspace(env, OWNER, { name: "Computer workspace" });
   for (const [email, role] of [[OPERATOR, "admin"], [VIEWER, "member"], [OTHER, "member"]] as const) {

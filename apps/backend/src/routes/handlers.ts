@@ -751,7 +751,7 @@ export const handlers = {
       env,
       {
         resolveOrchestrator: (threadKey) =>
-          getAgentByName(env.CodingOrchestrator, threadKey || ORCHESTRATOR_NAME),
+          getAgentByName(env.WorkOrchestrator, threadKey || ORCHESTRATOR_NAME),
       },
       ctx ? { waitUntil: (promise) => ctx.waitUntil(promise) } : undefined,
     );
@@ -801,7 +801,11 @@ export const handlers = {
   async agents(context: RequestContext): Promise<Response | null> {
     const { request, env, url } = context;
     if (url.pathname.startsWith("/agents/")) {
-      const route = url.pathname.match(/^\/agents\/coding-orchestrator\/([^/]+)(?:\/(.*))?$/);
+      // `coding-orchestrator` is the pre-rename URL kept for open tabs, the
+      // desktop app and SDK clients; both are rewritten to the canonical path.
+      const route = url.pathname.match(
+        /^\/agents\/(?:work-orchestrator|coding-orchestrator)\/([^/]+)(?:\/(.*))?$/,
+      );
       if (!route) return Response.json({ error: "Not found." }, { status: 404 });
       const encodedName = route[1];
       if (!encodedName) return Response.json({ error: "Invalid agent name." }, { status: 400 });
@@ -831,7 +835,7 @@ export const handlers = {
       if (name.startsWith(WEB_SESSION_PREFIX)) {
         const parsed = parseSessionAgentName(name);
         if (parsed && parsed.sessionId !== DEFAULT_SESSION_ID) {
-          const userStub = await getAgentByName(env.CodingOrchestrator, currentUserId);
+          const userStub = await getAgentByName(env.WorkOrchestrator, currentUserId);
           const checkRes = await userStub.fetch(
             `https://internal/internal/web-sessions/${encodeURIComponent(parsed.sessionId)}`,
           );
@@ -876,14 +880,14 @@ export const handlers = {
         return Response.json({ error: "Not found." }, { status: 404 });
       }
       const suffix = route[2];
-      const canonicalAgentPath = `/agents/coding-orchestrator/${encodeURIComponent(name)}${
+      const canonicalAgentPath = `/agents/work-orchestrator/${encodeURIComponent(name)}${
         suffix ? `/${suffix}` : ""
       }`;
       const agentRequest =
         canonicalAgentPath === url.pathname
           ? request
           : new Request(new URL(`${canonicalAgentPath}${url.search}`, url.origin), request);
-      const agent = await getAgentByName(env.CodingOrchestrator, name);
+      const agent = await getAgentByName(env.WorkOrchestrator, name);
       return agent.fetch(agentRequest);
     }
     return null;
@@ -891,7 +895,7 @@ export const handlers = {
   async agentResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     const agentResponse = await routeAgentRequest(request, {
-      CodingOrchestrator: env.CodingOrchestrator,
+      WorkOrchestrator: env.WorkOrchestrator,
     });
     if (agentResponse) {
       return agentResponse;

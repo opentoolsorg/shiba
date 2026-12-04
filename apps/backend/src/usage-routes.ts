@@ -40,7 +40,7 @@ export async function handleUsage(request: Request, env: Env): Promise<Response 
   if ("error" in resolved) {
     return resolved.error;
   }
-  const stub = await getAgentByName(env.CodingOrchestrator, resolved.agentName);
+  const stub = await getAgentByName(env.WorkOrchestrator, resolved.agentName);
   const policyRequest = new Request(new URL("/api/usage/budget", request.url), {
     method: policyInput ? "PUT" : "GET", headers: request.headers,
     ...(policyInput ? { body: JSON.stringify(policyInput) } : {}),

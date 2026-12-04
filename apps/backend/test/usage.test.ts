@@ -203,7 +203,7 @@ describe("GET /api/usage", () => {
 
   const envWithRuns = (extra: Partial<Env> = {}): Env =>
     ({
-      CodingOrchestrator: {
+      WorkOrchestrator: {
         get: () => ({
           fetch: async () => Response.json({ runs: seededRuns }),
         }),
@@ -242,7 +242,7 @@ describe("GET /api/usage", () => {
     // forwarded request must carry neither (same strip as handleRuns).
     const forwarded: Headers[] = [];
     const env = {
-      CodingOrchestrator: {
+      WorkOrchestrator: {
         get: () => ({
           fetch: async (request: Request) => {
             forwarded.push(request.headers);
@@ -266,7 +266,7 @@ describe("GET /api/usage", () => {
     const post = await handleUsage(new Request("http://localhost/api/usage", { method: "POST" }), envWithRuns());
     expect(post?.status).toBe(405);
     const env = {
-      CodingOrchestrator: { get: () => ({ fetch: async () => new Response("nope", { status: 503 }) }) },
+      WorkOrchestrator: { get: () => ({ fetch: async () => new Response("nope", { status: 503 }) }) },
     } as unknown as Env;
     const dead = await handleUsage(new Request("http://localhost/api/usage"), env);
     expect(dead?.status).toBe(503);
@@ -282,7 +282,7 @@ describe("GET /api/usage", () => {
   it("reads the scoped saved policy and includes budget spend", async () => {
     const paths: string[] = [];
     const saved = { ...defaultUsageBudgetPolicy({}), dailyLimitUsd: .1, perRunLimitUsd: 1 };
-    const env = { CodingOrchestrator: { get: () => ({ fetch: async (req: Request) => {
+    const env = { WorkOrchestrator: { get: () => ({ fetch: async (req: Request) => {
       paths.push(new URL(req.url).pathname);
       return Response.json(new URL(req.url).pathname.endsWith("budget") ? { policy: saved } : { runs: seededRuns });
     } }) } } as unknown as Env;
@@ -294,7 +294,7 @@ describe("GET /api/usage", () => {
   it("guards, validates, and forwards dashboard budget writes", async () => {
     const forwarded: Request[] = [];
     const saved = defaultUsageBudgetPolicy({});
-    const env = { CodingOrchestrator: { get: () => ({ fetch: async (req: Request) => {
+    const env = { WorkOrchestrator: { get: () => ({ fetch: async (req: Request) => {
       forwarded.push(req);
       return Response.json({ policy: req.method === "PUT" ? await req.json() : saved });
     } }) } } as unknown as Env;

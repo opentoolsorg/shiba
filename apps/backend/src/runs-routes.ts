@@ -1,7 +1,7 @@
 import type { DashboardRunProvenance, PersonalExecutionSnapshot } from "@shiba/shared";
 /**
  * `/api/runs` — the dashboard's run registry, proxied to the caller's
- * CodingOrchestrator DO (or a session DO when ?session= names one).
+ * WorkOrchestrator DO (or a session DO when ?session= names one).
  * Extracted from index.ts; the per-surface Access gate stays here.
  */
 import { readRoutines, routineForRecord } from "./routine-metadata.js";
@@ -79,7 +79,7 @@ export async function resolveRunStoreTarget(
     if (!isValidSessionId(sessionParam)) {
       return { error: Response.json({ error: "Invalid session id." }, { status: 400 }) };
     }
-    const userStub = await getAgentByName(env.CodingOrchestrator, effectiveUserId);
+    const userStub = await getAgentByName(env.WorkOrchestrator, effectiveUserId);
     const sessionCheck = await userStub.fetch(
       `https://internal/internal/web-sessions/${encodeURIComponent(sessionParam)}`,
     );
@@ -126,7 +126,7 @@ async function withSharedRuns(
   limitParam: string | null,
   agentName = ORCHESTRATOR_NAME,
 ): Promise<Response> {
-  const shared = await getAgentByName(env.CodingOrchestrator, agentName);
+  const shared = await getAgentByName(env.WorkOrchestrator, agentName);
   if (runId !== null) {
     if (own.status !== 404) return own;
     const fallback = await shared.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`);
@@ -313,7 +313,7 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
     const forward = async (name: string) => {
       const forwarded = new Request(url, { method: "GET", headers });
       await signInternalRequest(forwarded, env);
-      return (await getAgentByName(env.CodingOrchestrator, name)).fetch(forwarded);
+      return (await getAgentByName(env.WorkOrchestrator, name)).fetch(forwarded);
     };
     const own = await forward(targetAgentName);
     if (own.status !== 404 || targetAgentName !== resolved.userId || targetAgentName === ORCHESTRATOR_NAME ||
@@ -334,7 +334,7 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
     const forward = async (name: string) => {
       const forwarded = new Request(url, { method: "POST", headers, body });
       await signInternalRequest(forwarded, env);
-      return (await getAgentByName(env.CodingOrchestrator, name)).fetch(forwarded);
+      return (await getAgentByName(env.WorkOrchestrator, name)).fetch(forwarded);
     };
     const own = await forward(targetAgentName);
     if (own.status !== 404 || targetAgentName !== resolved.userId || targetAgentName === ORCHESTRATOR_NAME ||
@@ -498,7 +498,7 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
   await signInternalRequest(rewritten, env);
   // A new isolated team DO is not touched until all current handoff/source
   // checks pass. The address is intentionally absent from the private registry.
-  const stub = await getAgentByName(env.CodingOrchestrator, targetAgentName);
+  const stub = await getAgentByName(env.WorkOrchestrator, targetAgentName);
   // Internal drafts belong only to this authenticated owner/session. Never
   // search the shared registry or another session for missing artifacts.
   if (employeeDraftPath) return stub.fetch(rewritten);
@@ -591,7 +591,7 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
     if (targetAgentName === resolved.userId && targetAgentName !== ORCHESTRATOR_NAME &&
         isApprover(resolved.userId, parseApproverAllowlist(env.DASHBOARD_APPROVERS))) {
       for (const name of new Set([orchestratorNameFor(env, { workspaceId: orgAuth.orgId }), ORCHESTRATOR_NAME])) {
-      const shared = await getAgentByName(env.CodingOrchestrator, name);
+      const shared = await getAgentByName(env.WorkOrchestrator, name);
       const sharedResponse = await shared.fetch("https://internal/api/tasks");
       if (sharedResponse.ok) {
         const sharedBody = await sharedResponse.json() as { tasks: TaskDto[] };

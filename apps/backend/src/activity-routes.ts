@@ -35,7 +35,7 @@ export async function handleActivity(request: Request, env: Env): Promise<Respon
   if ("error" in resolved) {
     return resolved.error;
   }
-  const stub = await getAgentByName(env.CodingOrchestrator, resolved.agentName);
+  const stub = await getAgentByName(env.WorkOrchestrator, resolved.agentName);
   const runs = await readStoreRuns(request, env, stub);
   if (runs instanceof Response) return runs;
   const report = buildActivityReport(runs, {

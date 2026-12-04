@@ -34,7 +34,7 @@ function makeFleet() {
   };
   const obj = new LocalDispatch({ storage, waitUntil: () => {} } as never, {} as never);
   const env = {
-    CodingOrchestrator: {} as never,
+    WorkOrchestrator: {} as never,
     LocalDispatch: {
       idFromName: (name: string) => name,
       get: () => ({ fetch: (request: Request) => obj.fetch(request) }),

@@ -72,7 +72,7 @@ class FakeDurableStorage {
 function makeDo(storage = new FakeDurableStorage()) {
   const ctx = { storage } as unknown as DurableObjectState;
   const env = {
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     AUTOMATIONS_ENABLED: "true",
     AI: {},
     ORCHESTRATOR_MODEL: "@cf/test/model",

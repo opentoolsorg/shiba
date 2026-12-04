@@ -44,7 +44,7 @@ const token = "a-deployment-trigger-token-at-least-32-characters";
 function environment(flag?: string): Env {
   const seen = new Set<string>();
   return {
-    SHIBA_SCOPED_DO: flag, CodingOrchestrator: {}, TRIGGER_TOKEN: token, SLACK_SIGNING_SECRET: "signed",
+    SHIBA_SCOPED_DO: flag, WorkOrchestrator: {}, TRIGGER_TOKEN: token, SLACK_SIGNING_SECRET: "signed",
     Automations: {
       idFromName: () => "automations",
       get: () => ({ fetch: async (input: Request | string) => {

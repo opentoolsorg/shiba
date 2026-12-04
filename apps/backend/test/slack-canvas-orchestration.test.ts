@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { storedApprovalInputHash } from "@shiba/shared";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { formatAgentResult, parseAgentToolInput, type CodingTaskInput } from "../src/opencode-input.js";
 import { resolveSlackCanvasBinding, signSlackCanvasIntake, signSlackCanvasRequest } from "../src/slack-canvas.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
@@ -28,7 +28,7 @@ const REVIEWER = "reviewer@example.test";
 function host(name = ORIGIN) {
   const writes: OrchestratorState[] = [];
   const held: Promise<unknown>[] = [];
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name, messages: [],
     env: { ...productionEnvStubs(), Sandbox: {}, INTERNAL_SIGNING_KEY: SECRET,
       DASHBOARD_APPROVERS: REVIEWER,
@@ -52,14 +52,14 @@ function queueRequest(origin: string, extra: Record<string, unknown> = {}) {
     body: JSON.stringify({ threadKey: origin, repoUrl: REPO, task: "Prepare an isolated change.", publishPullRequest: false, ...extra }) });
 }
 
-async function queue(instance: CodingOrchestrator, origin = ORIGIN) {
+async function queue(instance: WorkOrchestrator, origin = ORIGIN) {
   const request = await signSlackCanvasIntake(queueRequest(origin, { runRoom: { ownerId: "intruder@example.test", sessionId: "default" } }), SECRET, origin);
   const response = await instance.onRequest(request);
   expect(response.status).toBe(200);
   return (await response.json() as { approvalId: string }).approvalId;
 }
 
-async function snapshot(instance: CodingOrchestrator, origin: string, approvalId: string, signed = true) {
+async function snapshot(instance: WorkOrchestrator, origin: string, approvalId: string, signed = true) {
   const url = new URL("https://internal/internal/slack-canvas");
   url.searchParams.set("origin", origin);
   url.searchParams.set("approval", approvalId);

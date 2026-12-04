@@ -190,7 +190,7 @@ const PATHS = [
   "/api/integrations/provider/callback",
   "/api/integrations/provider/status",
   "/api/sentry/webhook",
-  "/agents/coding-orchestrator/user",
+  "/agents/work-orchestrator/user",
   "/assets/file.js",
   "/api/missing",
 ];

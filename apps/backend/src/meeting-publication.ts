@@ -96,7 +96,7 @@ export async function queueMeetingPublicationApproval(
       : {}),
     account: "deployment-channel-adapter",
   };
-  const stub = await getAgentByName(env.CodingOrchestrator, input.ownerId);
+  const stub = await getAgentByName(env.WorkOrchestrator, input.ownerId);
   const response = await stub.fetch("https://internal/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

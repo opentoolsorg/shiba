@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Agent, __DO_NOT_USE_WILL_BREAK__agentContext as sdkContext } from "agents";
 import { agentTool } from "agents/agent-tools";
 import { z } from "zod";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { ExplorerAgent } from "../src/agents/specialists/explorer-agent.js";
 import { ReviewerAgent } from "../src/agents/specialists/reviewer-agent.js";
 import { OpenCodeAgent } from "../src/agents/opencode-agent.js";
@@ -19,7 +19,7 @@ vi.mock("@cloudflare/think", async () => {
 });
 
 const env = { INTERNAL_SIGNING_KEY: "specialist-sdk-fixture-signing-key" };
-const parentPath = [{ className: "CodingOrchestrator", name: "owner@example.test" }];
+const parentPath = [{ className: "WorkOrchestrator", name: "owner@example.test" }];
 const input = { goal: "private-goal-fixture", files: [{ path: "a.ts", content: "private-content-fixture" }] };
 const output = { agent: "explorer", status: "completed", summary: "Inspected a.ts.", report: "Explicit snapshot only.", findings: [] };
 const outputChunk = { sequence: 0, body: JSON.stringify({ type: "text-delta", id: "fixture", delta: "Fixture observation." }) };
@@ -55,7 +55,7 @@ function parent() {
   const forward = vi.fn(async () => Response.json({ error: "Child transport was reached." }));
   const publicTransport = vi.fn(async () => Response.json({ error: "Child socket was reached." }));
   const broadcasts = vi.fn();
-  const host = new CodingOrchestrator({} as never, {} as never);
+  const host = new WorkOrchestrator({} as never, {} as never);
   Object.defineProperties(host, {
     ctx: { value: { exports: { ExplorerAgent, ReviewerAgent, OpenCodeAgent } }, configurable: true },
     name: { value: parentPath[0]!.name, configurable: true },
@@ -85,7 +85,7 @@ describe("installed SDK child transport boundary", () => {
       .run("retained", "ExplorerAgent", "completed", 1);
     const dispatch = await sealSpecialistDispatch(env, "explorer", parentPath[0]!.name, "retained", input);
     await expect(verifySpecialistDispatch(env, dispatch, "explorer", parentPath)).resolves.toEqual(dispatch);
-    const request = new Request(`https://shiba.example.test/agents/coding-orchestrator/owner%40example.test/sub/explorer-agent/${name}/${suffix}`, {
+    const request = new Request(`https://shiba.example.test/agents/work-orchestrator/owner%40example.test/sub/explorer-agent/${name}/${suffix}`, {
       method,
       headers: socket ? { upgrade: "websocket" } : { "content-type": "application/json" },
       ...(method === "POST" ? { body: JSON.stringify({ messages: [{ role: "user", text: JSON.stringify(dispatch) }] }) } : {}),

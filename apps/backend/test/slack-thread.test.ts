@@ -85,7 +85,7 @@ describe("getSlackThreadStub", () => {
     const stub = { fetch: vi.fn() };
     const byName = vi.fn(async (_ns: unknown, _name: string) => stub);
     const result = await getSlackThreadStub(
-      { CodingOrchestrator: {} } as never,
+      { WorkOrchestrator: {} } as never,
       { teamId: "T123", channelId: "C456", threadTs: "1758217392.000100" },
       byName as never,
     );

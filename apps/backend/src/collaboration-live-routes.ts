@@ -108,7 +108,7 @@ export async function handleCollaborationLive(
   if (!/^room_[a-f0-9]{24}$/.test(roomId) || !/^[A-Za-z0-9_-]{1,100}$/.test(handoffId) ||
     !/^(0|[1-9][0-9]{0,15})$/.test(rawAfter) || !Number.isSafeInteger(after) ||
     url.searchParams.getAll("after").length > 1 || [...url.searchParams.keys()].some((key) => key !== "after" && key !== "workspaceId")) return failure(400);
-  if (!env.AGENT_AUDIT || !env.CodingOrchestrator || !env.ConversationRoom) return failure(503);
+  if (!env.AGENT_AUDIT || !env.WorkOrchestrator || !env.ConversationRoom) return failure(503);
   try {
     const userId = (await resolveUserId(request, env))?.trim().toLowerCase();
     if (!userId) return failure(401);
@@ -122,7 +122,7 @@ export async function handleCollaborationLive(
     if (!handoff || handoff.roomId !== roomId || handoff.status !== "active" || !handoff.approvalId || !handoff.runId ||
       !executor || !handoff.recipientActorId.startsWith("agent:") ||
       !Number.isSafeInteger(handoff.profileVersion) || Number(handoff.profileVersion) < 1) return failure();
-    const owner = await getAgentByName(env.CodingOrchestrator, executor.agentName);
+    const owner = await getAgentByName(env.WorkOrchestrator, executor.agentName);
     const readRun = async (): Promise<DelegatedRun | undefined> => {
       // Fresh requests discard client identity, intake and authorization headers.
       const lookup = new Request(`https://internal/api/runs/${encodeURIComponent(handoff.runId!)}`);

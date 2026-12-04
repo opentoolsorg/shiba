@@ -674,7 +674,7 @@ describe("dashboard browser access", () => {
         },
       }),
     );
-    f.env.CodingOrchestrator = {
+    f.env.WorkOrchestrator = {
       idFromName: (id: string) => id,
       get: () => ({ fetch: registry, __unsafe_ensureInitialized: async () => {} }),
     } as never;

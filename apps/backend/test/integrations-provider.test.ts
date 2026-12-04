@@ -12,7 +12,7 @@ function env(partial: Partial<Env> = {}): Env {
     ORCHESTRATOR_MODEL: "m",
     CODING_MODEL: "m",
     RUNTIME: "sandbox",
-    CodingOrchestrator: {} as Env["CodingOrchestrator"],
+    WorkOrchestrator: {} as Env["WorkOrchestrator"],
     OpenCodeAgent: {} as Env["OpenCodeAgent"],
     Sandbox: {} as Env["Sandbox"],
     Automations: {} as Env["Automations"],

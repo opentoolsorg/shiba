@@ -92,4 +92,4 @@ Expected behavior / pitfalls:
 - Every open browser on :5173 polls `/api/approvals` + `/api/agents` every ~10s — an unauthenticated second browser produces interleaved 401s in the wrangler log that look like flaky auth. Quit other browsers before reading the log.
 - Better-auth's "Base URL is not set" warning is expected without `BETTER_AUTH_URL`; dev origins localhost:5173/8787/8788 are hardcoded in `DEV_ORIGINS` (`apps/backend/src/better-auth.ts`).
 - Success evidence beyond pixels: `wrangler d1 execute shiba-audit --local --command 'SELECT email FROM "user"; SELECT COUNT(*) FROM "session";'` and the request log — `POST /api/auth/sign-up/email 200`, `GET /agents/.../<email> 101` for the chat WebSocket.
-- workerd "internal error; reference=…" lines right after the `101` upgrade are the CodingOrchestrator DO failing to init without model/sandbox creds — environmental in Docker-less dev, not an auth regression.
+- workerd "internal error; reference=…" lines right after the `101` upgrade are the WorkOrchestrator DO failing to init without model/sandbox creds — environmental in Docker-less dev, not an auth regression.

@@ -136,7 +136,7 @@ async function readProviders(env: Env, ownerEmail: string): Promise<readonly Acp
 export async function readSuccessfulRunEvidence(
   env: Env,
   ownerEmail: string,
-  getAgent: (env: Env, name: string) => Promise<RunAgentStub> = (target, name) => getAgentByName(target.CodingOrchestrator, name),
+  getAgent: (env: Env, name: string) => Promise<RunAgentStub> = (target, name) => getAgentByName(target.WorkOrchestrator, name),
 ): Promise<boolean | null> {
   try {
     const base = await getAgent(env, ownerEmail);
@@ -171,7 +171,7 @@ export async function readSuccessfulRunEvidence(
 export async function readAcceptedDeliverableEvidence(
   env: Env,
   ownerEmail: string,
-  getAgent: (env: Env, name: string) => Promise<RunAgentStub> = (target, name) => getAgentByName(target.CodingOrchestrator, name),
+  getAgent: (env: Env, name: string) => Promise<RunAgentStub> = (target, name) => getAgentByName(target.WorkOrchestrator, name),
   draftTaskId?: string,
   draftTaskVersion?: number,
 ): Promise<boolean | null> {

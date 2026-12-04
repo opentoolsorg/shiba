@@ -31,7 +31,7 @@ vi.mock("../src/gmail-routes.js", () => ({
 import type { Env } from "../src/env.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { createEmployeeRunTools } from "../src/employee-run-tools.js";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { createWebSession, buildSessionAgentName } from "../src/web-sessions.js";
 import { handleEmployeeDraftRequest, type EmployeeDraft, type EmployeeDraftStore, type EmployeeReadReceipt } from "../src/employee-drafts.js";
 import { assertGmailStorage, encryptGmailToken, GMAIL_SCOPE } from "../src/gmail.js";
@@ -48,7 +48,7 @@ const MESSAGE_ID = "selected-message-42";
 function makeEnv(): Env {
   return {
     AGENT_AUDIT: customAgentD1().database,
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     GMAIL_CLIENT_ID: "mock-client",
     GMAIL_CLIENT_SECRET: "mock-secret",
     GMAIL_REDIRECT_URI: "https://shiba.test/api/connections/gmail/callback",
@@ -145,10 +145,10 @@ describe("employee-run Gmail selected-resource policy", () => {
       getDraft: () => null, listDrafts: () => [], saveDraft: () => { throw new Error("No draft requested"); },
     };
     const metadata = { shibaMode: "work", shibaWorkTarget: "app-tools", shibaDraftTaskId: goal.reference.draftTaskId, shibaDraftTaskVersion: goal.reference.draftTaskVersion };
-    const instance = Object.assign(Object.create(CodingOrchestrator.prototype), {
+    const instance = Object.assign(Object.create(WorkOrchestrator.prototype), {
       env, name: session.agentName, state: { runs: [] }, employeeDraftStore: () => draftStore,
       messages: [{ role: "user", parts: [{ type: "text", text: goal.task }], metadata }],
-    }) as CodingOrchestrator;
+    }) as WorkOrchestrator;
     const tools = instance.getTools();
     const turn = () => instance.beforeTurn({ tools: { ...tools, delegate_coding_task: {}, run_code: {}, broad_builtin: {} }, system: "Work" } as never);
     expect((await turn()).activeTools?.sort()).toEqual(["ask_ui", "employee_context_read", "employee_retain_draft", "get_skill_instructions", "list_skills", "update_plan"]);
@@ -216,10 +216,10 @@ describe("employee-run Gmail selected-resource policy", () => {
     const session = { ...createWebSession(actorState.principal, { metadata: { customAgentId: employee.id } }),
       id: "11111111-1111-4111-8111-111111111111", agentName: buildSessionAgentName(actorState.principal, "11111111-1111-4111-8111-111111111111") };
     sessionState.sessions = [session];
-    const instance = Object.assign(Object.create(CodingOrchestrator.prototype), {
+    const instance = Object.assign(Object.create(WorkOrchestrator.prototype), {
       env, name: session.agentName, state: { runs: [] }, employeeDraftStore: () => draftStore,
       messages: [{ role: "user", parts: [{ type: "text", text: goal?.task ?? "Review the message" }], metadata: { ...(goal ? { shibaDraftTaskId: goal.reference.draftTaskId, shibaDraftTaskVersion: goal.reference.draftTaskVersion } : {}), shibaMode: "work", shibaWorkTarget: "app-tools", shibaTask: { customAgentId: "forged-composer-profile", orgId: "forged-composer-org" } } }],
-    }) as CodingOrchestrator;
+    }) as WorkOrchestrator;
     const tools = instance.getTools();
     expect(Object.keys(tools).sort()).toEqual(["ask_ui", "employee_context_read", "employee_retain_draft", "employee_tool_call", "employee_tool_catalog", "get_skill_instructions", "list_skills", "tool_call", "tool_describe", "tool_search", "update_plan"]);
     expect(sessionState.delegated).not.toHaveBeenCalled();

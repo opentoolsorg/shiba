@@ -28,7 +28,7 @@ async function fixture(team = false) {
     INSERT INTO "user"(id,email,emailVerified,name,createdAt,updatedAt) VALUES ('native-owner','owner@example.test',1,'Owner',1,1),('native-other','other@example.test',1,'Other',1,1);
     INSERT INTO shiba_auth_account_policy(account_id,email,kind,invitation_id,workspace_id) VALUES ('native-owner','owner@example.test','invited','fixture-invite','fixture-workspace'),('native-other','other@example.test','invited','fixture-invite','fixture-workspace');`);
   const env = { AGENT_AUDIT: f.database } as Env;
-  for (const name of ["AI", "CodingOrchestrator", "Sandbox", "Automations", "OPENCONNECTOR_ADMIN_KEY", "SLACK_BOT_TOKEN", "TYPESAFE_API_KEY"])
+  for (const name of ["AI", "WorkOrchestrator", "Sandbox", "Automations", "OPENCONNECTOR_ADMIN_KEY", "SLACK_BOT_TOKEN", "TYPESAFE_API_KEY"])
     Object.defineProperty(env, name, { get: () => { throw new Error(`Unexpected execution access ${name}`); } });
   if (team) {
     identity.orgId = "team:ws_aaaaaaaaaaaaaaaaaaaaaaaa";

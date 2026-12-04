@@ -23,7 +23,7 @@ import {
   type PersonalExecutionSnapshot,
 } from "@shiba/shared";
 import worker from "../src/index.js";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { LOCAL_MACHINE_HEADER, LOCAL_DASHBOARD_OWNER_HEADER, LocalDispatch } from "../src/local-dispatch.js";
 import { LocalRuntimeAdapter, type LocalDispatchClient } from "../src/runtime.js";
@@ -463,12 +463,12 @@ describe("LocalDispatch DO", () => {
 // ── Intake boundary: the sharpest edge ──────────────────────────────────
 
 function makeOrchestrator(env: Record<string, unknown> = {}, name = "default") {
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), ...env },
     name,
     state: { runs: [] } as { runs: unknown[]; pendingApprovals?: unknown[] },
     setState(next: unknown) {
-      setStateLikeProduction(this as unknown as CodingOrchestrator, next as Parameters<CodingOrchestrator["setState"]>[0]);
+      setStateLikeProduction(this as unknown as WorkOrchestrator, next as Parameters<WorkOrchestrator["setState"]>[0]);
     },
   });
   return instance as unknown as {
@@ -683,7 +683,7 @@ function workerEnv(orchestrator: { onRequest: (r: Request) => Promise<Response> 
   }));
   return {
     INTERNAL_SIGNING_KEY: productionEnvStubs().INTERNAL_SIGNING_KEY,
-    CodingOrchestrator: {} as never,
+    WorkOrchestrator: {} as never,
     ...(dispatch !== undefined
       ? {
           LocalDispatch: {

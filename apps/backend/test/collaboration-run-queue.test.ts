@@ -17,7 +17,7 @@ vi.mock("agents/routing", () => ({
 
 function fixture() {
   const env = {
-    CodingOrchestrator: {
+    WorkOrchestrator: {
       get: () => ({
         fetch: async (request: Request) => {
           seen.body = (await request.json()) as Record<string, unknown>;

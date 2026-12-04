@@ -42,7 +42,7 @@ import type { Env } from "../src/env.js";
 import { handleRuns } from "../src/runs-routes.js";
 
 const env = (approvers?: string) =>
-  ({ CodingOrchestrator: {}, DASHBOARD_APPROVERS: approvers }) as unknown as Env;
+  ({ WorkOrchestrator: {}, DASHBOARD_APPROVERS: approvers }) as unknown as Env;
 
 stores.runs = {
   "op@example.com": [{ runId: "mine", createdAt: 2 }],

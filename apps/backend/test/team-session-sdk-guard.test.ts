@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({ session: null as { id: string; userId: string;
   names: [] as string[], forwarded: [] as Request[] }));
 vi.mock("@cloudflare/sandbox", () => ({ Sandbox: class {}, ContainerProxy: class {}, proxyToSandbox: async () => null, getSandbox: vi.fn() }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 vi.mock("agents/routing", () => ({ routeAgentRequest: async () => null, getAgentByName: async (_namespace: unknown, name: string) => {
   state.names.push(name);
   return { fetch: async (request: Request | string) => {
@@ -35,9 +35,9 @@ beforeAll(async () => {
 }, 60_000);
 beforeEach(() => { state.session = { id: SESSION, userId: OWNER }; state.names.length = 0; state.forwarded.length = 0; });
 afterAll(() => vi.unstubAllGlobals());
-const env = { ACCESS_AUD: AUD, CodingOrchestrator: {}, ASSETS: { fetch: async () => new Response("fixture") } } as unknown as Env;
+const env = { ACCESS_AUD: AUD, WorkOrchestrator: {}, ASSETS: { fetch: async () => new Response("fixture") } } as unknown as Env;
 async function send(owner = OWNER, selected = "") {
-  return worker.fetch(new Request(`https://dashboard.test/agents/coding-orchestrator/${encodeURIComponent(`web:${owner}:${SESSION}`)}${selected}`, {
+  return worker.fetch(new Request(`https://dashboard.test/agents/work-orchestrator/${encodeURIComponent(`web:${owner}:${SESSION}`)}${selected}`, {
     headers: { ...await cookieHeaders(OWNER), Upgrade: "websocket", Origin: "https://dashboard.test" },
   }), env);
 }
@@ -47,7 +47,7 @@ describe("private team sessions cannot use legacy SDK routing", () => {
     const serverExecutor = mintCollaborationExecutor({ tenantId: "self-hosted", workspaceId: `ws_${"a".repeat(24)}`, userId: OWNER }, OWNER);
     state.session = null; // The server-only address is deliberately never registered.
     for (const suffix of ["", "/sub/OpenCodeAgent/guessed-child"]) {
-      const response = await worker.fetch(new Request(`https://dashboard.test/agents/coding-orchestrator/${encodeURIComponent(serverExecutor)}${suffix}`, {
+      const response = await worker.fetch(new Request(`https://dashboard.test/agents/work-orchestrator/${encodeURIComponent(serverExecutor)}${suffix}`, {
         headers: { ...await cookieHeaders(OWNER), Upgrade: "websocket", Origin: "https://dashboard.test" },
       }), env);
       expect(response.status).toBe(404);

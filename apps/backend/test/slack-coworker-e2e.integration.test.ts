@@ -2,7 +2,7 @@
  * Slack coworker end-to-end coverage.
  *
  * Drives the real Worker router (`worker.fetch`) and the real
- * `CodingOrchestrator` Durable Object with signed Slack HTTP fixtures: the
+ * `WorkOrchestrator` Durable Object with signed Slack HTTP fixtures: the
  * install manifest, a threaded approval card, an approved run whose
  * deliverables are attached through Slack's external upload flow, a missing
  * `files:write` scope, a rejected approval, a revoked installation, and a
@@ -15,7 +15,7 @@ import { describe, expect, it, vi } from "vitest";
 import { SLACK_BOT_SCOPES } from "@shiba/shared";
 import { readFileSync } from "node:fs";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { formatAgentResult, parseAgentToolInput } from "../src/opencode-input.js";
 import { deliverableStorageKey, persistRunDeliverables, verifyExpectedDeliverables } from "../src/run-deliverables.js";
 import { notifyEmployeeToolApprovalInChat } from "../src/chat-employee.js";
@@ -234,7 +234,7 @@ function env(overrides: Partial<Env> = {}): Env {
 }
 
 function orchestrator(instanceEnv: Env, name: string) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: instanceEnv,
     name,
     messages: [],
@@ -262,7 +262,7 @@ function wireDeliverableHarness(attachments: R2Bucket) {
 }
 
 async function sendSlack(
-  instance: CodingOrchestrator,
+  instance: WorkOrchestrator,
   path: string,
   body: string,
   options: { secret?: string } = {},
@@ -320,11 +320,11 @@ function approvalCard(fixture: SlackFixture, fromIndex = 0) {
   return { card: card!, value: approve.value, pointer };
 }
 
-async function signedInteract(instance: CodingOrchestrator, form: string, secret = SIGNING_SECRET) {
+async function signedInteract(instance: WorkOrchestrator, form: string, secret = SIGNING_SECRET) {
   return sendSlack(instance, "interact", form, { secret });
 }
 
-async function waitForCompletion(instance: CodingOrchestrator, runId: string) {
+async function waitForCompletion(instance: WorkOrchestrator, runId: string) {
   await vi.waitFor(() => {
     const run = instance.state.runs.find((item) => item.runId === runId);
     if (run?.status === "error") throw new Error(run.error ?? "Slack coworker run failed.");
@@ -444,7 +444,7 @@ describe("slack coworker end-to-end", () => {
     const attachments = memoryBucket();
     const fixture = slackFixture("chat:write,app_mentions:read");
     const instanceEnv = env({ AGENT_AUDIT: database, Automations: replyAckMemory(), ATTACHMENTS: attachments.bucket });
-    const threads = new Map<string, CodingOrchestrator>();
+    const threads = new Map<string, WorkOrchestrator>();
     const instanceFor = (threadTs: string) => {
       const name = `slack:${TEAM}:${CHANNEL}:${threadTs}`;
       const existing = threads.get(name);

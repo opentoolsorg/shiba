@@ -21,7 +21,7 @@ async function fixture() {
   const db = customAgentD1();
   const sessions = new Map<string, WebSessionRecord>();
   const calls: string[] = [];
-  const env = { AGENT_AUDIT: db.database, BETTER_AUTH_SECRET: "fixture-only", CodingOrchestrator: {
+  const env = { AGENT_AUDIT: db.database, BETTER_AUTH_SECRET: "fixture-only", WorkOrchestrator: {
     get: () => ({ fetch: async (input: string | Request, init?: RequestInit) => {
       const url = new URL(typeof input === "string" ? input : input.url);
       const method = init?.method ?? (typeof input === "string" ? "GET" : input.method);

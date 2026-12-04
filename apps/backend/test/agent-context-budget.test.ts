@@ -3,7 +3,7 @@ import { RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
 import type { ToolSet } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { sealSpecialistDispatch } from "../src/agents/specialists/contract.js";
 import { ExplorerAgent } from "../src/agents/specialists/explorer-agent.js";
 import { ReviewerAgent } from "../src/agents/specialists/reviewer-agent.js";
@@ -78,7 +78,7 @@ function coordinator({
   metadata?: Record<string, unknown>; env?: Partial<Env>; name?: string; text?: string;
   screen?: boolean; resizeTool?: string;
 } = {}) {
-  const host: CodingOrchestrator = Object.create(CodingOrchestrator.prototype);
+  const host: WorkOrchestrator = Object.create(WorkOrchestrator.prototype);
   Object.defineProperties(host, {
     env: { value: env },
     name: { value: name },
@@ -104,7 +104,7 @@ function coordinator({
   return host;
 }
 
-async function captureTurn(host: CodingOrchestrator) {
+async function captureTurn(host: WorkOrchestrator) {
   const parts: LanguageModelV4StreamPart[] = [
     { type: "stream-start", warnings: [] },
     { type: "text-start", id: "response" },
@@ -124,7 +124,7 @@ async function captureTurn(host: CodingOrchestrator) {
   return call;
 }
 
-async function executeTurn(host: CodingOrchestrator) {
+async function executeTurn(host: WorkOrchestrator) {
   expect(await host.configureContext()).toEqual([]);
   expect(await host.configureChannels()).toEqual({});
   expect(await host.getSkills()).toEqual([]);
@@ -242,7 +242,7 @@ afterAll(() => {
 it("captures actual coordinator instructions and filtered tool schemas", async () => {
   const { database, sqlite } = customAgentD1();
   using db = sqlite;
-  const env = { AGENT_AUDIT: database, LOADER: loader, CodingOrchestrator: {} } as unknown as Env;
+  const env = { AGENT_AUDIT: database, LOADER: loader, WorkOrchestrator: {} } as unknown as Env;
   const slackEnv = { ...env, SLACK_BOT_TOKEN: "unused-fixture-marker" };
   const insertFact = db.prepare("INSERT INTO workspace_channel_facts (id,team_id,connection_id,fact,created_by,source_channel,created_at) VALUES (?, 'T1', 'legacy', ?, 'U1', 'C1', ?)");
   const facts = Array.from({ length: 32 }, (_, index) => {
@@ -435,7 +435,7 @@ it("captures the default coordinator provider and read-only specialist binding r
     const agent: ExplorerAgent | ReviewerAgent = Object.create(prototype);
     Object.defineProperties(agent, {
       env: { value: env },
-      parentPath: { value: [{ className: "CodingOrchestrator", name: owner }] },
+      parentPath: { value: [{ className: "WorkOrchestrator", name: owner }] },
       specialistRole: { value: role },
       messages: { value: [{ id: "fixture", role: "user", parts: [{ type: "text", text: JSON.stringify(dispatch) }] }] },
     });

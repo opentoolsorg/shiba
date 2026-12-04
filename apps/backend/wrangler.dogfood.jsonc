@@ -91,8 +91,8 @@
   "durable_objects": {
     "bindings": [
       {
-        "name": "CodingOrchestrator",
-        "class_name": "CodingOrchestrator"
+        "name": "WorkOrchestrator",
+        "class_name": "WorkOrchestrator"
       },
       {
         "name": "OpenCodeAgent",
@@ -338,7 +338,9 @@
   "exports": {
     "Automations": { "type": "durable-object", "storage": "sqlite" },
     "ChatGptAuth": { "type": "durable-object", "storage": "sqlite" },
-    "CodingOrchestrator": { "type": "durable-object", "storage": "sqlite" },
+    // Data-preserving rename tombstone; keep it so the namespace carries over.
+    "CodingOrchestrator": { "type": "durable-object", "state": "renamed", "renamed_to": "WorkOrchestrator" },
+    "WorkOrchestrator": { "type": "durable-object", "storage": "sqlite" },
     "ConversationRoom": { "type": "durable-object", "storage": "sqlite" },
     "DiscordGateway": { "type": "durable-object", "storage": "sqlite" },
     "LocalDispatch": { "type": "durable-object", "storage": "sqlite" },

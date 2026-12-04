@@ -8,11 +8,11 @@ vi.mock("@cloudflare/sandbox", () => ({
   Sandbox: class {}, ContainerProxy: class {}, proxyToSandbox: async () => null, getSandbox: vi.fn(),
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 const OWNER = "submarine@example.test";
 const SESSION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const env = { ACCESS_AUD: TEST_ACCESS_AUD, REQUIRE_ACCESS: "1", CodingOrchestrator: {} } as unknown as Env;
+const env = { ACCESS_AUD: TEST_ACCESS_AUD, REQUIRE_ACCESS: "1", WorkOrchestrator: {} } as unknown as Env;
 let worker: (typeof import("../src/index.js"))["default"];
 beforeAll(async () => { worker = (await import("../src/index.js")).default; }, 60_000);
 beforeEach(() => {
@@ -32,7 +32,7 @@ const childPaths = [
 ] as const;
 
 function request(suffix: string, owner: string, headers: Record<string, string>, socket = true) {
-  return new Request(`https://dashboard.example.test/agents/coding-orchestrator/${encodeURIComponent(owner)}${suffix}`, {
+  return new Request(`https://dashboard.example.test/agents/work-orchestrator/${encodeURIComponent(owner)}${suffix}`, {
     headers: { Origin: "https://dashboard.example.test", ...(socket ? { Upgrade: "websocket" } : {}), ...headers },
   });
 }
@@ -70,7 +70,7 @@ describe("public child transport closure", () => {
     const response = await worker.fetch(request(suffix, OWNER, await verifiedAccessHeaders(OWNER)), env);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ parent: true });
-    expect(routing.getAgentByName).toHaveBeenCalledWith(env.CodingOrchestrator, OWNER);
+    expect(routing.getAgentByName).toHaveBeenCalledWith(env.WorkOrchestrator, OWNER);
   });
 
   it("does not disclose child routes to another signed owner or forward malformed encoding", async () => {

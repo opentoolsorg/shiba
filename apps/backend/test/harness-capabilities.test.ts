@@ -33,7 +33,8 @@ it("keeps the harness canary pins in sync with the runnable catalog and image re
     excluded: Record<string, string>;
   };
   const dockerfile = readFileSync(new URL("../Dockerfile", import.meta.url), "utf8");
-  const catalog = agentCliCatalog({});
+  // The builtin lane has no vendor CLI to pin — its script ships with the backend.
+  const catalog = agentCliCatalog({}).filter(({ version }) => version !== "built-in");
   const lines = dockerfile.split("\n");
   expect(lines.filter((line) => line.startsWith("FROM "))).toEqual([`FROM ${pins.baseImage}`]);
   const localInputs = lines

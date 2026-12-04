@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { storedApprovalInputHash } from "@shiba/shared";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { handleCollaboration } from "../src/collaboration-routes.js";
 import { handleRuns, queueCollaborationRun, resolveRunStoreTarget } from "../src/runs-routes.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
@@ -31,12 +31,12 @@ vi.mock("agents/routing", () => ({
 
 function fixture() {
   const { database, sqlite } = customAgentD1();
-  const owners = new Map<string, CodingOrchestrator>();
+  const owners = new Map<string, WorkOrchestrator>();
   const env = { ...productionEnvStubs(), AGENT_AUDIT: database, Sandbox: {}, REQUIRE_ACCESS: "1" } as unknown as Env;
   const owner = (name: string) => {
     let value = owners.get(name);
     if (!value) {
-      value = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+      value = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
         name, env, state: { runs: [] } as OrchestratorState,
         setState(state: OrchestratorState) { setStateLikeProduction(this, state); },
       });
@@ -44,7 +44,7 @@ function fixture() {
     }
     return value;
   };
-  Object.assign(env, { CodingOrchestrator: { get: (name: string) => ({
+  Object.assign(env, { WorkOrchestrator: { get: (name: string) => ({
     fetch: (input: Request | string) => owner(name).onRequest(typeof input === "string" ? new Request(input) : input),
   }) } });
   const request = (path: string, userId: string, method = "GET", body?: unknown, workspaceId?: string) => new Request(`https://worker.test${path}`, {
@@ -272,7 +272,7 @@ describe("isolated explicit-workspace executors", () => {
     const f = fixture();
     const team = await teamRoom(f);
     let loseResponse = true;
-    Object.assign(f.env.CodingOrchestrator, { get: (name: string) => ({ fetch: async (input: Request | string) => {
+    Object.assign(f.env.WorkOrchestrator, { get: (name: string) => ({ fetch: async (input: Request | string) => {
       const request = typeof input === "string" ? new Request(input) : input;
       const response = await f.owner(name).onRequest(request);
       if (loseResponse && new URL(request.url).pathname === "/api/runs" && request.method === "POST") {

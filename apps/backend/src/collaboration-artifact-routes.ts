@@ -151,7 +151,7 @@ export async function handleCollaborationArtifact(request: Request, env: Env): P
     rawIndex = decodeURIComponent(match[3]!);
   } catch { return failure(400); }
   if (!/^room_[a-f0-9]{24}$/.test(roomId) || !/^[A-Za-z0-9_-]{1,100}$/.test(handoffId) || !/^[0-7]$/.test(rawIndex)) return failure(400);
-  if (!env.AGENT_AUDIT || !env.CodingOrchestrator || !env.ATTACHMENTS) return failure(503);
+  if (!env.AGENT_AUDIT || !env.WorkOrchestrator || !env.ATTACHMENTS) return failure(503);
   try {
     const scope = await resolveTeamCollaborationScope(request, env);
     if (!scope || scope.userId !== userId) return failure();
@@ -162,7 +162,7 @@ export async function handleCollaborationArtifact(request: Request, env: Env): P
         !handoff.runId || !executor ||
         !handoff.recipientActorId.startsWith("agent:") || !Number.isSafeInteger(handoff.profileVersion) ||
         Number(handoff.profileVersion) < 1) return failure();
-    const owner = await getAgentByName(env.CodingOrchestrator, executor.agentName);
+    const owner = await getAgentByName(env.WorkOrchestrator, executor.agentName);
     // A fresh request prevents forged client principal/intake/token headers from reaching the DO.
     const lookup = new Request(`https://internal/api/runs/${encodeURIComponent(handoff.runId)}`);
     await signInternalRequest(lookup, env);

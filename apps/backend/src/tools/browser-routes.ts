@@ -128,7 +128,7 @@ export async function handleBrowserSession(request: Request, env: Env) {
   if (id !== DEFAULT_SESSION_ID) {
     let session: WebSessionRecord | undefined;
     try {
-      const stub = await getAgentByName(env.CodingOrchestrator, actor);
+      const stub = await getAgentByName(env.WorkOrchestrator, actor);
       const check = await stub.fetch(`https://internal/internal/web-sessions/${encodeURIComponent(id)}`);
       if (check.ok) session = (await check.json<{ session?: WebSessionRecord }>()).session;
       else if (check.status !== 404) return json({ error: "Thread registry is unavailable." }, 503);

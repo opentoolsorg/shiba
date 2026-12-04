@@ -231,7 +231,7 @@ describe("buildActivityReport", () => {
 describe("GET /api/activity", () => {
   const envWithRuns = (runs: DelegatedRun[], extra: Partial<Env> = {}): Env =>
     ({
-      CodingOrchestrator: {
+      WorkOrchestrator: {
         get: () => ({
           fetch: async () => Response.json({ runs }),
         }),
@@ -274,7 +274,7 @@ describe("GET /api/activity", () => {
     // worker-vouched inside the DO — the forwarded read must carry neither.
     const forwarded: Headers[] = [];
     const env = {
-      CodingOrchestrator: {
+      WorkOrchestrator: {
         get: () => ({
           fetch: async (request: Request) => {
             forwarded.push(request.headers);
@@ -301,7 +301,7 @@ describe("GET /api/activity", () => {
     );
     expect(post?.status).toBe(405);
     const env = {
-      CodingOrchestrator: { get: () => ({ fetch: async () => new Response("nope", { status: 503 }) }) },
+      WorkOrchestrator: { get: () => ({ fetch: async () => new Response("nope", { status: 503 }) }) },
     } as unknown as Env;
     const dead = await handleActivity(new Request("http://localhost/api/activity"), env);
     expect(dead?.status).toBe(503);

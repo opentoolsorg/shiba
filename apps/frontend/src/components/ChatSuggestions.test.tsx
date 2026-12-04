@@ -42,7 +42,7 @@ describe("ChatSuggestions", () => {
     expect(textarea.selectionStart).toBe("Plan my week".length);
     expect(submitted).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("Suggested prompts")).toBeNull();
-    expect(fetchMock).toHaveBeenCalledWith("/agents/coding-orchestrator/user/chat-suggestions", expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith("/agents/work-orchestrator/user/chat-suggestions", expect.objectContaining({
       method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
     }));
   });
@@ -122,6 +122,6 @@ describe("ChatSuggestions", () => {
   });
 
   it("builds the session agent path", () => {
-    expect(chatSuggestionsUrl("web:user/abc")).toBe("/agents/coding-orchestrator/web%3Auser%2Fabc/chat-suggestions");
+    expect(chatSuggestionsUrl("web:user/abc")).toBe("/agents/work-orchestrator/web%3Auser%2Fabc/chat-suggestions");
   });
 });

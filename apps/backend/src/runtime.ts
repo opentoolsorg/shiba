@@ -48,6 +48,7 @@ import {
 } from "./git-checkpoint.js";
 import { AcpErrorEvent, AcpEventError } from "./harness/acp.js";
 import { AGENT_HARNESS_SOURCE } from "./harness/agent-harness-source.js";
+import { BuiltinErrorEvent, BuiltinEventError } from "./harness/builtin.js";
 import { AntigravityErrorEvent } from "./harness/antigravity.js";
 import { AntigravityUsageLimitError } from "./harness/antigravity-subscription.js";
 import { ClaudeCodeErrorEvent } from "./harness/claude-code.js";
@@ -62,7 +63,7 @@ import {
 } from "./harness/opencode.js";
 import { PiErrorEvent, PiEventError } from "./harness/pi.js";
 import { HARNESS_RETRY, withRetry } from "./harness/retry.js";
-import type { AgentHarness } from "./harness/types.js";
+import { type AgentHarness, harnessWorkdir } from "./harness/types.js";
 import type { CodingTaskInput, CodingTaskResult } from "./opencode-input.js";
 import type { RunTracer } from "./observability.js";
 import { runTraceSpanId } from "./run-trace.js";
@@ -326,7 +327,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
     if (computer) input = { ...input, task: `${input.task}\n\n${runComputerInstructions(input.computerDisplay)}` };
     const routineCommands = routineCommandFiles(input);
     const ephemeral = isEphemeralWorkspace(input.executionTarget);
-    const workdir = ephemeral ? "/workspace" : `/workspace/${input.sandboxId}`;
+    const workdir = harnessWorkdir(input, input.sandboxId);
     const harnessInput = withAttachmentNote(input);
     const configValue = this.harness.configFile(harnessInput, input.sandboxId);
     const configFiles =
@@ -675,6 +676,8 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
         error instanceof CursorErrorEvent ||
         error instanceof AcpErrorEvent ||
         error instanceof AcpEventError ||
+        error instanceof BuiltinErrorEvent ||
+        error instanceof BuiltinEventError ||
         error instanceof ClaudeUsageLimitError ||
         error instanceof CodexUsageLimitError ||
         error instanceof AntigravityUsageLimitError ||
@@ -1427,6 +1430,8 @@ function streamProgress(
             error instanceof CursorErrorEvent ||
             error instanceof AcpErrorEvent ||
             error instanceof AcpEventError ||
+            error instanceof BuiltinErrorEvent ||
+            error instanceof BuiltinEventError ||
             error instanceof ClaudeUsageLimitError ||
             error instanceof CodexUsageLimitError ||
             error instanceof AntigravityUsageLimitError ||

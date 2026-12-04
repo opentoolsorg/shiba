@@ -594,6 +594,7 @@ describe("agent cli catalog", () => {
       "codex",
       "grok",
       "pi",
+      "builtin",
       "claude-acp",
       "codex-acp",
       "gemini-acp",

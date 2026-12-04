@@ -30,6 +30,8 @@ export type AgentHarnessName =
   | "antigravity"
   | "antigravity-subscription"
   | "cursor-subscription"
+  // Shiba's own agent loop for API-key providers — no vendor CLI.
+  | "builtin"
   // ACP (Agent Client Protocol) lanes — the same transport cursor uses,
   // parameterized by spawn argv in acp.ts.
   | "claude-acp"
@@ -147,6 +149,18 @@ export const PROVIDER_KEY_ENV: Record<string, string> = {
   "opencode-go": "OPENCODE_GO_API_KEY",
   cursor: "CURSOR_API_KEY",
 };
+
+/**
+ * The directory the runtime adapter checks the run out into and execs the
+ * harness from. One definition so a harness that must name the workspace
+ * root at config time (builtin) agrees with the adapter's cwd.
+ */
+export function harnessWorkdir(
+  input: Pick<CodingTaskInput, "executionTarget">,
+  sandboxId: string,
+): string {
+  return isEphemeralWorkspace(input.executionTarget) ? "/workspace" : `/workspace/${sandboxId}`;
+}
 
 /** Hosts every harness needs regardless of provider. */
 export const GIT_EGRESS_HOSTS = ["github.com", "codeload.github.com"];
