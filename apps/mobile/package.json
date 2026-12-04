@@ -1,0 +1,35 @@
+{
+  "name": "@shiba/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Expo React Native mobile shell for Shiba paired-device approval workflows.",
+  "type": "module",
+  "scripts": {
+    "start": "expo start",
+    "build": "expo export --platform android --output-dir dist",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@shiba/app-core": "workspace:*",
+    "@shiba/sdk": "workspace:*",
+    "@shiba/shared": "workspace:*",
+    "expo": "~58.0.26",
+    "expo-secure-store": "~58.0.3",
+    "expo-status-bar": "~58.0.5",
+    "react": "catalog:",
+    "react-native": "0.88.1",
+    "react-native-url-polyfill": "^4.0.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.16",
+    "@expo/metro-config": "~58.0.23",
+    "@types/react": "catalog:",
+    "babel-preset-expo": "~58.0.26",
+    "eslint": "^9.39.5",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

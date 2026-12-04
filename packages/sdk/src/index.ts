@@ -3,6 +3,8 @@ export { ShibaApiError, redactBody, redactSecrets } from "./errors.js";
 export type { FetchLike } from "./http.js";
 export type {
   ActiveRunResponse,
+  ApprovalItem,
+  ApprovalListResponse,
   ApiComponents,
   ApiPaths,
   ArtifactBytes,
