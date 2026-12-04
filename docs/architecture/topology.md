@@ -16,8 +16,8 @@ does not rename a live Durable Object binding.
                                             ▼
 ┌──────────────────── Cloudflare Worker: shiba control plane ───────────────────┐
 │                                                                               │
-│  EmployeeRuntime DO + CodingOrchestrator DO                             │
-│  actor-private runtime chat/memory/routines · room/coding orchestration       │
+│  EmployeeRuntime DO + WorkOrchestrator DO                                     │
+│  actor-private runtime chat/memory/routines · room and run orchestration      │
 │  approval queue · run lineage · durable event spine · cancellation/recovery   │
 │                                                                               │
 │  Authority plane                                                              │

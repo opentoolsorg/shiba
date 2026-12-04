@@ -20,7 +20,7 @@ function execute<T>(tools: ToolSet, name: string, input: unknown, toolCallId: st
 }
 async function fixture(withSource: boolean, explicitPolicy = false) {
   const { database } = customAgentD1();
-  const env = { AGENT_AUDIT: database, CodingOrchestrator: {} } as unknown as Env;
+  const env = { AGENT_AUDIT: database, WorkOrchestrator: {} } as unknown as Env;
   Object.defineProperty(env, "Sandbox", { get: () => { throw new Error("Sandbox must not be used"); } });
   const fetcher = vi.fn(() => { throw new Error("No connector or model provider call expected"); });
   vi.stubGlobal("fetch", fetcher);

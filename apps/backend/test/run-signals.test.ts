@@ -7,7 +7,7 @@
 import { repositorySnapshotFixture } from "./repository-snapshot-fixture.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hasRunSignal, runSignal, type RunSignal } from "@shiba/shared";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import {
@@ -161,7 +161,7 @@ describe("run-signal envelope", () => {
 
 describe("run-signal waiter (orchestrator row)", () => {
   function agent() {
-    return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+    return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
       env: { ...productionEnvStubs(), Sandbox: {}, GITHUB_TOKEN: "test-token" }, state: { runs: [] } as OrchestratorState,
       setState(state: OrchestratorState) { setStateLikeProduction(this, state); },
     });

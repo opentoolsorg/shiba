@@ -105,7 +105,7 @@ other external system remains an external effect and uses the existing exact
 publication approval path. Cache keys are SHA-256 digests of the exact text
 and effective voice, not plaintext.
 
-Run/approval operations in the room/coding orchestrator declare their authority
+Run/approval operations in the work orchestrator declare their authority
 level, effect, caller surfaces, and hard ceilings in
 `apps/backend/src/agents/orchestrator-operations.ts`. That declaration is a
 routing and exposure contract, not authorization by itself: the existing

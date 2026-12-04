@@ -1,7 +1,7 @@
 import { signInternalRequest } from "../src/edge-identity.js";
 import { encryptAuthJson } from "../src/subscription-credentials.js";
 /**
- * Shared `setState` for CodingOrchestrator test hosts.
+ * Shared `setState` for WorkOrchestrator test hosts.
  *
  * Production `setState` (agents/orchestrator.ts) does three things in
  * order: fold pending spine inputs into the incoming write
@@ -17,7 +17,7 @@ import { encryptAuthJson } from "../src/subscription-credentials.js";
  * (events/outbox) diverges from what production would hold.
  */
 import type {
-  CodingOrchestrator,
+  WorkOrchestrator,
   OrchestratorState,
 } from "../src/agents/orchestrator.js";
 import { EMPTY_POLICY } from "../src/model-connections.js";
@@ -29,9 +29,9 @@ type SpineInternals = {
   state: OrchestratorState;
 };
 
-/** Mirror CodingOrchestrator.setState: apply → commit → drain. */
+/** Mirror WorkOrchestrator.setState: apply → commit → drain. */
 export function setStateLikeProduction(host: unknown, next: OrchestratorState): void {
-  const self = host as CodingOrchestrator as unknown as SpineInternals;
+  const self = host as WorkOrchestrator as unknown as SpineInternals;
   self.applySpine(next);
   self.state = next;
   self.spineBuf = [];

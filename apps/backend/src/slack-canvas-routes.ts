@@ -67,7 +67,7 @@ export async function handleSlackCanvas(request: Request, env: Env, deps: SlackC
   let snapshot: unknown;
   try {
     const stub = deps.orchestrator ? await deps.orchestrator(binding.orchestratorName)
-      : await getAgentByName(env.CodingOrchestrator, binding.orchestratorName);
+      : await getAgentByName(env.WorkOrchestrator, binding.orchestratorName);
     const internal = new URL("https://internal/internal/slack-canvas");
     internal.searchParams.set("origin", origin);
     internal.searchParams.set("approval", approvalId);

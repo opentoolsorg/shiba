@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { generateText } from "ai";
 
 vi.mock("@cloudflare/think", () => ({ Think: class {} }));
@@ -12,11 +12,11 @@ describe("orchestrator side question", () => {
     const model = {};
     const resolveModel = vi.fn(() => model);
     const messages = [{ id: "one", role: "user", parts: [{ type: "text", text: "Current work" }] }];
-    const instance = Object.assign(Object.create(CodingOrchestrator.prototype), {
+    const instance = Object.assign(Object.create(WorkOrchestrator.prototype), {
       messages, resolveModel, setState: forbidden, saveMessages: forbidden, persistMessages: forbidden, broadcast: forbidden,
       ctx: { storage: { put: forbidden, delete: forbidden, sql: { exec: forbidden } } },
       env: { AGENT_AUDIT: { prepare: forbidden }, Sandbox: { get: forbidden } },
-    }) as CodingOrchestrator;
+    }) as WorkOrchestrator;
     const response = await instance.onRequest(new Request("https://internal/internal/side-question", { method: "POST", body: JSON.stringify({ question: "Progress?", threadId: "thread", instructions: "You are Scout." }) }));
     expect(response.status).toBe(200);
     expect(resolveModel).toHaveBeenCalledOnce();

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { runInputHash, type DelegatedRun } from "@shiba/shared";
 import { createRun } from "../src/runs.js";
 import { deliverSlackCommandReply, saveSlackCommandReplyDestination, SlackCommandReplyUnknownError } from "../src/slack-command-reply.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 
 vi.mock("@cloudflare/think", () => ({ Think: class {} }));
@@ -164,7 +164,7 @@ describe("private slash command completion", () => {
     const { env } = await prepared();
     const retained = { ...run(), slackCommandOrigin: ORIGIN };
     const held: Promise<unknown>[] = [];
-    const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+    const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
       name: "default", env: { ...productionEnvStubs(), ...env }, state: { runs: [retained], pendingApprovals: [] },
       ctx: { waitUntil(promise: Promise<unknown>) { held.push(promise); } },
       setState(next: OrchestratorState) { setStateLikeProduction(this, next); },

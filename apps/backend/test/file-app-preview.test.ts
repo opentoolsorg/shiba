@@ -15,7 +15,7 @@ vi.mock("@cloudflare/sandbox", () => ({
   getSandbox: vi.fn(),
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 const OWNER = "owner@example.test";
 const OTHER = "other@example.test";
@@ -93,7 +93,7 @@ async function fixture() {
     } as unknown as R2Bucket,
     INSTANCE_TYPE: "invalid-preview-fixture-instance",
   });
-  for (const key of ["AI", "Sandbox", "CodingOrchestrator", "AGENT_TOKENS", "ATTACHMENTS"]) {
+  for (const key of ["AI", "Sandbox", "WorkOrchestrator", "AGENT_TOKENS", "ATTACHMENTS"]) {
     Object.defineProperty(env, key, { get: unexpected });
   }
   const ownerHeaders = await verifiedAccessHeaders(OWNER);

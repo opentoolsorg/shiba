@@ -363,7 +363,7 @@ export async function handleSlackEvent(
 
   if (event.thread_ts) {
     const threadKey = buildSlackThreadName(teamId, channelId, threadTs);
-    const buffer = deps.bufferMessage ?? (env.CodingOrchestrator ? async (input: BufferedSlackMessage & { threadKey: string; lookupOnly?: boolean }) => {
+    const buffer = deps.bufferMessage ?? (env.WorkOrchestrator ? async (input: BufferedSlackMessage & { threadKey: string; lookupOnly?: boolean }) => {
       const stub = await getSlackThreadStub<{ fetch(request: Request): Promise<Response> }>(env, { teamId, channelId, threadTs });
       const response = await stub.fetch(await signSlackBufferRequest(new Request("https://internal/api/slack/buffer", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),

@@ -7,6 +7,6 @@ export interface V1Context {
   env: Env;
   url: URL;
   principal: V1Principal;
-  // Signed internal call into the CodingOrchestrator DO; path is an /api/runs* path.
+  // Signed internal call into the WorkOrchestrator DO; path is an /api/runs* path.
   forward(method: string, path: string, input?: Record<string, unknown>): Promise<Response>;
 }

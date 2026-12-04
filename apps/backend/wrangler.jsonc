@@ -207,7 +207,7 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "CodingOrchestrator", "class_name": "CodingOrchestrator" },
+      { "name": "WorkOrchestrator", "class_name": "WorkOrchestrator" },
       { "name": "OpenCodeAgent", "class_name": "OpenCodeAgent" },
       { "name": "Sandbox", "class_name": "Sandbox" },
       { "name": "Automations", "class_name": "Automations" },
@@ -326,5 +326,8 @@
     { "tag": "v17", "new_sqlite_classes": ["DiscordGateway", "BrowserSession"] },
     { "tag": "v18", "new_sqlite_classes": ["EmployeeRuntime"] },
     { "tag": "v19", "new_sqlite_classes": ["EmailDirectory"] },
+    // Data-preserving rename: the namespace, its objects and their SQLite
+    // storage carry over. Never express this as deleted + new classes.
+    { "tag": "v20", "renamed_classes": [{ "from": "CodingOrchestrator", "to": "WorkOrchestrator" }] },
   ],
 }

@@ -27,7 +27,7 @@ it("labels the pending approval card response with the routine name and cadence"
     id: "weekly", name: "Weekly summary", prompt: "Summarize the week", repoUrl: "https://github.com/o/r",
     enabled: false, triggers: [{ kind: "schedule", cron: "0 9 * * 1", timezone: "Asia/Kolkata" }],
   }).automation;
-  const env = { CodingOrchestrator: {}, Automations: {
+  const env = { WorkOrchestrator: {}, Automations: {
     idFromName: () => "default",
     get: () => ({ fetch: async () => Response.json({ automations: [automation] }) }),
   } } as unknown as Env;

@@ -9,7 +9,7 @@ vi.mock("@cloudflare/think", () => ({ Think: class { getTools() { return {}; } }
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 vi.mock("../src/agents/specialists/tools.js", () => ({ createSpecialistTools: () => ({}) }));
 
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { createWebSession } from "../src/web-sessions.js";
 
 const block = { version: 1, id: "next_step", type: "quick_replies", prompt: "Which step?", options: [{ id: "continue", label: "Continue" }] };
@@ -24,11 +24,11 @@ describe("production orchestrator ask_ui", () => {
       const ownerId = "owner@example.test";
       const session = createWebSession(ownerId);
       const runId = uiBlockRunId(session.agentName, "turn");
-      const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as object, {
+      const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
         env, name: session.agentName, state: { runs: [] }, messages: [{ role: "user", id: "turn", metadata: {} }],
         approvedRunDelegate: () => ({}), employeeDraftStore: () => ({}),
         setState(state: unknown) { Object.assign(this, { state }); },
-      }) as unknown as CodingOrchestrator;
+      }) as unknown as WorkOrchestrator;
       const tools = instance.getTools();
       expect(tools.ask_ui).toBeDefined();
       const turn = await instance.beforeTurn({ tools, system: "base" } as never);
@@ -56,10 +56,10 @@ describe("production orchestrator ask_ui", () => {
   });
 
   it("does not derive owner identity from shared Slack conversations", async () => {
-    const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as object, {
+    const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
       env: {}, name: "slack:T1:C1:123.000001", state: { runs: [] }, messages: [{ role: "user", id: "turn" }],
       approvedRunDelegate: () => ({}), employeeDraftStore: () => ({}),
-    }) as unknown as CodingOrchestrator;
+    }) as unknown as WorkOrchestrator;
     const execute = instance.getTools().ask_ui!.execute as (input: unknown, options: unknown) => Promise<unknown>;
     expect(await execute(block, { toolCallId: "question-call", messages: [] })).toMatchObject({ isError: true, error: "ask_ui_requires_run" });
   });
@@ -71,10 +71,10 @@ describe("production orchestrator ask_ui", () => {
       const ownerId = "chat-owner@example.test";
       const env = { AGENT_AUDIT: database, CHAT_EMPLOYEE_ACTOR: ownerId } as unknown as Env;
       const postToThread = vi.fn();
-      const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as object, {
+      const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
         env, name, state: { runs: [] }, messages: [{ role: "user", id: "turn" }],
         approvedRunDelegate: () => ({}), employeeDraftStore: () => ({}), postToThread,
-      }) as unknown as CodingOrchestrator;
+      }) as unknown as WorkOrchestrator;
       const execute = instance.getTools().ask_ui!.execute as (input: unknown, options: unknown) => Promise<unknown>;
       vi.useFakeTimers();
       const waiting = execute(block, {});
