@@ -113,7 +113,7 @@ function MarketplaceRow({ entry, onSelect }: { entry: MarketplaceEntry; onSelect
         </span>
       </button>
       {entry.onAdd && (!entry.added || entry.status === "Update") ? (
-        <button type="button" aria-label={entry.status === "Update" ? `Review update for ${entry.name}` : `Add ${entry.name}`} disabled={entry.busy} onClick={entry.onAdd} className="absolute right-1 inline-flex size-11 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+        <button type="button" aria-label={entry.status === "Update" ? `Save update draft for ${entry.name}` : `Add ${entry.name}`} disabled={entry.busy} onClick={entry.onAdd} className="absolute right-1 inline-flex size-11 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
           {entry.busy ? <span className="size-3 animate-spin rounded-full border border-current border-t-transparent" aria-hidden="true" /> : <Plus className="size-[17px]" aria-hidden="true" />}
         </button>
       ) : (

@@ -216,6 +216,7 @@ describe("IntegrationsView native catalog", () => {
     render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" />);
     const row = await screen.findByTestId("marketplace-row-skill-review");
     expect(within(row).getByText("Update")).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Save update draft for Review evidence" })).toBeTruthy();
     fireEvent.click(within(row).getByText("Review evidence"));
     fireEvent.click(await screen.findByRole("button", { name: "Save update draft" }));
     await screen.findByText(/Skill update saved as a pending draft/);

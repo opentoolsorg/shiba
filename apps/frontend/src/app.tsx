@@ -50,7 +50,7 @@ import { appToolsWorkIssue, sendAppToolsWork } from "./app-tools-work";
 import type { EmployeeTemplate } from "./employee-templates";
 import { RemoteAccessView } from "./components/RemoteAccessView";
 import { ChromeBrowserBridge } from "./chrome-browser-bridge";
-import { setSavedLibraryActor, useSavedRepos, useSavedSkills, saveRepo, composerDraftScope, readDraft, readDraftReference, writeDraft } from "./saved";
+import { activeSkillPin, setSavedLibraryActor, useSavedRepos, useSavedSkills, saveRepo, composerDraftScope, readDraft, readDraftReference, writeDraft } from "./saved";
 import { useSocketLiveness } from "./socket-liveness";
 import {
   codingModelOptions,
@@ -2188,7 +2188,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         setTask("");
         try {
           await sendAppToolsWork(appToolsContext, draft, (message) => chat.sendMessage(message), activeOnboardingRef,
-            selectableSkills.filter((skill) => selectedSkillIds.includes(skill.id)).map((skill) => ({ skillId: skill.id, version: skill.version })));
+            selectableSkills.filter((skill) => selectedSkillIds.includes(skill.id)).map(activeSkillPin));
           if (submitFailed.current) restoreDraft(draftSession, draft, activeOnboardingRef);
         } catch (error) {
           restoreDraft(draftSession, draft, activeOnboardingRef);
@@ -2269,7 +2269,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
           ...targetFields,
           task: task.trim(),
           ...(activeOnboardingRef ? { draftTaskId: activeOnboardingRef.draftTaskId, draftTaskVersion: activeOnboardingRef.version } : {}),
-          skillPins: attachedSkills.map((skill) => ({ skillId: skill.id, version: skill.version })),
+          skillPins: attachedSkills.map(activeSkillPin),
           ...(harness ? { harness } : {}),
           ...(codingModel.trim() ? { codingModel: codingModel.trim() } : {}),
           ...(connectionId.trim() ? { connectionId: connectionId.trim() } : {}),
@@ -2459,7 +2459,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
               repoUrl: normalizedRepoUrl ?? repoUrl.trim(),
               task: task.trim(),
               ...(activeOnboardingRef ? { draftTaskId: activeOnboardingRef.draftTaskId, draftTaskVersion: activeOnboardingRef.version } : {}),
-              skillPins: attachedSkills.map((skill) => ({ skillId: skill.id, version: skill.version })),
+              skillPins: attachedSkills.map(activeSkillPin),
               baseBranch: branch,
               ...(harness ? { harness } : {}),
               publishPullRequest,

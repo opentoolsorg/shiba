@@ -1404,6 +1404,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                           {active ? <Check className="size-2.5 text-[var(--primary-text)]" /> : null}
                         </span>
                         <span className="flex-1 truncate">{skill.name}</span>
+                        <span className="font-mono text-[10px] text-[var(--muted-foreground-2)]">v{skill.activeVersion ?? skill.version}</span>
                       </button>
                     );
                   })

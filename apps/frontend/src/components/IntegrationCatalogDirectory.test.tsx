@@ -77,6 +77,25 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     expect((screen.getByLabelText("Search integrations") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Filter integration setup") as HTMLSelectElement).value).toBe("all");
   });
+  it("keeps non-connectable provider listings out of supported results and in the reference section", async () => {
+    const item = { id: "operator-only", providerKey: "operator-only", name: "Operator only app", description: "Needs operator setup", source: "openconnector", connectable: false, isConnected: false, setupState: "unsupported" };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.includes("/connections")) return Response.json({ ok: true, provider: "openconnector", connections: [] });
+      if (path.endsWith("/meta")) return Response.json({ health: { provider: "openconnector", status: "healthy", checkedAt: 1 } });
+      return Response.json({ items: [item], hasMore: false });
+    }));
+    render(<IntegrationCatalogDirectory actorId="alice" bindingInputs={{ setupLoading: false, mailboxCount: 0, mailboxLoading: false, gmailConnected: false, gmailLoading: false, externalMcpServerCount: 0, externalMcpCatalogConnections: [], externalMcpLoading: false }} />);
+    fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "Operator only" } });
+    expect(await screen.findByText("Operator only app")).toBeTruthy();
+    const reference = screen.getByText("Reference catalog").closest("section");
+    expect(reference && within(reference).getByText("Operator only app")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "supported" } });
+    await waitFor(() => expect(screen.queryByText("Operator only app")).toBeNull());
+    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "reference" } });
+    expect(await screen.findByText("Operator only app")).toBeTruthy();
+  });
+
   it("preserves a configured MCP path beside an unconnected provider sign-in", async () => {
     const listing = { id: "stripe", providerKey: "stripe", name: "Stripe", description: "App path", source: "openconnector", connectable: true, isConnected: false, setupState: "ready" };
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("/connections")
