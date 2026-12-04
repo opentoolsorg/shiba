@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { setStateLikeProduction } from "./orchestrator-host.js";
 import {
@@ -171,12 +171,12 @@ function agentWithMailbox(opts: {
       idFromName: (address: string) => address.trim().toLowerCase(),
       get: (id: string) => (id === MAILBOX_DIRECTORY_NAME ? directoryStub : mailboxStub),
     },
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     ...(opts.slackApprovalsChannel !== undefined
       ? { SLACK_APPROVALS_CHANNEL: opts.slackApprovalsChannel, SLACK_BOT_TOKEN: "xoxb-test" }
       : {}),
   };
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env,
     state: { runs: [] } as OrchestratorState,
     setState(state: OrchestratorState) { setStateLikeProduction(this, state); },
@@ -192,7 +192,7 @@ function agentWithMailbox(opts: {
   return { instance, env, send, mailboxCalls, settled: async () => { await Promise.all(dispatched); } };
 }
 
-function approve(instance: CodingOrchestrator, approvalId: string, approved: boolean) {
+function approve(instance: WorkOrchestrator, approvalId: string, approved: boolean) {
   return instance.onRequest(
     new Request("https://internal/api/approvals", {
       method: "POST",
@@ -236,7 +236,7 @@ describe("queueEmailApproval", () => {
     });
     expect(result.approval_id).toBeTruthy();
     // The queue reached the shared "default" orchestrator via the DO stub.
-    expect(mocks.getAgentByName).toHaveBeenCalledWith(env.CodingOrchestrator, "default");
+    expect(mocks.getAgentByName).toHaveBeenCalledWith(env.WorkOrchestrator, "default");
     const approvals = instance.state.pendingApprovals ?? [];
     expect(approvals).toHaveLength(1);
     const record = approvals[0]!;

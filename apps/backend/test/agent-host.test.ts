@@ -64,7 +64,7 @@ function makeHarness() {
   };
   const obj = new LocalDispatch({ storage, waitUntil: () => {} } as never, { PAIRING_SECRET: SECRET } as never);
   const env = {
-    CodingOrchestrator: {} as never,
+    WorkOrchestrator: {} as never,
     LocalDispatch: { idFromName: (name: string) => name, get: () => ({ fetch: (request: Request) => obj.fetch(request) }) },
     [LOCAL_RUNTIME_FLAG]: "1",
     PAIRING_SECRET: SECRET,

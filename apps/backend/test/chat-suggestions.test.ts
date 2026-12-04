@@ -5,7 +5,7 @@ import {
   CHAT_SUGGESTION_LIMIT, CHAT_SUGGESTION_WINDOW_MS, chatSuggestionOwner, isSameOriginRequest, parseSuggestions,
   resetChatSuggestionState, suggestChatPrompts,
 } from "../src/chat-suggestions.js";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { handlers } from "../src/routes/handlers.js";
 import type { RequestContext } from "../src/routes/context.js";
 import type { Env } from "../src/env.js";
@@ -26,18 +26,18 @@ const suggest = (tail: UIMessage[], extra: { owner?: string; reserve?: () => Pro
 
 function orchestrator(overrides: Record<string, unknown> = {}) {
   const forbidden = vi.fn(() => { throw new Error("Chat suggestions must not write runs"); });
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype), {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype), {
     name: "owner", messages: [], resolveModel: vi.fn(() => model), state: {},
     setState: vi.fn((next: unknown) => { (instance as unknown as { state: unknown }).state = next; }),
     saveMessages: forbidden, persistMessages: forbidden, broadcast: forbidden,
     ctx: { storage: { put: forbidden, delete: forbidden, sql: { exec: forbidden } } },
-    env: { AGENT_AUDIT: { prepare: forbidden }, Sandbox: { get: forbidden }, CodingOrchestrator: { idFromName: (name: string) => name } },
+    env: { AGENT_AUDIT: { prepare: forbidden }, Sandbox: { get: forbidden }, WorkOrchestrator: { idFromName: (name: string) => name } },
     ...overrides,
-  }) as CodingOrchestrator;
+  }) as WorkOrchestrator;
   return { instance, forbidden };
 }
 
-const post = (path = "/agents/coding-orchestrator/owner/chat-suggestions", headers: Record<string, string> = originHeaders, body = "{}") =>
+const post = (path = "/agents/work-orchestrator/owner/chat-suggestions", headers: Record<string, string> = originHeaders, body = "{}") =>
   new Request(`https://shiba.test${path}`, { method: "POST", headers, body });
 
 beforeEach(() => {
@@ -133,7 +133,7 @@ describe("chat suggestions", () => {
     ["a request with no origin", {}, false],
     ["a malformed origin", { Origin: "not a url" }, false],
   ])("treats %s as %s", (_label, headers, allowed) => {
-    const request = new Request("https://shiba.test/agents/coding-orchestrator/owner/chat-suggestions", { method: "POST", headers, body: "{}" });
+    const request = new Request("https://shiba.test/agents/work-orchestrator/owner/chat-suggestions", { method: "POST", headers, body: "{}" });
     expect(isSameOriginRequest(request)).toBe(allowed);
   });
 
@@ -157,12 +157,12 @@ describe("orchestrator chat suggestions route", () => {
     expect(instance.messages).toEqual([message("1", "user", "Hello")]);
     expect(forbidden).not.toHaveBeenCalled();
 
-    expect((await instance.onRequest(new Request("https://shiba.test/agents/coding-orchestrator/owner/chat-suggestions"))).status).toBe(405);
-    const crossSite = await instance.onRequest(post("/agents/coding-orchestrator/owner/chat-suggestions", { Origin: "https://evil.example" }));
+    expect((await instance.onRequest(new Request("https://shiba.test/agents/work-orchestrator/owner/chat-suggestions"))).status).toBe(405);
+    const crossSite = await instance.onRequest(post("/agents/work-orchestrator/owner/chat-suggestions", { Origin: "https://evil.example" }));
     expect(crossSite.status).toBe(403);
     expect(await crossSite.json()).toEqual({ error: "Cross-site request refused." });
-    expect((await instance.onRequest(post("/agents/coding-orchestrator/someone-else/chat-suggestions"))).status).toBe(404);
-    expect((await instance.onRequest(post("/agents/coding-orchestrator/owner/chat-suggestions/"))).status).toBe(404);
+    expect((await instance.onRequest(post("/agents/work-orchestrator/someone-else/chat-suggestions"))).status).toBe(404);
+    expect((await instance.onRequest(post("/agents/work-orchestrator/owner/chat-suggestions/"))).status).toBe(404);
   });
 
   it("never calls the model once the session is deleted", async () => {
@@ -188,7 +188,7 @@ describe("orchestrator chat suggestions route", () => {
     const fetchBase = vi.fn(async () => Response.json({ allowed: false }));
     vi.mocked(getAgentByName).mockResolvedValue({ fetch: fetchBase } as never);
     const { instance } = orchestrator({ name: "web:owner:11111111-1111-4111-8111-111111111111", messages: [message("1", "user", "Hi")] });
-    const response = await instance.onRequest(post("/agents/coding-orchestrator/web%3Aowner%3A11111111-1111-4111-8111-111111111111/chat-suggestions"));
+    const response = await instance.onRequest(post("/agents/work-orchestrator/web%3Aowner%3A11111111-1111-4111-8111-111111111111/chat-suggestions"));
     expect(await response.json()).toEqual({ suggestions: [] });
     expect(getAgentByName).toHaveBeenCalledWith(expect.anything(), "owner");
     expect(fetchBase).toHaveBeenCalledWith("https://internal/internal/chat-suggestion-quota", { method: "POST" });
@@ -198,7 +198,7 @@ describe("orchestrator chat suggestions route", () => {
   it("refuses a lane that is not the dashboard before touching quota or the model", async () => {
     const setState = vi.fn();
     const { instance } = orchestrator({ name: "den:abc", state: {}, setState });
-    const response = await instance.onRequest(post("/agents/coding-orchestrator/den%3Aabc/chat-suggestions"));
+    const response = await instance.onRequest(post("/agents/work-orchestrator/den%3Aabc/chat-suggestions"));
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: "Chat suggestions are unavailable on this surface." });
     expect(setState).not.toHaveBeenCalled();
@@ -210,7 +210,7 @@ describe("orchestrator chat suggestions route", () => {
     const state: Record<string, unknown> = {};
     const first = orchestrator({ name: "owner", state, setState: (next: unknown) => Object.assign(state, next) }).instance;
     const second = orchestrator({ name: "owner", state, setState: (next: unknown) => Object.assign(state, next) }).instance;
-    const ask = async (target: CodingOrchestrator, turn: string) => {
+    const ask = async (target: WorkOrchestrator, turn: string) => {
       (target as unknown as { messages: UIMessage[] }).messages = [message(turn, "user", `Turn ${turn}`)];
       return target.onRequest(post());
     };
@@ -225,17 +225,17 @@ describe("orchestrator chat suggestions route", () => {
   it("serves the caller's own thread through the Worker and refuses another owner", async () => {
     const fetchThread = vi.fn(async (request: Request) => Response.json({ forwarded: new URL(request.url).pathname, method: request.method, suggestions: [] }));
     vi.mocked(getAgentByName).mockResolvedValue({ fetch: fetchThread } as never);
-    const env = { CodingOrchestrator: {} } as Env;
+    const env = { WorkOrchestrator: {} } as Env;
     const context = (path: string, user: string, init: RequestInit = {}): RequestContext => {
       const request = new Request(`https://shiba.test${path}`, init);
       return { request, env, url: new URL(request.url), identity: async () => user };
     };
-    const own = await handlers.agents(context("/agents/coding-orchestrator/owner/chat-suggestions", "owner", { method: "POST", headers: originHeaders, body: "{}" }));
+    const own = await handlers.agents(context("/agents/work-orchestrator/owner/chat-suggestions", "owner", { method: "POST", headers: originHeaders, body: "{}" }));
     expect(own?.status).toBe(200);
-    expect(await own?.json()).toEqual({ forwarded: "/agents/coding-orchestrator/owner/chat-suggestions", method: "POST", suggestions: [] });
+    expect(await own?.json()).toEqual({ forwarded: "/agents/work-orchestrator/owner/chat-suggestions", method: "POST", suggestions: [] });
     expect(fetchThread).toHaveBeenCalledOnce();
 
-    const foreign = await handlers.agents(context("/agents/coding-orchestrator/someone-else/chat-suggestions", "owner", { method: "POST", headers: originHeaders, body: "{}" }));
+    const foreign = await handlers.agents(context("/agents/work-orchestrator/someone-else/chat-suggestions", "owner", { method: "POST", headers: originHeaders, body: "{}" }));
     expect(foreign?.status).toBe(403);
     expect(fetchThread).toHaveBeenCalledOnce();
   });

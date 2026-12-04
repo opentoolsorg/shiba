@@ -57,7 +57,7 @@ beforeEach(() => {
 
 async function fixture(action: Action = "integrations.execute", appSession = false, missingPrivateAccount = false, runtimeExecution = false) {
   const { database, sqlite } = customAgentD1();
-  const env = { AGENT_AUDIT: database, CodingOrchestrator: {} } as unknown as Env;
+  const env = { AGENT_AUDIT: database, WorkOrchestrator: {} } as unknown as Env;
   const capabilityId = `mcp:shiba:${action}`;
   const employee = await createCustomAgent(env, ORG, "writer", { name: "Writer", instructions: "Prepare a draft", harness: "opencode", toolScopes: [capabilityId] });
   const actorId = appSession || runtimeExecution ? OWNER : "worker-agent";

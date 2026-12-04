@@ -61,7 +61,7 @@ async function fixture(selectedSource = false, teamWorkspace = false) {
     return { ...response, after };
   });
   const roomNames: string[] = [];
-  const env = { AGENT_AUDIT: database, CodingOrchestrator: {}, INTERNAL_SIGNING_KEY: "fixture-worker-only-internal-signing-key",
+  const env = { AGENT_AUDIT: database, WorkOrchestrator: {}, INTERNAL_SIGNING_KEY: "fixture-worker-only-internal-signing-key",
     ConversationRoom: { getByName: (name: string) => { roomNames.push(name); return { readRunEvents }; } },
   } as unknown as Env;
   const roomScope = { ...scope };

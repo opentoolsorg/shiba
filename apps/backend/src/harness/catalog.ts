@@ -60,6 +60,7 @@ const CATALOG_META: Record<
   antigravity: { label: "Antigravity", binary: "agy", version: "1.0.0", docsUrl: "https://antigravity.google" },
   "antigravity-subscription": { label: "Antigravity (subscription)", binary: "agy", version: "1.1.1", docsUrl: "https://antigravity.google" },
   "cursor-subscription": { label: "Cursor (subscription)", binary: "cursor-agent", version: "2026.10.01-e373342", docsUrl: "https://docs.cursor.com" },
+  builtin: { label: "Shiba agent", binary: "node", version: "built-in", docsUrl: "https://tryshiba.dev/docs/agents/shiba-agent/" },
   // ACP lanes — binaries are the registry's npx/binary entrypoints, all
   // Apache-2.0 or MIT, version-pinned in the Dockerfile.
   "claude-acp": { label: "Claude Agent (ACP)", binary: "claude-agent-acp", version: "0.86.0", docsUrl: "https://agentclientprotocol.com" },
@@ -83,6 +84,7 @@ const GATEWAY_PROVIDER: Record<string, string> = {
   "codex-acp": "openai",
   "gemini-acp": "google",
   "opencode-acp": "google / anthropic / openai / xAI",
+  builtin: "anthropic / openai / google / xAI / deepseek / …",
 };
 
 /**

@@ -655,7 +655,7 @@ export class Automations {
   }
 
   private async orchestratorForAgent(agentName: string): Promise<OrchestratorStub> {
-    return getAgentByName(this.env.CodingOrchestrator, agentName);
+    return getAgentByName(this.env.WorkOrchestrator, agentName);
   }
 
   private async lookupPrOwner(repoFullName: string, pullNumber: number): Promise<PrOwnerRecord | null> {

@@ -64,8 +64,8 @@ describe("persisted thread message history", () => {
     const request = vi.fn().mockResolvedValue(Response.json(messages));
     vi.stubGlobal("fetch", request);
     const active = { current: "web:user:session-a" };
-    expect(await loadThreadMessages("web:user:session-a", "http://worker/agents/coding-orchestrator/web:user:session-a", active)).toEqual(messages);
-    expect(request).toHaveBeenCalledWith("http://worker/agents/coding-orchestrator/web:user:session-a/get-messages", { credentials: "include" });
+    expect(await loadThreadMessages("web:user:session-a", "http://worker/agents/work-orchestrator/web:user:session-a", active)).toEqual(messages);
+    expect(request).toHaveBeenCalledWith("http://worker/agents/work-orchestrator/web:user:session-a/get-messages", { credentials: "include" });
   });
 
   it("does not fetch history from a stale socket or unresolved identity", async () => {

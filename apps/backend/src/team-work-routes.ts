@@ -119,9 +119,9 @@ async function project(request: Request, env: Env, scope: CollaborationScope, ca
     return { ...item, status: "needs-approval", approvalRequired: true, viewerCanApprove: true };
   }
   const executor = pinnedExecutor(handoff);
-  if (!executor || !env.CodingOrchestrator) return item;
+  if (!executor || !env.WorkOrchestrator) return item;
   try {
-    const owner = await getAgentByName(env.CodingOrchestrator, executor.agentName);
+    const owner = await getAgentByName(env.WorkOrchestrator, executor.agentName);
     const request = new Request(`https://internal/api/runs/${encodeURIComponent(handoff.runId!)}`, { signal: AbortSignal.timeout(5_000) });
     await signInternalRequest(request, env);
     const response = await owner.fetch(request);
@@ -334,9 +334,9 @@ const OWNED_RUN_CAP = 100;
 
 /** Runs on the caller's orchestrator, limited to the workspace they asked about. */
 async function ownedWorkspaceRuns(env: Env, agentName: string, workspaceId: string | null): Promise<SuggestionRun[]> {
-  if (!env.CodingOrchestrator) return [];
+  if (!env.WorkOrchestrator) return [];
   try {
-    const stub = await getAgentByName(env.CodingOrchestrator, agentName);
+    const stub = await getAgentByName(env.WorkOrchestrator, agentName);
     const response = await stub.fetch(new Request("https://internal/api/runs"));
     if (!response.ok) return [];
     const body = await response.json() as { runs?: Array<{ runId?: string; orgId?: string; createdAt?: number; task?: string; status?: string; archivedAt?: number; queuedBy?: string; parentRunId?: string; reviewOf?: string; slackCommandOrigin?: string }> };

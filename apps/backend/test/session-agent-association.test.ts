@@ -48,7 +48,7 @@ function fixture(options: { binding?: boolean; org?: string; deleted?: boolean; 
     },
   } as unknown as D1Database;
   const env = {
-    CodingOrchestrator: {} as DurableObjectNamespace,
+    WorkOrchestrator: {} as DurableObjectNamespace,
     ...(options.binding !== false ? { AGENT_AUDIT: db } : {}),
   } as unknown as Env;
   const request = (method: "POST" | "PATCH", metadata: unknown, extra: Record<string, unknown> = {}) => new Request(

@@ -69,7 +69,7 @@ import { buildSessionAgentName } from "../src/web-sessions.js";
 import { decideChatEmployeeToolApproval } from "../src/chat-employee.js";
 
 function env(): Env {
-  return { AGENT_AUDIT: customAgentD1().database, CodingOrchestrator: {}, DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
+  return { AGENT_AUDIT: customAgentD1().database, WorkOrchestrator: {}, DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
 }
 
 function appSession(userId: string, employeeId: string): string {
@@ -106,7 +106,7 @@ describe("employee tool local workflow", () => {
 
   it("cannot execute an imported otherwise-auto read grant before exact human approval", async () => {
     const d1 = customAgentD1();
-    const bindings = { AGENT_AUDIT: d1.database, CodingOrchestrator: {}, DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
+    const bindings = { AGENT_AUDIT: d1.database, WorkOrchestrator: {}, DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
     const capabilityId = "mcp:shiba:knowledge_search";
     const recipe = validateEmployeeBundle({
       format: "shiba.employee-bundle.v2", audience: "personal",

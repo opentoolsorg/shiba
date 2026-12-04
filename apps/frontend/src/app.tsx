@@ -252,7 +252,7 @@ function rememberNudgeFlag(owner: string, flag: "banner-dismissed" | "popup-show
   }
 }
 
-const ORCHESTRATOR_AGENT = "coding-orchestrator";
+const ORCHESTRATOR_AGENT = "work-orchestrator";
 
 // Guard for single-key shortcuts: never fire while the user is typing.
 function isEditableTarget(target: EventTarget | null): boolean {

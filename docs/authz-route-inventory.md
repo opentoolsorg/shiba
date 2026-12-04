@@ -22,7 +22,7 @@ four distinct layers:
 | 1 | Pre-gate handlers | `index.ts:293–349` | Founder permit, artifact download, better-auth, Slack install callback, dev OAuth loopback, marketing/static shells, `handleShare` — all run **before** the identity gate and carry their own auth. |
 | 2 | Identity gate | `index.ts:351` | `!isPublicRequest && !isOrgApiPath && !isAuthorizedRequest` → 401 JSON (or 302 to `/?next=` for `GET /oauth/authorize` with `Accept: text/html`). |
 | 3 | Post-gate handlers | `index.ts:375–757` | ~90 `handle*()` calls in fixed order; each re-checks path internally and returns `null` on miss. Webhook lanes self-authenticate by signature/secret; `/api/*` session routes rely on the gate plus route-local owner/workspace checks. |
-| 4 | Fallbacks | `index.ts:676–757` | `/agents/coding-orchestrator/*` DO route, `routeAgentRequest`, `/internal/*` → 404, unmatched `/api/*` → JSON 404, everything else → `env.ASSETS`. |
+| 4 | Fallbacks | `index.ts:676–757` | `/agents/work-orchestrator/*` DO route (alias `/agents/coding-orchestrator/*`), `routeAgentRequest`, `/internal/*` → 404, unmatched `/api/*` → JSON 404, everything else → `env.ASSETS`. |
 
 ### Exemption lists the gate consults (`request-auth.ts`, `public-routes.ts`)
 
@@ -189,7 +189,7 @@ authz on top. Dynamic-import handlers marked †.
 
 | Path | Handler | Auth |
 |---|---|---|
-| `/agents/coding-orchestrator/{name}/*` | inline `index.ts:676–741` | gate + `isAuthorizedSessionAgent(name, userId)` → 403; web-session names verified against the user DO; `api/`/`internal/` subpaths → 404 |
+| `/agents/work-orchestrator/{name}/*` (alias `/agents/coding-orchestrator/`) | inline `index.ts:676–741` | gate + `isAuthorizedSessionAgent(name, userId)` → 403; web-session names verified against the user DO; `api/`/`internal/` subpaths → 404 |
 | other `/agents/*` | `routeAgentRequest` (agents SDK) | gate (401 unauthenticated) |
 | `/internal/*` | inline 404 | gate first — **unauthenticated gets 401, not 404** (the 404 is post-gate) |
 

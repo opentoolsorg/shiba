@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { AGENT_PRINCIPAL_HEADER, LOCAL_INTAKE_HEADER } from "@shiba/shared";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { signInternalRequest } from "../src/edge-identity.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
@@ -41,8 +41,8 @@ setSandboxHandleResolver(() => ({ destroy: mocks.destroy }));
 
 const KEY = "test-signing-secret-0123456789abcd";
 
-function agent(keyed: boolean, strict = false): CodingOrchestrator {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+function agent(keyed: boolean, strict = false): WorkOrchestrator {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: {
       ...productionEnvStubs(),
       Sandbox: {},
@@ -52,7 +52,7 @@ function agent(keyed: boolean, strict = false): CodingOrchestrator {
     name: "edge-identity-test",
     ctx: { waitUntil: (promise: Promise<unknown>) => void promise.catch(() => undefined) },
     state: { runs: [] } as OrchestratorState,
-    setState(this: CodingOrchestrator, next: OrchestratorState) {
+    setState(this: WorkOrchestrator, next: OrchestratorState) {
       setStateLikeProduction(this, next);
     },
   });

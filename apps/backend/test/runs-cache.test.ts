@@ -25,7 +25,7 @@ vi.mock("../src/request-auth.js", async (importOriginal) => ({
 import type { Env } from "../src/env.js";
 import { handleRuns } from "../src/runs-routes.js";
 
-const env = { CodingOrchestrator: {} } as unknown as Env;
+const env = { WorkOrchestrator: {} } as unknown as Env;
 
 describe("handleRuns cache-control", () => {
   it.each(["/api/runs", "/api/spine"])("%s responses carry no-store with status and body unchanged", async (path) => {

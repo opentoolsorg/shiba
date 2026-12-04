@@ -21,7 +21,7 @@ function fixture() {
   sqlite.exec(readFileSync(new URL("../migrations/0068_ui_block_questions.sql", import.meta.url), "utf8"));
   close.push(() => sqlite.close());
   const fetch = vi.fn(async () => Response.json({ ok: true }));
-  const env = { AGENT_AUDIT: database, CodingOrchestrator: { getByName: () => ({ fetch }) }, WorkspaceEvents: { getByName: () => ({ fetch }) } } as unknown as Env;
+  const env = { AGENT_AUDIT: database, WorkOrchestrator: { getByName: () => ({ fetch }) }, WorkspaceEvents: { getByName: () => ({ fetch }) } } as unknown as Env;
   return { env, sqlite, fetch };
 }
 

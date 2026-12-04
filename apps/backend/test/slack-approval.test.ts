@@ -64,7 +64,7 @@ function routeEnv(approvers: string | undefined) {
   return {
     SLACK_SIGNING_SECRET: SECRET,
     ...(approvers === undefined ? {} : { SLACK_APPROVERS: approvers }),
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
   } as never;
 }
 

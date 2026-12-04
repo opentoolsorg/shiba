@@ -46,7 +46,7 @@ import { log, withLogContext } from "./obs/log.js";
 // `await import()` at their call sites: evaluating them at Worker startup
 // pushed deploys past the startup CPU limit.
 
-export { CodingOrchestrator } from "./agents/orchestrator.js";
+export { WorkOrchestrator } from "./agents/orchestrator.js";
 export { EmployeeRuntime } from "./employee-runtime-do.js";
 export { OpenCodeAgent } from "./agents/opencode-agent.js";
 export { ExplorerAgent } from "./agents/specialists/explorer-agent.js";

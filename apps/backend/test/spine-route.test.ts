@@ -4,7 +4,7 @@
  * and outbox entries on runs they queued.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { storedApprovalInputHash, type SpineEvent, type OutboxEntry } from "@shiba/shared";
 import { createRun, transitionRun } from "../src/runs.js";
@@ -49,14 +49,14 @@ setSandboxHandleResolver(() => ({ destroy: mocks.destroy }));
 const AGENT_PRINCIPAL_HEADER = "X-Agent-Principal";
 
 function agent(threadName?: string) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: {}, GITHUB_TOKEN: "test-token", SLACK_BOT_TOKEN: "xoxb-test", DASHBOARD_APPROVERS: "reviewer@example.test" },
     name: threadName,
     ctx: { waitUntil: (promise: Promise<unknown>) => void promise.catch(() => undefined) },
     state: { runs: [] } as OrchestratorState,
     // The test subclass shadows the P9 setState override — the shared
     // host drives the real flush in production order: apply → commit → drain.
-    setState(this: CodingOrchestrator, next: OrchestratorState) {
+    setState(this: WorkOrchestrator, next: OrchestratorState) {
       setStateLikeProduction(this, next);
     },
   });
@@ -77,7 +77,7 @@ const spineGet = (principal?: string) =>
     headers: principal ? { [AGENT_PRINCIPAL_HEADER]: principal } : {},
   });
 
-const resolveBody = (instance: CodingOrchestrator, approvalId: string, approved = true) =>
+const resolveBody = (instance: WorkOrchestrator, approvalId: string, approved = true) =>
   new Request("https://internal/api/approvals", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

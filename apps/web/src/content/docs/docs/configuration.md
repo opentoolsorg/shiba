@@ -72,6 +72,7 @@ webhook is unchanged and is unrelated to this reporting adapter.
 | `CLAUDE_CODE_MODEL` | `anthropic/claude-sonnet-4-6` | Claude Code default model |
 | `CODEX_MODEL` | `openai/gpt-5.3-codex` | Codex default model |
 | `GROK_MODEL` | `xai/grok-4.6` | Grok default model; medium reasoning effort |
+| `BUILTIN_MODEL` | `deepseek/deepseek-chat` | Shiba agent (`builtin`) default model; any supported API-key provider |
 | `PI_MODEL` | `anthropic/claude-sonnet-4-6` | Pi default model |
 | `TTS_PROVIDER` | `cloudflare` | Workers AI speech synthesis for `POST /api/voice/speak`; empty or `none` disables voice synthesis |
 | `AGENT_HARNESS` | `opencode` | Deployment fallback; a task can select a harness explicitly |
