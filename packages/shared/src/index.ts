@@ -93,6 +93,7 @@ export * from "./subagent.js";
 export * from "./sandbox-features.js";
 export * from "./setup-status.js";
 export * from "./research-ledger.js";
+export * from "./marketing-claims.js";
 export * from "./thread-messages.js";
 export * from "./team-workspaces.js";
 export * from "./workspace-integrations.js";

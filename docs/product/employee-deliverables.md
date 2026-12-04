@@ -35,7 +35,7 @@ the [acceptance audit](../audits/employee-deliverables.md) records the details.
 | Starter | Required files |
 | --- | --- |
 | Engineering | No fixed output path; code locations depend on the task. |
-| Marketing | `marketing/brief.md`, `marketing/campaign.md` |
+| Marketing | `marketing/brief.md`, `marketing/campaign.md`, `marketing/claims.json` |
 | Research | `research/report.md`, `research/sources.json` |
 | Operations | `operations/runbook.md` |
 
@@ -52,6 +52,22 @@ also parse. Each file can contain at most 16 KiB and the requested set at most
 64 KiB. Up to eight unique relative `.md`, `.txt`, `.json` or `.csv` paths are
 supported. Hidden paths, parent traversal and duplicate names that differ only
 by case are refused.
+
+`marketing/claims.json` is checked further, as a typed claims ledger: a JSON
+array whose entries each carry a non-empty `id` matching the canonical grammar
+`[a-z][a-z0-9-]{0,31}`, a non-empty `claim`, and a non-empty `support` array of
+the supplied facts backing the claim (repository file paths or provided source
+URLs). Ids must be unique. A claim with empty or missing support fails
+verification — unsupported claims belong in the brief's Unsupported claims
+section. Citations in `marketing/brief.md` and `marketing/campaign.md` use
+bracketed ids (`[c1]`) exactly as recorded in the ledger; every ledger id must
+be cited in at least one of the two documents and every bracketed citation must
+resolve to a ledger id. `marketing/brief.md` must carry the section headings
+Audience and objective, Positioning, Supported claims, Unsupported claims and
+Evidence and checks; `marketing/campaign.md` must carry Copy, Alternatives,
+Calls to action and Review checklist. These checks are structural: they prove
+the ledger is well-formed, supported and traceable, never that the cited facts
+actually say what the claim asserts.
 
 `research/sources.json` is checked further, as a typed source ledger: a JSON
 array whose entries each carry a non-empty `id` and `title`, a `url` or `path`,
