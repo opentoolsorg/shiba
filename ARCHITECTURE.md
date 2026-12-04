@@ -105,6 +105,7 @@ Open the row that matches the task. Do not preload the full set.
 | Human-in-the-loop browser work | [Browser use](docs/architecture/browser.md) | Browser tools, sessions, and authority boundaries |
 | Cloud computer, desktop, preview, or shared computer work | [Computer use](docs/architecture/computer-use.md) | Computer sessions, preview links, and control boundaries |
 | Harness selection, provider transport, or coding CLI behavior | [Harnesses](docs/architecture/harnesses.md) | Harness catalog, transport, model, and runtime adapters |
+| Replacing CLI harnesses with providers, the built-in harness, or account machines for subscriptions | [Provider runtime (design)](docs/architecture/provider-runtime.md) | Proposed provider interface, execution paths, and phases |
 | Architecture migration, compatibility rule, or known gap | [Change rules and known gaps](docs/architecture/change-rules.md) | How architecture may change and what remains incomplete |
 | Internal signing migration | [Internal signing migration](docs/architecture/internal-signing-migration.md) | Signing-key ownership and migration sequence |
 | Employee Runtime migration | [Employee Runtime migration](docs/architecture/employee-runtime-migration.md) | Moving employee state and behavior into the runtime boundary |
