@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type JSX, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
 import {
   ArrowLeft,
   BarChart3,
@@ -55,6 +55,8 @@ interface LibrarySkillRow {
   summary: string;
   installed?: boolean;
   installedStatus?: string;
+  installedVersion?: number;
+  installedActiveVersion?: number;
   updateAvailable?: boolean;
 }
 
@@ -97,10 +99,10 @@ function LogoTile({ name, logo }: { name: string; logo: MarketplaceLogo }): JSX.
   );
 }
 
-function MarketplaceRow({ entry }: { entry: MarketplaceEntry }): JSX.Element {
+function MarketplaceRow({ entry, onSelect }: { entry: MarketplaceEntry; onSelect: (entry: MarketplaceEntry) => void }): JSX.Element {
   return (
     <div className="relative flex min-w-0 items-center rounded-xl transition-colors hover:bg-[var(--panel)]" data-testid={`marketplace-row-${entry.id}`}>
-      <button type="button" onClick={entry.onOpen} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-xl py-2.5 pl-2.5 pr-12 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] max-md:pl-1.5">
+      <button type="button" onClick={() => onSelect(entry)} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-xl py-2.5 pl-1.5 pr-14 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] md:pl-2.5">
         <LogoTile name={entry.name} logo={entry.logo} />
         <span className="flex min-w-0 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">
@@ -110,8 +112,8 @@ function MarketplaceRow({ entry }: { entry: MarketplaceEntry }): JSX.Element {
           <span className="truncate text-[13px] leading-[18px] text-[var(--muted-foreground-2)]">{entry.description}</span>
         </span>
       </button>
-      {entry.onAdd && !entry.added ? (
-        <button type="button" aria-label={`Add ${entry.name}`} disabled={entry.busy} onClick={entry.onAdd} className="absolute right-2 inline-flex size-8 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+      {entry.onAdd && (!entry.added || entry.status === "Update") ? (
+        <button type="button" aria-label={entry.status === "Update" ? `Save update draft for ${entry.name}` : `Add ${entry.name}`} disabled={entry.busy} onClick={entry.onAdd} className="absolute right-1 inline-flex size-11 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
           {entry.busy ? <span className="size-3 animate-spin rounded-full border border-current border-t-transparent" aria-hidden="true" /> : <Plus className="size-[17px]" aria-hidden="true" />}
         </button>
       ) : (
@@ -121,8 +123,8 @@ function MarketplaceRow({ entry }: { entry: MarketplaceEntry }): JSX.Element {
   );
 }
 
-function MarketplaceGrid({ entries }: { entries: MarketplaceEntry[] }): JSX.Element {
-  return <div className="grid grid-cols-2 gap-x-7 gap-y-0.5 max-md:grid-cols-1">{entries.map((entry) => <MarketplaceRow key={entry.id} entry={entry} />)}</div>;
+function MarketplaceGrid({ entries, onSelect }: { entries: MarketplaceEntry[]; onSelect: (entry: MarketplaceEntry) => void }): JSX.Element {
+  return <div className="grid grid-cols-1 gap-x-7 gap-y-0.5 md:grid-cols-2">{entries.map((entry) => <MarketplaceRow key={entry.id} entry={entry} onSelect={onSelect} />)}</div>;
 }
 
 function SectionView({ title, count, onOpen, children }: { title: string; count?: number; onOpen?: () => void; children: ReactNode }): JSX.Element {
@@ -145,9 +147,90 @@ function matches(query: string, entry: MarketplaceEntry): boolean {
   return `${entry.name} ${entry.description} ${entry.status ?? ""}`.toLowerCase().includes(query);
 }
 
+
+function detailFor(entry: MarketplaceEntry): { title: string; steps: string[]; action: string; caution: string } {
+  if (entry.id.startsWith("template-")) return {
+    title: "Hire this employee safely",
+    steps: ["Review the role brief and instructions.", "Create the employee configuration in Agents.", "Connect only the tools it needs.", "Approve its first run before execution."],
+    action: "Open agent setup",
+    caution: "Hiring creates configuration only. It does not connect accounts, grant tools, or start work.",
+  };
+  if (entry.id.startsWith("plugin-")) return {
+    title: "Import a static package",
+    steps: ["Paste declarative manifest metadata.", "Review the translated employee bundle.", "Import it as an archived draft.", "Review and activate only the instructions you trust."],
+    action: "Open package import",
+    caution: "Package code, hooks, installers, secrets and stdio servers never run.",
+  };
+  if (entry.id.startsWith("skill-")) return {
+    title: entry.status === "Review update" ? "Review the pending skill update" : entry.status === "Update" ? "Save the skill update draft" : entry.added ? "Manage this skill" : "Install this skill",
+    steps: entry.status === "Review update"
+      ? ["Keep the active version pinned for current work.", "Read the exact pending instructions in Skills.", "Mark the new version reviewed.", "Activate it only when the replacement is approved."]
+      : entry.status === "Update"
+        ? ["Save the newer version as a pending draft.", "Keep the current active version pinned and executable.", "Read the exact pending instructions in Skills.", "Review and activate the replacement only when approved."]
+        : ["Install it as a draft.", "Read the exact instructions.", "Mark the version reviewed.", "Activate it, then attach it to a task before approval."],
+    action: entry.status === "Update" ? "Save update draft" : entry.added ? "Open Skills" : "Install draft",
+    caution: "A skill guides work. It does not connect accounts, install tools, or approve actions.",
+  };
+  if (entry.id.startsWith("mcp-")) return {
+    title: "Connect this MCP server",
+    steps: ["Create or select the server connection.", "Authenticate with the vendor.", "Review discovered tools and schema changes.", "Grant only chosen employees access.", "Approve mutating calls with exact arguments."],
+    action: "Open MCP setup",
+    caution: "A vendor preset is not live compatibility verification, and connecting it grants no employee access by itself.",
+  };
+  if (entry.id.startsWith("connector-")) return {
+    title: entry.status === "Reference" ? "Review this reference integration" : "Set up this connector",
+    steps: ["Check whether this deployment supports the app.", "Connect the account when setup is ready.", "Grant explicit employee permissions.", "Run a small read-only test.", "Inspect approvals and receipts before broader use."],
+    action: "Open connectors",
+    caution: entry.status === "Reference" ? "This is catalog reference inventory, not a working product path in the current deployment." : "Connection, authentication, employee grants, and execution approval are separate steps.",
+  };
+  return {
+    title: "Open this capability",
+    steps: ["Inspect the current state.", "Choose the owning workspace or employee.", "Make the smallest explicit change.", "Review resulting activity before relying on it."],
+    action: "Open capability",
+    caution: "Memory and employee context remain inspectable, editable, and forgettable.",
+  };
+}
+
+function MarketplaceDetail({ entry, onClose }: { entry: MarketplaceEntry; onClose: () => void }): JSX.Element {
+  const detail = detailFor(entry);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const keydown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, [onClose]);
+  const primary = entry.id.startsWith("skill-") && (!entry.added || entry.status === "Update") && entry.onAdd ? entry.onAdd : entry.onOpen;
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 sm:items-center" role="presentation">
+      <section role="dialog" aria-modal="true" aria-labelledby="capability-detail-title" className="w-full max-w-xl rounded-2xl border border-[var(--border-1)] bg-[var(--card)] p-5 text-[var(--fg)] shadow-[var(--sh-card)]">
+        <div className="flex items-start gap-3">
+          <LogoTile name={entry.name} logo={entry.logo} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-3">
+              <div><h2 id="capability-detail-title" className="text-lg font-semibold">{entry.name}</h2><p className="mt-1 text-sm text-[var(--muted-foreground-2)]">{entry.description}</p></div>
+              <button type="button" aria-label="Close capability details" ref={closeRef} onClick={onClose} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] hover:bg-[var(--panel)] hover:text-[var(--fg)]"><X className="size-4" aria-hidden="true" /></button>
+            </div>
+            {entry.status ? <span className="mt-3 inline-flex rounded-full border border-[var(--border-1)] px-2.5 py-1 text-xs text-[var(--muted-foreground-2)]">{entry.status}</span> : null}
+          </div>
+        </div>
+        <div className="mt-5 rounded-xl border border-[var(--border-1)] bg-[var(--panel)] p-4">
+          <h3 className="text-sm font-semibold">{detail.title}</h3>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-[var(--muted-foreground-1)]">{detail.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+        </div>
+        <p className="mt-4 rounded-xl border border-[var(--border-1)] px-3 py-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{detail.caution}</p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-[var(--border-1)] px-4 text-sm font-medium hover:bg-[var(--panel)]">Close</button>
+          <button type="button" disabled={entry.busy} onClick={() => { primary(); onClose(); }} className="min-h-11 rounded-lg border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-text)] disabled:opacity-50">{entry.busy ? "Working…" : detail.action}</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 const PLUGIN_IMPORTS = [
   ["hermes", "Hermes-style package", "Paste declarative plugin.json metadata; hooks and package code never run."],
-  ["openclaw", "OpenClaw-style package", "Translate a static manifest into a reviewed employee bundle."],
+  ["openclaw", "OpenClaw-style package", "Translate a static manifest into an employee bundle draft for review."],
   ["grok", "Grok-style package", "Review role instructions and remote MCP requirements before import."],
   ["chatgpt", "ChatGPT-style package", "Import metadata only; secrets, scripts and installers are rejected."],
 ] as const;
@@ -170,6 +253,7 @@ export function CapabilityMarketplaceCatalog({
   const [skillsLoading, setSkillsLoading] = useState(true);
   const [installing, setInstalling] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [selected, setSelected] = useState<MarketplaceEntry | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -190,7 +274,7 @@ export function CapabilityMarketplaceCatalog({
     return () => { cancelled = true; controller.abort(); };
   }, [workspaceId]);
 
-  async function installSkill(slug: string): Promise<void> {
+  const installSkill = useCallback(async (slug: string): Promise<void> => {
     if (installing) return;
     setInstalling(slug);
     setNotice("");
@@ -201,14 +285,15 @@ export function CapabilityMarketplaceCatalog({
         headers: teamWorkspaceHeaders(workspaceId),
       });
       if (!response.ok) throw new Error(`Install failed (${response.status}).`);
-      setSkills((current) => current.map((skill) => skill.slug === slug ? { ...skill, installed: true, installedStatus: "draft" } : skill));
-      setNotice("Skill installed as a draft. Review and activate it in Skills before employees use it.");
+      const body = await response.json() as { updated?: boolean; skill?: { status?: string; version?: number; activeVersion?: number } };
+      setSkills((current) => current.map((skill) => skill.slug === slug ? { ...skill, installed: true, installedStatus: body.skill?.status ?? "draft", installedVersion: body.skill?.version, installedActiveVersion: body.skill?.activeVersion, updateAvailable: false } : skill));
+      setNotice(body.updated ? "Skill update saved as a pending draft. The active instructions stay pinned until you review and activate the new version in Skills." : "Skill installed as a draft. Review and activate it in Skills before employees use it.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not install the skill.");
     } finally {
       setInstalling(null);
     }
-  }
+  }, [installing, workspaceId]);
 
   const sections = useMemo<MarketplaceSection[]>(() => {
     const templateEntries: MarketplaceEntry[] = AGENT_TEMPLATES.map((template) => ({
@@ -232,7 +317,7 @@ export function CapabilityMarketplaceCatalog({
       name: skill.name,
       description: skill.summary,
       logo: { kind: "icon", icon: Sparkles } as const,
-      status: skill.installed ? skill.installedStatus === "active" ? "Installed" : "Draft" : skill.updateAvailable ? "Update" : "Curated",
+      status: skill.updateAvailable ? "Update" : skill.installed && skill.installedActiveVersion !== undefined && skill.installedVersion !== skill.installedActiveVersion ? "Review update" : skill.installed ? skill.installedStatus === "active" ? "Installed" : "Draft" : "Curated",
       added: Boolean(skill.installed),
       busy: installing === skill.slug,
       onOpen: () => onOpenSkills?.(),
@@ -278,7 +363,7 @@ export function CapabilityMarketplaceCatalog({
       { id: "connectors", title: "Connectors", entries: connectorEntries },
       { id: "memory", title: "Memory", entries: memoryEntries },
     ].filter((section) => section.entries.length > 0);
-  }, [installing, onImportPlugin, onOpenAgents, onOpenConnectors, onOpenMemory, onOpenMcp, onOpenSkills, skills]);
+  }, [installing, installSkill, onImportPlugin, onOpenAgents, onOpenConnectors, onOpenMemory, onOpenMcp, onOpenSkills, skills]);
 
   const q = query.trim().toLowerCase();
   const openSection = category ? sections.find((section) => section.id === category) : undefined;
@@ -290,7 +375,7 @@ export function CapabilityMarketplaceCatalog({
     name: skill.name,
     description: skill.summary,
     logo: { kind: "icon", icon: Sparkles } as const,
-    status: skill.installedStatus === "active" ? "Active" : "Draft",
+    status: skill.installedActiveVersion !== undefined && skill.installedVersion !== skill.installedActiveVersion ? "Review update" : skill.installedStatus === "active" ? "Active" : "Draft",
     added: true,
     onOpen: () => onOpenSkills?.(),
   }));
@@ -303,7 +388,7 @@ export function CapabilityMarketplaceCatalog({
   let body: ReactNode;
   if (q) {
     body = results.length ? (
-      <SectionView title="Results" count={results.length}><MarketplaceGrid entries={results} /></SectionView>
+      <SectionView title="Results" count={results.length}><MarketplaceGrid entries={results} onSelect={setSelected} /></SectionView>
     ) : (
       <div className="flex flex-col items-center px-4 py-[72px] text-center">
         <span className="mb-3.5 inline-flex size-11 items-center justify-center rounded-xl bg-[var(--panel)] text-[var(--muted-foreground-2)]"><Search className="size-5" aria-hidden="true" /></span>
@@ -312,17 +397,17 @@ export function CapabilityMarketplaceCatalog({
       </div>
     );
   } else if (openSection) {
-    body = <section className="pt-[22px]"><MarketplaceGrid entries={openSection.entries} /></section>;
+    body = <section className="pt-[22px]"><MarketplaceGrid entries={openSection.entries} onSelect={setSelected} /></section>;
   } else if (tab === "browse") {
     body = sections.map((section) => (
       <SectionView key={section.id} title={section.title} onOpen={() => setCategory(section.id)}>
-        <MarketplaceGrid entries={section.entries.slice(0, 6)} />
+        <MarketplaceGrid entries={section.entries.slice(0, 6)} onSelect={setSelected} />
       </SectionView>
     ));
   } else {
     body = addedSkills.length ? (
       <SectionView title={scopeLabel === "Workspace" ? "Workspace skills" : "Your skills"} count={addedSkills.length}>
-        <MarketplaceGrid entries={addedSkills} />
+        <MarketplaceGrid entries={addedSkills} onSelect={setSelected} />
       </SectionView>
     ) : (
       <div className="flex flex-col items-center px-4 py-[72px] text-center">
@@ -335,8 +420,8 @@ export function CapabilityMarketplaceCatalog({
   }
 
   return (
-    <div className="mx-auto max-w-[920px] px-10 pb-14 pt-7 max-lg:px-6 max-lg:pb-12 max-lg:pt-6 max-md:px-3.5 max-md:pb-10 max-md:pt-4" data-testid="capability-marketplace-catalog">
-      <div className="mb-[18px] flex items-start justify-between gap-6 max-[860px]:flex-col max-[860px]:gap-3.5">
+    <div className="mx-auto max-w-[920px] px-3.5 pb-10 pt-4 md:px-6 md:pb-12 md:pt-6 lg:px-10 lg:pb-14 lg:pt-7" data-testid="capability-marketplace-catalog">
+      <div className="mb-[18px] flex flex-col items-start gap-3.5 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
         <div className="flex min-w-0 items-start gap-1.5">
           {inCategory ? (
             <button type="button" aria-label="Back to marketplace" onClick={() => setCategory(null)} className="-ml-2.5 inline-flex size-8 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--panel)] hover:text-[var(--fg)]">
@@ -348,15 +433,15 @@ export function CapabilityMarketplaceCatalog({
             <p className="mt-0.5 text-sm text-[var(--muted-foreground-2)]">{inCategory ? `${openSection!.entries.length} entries` : `${scopeLabel} discovery for employees, skills, MCP servers, connectors and memory.`}</p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2 pt-0.5 max-[860px]:w-full">
-          <div className="relative flex w-60 items-center max-[860px]:w-auto max-[860px]:flex-1">
+        <div className="flex w-full shrink-0 items-center gap-2 pt-0.5 lg:w-auto">
+          <div className="relative flex flex-1 items-center lg:w-60 lg:flex-none">
             <Search className="pointer-events-none absolute left-[11px] size-[15px] text-[var(--muted-foreground-2)]" aria-hidden="true" />
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search capabilities" aria-label="Search capabilities" className="h-9 w-full rounded-[10px] border border-[var(--border-1)] bg-transparent pl-[33px] pr-[30px] text-[13px] text-[var(--fg)] outline-none focus:border-[var(--primary)]" />
             {query ? <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 inline-flex size-6 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--panel)]"><X className="size-3.5" aria-hidden="true" /></button> : null}
           </div>
           <div className="relative">
-            <button type="button" aria-expanded={addOpen} onClick={() => setAddOpen((open) => !open)} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--border-1)] bg-[var(--button)] px-3 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--button-hover)] max-md:w-9 max-md:px-0 max-md:justify-center" aria-label="Add capability">
-              <Plus className="size-[15px]" aria-hidden="true" /><span className="max-md:hidden">Add</span><ChevronDown className="-ml-px size-[13px] text-[var(--muted-foreground-2)] max-md:hidden" aria-hidden="true" />
+            <button type="button" aria-expanded={addOpen} onClick={() => setAddOpen((open) => !open)} className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border-1)] bg-[var(--button)] px-0 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--button-hover)] md:w-auto md:px-3 md:justify-start" aria-label="Add capability">
+              <Plus className="size-[15px]" aria-hidden="true" /><span className="hidden md:inline">Add</span><ChevronDown className="-ml-px hidden size-[13px] text-[var(--muted-foreground-2)] md:inline" aria-hidden="true" />
             </button>
             {addOpen ? <>
               <button type="button" aria-label="Close add menu" className="fixed inset-0 z-10 cursor-default bg-transparent" onClick={() => setAddOpen(false)} />
@@ -379,6 +464,7 @@ export function CapabilityMarketplaceCatalog({
       {notice ? <p role="status" className="mb-3 rounded-[10px] border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--muted-foreground-1)]">{notice}</p> : null}
       {skillsLoading && !q && !inCategory && tab === "browse" ? <p className="text-xs text-[var(--muted-foreground-2)]">Loading curated skills…</p> : null}
       {body}
+      {selected ? <MarketplaceDetail entry={selected} onClose={() => setSelected(null)} /> : null}
     </div>
   );
 }

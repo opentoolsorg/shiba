@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { composerDraftScope, readDraft, readDraftReference, writeDraft } from "./saved";
+import { activeSkillPin, composerDraftScope, readDraft, readDraftReference, writeDraft } from "./saved";
 
 const KEY = "shiba-composer-drafts-v1";
 let store: Map<string, string>;
@@ -15,6 +15,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("composer drafts", () => {
+  it("pins the active skill version rather than a newer pending version", () => {
+    expect(activeSkillPin({ id: "skill-a", version: 3, activeVersion: 2 })).toEqual({ skillId: "skill-a", version: 2 });
+    expect(activeSkillPin({ id: "skill-b", version: 1 })).toEqual({ skillId: "skill-b", version: 1 });
+  });
+
   it("isolates identical session names across authenticated owners and leaves legacy cache unclaimed", () => {
     writeDraft("default", "Legacy unscoped text");
     writeDraft(composerDraftScope("owner-a", "default"), "Private A brief", { draftTaskId: "draft_00000000-0000-4000-8000-000000000001", version: 1 });

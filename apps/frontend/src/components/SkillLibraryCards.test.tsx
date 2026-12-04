@@ -27,6 +27,20 @@ describe("SkillLibraryCards", () => {
     expect(screen.getByRole("button", { name: "Install" })).toBeTruthy();
   });
 
+  it("labels a catalog update action as saving a draft", async () => {
+    setSavedLibraryActor("catalog-update-owner");
+    const id = "skill-cccccccccccccccccccccccc";
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url === "/api/skills/library") return Response.json({ ok: true, skills: [{ slug: "pr-review-checklist", name: "PR review checklist", summary: "Review", tags: [], version: "2.0.0", installed: true, installedSkillId: id, installedStatus: "active", updateAvailable: true }] });
+      return Response.json({ skills: [{ id, name: "PR review checklist", instructions: "Review safely", version: 2, activeVersion: 1, status: "active", owned: true }] });
+    }));
+    render(<SkillLibraryCards />);
+    expect(await screen.findByText("Update available")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save update draft" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Review update" })).toBeNull();
+  });
+
   it("calls install and refreshes the library", async () => {
     let installed = false;
     vi.stubGlobal(

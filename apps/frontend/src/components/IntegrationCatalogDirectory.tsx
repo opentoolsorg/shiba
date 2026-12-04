@@ -29,8 +29,8 @@ function matchesReadiness(row: DisplayRow, readiness: ReadinessFilter): boolean 
   if (readiness === "all") return true;
   if (readiness === "ready") return Boolean(row.providerItem?.connectable) && !row.connected;
   if (readiness === "configured") return row.connected;
-  if (readiness === "supported") return (row.providerItem !== undefined && row.providerItem.source !== "static") || row.connected || row.entry?.status === "live";
-  return !row.providerItem;
+  if (readiness === "supported") return row.connected || row.entry?.status === "live" || row.providerItem?.connectable === true;
+  return !(row.connected || row.entry?.status === "live" || row.providerItem?.connectable === true);
 }
 
 const DOMAIN_LABELS: Record<IntegrationDomain, string> = {
@@ -301,6 +301,7 @@ function ScopedIntegrationCatalogDirectory({
   const [role, setRole] = useState<CapabilityRoleFilter>("all");
   const [connectedVisible, setConnectedVisible] = useState(LIST_PAGE_SIZE);
   const [availableVisible, setAvailableVisible] = useState(LIST_PAGE_SIZE);
+  const [referenceVisible, setReferenceVisible] = useState(LIST_PAGE_SIZE);
   const [browseOpen, setBrowseOpen] = useState(false);
   const [verifiedRevision, setVerifiedRevision] = useState(0);
   const [providerError, setProviderError] = useState<string | null>(null);
@@ -402,10 +403,12 @@ function ScopedIntegrationCatalogDirectory({
   }, [search, readiness, domain, recommendedOnly, role, bindingInputs, providerItems, connectedKeys]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Changing a filter resets both independently paginated lists.
-  useEffect(() => { setConnectedVisible(LIST_PAGE_SIZE); setAvailableVisible(LIST_PAGE_SIZE); }, [search, readiness, domain, recommendedOnly, role]);
+  useEffect(() => { setConnectedVisible(LIST_PAGE_SIZE); setAvailableVisible(LIST_PAGE_SIZE); setReferenceVisible(LIST_PAGE_SIZE); }, [search, readiness, domain, recommendedOnly, role]);
 
   const connectedRows = useMemo(() => allRows.filter((row) => row.connected), [allRows]);
   const availableRows = useMemo(() => allRows.filter((row) => !row.connected), [allRows]);
+  const supportedRows = useMemo(() => availableRows.filter((row) => row.providerItem?.connectable === true || row.entry?.status === "live"), [availableRows]);
+  const referenceRows = useMemo(() => availableRows.filter((row) => row.providerItem?.connectable !== true && row.entry?.status !== "live"), [availableRows]);
 
   const beginConnect = (item: IntegrationProviderCatalogItem) => { onConnectStarted?.(item.providerKey); if (onRequestConnect) onRequestConnect(item); else void oauth.beginConnect(item); };
 
@@ -457,7 +460,7 @@ function ScopedIntegrationCatalogDirectory({
           <RoleCapabilityFilter value={role} onChange={setRole} />
           <label className="flex min-w-0 flex-col gap-1 text-xs text-[var(--muted-foreground-2)]">Setup status
             <select aria-label="Filter integration setup" value={readiness} onChange={(event) => setReadiness(event.target.value as typeof readiness)} className="min-h-11 border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs text-[var(--fg)]">
-              <option value="all">All integrations</option>
+              <option value="all">All integrations including reference</option>
               <option value="supported">Supported in this deployment</option>
               <option value="ready">Ready to connect</option>
               <option value="configured">Configured or linked</option>
@@ -524,14 +527,25 @@ function ScopedIntegrationCatalogDirectory({
           <IntegrationSection
             title="Discover and set up"
             hint="Reference entries may require deployment support. Connect buttons appear only for provider-reported sign-in paths; MCP presets still require authentication, discovery and review."
-            rows={availableRows}
+            rows={supportedRows}
             visibleCount={availableVisible}
             onShowMore={() => setAvailableVisible((value) => value + LIST_PAGE_SIZE)}
-            emptyLabel={catalogLoading ? "Checking additional provider entries…" : "No available integrations match this filter. Clear filters or browse the full provider catalog."}
+            emptyLabel={catalogLoading ? "Checking additional provider entries…" : "No supported integrations match this filter. Clear filters or review the reference catalog below."}
             onOpenDocs={onOpenDocs}
             onConnect={(item) => void beginConnect(item)}
             connectingKey={connectingKey}
           />
+          {referenceRows.length > 0 ? <IntegrationSection
+            title="Reference catalog"
+            hint="These entries document possible future or operator-dependent integrations. They are not working product paths in this deployment until setup and verification are complete."
+            rows={referenceRows}
+            visibleCount={referenceVisible}
+            onShowMore={() => setReferenceVisible((value) => value + LIST_PAGE_SIZE)}
+            emptyLabel="No reference integrations match this filter."
+            onOpenDocs={onOpenDocs}
+            onConnect={(item) => void beginConnect(item)}
+            connectingKey={connectingKey}
+          /> : null}
         </div>
       </div>
       <IntegrationsBrowseCatalogDialog

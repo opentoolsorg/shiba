@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createHash } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,6 +54,16 @@ export async function readGithubStubState() {
     throw new Error(`github stub state failed: ${res.status} ${res.text}`);
   }
   return res.body;
+}
+
+function stableJson(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(",")}}`;
+}
+
+export function exactPayloadApprovalHash(kind, payload) {
+  return createHash("sha256").update(stableJson({ exactPayloadApproval: 1, kind, payload }), "utf8").digest("hex");
 }
 
 export async function waitFor(
@@ -123,14 +134,23 @@ export async function approveMockPublication(port, runId) {
         candidate.repoUrl !== run.repoUrl || candidate.baseBranch !== run.baseBranch ||
         candidate.payload.repoUrl !== run.repoUrl || candidate.payload.sandboxId !== run.sandboxId ||
         candidate.payload.baseBranch !== run.baseBranch || !/^[a-f0-9]{40}$/.test(candidate.payload.baseRevision ?? "") ||
-        !/^[a-f0-9]{64}$/.test(candidate.payload.sha256 ?? "") || !/^[a-f0-9]{64}$/.test(candidate.inputHash ?? "") || !candidate.threadKey) {
+        !/^[a-f0-9]{64}$/.test(candidate.payload.sha256 ?? "") || !candidate.threadKey) {
       throw new Error("Publication fixture approval does not match the completed run and captured revision.");
+    }
+    const payloadHash = exactPayloadApprovalHash(candidate.kind, candidate.payload);
+    if (candidate.inputHash !== undefined && candidate.inputHash !== payloadHash) {
+      throw new Error("Publication approval read-model hash does not match its frozen payload.");
     }
     return candidate;
   });
   const decision = await fetchJson(`http://127.0.0.1:${port}/api/approvals`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ threadKey: approval.threadKey, approvalId: approval.approvalId, approved: true, expectedInputHash: approval.inputHash }),
+    body: JSON.stringify({
+      threadKey: approval.threadKey,
+      approvalId: approval.approvalId,
+      approved: true,
+      expectedInputHash: exactPayloadApprovalHash(approval.kind, approval.payload),
+    }),
   });
   if (!decision.ok || decision.body?.result !== "approved") throw new Error(`Publication fixture decision failed: ${decision.status}`);
   return { approvalId: approval.approvalId, kind: approval.kind, runId, sha256: approval.payload.sha256, source: "fixture owner API" };

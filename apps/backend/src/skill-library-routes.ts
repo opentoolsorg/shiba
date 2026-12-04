@@ -48,7 +48,7 @@ async function handleLibraryRoutes(request: Request, env: Env, auth: ResolvedOrg
         tags: entry.tags,
         version: entry.version,
         installed,
-        ...(installed && skill ? { installedSkillId: skill.id, installedStatus: skill.status, installedVersion: skill.version } : {}),
+        ...(installed && skill ? { installedSkillId: skill.id, installedStatus: skill.status, installedVersion: skill.version, ...(skill.activeVersion !== undefined ? { installedActiveVersion: skill.activeVersion } : {}) } : {}),
         updateAvailable,
       };
     }));
@@ -73,11 +73,13 @@ async function handleLibraryRoutes(request: Request, env: Env, auth: ResolvedOrg
             slug,
             skillId: result.skillId,
             status: result.status,
+            updated: result.updated === true,
             skill: skill
               ? {
                   id: skill.id,
                   status: skill.status,
                   version: skill.version,
+                  ...(skill.activeVersion !== undefined ? { activeVersion: skill.activeVersion } : {}),
                   name: skill.content.name,
                 }
               : undefined,
@@ -87,6 +89,9 @@ async function handleLibraryRoutes(request: Request, env: Env, auth: ResolvedOrg
       } catch (error) {
         if (error instanceof Error && error.message === "unknown_slug") {
           return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+        }
+        if (error instanceof Error && error.message === "skill_install_conflict") {
+          return Response.json({ ok: false, error: "skill_install_conflict" }, { status: 409 });
         }
         throw error;
       }

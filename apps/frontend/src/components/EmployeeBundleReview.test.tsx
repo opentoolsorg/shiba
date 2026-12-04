@@ -102,11 +102,11 @@ describe("reviewed employee bundles", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<EmployeeBundleExport employeeId="cag-existing" expectedVersion={7} onClose={vi.fn()}/>);
     fireEvent.click(await screen.findByRole("checkbox", { name: /Active/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Changed source/ }));
     expect(screen.queryByText("Private draft")).toBeNull();
-    expect(screen.queryByText("Changed source")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Prepare bundle JSON" }));
     await screen.findByText("profile_owner_required");
-    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ employeeId: "cag-existing", expectedVersion: 7, skillPins: [{ skillId: "skill-active", version: 3 }] });
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ employeeId: "cag-existing", expectedVersion: 7, skillPins: [{ skillId: "skill-active", version: 3 }, { skillId: "skill-stale", version: 3 }] });
     expect(screen.queryByLabelText("Exported employee bundle JSON")).toBeNull();
   });
 });
