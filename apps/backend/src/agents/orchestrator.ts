@@ -2864,7 +2864,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         }
       : input;
     if (customParsed !== null) {
-      const explicitHarness = pinned?.harness ?? input.harness;
+      const explicitHarness = input.harness ?? pinned?.harness;
       if (explicitHarness !== undefined && explicitHarness !== "opencode-acp") {
         throw new Error(
           "Custom endpoints run on the opencode-acp harness — select it or leave the harness unset.",

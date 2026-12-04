@@ -148,6 +148,23 @@ describe("user BYOK default precedence over bare employee harness", () => {
     expect(approval?.route?.modelId).toBe("openai/gpt-5.3-codex");
   });
 
+  it("task harness opencode-acp with custom-endpoint model is not rejected despite a codex role pin", async () => {
+    mocks.connectedDefault.mockResolvedValue(null);
+    const f = fixture();
+    f.instance.env = { ...f.instance.env, ROLE_MODEL_MAP: JSON.stringify({ fixer: { harness: "codex", model: "openai/gpt-5.3-codex" } }) } as Env;
+    const response = await f.queue({
+      role: "fixer",
+      customAgentId: undefined,
+      harness: "opencode-acp",
+      codingModel: "custom/ep-test/openai/gpt-4o-mini",
+    });
+    // The custom endpoint itself does not exist in this fixture — resolution
+    // may reject it as unknown, but never with the harness-mismatch error that
+    // the wrong precedence produced before the fix.
+    const body = await response.text();
+    expect(body).not.toMatch(/opencode-acp harness/);
+  });
+
   it("explicit per-task model wins over an operator role pin model", async () => {
     mocks.connectedDefault.mockResolvedValue(null);
     const f = fixture();
