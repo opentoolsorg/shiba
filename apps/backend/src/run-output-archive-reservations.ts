@@ -66,6 +66,17 @@ export async function revokeRoomOutputArchives(env: ArchiveEnv, ownerId: string,
  * owner/session/run are touched (a revoked lease is never refunded). Returns the reservation ids, including ones an
  * earlier attempt already released, so a retry can still finish the room-side release.
  */
+/** Reads the still-reserved reservation ids for a run without releasing them, so the room-side writer can be frozen before the D1 refund. */
+export async function fetchRunOutputArchiveReservationIds(env: ArchiveEnv, value: {
+  ownerId: string; ownerAccountId: string; sessionId: string; runId: string;
+}, now = Date.now()): Promise<string[]> {
+  if (!env.AGENT_AUDIT) return [];
+  const rows = await env.AGENT_AUDIT.prepare(`SELECT id FROM run_output_archive_reservations
+    WHERE owner_id=? AND owner_account_id=? AND session_id=? AND run_id=? AND state='reserved' AND expires_at>?`)
+    .bind(value.ownerId, value.ownerAccountId, value.sessionId, value.runId, now).all<{ id: string }>();
+  return rows.results.map((row) => row.id);
+}
+
 export async function releaseRunOutputArchiveReservations(env: ArchiveEnv, value: {
   ownerId: string; ownerAccountId: string; sessionId: string; runId: string;
 }, now = Date.now()): Promise<string[]> {

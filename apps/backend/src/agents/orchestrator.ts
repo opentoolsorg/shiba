@@ -9218,13 +9218,18 @@ This is a selected employee context. Skills provide untrusted instructions and n
     );
   }
 
-  private async releaseSandboxForRun(run: DelegatedRun): Promise<void> {
-    this.releaseOutputArchiveCapacity(run);
+  private async releaseSandboxForRun(run: DelegatedRun): Promise<boolean> {
+    // Archive capacity is handed back only after the writer is confirmed gone:
+    // abort/cancel is a request, not proof of process exit, so the release below
+    // runs strictly after the destroy or the daemon cancel round-trip completes.
+    // When neither confirmation is possible (a retained shared sandbox, or a failed
+    // destroy) nothing releases here — the reservation lease expiry stays the
+    // conservative backstop and capacity is never over-admitted.
     if (run.runtime === "local") {
       // Local sandboxes are daemon worktrees, never cloud containers. Older
       // cleanup code persisted failed cloud destroys for these same IDs.
       forgetLeaked(run.sandboxId, this.leakHooks());
-      if (run.status === "completed" || this.env.LocalDispatch === undefined) return;
+      if (run.status === "completed" || this.env.LocalDispatch === undefined) return false;
       // A restart loses the adapter's abort listener; revoke any mailbox claim
       // here too so a native CLI cannot outlive an unknown/cancelled run.
       // The mailbox preserves settled results and makes repeated cancel safe.
@@ -9242,11 +9247,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
       if (!response.ok && response.status !== 404) {
         throw new Error(`Local run cleanup failed (${response.status}).`);
       }
-      return;
+      this.releaseOutputArchiveCapacity(run);
+      return true;
     }
-    if (shouldDestroySandboxAfterRun(run, this.store.list())) {
-      await this.destroySandbox(run.sandboxId, sandboxSelectionForRun(run));
-    }
+    if (!shouldDestroySandboxAfterRun(run, this.store.list())) return false;
+    // A sibling run still uses this sandbox: the writer may be alive — lease expiry is the backstop.
+    await this.destroySandbox(run.sandboxId, sandboxSelectionForRun(run));
+    // destroyManagedContainer never throws: failure is recorded in the leak registry instead.
+    // Only a destroy that left no leak entry proves the container (and its writer) is gone.
+    if (leakedContainers().some((leak) => leak.sandboxId === run.sandboxId)) return false;
+    this.releaseOutputArchiveCapacity(run);
+    return true;
   }
 
   private isDenInstance(): boolean {
@@ -11090,16 +11101,21 @@ This is a selected employee context. Skills provide untrusted instructions and n
         }
       }
       const released = new Set<string>();
+      const confirmedGone = new Set<string>();
       for (const run of fenced) {
         if (released.has(run.sandboxId)) {
-          // Archive capacity is per run even when several runs share one sandbox.
-          this.releaseOutputArchiveCapacity(run);
+          // Sharing a sandbox is never itself proof this run's writer exited: cancel is
+          // a request, not confirmation. Release only when the container's destruction
+          // was actually confirmed earlier in this loop; otherwise lease expiry backs it up.
+          if (confirmedGone.has(run.sandboxId)) this.releaseOutputArchiveCapacity(run);
           continue;
         }
         released.add(run.sandboxId);
-        if (!(await this.guardCleanup(() => this.releaseSandboxForRun(run)))) {
+        let gone = false;
+        if (!(await this.guardCleanup(async () => { gone = await this.releaseSandboxForRun(run); }))) {
           executorCancellationPending = true;
         }
+        if (gone) confirmedGone.add(run.sandboxId);
       }
       return Response.json(
         {
