@@ -57,7 +57,7 @@ export function WorkHeader({
       {activeView && onViewChange ? (
         <fieldset
           aria-label="Work views"
-          className={`${sidebarCollapsed ? "flex" : "flex lg:hidden"} order-last w-full sm:order-none sm:w-auto items-center gap-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 p-0.5 border border-zinc-200/60 dark:border-zinc-700/60`}
+          className={`${sidebarCollapsed ? "flex" : "flex lg:hidden"} order-last w-full sm:order-none sm:w-auto items-center gap-0.5 rounded-lg bg-[var(--panel)] p-0.5 border border-zinc-200/60 dark:border-zinc-700/60`}
         >
           {(["list", "board", "timeline", "organization"] as const).map((mode) => {
             const label = mode.charAt(0).toUpperCase() + mode.slice(1);
@@ -70,8 +70,8 @@ export function WorkHeader({
                 onClick={() => onViewChange(mode)}
                 className={`min-h-11 flex-1 sm:flex-none lg:min-h-0 px-2 py-0.5 text-xs font-medium rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${
                   isActive
-                    ? "bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs"
-                    : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"
+                    ? "bg-[var(--card)] text-[var(--fg)] shadow-2xs"
+                    : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
                 }`}
               >
                 {label}
@@ -90,7 +90,7 @@ export function WorkHeader({
             aria-label="Filter tasks"
             aria-expanded={searchOpen}
             aria-controls="work-search"
-            className="size-11 lg:size-7 touch:size-11 rounded-md flex items-center justify-center text-[var(--icon-muted,#71717a)] hover:text-[var(--fg,#0a0a0a)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400"
+            className="size-11 lg:size-7 touch:size-11 rounded-md flex items-center justify-center text-[var(--icon-muted,#71717a)] hover:text-[var(--fg,#0a0a0a)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
           >
             <Search className="size-4" strokeWidth={1.75} aria-hidden="true" />
           </button>

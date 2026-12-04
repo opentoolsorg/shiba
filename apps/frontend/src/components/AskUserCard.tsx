@@ -99,6 +99,7 @@ export function AskUserCard({ pending, busy, onSubmit }: AskUserCardProps): JSX.
           className="min-h-20 w-full border border-[var(--border-1)] bg-[var(--panel)] p-2 text-sm"
           value={freeText}
           placeholder={request.mode === "free_text" ? request.placeholder ?? "Your answer" : request.freeTextLabel ?? "Add details (optional)"}
+          aria-label={request.mode === "free_text" ? request.placeholder ?? "Your answer" : request.freeTextLabel ?? "Add details (optional)"}
           onChange={(event) => setFreeText(event.target.value)}
         />
       ) : null}

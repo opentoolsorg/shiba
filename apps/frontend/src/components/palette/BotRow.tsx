@@ -21,8 +21,8 @@ export function BotRow({ bot, shortcut }: { bot: PaletteBot; shortcut: string | 
         <span className="block truncate text-sm text-[var(--fg)]">{bot.name} <span className="text-[var(--muted-foreground-2)]">{stateLabel}</span></span>
         {bot.preview ? <span className="block truncate text-xs text-[var(--muted-foreground-2)]">{bot.preview}</span> : null}
       </span>
-      {typeof bot.unread === "number" ? <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px]">{bot.unread > 9 ? "9+" : bot.unread}</span> : null}
-      {shortcut ? <span aria-hidden="true" className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{shortcut}</span> : null}
+      {typeof bot.unread === "number" ? <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[11px]">{bot.unread > 9 ? "9+" : bot.unread}</span> : null}
+      {shortcut ? <span aria-hidden="true" className="font-mono text-[11px] text-[var(--muted-foreground-2)]">{shortcut}</span> : null}
     </span>
   );
 }

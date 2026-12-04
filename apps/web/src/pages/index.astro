@@ -82,7 +82,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
           <p class="hero-lead">
             Every run leaves a receipt. Shiba runs code, design, marketing and operations work on infrastructure you control. Brief the work, review the exact input, and approve or reject it before execution.
           </p>
-          <div class="hero-connect" aria-label="Supported model providers">
+          <div class="hero-connect" role="group" aria-label="Supported model providers">
             <span>Connect</span>
             <span class="provider-chip"><img src="/assets/harnesses/openai.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />ChatGPT</span>
             <span class="provider-chip provider-claude"><img src="/assets/harnesses/claude.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />Claude</span>
@@ -377,7 +377,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     max-width: 640px;
     margin: 14px 0 0;
     color: var(--lp-ink2);
-    font: 500 10px/1.6 var(--lp-font-mono);
+    font: 500 11px/1.6 var(--lp-font-mono);
   }
   /* Proof and platform strip */
   .proof-strip { padding: 0 0 72px; }
@@ -402,6 +402,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   .proof-metrics strong {
     display: block;
     color: var(--lp-accent);
+    font-variant-numeric: tabular-nums;
     font-size: clamp(28px, 3vw, 42px);
     font-weight: 600;
     line-height: 1;
@@ -411,7 +412,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     display: block;
     margin-top: 8px;
     color: var(--lp-ink2);
-    font: 500 10px/1.45 var(--lp-font-mono);
+    font: 500 11px/1.45 var(--lp-font-mono);
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }

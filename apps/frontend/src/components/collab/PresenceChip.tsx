@@ -12,7 +12,7 @@ const DOT: Record<PresenceState, string> = {
 
 export function PresenceChip({ state, label }: { state: PresenceState; label: string }): JSX.Element {
   return (
-    <span className="inline-flex min-h-6 items-center gap-1 text-[10px] text-[var(--ink-2)]">
+    <span className="inline-flex min-h-6 items-center gap-1 text-[11px] text-[var(--ink-2)]">
       <span className={`inline-block size-2 rounded-full ${DOT[state]}`} aria-hidden="true" />
       <span className="sr-only">{state}</span>
       <span className="truncate">{label}</span>

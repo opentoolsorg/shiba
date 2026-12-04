@@ -73,23 +73,23 @@ const STATUS_LABEL: Record<CapabilityStatus, string> = {
 function StatusLabel({ status }: { status: CapabilityStatus }): JSX.Element {
   const style: Record<CapabilityStatus, string> = {
     available: "border-[var(--border-1)] bg-[var(--section)] text-[var(--muted-foreground-2)]",
-    partiallyConfigured: "border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
-    configured: "border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
-    connected: "border-[var(--success)]/35 bg-[var(--success)]/10 text-[var(--success-fg)]",
-    authenticated: "border-[var(--success)]/35 bg-[var(--success)]/10 text-[var(--success-fg)]",
-    tested: "border-[var(--success)]/35 bg-[var(--success)]/10 text-[var(--success-fg)]",
-    stale: "border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
-    testFailed: "border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
-    waiting: "border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
+    partiallyConfigured: "border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
+    configured: "border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
+    connected: "border-[color-mix(in_oklch,var(--success)_35%,transparent)] bg-[color-mix(in_oklch,var(--success)_10%,transparent)] text-[var(--success-fg)]",
+    authenticated: "border-[color-mix(in_oklch,var(--success)_35%,transparent)] bg-[color-mix(in_oklch,var(--success)_10%,transparent)] text-[var(--success-fg)]",
+    tested: "border-[color-mix(in_oklch,var(--success)_35%,transparent)] bg-[color-mix(in_oklch,var(--success)_10%,transparent)] text-[var(--success-fg)]",
+    stale: "border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
+    testFailed: "border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
+    waiting: "border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
     disconnected: "border-[var(--border-1)] bg-[var(--section)] text-[var(--muted-foreground-2)]",
-    failed: "border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
-    revoked: "border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
-    error: "border-[var(--warning)]/40 bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
+    failed: "border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
+    revoked: "border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
+    error: "border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]",
     unsupported: "border-[var(--border-1)] bg-[var(--section)] text-[var(--muted-foreground-2)]",
-    planned: "border-[var(--info)]/30 bg-[var(--primary-soft)] text-[var(--text-link)]",
+    planned: "border-[color-mix(in_oklch,var(--info)_30%,transparent)] bg-[var(--primary-soft)] text-[var(--text-link)]",
   };
   return (
-    <span className={`inline-flex items-center border px-2 py-0.5 text-[10px] font-mono ${style[status]}`}>
+    <span className={`inline-flex items-center border px-2 py-0.5 text-[11px] font-mono ${style[status]}`}>
       {STATUS_LABEL[status]}
     </span>
   );
@@ -160,10 +160,10 @@ export function CapabilityCatalog({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search capabilities"
-                className="min-h-10 w-full border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs text-[var(--fg)] outline-none placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--primary)]/25"
+                className="min-h-10 w-full border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs text-[var(--fg)] outline-none placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[color-mix(in_oklch,var(--primary)_25%,transparent)]"
               />
             </label>
-            <label className="text-[10px] font-mono text-[var(--muted-foreground-2)]">
+            <label className="text-[11px] font-mono text-[var(--muted-foreground-2)]">
               <span className="sr-only">Filter by type</span>
               <select aria-label="Filter by type" value={kindFilter} onChange={(event) => setKindFilter(event.target.value as typeof kindFilter)} className="min-h-9 w-full border border-[var(--border-1)] bg-[var(--card)] px-2 text-xs text-[var(--fg)]">
                 <option value="all">All types</option>
@@ -172,7 +172,7 @@ export function CapabilityCatalog({
                 <option value="skill">Skills</option>
               </select>
             </label>
-            <label className="text-[10px] font-mono text-[var(--muted-foreground-2)]">
+            <label className="text-[11px] font-mono text-[var(--muted-foreground-2)]">
               <span className="sr-only">Filter by status</span>
               <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} className="min-h-9 w-full border border-[var(--border-1)] bg-[var(--card)] px-2 text-xs text-[var(--fg)]">
                 <option value="all">All statuses</option>
@@ -208,7 +208,7 @@ export function CapabilityCatalog({
                     <span className="font-semibold text-sm">{item.name}</span>
                     <StatusLabel status={item.status} />
                   </span>
-                  <span className="mt-1 block text-[10px] font-mono text-[var(--muted-foreground-2)]">{kindLabel(item.kind)} · {item.category}</span>
+                  <span className="mt-1 block text-[11px] font-mono text-[var(--muted-foreground-2)]">{kindLabel(item.kind)} · {item.category}</span>
                   <span className="mt-1 block text-xs leading-relaxed text-[var(--muted-foreground-1)]">{item.summary}</span>
                 </button>
               </li>
@@ -224,7 +224,7 @@ export function CapabilityCatalog({
             <div className="mx-auto max-w-2xl">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-1)] pb-4">
                 <div>
-                  <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">{kindLabel(selectedItem.kind)} · {selectedItem.category}</p>
+                  <p className="text-[11px] font-mono text-[var(--muted-foreground-2)]">{kindLabel(selectedItem.kind)} · {selectedItem.category}</p>
                   <h2 className="mt-1 text-2xl font-semibold">{selectedItem.name}</h2>
                 </div>
                 <StatusLabel status={selectedItem.status} />
@@ -232,23 +232,23 @@ export function CapabilityCatalog({
               <p className="py-4 text-sm leading-relaxed">{selectedItem.description ?? selectedItem.summary}</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <section>
-                  <h3 className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Action capabilities</h3>
+                  <h3 className="text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">Action capabilities</h3>
                   <ul className="mt-2 list-disc space-y-1 pl-4 text-xs">
                     {selectedItem.capabilities.map((capability) => <li key={capability}>{capability}</li>)}
                   </ul>
                 </section>
                 <section>
-                  <h3 className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Requested scopes</h3>
+                  <h3 className="text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">Requested scopes</h3>
                   {selectedItem.requestedScopes?.length ? (
                     <ul className="mt-2 flex flex-wrap gap-1.5">
-                      {selectedItem.requestedScopes.map((scope) => <li key={scope} className="border border-[var(--border-1)] bg-[var(--section)] px-2 py-1 font-mono text-[10px]">{scope}</li>)}
+                      {selectedItem.requestedScopes.map((scope) => <li key={scope} className="border border-[var(--border-1)] bg-[var(--section)] px-2 py-1 font-mono text-[11px]">{scope}</li>)}
                     </ul>
                   ) : <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">No scopes listed.</p>}
                 </section>
               </div>
               {selectedItem.requiredScope || selectedItem.writeEffect || selectedItem.version ? (
                 <section className="mt-5 border-t border-[var(--border-1)] pt-4" aria-label="Execution contract">
-                  <h3 className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Execution contract</h3>
+                  <h3 className="text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">Execution contract</h3>
                   <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
                     {selectedItem.requiredScope ? <div><dt className="text-[var(--muted-foreground-2)]">Required MCP scope</dt><dd className="font-mono">{selectedItem.requiredScope}</dd></div> : null}
                     {selectedItem.writeEffect ? <div><dt className="text-[var(--muted-foreground-2)]">Effect classification</dt><dd>{selectedItem.writeEffect.replaceAll("_", " ")}</dd></div> : null}
@@ -257,7 +257,7 @@ export function CapabilityCatalog({
                     {selectedItem.version ? <div><dt className="text-[var(--muted-foreground-2)]">Catalog version</dt><dd className="font-mono">{selectedItem.version}</dd></div> : null}
                     {selectedItem.schemaVersion ? <div><dt className="text-[var(--muted-foreground-2)]">Input schema version</dt><dd className="font-mono">{selectedItem.schemaVersion}</dd></div> : null}
                   </dl>
-                  {selectedItem.inputSchema ? <details className="mt-3"><summary className="cursor-pointer text-xs">View bounded input schema</summary><pre className="mt-2 max-h-72 overflow-auto border border-[var(--border-1)] bg-[var(--section)] p-3 text-[10px]">{JSON.stringify(selectedItem.inputSchema, null, 2)}</pre></details> : null}
+                  {selectedItem.inputSchema ? <details className="mt-3"><summary className="cursor-pointer text-xs">View bounded input schema</summary><pre className="mt-2 max-h-72 overflow-auto border border-[var(--border-1)] bg-[var(--section)] p-3 text-[11px]">{JSON.stringify(selectedItem.inputSchema, null, 2)}</pre></details> : null}
                 </section>
               ) : null}
               {selectedItem.catalogOnly ? (
@@ -273,14 +273,14 @@ export function CapabilityCatalog({
               {selectedItem.catalogOnly ? (
                 <section className="mt-5 border-t border-[var(--border-1)] pt-4" aria-label="Recent tool calls">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Recent tool calls</h3>
-                    {onViewToolHistory ? <button type="button" onClick={onViewToolHistory} className="text-[10px] underline">Open full history</button> : null}
+                    <h3 className="text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">Recent tool calls</h3>
+                    {onViewToolHistory ? <button type="button" onClick={onViewToolHistory} className="text-[11px] underline">Open full history</button> : null}
                   </div>
                   {invocationHistoryError ? <p className="mt-2 text-xs text-[var(--warning-fg)]" role="status">{invocationHistoryError}</p> : null}
                   {invocations.filter((entry) => entry.tool === selectedItem.name).length ? (
                     <ul className="mt-2 divide-y divide-[var(--border-1)] border border-[var(--border-1)]">
                       {invocations.filter((entry) => entry.tool === selectedItem.name).slice(0, 5).map((entry) => (
-                        <li key={entry.invocationId} className="grid gap-1 px-2.5 py-2 text-[10px] sm:grid-cols-[1fr_auto]">
+                        <li key={entry.invocationId} className="grid gap-1 px-2.5 py-2 text-[11px] sm:grid-cols-[1fr_auto]">
                           <span className="font-mono">{entry.invocationId}</span>
                           <span className="font-semibold">{entry.status.replaceAll("_", " ")}</span>
                           {entry.approvalId ? <span className="text-[var(--muted-foreground-2)]">Approval {entry.approvalId}</span> : null}
@@ -290,7 +290,7 @@ export function CapabilityCatalog({
                       ))}
                     </ul>
                   ) : <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">No recorded calls for this tool.</p>}
-                  <p className="mt-2 text-[10px] text-[var(--muted-foreground-2)]">History stores status and an argument hash only; tool arguments and results are not retained.</p>
+                  <p className="mt-2 text-[11px] text-[var(--muted-foreground-2)]">History stores status and an argument hash only; tool arguments and results are not retained.</p>
                 </section>
               ) : null}
               {selectedItem.authNote ? <p className="mt-5 border-l-2 border-[var(--warning)] bg-[var(--warning-subtle)] p-3 text-xs" role="note">{selectedItem.authNote}</p> : null}

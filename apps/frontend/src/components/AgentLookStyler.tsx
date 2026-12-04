@@ -97,7 +97,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Starters</span>
+            <span className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Starters</span>
             <div role="group" aria-label="Starters" className="flex flex-wrap gap-1.5">
               {AGENT_MASCOT_STARTER_LOOKS.map((starter) => {
                 const active = custom
@@ -116,7 +116,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Shape</span>
+            <span className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Shape</span>
             <div role="group" aria-label="Shape" className="flex flex-wrap gap-1.5">
               {AGENT_MASCOT_SHAPES.map((option) => (
                 <LookTile
@@ -133,7 +133,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Color</span>
+            <span className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Color</span>
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Shell color">
               {AGENT_MASCOT_FURS.map((shell, index) => (
                 <button
@@ -166,7 +166,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Expression</span>
+            <span className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Expression</span>
             <div role="group" aria-label="Expression" className="flex flex-wrap gap-1.5">
               {AGENT_MASCOT_EYES.map((option) => (
                 <LookTile
@@ -183,7 +183,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Accessory</span>
+            <span className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Accessory</span>
             <div role="group" aria-label="Accessory" className="flex flex-wrap gap-1.5">
               {AGENT_MASCOT_ACCS.map((option) => (
                 <LookTile

@@ -83,42 +83,42 @@ export function ShortcutsDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop />
-      <DialogContent className="max-w-lg rounded-xl border-[#e4e4e7] bg-white shadow-xl dark:border-zinc-800 dark:bg-[#121214]">
-        <DialogHeader className="border-[#e4e4e7] dark:border-zinc-800">
+      <DialogContent className="max-w-lg rounded-xl border-[var(--border-1)] bg-[var(--card)] shadow-xl">
+        <DialogHeader className="border-[var(--border-1)]">
           <div>
-            <DialogTitle className="text-[#0a0a0a] dark:text-zinc-100">
+            <DialogTitle className="text-[var(--fg)]">
               Keyboard shortcuts
             </DialogTitle>
-            <DialogDescription className="mt-0.5 text-[#71717a] dark:text-zinc-400">
+            <DialogDescription className="mt-0.5 text-[var(--muted-foreground-1)]">
               Available across Shiba and the application shell
             </DialogDescription>
-            <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-0.5">
+            <p className="text-xs text-[var(--muted-foreground-1)] mt-0.5">
               Single-key shortcuts (?, D, J, K, C, /, [) only work with no modifier held and no text field focused.
             </p>
-            <label className="mt-2 flex min-h-11 items-center gap-2 text-xs text-[#0a0a0a] dark:text-zinc-100">
+            <label className="mt-2 flex min-h-11 items-center gap-2 text-xs text-[var(--fg)]">
               <input type="checkbox" checked={singleKey} onChange={(e) => { setSingleKey(e.target.checked); setSingleKeyShortcutsEnabled(e.target.checked); }} />
               Enable single-key shortcuts
             </label>
           </div>
-          <DialogIconClose aria-label="Close shortcuts" className="rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100" />
+          <DialogIconClose aria-label="Close shortcuts" className="rounded-md text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)]" />
         </DialogHeader>
 
         <DialogBody className="space-y-5">
           {KEYBOARD_SHORTCUT_GROUPS.map((group) => (
             <section key={group.group} aria-label={group.group}>
-              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[#71717a] dark:text-zinc-400 mb-2">
+              <h4 className="text-[11px] font-semibold text-[var(--muted-foreground-1)] mb-2">
                 {group.group}
               </h4>
-              <ul className="divide-y divide-[#e4e4e7]/60 dark:divide-zinc-800/60 rounded-lg border border-[#e4e4e7] dark:border-zinc-800 bg-[#f4f4f5]/30 dark:bg-zinc-900/40">
+              <ul className="divide-y divide-[#e4e4e7]/60 dark:divide-zinc-800/60 rounded-lg border border-[var(--border-1)] bg-[var(--panel)]">
                 {group.items.map((row) => (
                   <li
                     key={row.id}
                     className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
                   >
-                    <span className="text-[#0a0a0a] dark:text-zinc-200">
+                    <span className="text-[var(--fg)]">
                       {row.label}
                     </span>
-                    <kbd className="inline-flex items-center justify-center min-w-6 px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#0a0a0a] dark:text-zinc-200 bg-white dark:bg-zinc-800 border border-[#e4e4e7] dark:border-zinc-700 rounded shadow-2xs">
+                    <kbd className="inline-flex items-center justify-center min-w-6 px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--fg)] bg-[var(--card)] border border-[var(--border-1)] rounded shadow-2xs">
                       {row.keys}
                     </kbd>
                   </li>
@@ -128,8 +128,8 @@ export function ShortcutsDialog({
           ))}
         </DialogBody>
 
-        <DialogFooter className="border-[#e4e4e7] bg-[#f4f4f5]/40 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-          <DialogClose className="min-h-11 rounded-lg bg-[#0a0a0a] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#27272a] dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200">
+        <DialogFooter className="border-[var(--border-1)] bg-[var(--panel)] px-5 py-3">
+          <DialogClose className="min-h-11 rounded-lg bg-[var(--fg)] px-3.5 text-xs font-medium text-[var(--bg)] transition-colors hover:bg-[#27272a] dark:hover:bg-zinc-200">
             Done
           </DialogClose>
         </DialogFooter>

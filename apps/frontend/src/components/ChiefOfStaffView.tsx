@@ -42,14 +42,14 @@ export function ChiefOfStaffView({ employees = [], user, chiefName = "Shiba", on
       {onOpenOutputs ? <button type="button" className={ACTION} onClick={onOpenOutputs}>Outputs &amp; handoffs</button> : null}
     </div> : null}
     <section aria-labelledby="chief-members-heading" className="flex flex-col gap-2">
-      <h2 id="chief-members-heading" className={`text-[11px] font-semibold uppercase tracking-wider ${MUTED}`}>Member chiefs of staff</h2>
+      <h2 id="chief-members-heading" className={`text-[11px] font-semibold ${MUTED}`}>Member chiefs of staff</h2>
       <div data-testid="chief-member-card" className={`${CARD} flex items-center gap-3 p-4`}>
         <AgentAvatar id={`member-${user?.id ?? userName ?? "you"}`} name={memberLabel} look={SHIBA_BRAND_LOOK} size={44} decorative />
         <div className="min-w-0"><p className="truncate text-sm font-semibold text-[var(--fg)]">{memberLabel}</p><p className={`flex items-center gap-1.5 text-xs ${MUTED}`}><Lock className="size-3 shrink-0" aria-hidden="true" />Personal agents are private</p></div>
       </div>
     </section>
     <section aria-labelledby="chief-employees-heading" className="flex flex-col gap-2">
-      <h2 id="chief-employees-heading" className={`text-[11px] font-semibold uppercase tracking-wider ${MUTED}`}>Workspace employees{employees.length ? ` (${employees.length})` : ""}</h2>
+      <h2 id="chief-employees-heading" className={`text-[11px] font-semibold ${MUTED}`}>Workspace employees{employees.length ? ` (${employees.length})` : ""}</h2>
       {loading ? <p role="status" className={`text-xs ${MUTED}`}>Loading employees…</p>
         : error ? <div role="alert" className="flex flex-wrap items-center gap-3 text-xs text-[var(--fg)]"><p>{error}</p>{onRetry ? <button type="button" className={ACTION} onClick={onRetry}>Retry</button> : null}</div>
         : employees.length === 0 ? <p className={`text-xs ${MUTED}`}>No workspace employees yet.</p> : <ul aria-label="Workspace employees" className="grid grid-cols-1 gap-3 sm:grid-cols-2">

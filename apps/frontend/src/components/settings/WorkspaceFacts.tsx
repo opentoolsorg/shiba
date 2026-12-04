@@ -2,6 +2,7 @@ import { type JSX, useCallback, useEffect, useState } from "react";
 import { LoadErrorState } from "../LoadErrorState";
 import { Card } from "../settings-ui";
 import { SkeletonLines } from "../surface";
+import { confirmAction } from "../ui/ConfirmDialog";
 
 interface WorkspaceFact {
   id: string;
@@ -39,7 +40,7 @@ export function WorkspaceFactsSettings(): JSX.Element {
   useEffect(() => { void load(); }, [load]);
 
   async function remove(fact: WorkspaceFact): Promise<void> {
-    if (!window.confirm(`Delete this workspace fact?\n\n${fact.fact}`)) return;
+    if (!(await confirmAction({ title: "Delete this workspace fact?", description: fact.fact, confirmLabel: "Delete fact" }))) return;
     setBusy(true);
     setError(null);
     try {

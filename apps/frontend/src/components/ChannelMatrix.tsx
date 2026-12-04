@@ -210,7 +210,7 @@ export function ChannelMatrix({
                 <th
                   key={heading}
                   scope="col"
-                  className="px-3 py-2 text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]"
+                  className="px-3 py-2 text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]"
                 >
                   {heading}
                 </th>
@@ -247,7 +247,7 @@ export function ChannelMatrix({
                       href={entry.setupHref}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-11 items-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[var(--accent-border)]/40 hover:bg-[var(--accent)]/5 sm:min-h-8"
+                      className="inline-flex min-h-11 items-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:min-h-8"
                     >
                       {entry.setupLabel} ↗
                     </a>

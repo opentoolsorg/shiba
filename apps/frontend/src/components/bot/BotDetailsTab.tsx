@@ -68,7 +68,7 @@ export function BotToolsList({ rows, onManageTools }: { rows: readonly BotToolRo
               <p className="text-xs font-medium text-[var(--fg)]">{row.label}</p>
               <p className="mt-0.5 break-words text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">{row.detail}</p>
             </div>
-            <span className={`shrink-0 border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide ${STATE_TONE[row.state]}`}>
+            <span className={`shrink-0 border px-1.5 py-0.5 font-mono text-[11px] ${STATE_TONE[row.state]}`}>
               {BOT_TOOL_STATE_LABEL[row.state]}
             </span>
           </li>
@@ -237,7 +237,7 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-1)] px-3 py-2">
             <div>
               <h4 className="text-xs font-medium text-[var(--fg)]">Inspectable memory files</h4>
-              <p className="text-[10px] text-[var(--muted-foreground-2)]">SQLite owns the memory; these Markdown and JSONL views are read-only projections.</p>
+              <p className="text-[11px] text-[var(--muted-foreground-2)]">SQLite owns the memory; these Markdown and JSONL views are read-only projections.</p>
             </div>
             {canEdit ? <button type="button" disabled={busy} className={`${QUIET_BUTTON} px-2 text-[11px]`} onClick={() => void undoMemory()}>Undo latest change</button> : null}
           </div>
@@ -245,9 +245,9 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
             {memoryFiles.map((file) => (
               <details key={file.path} className="px-3 py-2">
                 <summary className="min-h-11 cursor-pointer text-xs font-medium text-[var(--fg)]">
-                  <span className="font-mono">{file.path}</span> <span className="text-[10px] text-[var(--muted-foreground-2)]">{file.bytes} bytes</span>
+                  <span className="font-mono">{file.path}</span> <span className="text-[11px] text-[var(--muted-foreground-2)]">{file.bytes} bytes</span>
                 </summary>
-                <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--secondary)] p-2 font-mono text-[10px] leading-relaxed text-[var(--fg)]">{file.content}</pre>
+                <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--secondary)] p-2 font-mono text-[11px] leading-relaxed text-[var(--fg)]">{file.content}</pre>
               </details>
             ))}
           </div>
@@ -259,7 +259,7 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
         <ul aria-label="Employee runtime memories" className="divide-y divide-[var(--border-1)] rounded-md border border-[var(--border-1)] bg-[var(--card)]">
           {memories.map((memory) => (
             <li key={memory.id} className="flex flex-col gap-2 px-3 py-2">
-              <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono uppercase tracking-wide text-[var(--muted-foreground-2)]">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                 <span>{memoryScope(memory)}</span><span>{memory.kind}</span>{memory.essential ? <span className="text-[var(--text-link)]">Essential</span> : null}
               </div>
               {editingId === memory.id ? (
@@ -419,11 +419,11 @@ function BotRoutinesPanel({ agentId, workspaceId, conversationId, canEdit }: {
             <li key={routine.id} className="flex flex-col gap-2 px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--fg)]">{routine.name}</p>
-                <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">every {intervalLabel(routine.intervalSeconds)}</span>
+                <span className="font-mono text-[11px] text-[var(--muted-foreground-2)]">every {intervalLabel(routine.intervalSeconds)}</span>
               </div>
               <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--fg)]">{routine.prompt}</p>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[10px] font-mono text-[var(--muted-foreground-2)]">Next run {new Date(routine.nextRunAt).toLocaleString()}</p>
+                <p className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Next run {new Date(routine.nextRunAt).toLocaleString()}</p>
                 {canEdit ? (
                   <button type="button" disabled={busy} className={`${QUIET_BUTTON} px-2 text-[11px] text-[var(--destructive)]`} onClick={() => void deleteRoutine(routine)}>Cancel routine</button>
                 ) : null}

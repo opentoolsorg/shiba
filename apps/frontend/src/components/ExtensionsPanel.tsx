@@ -116,14 +116,14 @@ export function ExtensionsPanel({
               onChange={(e) => setQuery(e.target.value)}
               // biome-ignore lint/a11y/noAutofocus: field is revealed by an explicit user action
               autoFocus
-              className="h-8 w-full rounded-md border border-[#e4e4e7] bg-[#f4f4f5] px-2.5 text-xs text-[#0a0a0a] placeholder:text-[#71717a] focus:border-zinc-400 focus:outline-none dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-100"
+              className="h-8 w-full rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2.5 text-xs text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--border-3)] focus:outline-none"
             />
             {query ? (
               <button
                 type="button"
                 aria-label="Clear filter"
                 onClick={() => setQuery("")}
-                className="absolute right-2 top-2 text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100"
+                className="absolute right-2 top-2 text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
               >
                 <X className="size-3.5" />
               </button>
@@ -145,7 +145,7 @@ export function ExtensionsPanel({
         })}
 
         {filteredItems.length === 0 ? (
-          <p className="px-2 py-3 text-center text-xs text-[#71717a] dark:text-zinc-500">
+          <p className="px-2 py-3 text-center text-xs text-[var(--muted-foreground-1)]">
             No matching sections
           </p>
         ) : null}

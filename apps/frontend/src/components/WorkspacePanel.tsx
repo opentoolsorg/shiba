@@ -108,7 +108,7 @@ export function StoredApprovalCard({
         <span className="text-xs font-medium text-[var(--warning-fg)]">
           {storedApprovalKind(approval)}
         </span>
-        <span className="text-[10px] text-[var(--muted-foreground-2)] font-mono">
+        <span className="text-[11px] text-[var(--muted-foreground-2)] font-mono">
           {formatTimeAgo(approval.createdAt)}
         </span>
       </div>
@@ -186,7 +186,7 @@ export function StoredApprovalCard({
           </div>
         </div>
       ) : null}
-      <pre className="font-mono text-[10px] text-[var(--muted-foreground-2)] bg-[var(--card)] p-2 rounded-[var(--radius-button)] border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-32 overflow-auto mb-2">
+      <pre className="font-mono text-[11px] text-[var(--muted-foreground-2)] bg-[var(--card)] p-2 rounded-[var(--radius-button)] border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-32 overflow-auto mb-2">
         {JSON.stringify(frozen, null, 2)}
       </pre>
       <p className="text-[11px] text-[var(--muted-foreground-2)] mb-2">
@@ -247,15 +247,15 @@ export function DecidedApprovalRow({ approval }: { approval: StoredApproval }): 
           {chip.label}
         </span>
       </div>
-      <p className="text-[10px] font-mono text-[var(--muted-foreground-2)] truncate mb-1">
+      <p className="text-[11px] font-mono text-[var(--muted-foreground-2)] truncate mb-1">
         via {storedApprovalAgent(approval)}
         {approval.decidedBy !== undefined ? ` · ${approval.decidedBy}` : ""}
       </p>
       <p className="text-[11px] text-[var(--fg)] font-medium break-words">{approval.task}</p>
       {approval.execution?.error !== undefined ? (
-        <p className="text-[10px] text-[var(--destructive)] mt-1 break-words">{approval.execution.error}</p>
+        <p className="text-[11px] text-[var(--destructive)] mt-1 break-words">{approval.execution.error}</p>
       ) : null}
-      <p className="text-[10px] text-[var(--muted-foreground-2)] font-mono mt-1">
+      <p className="text-[11px] text-[var(--muted-foreground-2)] font-mono mt-1">
         {formatTimeAgo(approval.decidedAt ?? approval.createdAt)}
       </p>
     </div>

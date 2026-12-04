@@ -30,7 +30,7 @@ export function McpCoworkerPanel({
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+          <p className="text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
             MCP coworker
           </p>
           <h3 className="text-sm font-semibold text-[var(--fg)]">Queue runs from an external MCP client</h3>
@@ -50,7 +50,7 @@ export function McpCoworkerPanel({
           <button
             type="button"
             onClick={onOpenAgents}
-            className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] hover:border-[var(--accent-border)]/40"
+            className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)]"
           >
             Open Agents & MCP →
           </button>

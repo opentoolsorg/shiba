@@ -49,7 +49,7 @@ export function ReasonNetworkSetup():JSX.Element{
   const refreshOperation=async(approvalId:string,operationId:string)=>{const result=await api<{operationId:string;state:string;remoteMessageId?:string;recoveryAvailable?:boolean}>(`/api/reason-network/v1/operations/${encodeURIComponent(operationId)}`);setOperations((current)=>({...current,[approvalId]:result}));};
 
   return <section aria-label="Reason Network setup" className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
-    <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold">Reason Network (OSS)</h3><span className="rounded border border-[var(--border-1)] px-2 py-0.5 font-mono text-[10px]">{status?.state??"Checking"}</span></div>
+    <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold">Reason Network (OSS)</h3><span className="rounded border border-[var(--border-1)] px-2 py-0.5 font-mono text-[11px]">{status?.state??"Checking"}</span></div>
     <p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">Dispatch is disabled unless the operator enables Reason Network on the Worker and on a paired local daemon. This page never installs or starts the upstream process, joins a network, or checks membership. Sending wakes the exact recipient.</p>
     <p className="mt-1 text-[11px]">Enabled: {status?.enabled?"yes":"no"} · Dispatch: {status?.dispatchConfigured?"configured":"not connected"} · Network membership: {status?.networkMembership??"not checked"} · Active grants: {status?.activeGrants??"…"} · Pending approvals: {status?.pendingApprovals??"…"}</p>
     {error?<p role="alert" className="mt-2 text-xs text-[var(--destructive)]">{error}</p>:null}

@@ -97,10 +97,10 @@ function StructuredPayload({ payload, compact = false }: { payload: Record<strin
     : null;
   const entries = scalarPayloadEntries(payload);
   return (
-    <div className={`rounded-[var(--radius-control)] border border-[var(--border-1)] bg-[var(--surface-muted)]/60 ${compact ? "p-2" : "p-3"}`}>
+    <div className={`rounded-[var(--radius-control)] border border-[var(--border-1)] bg-[color-mix(in_oklch,var(--surface-muted)_60%,transparent)] ${compact ? "p-2" : "p-3"}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5">
         <span className="font-medium text-[var(--fg)]">{kind}</span>
-        {status ? <span className="rounded-full bg-[var(--secondary)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted-foreground-2)]">{status}</span> : null}
+        {status ? <span className="rounded-full bg-[var(--secondary)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--muted-foreground-2)]">{status}</span> : null}
       </div>
       {entries.length > 0 ? (
         <dl className="mt-2 grid gap-x-4 gap-y-1 text-[11px] leading-4 sm:grid-cols-2">
@@ -174,7 +174,7 @@ export function StepTimeline({
 }: StepTimelineProps) {
   if (messages.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 border border-dashed border-[var(--border-1)] rounded-[var(--radius-button)] bg-[var(--panel)]/40 px-6 text-center animate-enter">
+      <div className="flex flex-col items-center justify-center py-16 border border-dashed border-[var(--border-1)] rounded-[var(--radius-button)] bg-[color-mix(in_oklch,var(--panel)_40%,transparent)] px-6 text-center animate-enter">
         <ShibaMark className="mb-3 size-28" decorative />
         <h2 className="font-sans text-3xl text-[var(--fg)] mb-1">
           Delegate the next task.
@@ -227,7 +227,7 @@ export function StepTimeline({
       {isStreaming ? (
         <li className="flex flex-col items-start">
           <div className="relative pl-9">
-            <span className="absolute left-0 top-0.5 w-6 h-6 rounded-[var(--radius-button)] bg-[var(--panel)] border border-[var(--accent-border)]/40 flex items-center justify-center">
+            <span className="absolute left-0 top-0.5 w-6 h-6 rounded-[var(--radius-button)] bg-[var(--panel)] border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] flex items-center justify-center">
               <ShibaMark className="size-4" decorative />
             </span>
             <div className="bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] p-4 text-xs text-[var(--muted-foreground-2)] flex items-center gap-2 w-fit">
@@ -254,7 +254,7 @@ const UserMessageRow = memo(function UserMessageRow({
     (message.metadata as Record<string, unknown>).shibaPeerChat === true;
   return (
     <li className="flex flex-col items-end">
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted-foreground-2)] uppercase tracking-wider mb-1 px-1">
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted-foreground-2)] mb-1 px-1">
         <span>{peerChat ? "Peer chat" : "You"}</span>
         <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
       </div>
@@ -380,13 +380,13 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                 <span
                   className={`absolute -left-9 top-0.5 w-6 h-6 rounded-[var(--radius-button)] bg-[var(--panel)] border flex items-center justify-center ${
                     waiting
-                      ? "border-[var(--warning-fg)]/60 text-[var(--warning-fg)]"
+                      ? "border-[color-mix(in_oklch,var(--warning-fg)_60%,transparent)] text-[var(--warning-fg)]"
                       : "border-[var(--border-1)] text-[var(--muted-foreground-2)]"
                   }`}
                 >
                   <RailIcon kind={waiting ? "approval" : "tool"} />
                 </span>
-                <div className="flex flex-wrap items-center gap-2 bg-[var(--panel)]/70 p-2.5 rounded-[var(--radius-button)] border border-[var(--border-1)] font-mono text-xs w-fit max-w-full">
+                <div className="flex flex-wrap items-center gap-2 bg-[color-mix(in_oklch,var(--panel)_70%,transparent)] p-2.5 rounded-[var(--radius-button)] border border-[var(--border-1)] font-mono text-xs w-fit max-w-full">
                   <span className="text-[var(--text-link)] font-semibold bg-[var(--card)] px-2 py-0.5 rounded-[var(--radius-button)]">
                     Ran {tool}
                   </span>

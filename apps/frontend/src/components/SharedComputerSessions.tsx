@@ -537,7 +537,7 @@ function ComputerScope(scope: SharedComputerScope) {
             </div>
             <div>
               <dt>Exact image and approval digest</dt>
-              <dd className="break-all font-mono text-[10px]">
+              <dd className="break-all font-mono text-[11px]">
                 {session.contract.image}
                 <br />
                 {session.digest}

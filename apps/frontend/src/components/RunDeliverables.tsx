@@ -271,7 +271,7 @@ function ArtifactDetails({
       <span className="text-[var(--muted-foreground-2)]">
         Captured · {file.bytes.toLocaleString()} bytes{!officeCard && ` · ${file.mediaType}`}
       </span>
-      <code className="text-[10px] break-all text-[var(--muted-foreground-2)]">
+      <code className="text-[11px] break-all text-[var(--muted-foreground-2)]">
         SHA-256: {file.sha256}
       </code>
       {file.version !== undefined && (

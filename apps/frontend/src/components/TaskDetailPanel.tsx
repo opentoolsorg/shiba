@@ -176,7 +176,7 @@ export function TaskDetailPanel({
   return (
     <aside
       aria-label="Task details"
-      className="flex h-full w-full flex-col overflow-hidden border-l border-zinc-200 bg-[var(--bg,#fff)] text-[var(--fg,#0a0a0a)] dark:border-zinc-800 lg:w-[510px]"
+      className="flex h-full w-full flex-col overflow-hidden border-l border-[var(--border-1)] bg-[var(--bg,#fff)] text-[var(--fg,#0a0a0a)] lg:w-[510px]"
     >
       <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 px-4">
         <h2 className="text-[14px] font-medium">Task</h2>
@@ -219,7 +219,7 @@ export function TaskDetailPanel({
               event.currentTarget.blur();
             }
           }}
-          className="mb-4 mt-2 w-full resize-none overflow-hidden bg-transparent font-serif text-[26px] leading-tight [field-sizing:content] placeholder:text-zinc-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring,#a1a1aa)] rounded-md"
+          className="mb-4 mt-2 w-full resize-none overflow-hidden bg-transparent font-serif text-[26px] leading-tight [field-sizing:content] placeholder:text-[var(--muted-foreground-3)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring,#a1a1aa)] rounded-md"
         />
 
         <div className="flex flex-col gap-0.5">
@@ -374,7 +374,7 @@ export function TaskDetailPanel({
               role="switch"
               aria-checked={task.blocked === true}
               onClick={() => onChange({ blocked: !task.blocked })}
-              className="relative ml-2 inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-zinc-300 transition-colors motion-reduce:transition-none aria-checked:bg-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[var(--ring,#a1a1aa)] dark:bg-zinc-600"
+              className="relative ml-2 inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-[var(--border-3)] transition-colors motion-reduce:transition-none aria-checked:bg-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[var(--ring,#a1a1aa)]"
             >
               <span
                 aria-hidden="true"

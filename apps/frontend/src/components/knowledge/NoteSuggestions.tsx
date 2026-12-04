@@ -142,7 +142,7 @@ export function NoteSuggestions({ editor, notes }: { editor: Editor; notes: Know
         })}
         {!matchingBlocks.length && <p className="px-2 py-2.5 text-[var(--muted-foreground-2)]">No matching blocks</p>}
       </div> : <>
-        {category && <div className="flex gap-2 border-b border-[var(--border-1)] px-2 py-1.5 text-[10px] text-[var(--muted-light)]"><button type="button" onClick={() => setCategory(false)}>All</button><ChevronRight size={12} />Notes<span className="ml-auto">esc to go back</span></div>}
+        {category && <div className="flex gap-2 border-b border-[var(--border-1)] px-2 py-1.5 text-[11px] text-[var(--muted-light)]"><button type="button" onClick={() => setCategory(false)}>All</button><ChevronRight size={12} />Notes<span className="ml-auto">esc to go back</span></div>}
         <div role="listbox" aria-label="Mention suggestions">
           {showCategory ? <button type="button" role="option" aria-selected className={rowClass(true)} onClick={() => choose(0)}><FileText size={16} /><span className="flex-1 py-1 font-medium">Notes</span><ChevronRight size={12} /></button> : matchingNotes.map((note, i) => <button type="button" role="option" aria-selected={index === i} key={note.id} className={rowClass(index === i)} onMouseEnter={() => setIndex(i)} onClick={() => choose(i)}><FileText size={14} /><span className="truncate py-1 text-xs font-medium">{note.title}</span></button>)}
           {!showCategory && !matchingNotes.length && <p className="p-4 text-center text-xs text-[var(--muted-light)]">{trigger.query ? `No results for “${trigger.query}”` : "No notes yet"}</p>}

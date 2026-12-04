@@ -133,7 +133,7 @@ function LinkRow({ children }: { children: ReactNode }): JSX.Element {
 function GroupCard({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }): JSX.Element {
   return (
     <Card>
-      <h4 className="border-b border-[var(--border-1)] px-4 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+      <h4 className="border-b border-[var(--border-1)] px-4 py-2.5 font-mono text-[11px] font-semibold text-[var(--muted-foreground-2)]">
         {title}
       </h4>
       {children}
@@ -160,9 +160,9 @@ function ChecklistRow({
     <div className="flex items-start gap-2.5 border-b border-[var(--border-1)] px-4 py-2.5 last:border-b-0">
       <span
         aria-hidden="true"
-        className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[var(--radius-button)] border text-[10px] font-bold ${
+        className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[var(--radius-button)] border text-[11px] font-bold ${
           ok === true
-            ? "border-[var(--success)]/40 bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
+            ? "border-[color-mix(in_oklch,var(--success)_40%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
             : ok === false
               ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]"
               : "border-[var(--border-2)] bg-[var(--secondary)] text-[var(--muted-foreground-2)]"
@@ -174,7 +174,7 @@ function ChecklistRow({
         <div className="text-xs font-medium text-[var(--fg)]">{label}</div>
         <div className="mt-0.5 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">{detail}</div>
       </div>
-      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${ok === true ? "border-[var(--success)]/30 text-[var(--success-fg)]" : ok === false ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] text-[var(--warning-fg)]" : "border-[var(--border-1)] text-[var(--muted-foreground-2)]"}`}>
+      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${ok === true ? "border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]" : ok === false ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] text-[var(--warning-fg)]" : "border-[var(--border-1)] text-[var(--muted-foreground-2)]"}`}>
         {status}
       </span>
     </div>
@@ -290,11 +290,11 @@ function RoleModelRow({ row }: { row: RoleModelWire }): JSX.Element {
       </div>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="border border-[var(--border-1)] bg-[var(--panel)] px-2.5 py-1.5">
-          <div className="text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Harness</div>
+          <div className="text-[11px] text-[var(--muted-foreground-2)]">Harness</div>
           <div className="font-mono text-xs text-[var(--fg)]">{row.harness || "Not resolved"}</div>
         </div>
         <div className="border border-[var(--border-1)] bg-[var(--panel)] px-2.5 py-1.5">
-          <div className="text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Model</div>
+          <div className="text-[11px] text-[var(--muted-foreground-2)]">Model</div>
           <div className="break-all font-mono text-xs text-[var(--fg)]">{row.model || "Default"}</div>
         </div>
       </div>
@@ -324,7 +324,7 @@ function ModelsSection({ status }: { status: SetupStatus | undefined }): JSX.Ele
     <>
       <RolePinsCard />
       <Card>
-        <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+        <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
           Deploy-time pins (wrangler vars — overridden by dashboard pins above)
         </div>
         {rows.length === 0 ? (
@@ -674,7 +674,7 @@ function AccountSection({ onSignOut }: { onSignOut?: () => Promise<void> }): JSX
         <div className="flex items-center gap-3 px-4 py-3.5">
           <span
             aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-button)] border border-[var(--accent-border)]/40 bg-[var(--primary-soft)] text-sm font-bold uppercase text-[var(--text-link)]"
+            className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--primary-soft)] text-sm font-bold uppercase text-[var(--text-link)]"
           >
             {identity.agent.slice(0, 2)}
           </span>
@@ -721,7 +721,7 @@ function AppearanceSection(): JSX.Element {
               className={
                 "flex cursor-pointer flex-col items-start gap-1 rounded-[var(--radius-button)] border px-3 py-3 text-left transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ring)] " +
                 (active
-                  ? "border-[var(--accent-border)]/50 bg-[var(--primary-soft)] shadow-[var(--sh-card)]"
+                  ? "border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] bg-[var(--primary-soft)] shadow-[var(--sh-card)]"
                   : "border-[var(--border-1)] bg-[var(--bg)] hover:border-[var(--border-2)] hover:bg-[var(--panel)]")
               }
             >
@@ -744,7 +744,7 @@ function AppearanceSection(): JSX.Element {
                 ) : null}
               </span>
               <span className="text-xs font-semibold text-[var(--fg)]">{option.label}</span>
-              <span className="text-[10px] leading-snug text-[var(--muted-foreground-2)]">{option.hint}</span>
+              <span className="text-[11px] leading-snug text-[var(--muted-foreground-2)]">{option.hint}</span>
             </label>
           );
         })}
@@ -907,7 +907,7 @@ function SandboxOrgSettingsSection({
                 type="button"
                 disabled={saving}
                 onClick={() => void save()}
-                className="self-start text-[11px] font-semibold text-[var(--text-link)] border border-[var(--accent-border)]/30 px-2.5 py-1 rounded-[var(--radius-button)]"
+                className="self-start text-[11px] font-semibold text-[var(--text-link)] border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2.5 py-1 rounded-[var(--radius-button)]"
               >
                 {saving ? "Saving…" : "Save org default"}
               </button>
@@ -915,7 +915,7 @@ function SandboxOrgSettingsSection({
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[11px] font-mono">
-                <thead className="bg-[var(--bg)] text-[10px] uppercase text-[var(--muted-foreground-2)]">
+                <thead className="bg-[var(--bg)] text-[11px] uppercase text-[var(--muted-foreground-2)]">
                   <tr>
                     <th className="p-2">Provider</th>
                     {matrixKeys.map(([, label]) => (
@@ -925,7 +925,7 @@ function SandboxOrgSettingsSection({
                 </thead>
                 <tbody className="divide-y divide-[var(--border-1)]">
                   {providers.map((row) => (
-                    <tr key={row.id} className={row.id === providerId ? "bg-[var(--primary-soft)]/40" : ""}>
+                    <tr key={row.id} className={row.id === providerId ? "bg-[color-mix(in_oklch,var(--primary-soft)_40%,transparent)]" : ""}>
                       <td className="p-2 font-semibold text-[var(--fg)]">{row.label}</td>
                       {matrixKeys.map(([key, label]) => (
                         <td key={key} className="p-2 text-center">
@@ -1207,7 +1207,7 @@ export function SettingsSectionBody({
             <div key={flag.flag} className="border-b border-[var(--border-1)] px-4 py-4 last:border-b-0">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="text-sm font-medium text-[var(--fg)]">{flag.title}</div>
-                <span className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">
+                <span className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 font-mono text-[11px] text-[var(--muted-foreground-2)]">
                   Admin setup
                 </span>
               </div>
@@ -1227,7 +1227,7 @@ export function SettingsSectionBody({
           ))}
         </Card>
         <Card>
-          <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+          <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
             Kill switches
           </div>
           {KILL_SWITCHES.map((flag) => (
@@ -1326,12 +1326,12 @@ function RepositoriesSection({
             onChange={(event) => { setDraft(event.target.value); setError(null); }}
             placeholder="owner/repo or full GitHub URL"
             aria-label="New repository URL"
-            className="min-h-11 min-w-0 flex-1 bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[var(--primary)]/40 placeholder-[var(--muted-foreground-3)]/60 transition-colors sm:min-h-0 touch:min-h-11"
+            className="min-h-11 min-w-0 flex-1 bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-[var(--muted-foreground-3)]/60 transition-colors sm:min-h-0 touch:min-h-11"
           />
           <button
             type="button"
             onClick={add}
-            className="min-h-11 text-[11px] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] border border-[var(--accent-border)]/15 text-[var(--text-link)] font-medium py-1.5 px-3 rounded-[var(--radius-button)] transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
+            className="min-h-11 text-[11px] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] border border-[color-mix(in_oklch,var(--accent-border)_15%,transparent)] text-[var(--text-link)] font-medium py-1.5 px-3 rounded-[var(--radius-button)] transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
           >
             Save repo
           </button>
@@ -1356,7 +1356,7 @@ function RepositoriesSection({
               type="button"
               onClick={() => removeRepo(repo)}
               aria-label={`Remove ${repo}`}
-              className="shrink-0 text-[11px] bg-transparent hover:bg-[var(--destructive-soft)] border border-[var(--border-1)] hover:border-[var(--destructive)]/50 text-[var(--muted-foreground-2)] hover:text-[var(--destructive)] font-medium py-1 px-2.5 rounded-[var(--radius-button)] transition-colors"
+              className="shrink-0 text-[11px] bg-transparent hover:bg-[var(--destructive-soft)] border border-[var(--border-1)] hover:border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] text-[var(--muted-foreground-2)] hover:text-[var(--destructive)] font-medium py-1 px-2.5 rounded-[var(--radius-button)] transition-colors"
             >
               Remove
             </button>

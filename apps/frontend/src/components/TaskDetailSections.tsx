@@ -36,7 +36,7 @@ function renderInline(text: string, allowMailto: boolean): ReactNode[] {
     const key = `${i}-${part}`;
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2)
       return (
-        <code key={key} className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 text-[0.9em]">
+        <code key={key} className="rounded bg-[var(--panel)] px-1 text-[0.9em]">
           {part.slice(1, -1)}
         </code>
       );
@@ -112,15 +112,15 @@ export function MarkdownPreview({ source, allowMailto = true }: { source: string
   return <div className="flex flex-col gap-2 break-words">{blocks}</div>;
 }
 
-const LABEL = "text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400";
+const LABEL = "text-[11px] font-semibold text-[var(--muted-foreground-1)]";
 const ADD_BUTTON =
-  "inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 rounded-md px-2 text-sm text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 transition-colors motion-reduce:transition-none";
+  "inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 rounded-md px-2 text-sm text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] transition-colors motion-reduce:transition-none";
 const ICON_BUTTON =
-  "inline-flex items-center justify-center shrink-0 w-11 h-11 sm:w-7 sm:h-7 rounded-md text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400";
+  "inline-flex items-center justify-center shrink-0 w-11 h-11 sm:w-7 sm:h-7 rounded-md text-[var(--muted-foreground-3)] hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
 const INPUT =
-  "min-h-11 sm:min-h-8 w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-transparent px-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400";
+  "min-h-11 sm:min-h-8 w-full rounded-md border border-[var(--border-1)] bg-transparent px-2 text-sm text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
 const ROW =
-  "group flex items-center gap-2 rounded-md px-2 text-sm text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/60";
+  "group flex items-center gap-2 rounded-md px-2 text-sm text-[var(--fg)] hover:bg-[var(--surface-subtle)]";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   const id = useId();
@@ -130,7 +130,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
         <h3 id={id} className={LABEL}>
           {title}
         </h3>
-        {hint ? <span className="text-xs text-zinc-400 dark:text-zinc-500">{hint}</span> : null}
+        {hint ? <span className="text-xs text-[var(--muted-foreground-3)]">{hint}</span> : null}
       </div>
       {children}
     </section>
@@ -192,7 +192,7 @@ function ObjectiveSection({ task, onChange }: Omit<TaskDetailSectionsProps, "tas
           className={`${INPUT} min-h-24 resize-y py-2 leading-relaxed`}
         />
       ) : (
-        <div className="group relative rounded-md px-2 py-1 text-sm leading-relaxed text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
+        <div className="group relative rounded-md px-2 py-1 text-sm leading-relaxed text-[var(--fg)] hover:bg-[var(--surface-subtle)]">
           <MarkdownPreview source={objective} />
           <button
             type="button"
@@ -261,7 +261,7 @@ function WaitingOnSection({ task, onChange, tasks = [] }: TaskDetailSectionsProp
             ))}
           </select>
         ) : (
-          <p className="px-2 text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="px-2 text-sm text-[var(--muted-foreground-1)]">
             No other open tasks to wait on.
           </p>
         )
@@ -310,13 +310,13 @@ function ContextSection({ task, onChange }: Omit<TaskDetailSectionsProps, "tasks
             const Icon = meta.icon;
             return (
               <li key={`${index}-${raw}`} className={ROW}>
-                <Icon className="w-4 h-4 shrink-0 text-zinc-400" aria-label={meta.label} />
+                <Icon className="w-4 h-4 shrink-0 text-[var(--muted-foreground-3)]" aria-label={meta.label} />
                 {item.kind === "link" && SAFE_URL.test(item.value) ? (
                   <a
                     href={item.value}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 truncate underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 rounded"
+                    className="flex-1 truncate underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
                   >
                     {item.value}
                   </a>
@@ -355,7 +355,7 @@ function ContextSection({ task, onChange }: Omit<TaskDetailSectionsProps, "tasks
                   setKind(option);
                   setError(null);
                 }}
-                className={`${ADD_BUTTON} ${kind === option ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100" : ""}`}
+                className={`${ADD_BUTTON} ${kind === option ? "bg-[var(--panel)] text-[var(--fg)]" : ""}`}
               >
                 <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                 {label}
@@ -453,12 +453,12 @@ function DoneWhenSection({ task, onChange }: Omit<TaskDetailSectionsProps, "task
                   />
                   <span
                     aria-hidden="true"
-                    className="flex items-center justify-center w-4 h-4 shrink-0 rounded border border-zinc-300 dark:border-zinc-600 peer-checked:bg-zinc-900 peer-checked:border-zinc-900 dark:peer-checked:bg-zinc-100 dark:peer-checked:border-zinc-100 peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-400 text-white dark:text-zinc-900"
+                    className="flex items-center justify-center w-4 h-4 shrink-0 rounded border border-[var(--border-3)] peer-checked:bg-[var(--fg)] peer-checked:border-zinc-900 dark:peer-checked:border-zinc-100 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--ring)] text-[var(--bg)]"
                   >
                     {item.done ? <Check className="w-3 h-3" /> : null}
                   </span>
                   <span
-                    className={`truncate ${item.done ? "line-through text-zinc-400 dark:text-zinc-500" : ""}`}
+                    className={`truncate ${item.done ? "line-through text-[var(--muted-foreground-3)]" : ""}`}
                   >
                     {item.text}
                   </span>
@@ -477,7 +477,7 @@ function DoneWhenSection({ task, onChange }: Omit<TaskDetailSectionsProps, "task
         </ul>
       ) : null}
       <div className="flex items-center gap-2 px-2">
-        <Plus className="w-3.5 h-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
+        <Plus className="w-3.5 h-3.5 shrink-0 text-[var(--muted-foreground-3)]" aria-hidden="true" />
         <input
           aria-label="Add a condition"
           value={value}
@@ -485,7 +485,7 @@ function DoneWhenSection({ task, onChange }: Omit<TaskDetailSectionsProps, "task
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={onKeyDown}
           onBlur={add}
-          className="min-h-11 sm:min-h-8 w-full bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 rounded"
+          className="min-h-11 sm:min-h-8 w-full bg-transparent text-sm text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
         />
       </div>
     </Section>

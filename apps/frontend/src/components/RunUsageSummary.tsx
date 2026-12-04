@@ -44,7 +44,7 @@ export function RunUsageCard({ runs }: { runs: RetainedRun[] }): JSX.Element | n
       <span className="font-semibold text-[var(--fg)]">Run usage</span>
       <span className="mx-1.5 text-[var(--muted-foreground-3)]">·</span>
       <span className="font-mono text-[11px]">{line}</span>
-      <span className="ml-2 font-mono text-[10px] text-[var(--muted-foreground-3)]">{run.runId.slice(0, 8)}</span>
+      <span className="ml-2 font-mono text-[11px] text-[var(--muted-foreground-3)]">{run.runId.slice(0, 8)}</span>
     </div>
   );
 }
