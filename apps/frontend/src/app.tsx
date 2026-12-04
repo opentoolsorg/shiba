@@ -100,6 +100,7 @@ import { InboxTab } from "./components/InboxTab";
 import { InsightsPanel } from "./components/InsightsPanel";
 import { IntegrationsView } from "./components/IntegrationsView";
 import { FilesView } from "./components/knowledge/FilesView";
+import { LibraryView } from "./components/knowledge/LibraryView";
 import { NotesEditor } from "./components/knowledge/NotesEditor";
 import { OutputsView } from "./components/knowledge/OutputsView";
 import { ProjectsView } from "./components/knowledge/ProjectsView";
@@ -513,6 +514,7 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "integrations",
   "marketplace",
   "files",
+  "library",
   "notes",
   "projects",
   "settings",
@@ -4922,7 +4924,7 @@ export function App(): React.JSX.Element {
         onSelectSession={handleSelectSession}
         onNewTask={handleNewTask}
         onOpenSearch={() => setCommandMenuOpen(true)}
-        onToggleCollapse={toggleActiveSidebar}
+        onToggleCollapse={mainView === "library" ? undefined : toggleActiveSidebar}
         threadsLoading={threadsLoading}
         customAgentRecords={customAgentRecords}
         agentThreads={visibleWebSessions}
@@ -5032,7 +5034,7 @@ export function App(): React.JSX.Element {
         </div>
       ) : null}
 
-      {mainView !== "work" && !sessionsCollapsed ? (
+      {mainView !== "work" && mainView !== "library" && !sessionsCollapsed ? (
         <div id="app-context-panel" className="hidden min-h-0 lg:flex">
           {destinationPanel ?? <AppAreaSidebar />}
         </div>
@@ -6807,6 +6809,18 @@ export function App(): React.JSX.Element {
                 scope={scope}
                 onCountsChange={handleMemoryCountsChange}
                 onNavigate={openView}
+              />
+            ) : mainView === "library" ? (
+              <LibraryView
+                key={teamWorkspaceId || "personal"}
+                workspaceId={teamWorkspaceId || null}
+                agents={signedIn && workspaceAuthorityReady && !teamDirectory.error ? customAgentRecords : []}
+                newThreadDisabledReason={taskCreationBlocker ?? undefined}
+                onNewThread={(agentId) => {
+                  void startSidebarAgentThread(
+                    customAgentRecords.find((profile) => profile.id === agentId),
+                  );
+                }}
               />
             ) : mainView === "files" ? (
               <FilesView

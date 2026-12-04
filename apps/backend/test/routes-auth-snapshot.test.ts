@@ -259,6 +259,7 @@ const ROUTES: RouteCase[] = [
   post("/api/files/uploads", 401, "files-routes"),
   get("/api/files/file_1", 401, "files-routes"),
   get("/api/files/file_1/download", 401, "files-routes"),
+  get("/api/library", 401, "library-routes"),
   get("/api/notes", 401, "notes-routes"),
   get("/api/notes/note_1", 401, "notes-routes"),
   get("/api/notes/note_1/body", 401, "notes-routes"),

@@ -64,6 +64,7 @@ describe("deployed navigation contracts", () => {
     expect(pathForView("outputs")).toBe("/work/?tab=outputs");
     expect(pathForView("employee-tools")).toBe("/custom-agents/?tab=employee-tools");
     expect(pathForView("files")).toBe("/memory/?tab=files");
+    expect(pathForView("library")).toBe("/memory/?tab=library");
     expect(pathForView("providers")).toBe("/settings/?tab=providers");
     expect(pathForView("dashboard")).toBe("/home/");
     expect(pathForView("chief-of-staff")).toBe("/home/?tab=chief-of-staff");

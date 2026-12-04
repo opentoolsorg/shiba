@@ -9,7 +9,8 @@ export const ATTACHMENT_DIR = ".shiba/attachments";
 const GIT_ALLOWLIST: readonly (readonly string[])[] = [["git"]];
 const SUM_ALLOWLIST: readonly (readonly string[])[] = [["sha256sum"]];
 
-const objectKey = (owner: string, sha256: string) => `run-attachments/${owner}/${sha256}`;
+export const runAttachmentObjectKey = (owner: string, sha256: string) => `run-attachments/${owner}/${sha256}`;
+const objectKey = runAttachmentObjectKey;
 const hex = (bytes: ArrayBuffer | undefined) =>
   bytes === undefined ? "" : Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 
