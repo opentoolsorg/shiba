@@ -219,6 +219,7 @@ describe("ProvidersView sign-in", () => {
   it("connects and disconnects a personal API key from the shared Settings panel", async () => {
     const provider = { ...card({ phase: "disconnected", authMode: null }), id: "openrouter", label: "OpenRouter", capabilities: { ...card().capabilities, oauth: false } } satisfies AcpProviderCard;
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/custom-endpoints") return Response.json({ endpoints: [] });
       if (url.endsWith("/connect")) {
         const body = JSON.parse(String(init?.body));
         expect(body.mode).toBe("api-key");
@@ -240,7 +241,15 @@ describe("ProvidersView sign-in", () => {
     expect(await screen.findByText("Default")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(await screen.findByLabelText("OpenRouter API key")).toBeTruthy();
-    expect(fetcher.mock.calls.every(([url]) => String(url).startsWith("/api/providers"))).toBe(true);
+    expect(
+      fetcher.mock.calls.every(([url, init]) => {
+        const path = String(url);
+        if (path.startsWith("/api/custom-endpoints")) {
+          return path === "/api/custom-endpoints" && (init?.method ?? "GET") === "GET";
+        }
+        return path.startsWith("/api/providers");
+      }),
+    ).toBe(true);
   });
 
   it("renders breadcrumbs in the header", async () => {
@@ -253,7 +262,7 @@ describe("ProvidersView sign-in", () => {
   });
 
   it("shows the retry state instead of crashing when the provider body has no list", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => url === "/api/providers" ? { org: "self-hosted" } : { connections: [], connectionOrder: [], policy: { version: 1, models: {}, updatedAt: 0 }, purposes: [] } })));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => url === "/api/providers" ? { org: "self-hosted" } : url === "/api/custom-endpoints" ? { endpoints: [] } : { connections: [], connectionOrder: [], policy: { version: 1, models: {}, updatedAt: 0 }, purposes: [] } })));
     render(<ProvidersView />);
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Provider status returned an invalid response.");
@@ -261,7 +270,7 @@ describe("ProvidersView sign-in", () => {
   });
 
   it("shows the retry state instead of crashing on a provider card with no connection", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => url === "/api/providers" ? { org: "self-hosted", defaultProviderId: null, providers: [{}] } : { connections: [], connectionOrder: [], policy: { version: 1, models: {}, updatedAt: 0 }, purposes: [] } })));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => url === "/api/providers" ? { org: "self-hosted", defaultProviderId: null, providers: [{}] } : url === "/api/custom-endpoints" ? { endpoints: [] } : { connections: [], connectionOrder: [], policy: { version: 1, models: {}, updatedAt: 0 }, purposes: [] } })));
     render(<ProvidersView />);
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Provider status returned an invalid response.");
