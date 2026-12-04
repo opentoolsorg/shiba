@@ -128,4 +128,32 @@ describe("user BYOK default precedence over bare employee harness", () => {
     expect(response.status).toBe(400);
     expect(f.instance.state.pendingApprovals ?? []).toHaveLength(0);
   });
+
+  it("explicit per-task harness wins over an operator role pin", async () => {
+    mocks.connectedDefault.mockResolvedValue(null);
+    const f = fixture();
+    f.instance.env = { ...f.instance.env, ROLE_MODEL_MAP: JSON.stringify({ fixer: { harness: "codex", model: "openai/gpt-5.3-codex" } }) } as Env;
+    expect((await f.queue({ role: "fixer", harness: "opencode", customAgentId: undefined })).status).toBe(200);
+    const approval = f.instance.state.pendingApprovals?.[0];
+    expect(approval?.route?.harness).toBe("opencode");
+  });
+
+  it("operator role pin applies when the task carries no explicit choice", async () => {
+    mocks.connectedDefault.mockResolvedValue(null);
+    const f = fixture();
+    f.instance.env = { ...f.instance.env, ROLE_MODEL_MAP: JSON.stringify({ fixer: { harness: "codex", model: "openai/gpt-5.3-codex" } }) } as Env;
+    expect((await f.queue({ role: "fixer", customAgentId: undefined })).status).toBe(200);
+    const approval = f.instance.state.pendingApprovals?.[0];
+    expect(approval?.route?.harness).toBe("codex");
+    expect(approval?.route?.modelId).toBe("openai/gpt-5.3-codex");
+  });
+
+  it("explicit per-task model wins over an operator role pin model", async () => {
+    mocks.connectedDefault.mockResolvedValue(null);
+    const f = fixture();
+    f.instance.env = { ...f.instance.env, ROLE_MODEL_MAP: JSON.stringify({ fixer: { harness: "opencode", model: "google/gemini-3.5-flash-lite" } }) } as Env;
+    expect((await f.queue({ role: "fixer", customAgentId: undefined, codingModel: "opencode-go/deepseek-v3.2" })).status).toBe(200);
+    const approval = f.instance.state.pendingApprovals?.[0];
+    expect(approval?.route?.modelId).toBe("opencode-go/deepseek-v3.2");
+  });
 });
