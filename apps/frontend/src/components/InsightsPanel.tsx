@@ -3,7 +3,6 @@ import {
   Activity,
   BarChart3,
   CheckCheck,
-  GitPullRequest,
   LayoutDashboard,
 } from "lucide-react";
 import {
@@ -27,7 +26,6 @@ export interface InsightsPanelProps {
  *   - Dashboard (dashboard)
  *   - Usage (analytics)
  *   - Activity (activity)
- *   - Pull requests (diff)
  *   - Approvals (approvals, with real pending count badge)
  */
 export function InsightsPanel({
@@ -64,12 +62,6 @@ export function InsightsPanel({
           label="Activity"
           active={active === "activity"}
           onClick={() => onSelect("activity")}
-        />
-        <PanelNavItem
-          icon={GitPullRequest}
-          label="Pull requests"
-          active={active === "diff" || active === "pull-requests" || active === "prs"}
-          onClick={() => onSelect("diff")}
         />
         <PanelNavItem
           icon={CheckCheck}

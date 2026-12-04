@@ -407,7 +407,11 @@ describe("app Work and Threads routing", () => {
     expect(fetch).not.toHaveBeenCalledWith("/api/sessions/recent-run/resume", { method: "POST" });
 
     const insights = within(screen.getByRole("navigation", { name: "Insights navigation" }));
-    fireEvent.click(insights.getByRole("button", { name: "Pull requests" }));
+    // Pull requests left navigation; it is still reachable by link.
+    await act(async () => {
+      window.history.pushState(null, "", "/diff/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
     const diffRun = await screen.findByRole("combobox", { name: "Select run for diff inspection" });
     fireEvent.change(diffRun, { target: { value: otherRun.runId } });
     fireEvent.click(insights.getByRole("button", { name: "Usage" }));
