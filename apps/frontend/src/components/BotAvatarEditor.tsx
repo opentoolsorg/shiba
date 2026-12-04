@@ -11,6 +11,7 @@ import {
 } from "@shiba/shared";
 import { AgentMascot } from "./AgentMascot";
 import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/Dialog";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 
 const ACC_LABEL: Record<string, string> = {
   none: "No glyph", pen: "Pen", wrench: "Wrench", coffee: "Cup", loupe: "Loupe", megaphone: "Megaphone",
@@ -126,24 +127,16 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
             </div>
           </div>
 
-          <div role="tablist" aria-label="Avatar sources" className="flex gap-1 border-b border-[var(--border-1)] pb-1">
+          <Tabs value={tab} onValueChange={(next) => { if (next) setTab(next as TabId); }}>
+          <TabsList aria-label="Avatar sources" className="gap-1 pb-1">
             {TABS.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === entry.id}
-                aria-controls={`${base}-${entry.id}`}
-                className={`min-h-11 px-3 text-xs font-medium ${tab === entry.id ? "bg-[var(--secondary)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:text-[var(--fg)] hover:bg-[var(--secondary)]/60"} ${FOCUS_RING}`}
-                onClick={() => setTab(entry.id)}
-              >
+              <TabsTab key={entry.id} value={entry.id} className={`min-h-11 px-3 text-xs font-medium data-[selected]:bg-[var(--secondary)] ${FOCUS_RING}`}>
                 {entry.label}
-              </button>
+              </TabsTab>
             ))}
-          </div>
+          </TabsList>
 
-          {tab === "shapes" ? (
-            <div id={`${base}-shapes`} role="tabpanel" aria-label="Shapes" className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+          <TabsPanel value="shapes" id={`${base}-shapes`} aria-label="Shapes" className="grid grid-cols-4 gap-2 sm:grid-cols-6">
               {AGENT_AVATAR_VARIANTS.map((variant) => {
                 const selected = variantChoice?.variant === variant.id;
                 return (
@@ -162,11 +155,9 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                   </button>
                 );
               })}
-            </div>
-          ) : null}
+          </TabsPanel>
 
-          {tab === "icons" ? (
-            <div id={`${base}-icons`} role="tabpanel" aria-label="Icons" className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+          <TabsPanel value="icons" id={`${base}-icons`} aria-label="Icons" className="grid grid-cols-4 gap-2 sm:grid-cols-6">
               {iconVariants.map((variant) => {
                 const selected = variantChoice?.variant === variant.id;
                 return (
@@ -185,15 +176,13 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                   </button>
                 );
               })}
-            </div>
-          ) : null}
+          </TabsPanel>
 
-          {tab === "upload" ? (
-            <div id={`${base}-upload`} role="tabpanel" aria-label="Upload" className="border border-dashed border-[var(--border-1)] px-3 py-4 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+          <TabsPanel value="upload" id={`${base}-upload`} aria-label="Upload" className="border border-dashed border-[var(--border-1)] px-3 py-4 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
               <p className="font-medium text-[var(--fg)]">Uploaded portraits are not available yet.</p>
               <p className="mt-1">A portrait has to be re-encoded and checked before an employee can wear it, and that service is not switched on in this workspace. Use a shape and shell instead — they render everywhere without a network request.</p>
-            </div>
-          ) : null}
+          </TabsPanel>
+          </Tabs>
 
           <div>
             <p className="mb-1.5 text-[11px] font-medium text-[var(--muted-foreground-2)]">Shell</p>

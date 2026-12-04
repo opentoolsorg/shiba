@@ -6,6 +6,7 @@ import { DiffViewer } from "./DiffViewer";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunLivePanel } from "./RunLivePanel";
 import { extractCompletedDiff } from "../ui-helpers";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 
 export interface RunProofSnapshot {
   screenshotUrl: string | null;
@@ -39,21 +40,16 @@ export function RunThreadPanel(props: RunThreadPanelProps): JSX.Element {
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap gap-1 border-b border-[var(--border-1)] pb-2" role="tablist" aria-label="Run views">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={`min-h-9 px-3 text-xs ${tab === item.id ? "border border-[var(--accent-border)] text-[var(--text-link)]" : "border border-transparent text-[var(--muted-foreground-2)]"}`}
-            onClick={() => onTabChange(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <Tabs value={tab} onValueChange={(next) => { if (next) onTabChange(next as RunThreadTab); }}>
+        <TabsList aria-label="Run views" className="flex-wrap gap-1 pb-2">
+          {TABS.map((item) => (
+            <TabsTab key={item.id} value={item.id} className="min-h-9 border border-transparent px-3 text-xs data-[selected]:border-[var(--accent-border)] data-[selected]:text-[var(--text-link)]">
+              {item.label}
+            </TabsTab>
+          ))}
+        </TabsList>
       {stopReason ? <p className="text-xs text-[var(--warning-fg)]" role="status">Stopped: {stopReason}</p> : null}
+      <TabsPanel key={tab} value={tab}>
       {tab === "conversation" ? conversation ?? <p className="text-sm text-[var(--muted-foreground-2)]">No conversation loaded.</p> : null}
       {tab === "timeline" && props.thread?.length ? (
         <ol className="flex flex-col gap-2 text-sm">
@@ -109,6 +105,8 @@ export function RunThreadPanel(props: RunThreadPanelProps): JSX.Element {
           ) : null}
         </div>
       ) : null}
+      </TabsPanel>
+      </Tabs>
     </section>
   );
 }

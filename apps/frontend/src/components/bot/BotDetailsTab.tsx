@@ -5,6 +5,7 @@ import { BOT_TOOL_STATE_LABEL, type BotToolRow } from "../../bot-tools";
 import type { EmployeeRuntimeMemory, EmployeeRuntimeMemoryFile, EmployeeRuntimeRoutine, EmployeeRuntimeState } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { BotRuntimeChat } from "./BotRuntimeChat";
+import { TabsPanel } from "../ui/Tabs";
 
 export interface BotModelOption {
   id: string;
@@ -475,7 +476,7 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
   const dirty = instructions.trim() !== instructionsSaved.trim();
 
   return (
-    <div role="tabpanel" id="agent-panel-details" aria-labelledby="agent-tab-details" className="flex flex-col pt-2">
+    <TabsPanel value="details" id="agent-panel-details" className="flex flex-col pt-2">
       <section aria-label="Agent information" className="flex flex-col">
       <Disclosure
         id={`${generated}-model`}
@@ -613,6 +614,6 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
 
       </section>
       <div className="pt-2"><BotNotice notice={notice} /></div>
-    </div>
+    </TabsPanel>
   );
 }

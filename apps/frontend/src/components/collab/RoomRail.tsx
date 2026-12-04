@@ -1,5 +1,6 @@
 import type { FormEvent, JSX } from "react";
 import type { CollabRoomKind } from "@shiba/shared";
+import { SegmentedControlItem, SegmentedControlRoot, SegmentedControlSelection } from "../ui/Tabs";
 
 type RoomListTab = CollabRoomKind | "saved";
 
@@ -52,31 +53,29 @@ export function RoomRail({
 }): JSX.Element {
   return (
     <aside aria-label="Group chats" className="flex min-w-0 flex-col gap-3 border border-[var(--line)] bg-[var(--card)] p-3">
-      <div role="tablist" aria-label="Conversation kinds" className="flex flex-wrap gap-1 border-b border-[var(--line)] pb-2">
-        {(
-          [
-            { id: "channel" as const, label: "Channels" },
-            { id: "dm" as const, label: "DMs" },
-            { id: "room" as const, label: "Rooms" },
-            { id: "saved" as const, label: "Saved" },
-          ] as const
-        ).map((tab) => {
-          const unread = tab.id === "saved" ? 0 : tabUnread[tab.id] ?? 0;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={roomListTab === tab.id}
-              onClick={() => onTab(tab.id)}
-              className={`min-h-11 flex-1 px-1 py-1 text-[10px] font-semibold uppercase tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)] ${roomListTab === tab.id ? "border-b-2 border-[var(--navy)] text-[var(--ink)]" : "text-[var(--ink-2)]"}`}
-            >
-              {tab.label}
-              {unread > 0 ? <span className="ml-1 font-mono text-[9px] text-[var(--navy)]">({unread})</span> : null}
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedControlRoot aria-label="Conversation kinds" value={roomListTab} onValueChange={(next) => { if (next) onTab(next as RoomListTab); }} className="flex-wrap rounded-none border-[var(--line)]">
+        <SegmentedControlSelection />
+          {(
+            [
+              { id: "channel" as const, label: "Channels" },
+              { id: "dm" as const, label: "DMs" },
+              { id: "room" as const, label: "Rooms" },
+              { id: "saved" as const, label: "Saved" },
+            ] as const
+          ).map((tab) => {
+            const unread = tab.id === "saved" ? 0 : tabUnread[tab.id] ?? 0;
+            return (
+              <SegmentedControlItem
+                key={tab.id}
+                value={tab.id}
+                className="min-h-11 flex-1 border-b-0 px-1 py-1 text-[10px] font-semibold uppercase tracking-wide data-[checked]:border-b-2 data-[checked]:border-[var(--navy)] data-[checked]:text-[var(--ink)]"
+              >
+                {tab.label}
+                {unread > 0 ? <span className="ml-1 font-mono text-[9px] text-[var(--navy)]">({unread})</span> : null}
+              </SegmentedControlItem>
+            );
+          })}
+      </SegmentedControlRoot>
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-mono text-[10px] uppercase tracking-[0.12em]">
           {roomListTab === "saved" ? "Saved messages" : roomListTab}

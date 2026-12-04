@@ -28,6 +28,7 @@ import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { IntegrationLogo } from "./IntegrationLogo";
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogIconClose, DialogTitle } from "./ui/Dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "./ui/Menu";
+import { SegmentedControlItem, SegmentedControlRoot, SegmentedControlSelection } from "./ui/Tabs";
 
 type MarketplaceLogo =
   | { kind: "icon"; icon: LucideIcon }
@@ -449,13 +450,14 @@ export function CapabilityMarketplaceCatalog({
         </div>
       </div>
       {!q && !inCategory ? (
-        <div role="tablist" aria-label="Marketplace views" className="-ml-0.5 mb-1.5 flex gap-1">
+        <SegmentedControlRoot aria-label="Marketplace views" value={tab} onValueChange={(next) => { if (next) setTab(next as typeof tab); }} className="-ml-0.5 mb-1.5">
+          <SegmentedControlSelection />
           {(["browse", "added"] as const).map((id) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors ${tab === id ? "bg-[var(--panel)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:text-[var(--fg)]"}`}>
+            <SegmentedControlItem key={id} value={id} className="h-8 px-3.5 text-[13px] font-medium">
               {id === "browse" ? "Browse" : scopeLabel === "Workspace" ? "Workspace" : "Yours"}
-            </button>
+            </SegmentedControlItem>
           ))}
-        </div>
+        </SegmentedControlRoot>
       ) : null}
       {notice ? <p role="status" className="mb-3 rounded-[10px] border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--muted-foreground-1)]">{notice}</p> : null}
       {skillsLoading && !q && !inCategory && tab === "browse" ? <p className="text-xs text-[var(--muted-foreground-2)]">Loading curated skills…</p> : null}

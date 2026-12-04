@@ -136,13 +136,13 @@ describe("ExtensionSkillsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit Research" }));
     fireEvent.click(screen.getByRole("button", { name: "Share to Workspace" }));
     await waitFor(() => expect(skills[0]?.scope).toBe("workspace"));
-    fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Workspace" }));
     expect(await screen.findByText("Research notes")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit Research" }));
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     await waitFor(() => expect(skills[0]?.archivedAt).toBe(10));
-    fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Archived" }));
     expect(await screen.findByText("Research notes")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit Research" }));
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
@@ -171,9 +171,9 @@ describe("ExtensionSkillsView", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Search skills" }), { target: { value: "paragraphs" } });
     expect(screen.getByText("Writing")).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Search skills" }), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Workspace" }));
     expect(await screen.findByText("Review")).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Archived" }));
     expect(await screen.findByText("Archive me")).toBeTruthy();
   });
 
@@ -189,7 +189,7 @@ describe("ExtensionSkillsView", () => {
     }));
 
     render(<ExtensionSkillsView />);
-    fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Workspace" }));
     fireEvent.click(await screen.findByRole("button", { name: "View Shared" }));
     expect(screen.getByRole("heading", { name: "View Skill" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveProperty("disabled", true);

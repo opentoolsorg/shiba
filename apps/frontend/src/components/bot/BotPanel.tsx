@@ -1,5 +1,6 @@
-import { useId, useRef, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import { Tabs, TabsList, TabsTab } from "../ui/Tabs";
 
 export const QUIET_BUTTON =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-[var(--muted-foreground-2)] hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
@@ -74,49 +75,22 @@ export const BOT_TABS: readonly { id: BotPanelTab; label: string }[] = [
   { id: "computer", label: "Computer" },
 ];
 
-/** Segmented tab strip: one control, three targets, arrow-key roving focus. */
-export function BotTabList({ active, onChange }: { active: BotPanelTab; onChange: (tab: BotPanelTab) => void }) {
-  const refs = useRef<Array<HTMLButtonElement | null>>([]);
-  const move = (delta: number) => {
-    const index = BOT_TABS.findIndex((tab) => tab.id === active);
-    const nextIndex = (index + delta + BOT_TABS.length) % BOT_TABS.length;
-    const next = BOT_TABS[nextIndex];
-    if (!next) return;
-    onChange(next.id);
-    refs.current[nextIndex]?.focus();
-  };
+export function BotTabList({ active, onChange, children }: { active: BotPanelTab; onChange: (tab: BotPanelTab) => void; children?: ReactNode }) {
   return (
-    <div role="tablist" aria-label="Agent details tabs" className="flex gap-1 pt-1">
-      {BOT_TABS.map((tab, index) => {
-        const selected = active === tab.id;
-        return (
-          <button
+    <Tabs value={active} onValueChange={(next) => { if (next) onChange(next as BotPanelTab); }}>
+      <TabsList aria-label="Agent details tabs" className="gap-1 border-b-0 pt-1">
+        {BOT_TABS.map((tab) => (
+          <TabsTab
             key={tab.id}
-            ref={(element) => { refs.current[index] = element; }}
-            type="button"
-            role="tab"
-            id={`agent-tab-${tab.id}`}
-            aria-selected={selected}
-            aria-controls={`agent-panel-${tab.id}`}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(tab.id)}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
-              if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
-              if (event.key === "Home") { event.preventDefault(); onChange("details"); refs.current[0]?.focus(); }
-              if (event.key === "End") { event.preventDefault(); onChange("computer"); refs.current[2]?.focus(); }
-            }}
-            className={`min-h-11 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
-              selected
-                ? "text-[var(--fg)] shadow-[inset_0_-1px_0_var(--fg)]"
-                : "text-[var(--muted-foreground-2)] hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
-            }`}
+            value={tab.id}
+            className="min-h-11 rounded-md border-b-0 px-2.5 text-xs font-medium data-[selected]:shadow-[inset_0_-1px_0_var(--fg)]"
           >
             {tab.label}
-          </button>
-        );
-      })}
-    </div>
+          </TabsTab>
+        ))}
+      </TabsList>
+      {children}
+    </Tabs>
   );
 }
 
