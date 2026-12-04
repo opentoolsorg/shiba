@@ -196,12 +196,36 @@ describe("IntegrationsView native catalog", () => {
     expect((await screen.findAllByRole("heading", { name: "Capability marketplace" })).length).toBeGreaterThan(0);
     expect(screen.getByText(/Workspace discovery for employees, skills, MCP servers, connectors and memory/)).toBeTruthy();
     fireEvent.click((await screen.findAllByText("Agents directory"))[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Open capability" }));
     expect(onNavigate).toHaveBeenCalledWith("custom-agents");
     fireEvent.click(screen.getAllByText("Banked facts")[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Open capability" }));
     expect(onNavigate).toHaveBeenCalledWith("memory");
     fireEvent.click(screen.getAllByText("Hermes-style package")[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Open package import" }));
     expect(screen.getByText(/Paste a static OpenClaw, Hermes, Grok, or ChatGPT-style/)).toBeTruthy();
   }, 15000);
+
+  it("clears the catalog update state after saving the pending update draft", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input) => {
+      const url = String(input);
+      if (url === "/api/skills/library") return Response.json({ ok: true, skills: [{ slug: "review", name: "Review evidence", summary: "Check evidence carefully", installed: true, installedStatus: "active", updateAvailable: true }] });
+      if (url === "/api/skills/library/review/install") return Response.json({ ok: true, status: "active", updated: true, skill: { status: "active", version: 2, activeVersion: 1 } });
+      return Response.json({});
+    }));
+    render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" />);
+    const row = await screen.findByTestId("marketplace-row-skill-review");
+    expect(within(row).getByText("Update")).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Save update draft for Review evidence" })).toBeTruthy();
+    fireEvent.click(within(row).getByText("Review evidence"));
+    expect(screen.getByText("Save the skill update draft")).toBeTruthy();
+    expect(screen.getByText("Save the newer version as a pending draft.")).toBeTruthy();
+    expect(screen.getByText("Keep the current active version pinned and executable.")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Save update draft" }));
+    await screen.findByText(/Skill update saved as a pending draft/);
+    await waitFor(() => expect(within(row).queryByText("Update")).toBeNull());
+    expect(within(row).getByText("Review update")).toBeTruthy();
+  });
 
   it("hides the setup card when the provider is configured", async () => {
     stubIntegrationsFetch();

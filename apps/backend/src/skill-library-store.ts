@@ -45,27 +45,6 @@ export async function listSkillInstalls(env: AuditEnv, orgId: string, ownerId: s
     .filter((row): row is SkillInstallRow => row !== null);
 }
 
-/** Claim an install once, or replace only the missing/disabled skill observed by the caller. */
-export async function recordSkillInstall(
-  env: AuditEnv,
-  row: SkillInstallRow,
-  previousSkillId?: string,
-  options: SkillMutationOptions = {},
-): Promise<boolean> {
-  const guard = teamSkillWriteGuard(row.orgId, row.installedBy, options.teamGrant);
-  const result = previousSkillId === undefined
-    ? await env.AGENT_AUDIT.prepare(
-      `INSERT INTO skill_installs (org_id, library_slug, library_version, skill_id, installed_by, installed_at)
-       SELECT ?, ?, ?, ?, ?, ? WHERE 1 = 1${guard.sql}
-       ON CONFLICT(org_id, installed_by, library_slug) DO NOTHING`,
-    ).bind(row.orgId, row.librarySlug, row.libraryVersion, row.skillId, row.installedBy, row.installedAt, ...guard.values).run()
-    : await env.AGENT_AUDIT.prepare(
-      `UPDATE skill_installs SET library_version = ?, skill_id = ?, installed_at = ?
-       WHERE org_id = ? AND installed_by = ? AND library_slug = ? AND skill_id = ?${guard.sql}`,
-    ).bind(row.libraryVersion, row.skillId, row.installedAt, row.orgId, row.installedBy, row.librarySlug, previousSkillId, ...guard.values).run();
-  return result.meta.changes === 1;
-}
-
 export async function deleteSkillInstall(env: AuditEnv, orgId: string, ownerId: string, slug: string, options: SkillMutationOptions = {}): Promise<boolean> {
   const guard = teamSkillWriteGuard(orgId, ownerId, options.teamGrant);
   const result = await env.AGENT_AUDIT.prepare(
