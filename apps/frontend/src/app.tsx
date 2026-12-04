@@ -85,7 +85,6 @@ import {
   useCustomAgentOptions,
 } from "./components/CustomAgentsView";
 import { DashboardView } from "./components/DashboardView";
-import { DiffView } from "./components/DiffView";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 import {
@@ -232,6 +231,7 @@ import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-
 // Heavy views nobody opens first: kept out of the main chunk.
 const AnalyticsView = lazyView(() => import("./components/AnalyticsView").then((m) => ({ default: m.AnalyticsView })));
 const EmployeeToolPolicyView = lazyView(() => import("./components/EmployeeToolPolicyView").then((m) => ({ default: m.EmployeeToolPolicyView })));
+const DiffView = lazyView(() => import("./components/DiffView").then((m) => ({ default: m.DiffView })));
 const IntegrationsView = lazyView(() => import("./components/IntegrationsView").then((m) => ({ default: m.IntegrationsView })));
 const FilesView = lazyView(() => import("./components/knowledge/FilesView").then((m) => ({ default: m.FilesView })));
 const NotesEditor = lazyView(() => import("./components/knowledge/NotesEditor").then((m) => ({ default: m.NotesEditor })));
