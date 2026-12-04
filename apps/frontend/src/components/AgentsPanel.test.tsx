@@ -136,7 +136,7 @@ describe("AgentsPanel", () => {
     expect(screen.queryByText("Acme Corp · Workspace chief of staff")).toBeNull();
   });
 
-  it("expands an agent without navigating and triggers onNewThread with hover plus action", () => {
+  it("expands an agent with > and triggers onNewThread with the plus action", () => {
     const onSelectAgent = vi.fn();
     const onSelect = vi.fn();
     const onNewThread = vi.fn();
@@ -154,7 +154,7 @@ describe("AgentsPanel", () => {
       />,
     );
 
-    fireEvent.click(screen.getByText("Research Partner"));
+    fireEvent.click(screen.getByRole("button", { name: "Show Research Partner threads", expanded: false }));
     expect(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true })).toBeTruthy();
     expect(onSelectAgent).not.toHaveBeenCalled();
     expect(onSelect).not.toHaveBeenCalled();
@@ -164,8 +164,7 @@ describe("AgentsPanel", () => {
     expect(onNewThread).toHaveBeenCalledWith("agent-1");
   });
 
-  it("does not open a bot page from the expansion-only sidebar row", () => {
-    const onOpenAgent = vi.fn();
+  it("opens the agent from the row body without expanding it; > is the only expander", () => {
     const onSelectAgent = vi.fn();
     render(
       <AgentsPanel
@@ -174,35 +173,31 @@ describe("AgentsPanel", () => {
         active=""
         onSelect={vi.fn()}
         onSelectAgent={onSelectAgent}
-        onOpenAgent={onOpenAgent}
         onNewThread={vi.fn()}
         agents={mockAgents}
         threads={mockThreads}
       />,
     );
     fireEvent.click(screen.getByText("Research Partner"));
-    fireEvent.click(screen.getByText("Engineering Lead"));
-    expect(onOpenAgent).not.toHaveBeenCalled();
-    expect(onSelectAgent).not.toHaveBeenCalled();
+    expect(onSelectAgent).toHaveBeenCalledWith("agent-1");
+    expect(screen.getByRole("button", { name: "Show Research Partner threads", expanded: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show Research Partner threads" }));
+    expect(onSelectAgent).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Show Engineering Lead threads", expanded: true })).toBeTruthy();
   });
 
-  it("keeps the row expansion-only when no bot entry point is supplied", () => {
-    const onSelectAgent = vi.fn();
+  it("falls back to expanding the row when no open handler is supplied", () => {
     render(
       <AgentsPanel
         scope="personal"
         onScopeChange={vi.fn()}
         active=""
         onSelect={vi.fn()}
-        onSelectAgent={onSelectAgent}
         agents={mockAgents}
         threads={mockThreads}
       />,
     );
     fireEvent.click(screen.getByText("Research Partner"));
-    expect(onSelectAgent).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true })).toBeTruthy();
   });
 
@@ -303,7 +298,7 @@ describe("AgentsPanel", () => {
     expect(screen.queryByText("Competitor analysis")).toBeNull();
     const expandBtn = screen.getByRole("button", { name: "Show Research Partner threads", expanded: false });
     expect(expandBtn.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getByRole("button", { name: "Open Research Partner details" }).className).toContain("sm:opacity-0");
+    expect(screen.getByRole("button", { name: "Pin Research Partner" }).className).toContain("sm:opacity-0");
     expect(screen.getByRole("button", { name: "New thread with Research Partner" }).className).not.toContain("sm:opacity-0");
     fireEvent.click(expandBtn);
     expect(expandBtn.getAttribute("aria-expanded")).toBe("true");
