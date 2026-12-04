@@ -215,7 +215,7 @@ export function AgentsPanel({
         )}
       </PanelIconButton>
       {onNewAgent ? (
-        <PanelIconButton label="New agent" onClick={onNewAgent}>
+        <PanelIconButton label="New employee" onClick={onNewAgent}>
           <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </PanelIconButton>
       ) : null}
@@ -224,7 +224,7 @@ export function AgentsPanel({
 
   return (
     <ContextPanel
-      title="Agents"
+      title="Employees"
       actions={actions}
       scope={scope}
       onScopeChange={onScopeChange}

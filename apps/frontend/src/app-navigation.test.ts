@@ -14,7 +14,7 @@ import {
 describe("deployed navigation contracts", () => {
   it("assigns every current destination to exactly one of seven areas", () => {
     expect(APP_AREAS.map((area) => area.label)).toEqual([
-      "Agents",
+      "Employees",
       "Chats",
       "Work",
       "Files",
@@ -64,7 +64,7 @@ describe("deployed navigation contracts", () => {
       expect(navigationLabel(view)).not.toBe(view);
     }
   });
-  it("maps Alt+1..7 to Agents, Chats, Work, Files, Extensions, Automations, Settings", () => {
+  it("maps Alt+1..7 to Employees, Chats, Work, Files, Extensions, Automations, Settings", () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(areaShortcutTarget)).toEqual([
       "custom-agents",
       "threads",

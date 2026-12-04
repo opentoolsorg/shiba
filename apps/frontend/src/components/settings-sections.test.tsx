@@ -39,7 +39,7 @@ const setupStatus = {
 };
 
 describe("Sandbox section", () => {
-  it("shows the selection order, the approval note and agent-specific defaults link", async () => {
+  it("shows the selection order, the approval note and employee-specific defaults link", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
       settings: { providerId: "cloudflare" },
       effective: { source: "org", providerId: "cloudflare" },
@@ -50,7 +50,7 @@ describe("Sandbox section", () => {
     expect(screen.getByText("Task → Agent → Organization → Deployment")).toBeTruthy();
     expect(screen.getByText(/A configured provider is not permission to execute/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Bots →" })).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: "Manage agent-specific defaults →" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Manage employee-specific defaults →" }));
     expect(onNavigate).toHaveBeenCalledWith("custom-agents");
   });
 });

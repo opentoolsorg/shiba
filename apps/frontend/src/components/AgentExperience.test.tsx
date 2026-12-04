@@ -84,7 +84,7 @@ describe("agent conversation", () => {
   it("shows actual saved instructions even when the slug matches a role template", () => {
     const instructions = "Only review my supplied evidence; do not research competitors.";
     render(<AgentDetailsPanel agent={{ ...agent, config: { ...agent.config, instructions } }} onClose={vi.fn()} onEdit={vi.fn()} />);
-    const panel = screen.getByRole("complementary", { name: "Agent details" });
+    const panel = screen.getByRole("complementary", { name: "Employee details" });
     expect(panel.querySelector("[data-agent-description]")?.textContent).toBe(instructions);
     const expand = screen.getByRole("button", { name: "Show more" });
     expect(expand.getAttribute("aria-expanded")).toBe("false");
@@ -148,12 +148,12 @@ describe("agent conversation", () => {
     const toggle = vi.fn();
     render(<><AgentPageHeader name={agent.config.name} detailsOpen={false} onToggleDetails={toggle} /><AgentConversationEmpty name={agent.config.name} examples={employeeExamples(agent)} onPrefill={onPrefill} /></>);
     expect(screen.getByText("Personal")).toBeTruthy();
-    expect(screen.getByText("Agents")).toBeTruthy();
+    expect(screen.getByText("Employees")).toBeTruthy();
     expect(screen.getByText(/This is the beginning of your conversation/)).toBeTruthy();
     expect(screen.getByText(/Planning can start now. Every sandbox execution requires human approval/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Participants" }));
     expect(screen.getByText("You")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Toggle agent details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Toggle employee details" }));
     expect(toggle).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Research my top three competitors and write a one-page brief" }));
     expect(onPrefill).toHaveBeenCalledWith("Research my top three competitors and write a one-page brief");
@@ -175,11 +175,11 @@ describe("agent conversation", () => {
         onEdit={vi.fn()}
       />
     );
-    const panel = screen.getByRole("complementary", { name: "Agent details" });
+    const panel = screen.getByRole("complementary", { name: "Employee details" });
     expect(panel.className).not.toContain("absolute");
     expect(panel.className).toContain("w-full");
     expect(panel.className).toContain("xl:w-[370px]");
-    const operatingState = screen.getByRole("region", { name: "Agent operating state" });
+    const operatingState = screen.getByRole("region", { name: "Employee operating state" });
     expect(operatingState.textContent?.replace(/\s+/g, " ").trim()).toBe("Ready · None waiting · 0 recent");
     const details = screen.getByRole("region", { name: "Agent information" });
     for (const label of ["Model", "Instructions", "Tools", "Advanced"]) expect(within(details).getByText(label)).toBeTruthy();
@@ -201,7 +201,7 @@ describe("agent conversation", () => {
     expect(screen.getByText("Cloud sandbox")).toBeTruthy();
     expect(screen.getByText("docker-local")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Close agent details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close employee details" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -378,7 +378,7 @@ describe("bot profile tabs", () => {
   });
 
   it("rolls the library back and explains a refused save", async () => {
-    const save = vi.fn(async () => { throw new Error("This bot changed since it was opened."); });
+    const save = vi.fn(async () => { throw new Error("This employee changed since it was opened."); });
     render(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} onLibrarySave={save} />);
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove brief.md" }));
@@ -424,7 +424,7 @@ describe("bot profile tabs", () => {
     expect(screen.getByText("air")).toBeTruthy();
     expect(screen.getByText("Can't run this harness")).toBeTruthy();
     expect(screen.getByText("e2b")).toBeTruthy();
-    expect(screen.getByText(/No paired computer can start this bot right now/)).toBeTruthy();
+    expect(screen.getByText(/No paired computer can start this employee right now/)).toBeTruthy();
     rerender(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} runtime={{ ...runtime, error: "Local execution is not enabled on this deployment." }} />);
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("Local execution is not enabled");
@@ -444,7 +444,7 @@ describe("bot profile tabs", () => {
     render(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} runtime={runtime} />);
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
     expect(screen.getByText(/Local execution cannot run gemini on a paired computer/)).toBeTruthy();
-    expect(screen.queryByText(/No paired computer can start this bot right now/)).toBeNull();
+    expect(screen.queryByText(/No paired computer can start this employee right now/)).toBeNull();
     // No override means the deployment's default, never a required choice and
     // never a claim that a sandbox was checked or is available.
     const panel = within(screen.getByRole("tabpanel", { name: "Computer" }));
@@ -509,11 +509,11 @@ describe("bot panel workflows", () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith({ libraryFileIds: ["file_bbbbbbbbbbbb", "file_cccccccccccc"] }));
   });
 
-  it("saves instructions for this bot and reports a refused save", async () => {
-    const save = vi.fn(async () => { throw new Error("This bot changed since it was opened. Reload the latest version before saving."); });
+  it("saves instructions for this employee and reports a refused save", async () => {
+    const save = vi.fn(async () => { throw new Error("This employee changed since it was opened. Reload the latest version before saving."); });
     render(<AgentDetailsPanel agent={withFiles} onClose={vi.fn()} onEdit={vi.fn()} editing onConfigSave={save} />);
     fireEvent.click(screen.getByRole("button", { name: /^Instructions/ }));
-    fireEvent.change(screen.getByLabelText(/What this bot should do/), { target: { value: "  Cite every source.  " } });
+    fireEvent.change(screen.getByLabelText(/What this employee should do/), { target: { value: "  Cite every source.  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save instructions" }));
     await waitFor(() => expect(save).toHaveBeenCalledWith({ instructions: "Cite every source." }));
     expect((await screen.findByRole("alert")).textContent).toContain("changed since it was opened");
@@ -523,10 +523,10 @@ describe("bot panel workflows", () => {
     const save = vi.fn(async () => {});
     const { rerender } = render(<AgentDetailsPanel agent={withFiles} onClose={vi.fn()} onEdit={vi.fn()} editing onConfigSave={save} />);
     fireEvent.click(screen.getByRole("button", { name: /^Instructions/ }));
-    fireEvent.change(screen.getByLabelText(/What this bot should do/), { target: { value: "Draft only." } });
+    fireEvent.change(screen.getByLabelText(/What this employee should do/), { target: { value: "Draft only." } });
     // The same bot arrives again with a refreshed config object, as a poll would.
     rerender(<AgentDetailsPanel agent={{ ...withFiles, config: { ...withFiles.config } }} onClose={vi.fn()} onEdit={vi.fn()} editing onConfigSave={save} />);
-    expect((screen.getByLabelText(/What this bot should do/) as HTMLTextAreaElement).value).toBe("Draft only.");
+    expect((screen.getByLabelText(/What this employee should do/) as HTMLTextAreaElement).value).toBe("Draft only.");
     fireEvent.click(screen.getByRole("button", { name: "Save instructions" }));
     return waitFor(() => expect(save).toHaveBeenCalledWith({ instructions: "Draft only." }));
   });
@@ -535,7 +535,7 @@ describe("bot panel workflows", () => {
     const { rerender } = render(<AgentDetailsPanel agent={withFiles} onClose={vi.fn()} onEdit={vi.fn()} editing onConfigSave={vi.fn(async () => {})} />);
     fireEvent.click(screen.getByRole("button", { name: /^Instructions/ }));
     rerender(<AgentDetailsPanel agent={{ ...withFiles, config: { ...withFiles.config, instructions: "Changed elsewhere." } }} onClose={vi.fn()} onEdit={vi.fn()} editing onConfigSave={vi.fn(async () => {})} />);
-    expect((screen.getByLabelText(/What this bot should do/) as HTMLTextAreaElement).value).toBe("Changed elsewhere.");
+    expect((screen.getByLabelText(/What this employee should do/) as HTMLTextAreaElement).value).toBe("Changed elsewhere.");
   });
 
   it("disables every edit control when the panel has no save path", () => {
@@ -545,10 +545,10 @@ describe("bot panel workflows", () => {
     expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Details" }));
     fireEvent.click(screen.getByRole("button", { name: /^Instructions/ }));
-    expect((screen.getByLabelText(/What this bot should do/) as HTMLTextAreaElement).readOnly).toBe(true);
+    expect((screen.getByLabelText(/What this employee should do/) as HTMLTextAreaElement).readOnly).toBe(true);
   });
 
-  it("shows this bot's approved runs on the Computer tab and opens one", () => {
+  it("shows this employee's approved runs on the Computer tab and opens one", () => {
     const onOpenRun = vi.fn();
     render(<AgentDetailsPanel
       agent={withFiles}
@@ -570,10 +570,10 @@ describe("bot panel workflows", () => {
     expect(screen.getByText("1 task waiting for approval.")).toBeTruthy();
   });
 
-  it("says a persistent bot computer does not exist instead of offering a fake power control", () => {
+  it("says a persistent employee computer does not exist instead of offering a fake power control", () => {
     render(<AgentDetailsPanel agent={withFiles} onClose={vi.fn()} onEdit={vi.fn()} />);
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
-    expect(screen.getByText(/A persistent bot computer/)).toBeTruthy();
+    expect(screen.getByText(/A persistent employee computer/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /wake|start|power|take over/i })).toBeNull();
   });
 
@@ -597,7 +597,7 @@ describe("bot panel workflows", () => {
     expect(await screen.findByText("On")).toBeTruthy();
     expect(screen.getAllByText("Off").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Not granted").length).toBeGreaterThan(0);
-    expect(within(screen.getByRole("list", { name: "Bot tools" })).queryByRole("switch")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Employee tools" })).queryByRole("switch")).toBeNull();
     expect(screen.getByRole("button", { name: /Employee tool policy/ })).toBeTruthy();
   });
 
@@ -623,7 +623,7 @@ describe("bot panel workflows", () => {
 
   it("shows a loading state instead of another bot's details while the directory resolves", () => {
     render(<AgentDetailsPanel agent={undefined} directoryLoading onClose={vi.fn()} onEdit={vi.fn()} />);
-    expect(screen.getByRole("status").textContent).toBe("Loading this bot…");
+    expect(screen.getByRole("status").textContent).toBe("Loading this employee…");
     expect(screen.queryByRole("button", { name: "Edit description" })).toBeNull();
   });
 });
@@ -664,7 +664,7 @@ describe("bot run scope", () => {
     );
     openTab("Computer");
     expect(screen.getByText("Runs started in Competitor brief.")).toBeTruthy();
-    expect(screen.getByText(/This bot's 2 other threads keep their own runs/)).toBeTruthy();
+    expect(screen.getByText(/This employee's 2 other threads keep their own runs/)).toBeTruthy();
   });
 
   it("keeps a read that has not landed apart from a verified empty one", () => {
@@ -673,11 +673,11 @@ describe("bot run scope", () => {
     );
     const { rerender } = render(panel("loading"));
     openTab("Computer");
-    expect(screen.getByText("Loading this bot's runs…")).toBeTruthy();
+    expect(screen.getByText("Loading this employee's runs…")).toBeTruthy();
     rerender(panel("error"));
     expect(screen.getByText(/could not be read just now/)).toBeTruthy();
     rerender(panel("ready"));
-    expect(screen.getByText(/No run from this bot yet/)).toBeTruthy();
+    expect(screen.getByText(/No run from this employee yet/)).toBeTruthy();
   });
 
   it("carries the owning session on a captured file link", () => {
@@ -693,7 +693,7 @@ describe("bot run scope", () => {
     openTab("Library");
     const link = screen.getByRole("link", { name: "Download reports/brief.md" });
     expect(link.getAttribute("href")).toBe("/api/runs/run-9/deliverables/2?session=named-thread");
-    expect(screen.getByText(/Files captured from runs this bot started in Competitor brief/)).toBeTruthy();
+    expect(screen.getByText(/Files captured from runs this employee started in Competitor brief/)).toBeTruthy();
   });
 
   it("leaves the default session out of the link, which needs no selector", () => {

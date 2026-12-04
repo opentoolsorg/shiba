@@ -147,13 +147,13 @@ export function BotLibraryTab({
           <p className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{linkedFileIds.length}/{MAX_BOT_LIBRARY_FILES}</p>
         </div>
         <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-          Documents from this workspace that this bot's work may use. A link stores the file's id, not its bytes: opening
+          Documents from this workspace that this employee's work may use. A link stores the file's id, not its bytes: opening
           one still runs the file's own access check, so a link can never widen who may read it.
         </p>
         {linksLoading ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Checking the linked files…</p> : null}
         {linkError ? <BotSectionState tone="error" retry={() => void resolveLinks(linkedFileIds, new AbortController().signal)}>{linkError}</BotSectionState> : null}
         {links.length > 0 ? (
-          <ul aria-label="Bot library files" className="flex flex-col gap-1.5">
+          <ul aria-label="Employee library files" className="flex flex-col gap-1.5">
             {links.map((link) => (
               <li key={link.fileId} className="rounded-md border border-[var(--border-1)] bg-[var(--card)]">
                 <div className="flex items-start gap-2 px-3 py-2">
@@ -219,7 +219,7 @@ export function BotLibraryTab({
           </ul>
         ) : !linksLoading && !linkError ? (
           <BotSectionState>
-            No files linked yet. {canEdit ? "Attach a workspace or personal document to give this bot a library." : ""}
+            No files linked yet. {canEdit ? "Attach a workspace or personal document to give this employee a library." : ""}
           </BotSectionState>
         ) : null}
         {canEdit && onLinkFiles ? (
@@ -229,7 +229,7 @@ export function BotLibraryTab({
               atCap={atCap}
               busy={busy}
               onCancel={() => setPickerOpen(false)}
-              onPick={(file) => void commitLinks([...linkedFileIds, file.id], `${file.name} is now linked to this bot.`)}
+              onPick={(file) => void commitLinks([...linkedFileIds, file.id], `${file.name} is now linked to this employee.`)}
             />
           ) : (
             <button
@@ -250,18 +250,18 @@ export function BotLibraryTab({
           <p className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{runs.length} captured</p>
         </div>
         <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-          Files captured from runs this bot started{runsScope?.threadName ? ` in ${runsScope.threadName}` : ""}. They are read from the run that produced them, not from this bot.
+          Files captured from runs this employee started{runsScope?.threadName ? ` in ${runsScope.threadName}` : ""}. They are read from the run that produced them, not from this employee.
         </p>
         {runGroups.length === 0 ? (
           <BotSectionState>
             {runsScope?.state === "loading"
-              ? "Loading this bot's captured files…"
+              ? "Loading this employee's captured files…"
               : runsScope?.state === "error"
-                ? "This bot's runs could not be read just now, so nothing is listed. Reload to try again."
+                ? "This employee's runs could not be read just now, so nothing is listed. Reload to try again."
                 : `No captured output${runsScope?.threadName ? ` in ${runsScope.threadName}` : ""} yet. A completed run lists its captured files here.`}
           </BotSectionState>
         ) : (
-          <ul aria-label="Bot run outputs" className="flex flex-col gap-2">
+          <ul aria-label="Employee run outputs" className="flex flex-col gap-2">
             {runGroups.map(([runId, outputs]) => {
               const first = outputs[0];
               return (
@@ -347,7 +347,7 @@ function BotDeliverablesSection({ canEdit, deliverables, onSave, onLibraryNotice
   const add = () => {
     const path = draft.trim();
     if (!path || deliverables.includes(path)) return;
-    void commit([...deliverables, path], `${path} is now required by this bot's approvals.`);
+    void commit([...deliverables, path], `${path} is now required by this employee's approvals.`);
   };
   return (
     <section aria-labelledby="bot-library-required" className="flex flex-col gap-2">
@@ -356,7 +356,7 @@ function BotDeliverablesSection({ canEdit, deliverables, onSave, onLibraryNotice
         <p className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{deliverables.length} declared</p>
       </div>
       <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-        Paths this bot's approvals must produce. These are declarations frozen into the next approval, not files: nothing
+        Paths this employee's approvals must produce. These are declarations frozen into the next approval, not files: nothing
         is stored here until a run captures one.
       </p>
       {deliverables.length > 0 ? (
@@ -436,7 +436,7 @@ function BotFilePicker({ existing, atCap, busy, onCancel, onPick }: {
         />
         <button type="button" onClick={onCancel} className={`${QUIET_BUTTON} min-h-9 px-2 text-[11px]`}>Cancel</button>
       </div>
-      {atCap ? <p role="alert" className="text-[11px] text-[var(--destructive)]">A bot links at most {MAX_BOT_LIBRARY_FILES} files. Remove one first.</p> : null}
+      {atCap ? <p role="alert" className="text-[11px] text-[var(--destructive)]">An employee links at most {MAX_BOT_LIBRARY_FILES} files. Remove one first.</p> : null}
       {error && files === null ? <BotSectionState tone="error" retry={load}>{error}</BotSectionState> : null}
       {files === null && !error ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading your files…</p> : null}
       {files !== null && visible.length === 0 ? (

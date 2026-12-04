@@ -76,7 +76,7 @@ export function RunProgressCard({
       <p className="text-xs text-[var(--muted-foreground-2)] line-clamp-2">{run.task}</p>
       <RunStageRail stages={runStages({ approval: run.approval ? "approved" : undefined, runStatus: run.status })} />
       {destination ? <p className="text-xs text-[var(--muted-foreground-2)] break-all" data-testid="run-destination">Destination: {destination}</p> : null}
-      {run.customAgentVersion !== undefined ? <p className="text-xs text-[var(--muted-foreground-2)]" data-testid="run-agent-version">Bot profile v{run.customAgentVersion}</p> : null}
+      {run.customAgentVersion !== undefined ? <p className="text-xs text-[var(--muted-foreground-2)]" data-testid="run-agent-version">Employee profile v{run.customAgentVersion}</p> : null}
       {run.computer === true ? <RunComputerPanel runId={run.runId} sessionId={sessionId} status={run.status} display={run.computerDisplay} /> : null}
       {inFlight ? (
         <p className="text-xs text-[var(--fg)] flex items-center gap-2">

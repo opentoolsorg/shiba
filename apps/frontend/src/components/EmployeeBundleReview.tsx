@@ -53,7 +53,7 @@ export function EmployeeBundleReview({ recipe, onClose, onImported, workspaceId,
   };
   return <section aria-label="Review employee bundle" className="mt-4 min-w-0 border border-[var(--border-1)] bg-[var(--card)] p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Review {recipe.profile.name}</h3><button type="button" className={button} disabled={busy} onClick={onClose}>Close review</button></div>
-    <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">Creates a workspace-visible archived bot and personal draft skills. Restore the bot and activate selected skills only after review. No accounts are connected, permissions granted, or skills activated. Conversation history and private memory are not copied automatically. Review all included prose for private information.</p>
+    <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">Creates a workspace-visible archived employee and personal draft skills. Restore the employee and activate selected skills only after review. No accounts are connected, permissions granted, or skills activated. Conversation history and private memory are not copied automatically. Review all included prose for private information.</p>
     {translationNotice ? <div className="mt-3 border border-[var(--border-1)] bg-[var(--bg)] p-3 text-xs" role="note" aria-label={"remoteMcp" in translationNotice ? "Manifest translation report" : "Source translation report"}>
       <p><span className="font-semibold">Static translation:</span> {translationNotice.sourceFormat}; {"remoteMcp" in translationNotice ? `${translationNotice.remoteMcp.length} remote MCP requirement${translationNotice.remoteMcp.length === 1 ? "" : "s"}` : `${translationNotice.toolGrants.length} approval-required tool grant${translationNotice.toolGrants.length === 1 ? "" : "s"}`}.</p>
       {translationNotice.warnings.map((warning) => <p key={warning} className="mt-1 text-[var(--muted-foreground-2)]">{warning}</p>)}
@@ -69,7 +69,7 @@ export function EmployeeBundleReview({ recipe, onClose, onImported, workspaceId,
     {preview ? <p className="mt-3 break-all font-mono text-[10px]">Review digest: {preview.digest}</p> : !error ? <p role="status" className="mt-3 text-xs">Preparing immutable preview…</p> : null}
     <label className="mt-3 flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={reviewed} disabled={!preview || busy} onChange={(event) => setReviewed(event.target.checked)}/>I reviewed these instructions, selected skills and setup requirements.</label>
     {error ? <p role="alert" className="mt-2 text-xs text-[var(--danger)]">{error}</p> : null}
-    <button type="button" className={button} disabled={!preview || !reviewed || busy} onClick={() => void importRecipe()}>{busy ? "Importing reviewed bundle…" : "Import archived bot and draft skills"}</button>
+    <button type="button" className={button} disabled={!preview || !reviewed || busy} onClick={() => void importRecipe()}>{busy ? "Importing reviewed bundle…" : "Import archived employee and draft skills"}</button>
   </section>;
 }
 
@@ -101,8 +101,8 @@ export function EmployeeBundleExport({ employeeId, expectedVersion, onClose, wor
     finally { setBusy(false); }
   };
   return <section aria-label="Export employee bundle" className="mt-4 border border-[var(--border-1)] p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Export owned bot recipe</h3><button type="button" className={button} onClick={onClose}>Close export</button></div>
-    <p className="mt-2 text-xs">Choose up to five currently active readable skill versions from the first 50 results. Only bots with recorded personal ownership can be exported. Review prose for private information before sharing.</p>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Export owned employee recipe</h3><button type="button" className={button} onClick={onClose}>Close export</button></div>
+    <p className="mt-2 text-xs">Choose up to five currently active readable skill versions from the first 50 results. Only employees with recorded personal ownership can be exported. Review prose for private information before sharing.</p>
     {skills.map((skill) => <label key={skill.id} className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={selected.includes(skill.id)} disabled={busy || (!selected.includes(skill.id) && selected.length >= 5)} onChange={(event) => { setOutput(""); setSelected((old) => event.target.checked ? [...old, skill.id] : old.filter((id) => id !== skill.id)); }}/>{skill.name} · v{skill.activeVersion ?? skill.version}</label>)}
     <button type="button" className={`${button} mt-2`} disabled={busy} onClick={() => void exportRecipe()}>{busy ? "Exporting…" : "Prepare bundle JSON"}</button>
     {message ? <p role="status" className="mt-2 text-xs">{message}</p> : null}

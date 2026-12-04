@@ -808,10 +808,10 @@ export function TaskComposer({
       <form data-testid="task-composer" aria-label="Connected app task composer" onSubmit={handleSubmit}
         className="w-full max-w-[640px] rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-4 flex flex-col gap-3">
         {workTargetPicker}
-        <p className="text-xs text-[var(--muted-foreground-2)]">Use this bot’s granted app tools or a linked first-task brief; no repository required. Sends and coding runs still need separate approval.</p>
+        <p className="text-xs text-[var(--muted-foreground-2)]">Use this employee’s granted app tools or a linked first-task brief; no repository required. Sends and coding runs still need separate approval.</p>
         <textarea ref={textareaRef} aria-label="Task description" value={task}
           onChange={(event) => onTaskChange(event.target.value)} onKeyDown={handleKeyDown}
-          placeholder="Describe the outcome using the app resources granted to this bot"
+          placeholder="Describe the outcome using the app resources granted to this employee"
           className="min-h-24 w-full resize-y bg-transparent text-sm text-[var(--fg)] focus:outline-none" />
         {blockedReason || appToolsWorkIssue ? <p role="status" className="text-xs text-[var(--warning-fg)]">{blockedReason ?? appToolsWorkIssue}</p> : null}
         <div className="flex items-center justify-between gap-3">
@@ -1189,7 +1189,7 @@ export function TaskComposer({
         value={task}
         onChange={(event) => onTaskChange(event.target.value)}
         onKeyDown={handleKeyDown}
-placeholder={executionTargetKind === "artifact-workspace" ? "Describe the document or files to draft" : selectedCustomAgent?.expectedDeliverables?.length ? "Describe the outcome and facts this bot should use" : "What do you want to get done? Share the goal, context, and output you need."}
+placeholder={executionTargetKind === "artifact-workspace" ? "Describe the document or files to draft" : selectedCustomAgent?.expectedDeliverables?.length ? "Describe the outcome and facts this employee should use" : "What do you want to get done? Share the goal, context, and output you need."}
         rows={1}
         className={`w-full resize-none bg-transparent text-base lg:text-sm text-[var(--fg)] placeholder-[var(--muted-foreground-2)] focus:outline-none overflow-y-auto leading-relaxed ${
           hero ? "min-h-[96px] max-h-64" : "min-h-[72px] max-h-48"
@@ -1231,7 +1231,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
       {/* Selected skills removable chips */}
       {customAgentId && !selectedCustomAgent ? (
         <p role="status" className="text-[10px] text-[var(--warning-fg)] font-mono">
-          {customAgentsLoading ? "Loading bot…" : "Bot unavailable. Choose an available bot before sending."}
+          {customAgentsLoading ? "Loading employee…" : "Employee unavailable. Choose an available employee before sending."}
         </p>
       ) : null}
 
@@ -1551,7 +1551,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
 
               {onCustomAgentChange ? (
                 <div className="border-t border-[var(--border-1)] pt-2 flex flex-col gap-1.5">
-                  <span className="text-xs text-[var(--muted-foreground-1)]">Bot</span>
+                  <span className="text-xs text-[var(--muted-foreground-1)]">Employee</span>
                   <button
                     type="button"
                     role="menuitemradio"

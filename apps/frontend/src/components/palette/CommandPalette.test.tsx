@@ -67,10 +67,10 @@ describe("CommandPalette", () => {
     await vi.waitFor(() => expect(searches.length).toBe(1));
     searches[0]?.resolve({ chats: [{ roomId: "room_q", threadRootId: null, messageId: "m1", title: "qa", snippet: "target note", updatedAt: Date.now() }], tasks: [{ taskId: "task_1", title: "target task", snippet: "body", updatedAt: Date.now(), status: "in-progress" }] });
     expect(await screen.findByRole("heading", { name: "Tasks" })).toBeTruthy();
-    expect(screen.getAllByRole("heading").map((node) => node.textContent)).toEqual(["Bots", "Chats & threads", "Tasks", "Settings", "Actions"]);
+    expect(screen.getAllByRole("heading").map((node) => node.textContent)).toEqual(["Employees", "Chats & threads", "Tasks", "Settings", "Actions"]);
     expect(screen.getByRole("combobox")).toBeTruthy();
     expect(screen.getByRole("listbox")).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Bots" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Employees" })).toBeTruthy();
   });
 
   it("lists extra navigation actions before the user types a query", async () => {

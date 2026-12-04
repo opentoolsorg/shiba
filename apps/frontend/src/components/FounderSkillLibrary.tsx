@@ -169,7 +169,7 @@ function FounderLibraryContent({ workspaceId, actorId, canManage, savedSkills, o
       }} />}
       {setup ? <EmployeeBundleReview key={setup.recipe.profile.provenance?.id} recipe={setup.recipe} onClose={() => setSetup(null)} onImported={(result) => {
         if (!current(setup.signal)) return;
-        setSetup(null); setNotice(`Archived bot ${result.employeeId} and ${result.skillIds.length} draft skill(s) created. Review and restore the bot in Agents, activate selected skill versions, and configure your provider and exact integration grants before work. No executable schedule was installed.`);
+        setSetup(null); setNotice(`Archived employee ${result.employeeId} and ${result.skillIds.length} draft skill(s) created. Review and restore the employee in Employees, activate selected skill versions, and configure your provider and exact integration grants before work. No executable schedule was installed.`);
         onInstalled?.();
       }} /> : null}
     </section>
