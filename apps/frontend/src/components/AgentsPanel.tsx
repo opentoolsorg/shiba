@@ -1,4 +1,4 @@
-import { CheckSquare, ChevronRight, Command, MessageSquare, Network, PanelRight, Pin, Plus, Search, Sliders, X } from "lucide-react";
+import { CheckSquare, ChevronRight, Command, MessageSquare, Network, Pin, Plus, Search, Sliders, X } from "lucide-react";
 import { type JSX, useId, useState } from "react";
 import type { WebThread } from "../agent-threads";
 import { threadAgentId } from "../agent-threads";
@@ -347,13 +347,16 @@ export function AgentsPanel({
             }
 
             const unavailable = row.id.startsWith("unavailable:");
+            // Row body opens the agent (newest thread or its empty page); `>` is the only expander.
+            const openHandler = onSelectAgent ?? onOpenAgent;
+            const openAgent = row.agent && openHandler ? () => openHandler(row.id) : undefined;
             return (
               <li key={row.id} className="flex flex-col">
                 <div className="group relative flex min-h-11 items-center rounded-lg px-1 transition-colors hover:bg-[var(--card-hover)]">
                   <button
                     type="button"
-                    disabled={revealMatches}
-                    onClick={toggleExpanded}
+                    disabled={!openAgent && revealMatches}
+                    onClick={openAgent ?? toggleExpanded}
                     className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                   >
                     <AgentAvatar
@@ -372,17 +375,6 @@ export function AgentsPanel({
                       {progressLabel ? <span className={`block truncate text-[11px] ${progressClass}`}>{progressLabel}</span> : null}
                     </span>
                   </button>
-                  {row.agent && onOpenAgent ? (
-                    <button
-                      type="button"
-                      aria-label={`Open ${row.name} details`}
-                      title={`Open ${row.name} details`}
-                      onClick={() => onOpenAgent(row.id)}
-                      className={`${rowAction} ${hoverReveal}`}
-                    >
-                      <PanelRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  ) : null}
                   {row.agent ? (
                     <button
                       type="button"
