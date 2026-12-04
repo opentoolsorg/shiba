@@ -1,6 +1,7 @@
 import type React from "react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useOrgConnections } from "./org-connections";
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from "./ui/Dialog";
 
 export interface OnboardingModalProps {
   isOpen: boolean;
@@ -188,7 +189,6 @@ export function OnboardingModal({
   const [starterHarness, setStarterHarness] = useState("");
 
   const connections = useOrgConnections();
-  const modalTitleId = useId();
 
   useEffect(() => {
     try {
@@ -241,13 +241,9 @@ export function OnboardingModal({
   const guideReviewed = CORE_STEPS.every((s) => isStepDone(s.id));
 
   return (
-    <div
-      className="fixed inset-0 bg-[var(--overlay)] z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={modalTitleId}
-    >
-      <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-[var(--radius-button)] max-w-2xl w-full p-5 sm:p-7 shadow-[var(--sh-overlay)] my-auto text-[var(--fg)] max-h-[90dvh] flex flex-col">
+    <Dialog open={isOpen} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogBackdrop className="bg-[var(--overlay)]" />
+      <DialogContent className="max-h-[90dvh] max-w-2xl rounded-[var(--radius-button)] p-5 sm:p-7">
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--border-1)] shrink-0">
           <div className="flex items-center gap-3">
@@ -255,22 +251,20 @@ export function OnboardingModal({
               🚀
             </div>
             <div>
-              <h2 id={modalTitleId} className="text-lg font-bold text-[var(--fg)] flex items-center gap-2 text-balance">
+              <DialogTitle className="flex items-center gap-2 text-balance text-lg font-bold">
                 Quick Setup & Onboarding
-              </h2>
-              <p className="text-xs text-[var(--muted-foreground-2)] mt-0.5 text-pretty">
+              </DialogTitle>
+              <DialogDescription className="mt-0.5 text-pretty">
                 Choose the account, runtime and resources your employee needs. These options are not required for every task.
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] flex items-center justify-center text-sm font-mono transition-colors shrink-0"
+          <DialogClose
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] text-sm font-mono text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
             aria-label="Close onboarding modal"
           >
             ✕
-          </button>
+          </DialogClose>
         </div>
 
         {/* 3 Core Steps Checklist */}
@@ -636,15 +630,13 @@ export function OnboardingModal({
               Open Inbox Setup →
             </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-[var(--radius-button)] text-xs font-medium text-[var(--fg)] bg-[var(--card)] border border-[var(--border-1)] hover:bg-[var(--secondary)] transition-colors"
+          <DialogClose
+            className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-4 py-1.5 text-xs font-medium text-[var(--fg)] transition-colors hover:bg-[var(--secondary)]"
           >
             Close Guide
-          </button>
+          </DialogClose>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
