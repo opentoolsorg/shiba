@@ -57,6 +57,15 @@ export class RunOutputArchiveStore {
   freeze(id: string, reason: string): void {
     this.sql.exec("UPDATE room_output_archives SET state='incomplete',reason=? WHERE id=? AND state IN ('admitted','active')", reason, id);
   }
+  releaseRun(runId: string): void {
+    const rows = this.sql.exec<{ id: string }>(
+      "SELECT id FROM room_output_archives WHERE json_extract(reservation_json,'$.runId')=?", runId,
+    ).toArray();
+    for (const row of rows) {
+      this.sql.exec("DELETE FROM room_output_archive_events WHERE archive_id=?", row.id);
+      this.sql.exec("DELETE FROM room_output_archives WHERE id=?", row.id);
+    }
+  }
   /** Called inside the SAME transaction as display events, receipts and source ACK. */
   append(auth: ArchiveAuthorization, proof: ArchiveSourceProof, frames: RunRoomFrame[], sourceSequence: number, acknowledgedThrough: number): void {
     let row = this.get(auth.reservation.id);

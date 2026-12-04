@@ -63,8 +63,11 @@ Policy v1 freezes these limits into the approved run:
 
 `0022_run_output_archives.sql` adds the private `AGENT_AUDIT` reservation registry.
 One conditional D1 statement reserves owner and room capacity before the CLI's
-source `START`. Retrying the same exact reservation is idempotent. Unknown or
-revoked work does not release its reservation early. Expired leases no longer
+source `START`. Retrying the same exact reservation is idempotent. Once the
+orchestrator fences a run into a terminal non-success state, executor cleanup
+deletes that exact D1 reservation and its room-local copy; repeated cleanup is a
+no-op and successful runs retain their committed archive lease. Manual revocation
+is not itself a refund while work may still be in flight. Expired leases no longer
 count; room maintenance alarms remove their payload. These are logical storage
 resource limits, not an inference invoice or dollar cap.
 

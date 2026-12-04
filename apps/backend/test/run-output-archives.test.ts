@@ -12,6 +12,7 @@ import { reserveRunOutputArchive, revokeRoomOutputArchives } from "../src/run-ou
 import { ConversationRoom } from "../src/conversation-room-do.js";
 import { createRunJournalPublisher } from "../src/run-journal-publisher.js";
 import { handleRunOutputArchives } from "../src/run-output-archive-routes.js";
+import { releaseRunOutputArchiveCapacity } from "../src/run-output-archive-release.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { fakeSqlStorage } from "./fixtures/do-sql-storage.js";
 const session = vi.hoisted(() => ({ available: true, id: "native-owner", email: "owner@example.test" }));
@@ -191,7 +192,50 @@ describe("bounded private output archive, real SQLite with a native binding fixt
     f.source.state = "exited"; await p.end(17); f.source.currentEpoch = null; f.restart();
     expect(await f.read()).toMatchObject({ state: "complete", incompleteTail: false, tailUpperBound: 1, finalExitCode: 17 });
   });
-  it("reserves owner/room capacity atomically and never refunds unknown or revoked leases", async () => {
+  it("releases failed-run capacity and admits a subsequent run in the same room immediately", async () => {
+    const f = await fixture(), p = await f.publisher(); await p.accept(f.frame(1, "failed output\n"));
+    const copy = (index: number, runId: string) => ({ ...f.auth.reservation, id: String(index).repeat(64), jobId: String(index).repeat(64), runId });
+    const open = async (reservation: typeof f.auth.reservation) => {
+      await reserveRunOutputArchive(f.env, reservation);
+      const archive = await sealArchiveAuthorization(f.env, reservation);
+      await f.room().openRunJournal({ ownerId: OWNER, sessionId: "default", runId: reservation.runId },
+        { jobId: reservation.jobId, generation: reservation.envelopeHash, archive });
+    };
+    await open(copy(2, "agent-tool:approval-blocker"));
+    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations").get()).toEqual({ n: 2 });
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives").get()).toEqual({ n: 2 });
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archive_events").get()).toEqual({ n: 1 });
+    await releaseRunOutputArchiveCapacity(f.env, {
+      ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status: "error",
+    });
+    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations").get()).toEqual({ n: 1 });
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives").get()).toEqual({ n: 1 });
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archive_events").get()).toEqual({ n: 0 });
+    await open(copy(3, "agent-tool:approval-next"));
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives").get()).toEqual({ n: 2 });
+    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations").get()).toEqual({ n: 2 });
+  });
+
+  it("does not release capacity for a successful run", async () => {
+    const f = await fixture(); await f.publisher();
+    await releaseRunOutputArchiveCapacity(f.env, {
+      ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status: "completed",
+    });
+    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations").get()).toEqual({ n: 1 });
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives").get()).toEqual({ n: 1 });
+  });
+
+  it("makes terminal capacity release idempotent", async () => {
+    const f = await fixture(); await f.publisher();
+    const release = () => releaseRunOutputArchiveCapacity(f.env, {
+      ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status: "unknown",
+    });
+    await release(); await release();
+    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations").get()).toEqual({ n: 0 });
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives").get()).toEqual({ n: 0 });
+  });
+
+  it("reserves owner/room capacity atomically and retains manually revoked leases", async () => {
     const f = await fixture(), first = f.auth.reservation;
     const clone = (index: number, sessionId: string) => ({ ...first, id: String(index).repeat(64), jobId: String(index).repeat(64), sessionId });
     await reserveRunOutputArchive(f.env, first); await reserveRunOutputArchive(f.env, clone(2, "default"));

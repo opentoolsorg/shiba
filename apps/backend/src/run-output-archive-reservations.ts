@@ -27,7 +27,7 @@ export function validateArchiveReservation(value: ArchiveReservation, now = Date
     value.writeDeadline <= value.issuedAt || value.writeDeadline > value.issuedAt + 45 * 60_000 ||
     policy.expiresAt <= now || policy.expiresAt > value.issuedAt + RUN_OUTPUT_ARCHIVE_MAX_LEASE_MS) throw new Error("Output archive authority is invalid or expired.");
 }
-/** One SQLite statement reserves the entire lease before any source START. Unknown work never releases it early. */
+/** One SQLite statement reserves the entire lease before any source START. Terminal non-success cleanup deletes this exact lease; manual revocation still consumes it until expiry. */
 export async function reserveRunOutputArchive(env: ArchiveEnv, value: ArchiveReservation, now = Date.now()): Promise<void> {
   validateArchiveReservation(value, now);
   const digest = archiveReservationDigest(value), policy = value.policy;
@@ -56,4 +56,12 @@ export async function revokeRoomOutputArchives(env: ArchiveEnv, ownerId: string,
   if (!env.AGENT_AUDIT) return; // No reservation can ever have been made without this binding.
   await env.AGENT_AUDIT.prepare("UPDATE run_output_archive_reservations SET state='revoked' WHERE owner_id=? AND session_id=?")
     .bind(ownerId, sessionId).run();
+}
+export async function releaseRunOutputArchiveReservation(env: ArchiveEnv, value: {
+  ownerId: string; ownerAccountId: string; sessionId: string; runId: string;
+}): Promise<void> {
+  if (!env.AGENT_AUDIT) return;
+  await env.AGENT_AUDIT.prepare(`DELETE FROM run_output_archive_reservations
+    WHERE owner_id=? AND owner_account_id=? AND session_id=? AND run_id=?`)
+    .bind(value.ownerId, value.ownerAccountId, value.sessionId, value.runId).run();
 }

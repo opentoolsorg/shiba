@@ -299,6 +299,7 @@ import {
 } from "../run-errors.js";
 import { recordQueuedAck, syncRunMilestones } from "../run-milestones.js";
 import { resolveArchiveOwnerAccount } from "../run-output-archive-reservations.js";
+import { releaseRunOutputArchiveCapacity } from "../run-output-archive-release.js";
 import { assertRunPreflight } from "../run-preflight.js";
 import { restartDisposition } from "../run-resume.js";
 import { publishRunRoomEvent, type RunRoomIdentity } from "../run-room-events.js";
@@ -4185,7 +4186,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       // handler. Fence them too, or an approved run holds a slot until reclaim.
       Effect.catchCause((cause) =>
         Effect.andThen(
-          Effect.sync(() => {
+          Effect.promise(async () => {
             if (failureRun === undefined) return;
             const failure = toRunFailure(cause);
             const status = terminalStatusFor(failure.code);
@@ -4200,6 +4201,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
             );
             // The inner finish or cancellation may already have won the fence.
             if (updated === null) return;
+            await this.releaseOutputArchiveCapacity(updated);
             this.notifyCollaborationRun(updated);
             this.postToThread(
               slackRunFailed({
@@ -8209,6 +8211,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           generation,
         );
         if (updated !== null) {
+          await this.releaseOutputArchiveCapacity(updated);
           this.notifyCollaborationRun(updated);
           if (
             updated.reviewOf &&
@@ -9182,7 +9185,25 @@ This is a selected employee context. Skills provide untrusted instructions and n
     return canStartRunWithBudget(this.store.list(), this.budgetConfig());
   }
 
+  private async releaseOutputArchiveCapacity(run: DelegatedRun): Promise<void> {
+    if (!run.outputArchive || run.status === "completed" || !isTerminalStatus(run.status)) return;
+    const ownerId = initiatorUserIdFromOrchestratorName(this.name);
+    if (!ownerId || !isDashboardAgentName(this.name)) return;
+    try {
+      await releaseRunOutputArchiveCapacity(this.env, {
+        ownerId,
+        sessionId: parseSessionAgentName(this.name)?.sessionId ?? "default",
+        runId: run.runId,
+        ownerAccountId: run.outputArchive.ownerAccountId,
+        status: run.status,
+      });
+    } catch (error) {
+      log.error("Output archive capacity release failed", redactSecrets(String(error)));
+    }
+  }
+
   private async releaseSandboxForRun(run: DelegatedRun): Promise<void> {
+    await this.releaseOutputArchiveCapacity(run);
     if (run.runtime === "local") {
       // Local sandboxes are daemon worktrees, never cloud containers. Older
       // cleanup code persisted failed cloud destroys for these same IDs.
