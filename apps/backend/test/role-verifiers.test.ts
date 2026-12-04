@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import { assessRepositoryRunEvidence } from "../src/role-verifiers.js";
+import { verifyExpectedDeliverables } from "../src/run-deliverables.js";
+
+describe("assessRepositoryRunEvidence", () => {
+  it("rejects completion claimed over failing test evidence", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      testEvidence: { command: "pnpm test", exitCode: 1, outputTail: "1 failed" },
+      changedFiles: ["src/index.ts"],
+      declaredScope: ["src/index.ts"],
+    });
+    expect(result.status).toBe("rejected");
+    expect(result.reasons.join(" ")).toContain("exited 1");
+  });
+
+  it("rejects changed files outside the declared deliverable scope", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      testEvidence: { command: "pnpm test", exitCode: 0, outputTail: "ok" },
+      changedFiles: ["marketing/brief.md", "src/secret.ts"],
+      declaredScope: ["marketing/brief.md"],
+    });
+    expect(result.status).toBe("rejected");
+    expect(result.reasons.join(" ")).toContain("outside the declared deliverable scope");
+    expect(result.reasons.join(" ")).toContain("src/secret.ts");
+  });
+
+  it("accepts changed files inside a declared deliverable parent directory", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      testEvidence: { command: "pnpm test", exitCode: 0, outputTail: "ok" },
+      changedFiles: ["marketing/brief.md", "marketing/assets/logo.svg"],
+      declaredScope: ["marketing/brief.md"],
+    });
+    expect(result.status).toBe("verified");
+  });
+
+  it("reports unverified when no test evidence exists — never fabricates a pass", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      changedFiles: ["src/index.ts"],
+      declaredScope: ["src/index.ts"],
+    });
+    expect(result.status).toBe("unverified");
+    expect(result.reasons.join(" ")).toContain("No test evidence");
+  });
+
+  it("reports unverified when the test evidence carries no executed command", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      testEvidence: { command: "  ", exitCode: 0, outputTail: "" },
+      declaredScope: [],
+    });
+    expect(result.status).toBe("unverified");
+  });
+
+  it("does not reject failing tests when completion is not claimed", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: false,
+      testEvidence: { command: "pnpm test", exitCode: 1, outputTail: "fail" },
+      declaredScope: [],
+    });
+    expect(result.status).toBe("unverified");
+    expect(result.status).not.toBe("rejected");
+  });
+
+  it("verifies honest completion evidence", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      testEvidence: { command: "pnpm test", exitCode: 0, outputTail: "9 passed" },
+      changedFiles: ["src/index.ts"],
+      declaredScope: ["src/index.ts"],
+    });
+    expect(result.status).toBe("verified");
+  });
+});
+
+describe("verifyExpectedDeliverables verifierKind dispatch", () => {
+  const ledger = JSON.stringify([{ id: "s1", title: "Example", url: "https://example.com", evidence: "the cited fact", accessedAt: "2026-01-01" }]);
+  const report = "Findings reference the source [s1].";
+
+  it("rejects an invalid research ledger through registry dispatch", async () => {
+    await expect(
+      verifyExpectedDeliverables(
+        ["research/sources.json"],
+        [{ path: "research/sources.json", content: "not json", encoding: "utf8" }],
+        { verifierKind: "research_source_ledger" },
+      ),
+    ).rejects.toThrow(/not valid JSON/);
+  });
+
+  it("rejects uncited ledger entries through registry dispatch", async () => {
+    await expect(
+      verifyExpectedDeliverables(
+        ["research/report.md", "research/sources.json"],
+        [
+          { path: "research/report.md", content: "No citations at all.", encoding: "utf8" },
+          { path: "research/sources.json", content: ledger, encoding: "utf8" },
+        ],
+        { verifierKind: "research_source_ledger" },
+      ),
+    ).rejects.toThrow(/never cited/);
+  });
+
+  it("rejects citations of unknown source ids through registry dispatch", async () => {
+    await expect(
+      verifyExpectedDeliverables(
+        ["research/report.md", "research/sources.json"],
+        [
+          { path: "research/report.md", content: "Cites [s1] and [s99].", encoding: "utf8" },
+          { path: "research/sources.json", content: ledger, encoding: "utf8" },
+        ],
+        { verifierKind: "research_source_ledger" },
+      ),
+    ).rejects.toThrow(/unknown source ids/);
+  });
+
+  it("accepts a well-formed traceable ledger through registry dispatch", async () => {
+    const artifacts = await verifyExpectedDeliverables(
+      ["research/report.md", "research/sources.json"],
+      [
+        { path: "research/report.md", content: report, encoding: "utf8" },
+        { path: "research/sources.json", content: ledger, encoding: "utf8" },
+      ],
+      { verifierKind: "research_source_ledger" },
+    );
+    expect(artifacts.length).toBe(2);
+  });
+
+  it("legacy path trigger: research validation still applies without a verifier kind", async () => {
+    await expect(
+      verifyExpectedDeliverables(
+        ["research/sources.json"],
+        [{ path: "research/sources.json", content: "not json", encoding: "utf8" }],
+      ),
+    ).rejects.toThrow(/not valid JSON/);
+  });
+
+  it("non-research deliverables are unaffected by the dispatch", async () => {
+    const artifacts = await verifyExpectedDeliverables(
+      ["notes/out.md"],
+      [{ path: "notes/out.md", content: "plain output", encoding: "utf8" }],
+      { verifierKind: "repository_evidence" },
+    );
+    expect(artifacts.length).toBe(1);
+  });
+});
