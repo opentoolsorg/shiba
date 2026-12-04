@@ -9,7 +9,7 @@ import { z } from "zod";
 import { ownedAppConnections, integrationProviderReadError, useIntegrationOAuth } from "../integration-oauth";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { useWorkspaceIntegrationOAuth } from "../workspace-integration-oauth";
-import { workspaceAppConnections } from "../workspace-integrations-client";
+import { disconnectWorkspaceApp, workspaceAppConnections } from "../workspace-integrations-client";
 import { IntegrationLogo } from "./IntegrationLogo";
 import { catalogReadinessLabel } from "./IntegrationsBrowseCatalogDialog";
 
@@ -31,6 +31,8 @@ export interface MarketplaceConnectedApp {
   state: string;
   /** True only when the account is active AND upstream-ready/execution-ready. */
   ready: boolean;
+  /** Workspace rows carry the CAS version needed for disconnect; absent for personal rows. */
+  version?: number;
 }
 
 function connectionStatusLabel(state: string, ready: boolean): string {
@@ -163,6 +165,7 @@ export function MarketplaceApps({
                 status: ready ? "Connected" : connection.state.replaceAll("_", " "),
                 state: connection.state,
                 ready,
+                version: connection.version,
               };
             }))
           : ownedAppConnections(signal, true).then((rows) => rows.map((connection) => {
@@ -262,6 +265,33 @@ export function MarketplaceApps({
     else void personalOAuth.beginConnect(item);
   };
 
+  // Recovery never dead-ends: personal rows are replaced through the reconnect
+  // lane (replaceUnavailable); workspace rows are explicitly disconnected first
+  // because the backend refuses fresh consent over a non-revoked row.
+  const recoverConnect = (item: IntegrationProviderCatalogItem, connection: MarketplaceConnectedApp) => {
+    if (workspaceId) {
+      if (typeof connection.version !== "number") {
+        setCatalogError("This account state cannot be recovered safely. Refresh before continuing.");
+        return;
+      }
+      void (async () => {
+        try {
+          await disconnectWorkspaceApp(
+            workspaceId,
+            { id: connection.id, version: connection.version } as Parameters<typeof disconnectWorkspaceApp>[1],
+            controller.current.signal,
+          );
+          setRevision((value) => value + 1);
+          void workspaceOAuth.beginConnect(item);
+        } catch (cause) {
+          setCatalogError(cause instanceof Error ? cause.message : "Disconnect failed. Refresh and try again.");
+        }
+      })();
+    } else {
+      void personalOAuth.beginConnect(item, { reconnect: true });
+    }
+  };
+
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 lg:px-8" data-testid="marketplace-apps">
       <header className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -341,7 +371,7 @@ export function MarketplaceApps({
                           <button
                             type="button"
                             disabled={!canRecover || Boolean(connectingKey)}
-                            onClick={() => beginConnect(item)}
+                            onClick={() => recoverConnect(item, connection)}
                             className="inline-flex min-h-11 items-center gap-1 rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--text-link)] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {connectingKey === item.providerKey

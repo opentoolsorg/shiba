@@ -17,8 +17,19 @@ function catalogResponse() {
   return { items: [catalogItem], hasMore: false, total: 1 };
 }
 
+export const capturedRequests: Array<{ url: string; method: string; body: unknown }> = [];
+
 function mockFetch(connections: unknown[]) {
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+  capturedRequests.length = 0;
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    try {
+      capturedRequests.push({
+        url: typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+        method,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
+    } catch { /* non-json body */ }
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (url.includes("/api/workspace-integrations/catalog") || url.includes("/api/integrations/provider/catalog")) {
       return Response.json(catalogResponse());
@@ -28,6 +39,10 @@ function mockFetch(connections: unknown[]) {
     }
     if (url.includes("/api/integrations/provider/connections")) {
       return Response.json({ ok: true, provider: "composio", connections });
+    }
+    if (url.includes("/disconnect")) {
+      const conn = (connections[0] ?? {}) as Record<string, unknown>;
+      return Response.json({ ok: true, workspaceId: "ws_1", connection: { ...conn, state: "revoking" } });
     }
     return Response.json({ ok: true });
   }));
@@ -80,6 +95,52 @@ describe("marketplace connection state honesty", () => {
     await waitFor(() => expect(screen.queryByText("Loading the app catalog…")).toBeNull());
     expect(screen.getByText("Connected")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Resume setup" })).toBeNull();
+  });
+
+  it("workspace Resume setup disconnects the interrupted row before fresh consent", async () => {
+    mockFetch([{
+      id: "conn-1",
+      scope: "workspace",
+      workspaceId: "ws_1",
+      providerKey: "slack",
+      state: "pending",
+      upstreamReady: false,
+      version: 3,
+      generation: 1,
+      identityLabel: null,
+      authorizationFingerprint: null,
+      health: "unknown",
+      grantCount: 0,
+    }]);
+    render(<MarketplaceApps actorId="user-1" workspaceId="ws_1" workspaceRole="owner" />);
+    await waitFor(() => expect(screen.queryByText("Loading the app catalog…")).toBeNull());
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.click(screen.getByRole("button", { name: "Resume setup" }));
+    await waitFor(() => {
+      const disconnects = capturedRequests.filter((r) => r.url.includes("/disconnect") && r.method === "POST");
+      expect(disconnects.length).toBe(1);
+      expect((disconnects[0]?.body as { expectedVersion?: number } | undefined)?.expectedVersion).toBe(3);
+    });
+  });
+
+  it("personal recovery uses the reconnect lane with replaceUnavailable", async () => {
+    vi.stubGlobal("open", vi.fn(() => ({ closed: false, close: vi.fn(), opener: null, location: { replace: vi.fn() } })));
+    mockFetch([{
+      id: "conn-9",
+      providerKey: "slack",
+      provider: "composio",
+      connectionState: "reauth_required",
+      executionReady: false,
+    }]);
+    render(<MarketplaceApps actorId="user-1" />);
+    await waitFor(() => expect(screen.queryByText("Loading the app catalog…")).toBeNull());
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      const connects = capturedRequests.filter((r) => r.url.includes("/api/integrations/provider/connect") && r.method === "POST");
+      expect(connects.length).toBe(1);
+      expect((connects[0]?.body as { replaceUnavailable?: boolean } | undefined)?.replaceUnavailable).toBe(true);
+    });
   });
 
   it("error state never renders Connected and offers Try again", async () => {
