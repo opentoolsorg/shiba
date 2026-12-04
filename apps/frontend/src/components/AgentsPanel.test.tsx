@@ -87,13 +87,13 @@ describe("AgentsPanel", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Agents" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Employees" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Search employees" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     expect(onNewChat).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Search all" }));
     expect(onSearchAll).toHaveBeenCalledOnce();
-    const newBtn = screen.getByRole("button", { name: "New agent" });
+    const newBtn = screen.getByRole("button", { name: "New employee" });
     expect(newBtn).toBeTruthy();
     fireEvent.click(newBtn);
     expect(onNewAgent).toHaveBeenCalledOnce();

@@ -152,7 +152,7 @@ function matches(query: string, entry: MarketplaceEntry): boolean {
 function detailFor(entry: MarketplaceEntry): { title: string; steps: string[]; action: string; caution: string } {
   if (entry.id.startsWith("template-")) return {
     title: "Hire this employee safely",
-    steps: ["Review the role brief and instructions.", "Create the employee configuration in Agents.", "Connect only the tools it needs.", "Approve its first run before execution."],
+    steps: ["Review the role brief and instructions.", "Create the employee configuration in Employees.", "Connect only the tools it needs.", "Approve its first run before execution."],
     action: "Open agent setup",
     caution: "Hiring creates configuration only. It does not connect accounts, grant tools, or start work.",
   };
@@ -353,7 +353,7 @@ export function CapabilityMarketplaceCatalog({
     }));
     return [
       { id: "start", title: "Start here", entries: [
-        { id: "agents-directory", name: "Agents directory", description: "Review employees, role briefs, permissions and runtime state.", logo: { kind: "icon", icon: Bot } as const, status: "Core", onOpen: () => onOpenAgents?.() },
+        { id: "agents-directory", name: "Employees directory", description: "Review employees, role briefs, permissions and runtime state.", logo: { kind: "icon", icon: Bot } as const, status: "Core", onOpen: () => onOpenAgents?.() },
         { id: "memory-home", name: "Memory", description: "Open inspectable, editable and forgettable memory.", logo: { kind: "icon", icon: Brain } as const, status: "Built in", onOpen: () => onOpenMemory?.() },
       ] },
       { id: "templates", title: "Employee templates", entries: templateEntries },

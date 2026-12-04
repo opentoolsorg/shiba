@@ -78,9 +78,9 @@ export function BotComputerTab({
   return (
     <div role="tabpanel" id="agent-panel-computer" aria-labelledby="agent-tab-computer" className="flex flex-col gap-4 pt-2">
       <section aria-labelledby="bot-computer-where" className="flex flex-col gap-2">
-        <h3 id="bot-computer-where" className="text-xs font-medium text-[var(--muted-foreground-2)]">Where this bot runs</h3>
+        <h3 id="bot-computer-where" className="text-xs font-medium text-[var(--muted-foreground-2)]">Where this employee runs</h3>
         <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-          Nothing starts until a person approves the frozen task. Shiba creates the machine per approved run; a bot does
+          Nothing starts until a person approves the frozen task. Shiba creates the machine per approved run; an employee does
           not own a computer between runs.
         </p>
         <dl className="divide-y divide-[var(--border-1)] rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3">
@@ -129,23 +129,23 @@ export function BotComputerTab({
         {runtime && !runtime.loading && !runtime.error && paired.length > 0 && !runtime.localAvailable ? (
           <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
             {paired.every((computer) => computer.state === "incompatible")
-              ? `Local execution cannot run ${runtime.harness || "this harness"} on a paired computer. Change the harness, or start the bot in the cloud sandbox.`
-              : "No paired computer can start this bot right now. Free one up in Settings → Computers, or start it in the cloud sandbox."}
+              ? `Local execution cannot run ${runtime.harness || "this harness"} on a paired computer. Change the harness, or start the employee in the cloud sandbox.`
+              : "No paired computer can start this employee right now. Free one up in Settings → Computers, or start it in the cloud sandbox."}
           </p>
         ) : null}
         {runtime && !runtime.loading && !runtime.error && paired.length === 0 ? (
           <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
-            No computer is paired with this workspace. Pair one in Settings → Computers, or start the bot in the cloud sandbox.
+            No computer is paired with this workspace. Pair one in Settings → Computers, or start the employee in the cloud sandbox.
           </p>
         ) : null}
         <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
           {cloudSandbox
             ? "A cloud run starts in this sandbox only after you approve the task."
-            : "Without an override this bot runs in the deployment's sandbox: the workspace's provider, or the deployment's own fallback. Nothing starts until you approve the task."}
+            : "Without an override this employee runs in the deployment's sandbox: the workspace's provider, or the deployment's own fallback. Nothing starts until you approve the task."}
         </p>
         <BotSectionState>
-          A persistent bot computer — one machine a bot keeps between runs — does not exist in Shiba. Runs are created per
-          approval, so there is no bot machine to wake, reserve or take over here.
+          A persistent employee computer — one machine an employee keeps between runs — does not exist in Shiba. Runs are created per
+          approval, so there is no employee machine to wake, reserve or take over here.
         </BotSectionState>
       </section>
 
@@ -160,10 +160,10 @@ export function BotComputerTab({
         {runs.length === 0 ? (
           <BotSectionState>
             {runsScope?.state === "loading"
-              ? "Loading this bot's runs…"
+              ? "Loading this employee's runs…"
               : runsScope?.state === "error"
-                ? "This bot's runs could not be read just now. Reload to try again."
-                : `No run from this bot${runsScope?.threadName ? ` in ${runsScope.threadName}` : ""} yet. Queue a task and it waits for approval before anything starts.`}
+                ? "This employee's runs could not be read just now. Reload to try again."
+                : `No run from this employee${runsScope?.threadName ? ` in ${runsScope.threadName}` : ""} yet. Queue a task and it waits for approval before anything starts.`}
           </BotSectionState>
         ) : (
           <ul aria-label="Approved runs" className="flex flex-col gap-1.5">

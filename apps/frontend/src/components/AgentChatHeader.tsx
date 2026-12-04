@@ -70,8 +70,8 @@ export function AgentChatHeader({
           <li aria-hidden="true" className="hidden sm:block"><ChevronRight className="size-3.5" /></li>
           <li className="shrink-0">
             {onOpenAgents ? (
-              <button type="button" onClick={onOpenAgents} className="rounded hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Agents</button>
-            ) : "Agents"}
+              <button type="button" onClick={onOpenAgents} className="rounded hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Employees</button>
+            ) : "Employees"}
           </li>
           <li aria-hidden="true" className="shrink-0"><ChevronRight className="size-3.5" /></li>
           {thread ? (

@@ -142,7 +142,7 @@ export function StoredApprovalCard({
           <div className="flex gap-3">{runId && onInspectDiff ? <button type="button" className="min-h-11 underline" onClick={() => onInspectDiff(runId)}>Inspect diff</button> : null}{runId && onOpenEvidence ? <button type="button" className="min-h-11 underline" onClick={() => onOpenEvidence(runId)}>Evidence</button> : null}</div>
         </div>;
       })() : null}
-      {approval.customAgentVersion !== undefined ? <p className="text-xs text-[var(--muted-foreground-2)] mb-1">Bot profile v{approval.customAgentVersion}</p> : null}
+      {approval.customAgentVersion !== undefined ? <p className="text-xs text-[var(--muted-foreground-2)] mb-1">Employee profile v{approval.customAgentVersion}</p> : null}
       {approval.expectedDeliverables?.length ? (
         <div className="text-xs text-[var(--muted-foreground-2)] mb-2">
           <span className="font-semibold text-[var(--fg)]">Required files in this approval:</span>

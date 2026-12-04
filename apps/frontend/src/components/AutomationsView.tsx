@@ -727,7 +727,7 @@ export function AutomationsView({
                                     </p>
                                     <p className="text-xs text-[#71717a] dark:text-zinc-400">
                                       {a.repoUrl}
-                                      {a.customAgentId ? ` · Bot: ${a.customAgentId}` : ""}
+                                      {a.customAgentId ? ` · Employee: ${a.customAgentId}` : ""}
                                       {schedule?.cron ? ` · ${schedule.cron} (${schedule.timezone ?? "UTC"})` : ""}
                                       {a.lastSkip ? ` · Last skip: ${a.lastSkip.reason}` : ""}
                                     </p>
@@ -846,7 +846,7 @@ export function AutomationsView({
                   Start with a recipe
                 </h3>
                 <p className="mt-1 text-xs text-[#71717a] dark:text-zinc-400">
-                  Choose a repository and an optional bot to handle the workload.
+                  Choose a repository and an optional employee to handle the workload.
                 </p>
 
                 <div className="mt-4 flex flex-wrap gap-3">
@@ -859,12 +859,12 @@ export function AutomationsView({
                     className="h-9 min-w-0 flex-1 basis-64 rounded-lg border border-[#e4e4e7] bg-white px-3 text-xs text-[#0a0a0a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 min-h-11"
                   />
                   <select
-                    aria-label="Bot for new automations"
+                    aria-label="Employee for new automations"
                     value={customAgentId}
                     onChange={(e) => setCustomAgentId(e.target.value)}
                     className="h-9 rounded-lg border border-[#e4e4e7] bg-white px-3 text-xs text-[#0a0a0a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 max-w-full min-h-11"
                   >
-                    <option value="">No bot</option>
+                    <option value="">No employee</option>
                     {customAgents.map((agent) => (
                       <option key={agent.id} value={agent.id}>
                         {agent.config.name}
@@ -884,7 +884,7 @@ export function AutomationsView({
                   </h3>
                   <p className="text-xs text-[#71717a] dark:text-zinc-400">Trigger: {reviewing.cadence}</p>
                   <p className="text-xs text-[#71717a] dark:text-zinc-400">
-                    Repository: {repoUrl.trim() || "Not set"} · Bot: {customAgents.find((agent) => agent.id === customAgentId)?.config.name ?? "No bot"}
+                    Repository: {repoUrl.trim() || "Not set"} · Employee: {customAgents.find((agent) => agent.id === customAgentId)?.config.name ?? "No employee"}
                   </p>
                   <pre className="whitespace-pre-wrap rounded-lg border border-[#e4e4e7] bg-[#fafafa] p-3 text-xs text-[#0a0a0a] dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-100">
                     {reviewing.prompt}

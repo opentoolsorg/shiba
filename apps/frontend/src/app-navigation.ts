@@ -43,7 +43,7 @@ export interface AppNavItem {
 }
 
 export const APP_NAV_ITEMS: AppNavItem[] = [
-  { id: "custom-agents", label: "Agents", description: "AI employees, their tools, and chief of staff" },
+  { id: "custom-agents", label: "Employees", description: "AI employees, their tools, and chief of staff" },
   { id: "threads", label: "Chats", description: "Conversations, rooms, and live sessions" },
   { id: "work", label: "Work", description: "Needs you, tasks, approvals, and runs" },
   { id: "files", label: "Files", description: "Files, notes, projects, and outputs" },
@@ -107,7 +107,7 @@ const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "
 // Overlay order: Agents, Chats and Work are rail icons; Files, Extensions and Automations live in
 // the rail's More menu; Settings is reached from the account menu. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
-  { id: "agents", label: "Agents", defaultView: "custom-agents", views: ["custom-agents", "employee-tools", "chief-of-staff"] },
+  { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "employee-tools", "chief-of-staff"] },
   { id: "chat", label: "Chats", defaultView: "threads", views: ["threads", "collaboration", "activity"] },
   { id: "work", label: "Work", defaultView: "work", views: ["work", "home", "operations", "approvals", "tasks", "swarm", "diff"] },
   { id: "files", label: "Files", defaultView: "files", views: ["files", "notes", "projects", "outputs"] },

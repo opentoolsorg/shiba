@@ -85,7 +85,7 @@ export const SETTINGS_PAGE_NAV_GROUPS: SettingsNavGroup[] = [
       { id: "team", label: "Team", blurb: "Members, invitations & roles", icon: Users },
       { id: "groups", label: "Groups", blurb: "Authorization groups & grants", icon: Users },
       { id: "sharing", label: "Sharing", blurb: "Public links & guest policy", icon: ShieldCheck },
-      { id: "archived", label: "Archived", blurb: "Archived skills, tasks & agents", icon: Box },
+      { id: "archived", label: "Archived", blurb: "Archived skills, tasks & employees", icon: Box },
       { id: "admin", label: "Admin", blurb: "Operator console (deployment admin)", icon: ShieldCheck },
       { id: "workspace-facts", label: "Workspace facts", blurb: SETTINGS_SECTION_LABELS["workspace-facts"].blurb, icon: ShieldCheck },
       { id: "remote", label: "Remote access", blurb: "Connected computers & daemon", icon: Laptop },
@@ -414,7 +414,7 @@ function SettingsOverview({
               {
                 id: "skills",
                 title: "Templates & skills",
-                description: "Reusable agent templates and saved skills available to employees.",
+                description: "Reusable employee templates and saved skills available to employees.",
                 icon: Sparkles,
                 actions: [...view("Open agents", "custom-agents"), ...view("Open skills", "skills")],
               },

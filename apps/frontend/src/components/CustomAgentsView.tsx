@@ -395,7 +395,7 @@ function ScopedCustomAgentsView({
     setPendingTemplate(null);
     setConflict(false);
     focusName();
-    setNotice({ tone: "ok", text: `${template.label} role loaded as an editable draft. Review it before creating a bot.` });
+    setNotice({ tone: "ok", text: `${template.label} role loaded as an editable draft. Review it before creating an employee.` });
   }, [editingId, busy, focusName]);
 
   const chooseTemplate = (template: EmployeeTemplate, trigger: HTMLButtonElement) => {
@@ -427,12 +427,12 @@ function ScopedCustomAgentsView({
     setLoadError(null);
     fetch(showArchived ? "/api/custom-agents?archived=true" : "/api/custom-agents", { headers: teamWorkspaceHeaders(workspaceId) })
       .then(async (r) => {
-        if (!r.ok) throw new Error(`Bots could not be loaded (${r.status}).`);
+        if (!r.ok) throw new Error(`Employees could not be loaded (${r.status}).`);
         return (await r.json()) as { agents?: CustomAgentWire[] };
       })
       .then((body) => { if (isActive() && request === directoryRequest.current) setAgents(body.agents ?? []); })
       .catch((error: unknown) => {
-        if (isActive() && request === directoryRequest.current) setLoadError(error instanceof Error ? error.message : "Bots could not be loaded.");
+        if (isActive() && request === directoryRequest.current) setLoadError(error instanceof Error ? error.message : "Employees could not be loaded.");
       });
   }, [showArchived, workspaceId, isActive]);
 
@@ -536,8 +536,8 @@ function ScopedCustomAgentsView({
           .catch(() => ({}) as { agent?: CustomAgentWire });
         if (latest.agent) setAvatarEditorFor(latest.agent);
         setAvatarError(latest.agent
-          ? `This bot changed since you opened it. The latest version (v${latest.agent.version}) is loaded — save again to keep your avatar and leave their changes intact.`
-          : "This bot changed since you opened it. Reload the latest version, then pick the avatar again.");
+          ? `This employee changed since you opened it. The latest version (v${latest.agent.version}) is loaded — save again to keep your avatar and leave their changes intact.`
+          : "This employee changed since you opened it. Reload the latest version, then pick the avatar again.");
         return;
       }
       if (!response.ok || !body.agent) {
@@ -653,7 +653,7 @@ function ScopedCustomAgentsView({
       if (!response.ok || !body.agent) {
         setConflict(response.status === 409);
         setNotice({ tone: "err", text: response.status === 409
-          ? "This bot changed since you opened it. Your draft is preserved. Reload the latest version before saving."
+          ? "This employee changed since you opened it. Your draft is preserved. Reload the latest version before saving."
           : body.error ?? `Save failed (${response.status}).` });
       } else {
         const saved = body.agent;
@@ -662,7 +662,7 @@ function ScopedCustomAgentsView({
           return [saved, ...rest];
         });
         const created = !editingId;
-        setNotice({ tone: "ok", text: editingId ? "Bot updated." : "Bot created." });
+        setNotice({ tone: "ok", text: editingId ? "Employee updated." : "Employee created." });
         setCreatedAgentForToolSetup(created && !workspaceId ? saved : null);
         resetForm(created);
         refresh();
@@ -685,7 +685,7 @@ function ScopedCustomAgentsView({
       });
       const body = await response.json().catch(() => ({})) as { error?: string; agent?: CustomAgentWire };
       if (!isActive()) return;
-      if (!response.ok || !body.agent) throw new Error(body.error ?? `Could not ${action} bot (${response.status}).`);
+      if (!response.ok || !body.agent) throw new Error(body.error ?? `Could not ${action} employee (${response.status}).`);
       setAgents((current) => (current ?? []).filter((item) => item.id !== agent.id));
       if (action === "restore" && body.agent) {
         const restored = body.agent;
@@ -693,10 +693,10 @@ function ScopedCustomAgentsView({
         setActiveReassignRevision((current) => current + 1);
       }
       if (editingId === agent.id) resetForm();
-      setNotice({ tone: "ok", text: action === "archive" ? "Bot archived. Its conversation history is preserved." : "Bot restored." });
+      setNotice({ tone: "ok", text: action === "archive" ? "Employee archived. Its conversation history is preserved." : "Employee restored." });
       refresh();
     } catch (error) {
-      if (isActive()) setNotice({ tone: "err", text: error instanceof Error ? error.message : "Bot could not be updated." });
+      if (isActive()) setNotice({ tone: "err", text: error instanceof Error ? error.message : "Employee could not be updated." });
     } finally { if (isActive()) setBusy(false); }
   };
 
@@ -707,10 +707,10 @@ function ScopedCustomAgentsView({
       const response = await fetch(`/api/custom-agents/${encodeURIComponent(editingId)}`, { headers: teamWorkspaceHeaders(workspaceId) });
       const body = await response.json() as { agent?: CustomAgentWire; error?: string };
       if (!isActive()) return;
-      if (!response.ok || !body.agent) throw new Error(body.error ?? "Bot could not be reloaded.");
+      if (!response.ok || !body.agent) throw new Error(body.error ?? "Employee could not be reloaded.");
       startEdit(body.agent);
-      setNotice({ tone: "ok", text: "Latest bot loaded. Review it before saving." });
-    } catch (error) { if (isActive()) setNotice({ tone: "err", text: error instanceof Error ? error.message : "Bot could not be reloaded." }); }
+      setNotice({ tone: "ok", text: "Latest employee loaded. Review it before saving." });
+    } catch (error) { if (isActive()) setNotice({ tone: "err", text: error instanceof Error ? error.message : "Employee could not be reloaded." }); }
     finally { if (isActive()) setBusy(false); }
   };
 
@@ -729,7 +729,7 @@ function ScopedCustomAgentsView({
         setAgents((current) => (current ?? []).filter((agent) => agent.id !== id));
         setConfirmDeleteId(null);
         if (editingId === id) resetForm();
-        setNotice({ tone: "ok", text: "Bot deleted." });
+        setNotice({ tone: "ok", text: "Employee deleted." });
         refresh();
       }
     } catch {
@@ -766,7 +766,7 @@ function ScopedCustomAgentsView({
             {workspaceId ? "Workspace" : "Personal"}
           </span>
           <ChevronRight className="size-3.5 text-[var(--muted-foreground-3)]" aria-hidden="true" />
-          <span className="text-[var(--muted-foreground-2)]">Agents</span>
+          <span className="text-[var(--muted-foreground-2)]">Employees</span>
           <ChevronRight className="size-3.5 text-[var(--muted-foreground-3)]" aria-hidden="true" />
           <span className="font-medium text-[var(--fg)]" aria-current="page">
             {showArchived ? "Archived" : "All"}
@@ -776,8 +776,8 @@ function ScopedCustomAgentsView({
           <span className="hidden items-center gap-1.5 text-xs text-[var(--muted-foreground-2)] sm:inline-flex">
             <ShieldCheck className="size-4" aria-hidden="true" />Interactive runs require approval
           </span>
-          <button type="button" disabled={busy} className={BTN} onClick={() => { resetForm(); setShowArchived(false); focusName(); }}>New bot</button>
-          <div className="flex gap-1" role="group" aria-label="Bot directory">
+          <button type="button" disabled={busy} className={BTN} onClick={() => { resetForm(); setShowArchived(false); focusName(); }}>New employee</button>
+          <div className="flex gap-1" role="group" aria-label="Employee directory">
             {[false, true].map((archived) => (
               <button
                 key={String(archived)}
@@ -794,7 +794,7 @@ function ScopedCustomAgentsView({
                 }}
                 className={`${BTN} aria-pressed:bg-[var(--secondary)] aria-pressed:text-[var(--fg)] text-[var(--muted-foreground-2)]`}
               >
-                {archived ? "Archived bots" : "Active bots"}
+                {archived ? "Archived employees" : "Active employees"}
               </button>
             ))}
           </div>
@@ -965,15 +965,15 @@ function ScopedCustomAgentsView({
       ) : null}
 
           {agents === null && !loadError ? (
-            <div role="status" aria-busy="true" aria-label="Loading bots">
+            <div role="status" aria-busy="true" aria-label="Loading employees">
               <SkeletonLines rows={4} />
             </div>
           ) : null}
 
           {agents && agents.length === 0 ? (
             <EmptyState
-              title={showArchived ? "No archived bots" : "No bots"}
-              detail={showArchived ? "Archived bots appear here and can be restored." : "Choose New bot to save an employee, then launch it to open a thread."}
+              title={showArchived ? "No archived employees" : "No employees"}
+              detail={showArchived ? "Archived employees appear here and can be restored." : "Choose New employee to save one, then launch it to open a thread."}
             />
           ) : null}
 
@@ -1039,7 +1039,7 @@ function ScopedCustomAgentsView({
                     <p className="mt-1 break-all text-xs text-[var(--muted-foreground-2)]">Repository: {agent.config.defaultRepoUrl || "Choose a project repository when starting work"}</p>
                     {onOpenThread ? (
                       <div className="mt-3 border-t border-[var(--border-1)] pt-2">
-                        <h3 className="text-[10px] font-mono text-[var(--muted-foreground-2)]">Threads started with this bot</h3>
+                        <h3 className="text-[10px] font-mono text-[var(--muted-foreground-2)]">Threads started with this employee</h3>
                         {threadsLoading ? (
                           <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Loading threads…</p>
                         ) : threadsUnavailable ? (
@@ -1069,16 +1069,16 @@ function ScopedCustomAgentsView({
                         type="button"
                         disabled={startingAgentId !== null || busy || (Boolean(workspaceId) && !["chat", "manage"].includes(callerLevels[agent.id] ?? "none"))}
                         onClick={() => void startThread(agent)}
-                        aria-label={`Launch bot ${agent.config.name}`}
+                        aria-label={`Launch employee ${agent.config.name}`}
                         className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--accent-border)] text-[var(--text-link)] px-2 py-1 disabled:opacity-50"
                       >
-                        {startingAgentId === agent.id ? "Launching…" : "Launch bot"}
+                        {startingAgentId === agent.id ? "Launching…" : "Launch employee"}
                       </button>
                     ) : null}
                     <button type="button" disabled={busy || !canManage(agent.id)} onClick={() => void changeLifecycle(agent, showArchived ? "restore" : "archive")}
-                      aria-label={`${showArchived ? "Restore" : "Archive"} bot ${agent.config.name}`}
+                      aria-label={`${showArchived ? "Restore" : "Archive"} employee ${agent.config.name}`}
                       className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--border-1)] px-2 py-1 disabled:opacity-50">
-                      {showArchived ? "Restore bot" : "Archive bot"}
+                      {showArchived ? "Restore employee" : "Archive employee"}
                     </button>
                     {!showArchived ? <button
                       type="button"
@@ -1086,7 +1086,7 @@ function ScopedCustomAgentsView({
                       onClick={() => startEdit(agent)}
                       className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--border-1)] px-2 py-1"
                     >
-                      Edit bot
+                      Edit employee
                     </button> : null}
                     {confirmDeleteId === agent.id ? (
                       <button
@@ -1095,7 +1095,7 @@ function ScopedCustomAgentsView({
                         onClick={() => void deleteAgent(agent.id)}
                         className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--destructive)]/40 text-[var(--destructive)] px-2 py-1"
                       >
-                        Confirm delete bot
+                        Confirm delete employee
                       </button>
                     ) : (
                       <button
@@ -1104,7 +1104,7 @@ function ScopedCustomAgentsView({
                         onClick={() => setConfirmDeleteId(agent.id)}
                         className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--destructive)]/40 text-[var(--destructive)] px-2 py-1"
                       >
-                        Delete bot
+                        Delete employee
                       </button>
                     )}
                   </div>
@@ -1148,7 +1148,7 @@ function ScopedCustomAgentsView({
                   <MascotAvatar id={editingId ?? (form.slug || form.name || "new-agent")} name={form.name || "New agent"} mascotPreset={(form.mascotPreset as CustomAgentConfig["mascotPreset"]) || undefined} look={formLook(form.lookShape, form.lookColor, form.lookEyes, form.lookAcc)} avatar={savedAvatar} role={employeeRole(form.slug || form.name, (form.roleTemplateId as CustomAgentRoleTemplateId) || undefined)} size={32} decorative />
                   <div>
                     <h2 className="text-sm font-semibold text-[var(--fg)]">
-                      {editingId ? "Edit bot" : "New bot"}
+                      {editingId ? "Edit employee" : "New employee"}
                     </h2>
                     <p className="text-[11px] text-[var(--muted-foreground-2)]">
                       {editingId ? "Update your custom agent settings" : "Create a custom agent with standing instructions"}
@@ -1322,7 +1322,7 @@ function ScopedCustomAgentsView({
                   <fieldset className="flex flex-col gap-2">
                     <legend className="mb-1 text-xs font-semibold text-[var(--fg)]">Start from a role</legend>
                     <p className="text-xs text-[var(--muted-foreground-2)]">
-                      Role templates fill an editable bot draft. Tasks produce files in an approved repository. External posting needs a supported connection and separate approval.
+                      Role templates fill an editable employee draft. Tasks produce files in an approved repository. External posting needs a supported connection and separate approval.
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {EMPLOYEE_TEMPLATES.map((template) => (
@@ -1335,7 +1335,7 @@ function ScopedCustomAgentsView({
                         </button>
                       ))}
                     </div>
-                    {editingId ? <p className="text-xs text-[var(--muted-foreground-2)]">Role templates start new bots. Finish or cancel editing before choosing a role.</p> : null}
+                    {editingId ? <p className="text-xs text-[var(--muted-foreground-2)]">Role templates start new employees. Finish or cancel editing before choosing a role.</p> : null}
                   </fieldset>
                 </div>
               </details>
@@ -1491,16 +1491,16 @@ function ScopedCustomAgentsView({
                 <button
                   type="submit"
                   disabled={busy || (editingId !== null && !canManage(editingId)) || pendingTemplate !== null || !form.name.trim() || !form.instructions.trim()}
-                  aria-label={editingId ? "Save changes" : "Create bot"}
+                  aria-label={editingId ? "Save changes" : "Create employee"}
                   className={BTN_PRIMARY}
                 >
-                  {busy ? "Saving…" : editingId ? "Save changes" : "Create bot"}
+                  {busy ? "Saving…" : editingId ? "Save changes" : "Create employee"}
                 </button>
               </div>
               </section>
                 </div>
               </div>
-              {conflict ? <button type="button" disabled={busy} onClick={() => void reloadEditingAgent()} className="self-start text-xs text-[var(--text-link)]">Reload latest bot</button> : null}
+              {conflict ? <button type="button" disabled={busy} onClick={() => void reloadEditingAgent()} className="self-start text-xs text-[var(--text-link)]">Reload latest employee</button> : null}
             </form>
           ) : null}
         </div>

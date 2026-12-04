@@ -2931,8 +2931,8 @@ export function App(): React.JSX.Element {
       ) {
         setNotice(
           customAgentsLoading
-            ? "Wait for the selected bot to load before sending."
-            : "The selected bot is unavailable. Choose an available bot before sending.",
+            ? "Wait for the selected employee to load before sending."
+            : "The selected employee is unavailable. Choose an available employee before sending.",
         );
         return;
       }
@@ -2984,7 +2984,7 @@ export function App(): React.JSX.Element {
             localComputersError ??
               (localComputersLoading
                 ? "Wait for paired computers to be checked before sending."
-                : "Choose an online paired computer that supports this bot before sending."),
+                : "Choose an online paired computer that supports this employee before sending."),
           );
           return;
         }
@@ -3122,7 +3122,7 @@ export function App(): React.JSX.Element {
               ? "Queued — approve the run card to execute on this computer."
               : executionTargetKind === "artifact-workspace"
                 ? "Draft queued — review and approve the run card before the cloud sandbox starts."
-                : "Bot task queued — review and approve the run card to launch it.",
+                : "Employee task queued — review and approve the run card to launch it.",
           );
           refreshRuns();
           if (
@@ -3927,7 +3927,7 @@ export function App(): React.JSX.Element {
     const botNames = new Map(customAgentRecords.map((record) => [record.id, record.config.name]));
     const botOf = (session: WebThread) => {
       const id = threadAgentId(session);
-      return id ? { id, name: botNames.get(id) ?? "Unavailable bot" } : undefined;
+      return id ? { id, name: botNames.get(id) ?? "Unavailable employee" } : undefined;
     };
     const items: SessionItem[] = webSessions.map((session) => ({
       id: session.id,
@@ -4047,7 +4047,7 @@ export function App(): React.JSX.Element {
                 // The page keeps the bot it was opened from; only the thread it
                 // pointed at is gone, so the panel explains that and offers Start.
                 setBotPageMessage(
-                  "That thread was removed from this workspace. Start a new one with this bot.",
+                  "That thread was removed from this workspace. Start a new one with this employee.",
                 );
               } else {
                 setNotice("That session no longer exists — it was removed from the list.");
@@ -4361,7 +4361,7 @@ export function App(): React.JSX.Element {
       const employee = customAgentRecordsRef.current.find((profile) => profile.id === employeeId);
       if (!employee)
         throw new Error(
-          "This bot is no longer in this workspace. Reload to see the current directory.",
+          "This employee is no longer in this workspace. Reload to see the current directory.",
         );
       applyCustomAgentRecord(
         await saveBotDeliverables(employee, deliverables, teamWorkspaceId || undefined),
@@ -4377,7 +4377,7 @@ export function App(): React.JSX.Element {
       const employee = customAgentRecordsRef.current.find((profile) => profile.id === employeeId);
       if (!employee)
         throw new Error(
-          "This bot is no longer in this workspace. Reload to see the current directory.",
+          "This employee is no longer in this workspace. Reload to see the current directory.",
         );
       applyCustomAgentRecord(await saveBotConfig(employee, edit, teamWorkspaceId || undefined));
     },
@@ -6047,7 +6047,7 @@ export function App(): React.JSX.Element {
                               openView("team");
                             },
                           },
-                          { label: "Edit agent", onSelect: () => openView("custom-agents") },
+                          { label: "Edit employee", onSelect: () => openView("custom-agents") },
                         ]}
                       />
                       {showEmployeeOnboarding ? (

@@ -95,6 +95,6 @@ describe("AgentComposerShell", () => {
   it("says so when there are no agents to mention", () => {
     render(<Harness list={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Mention" }));
-    expect(screen.getByText("No agents to mention")).toBeTruthy();
+    expect(screen.getByText("No employees to mention")).toBeTruthy();
   });
 });

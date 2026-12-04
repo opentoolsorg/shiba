@@ -98,7 +98,7 @@ describe("SettingsPage", () => {
     expect(screen.getByText("Cloudflare Access required")).toBeTruthy();
     expect(screen.getByText(/An empty approver list means nobody can approve from Slack/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /install slack/i })).toBeNull();
-    for (const [name, view] of [["Manage agents →", "custom-agents"], ["Open rooms →", "collaboration"], ["Review approvals →", "approvals"], ["Open Mailbox →", "inbox"], ["Review Slack installations in Integrations →", "integrations"]] as const) {
+    for (const [name, view] of [["Manage employees →", "custom-agents"], ["Open rooms →", "collaboration"], ["Review approvals →", "approvals"], ["Open Mailbox →", "inbox"], ["Review Slack installations in Integrations →", "integrations"]] as const) {
       fireEvent.click(screen.getByRole("button", { name }));
       expect(onNavigate).toHaveBeenLastCalledWith(view);
     }

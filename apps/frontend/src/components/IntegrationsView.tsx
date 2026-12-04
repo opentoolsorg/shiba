@@ -221,7 +221,7 @@ function WorkspaceCapabilityMarketplace({ workspaceId, onNavigate }: { workspace
           <button type="button" onClick={() => setShowPluginImport(false)} className="min-h-9 border border-[var(--border-1)] px-2.5 text-xs">Close</button>
         </div>
         {message ? <p role="status" className="mt-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{message}</p> : null}
-        {bundleRecipe ? <EmployeeBundleReview workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`Imported archived bot with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
+        {bundleRecipe ? <EmployeeBundleReview workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`Imported archived employee with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
         <div className="mt-3"><AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} /></div>
       </div>
     </div> : null}
@@ -861,7 +861,7 @@ function PersonalIntegrationsView({
             <div className="mx-auto max-w-6xl">
               <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
                 <h3 className="text-sm font-semibold">Hire from reviewed role briefs</h3>
-                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">These are the same templates available in the Agents directory. Hiring creates configuration only; model access, tools, repositories, schedules, and execution still require explicit setup and approval.</p>
+                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">These are the same templates available in the Employees directory. Hiring creates configuration only; model access, tools, repositories, schedules, and execution still require explicit setup and approval.</p>
                 <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {AGENT_TEMPLATES.map((template) => (
                     <article key={template.id} className="flex min-h-44 flex-col rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-4">
@@ -881,7 +881,7 @@ function PersonalIntegrationsView({
               <h3 className="text-sm font-semibold">Import a static agent package</h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">Works the same in a local self-hosted Worker and a cloud deployment because translation uses the same authenticated `/api/employee-bundles/manifest-preview` route. Remote MCP entries are requirements only until you connect and grant them separately.</p>
               {marketplaceMessage ? <p role="status" className="mt-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{marketplaceMessage}</p> : null}
-              {bundleRecipe ? <EmployeeBundleReview recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMarketplaceMessage(`Imported archived bot with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
+              {bundleRecipe ? <EmployeeBundleReview recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMarketplaceMessage(`Imported archived employee with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
               <AgentPackageManifestImport onTranslated={(recipe, notice) => { setMarketplaceMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} />
             </div>
           </div>
@@ -992,7 +992,7 @@ function PersonalIntegrationsView({
                   : undefined
               }
             >
-              <p>Approve runs and talk to your agents from Slack.</p>
+              <p>Approve runs and talk to your employees from Slack.</p>
               <p className="mt-0.5 text-[11px]">
                 Requires credentials from a real Slack app. Present credential values do not prove live Slack access or delivery.
               </p>

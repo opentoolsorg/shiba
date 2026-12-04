@@ -16,7 +16,7 @@ describe("WorkOrganizationView", () => {
   it("renders the workspace heading, subtitle and chief of staff card", () => {
     render(<WorkOrganizationView employees={[]} user={{ name: "Prince" }} />);
     expect(screen.getByRole("heading", { name: "Prince’s workspace" })).toBeDefined();
-    expect(screen.getByText("Workspace agents and member chiefs of staff.")).toBeDefined();
+    expect(screen.getByText("Workspace employees and member chiefs of staff.")).toBeDefined();
     const chief = screen.getByTestId("organization-chief-card");
     expect(chief.textContent).toContain("Shiba");
     expect(chief.textContent).toContain("Workspace chief of staff");
@@ -109,8 +109,8 @@ describe("WorkOrganizationView", () => {
     const onOpen = vi.fn();
     render(<WorkOrganizationView employees={employees} onOpen={onOpen} />);
 
-    expect(screen.getByRole("list", { name: "Workspace agents" })).toBeDefined();
-    expect(screen.getByText("Workspace agents (3)")).toBeDefined();
+    expect(screen.getByRole("list", { name: "Workspace employees" })).toBeDefined();
+    expect(screen.getByText("Workspace employees (3)")).toBeDefined();
     expect(screen.getByRole("list", { name: "Member chiefs of staff" }).children).toHaveLength(1);
     expect(screen.queryByTestId("organization-empty-state")).toBeNull();
     expect(screen.getByTestId("avatar-emp-1")).toBeDefined();

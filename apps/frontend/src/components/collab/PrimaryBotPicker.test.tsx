@@ -5,7 +5,7 @@ import { PrimaryBotPicker } from "./PrimaryBotPicker";
 
 const agents = [{ slug: "fixer", name: "Fixer" }, { slug: "reviewer", name: "Reviewer" }];
 const response = (actorId: string, source = "saved") => Response.json({ actorId, source });
-const picker = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Primary bot" });
+const picker = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Primary employee" });
 
 function pendingResponse() {
   let resolve!: (response: Response) => void;
@@ -31,7 +31,7 @@ describe("PrimaryBotPicker", () => {
     await act(async () => pending.resolve(response("agent:fixer", "default")));
     await waitFor(() => expect(picker().value).toBe("agent:fixer"));
     expect(picker().disabled).toBe(false);
-    expect(screen.getByText(/Using the earliest saved bot/)).toBeDefined();
+    expect(screen.getByText(/Using the earliest saved employee/)).toBeDefined();
   });
 
   it.each(["http", "network"])("restores the confirmed value after a %s save failure", async (failure) => {
@@ -87,7 +87,7 @@ describe("PrimaryBotPicker", () => {
     render(<PrimaryBotPicker workspaceId="ws_first" agents={agents} />);
     await screen.findByRole("alert");
     expect(picker().disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Retry loading primary bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry loading primary employee" }));
     await waitFor(() => expect(picker().value).toBe("agent:fixer"));
     expect(screen.queryByRole("alert")).toBeNull();
   });

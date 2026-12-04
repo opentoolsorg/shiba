@@ -297,7 +297,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
     <div className="mx-auto max-w-5xl space-y-6 p-6">
       {error ? <StatusNotice tone="err">{error}</StatusNotice> : null}
       {notice ? <StatusNotice tone="ok"><span className="inline-flex flex-wrap items-center gap-2">{notice}{undoReceipt ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void undoLevelChange()}>Undo level change</button> : null}</span></StatusNotice> : null}
-      {!employees.length ? <StatusNotice tone="info">Create a bot profile first. This page only configures tool access for existing profiles.</StatusNotice> : null}
+      {!employees.length ? <StatusNotice tone="info">Create an employee profile first. This page only configures tool access for existing profiles.</StatusNotice> : null}
       {!principals.some((principal) => principal.live) ? <StatusNotice tone="info">No active MCP principals are registered. Existing grants can still be revoked; granting requires an active principal.</StatusNotice> : null}
 
       <section className="border border-[var(--border-1)] bg-[var(--card)] p-5 space-y-4">

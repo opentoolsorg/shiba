@@ -132,10 +132,10 @@ describe("six-area desktop shell", () => {
     expect(within(rail).getAllByLabelText("3 pending approvals")).toHaveLength(1);
     expect(within(rail).queryByRole("button", { name: "Home" })).toBeNull();
   });
-  it("lists Agents, Chats and Work first, in that order", () => {
+  it("lists Employees, Chats and Work first, in that order", () => {
     render(<AppNavRail activeView="work" onNavigate={vi.fn()} />);
     const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(rail).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Agents", "Chats", "Work", "More"]);
+    expect(within(rail).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Employees", "Chats", "Work", "More"]);
   });
   it("preserves collapse focus across shortcuts without stealing main-stage focus", () => {
     function Navigation() {
