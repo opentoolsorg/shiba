@@ -70,10 +70,10 @@ export function useWorkspaceIntegrationOAuth(options: {
       window.clearInterval(timer); window.removeEventListener("focus", focus);
     };
   }, [options.workspaceId, options.actorId, options.canManage, current]);
-  const beginConnect = useCallback(async (item: IntegrationProviderCatalogItem) => {
+  const beginConnect = useCallback(async (item: IntegrationProviderCatalogItem, options: { popup?: Window | null } = {}) => {
     const scope = latest.current;
     if (!mounted.current || pending.current || !scope.canManage || !scope.actorId || !item.connectable) return;
-    const popup = window.open("about:blank", "_blank", "width=520,height=720");
+    const popup = options.popup ?? window.open("about:blank", "_blank", "width=520,height=720");
     if (!popup) { setError("Allow a new sign-in window for Shiba, then try again."); return; }
     try { popup.opener = null; if (popup.opener !== null) throw new Error("isolation_unavailable"); }
     catch { popup.close(); setError("The sign-in window could not be isolated. No account was connected."); return; }

@@ -9,7 +9,7 @@ import { z } from "zod";
 import { ownedAppConnections, integrationProviderReadError, useIntegrationOAuth } from "../integration-oauth";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { useWorkspaceIntegrationOAuth } from "../workspace-integration-oauth";
-import { workspaceAppConnections } from "../workspace-integrations-client";
+import { disconnectWorkspaceApp, workspaceAppConnections } from "../workspace-integrations-client";
 import { IntegrationLogo } from "./IntegrationLogo";
 import { catalogReadinessLabel } from "./IntegrationsBrowseCatalogDialog";
 
@@ -27,6 +27,24 @@ export interface MarketplaceConnectedApp {
   label: string;
   detail: string;
   status: string;
+  /** Raw backend connection state (e.g. active/pending/error/reauth_required); never synthesized. */
+  state: string;
+  /** True only when the account is active AND upstream-ready/execution-ready. */
+  ready: boolean;
+  /** Workspace rows carry the CAS version/generation needed for disconnect validation; absent for personal rows. */
+  version?: number;
+  generation?: number;
+}
+
+function connectionStatusLabel(state: string, ready: boolean): string {
+  if (ready) return "Connected";
+  if (state === "pending") return "Setup incomplete";
+  if (state === "revoking") return "Disconnecting";
+  if (state === "revoked") return "Disconnected";
+  if (state === "reauth_required") return "Sign-in expired";
+  if (state === "unavailable") return "Unavailable";
+  if (state === "error" || state === "unknown") return "Needs attention";
+  return "Needs attention";
 }
 
 export type MarketplaceConnectionsState =
@@ -138,20 +156,33 @@ export function MarketplaceApps({
       const connectionRequest = options.append || actorId === null
         ? Promise.resolve(null)
         : workspaceId
-          ? workspaceAppConnections(workspaceId, signal).then((body) => body.connections.map((connection) => ({
-              id: connection.id,
-              providerKey: connection.providerKey,
-              label: connection.providerKey,
-              detail: connection.identityLabel ?? "Workspace-shared account",
-              status: connection.state === "active" && connection.upstreamReady ? "Connected" : connection.state.replaceAll("_", " "),
-            })))
-          : ownedAppConnections(signal).then((rows) => rows.map((connection) => ({
-              id: connection.id,
-              providerKey: connection.providerKey,
-              label: connection.providerKey,
-              detail: connection.identityLabel ?? "Owned app account",
-              status: connection.executionReady === false ? "Connected · action unverified" : "Connected",
-            })));
+          ? workspaceAppConnections(workspaceId, signal).then((body) => body.connections.map((connection) => {
+              const ready = connection.state === "active" && connection.upstreamReady === true;
+              return {
+                id: connection.id,
+                providerKey: connection.providerKey,
+                label: connection.providerKey,
+                detail: connection.identityLabel ?? "Workspace-shared account",
+                status: ready ? "Connected" : connection.state.replaceAll("_", " "),
+                state: connection.state,
+                ready,
+                version: connection.version,
+                generation: connection.generation,
+              };
+            }))
+          : ownedAppConnections(signal, true).then((rows) => rows.map((connection) => {
+              const state = connection.connectionState ?? "active";
+              const ready = state === "active" && connection.executionReady !== false;
+              return {
+                id: connection.id,
+                providerKey: connection.providerKey,
+                label: connection.providerKey,
+                detail: connection.identityLabel ?? "Owned app account",
+                status: ready ? "Connected" : connectionStatusLabel(state, false),
+                state,
+                ready,
+              };
+            }));
       const [catalog, nextConnections] = await Promise.all([catalogRequest, connectionRequest]);
       if (!active()) return;
       const pageItems = catalog.items as CatalogItem[];
@@ -212,7 +243,14 @@ export function MarketplaceApps({
   const oauthError = workspaceId ? workspaceOAuth.error : personalOAuth.error;
   const oauthNotice = workspaceId ? workspaceOAuth.notice : personalOAuth.notice;
   const connectingKey = workspaceId ? workspaceOAuth.connectingKey : personalOAuth.connectingKey;
-  const connectedKeys = useMemo(() => new Set(connections.map((connection) => connection.providerKey)), [connections]);
+  const connectionsByKey = useMemo(() => {
+    const map = new Map<string, MarketplaceConnectedApp>();
+    for (const connection of connections) {
+      const existing = map.get(connection.providerKey);
+      if (!existing || (connection.ready && !existing.ready)) map.set(connection.providerKey, connection);
+    }
+    return map;
+  }, [connections]);
   const groups = useMemo(() => {
     const grouped = new Map<string, CatalogItem[]>();
     for (const item of items) {
@@ -227,6 +265,52 @@ export function MarketplaceApps({
   const beginConnect = (item: IntegrationProviderCatalogItem) => {
     if (workspaceId) void workspaceOAuth.beginConnect(item);
     else void personalOAuth.beginConnect(item);
+  };
+
+  // Recovery never dead-ends: personal rows are replaced through the reconnect
+  // lane (replaceUnavailable); workspace rows are explicitly disconnected first
+  // because the backend refuses fresh consent over a non-revoked row.
+  const recoverConnect = (item: IntegrationProviderCatalogItem, connection: MarketplaceConnectedApp) => {
+    if (workspaceId) {
+      if (typeof connection.version !== "number" || typeof connection.generation !== "number") {
+        setCatalogError("This account state cannot be recovered safely. Refresh before continuing.");
+        return;
+      }
+      // The popup must open synchronously inside the click gesture: real browsers
+      // block window.open once the stack unwinds into an await continuation.
+      const popup = window.open("about:blank", "_blank", "width=520,height=720");
+      if (!popup) {
+        setCatalogError("Allow a new sign-in window for Shiba, then try again.");
+        return;
+      }
+      void (async () => {
+        try {
+          const disconnected = await disconnectWorkspaceApp(
+            workspaceId,
+            {
+              id: connection.id,
+              providerKey: connection.providerKey,
+              version: connection.version,
+              generation: connection.generation,
+            } as Parameters<typeof disconnectWorkspaceApp>[1],
+            controller.current.signal,
+          );
+          // Backend uniqueness only excludes fully revoked rows; revoking is not replaceable.
+          if (disconnected.connection.state !== "revoked") {
+            popup.close();
+            setCatalogError("The account is still disconnecting. Refresh in a moment, then try again.");
+            return;
+          }
+          setRevision((value) => value + 1);
+          void workspaceOAuth.beginConnect(item, { popup });
+        } catch (cause) {
+          popup.close();
+          setCatalogError(cause instanceof Error ? cause.message : "Disconnect failed. Refresh and try again.");
+        }
+      })();
+    } else {
+      void personalOAuth.beginConnect(item, { reconnect: true });
+    }
   };
 
   return (
@@ -284,9 +368,12 @@ export function MarketplaceApps({
               </div>
               <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]">
                 {group.rows.map((item) => {
-                  const connected = connectedKeys.has(item.providerKey) || item.isConnected;
+                  const connection = connectionsByKey.get(item.providerKey);
+                  const connected = Boolean(connection?.ready) || (!connection && item.isConnected);
                   const effective = { ...item, isConnected: connected };
-                  const canConnect = item.connectable && !connected && (workspaceId ? canManageWorkspace : actorId !== null);
+                  const interrupted = connection !== undefined && !connection.ready && connection.state !== "revoked";
+                  const canConnect = item.connectable && !connected && !interrupted && (workspaceId ? canManageWorkspace : actorId !== null);
+                  const canRecover = item.connectable && interrupted && (workspaceId ? canManageWorkspace : actorId !== null);
                   return (
                     <div key={`${item.source}:${item.providerKey}`} data-testid={`marketplace-app-${item.providerKey}`} className="flex min-w-0 items-center gap-3 border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
                       <IntegrationLogo providerKey={item.providerKey} logoUrl={item.logoUrl} />
@@ -299,6 +386,22 @@ export function MarketplaceApps({
                       </div>
                       {connected ? (
                         <span className="shrink-0 rounded-full border border-[var(--border-1)] px-2.5 py-1 text-xs text-[var(--success-fg)]">Connected</span>
+                      ) : interrupted && connection ? (
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span className="rounded-full border border-[var(--border-1)] px-2.5 py-1 text-xs text-[var(--warning-fg,var(--muted-foreground-2))]" data-testid={`marketplace-app-state-${item.providerKey}`}>{connectionStatusLabel(connection.state, connection.ready)}</span>
+                          <button
+                            type="button"
+                            disabled={!canRecover || Boolean(connectingKey)}
+                            onClick={() => recoverConnect(item, connection)}
+                            className="inline-flex min-h-11 items-center gap-1 rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--text-link)] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {connectingKey === item.providerKey
+                              ? "Connecting…"
+                              : connection.state === "pending"
+                                ? "Resume setup"
+                                : "Try again"}
+                          </button>
+                        </span>
                       ) : item.connectable ? (
                         <button
                           type="button"
