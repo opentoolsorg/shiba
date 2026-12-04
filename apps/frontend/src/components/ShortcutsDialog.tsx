@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type JSX } from "react";
-import { X } from "lucide-react";
+import { useState, type JSX } from "react";
+import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogIconClose, DialogTitle } from "./ui/Dialog";
 
 const SINGLE_KEY_STORAGE = "shiba:single-key-shortcuts";
 
@@ -78,44 +78,20 @@ export function ShortcutsDialog({
   open: boolean;
   onClose: () => void;
 }): JSX.Element | null {
-  const closeRef = useRef<HTMLButtonElement | null>(null);
   const [singleKey, setSingleKey] = useState(singleKeyShortcutsEnabled);
 
-  // Focus only on open; onClose identity changes must not pull focus back.
-  useEffect(() => {
-    if (open) closeRef.current?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="shortcuts-title"
-        className="w-full max-w-lg rounded-xl border border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-[#121214] shadow-xl overflow-hidden flex flex-col max-h-[85vh]"
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#e4e4e7] dark:border-zinc-800 shrink-0">
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogBackdrop />
+      <DialogContent className="max-w-lg rounded-xl border-[#e4e4e7] bg-white shadow-xl dark:border-zinc-800 dark:bg-[#121214]">
+        <DialogHeader className="border-[#e4e4e7] dark:border-zinc-800">
           <div>
-            <h3 id="shortcuts-title" className="text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">
+            <DialogTitle className="text-[#0a0a0a] dark:text-zinc-100">
               Keyboard shortcuts
-            </h3>
-            <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-0.5">
+            </DialogTitle>
+            <DialogDescription className="mt-0.5 text-[#71717a] dark:text-zinc-400">
               Available across Shiba and the application shell
-            </p>
+            </DialogDescription>
             <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-0.5">
               Single-key shortcuts (?, D, J, K, C, /, [) only work with no modifier held and no text field focused.
             </p>
@@ -124,18 +100,10 @@ export function ShortcutsDialog({
               Enable single-key shortcuts
             </label>
           </div>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close shortcuts"
-            className="min-h-11 min-w-11 rounded-md flex items-center justify-center text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </div>
+          <DialogIconClose aria-label="Close shortcuts" className="rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100" />
+        </DialogHeader>
 
-        <div className="overflow-y-auto px-5 py-4 space-y-5">
+        <DialogBody className="space-y-5">
           {KEYBOARD_SHORTCUT_GROUPS.map((group) => (
             <section key={group.group} aria-label={group.group}>
               <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[#71717a] dark:text-zinc-400 mb-2">
@@ -158,18 +126,14 @@ export function ShortcutsDialog({
               </ul>
             </section>
           ))}
-        </div>
+        </DialogBody>
 
-        <div className="border-t border-[#e4e4e7] dark:border-zinc-800 px-5 py-3 flex items-center justify-end bg-[#f4f4f5]/40 dark:bg-zinc-900/60 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg bg-[#0a0a0a] text-white hover:bg-[#27272a] dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 min-h-11 px-3.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-          >
+        <DialogFooter className="border-[#e4e4e7] bg-[#f4f4f5]/40 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <DialogClose className="min-h-11 rounded-lg bg-[#0a0a0a] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#27272a] dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200">
             Done
-          </button>
-        </div>
-      </div>
-    </div>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
