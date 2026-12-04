@@ -22,8 +22,8 @@ export function ModelRouteCard({ modelRoute, onConnect }: { modelRoute: SetupSta
 }
 
 const SLACK_STEPS = [
-  "Create a Slack app from slack-app-manifest.yaml in the repository.",
-  "Add SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN as secrets (Cloudflare or your server's secret store).",
+  "Create a Slack app from the manifest included with Shiba.",
+  "Copy the app's signing secret and bot token into your deployment's secret store.",
   "Install the app in your Slack workspace, then invite it to a channel.",
 ];
 
@@ -31,11 +31,19 @@ const SLACK_STEPS = [
 export function SlackSetupCard(): JSX.Element {
   return (
     <section aria-label="Set up Slack" data-testid="slack-setup-card" className={CARD}>
-      <p className="font-medium">Set up Slack in three steps</p>
+      <p className="font-medium">Connect your Slack workspace</p>
+      <p className="mt-1 text-[var(--muted-foreground-1)]">Slack setup takes three steps:</p>
       <ol className="mt-1 list-decimal space-y-1 pl-4 text-[var(--muted-foreground-1)]">
         {SLACK_STEPS.map((step) => <li key={step}>{step}</li>)}
       </ol>
-      <p className="mt-2 text-[var(--muted-foreground-1)]">Slack must issue these credentials for the real installed app; storing values only proves local configuration, not live Slack access. Workspace-owner installation through the panel also needs the Slack OAuth configuration and encrypted keyring described in the guide.</p>
+      <p className="mt-2 text-[var(--muted-foreground-1)]">These values must come from the real Slack app you install. Saving them only shows local setup; it does not prove Slack can reach this deployment.</p>
+      <details className="mt-2 text-[var(--muted-foreground-1)]">
+        <summary className="flex min-h-11 cursor-pointer items-center font-medium text-[var(--text-link)]">Technical details for operators</summary>
+        <div className="space-y-1 border-l-2 border-[var(--border-1)] py-1 pl-3">
+          <p>The deployment expects the secret names <code className="font-mono">SLACK_SIGNING_SECRET</code> and <code className="font-mono">SLACK_BOT_TOKEN</code>.</p>
+          <p>The app manifest is <code className="font-mono">slack-app-manifest.yaml</code>. Workspace-owner installation also uses the Slack OAuth configuration and encrypted keyring described in the guide.</p>
+        </div>
+      </details>
       <a href="/docs/slack-setup/" className={`mt-2 inline-flex min-h-11 items-center ${LINK}`}>Slack setup guide</a>
     </section>
   );
@@ -53,7 +61,13 @@ export function ToolSetupList({ tools }: { tools: SetupStatus["toolSetup"] }): J
             <span>{tool.label}</span>
             {tool.ready
               ? <span className="border border-[var(--border-1)] px-1.5 py-0.5 font-mono text-[10px]">Ready</span>
-              : <span className="border border-[var(--warning)] bg-[var(--warning-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--warning-fg)]">Needs setup · {tool.env}</span>}
+              : <span className="border border-[var(--warning)] bg-[var(--warning-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--warning-fg)]">Needs setup</span>}
+            {!tool.ready ? (
+              <details className="w-full text-[11px] text-[var(--muted-foreground-2)]">
+                <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
+                <code className="mt-1 block font-mono">{tool.env}</code>
+              </details>
+            ) : null}
           </li>
         ))}
       </ul>
