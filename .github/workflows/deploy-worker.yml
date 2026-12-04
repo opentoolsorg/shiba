@@ -21,6 +21,12 @@ on:
         description: Prebuilt registry.cloudflare.com image ref (empty = Docker build)
         required: false
         default: ""
+      operation:
+        description: deploy applies changes; plan only checks the token and secrets and prints what a deploy would change
+        type: choice
+        options: [deploy, plan]
+        required: true
+        default: deploy
 
 permissions:
   contents: read
@@ -84,6 +90,11 @@ jobs:
           WORKER_HOSTNAME: ${{ inputs.stage == 'dogfood' && format('shiba-ai-coworker-dogfood.{0}.workers.dev', secrets.WORKERS_SUBDOMAIN) || 'app.tryshiba.dev' }}
           OPEN_CONNECTOR_WORKER: ${{ vars.OPEN_CONNECTOR_WORKER || '' }}
           BETTER_AUTH_URL: ${{ inputs.stage == 'dogfood' && format('https://shiba-ai-coworker-dogfood.{0}.workers.dev', secrets.WORKERS_SUBDOMAIN) || 'https://app.tryshiba.dev' }}
+          DEPLOY_OPERATION: ${{ inputs.operation || 'deploy' }}
         run: |
           node scripts/check-live-worker-secrets.mjs
-          node scripts/deploy.mjs --stage="$ALCHEMY_STAGE"
+          if [ "$DEPLOY_OPERATION" = "plan" ]; then
+            node scripts/deploy.mjs --stage="$ALCHEMY_STAGE" --plan
+          else
+            node scripts/deploy.mjs --stage="$ALCHEMY_STAGE"
+          fi
