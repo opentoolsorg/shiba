@@ -514,6 +514,7 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "integrations",
   "marketplace",
   "files",
+  "library",
   "notes",
   "projects",
   "settings",

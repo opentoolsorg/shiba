@@ -1533,6 +1533,27 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Open this feature in your personal workspace" });
   });
 
+  it("loads the Library inside a team workspace with the workspace selector", async () => {
+    const id = `ws_${"b".repeat(24)}`, actor = "member@example.com";
+    window.history.replaceState(null, "", "/memory/?tab=library");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const requested = String(url);
+      if (requested === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (requested === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+      if (requested === "/api/library") {
+        const headers = new Headers((options?.headers as HeadersInit | undefined) ?? undefined);
+        return Response.json({ generatedAt: 1, counts: { all: 1, recent: 1, notInFolder: 0, deleted: 0, deletedAgents: 0, types: { images: 0, documents: 1, code: 0, spreadsheets: 0, "audio-video": 0, other: 0 } }, agents: [], workflows: [], items: [{ id: "knowledge-file:1", type: "documents", title: "TEAM-BRIEF.md", mime: "text/markdown", createdAt: 1, description: "Knowledge file not in a folder", source: { kind: "knowledge-file", label: "Knowledge file" } }], deletedItems: [], truncated: false, incomplete: false, ...(headers.get("X-Shiba-Workspace") === id ? {} : { error: "missing workspace" }) });
+      }
+      return originalFetch(url, options);
+    }));
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    render(<App />);
+    expect(await screen.findByText("TEAM-BRIEF.md")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();
+  });
+
   it.each(["/inbox/", "/memory/", "/knowledge/wiki/"])("never fetches or shows personal %s data in a team workspace", async (path) => {
     const id = `ws_${"f".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", path);
