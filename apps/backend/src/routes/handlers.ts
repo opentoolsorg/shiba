@@ -1,103 +1,102 @@
-import { getAgentByName, routeAgentRequest } from "agents/routing";
 import { legacyDashboardTargetForPath, mergeDashboardRedirectTarget } from "@shiba/shared";
-import { handleArtifactDownload } from "../artifact-download.js";
-import { automationsStub, seenDelivery } from "../automations-stub.js";
-import { proxyToSandbox } from "../sandbox.js";
+import { getAgentByName, routeAgentRequest } from "agents/routing";
 import { handleActivity } from "../activity-routes.js";
-import { handleApprovals } from "../approvals-routes.js";
-import { handleWorkspaceIntegrations } from "../workspace-integrations-routes.js";
-import { handlePersonalExecution } from "../personal-execution-routes.js";
-import { handleOnboardingProgress } from "../onboarding-progress.js";
-import { handleTeamWorkspaces } from "../team-workspaces-routes.js";
-import { handlePrimaryBot } from "../collaboration-primary-bot-routes.js";
-import { handleTeamWork } from "../team-work-routes.js";
-import { handleOperationalInbox } from "../operational-inbox-routes.js";
-import { handleEmployeeBundles } from "../employee-bundles-routes.js";
-import { handleReasonNetwork } from "../reason-network/routes.js";
-import { handleSubscriptionAuth } from "../auth-routes.js";
-import { handleUserOpenAiSubscription } from "../subscription-auth-routes.js";
-import { handleAudit } from "../audit-routes.js";
-import { handleGovernance } from "../governance-routes.js";
-import { handleShare } from "../share-routes.js";
-import { handleAutomations } from "../automations-routes.js";
-import { handleComputers } from "../computers-routes.js";
 import { handleAgentHostAdmin, handleAgentHostDevice } from "../agent-host-routes.js";
-import { handleGitHubWebhook } from "../github-webhook-routes.js";
-import { handleIntegrationsRoutes } from "../integrations-routes.js";
-import { handleLinearWebhook } from "../linear/routes.js";
-import { handleGmail } from "../gmail-routes.js";
-import { handleSentryWebhook } from "../sentry-webhook-routes.js";
-import { handleInbox } from "../inbox-routes.js";
-import { handleLocalAdapter, isLocalRuntimePath } from "../local-routes.js";
-import { handleMemory } from "../memory-routes.js";
-import { handleFiles } from "../files/files-routes.js";
-import { handleFileAppPreview } from "../files/file-app-preview.js";
-import { handleNotes } from "../notes/notes-routes.js";
-import { handleKnowledge } from "../knowledge/knowledge-routes.js";
-import { handleKnowledgeOutputs } from "../knowledge/knowledge-outputs-routes.js";
-import { handleKnowledgeProjects } from "../knowledge/knowledge-projects-routes.js";
-import { handleOAuth } from "../oauth-mcp.js";
-import { handleCapabilityCatalog } from "../capability-catalog-routes.js";
 import { handleApiKeys } from "../api-keys-routes.js";
-import { handleOutboundWebhooks } from "../webhooks/routes.js";
+import { isDashboardViewPath, isMarketingSection } from "../app-host-routing.js";
+import { handleApprovals } from "../approvals-routes.js";
+import { handleArtifactDownload } from "../artifact-download.js";
+import { handleAudit } from "../audit-routes.js";
+import { handleSubscriptionAuth } from "../auth-routes.js";
+import { handleAutomations } from "../automations-routes.js";
+import { automationsStub, seenDelivery } from "../automations-stub.js";
+import { handleBetterAuth } from "../better-auth.js";
+import { handleCapabilityCatalog } from "../capability-catalog-routes.js";
+import { handlePrimaryBot } from "../collaboration-primary-bot-routes.js";
+import { handleComputers } from "../computers-routes.js";
+import { handleAdminFlags } from "../config/flags-routes.js";
 import { handleCustomAgents } from "../custom-agents-routes.js";
+import { handleDenRoutes } from "../den-routes.js";
+import { handleDevOAuthLoopback } from "../dev-oauth-loopback-routes.js";
+import { handleDiscordInteractions } from "../discord.js";
+import { handleE2eEvidence } from "../e2e-evidence-routes.js";
+import { handleEmailDeliveryRoutes } from "../email/routes.js";
+import { handleEmployeeBundles } from "../employee-bundles-routes.js";
 import { handleEmployeeGoals } from "../employee-goals-routes.js";
 import { handleEmployeeTools } from "../employee-tool-routes.js";
-import { handleSkills } from "../skills-routes.js";
-import { handleSpaces } from "../spaces-routes.js";
-import { handleRunOutputArchives } from "../run-output-archive-routes.js";
-import { handleSlackInstallations } from "../slack-installations-routes.js";
-import { handleSlackSync } from "../slack-sync-routes.js";
-import { handleTeamsSync } from "../teams-sync-routes.js";
-import { handleTeamsSyncNotifications } from "../teams-sync.js";
-import { handleSlackSyncEvents } from "../slack-sync.js";
-import { handleMultiInstallationSlackCallback } from "../slack-installations-routing.js";
-import { handleSharedComputers } from "../shared-computer-routes.js";
-import { handleOrgSandboxSettings } from "../org-sandbox-routes.js";
-import { handleOrgModelKeys } from "../org-model-keys-routes.js";
-import { metaResponse } from "./metadata.js";
-import { handleRuns } from "../runs-routes.js";
-import { handleRecordedSkillDraft } from "../recorded-skill-routes.js";
-import { handleSwarm } from "../swarm-routes.js";
-import { handleDenRoutes } from "../den-routes.js";
-import { handleUsage } from "../usage-routes.js";
-import { handleWorkspaceBilling } from "../workspace-billing-routes.js";
-import { handleVoiceRoutes } from "../voice-routes.js";
-import { handleMeetingRequest } from "../meeting-routes.js";
-import { handleScreenshot } from "../screenshots-routes.js";
-import { handleE2eEvidence } from "../e2e-evidence-routes.js";
-import { handleDevOAuthLoopback } from "../dev-oauth-loopback-routes.js";
-import { handleWebSessions } from "../sessions-routes.js";
-import { handleSlackCanvas } from "../slack-canvas-routes.js";
-import { redactSecrets } from "../security.js";
-import { handleBetterAuth } from "../better-auth.js";
+import { handleFileAppPreview } from "../files/file-app-preview.js";
+import { handleFiles } from "../files/files-routes.js";
 import { handleFounderReads } from "../founder/reads/index.js";
-import { handleEmailDeliveryRoutes } from "../email/routes.js";
+import { handleGitHubWebhook } from "../github-webhook-routes.js";
+import { handleGmail } from "../gmail-routes.js";
+import { handleGovernance } from "../governance-routes.js";
+import { handleInbox } from "../inbox-routes.js";
+import { handleIntegrationsRoutes } from "../integrations-routes.js";
+import { handleKnowledgeOutputs } from "../knowledge/knowledge-outputs-routes.js";
+import { handleKnowledgeProjects } from "../knowledge/knowledge-projects-routes.js";
+import { handleKnowledge } from "../knowledge/knowledge-routes.js";
+import { handleLinearWebhook } from "../linear/routes.js";
+import { handleLocalAdapter, isLocalRuntimePath } from "../local-routes.js";
+import { handleMeetingRequest } from "../meeting-routes.js";
+import { handleMemory } from "../memory-routes.js";
+import { handleNotes } from "../notes/notes-routes.js";
+import { handleOAuth } from "../oauth-mcp.js";
+import { handleOnboardingProgress } from "../onboarding-progress.js";
+import { handleOperationalInbox } from "../operational-inbox-routes.js";
+import { handleOrgModelKeys } from "../org-model-keys-routes.js";
+import { resolveOrgForApiRequest } from "../org-request-auth.js";
+import { handleOrgSandboxSettings } from "../org-sandbox-routes.js";
+import { handlePersonalExecution } from "../personal-execution-routes.js";
+import { isOrgApiPath } from "../public-routes.js";
+import { handleReasonNetwork } from "../reason-network/routes.js";
+import { handleRecordedSkillDraft } from "../recorded-skill-routes.js";
 import { SIGNATURE_AUTHENTICATED } from "../request-auth.js";
+import { handleRunOutputArchives } from "../run-output-archive-routes.js";
+import { handleRuns } from "../runs-routes.js";
+import { proxyToSandbox } from "../sandbox.js";
+import { handleSandboxRoutes } from "../sandbox-routes.js";
+import { handleScreenshot } from "../screenshots-routes.js";
+import { redactSecrets } from "../security.js";
+import { handleSentryWebhook } from "../sentry-webhook-routes.js";
+import { handleWebSessions } from "../sessions-routes.js";
+import { handleShare } from "../share-routes.js";
+import { handleSharedComputers } from "../shared-computer-routes.js";
+import { handleSkills } from "../skills-routes.js";
 import { handleSlackInteract } from "../slack-approval.js";
+import { handleSlackCanvas } from "../slack-canvas-routes.js";
 import { handleSlackEvents } from "../slack-events.js";
+import { handleSlackInstallations } from "../slack-installations-routes.js";
+import { handleMultiInstallationSlackCallback } from "../slack-installations-routing.js";
 import { handleSlackEvent } from "../slack-mention.js";
 import { handleSlackRoomEvent } from "../slack-room-bridge.js";
-import { ORCHESTRATOR_NAME, handleSlackCommand } from "../slack-routes.js";
-import { handleDiscordInteractions } from "../discord.js";
-import { handleTelegramWebhook } from "../telegram.js";
+import { handleSlackCommand, ORCHESTRATOR_NAME } from "../slack-routes.js";
+import { handleSlackSyncEvents } from "../slack-sync.js";
+import { handleSlackSync } from "../slack-sync-routes.js";
+import { handleSpaces } from "../spaces-routes.js";
+import { handleUserOpenAiSubscription } from "../subscription-auth-routes.js";
+import { handleSwarm } from "../swarm-routes.js";
+import { handleTeamWork } from "../team-work-routes.js";
+import { handleTeamWorkspaces } from "../team-workspaces-routes.js";
 import { handleTeamsMessages } from "../teams.js";
 import { handleTeamsConnection } from "../teams-connection-routes.js";
+import { handleTeamsSyncNotifications } from "../teams-sync.js";
+import { handleTeamsSync } from "../teams-sync-routes.js";
+import { handleTelegramWebhook } from "../telegram.js";
 import { handleTrigger } from "../trigger.js";
-import { handleSandboxRoutes } from "../sandbox-routes.js";
-import { resolveOrgForApiRequest } from "../org-request-auth.js";
-import { isOrgApiPath } from "../public-routes.js";
+import { handleUsage } from "../usage-routes.js";
+import { handleVoiceRoutes } from "../voice-routes.js";
 import { handleWaitlist } from "../waitlist.js";
-import { handleAdminFlags } from "../config/flags-routes.js";
 import {
+  DEFAULT_SESSION_ID,
   isAuthorizedSessionAgent,
   parseSessionAgentName,
-  DEFAULT_SESSION_ID,
   WEB_SESSION_PREFIX,
 } from "../web-sessions.js";
-
-import { isDashboardViewPath, isMarketingSection } from "../app-host-routing.js";
+import { handleOutboundWebhooks } from "../webhooks/routes.js";
+import { handleWorkspaceBilling } from "../workspace-billing-routes.js";
+import { handleWorkspaceIntegrations } from "../workspace-integrations-routes.js";
 import type { RequestContext } from "./context.js";
+import { metaResponse } from "./metadata.js";
 
 // Thin adapters preserve the original checks, return-null behavior and lazy module boundaries.
 export const handlers = {
@@ -105,7 +104,11 @@ export const handlers = {
     return handleAdminFlags(context.request, context.env);
   },
   async observabilityResponse(context: RequestContext): Promise<Response | null> {
-    return (await import("../observability-routes.js")).handleObservability(context.request, context.env, context.execution);
+    return (await import("../observability-routes.js")).handleObservability(
+      context.request,
+      context.env,
+      context.execution,
+    );
   },
   async permit(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -152,8 +155,13 @@ export const handlers = {
   async deepLink(context: RequestContext): Promise<Response | null> {
     const { request, env, url } = context;
     if (request.method !== "GET" && request.method !== "HEAD") return null;
-    if (url.pathname === "/.well-known/apple-app-site-association" || url.pathname === "/.well-known/assetlinks.json") {
-      const { emptyAndroidAssetLinks, emptyAppleAppSiteAssociation } = await import("@shiba/shared");
+    if (
+      url.pathname === "/.well-known/apple-app-site-association" ||
+      url.pathname === "/.well-known/assetlinks.json"
+    ) {
+      const { emptyAndroidAssetLinks, emptyAppleAppSiteAssociation } = await import(
+        "@shiba/shared"
+      );
       const apple = url.pathname.endsWith("apple-app-site-association");
       return Response.json(apple ? emptyAppleAppSiteAssociation() : emptyAndroidAssetLinks(), {
         headers: {
@@ -178,7 +186,10 @@ export const handlers = {
       }
       const legacyTarget = legacyDashboardTargetForPath(url.pathname);
       if (legacyTarget) {
-        return Response.redirect(new URL(mergeDashboardRedirectTarget(legacyTarget, url.search), url).toString(), 308);
+        return Response.redirect(
+          new URL(mergeDashboardRedirectTarget(legacyTarget, url.search), url).toString(),
+          308,
+        );
       }
       // The shell is static and shows sign-in itself; single segment so /agents/<do>/… still routes.
       if (isDashboardViewPath(section, url.pathname)) {
@@ -230,13 +241,19 @@ export const handlers = {
     return handleWorkspaceIntegrations(request, env);
   },
   async browserResponse({ env, request, url }: RequestContext): Promise<Response> {
-    const { handleBrowserLogins, handleBrowserSecretRequests, handleBrowserSession } = await import("../tools/browser-routes.js");
+    const { handleBrowserLogins, handleBrowserSecretRequests, handleBrowserSession } = await import(
+      "../tools/browser-routes.js"
+    );
     if (url.pathname === "/api/sessions/browser") return handleBrowserSession(request, env);
-    if (url.pathname === "/api/browser-secret-requests") return handleBrowserSecretRequests(request, env);
+    if (url.pathname === "/api/browser-secret-requests")
+      return handleBrowserSecretRequests(request, env);
     return handleBrowserLogins(request, env);
   },
   async chromeBrowserResponse({ env, request }: RequestContext): Promise<Response | null> {
-    return (await import("../tools/chrome-browser-routes.js")).handleChromeBrowserBridge(request, env);
+    return (await import("../tools/chrome-browser-routes.js")).handleChromeBrowserBridge(
+      request,
+      env,
+    );
   },
   async personalExecutionResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -244,7 +261,10 @@ export const handlers = {
   },
   async employeeAccessResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
-    return (await import("../governance/employee-access-routes.js")).handleEmployeeAccess(request, env);
+    return (await import("../governance/employee-access-routes.js")).handleEmployeeAccess(
+      request,
+      env,
+    );
   },
   async learningResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -349,6 +369,10 @@ export const handlers = {
     return url.pathname === "/api/providers" || url.pathname.startsWith("/api/providers/")
       ? (await import("../acp-provider-routes.js")).handleAcpProviders(request, env)
       : null;
+  },
+  async customEndpointResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../custom-endpoint-routes.js")).handleCustomEndpoints(request, env);
   },
   async capabilityCatalogResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -757,8 +781,12 @@ export const handlers = {
   },
   async integrationProviderResponse(context: RequestContext): Promise<Response | null> {
     const { request, env, url } = context;
-    return url.pathname === "/api/integrations/provider" || url.pathname.startsWith("/api/integrations/provider/")
-      ? (await import("../integrations-provider-routes.js")).handleIntegrationProviderRoutes(request, env)
+    return url.pathname === "/api/integrations/provider" ||
+      url.pathname.startsWith("/api/integrations/provider/")
+      ? (await import("../integrations-provider-routes.js")).handleIntegrationProviderRoutes(
+          request,
+          env,
+        )
       : null;
   },
   async sentryResponse(context: RequestContext): Promise<Response | null> {

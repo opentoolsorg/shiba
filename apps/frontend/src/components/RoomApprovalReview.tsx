@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type JSX } from "react";
-import { APPROVAL_TTL_MS, approvalPresentation, approvalTargetText, personalExecutionSnapshotSchema, type PendingApproval, storedApprovalRequester} from "@shiba/shared";
+import { APPROVAL_TTL_MS, approvalPresentation, approvalTargetText, describeRoute, personalExecutionSnapshotSchema, type PendingApproval, storedApprovalRequester} from "@shiba/shared";
 import { teamWorkspaceHeaders, TeamWorkspaceRequestError } from "../team-workspaces-client";
 
 export interface RoomApprovalReviewProps {
@@ -321,8 +321,7 @@ function ScopedRoomApproval({
               <dt className="font-semibold">Provider and coding tool</dt>
               <dd className="mt-1 break-all">
                 {personal ? `${personal.harness} · ${personal.codingModel} · your native subscription account`
-                  : <>{approval.route?.harness ?? approval.harness ?? "Not specified in frozen record"} ·{" "}
-                    {approval.route?.modelId ?? "Model not specified"} · connection{" "}{approval.route?.connectionId ?? "deployment default"}
+                  : <>{approval.route ? describeRoute(approval.route) : `${approval.harness ?? "Not specified in frozen record"} · Model not specified · connection deployment default`}
                     {approval.authAccount ? ` · account ${approval.authAccount}` : ""}</>}
               </dd>
             </div>

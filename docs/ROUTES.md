@@ -70,6 +70,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | teamOnboardingTask | authenticated | `*` | `^/api/onboarding/progress/team-task$` | session |  |
 | onboardingResponse | authenticated | `*` | `^/api/onboarding/progress$` | session |  |
 | acpProviderResponse | authenticated | `*` | `^/api/providers(?:/\|$)` | session |  |
+| customEndpointResponse | authenticated | `*` | `^/api/custom-endpoints(?:/\|$)` | session |  |
 | capabilityCatalogResponse | authenticated | `*` | `^/api/capabilities(?:/invocations)?$` | session |  |
 | apiKeysResponse | authenticated | `*` | `^/api/api-keys$` | bearer | Session or scoped API bearer, verified by org resolver. |
 | outboundWebhooksResponse | authenticated | `*` | `^/api/webhooks` | session |  |
