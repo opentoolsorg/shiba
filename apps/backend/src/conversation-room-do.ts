@@ -756,12 +756,14 @@ export class ConversationRoom extends DurableObject<Env> {
     return row;
   }
 
-  async releaseRunOutputArchive(identity: RunRoomIdentity): Promise<void> {
+  /** Frees room capacity for the exact reservations the D1 registry released; their output stays readable. */
+  async releaseRunOutputArchive(identity: RunRoomIdentity, reservationIds: readonly string[]): Promise<void> {
     const ownerId = typeof identity.ownerId === "string" ? identity.ownerId.trim().toLowerCase() : "";
     if (!ownerId || ownerId.length > 320 || !isValidSessionId(identity.sessionId) ||
-      typeof identity.runId !== "string" || !identity.runId || identity.runId.length > 200) throw new Error("Invalid output archive release identity.");
+      typeof identity.runId !== "string" || !identity.runId || identity.runId.length > 200 ||
+      !Array.isArray(reservationIds) || reservationIds.length > 16 || !reservationIds.every((id) => JOURNAL_ID.test(id))) throw new Error("Invalid output archive release identity.");
     if (!this.bindIdentity(ownerId, identity.sessionId)) throw new Error("Room identity does not match.");
-    this.ctx.storage.transactionSync(() => this.outputArchives.releaseRun(identity.runId));
+    this.ctx.storage.transactionSync(() => { for (const id of reservationIds) this.outputArchives.release(id, identity.runId); });
   }
 
   async completeRunOutputArchive(identity: RunRoomIdentity, journal: RunJournalIdentity, proof: ArchiveSourceProof, sourceSequence: number, exitCode: number): Promise<void> {

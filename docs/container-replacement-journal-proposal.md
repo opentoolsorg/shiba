@@ -63,12 +63,17 @@ Policy v1 freezes these limits into the approved run:
 
 `0022_run_output_archives.sql` adds the private `AGENT_AUDIT` reservation registry.
 One conditional D1 statement reserves owner and room capacity before the CLI's
-source `START`. Retrying the same exact reservation is idempotent. Once the
-orchestrator fences a run into a terminal non-success state, executor cleanup
-deletes that exact D1 reservation and its room-local copy; repeated cleanup is a
-no-op and successful runs retain their committed archive lease. Manual revocation
-is not itself a refund while work may still be in flight. Expired leases no longer
-count; room maintenance alarms remove their payload. These are logical storage
+source `START`. Retrying the same exact reservation is idempotent. When the
+orchestrator fences a run into `error`, `cancelled` or `aborted`, it releases
+that run's capacity in the background (never ahead of sandbox destroy):
+`0091_run_output_archive_release.sql` adds `released_at`, which the D1 owner/room
+counts ignore, and the room-local archive gets the same marker for the exact
+reservation id and is frozen as incomplete. The archived output is not deleted;
+it stays readable for debugging until the original lease expires. Repeated
+release is a no-op, successful runs keep their committed archive, and `unknown`
+outcomes and manual revocation never release early, since work may still be in
+flight. Expired leases no longer count; room maintenance alarms remove their
+payload. These are logical storage
 resource limits, not an inference invoice or dollar cap.
 
 When the archive budget is reached, the next transaction fails without advancing

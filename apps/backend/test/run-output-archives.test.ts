@@ -192,7 +192,7 @@ describe("bounded private output archive, real SQLite with a native binding fixt
     f.source.state = "exited"; await p.end(17); f.source.currentEpoch = null; f.restart();
     expect(await f.read()).toMatchObject({ state: "complete", incompleteTail: false, tailUpperBound: 1, finalExitCode: 17 });
   });
-  it("releases failed-run capacity and admits a subsequent run in the same room immediately", async () => {
+  it("frees a failed run's capacity but keeps its archived output readable", async () => {
     const f = await fixture(), p = await f.publisher(); await p.accept(f.frame(1, "failed output\n"));
     const copy = (index: number, runId: string) => ({ ...f.auth.reservation, id: String(index).repeat(64), jobId: String(index).repeat(64), runId });
     const open = async (reservation: typeof f.auth.reservation) => {
@@ -202,37 +202,33 @@ describe("bounded private output archive, real SQLite with a native binding fixt
         { jobId: reservation.jobId, generation: reservation.envelopeHash, archive });
     };
     await open(copy(2, "agent-tool:approval-blocker"));
-    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations").get()).toEqual({ n: 2 });
-    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives").get()).toEqual({ n: 2 });
-    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archive_events").get()).toEqual({ n: 1 });
-    await releaseRunOutputArchiveCapacity(f.env, {
-      ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status: "error",
-    });
-    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations").get()).toEqual({ n: 1 });
-    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives").get()).toEqual({ n: 1 });
-    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archive_events").get()).toEqual({ n: 0 });
+    await expect(open(copy(3, "agent-tool:approval-next"))).rejects.toThrow();
+    await releaseRunOutputArchiveCapacity(f.env, { ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status: "error" });
+    expect(f.sqlite.prepare("SELECT id FROM run_output_archive_reservations WHERE released_at IS NOT NULL").all()).toEqual([{ id: f.auth.reservation.id }]);
+    expect(f.db.prepare("SELECT id FROM room_output_archives WHERE released_at IS NOT NULL").all()).toEqual([{ id: f.auth.reservation.id }]);
+    const page = await f.read();
+    expect(page).toMatchObject({ state: "incomplete", reason: "run_ended_without_success_tail_unknown", incompleteTail: true });
+    expect(page.events.map((item) => item.event.data)).toEqual(["failed output\n"]);
     await open(copy(3, "agent-tool:approval-next"));
-    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives").get()).toEqual({ n: 2 });
-    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations").get()).toEqual({ n: 2 });
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives WHERE released_at IS NULL").get()).toEqual({ n: 2 });
   });
 
-  it("does not release capacity for a successful run", async () => {
+  it.each(["completed", "unknown"] as const)("never releases capacity early for a %s run", async (status) => {
     const f = await fixture(); await f.publisher();
-    await releaseRunOutputArchiveCapacity(f.env, {
-      ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status: "completed",
-    });
-    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations").get()).toEqual({ n: 1 });
-    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives").get()).toEqual({ n: 1 });
+    await releaseRunOutputArchiveCapacity(f.env, { ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status });
+    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations WHERE released_at IS NULL").get()).toEqual({ n: 1 });
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives WHERE released_at IS NULL").get()).toEqual({ n: 1 });
   });
 
-  it("makes terminal capacity release idempotent", async () => {
+  it("releases only the exact still-reserved reservation of the run, never a revoked lease", async () => {
     const f = await fixture(); await f.publisher();
-    const release = () => releaseRunOutputArchiveCapacity(f.env, {
-      ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status: "unknown",
-    });
-    await release(); await release();
-    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations").get()).toEqual({ n: 0 });
-    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives").get()).toEqual({ n: 0 });
+    f.sqlite.prepare("UPDATE run_output_archive_reservations SET state='revoked' WHERE id=?").run(f.auth.reservation.id);
+    await releaseRunOutputArchiveCapacity(f.env, { ...f.identity, ownerAccountId: f.auth.reservation.ownerAccountId, status: "cancelled" });
+    expect(f.sqlite.prepare("SELECT count(*) AS n FROM run_output_archive_reservations WHERE released_at IS NOT NULL").get()).toEqual({ n: 0 });
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives WHERE released_at IS NOT NULL").get()).toEqual({ n: 0 });
+    await f.room().releaseRunOutputArchive({ ...f.identity, runId: "agent-tool:approval-other" }, [f.auth.reservation.id]);
+    await f.room().releaseRunOutputArchive(f.identity, ["e".repeat(64)]);
+    expect(f.db.prepare("SELECT count(*) AS n FROM room_output_archives WHERE released_at IS NOT NULL").get()).toEqual({ n: 0 });
   });
 
   it("reserves owner/room capacity atomically and retains manually revoked leases", async () => {
