@@ -1,6 +1,6 @@
 import { Command } from "cmdk";
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from "./Dialog";
-import type { JSX, ReactNode } from "react";
+import { useState, type JSX, type ReactNode } from "react";
 
 export interface CommandItem {
   id: string;
@@ -23,6 +23,7 @@ export function CommandDialog({
   wide?: boolean;
   label?: string;
 }): JSX.Element | null {
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   if (!open) return null;
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
@@ -30,6 +31,7 @@ export function CommandDialog({
       <DialogContent
         position="none"
         initialFocus="input"
+        finalFocus={() => (opener?.isConnected ? opener : null)}
         aria-label={label}
         className={`fixed left-1/2 top-[15vh] z-50 w-[calc(100%-2rem)] -translate-x-1/2 overflow-hidden rounded-[var(--radius-button)] p-0 ${wide ? "max-w-xl" : "max-w-md"}`}
       >
