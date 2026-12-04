@@ -13,6 +13,7 @@ import type { Env } from "./env.js";
 import { readModelRoute } from "./model-route-status.js";
 import { resolveEmployeeConnectionGrant } from "./employee-tool-store.js";
 import { readEmployeeProfileVersionEvidence, type EmployeeProfileVersionEvidence } from "./employee-goals-store.js";
+import { parseGitHubRepoUrl } from "./security.js";
 
 /**
  * Server-owned role journey metadata. This registry selects review contracts and
@@ -94,6 +95,20 @@ export function evaluateEmployeeGoalReadiness(evidence: EmployeeGoalReadinessEvi
     if (evidence.profile.archived) {
       reasons.push(reason({ code: "profile_archived", severity: "blocked", message: "The lead employee profile is archived." }));
     }
+  }
+
+  if (evidence.plan.executionLaneKind === "repository") {
+    if (!evidence.plan.repository) {
+      reasons.push(reason({ code: "repository_target_missing", severity: "blocked", message: "The repository lane requires an exact repository URL and base branch in the plan." }));
+    } else {
+      try {
+        parseGitHubRepoUrl(evidence.plan.repository.repoUrl);
+      } catch {
+        reasons.push(reason({ code: "repository_target_invalid", severity: "blocked", message: "The repository target must be a credential-free https://github.com/owner/repo URL." }));
+      }
+    }
+  } else if (evidence.plan.repository !== undefined) {
+    reasons.push(reason({ code: "unsupported_requirement", severity: "blocked", message: "Repository inputs require the repository execution lane." }));
   }
 
   const contract = roleJourneyContractFor(profileConfig?.roleTemplateId);

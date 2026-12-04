@@ -758,6 +758,8 @@ function applyPatch(run: DelegatedRun, patch: RunPatch | undefined): void {
   if (patch.error !== undefined) run.error = patch.error;
   if (patch.errorCode !== undefined) run.errorCode = patch.errorCode;
   if (patch.diff !== undefined) run.diff = patch.diff;
+  if (patch.changedFiles !== undefined) run.changedFiles = [...patch.changedFiles];
+  if (patch.testEvidence !== undefined) run.testEvidence = { ...patch.testEvidence };
   if (patch.artifactBundle !== undefined) run.artifactBundle = { ...patch.artifactBundle };
   if (patch.deliverables !== undefined) {
     run.deliverables = patch.deliverables.map((item) => ({
