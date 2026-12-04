@@ -132,14 +132,18 @@ describe("Library view", () => {
   it("shows loading skeletons and then the empty state", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
     const { container, unmount } = render(<LibraryView />);
-    expect(screen.getByRole("status").textContent).toBe("Loading library…");
-    expect(container.querySelectorAll(".animate-pulse, [class*='animate-pulse']").length).toBeGreaterThan(0);
+    const loading = screen.getByRole("status", { name: "Loading files" });
+    expect(loading.getAttribute("aria-busy")).toBe("true");
+    expect(loading.children).toHaveLength(5);
+    expect(screen.queryByRole("navigation", { name: "File types" })).toBeNull();
+    expect(container.querySelectorAll("[class*='animate-pulse']").length).toBeGreaterThan(0);
     unmount();
     api({ ...response, counts: { ...response.counts, all: 0, recent: 0, notInFolder: 0, deleted: 0 }, agents: [], workflows: [], items: [], deletedItems: [] });
     render(<LibraryView />);
-    expect(await screen.findByText("No files in this section yet.")).toBeTruthy();
+    expect(await screen.findByText("No files here")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "File types" })).toBeNull();
     fireEvent.click(sidebar().getByRole("button", { name: "Deleted items 0" }));
-    expect(screen.getByText("No deleted items are available in this read-only library.")).toBeTruthy();
+    expect(screen.getByText("No deleted items")).toBeTruthy();
   });
 
   it("explains an empty search", async () => {
@@ -147,7 +151,22 @@ describe("Library view", () => {
     render(<LibraryView />);
     await screen.findByText("release-notes-v4.md");
     fireEvent.change(sidebar().getByRole("searchbox", { name: "Search library" }), { target: { value: "zzz-nothing" } });
-    expect(screen.getByText("No files match this search and filter.")).toBeTruthy();
+    expect(screen.getByText("No matching files")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "File types" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByText("release-notes-v4.md")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "File types" })).toBeTruthy();
+  });
+
+  it("keeps the tab row when a type filter has no files so it can be changed back", async () => {
+    api();
+    render(<LibraryView />);
+    await screen.findByText("release-notes-v4.md");
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted items 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Code 0" }));
+    expect(screen.getByText("No deleted items")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All 1" }));
+    expect(screen.getByText("old-brief.md")).toBeTruthy();
   });
 
   it("exposes every section in the narrow-width selector", async () => {
