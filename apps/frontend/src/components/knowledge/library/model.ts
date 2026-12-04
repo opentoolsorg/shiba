@@ -1,6 +1,6 @@
-import type { LibraryFileType, LibraryItem } from "@shiba/shared";
+import type { LibraryFileType, LibraryItem, LibraryResponse } from "@shiba/shared";
 
-export type Section = { kind: "all" } | { kind: "recent" } | { kind: "unfiled" } | { kind: "deleted" } | { kind: "agent"; id: string } | { kind: "workflow"; id: string };
+export type Section = { kind: "all" } | { kind: "recent" } | { kind: "unfiled" } | { kind: "deleted" } | { kind: "deleted-agents" } | { kind: "agent"; id: string } | { kind: "workflow"; id: string };
 export type TypeFilter = "all" | LibraryFileType;
 
 export const TYPE_TABS: Array<[TypeFilter, string]> = [
@@ -23,6 +23,7 @@ export function inSection(item: LibraryItem, section: Section, now: number): boo
   if (section.kind === "recent") return !item.deletedAt && (item.updatedAt ?? item.createdAt) >= now - WEEK_MS;
   if (section.kind === "unfiled") return !item.deletedAt && !item.folderId;
   if (section.kind === "deleted") return Boolean(item.deletedAt);
+  if (section.kind === "deleted-agents") return Boolean(item.source.agentDeleted);
   if (section.kind === "agent") return item.source.agentId === section.id;
   return item.source.workflowId === section.id;
 }
@@ -57,3 +58,38 @@ export function badgeTone(item: LibraryItem): BadgeTone {
   return "neutral";
 }
 
+
+export function sectionTitle(section: Section, data: LibraryResponse | null): string {
+  if (section.kind === "all") return "All files";
+  if (section.kind === "recent") return "Recent";
+  if (section.kind === "unfiled") return "Not in a folder";
+  if (section.kind === "deleted") return "Deleted files";
+  if (section.kind === "deleted-agents") return "Deleted agents";
+  if (section.kind === "agent") return data?.agents.find((agent) => agent.id === section.id)?.name ?? "Agent";
+  return data?.workflows.find((workflow) => workflow.id === section.id)?.name ?? "Workflow";
+}
+
+export type LibraryView = "masonry" | "grid" | "list";
+export const VIEW_KEY = "shiba.library.view";
+
+export function readView(): LibraryView {
+  try {
+    const value = localStorage.getItem(VIEW_KEY);
+    return value === "grid" || value === "list" ? value : "masonry";
+  } catch {
+    return "masonry";
+  }
+}
+
+export function writeView(view: LibraryView): void {
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // The view choice is a per-viewer convenience; storage may be unavailable.
+  }
+}
+
+/** Bytes a browser can save directly: archives open in a new tab and deleted files carry no path. */
+export function isDownloadable(item: LibraryItem): boolean {
+  return Boolean(item.downloadPath) && item.source.kind !== "workspace-archive" && item.source.kind !== "output-archive";
+}

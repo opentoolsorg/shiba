@@ -4,7 +4,7 @@ import type { LibraryItem, LibraryResponse } from "@shiba/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LibraryView } from "./LibraryView";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
 
 const NOW = 1_730_000_000_000;
 function item(id: string, title: string, over: Partial<LibraryItem> = {}): LibraryItem {
@@ -22,13 +22,14 @@ const items: LibraryItem[] = [
   item("img", "hero.png", { type: "images", mime: "image/png", previewPath: "/api/files/img/preview", downloadPath: "/api/files/img/download" }),
   item("zip", "workspace.zip", { type: "other", mime: "application/zip", downloadPath: "/api/workspace-archives/run-1", source: { kind: "workspace-archive", label: "Workspace archive" } }),
 ];
-const deleted = [item("gone", "old-brief.md", { deletedAt: NOW })];
+const orphan = item("orphan", "orphan-report.md", { source: { kind: "run-deliverable", label: "Run", agentId: "gone-agent", agentName: "Gone", agentDeleted: true } });
+const deleted = [item("gone", "old-brief.md", { deletedAt: NOW, downloadPath: undefined, previewPath: undefined })];
 const response: LibraryResponse = {
   generatedAt: NOW,
-  counts: { all: items.length, recent: items.length, notInFolder: 6, deleted: 1, types: { images: 1, documents: 2, code: 1, spreadsheets: 1, "audio-video": 1, other: 1 } },
+  counts: { all: items.length + 1, recent: items.length + 1, notInFolder: 7, deleted: 1, deletedAgents: 1, types: { images: 1, documents: 2, code: 1, spreadsheets: 1, "audio-video": 1, other: 1 } },
   agents: [{ id: "atlas", name: "Atlas", count: 1 }],
   workflows: [{ id: "w1", name: "Social media", count: 1 }],
-  items, deletedItems: deleted, truncated: false, incomplete: false,
+  items: [...items, orphan], deletedItems: deleted, truncated: false, incomplete: false,
 };
 
 function api(body: LibraryResponse = response) {
@@ -47,12 +48,14 @@ describe("Library view", () => {
     api();
     render(<LibraryView />);
     expect(await sidebar().findByRole("button", { name: /All files/ })).toBeTruthy();
-    expect(sidebar().getByRole("button", { name: "All files 7" })).toBeTruthy();
-    expect(sidebar().getByRole("button", { name: "Atlas 1" })).toBeTruthy();
+    expect(sidebar().getByRole("button", { name: "All files 8" })).toBeTruthy();
+    expect(sidebar().getByRole("button", { name: "Atlas" })).toBeTruthy();
+    expect(sidebar().queryByRole("button", { name: "Atlas 1" })).toBeNull();
     expect(sidebar().getByRole("button", { name: "Social media 1" })).toBeTruthy();
-    expect(sidebar().getByRole("button", { name: "Deleted items 1" })).toBeTruthy();
+    expect(sidebar().getByRole("button", { name: "Deleted agents 1" })).toBeTruthy();
+    expect(sidebar().getByRole("button", { name: "Deleted files 1" })).toBeTruthy();
     const tabs = within(screen.getByRole("navigation", { name: "File types" }));
-    expect(tabs.getByRole("button", { name: "All 7" })).toBeTruthy();
+    expect(tabs.getByRole("button", { name: "All 8" })).toBeTruthy();
     expect(tabs.getByRole("button", { name: "Images 1" })).toBeTruthy();
     expect(tabs.getByRole("button", { name: "Audio and video 1" })).toBeTruthy();
   });
@@ -71,13 +74,13 @@ describe("Library view", () => {
     api();
     render(<LibraryView />);
     await screen.findByText("release-notes-v4.md");
-    fireEvent.click(sidebar().getByRole("button", { name: "Atlas 1" }));
+    fireEvent.click(sidebar().getByRole("button", { name: "Atlas" }));
     expect(screen.getByText("release-notes-v4.md")).toBeTruthy();
     expect(screen.queryByText("pricing-sources.pdf")).toBeNull();
     fireEvent.click(sidebar().getByRole("button", { name: "Social media 1" }));
     expect(screen.getByText("competitor-prices.xlsx")).toBeTruthy();
     expect(screen.queryByText("release-notes-v4.md")).toBeNull();
-    fireEvent.click(sidebar().getByRole("button", { name: "Deleted items 1" }));
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted files 1" }));
     expect(screen.getByText("old-brief.md")).toBeTruthy();
     expect(screen.queryByText("competitor-prices.xlsx")).toBeNull();
   });
@@ -138,12 +141,13 @@ describe("Library view", () => {
     expect(screen.queryByRole("navigation", { name: "File types" })).toBeNull();
     expect(container.querySelectorAll("[class*='animate-pulse']").length).toBeGreaterThan(0);
     unmount();
-    api({ ...response, counts: { ...response.counts, all: 0, recent: 0, notInFolder: 0, deleted: 0 }, agents: [], workflows: [], items: [], deletedItems: [] });
+    api({ ...response, counts: { ...response.counts, all: 0, recent: 0, notInFolder: 0, deleted: 0, deletedAgents: 0 }, agents: [], workflows: [], items: [], deletedItems: [] });
     render(<LibraryView />);
     expect(await screen.findByText("No files here")).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "File types" })).toBeNull();
-    fireEvent.click(sidebar().getByRole("button", { name: "Deleted items 0" }));
-    expect(screen.getByText("No deleted items")).toBeTruthy();
+    expect(sidebar().queryByRole("button", { name: /Deleted files/ })).toBeNull();
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted agents 0" }));
+    expect(screen.getByText("No files from deleted agents")).toBeTruthy();
   });
 
   it("explains an empty search", async () => {
@@ -162,9 +166,9 @@ describe("Library view", () => {
     api();
     render(<LibraryView />);
     await screen.findByText("release-notes-v4.md");
-    fireEvent.click(sidebar().getByRole("button", { name: "Deleted items 1" }));
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted files 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Code 0" }));
-    expect(screen.getByText("No deleted items")).toBeTruthy();
+    expect(screen.getByText("No deleted files")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "All 1" }));
     expect(screen.getByText("old-brief.md")).toBeTruthy();
   });
@@ -175,11 +179,112 @@ describe("Library view", () => {
     await screen.findByText("release-notes-v4.md");
     const select = screen.getByRole("combobox", { name: "Library section" }) as HTMLSelectElement;
     expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
-      "All files (7)", "Recent (7)", "Not in a folder (6)", "Atlas (1)", "Social media (1)", "Deleted items (1)",
+      "All files (8)", "Recent (8)", "Not in a folder (7)", "Atlas", "Social media (1)", "Deleted agents (1)", "Deleted files (1)",
     ]);
     fireEvent.change(select, { target: { value: "deleted" } });
     expect(screen.getByText("old-brief.md")).toBeTruthy();
     expect(screen.queryByText("agent-keys.ts")).toBeNull();
+  });
+
+  it("titles the top bar after the section and walks the section history", async () => {
+    api();
+    render(<LibraryView />);
+    await screen.findByText("release-notes-v4.md");
+    const back = screen.getByRole("button", { name: "Back" }) as HTMLButtonElement;
+    const forward = screen.getByRole("button", { name: "Forward" }) as HTMLButtonElement;
+    expect(screen.getByRole("heading", { name: "All files" })).toBeTruthy();
+    expect(back.disabled).toBe(true);
+    expect(forward.disabled).toBe(true);
+    fireEvent.click(sidebar().getByRole("button", { name: "Recent 8" }));
+    fireEvent.click(sidebar().getByRole("button", { name: "Atlas" }));
+    expect(screen.getByRole("heading", { name: "Atlas" })).toBeTruthy();
+    fireEvent.click(back);
+    expect(screen.getByRole("heading", { name: "Recent" })).toBeTruthy();
+    expect(forward.disabled).toBe(false);
+    fireEvent.click(back);
+    expect(screen.getByRole("heading", { name: "All files" })).toBeTruthy();
+    expect(back.disabled).toBe(true);
+    fireEvent.click(forward);
+    fireEvent.click(forward);
+    expect(screen.getByRole("heading", { name: "Atlas" })).toBeTruthy();
+    expect(forward.disabled).toBe(true);
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted agents 1" }));
+    expect(screen.getByRole("heading", { name: "Deleted agents" })).toBeTruthy();
+  });
+
+  it("switches the view and remembers it", async () => {
+    api();
+    const { container, unmount } = render(<LibraryView />);
+    await screen.findByText("release-notes-v4.md");
+    const list = () => container.querySelector("main ul")!;
+    expect(screen.getByRole("button", { name: "Masonry view" }).getAttribute("aria-pressed")).toBe("true");
+    expect(list().className).toContain("columns-");
+    fireEvent.click(screen.getByRole("button", { name: "Grid view" }));
+    expect(list().className).toContain("minmax(168px,1fr)");
+    expect(localStorage.getItem("shiba.library.view")).toBe("grid");
+    unmount();
+    const second = render(<LibraryView />);
+    await screen.findByText("release-notes-v4.md");
+    expect(screen.getByRole("button", { name: "Grid view" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    expect(second.container.querySelector("main ul")!.className).toContain("flex-col");
+    expect(localStorage.getItem("shiba.library.view")).toBe("list");
+  });
+
+  it("selects tiles and downloads only the byte-backed ones", async () => {
+    api();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    render(<LibraryView />);
+    await screen.findByText("release-notes-v4.md");
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    expect(screen.queryByRole("link", { name: "Download pricing-sources.pdf" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Select release-notes-v4.md" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select pricing-sources.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select workspace.zip" }));
+    expect(screen.getByText("3 selected")).toBeTruthy();
+    expect(screen.getByText(/Archives and files without stored bytes are skipped/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Download 2" }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByText("3 selected")).toBeNull();
+  });
+
+  it("pins agents with the shared favorites key", async () => {
+    api();
+    const onNewThread = vi.fn();
+    render(<LibraryView onNewThread={onNewThread} />);
+    await screen.findByText("release-notes-v4.md");
+    const star = sidebar().getByRole("button", { name: "Favorite Atlas" });
+    expect(star.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(star);
+    expect(star.getAttribute("aria-pressed")).toBe("true");
+    expect(localStorage.getItem("shiba.agents.pinned")).toBe(JSON.stringify(["atlas"]));
+    fireEvent.click(star);
+    expect(star.getAttribute("aria-pressed")).toBe("false");
+    expect(localStorage.getItem("shiba.agents.pinned")).toBe("[]");
+    fireEvent.click(sidebar().getByRole("button", { name: "New thread with Atlas" }));
+    expect(onNewThread).toHaveBeenCalledWith("atlas");
+  });
+
+  it("omits the new-thread action when the app cannot start one", async () => {
+    api();
+    render(<LibraryView />);
+    await screen.findByText("release-notes-v4.md");
+    expect(sidebar().queryByRole("button", { name: /New thread with/ })).toBeNull();
+  });
+
+  it("lists files from deleted agents and shows deleted files as metadata only", async () => {
+    api();
+    render(<LibraryView />);
+    await screen.findByText("release-notes-v4.md");
+    expect(screen.getByText("orphan-report.md")).toBeTruthy();
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted agents 1" }));
+    expect(screen.getByText("orphan-report.md")).toBeTruthy();
+    expect(screen.queryByText("release-notes-v4.md")).toBeNull();
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted files 1" }));
+    expect(screen.getByText("old-brief.md")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /old-brief/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /old-brief/ })).toBeNull();
   });
 
   it("shows the load error with retry", async () => {

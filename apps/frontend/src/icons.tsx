@@ -129,6 +129,7 @@ import {
   SourceCodeIcon,
   Square01Icon,
   SquareArrowOutUpRightIcon,
+  StarIcon,
   SquareChartGanttIcon,
   StickyNote01Icon,
   Sun03Icon,
@@ -261,6 +262,7 @@ export const Shuffle = defineIcon("Shuffle", ShuffleIcon);
 export const Sliders = defineIcon("Sliders", SlidersHorizontalIcon);
 export const Sparkles = defineIcon("Sparkles", AiSparklesIcon);
 export const Square = defineIcon("Square", Square01Icon);
+export const Star = defineIcon("Star", StarIcon);
 export const SquareArrowOutUpRight = defineIcon("SquareArrowOutUpRight", SquareArrowOutUpRightIcon);
 export const StickyNote = defineIcon("StickyNote", StickyNote01Icon);
 export const Strikethrough = defineIcon("Strikethrough", TextStrikethroughIcon);

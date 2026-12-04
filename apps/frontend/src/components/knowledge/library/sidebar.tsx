@@ -1,10 +1,12 @@
-import type { JSX, ReactNode } from "react";
-import { Archive, Clock, Inbox, Layers, Search, Workflow } from "lucide-react";
+import type { ComponentProps, JSX, ReactNode } from "react";
+import { Archive, Clock, Inbox, Layers, Plus, Search, Star, Workflow } from "lucide-react";
 import type { LibraryResponse } from "@shiba/shared";
 import { AgentAvatar } from "../../AgentAvatar";
 import { sectionKey, type Section } from "./model";
 
 type Props = { data: LibraryResponse | null; section: Section; onSection: (section: Section) => void; query: string; onQuery: (query: string) => void };
+export type AgentLook = Pick<ComponentProps<typeof AgentAvatar>, "mascotPreset" | "avatar" | "look" | "role">;
+type AgentProps = { agentLooks?: Record<string, AgentLook>; pinned?: string[]; onTogglePin?: (agentId: string) => void; onNewThread?: (agentId: string) => void; newThreadDisabledReason?: string };
 
 export function SearchInput({ query, onQuery, className = "" }: { query: string; onQuery: (query: string) => void; className?: string }): JSX.Element {
   return <label className={`relative block ${className}`}>
@@ -14,19 +16,39 @@ export function SearchInput({ query, onQuery, className = "" }: { query: string;
   </label>;
 }
 
-function Row({ active, icon, label, count, onClick }: { active: boolean; icon: ReactNode; label: string; count?: number; onClick: () => void }): JSX.Element {
-  return <button type="button" aria-pressed={active} aria-current={active ? "true" : undefined} onClick={onClick} className={`group flex h-[30px] w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] outline-none transition-colors focus-visible:ring-1 focus-visible:ring-[var(--border-3)] touch:min-h-11 ${active ? "bg-[var(--surface-subtle)] font-medium" : "hover:bg-[var(--surface-muted)]"} text-[var(--fg)]`}>
-    <span className={`flex size-5 shrink-0 items-center justify-center ${active ? "text-[var(--fg)]" : "text-[var(--muted-foreground-2)] group-hover:text-[var(--fg)]"}`}>{icon}</span>
-    <span className="min-w-0 flex-1 truncate">{label}</span>
-    {count !== undefined ? <span className="text-xs tabular-nums text-[var(--muted-foreground-2)]">{count}</span> : null}
-  </button>;
+const actionClass = "inline-flex size-6 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] outline-none hover:text-[var(--fg)] focus-visible:text-[var(--fg)] focus-visible:ring-1 focus-visible:ring-[var(--border-3)] disabled:cursor-not-allowed disabled:opacity-40 touch:size-11";
+
+function Row({ active, icon, label, count, onClick, actions }: { active: boolean; icon: ReactNode; label: string; count?: number; onClick: () => void; actions?: ReactNode }): JSX.Element {
+  return <div className="group relative">
+    <button type="button" aria-pressed={active} aria-current={active ? "true" : undefined} onClick={onClick} className={`relative flex h-[30px] w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] outline-none transition-colors focus-visible:ring-1 focus-visible:ring-[var(--border-3)] touch:min-h-11 ${count !== undefined ? "pr-9" : ""} ${actions ? "group-focus-within:pr-[60px] group-hover:pr-[60px] [@media(hover:none)]:pr-[60px]" : ""} ${active ? "bg-[var(--surface-subtle)] font-medium" : "hover:bg-[var(--surface-muted)]"} text-[var(--fg)]`}>
+      <span className={`flex size-5 shrink-0 items-center justify-center ${active ? "text-[var(--fg)]" : "text-[var(--muted-foreground-2)] group-hover:text-[var(--fg)]"}`}>{icon}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {count !== undefined ? <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs tabular-nums text-[var(--muted-foreground-2)]">{count}</span> : null}
+    </button>
+    {actions ? <span className="absolute right-1 top-1/2 flex -translate-y-1/2 gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">{actions}</span> : null}
+  </div>;
 }
 
 function Heading({ children }: { children: ReactNode }): JSX.Element {
   return <h2 className="flex h-7 items-center px-2 text-xs font-medium text-[var(--muted-foreground-2)]">{children}</h2>;
 }
 
-export function LibrarySidebar({ data, section, onSection, query, onQuery }: Props): JSX.Element {
+function AgentRows({ data, section, onSection, agentLooks = {}, pinned = [], onTogglePin, onNewThread, newThreadDisabledReason }: Pick<Props, "data" | "section" | "onSection"> & AgentProps): JSX.Element {
+  return <div className="space-y-px">
+    {data?.agents.map((group) => {
+      const isPinned = pinned.includes(group.id);
+      return <Row key={group.id} active={section.kind === "agent" && section.id === group.id}
+        icon={<AgentAvatar id={group.id} name={group.name} {...agentLooks[group.id]} size={20} decorative live={false} />}
+        label={group.name} onClick={() => onSection({ kind: "agent", id: group.id })}
+        actions={<>
+          <button type="button" aria-label={`Favorite ${group.name}`} title={`Favorite ${group.name}`} aria-pressed={isPinned} onClick={() => onTogglePin?.(group.id)} className={`${actionClass} ${isPinned ? "!text-[var(--fg)]" : ""}`}><Star aria-hidden="true" size={14} className={isPinned ? "fill-current" : ""} /></button>
+          {onNewThread ? <button type="button" aria-label={`New thread with ${group.name}`} title={newThreadDisabledReason ?? `New thread with ${group.name}`} disabled={Boolean(newThreadDisabledReason)} onClick={() => onNewThread(group.id)} className={actionClass}><Plus aria-hidden="true" size={14} /></button> : null}
+        </>} />;
+    })}
+  </div>;
+}
+
+export function LibrarySidebar({ data, section, onSection, query, onQuery, ...agentProps }: Props & AgentProps): JSX.Element {
   const is = (kind: Section["kind"], id?: string) => section.kind === kind && (!("id" in section) || section.id === id);
   return <aside aria-label="Library sections" className="hidden w-[280px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-[var(--border-1)] p-2 md:flex">
     <SearchInput query={query} onQuery={onQuery} />
@@ -36,13 +58,16 @@ export function LibrarySidebar({ data, section, onSection, query, onQuery }: Pro
         <Row active={is("recent")} icon={<Clock aria-hidden="true" size={16} />} label="Recent" count={data.counts.recent} onClick={() => onSection({ kind: "recent" })} />
         <Row active={is("unfiled")} icon={<Inbox aria-hidden="true" size={16} />} label="Not in a folder" count={data.counts.notInFolder} onClick={() => onSection({ kind: "unfiled" })} />
       </nav>
-      {data.agents.length ? <section aria-label="Agents"><Heading>Agents</Heading><div className="space-y-px">
-        {data.agents.map((agent) => <Row key={agent.id} active={is("agent", agent.id)} icon={<AgentAvatar id={agent.id} name={agent.name} size={20} decorative live={false} />} label={agent.name} count={agent.count} onClick={() => onSection({ kind: "agent", id: agent.id })} />)}
-      </div></section> : null}
+      {data.agents.length ? <section aria-label="Agents"><Heading>Agents</Heading>
+        <AgentRows data={data} section={section} onSection={onSection} {...agentProps} />
+      </section> : null}
       {data.workflows.length ? <section aria-label="Workflows"><Heading>Workflows</Heading><div className="space-y-px">
         {data.workflows.map((workflow) => <Row key={workflow.id} active={is("workflow", workflow.id)} icon={<Workflow aria-hidden="true" size={16} />} label={workflow.name} count={workflow.count} onClick={() => onSection({ kind: "workflow", id: workflow.id })} />)}
       </div></section> : null}
-      <Row active={is("deleted")} icon={<Archive aria-hidden="true" size={16} />} label="Deleted items" count={data.counts.deleted} onClick={() => onSection({ kind: "deleted" })} />
+      <div className="space-y-px">
+        <Row active={is("deleted-agents")} icon={<Archive aria-hidden="true" size={16} />} label="Deleted agents" count={data.counts.deletedAgents} onClick={() => onSection({ kind: "deleted-agents" })} />
+        {data.counts.deleted > 0 ? <Row active={is("deleted")} icon={<Archive aria-hidden="true" size={16} />} label="Deleted files" count={data.counts.deleted} onClick={() => onSection({ kind: "deleted" })} /> : null}
+      </div>
     </>}
   </aside>;
 }
@@ -52,9 +77,10 @@ export function SectionSelect({ data, section, onSection }: Omit<Props, "query" 
     ["", { kind: "all" }, "All files", data.counts.all],
     ["", { kind: "recent" }, "Recent", data.counts.recent],
     ["", { kind: "unfiled" }, "Not in a folder", data.counts.notInFolder],
-    ...data.agents.map((agent): [string, Section, string, number] => ["Agents", { kind: "agent", id: agent.id }, agent.name, agent.count]),
+    ...data.agents.map((agent): [string, Section, string, undefined] => ["Agents", { kind: "agent", id: agent.id }, agent.name, undefined]),
     ...data.workflows.map((workflow): [string, Section, string, number] => ["Workflows", { kind: "workflow", id: workflow.id }, workflow.name, workflow.count]),
-    ["", { kind: "deleted" }, "Deleted items", data.counts.deleted],
+    ["", { kind: "deleted-agents" }, "Deleted agents", data.counts.deletedAgents],
+    ...(data.counts.deleted > 0 ? [["", { kind: "deleted" }, "Deleted files", data.counts.deleted] as [string, Section, string, number]] : []),
   ] : [];
   const option = ([, value, label, count]: (typeof groups)[number]) => <option key={sectionKey(value)} value={sectionKey(value)}>{count === undefined ? label : `${label} (${count})`}</option>;
   return <label className="block md:hidden">

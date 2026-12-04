@@ -36,3 +36,13 @@ export async function downloadResource(path: string, filename: string, workspace
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+export async function saveResource(path: string, filename: string, workspaceId?: string | null): Promise<void> {
+  if (workspaceId) return downloadResource(path, filename, workspaceId);
+  const anchor = document.createElement("a");
+  anchor.href = path;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+}
