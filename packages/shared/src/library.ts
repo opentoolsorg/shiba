@@ -75,6 +75,6 @@ export const libraryResponseSchema = z.object({
   deletedItems: z.array(libraryItemSchema),
   truncated: z.boolean(),
   incomplete: z.boolean(),
-  incompleteSources: z.array(z.enum(["files", "runs", "archives"])).optional(),
+  incompleteSources: z.array(z.enum(["files", "runs", "archives", "agents"])).optional(),
 });
 export type LibraryResponse = z.infer<typeof libraryResponseSchema>;

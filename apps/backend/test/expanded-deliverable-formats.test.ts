@@ -38,6 +38,12 @@ describe("expanded deliverable formats", () => {
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
+  it("falls back to a generic content type for an unknown extension", () => {
+    const response = deliverableResponse("reports/archive.unknownext", new TextEncoder().encode("x").buffer as ArrayBuffer);
+    expect(response.headers.get("content-type")).toBe("application/octet-stream");
+    expect(response.headers.get("content-disposition")).toBe('attachment; filename="archive.unknownext"');
+  });
+
   it.each(cases)("rejects a renamed text file as %s at capture time", async (ext) => {
     const path = `renamed.${ext}`;
     await expect(verifyExpectedDeliverables([path], [{ path, content: btoa("Not binary output"), encoding: "base64" }]))

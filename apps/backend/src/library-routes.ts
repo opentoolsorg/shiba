@@ -21,7 +21,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 const LIBRARY_ITEM_LIMIT = 500;
 const ARCHIVE_TYPE = "application/json";
 
-type RunRecord = Pick<DelegatedRun, "runId" | "task" | "status" | "createdAt" | "updatedAt" | "archivedAt" | "sandboxId" | "customAgentId" | "routineRun" | "attachments" | "deliverables" | "artifactBundle" | "expectedDeliverables" | "orgId">;
+type RunRecord = Pick<DelegatedRun, "runId" | "task" | "status" | "createdAt" | "updatedAt" | "archivedAt" | "sandboxId" | "customAgentId" | "routineRun" | "attachments" | "deliverables" | "artifactBundle" | "expectedDeliverables" | "orgId"> & { teamWorkspaceId?: string };
 type LibraryRun = RunRecord & { sessionId?: string; byteLinks?: boolean };
 type FileRow = { id: string; folder_id: string | null; folder_name?: string | null; name: string; mime: string; size: number; sha256: string; created_at: number; updated_at: number; archived_at: number | null };
 
@@ -50,7 +50,7 @@ async function readRunStates(env: Env, names: string[], owner: string, sharedNam
       const body = await response.json().catch(() => ({})) as { runs?: RunRecord[] };
       const sessionId = sessionForAgent(name, owner, sharedName, teamScope);
       const byteLinks = !teamScope && (name === owner || parseSessionAgentName(name)?.userId === owner);
-      const visible = (body.runs ?? []).filter((run) => teamScope ? !run.orgId || run.orgId === orgId : !isTeamScopedRecord(run));
+      const visible = (body.runs ?? []).filter((run) => teamScope ? run.orgId === orgId || (run.teamWorkspaceId !== undefined && `team:${run.teamWorkspaceId}` === orgId) : !isTeamScopedRecord(run));
       return { runs: visible.map((run): LibraryRun => ({ ...run, sessionId, byteLinks })), failed: false };
     } catch {
       return { runs: [] as RunRecord[], failed: true };
@@ -201,7 +201,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   if (url.pathname !== "/api/library") return json({ error: "Not found." }, 404);
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
 
-  const incompleteSources = new Set<"files" | "runs" | "archives">();
+  const incompleteSources = new Set<"files" | "runs" | "archives" | "agents">();
   const now = Date.now();
   const items: LibraryItem[] = [];
   const deletedItems: LibraryItem[] = [];
@@ -238,11 +238,12 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
     incompleteSources.add("files");
   }
 
-  const [activeAgents, archivedAgents] = await Promise.all([
-    listCustomAgents(env, auth.org.orgId).catch(() => []),
-    listCustomAgents(env, auth.org.orgId, { archived: true }).catch(() => []),
-  ]);
-  const agentNames = new Map([...activeAgents, ...archivedAgents].map((agent) => [agent.id, agent.config.name]));
+  const agentRead = (options?: { archived?: boolean; deleted?: boolean }) => listCustomAgents(env, auth.org.orgId, options).catch(() => {
+    incompleteSources.add("agents");
+    return [];
+  });
+  const [activeAgents, archivedAgents, softDeletedAgents] = await Promise.all([agentRead(), agentRead({ archived: true }), agentRead({ deleted: true })]);
+  const agentNames = new Map([...activeAgents, ...archivedAgents, ...softDeletedAgents].map((agent) => [agent.id, agent.config.name]));
   const routines = await readRoutines(env, auth.org.orgId);
   const automations = new Map(routines.flatMap((routine) => {
     const metadata = routineMetadata(routine);
@@ -255,7 +256,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   if (discovery.failed || state.failed) incompleteSources.add("runs");
   truncated ||= discovery.truncated;
   items.push(...artifactItems(state.runs, agentNames, automations, now));
-  const deletedAgentIds = new Set(archivedAgents.map((agent) => agent.id));
+  const deletedAgentIds = new Set([...archivedAgents, ...softDeletedAgents].map((agent) => agent.id));
   for (const item of items) if (item.source.agentId && deletedAgentIds.has(item.source.agentId)) item.source.agentDeleted = true;
 
   // Same owner/account/native predicate as the archive route, so every listed archive is one its download accepts.

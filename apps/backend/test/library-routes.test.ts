@@ -104,7 +104,7 @@ describe("GET /api/library", () => {
     sqlite.prepare("INSERT INTO org_custom_agents (id,org_id,slug,version,config_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?)")
       .run("cag-1", "team:ws", "designer", 1, JSON.stringify({ name: "Designer" }), 1, 1);
     internal.fetch.mockImplementation(async (_name: string, request: Request) => {
-      if (new URL(request.url).pathname === "/internal/operational-state") return Response.json({ runs: [artifactRun()], processes: [] });
+      if (new URL(request.url).pathname === "/internal/operational-state") return Response.json({ runs: [{ ...artifactRun(), orgId: "team:ws" }], processes: [] });
       return Response.json({ error: "not found" }, { status: 404 });
     });
     const response = await handleLibrary(request(), env);
@@ -179,7 +179,7 @@ describe("library deleted rows, agent roster, and workflows", () => {
     const now = Date.now();
     internal.fetch.mockImplementation(async (_name: string, req: Request) => {
       if (new URL(req.url).pathname !== "/internal/operational-state") return Response.json({}, { status: 404 });
-      return Response.json({ runs: [artifactRun(now), { ...artifactRun(now), runId: "run-old", customAgentId: "cag-old" }], processes: [] });
+      return Response.json({ runs: [{ ...artifactRun(now), orgId: "team:ws" }, { ...artifactRun(now), orgId: "team:ws", runId: "run-old", customAgentId: "cag-old" }], processes: [] });
     });
     const body = await (await handleLibrary(request(), env))!.json() as Body;
     expect(body.agents).toEqual([{ id: "cag-2", name: "Analyst", count: 0 }, { id: "cag-1", name: "Designer", count: 2 }]);
@@ -189,6 +189,32 @@ describe("library deleted rows, agent roster, and workflows", () => {
     expect(body.items.filter((item) => item.source.runId === "run-artifact").some((item) => item.source.agentDeleted)).toBe(false);
     expect(body.counts.deletedAgents).toBe(2);
     expect(body.counts.all).toBe(4);
+  });
+
+  it("flags items from soft-deleted agents and excludes them from the roster", async () => {
+    const { env, sqlite } = fixture();
+    createAgentTable(sqlite);
+    insertAgent(sqlite, "cag-1", "Designer");
+    sqlite.prepare("INSERT INTO org_custom_agents (id,org_id,slug,version,config_json,created_at,updated_at,deleted_at) VALUES (?,?,?,?,?,?,?,?)")
+      .run("cag-gone", "team:ws", "gone", 1, JSON.stringify({ name: "Gone" }), 1, 1, 9);
+    env.WorkOrchestrator = {} as never;
+    internal.fetch.mockImplementation(async (_name: string, req: Request) => {
+      if (new URL(req.url).pathname !== "/internal/operational-state") return Response.json({}, { status: 404 });
+      return Response.json({ runs: [{ ...artifactRun(), orgId: "team:ws", runId: "run-gone", customAgentId: "cag-gone" }], processes: [] });
+    });
+    const body = await (await handleLibrary(request(), env))!.json() as Body;
+    expect(body.items.filter((item) => item.source.runId === "run-gone").every((item) => item.source.agentDeleted === true && item.source.agentName === "Gone")).toBe(true);
+    expect(body.counts.deletedAgents).toBe(2);
+    expect(body.agents).toEqual([{ id: "cag-1", name: "Designer", count: 0 }]);
+  });
+
+  it("reports agent metadata read failures as incomplete", async () => {
+    const { env } = fixture();
+    const real = env.AGENT_AUDIT.prepare.bind(env.AGENT_AUDIT);
+    env.AGENT_AUDIT = { prepare: (sql: string) => { if (sql.includes("org_custom_agents")) throw new Error("boom"); return real(sql); } } as never;
+    const body = await (await handleLibrary(request(), env))!.json() as Body;
+    expect(body.incomplete).toBe(true);
+    expect(body.incompleteSources).toContain("agents");
   });
 
   it("lists every routine as a workflow, including ones with no items", async () => {
@@ -202,8 +228,8 @@ describe("library deleted rows, agent roster, and workflows", () => {
     internal.fetch.mockImplementation(async (_name: string, req: Request) => {
       if (new URL(req.url).pathname !== "/internal/operational-state") return Response.json({}, { status: 404 });
       return Response.json({ runs: [
-        { ...artifactRun(), routineRun: { automationId: "auto-b", test: false } },
-        { ...artifactRun(), runId: "run-unknown", routineRun: { automationId: "auto-gone", test: false } },
+        { ...artifactRun(), orgId: "team:ws", routineRun: { automationId: "auto-b", test: false } },
+        { ...artifactRun(), orgId: "team:ws", runId: "run-unknown", routineRun: { automationId: "auto-gone", test: false } },
       ], processes: [] });
     });
     const body = await (await handleLibrary(request(), env))!.json() as Body;
@@ -262,15 +288,23 @@ describe("library team and shared-store scope", () => {
     expect(body.items.filter((item) => item.source.kind !== "knowledge-file").every((item) => !item.downloadPath && !item.previewPath)).toBe(true);
   });
 
-  it("never returns byte capabilities to a non-approver team member from the unscoped default store", async () => {
+  it("hides untagged default-store runs from a team workspace and never exposes byte capabilities for proven ones", async () => {
     const { env } = fixture();
     env.WorkOrchestrator = {} as never;
     const now = Date.now();
-    internal.fetch.mockImplementation(async () => Response.json({ runs: [{ ...artifactRun(now), artifactBundle: bundle(now) }], processes: [] }));
+    internal.fetch.mockImplementation(async () => Response.json({ runs: [
+      { ...artifactRun(now), runId: "run-untagged", artifactBundle: bundle(now) },
+      { ...artifactRun(now), runId: "run-owned", orgId: "team:ws", artifactBundle: bundle(now) },
+      { ...artifactRun(now), runId: "run-by-workspace", teamWorkspaceId: "ws", artifactBundle: bundle(now) },
+      { ...artifactRun(now), runId: "run-other-workspace", teamWorkspaceId: "other", artifactBundle: bundle(now) },
+    ], processes: [] }));
     const body = await (await handleLibrary(request("alice", "team"), env))!.json() as Body;
-    const runItems = body.items.filter((item) => item.source.runId === "run-artifact");
-    expect(runItems).toHaveLength(3);
-    expect(runItems.every((item) => !item.downloadPath && !item.previewPath)).toBe(true);
+    const runIds = new Set(body.items.map((item) => item.source.runId));
+    expect(runIds.has("run-untagged")).toBe(false);
+    expect(runIds.has("run-other-workspace")).toBe(false);
+    expect(runIds.has("run-owned")).toBe(true);
+    expect(runIds.has("run-by-workspace")).toBe(true);
+    expect(body.items.filter((item) => item.source.kind !== "knowledge-file").every((item) => !item.downloadPath && !item.previewPath)).toBe(true);
     expect(JSON.stringify(body)).not.toContain("/api/artifacts/signed");
   });
 
