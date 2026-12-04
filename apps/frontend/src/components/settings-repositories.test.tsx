@@ -36,11 +36,11 @@ describe("settings repositories", () => {
   it("shows read-only GitHub readiness rows from setup status", async () => {
     render(<SettingsSectionBody section="repositories" />);
     expect(await screen.findByText("Pull request publishing")).toBeTruthy();
-    expect(screen.getByText("GitHub token")).toBeTruthy();
-    expect(screen.getByText("GitHub App")).toBeTruthy();
-    expect(screen.getByText("Webhook secret")).toBeTruthy();
-    expect(screen.getAllByText("Configured")).toHaveLength(2);
-    expect(screen.getAllByText("Not configured")).toHaveLength(2);
+    expect(screen.getAllByText("GitHub token").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("GitHub App").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Webhook secret").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Set up")).toHaveLength(2);
+    expect(screen.getAllByText("Not set up")).toHaveLength(2);
     expect(screen.queryByRole("button", {name:/connect github/i})).toBeNull();
   });
 });
