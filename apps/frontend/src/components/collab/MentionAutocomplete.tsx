@@ -67,7 +67,7 @@ export function useMentionAutocomplete(opts: {
 export function MentionMenu({ options, active, onPick }: { options: MentionOption[]; active: number; onPick: (option: MentionOption) => void }): JSX.Element | null {
   if (options.length === 0) return null;
   return (
-    <ListboxRoot activation="manual" aria-label="Mention suggestions" value={options[active]?.token ?? null} onValueChange={(next: string | null) => { const option = options.find((item) => item.token === next); if (option) onPick(option); }} className="absolute bottom-full left-3 z-20 mb-1 w-64 border border-[var(--line)] bg-[var(--card)] text-sm shadow-sm">
+    <ListboxRoot activation="manual" virtualFocus aria-label="Mention suggestions" value={options[active]?.token ?? null} onValueChange={(next: string | null) => { const option = options.find((item) => item.token === next); if (option) onPick(option); }} className="absolute bottom-full left-3 z-20 mb-1 w-64 border border-[var(--line)] bg-[var(--card)] text-sm shadow-sm">
       {options.map((option, i) => (
         <ListboxOption key={option.token} value={option.token} aria-selected={i === active}
           onMouseDown={(event) => { event.preventDefault(); onPick(option); }}

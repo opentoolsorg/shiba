@@ -135,7 +135,20 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Color</span>
-            <RadioGroupRoot aria-label="Shell color" value={preview.color} onValueChange={(next) => { if (next) pick({ color: next }); }} className="gap-1.5">
+            <RadioGroupRoot
+              aria-label="Shell color"
+              value={preview.color}
+              onValueChange={(next) => { if (next) pick({ color: next }); }}
+              onKeyDown={(event) => {
+                // ui-sdk radio groups only rove on arrows; keep Home/End for the color row.
+                if (event.key !== "Home" && event.key !== "End") return;
+                const next = event.key === "Home" ? 0 : AGENT_MASCOT_FURS.length - 1;
+                event.preventDefault();
+                pick({ color: AGENT_MASCOT_FURS[next]!.hex });
+                event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+              }}
+              className="gap-1.5"
+            >
               {AGENT_MASCOT_FURS.map((shell) => (
                 <RadioControl
                   key={shell.id}

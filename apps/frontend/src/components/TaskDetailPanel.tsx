@@ -373,9 +373,9 @@ export function TaskDetailPanel({
               id={id("blocked")}
               checked={task.blocked === true}
               onCheckedChange={(checked) => onChange({ blocked: checked })}
-              className="ml-2 h-5 w-9 data-[checked]:bg-red-500 dark:bg-zinc-600"
+              className="ml-2 h-5 w-9 motion-reduce:transition-none data-[checked]:bg-red-500 dark:bg-zinc-600"
             >
-              <SwitchControlThumb className="size-4 data-[checked]:translate-x-[18px]" />
+              <SwitchControlThumb className="size-4 motion-reduce:transition-none data-[checked]:translate-x-[18px]" />
             </SwitchControl>
           </PropertyRow>
         </div>
