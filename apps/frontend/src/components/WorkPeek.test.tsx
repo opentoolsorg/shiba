@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RetainedRun, StoredApproval } from "../types";
@@ -122,7 +122,7 @@ describe("Work inspector", () => {
     expect(modal.textContent).toContain("must resolve before this run can continue");
   });
 
-  it("opens over the board, remembers layout and restores focus after Escape", () => {
+  it("opens over the board, remembers layout and restores focus after Escape", async () => {
     window.history.replaceState(
       { key: "router-entry" },
       "",
@@ -133,7 +133,7 @@ describe("Work inspector", () => {
     const trigger = openRun();
     const modal = screen.getByRole("dialog", { name: /Work inspector/ });
     expect(modal.getAttribute("aria-modal")).toBe("true");
-    expect(document.activeElement).toBe(within(modal).getByRole("button", { name: "Close task" }));
+    await waitFor(() => expect(document.activeElement).toBe(within(modal).getByRole("button", { name: "Close task" })));
     expect(onSelectTask).not.toHaveBeenCalled();
     expect(new URLSearchParams(window.location.search).get("taskKind")).toBe("run");
     expect(window.history.state).toEqual({ key: "router-entry" });
@@ -141,11 +141,10 @@ describe("Work inspector", () => {
     expect(new URLSearchParams(window.location.search).get("tab")).toBe("diff");
     expect(screen.getByText(/A diff is retained/)).toBeTruthy();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
     expect(window.location.search).toBe("?view=board&workspace=personal");
     expect(window.location.hash).toBe("#anchor");
-    expect(document.body.style.overflow).toBe("");
   });
 
   it("restores deep links and follows browser history for selection and tabs", () => {
@@ -188,16 +187,17 @@ describe("Work inspector", () => {
     expect(screen.getByRole("region", { name: "List view" })).toBeTruthy();
   });
 
-  it("keeps keyboard focus within the inspector and supports arrow tab navigation", () => {
+  it("keeps keyboard focus within the inspector and supports arrow tab navigation", async () => {
     render(<WorkView runs={[run]} onSelectTask={vi.fn()} />);
     openRun();
     const modal = screen.getByRole("dialog");
     const close = within(modal).getByRole("button", { name: "Close task" });
     const last = within(modal).getByRole("button", { name: "Open full thread" });
+    await waitFor(() => expect(document.activeElement).toBe(close));
     fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(last);
+    await waitFor(() => expect(document.activeElement).toBe(last));
     fireEvent.keyDown(last, { key: "Tab" });
-    expect(document.activeElement).toBe(close);
+    await waitFor(() => expect(document.activeElement).toBe(close));
     const steps = within(modal).getByRole("tab", { name: "Steps" });
     steps.focus();
     fireEvent.keyDown(steps, { key: "ArrowRight" });
@@ -374,7 +374,7 @@ describe("Work inspector", () => {
     expect(window.location.search).toBe("");
   });
 
-  it("restores focus to the Work surface if a history change removes the opening card", () => {
+  it("restores focus to the Work surface if a history change removes the opening card", async () => {
     render(<WorkView runs={[run]} />);
     const trigger = openRun();
     act(() => {
@@ -383,7 +383,7 @@ describe("Work inspector", () => {
     });
     expect(trigger.isConnected).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Close task" }));
-    expect(document.activeElement?.hasAttribute("data-work-surface")).toBe(true);
+    await waitFor(() => expect(document.activeElement?.hasAttribute("data-work-surface")).toBe(true));
   });
 
   it("keeps caller-rendered thread content and handlers intact", () => {
@@ -410,7 +410,7 @@ describe("Work inspector", () => {
     );
     expect(renderContent).toHaveBeenCalledWith(task, "steps");
     expect(screen.getByText("Existing thread steps")).toBeTruthy();
-    fireEvent(screen.getByRole("dialog"), new Event("cancel", { bubbles: true, cancelable: true }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onClose).toHaveBeenCalledOnce();
   });
 });

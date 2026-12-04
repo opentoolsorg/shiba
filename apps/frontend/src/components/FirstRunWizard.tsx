@@ -7,6 +7,7 @@ import { ToneChip } from "./ToneChip";
 import { EMPLOYEE_TEMPLATES, type EmployeeTemplate } from "../employee-templates";
 import { AgentAvatar } from "./AgentAvatar";
 import { ModelRouteCard } from "./SetupCards";
+import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/Dialog";
 import type { OnboardingDraft } from "../onboarding-draft";
 
 export type FirstRunStepId = "channels" | "agent" | "models" | "employee";
@@ -47,31 +48,26 @@ function WizardShell({
 }): JSX.Element {
   const current = STEPS[step] ?? STEPS[0];
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay)] p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Welcome setup"
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-[var(--radius-overlay)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-overlay)]"
-      >
-        <div className="shrink-0 border-b border-[var(--border-1)] px-5 py-4">
+    <Dialog open onOpenChange={(next) => { if (!next && !busy) void onClose(); }} closeOnOutsidePress={false}>
+      <DialogBackdrop className="bg-[var(--overlay)]" />
+      <DialogContent aria-label="Welcome setup">
+        <DialogHeader>
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-link)]">
                 Welcome — {step + 1} of {STEPS.length}
               </div>
-              <h2 className="mt-0.5 text-base font-semibold text-[var(--text)]">{current.title}</h2>
-              <p className="mt-0.5 text-xs text-[var(--muted-foreground-2)]">{current.blurb}</p>
+              <DialogTitle className="mt-0.5 text-base text-[var(--text)]">{current.title}</DialogTitle>
+              <DialogDescription className="mt-0.5">{current.blurb}</DialogDescription>
             </div>
-            <button
-              type="button"
-              onClick={() => { void onClose(); }}
+            <DialogClose
+              action={() => onClose()}
               disabled={busy}
               aria-label="Close setup"
-              className="size-8 shrink-0 rounded-[var(--radius-button)] text-[var(--muted-foreground-2)] hover:bg-[var(--border-1)] hover:text-[var(--text)]"
+              className="size-8 min-h-8 shrink-0 rounded-[var(--radius-button)] text-[var(--muted-foreground-2)] hover:bg-[var(--border-1)] hover:text-[var(--text)]"
             >
               ✕
-            </button>
+            </DialogClose>
           </div>
           <div className="mt-3 flex gap-1.5">
             {STEPS.map((s, i) => (
@@ -81,11 +77,11 @@ function WizardShell({
               />
             ))}
           </div>
-        </div>
-        <div className="min-h-0 max-h-[60vh] overflow-y-auto px-5 py-4">{children}</div>
-        <div className="shrink-0 border-t border-[var(--border-1)] px-5 py-4">{footer}</div>
-      </div>
-    </div>
+        </DialogHeader>
+        <DialogBody className="max-h-[60vh]">{children}</DialogBody>
+        <DialogFooter className="justify-stretch px-5 py-4">{footer}</DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

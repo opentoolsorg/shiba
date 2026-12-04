@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type JSX } from "react";
+import { useId, useState, type JSX } from "react";
 import {
   AGENT_AVATAR_COATS,
   AGENT_AVATAR_VARIANTS,
@@ -10,6 +10,7 @@ import {
   type AgentAvatarCoat,
 } from "@shiba/shared";
 import { AgentMascot } from "./AgentMascot";
+import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/Dialog";
 
 const ACC_LABEL: Record<string, string> = {
   none: "No glyph", pen: "Pen", wrench: "Wrench", coffee: "Cup", loupe: "Loupe", megaphone: "Megaphone",
@@ -86,49 +87,6 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
   const [draft, setDraft] = useState<AgentAvatarChoice>(() => normalizeAgentAvatar(current) ?? { kind: "variant", variant: "classic", color: "#c4a574" });
   const [tab, setTab] = useState<TabId>("shapes");
   const [shuffleSeed, setShuffleSeed] = useState(0);
-  const firstControl = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    firstControl.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) {
-        event.stopPropagation();
-        onCancel();
-        return;
-      }
-      // aria-modal promises a trap, so Tab cycles inside the dialog and never
-      // wanders into the page behind it.
-      if (event.key !== "Tab" || !dialog.current) return;
-      const focusable = [...dialog.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      )].filter((node) => node.offsetParent !== null);
-      if (!focusable.length) return;
-      const first = focusable[0]!;
-      const last = focusable[focusable.length - 1]!;
-      const active = document.activeElement as HTMLElement | null;
-      // Focus may also be on the page behind the dialog; the trap pulls it back
-      // in rather than letting Tab walk on from wherever it happens to be.
-      if (!active || !dialog.current.contains(active)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-        return;
-      }
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [busy, onCancel]);
-
   const variantChoice = draft.kind === "variant" ? draft : undefined;
   const look = avatarLook(variantChoice);
   const preview = look ?? avatarLook({ kind: "variant", variant: "classic", color: "#c4a574" })!;
@@ -140,23 +98,18 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
   const pickCoat = (color: AgentAvatarCoat) => setDraft({ kind: "variant", variant: variantChoice?.variant ?? "classic", color });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--overlay)] p-0 sm:items-center sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
-      <div
-        ref={dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${base}-title`}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-y-auto border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] shadow-[var(--sh-sheet)] transition-none"
-      >
-        <header className="flex items-start justify-between gap-3 border-b border-[var(--border-1)] px-4 py-3">
+    <Dialog defaultOpen onOpenChange={(next) => { if (!next) onCancel(); }} dismissible={!busy}>
+      <DialogBackdrop className="bg-[var(--overlay)]" />
+      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-none shadow-[var(--sh-sheet)]">
+        <DialogHeader className="px-4 py-3">
           <div className="min-w-0">
-            <h2 id={`${base}-title`} className="text-balance text-[15px] font-semibold leading-tight">Edit avatar</h2>
-            <p className="mt-1 text-pretty text-[11px] leading-snug text-[var(--muted-foreground-2)] [overflow-wrap:anywhere]">Choose how {name || "this employee"} looks everywhere it appears.</p>
+            <DialogTitle className="text-balance text-[15px] leading-tight">Edit avatar</DialogTitle>
+            <DialogDescription className="mt-1 text-pretty text-[11px] leading-snug [overflow-wrap:anywhere]">Choose how {name || "this employee"} looks everywhere it appears.</DialogDescription>
           </div>
-          <button ref={firstControl} type="button" className={QUIET} onClick={onCancel} disabled={busy}>Cancel</button>
-        </header>
+          <DialogClose className={QUIET} disabled={busy}>Cancel</DialogClose>
+        </DialogHeader>
 
-        <div className="flex flex-col gap-4 px-4 py-4">
+        <DialogBody className="flex flex-col gap-4 px-4 py-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div className="size-16 shrink-0">
               <AgentMascot look={preview} expression={preview.eyes} label={`${name || "Employee"} avatar preview`} />
@@ -264,9 +217,9 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
           </div>
 
           {error ? <p role="alert" className="text-[11px] text-[var(--destructive)]">{error}</p> : null}
-        </div>
+        </DialogBody>
 
-        <footer className="sticky bottom-0 flex items-center justify-between gap-2 border-t border-[var(--border-1)] bg-[var(--card)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <DialogFooter className="sticky bottom-0 justify-between bg-[var(--card)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             className={QUIET}
@@ -280,11 +233,11 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
             Shuffle
           </button>
           <div className="flex items-center gap-2">
-            <button type="button" className={QUIET} disabled={busy} onClick={onCancel}>Cancel</button>
+            <DialogClose className={QUIET} disabled={busy}>Cancel</DialogClose>
             <button type="button" className={PRIMARY} disabled={busy} onClick={() => onSave(draft)}>{busy ? "Saving…" : "Save avatar"}</button>
           </div>
-        </footer>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

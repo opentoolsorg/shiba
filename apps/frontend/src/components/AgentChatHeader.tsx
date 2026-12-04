@@ -1,9 +1,10 @@
-import { type JSX, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type JSX, type ReactNode, useState } from "react";
 import { ChevronRight, MoreHorizontal, PanelRight, Users } from "lucide-react";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { EmployeeRole } from "../employee-templates";
 import { AgentAvatar } from "./AgentAvatar";
 import { SideQuestion } from "./SideQuestion";
+import { Dialog, DialogContent, DialogTrigger } from "./ui/Dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "./ui/Menu";
 import { SidebarToggle } from "./ui/ViewChrome";
 
@@ -44,31 +45,10 @@ export function AgentChatHeader({
   onToggleSidebar?: () => void;
 }): JSX.Element {
   const [participantsOpen, setParticipantsOpen] = useState(false);
-  const rootRef = useRef<HTMLElement>(null);
-  const id = useId();
-
-  useEffect(() => {
-    if (!participantsOpen) return;
-    const closeOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setParticipantsOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      rootRef.current?.querySelector<HTMLButtonElement>(`[aria-controls="${id}-participants"]`)?.focus();
-      setParticipantsOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [participantsOpen, id]);
-
   const count = participants.length;
 
   return (
-    <header ref={rootRef} className="relative flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[var(--border-1)] bg-[var(--chrome)] px-4 py-1 sm:flex-nowrap">
+    <header className="relative flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[var(--border-1)] bg-[var(--chrome)] px-4 py-1 sm:flex-nowrap">
       <div className={`flex min-w-0 items-center gap-2.5 ${thread ? "max-sm:w-full" : "flex-1"}`}>
       {onToggleSidebar ? <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} /> : null}
       <nav aria-label="Breadcrumb" className="min-w-0">
@@ -128,12 +108,12 @@ export function AgentChatHeader({
           </Menu>
         ) : null}
         <div className="xl:relative">
-          <button type="button" className={`${iconButton} border border-[var(--border-1)]`} aria-label={`${count} ${count === 1 ? "participant" : "participants"}`} aria-expanded={participantsOpen} aria-controls={`${id}-participants`} onClick={() => setParticipantsOpen((current) => !current)}>
+          <Dialog open={participantsOpen} onOpenChange={setParticipantsOpen} modal={false}>
+          <DialogTrigger className={`${iconButton} border border-[var(--border-1)]`} aria-label={`${count} ${count === 1 ? "participant" : "participants"}`}>
             <Users aria-hidden="true" className="size-4" />
             <span className="tabular-nums text-xs">{count}</span>
-          </button>
-          {participantsOpen ? (
-            <div id={`${id}-participants`} role="dialog" aria-label="Participants" className={`${popover} p-3`}>
+          </DialogTrigger>
+            <DialogContent inline position="none" initialFocus="content" tabIndex={-1} aria-label="Participants" className={`${popover} p-3`}>
               <p className="font-medium">Participants</p>
               <ul className="mt-2 space-y-2">
                 {participants.map((participant) => (
@@ -143,8 +123,8 @@ export function AgentChatHeader({
                   </li>
                 ))}
               </ul>
-            </div>
-          ) : null}
+            </DialogContent>
+          </Dialog>
         </div>
         <button type="button" className={iconButton} aria-label={panelOpen ? "Hide details panel" : "Show details panel"} aria-pressed={panelOpen} onClick={onTogglePanel}>
           <PanelRight aria-hidden="true" className="size-4" />

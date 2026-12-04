@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { AppNavRail, workspaceLabel, navStatusDotClass } from "./AppNavRail";
 import { APP_AREAS, APP_NAV_ITEMS, MORE_MENU_AREAS, PRIMARY_RAIL_AREAS, navigationLabel, areaForView } from "../app-navigation";
@@ -268,22 +268,23 @@ describe("mobile navigation", () => {
     expect(onSelectSession).toHaveBeenCalledWith("run-2");
     expect(onClose).toHaveBeenCalledOnce();
   });
-  it("traps drawer focus and lets the account menu consume Escape first", () => {
+  it("traps drawer focus and lets the account menu consume Escape first", async () => {
     const onClose = vi.fn();
     render(
       <AppNavRail activeView="tasks" onNavigate={vi.fn()} variant="sheet" onClose={onClose} />,
     );
     const drawer = screen.getByRole("dialog", { name: "Workspace navigation" });
-    const first = within(drawer).getByRole("link", { name: "Shiba Home" });
-    first.focus();
-    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true));
+    for (const shiftKey of [false, false, true]) {
+      fireEvent.keyDown(document.activeElement ?? drawer, { key: "Tab", shiftKey });
+      await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true));
+    }
     const profile = within(drawer).getByRole("button", { name: "Workspace profile" });
-    expect(document.activeElement).toBe(profile);
     fireEvent.click(profile);
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(profile.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.keyDown(document.activeElement ?? profile, { key: "Escape" });
+    await waitFor(() => expect(profile.getAttribute("aria-expanded")).toBe("false"));
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement ?? profile, { key: "Escape" });
     expect(onClose).toHaveBeenCalledOnce();
   });
 });

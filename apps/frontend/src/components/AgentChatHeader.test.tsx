@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentChatHeader } from "./AgentChatHeader";
 
@@ -19,16 +19,17 @@ describe("AgentChatHeader", () => {
     expect(crumbs.getByText("Agni").closest("li")?.getAttribute("aria-current")).toBe("page");
   });
 
-  it("shows the participant count and lists participants on demand", () => {
+  it("shows the participant count and lists participants on demand", async () => {
     render(<AgentChatHeader agent={agent} participants={participants} panelOpen={false} onTogglePanel={vi.fn()} />);
     const chip = screen.getByRole("button", { name: "2 participants" });
     expect(chip.textContent).toContain("2");
     fireEvent.click(chip);
     const dialog = screen.getByRole("dialog", { name: "Participants" });
     expect(within(dialog).getByText("You")).toBeTruthy();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Participants" })).toBeNull();
-    expect(document.activeElement).toBe(chip);
+    await waitFor(() => expect(document.activeElement).toBe(dialog));
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Participants" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(chip));
   });
 
   it("shows Task details only when a callback is provided", () => {
