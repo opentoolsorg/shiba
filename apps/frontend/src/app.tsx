@@ -534,6 +534,15 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "settings",
 ];
 
+/** A bare /, /app or /app/ lands on the default employee's conversation, not the roster. */
+function isBareLanding(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    ["/", "/app", "/app/"].includes(window.location.pathname) &&
+    viewFromUrl() === "custom-agents"
+  );
+}
+
 // Room/run links retain precedence over a view selector, including legacy /app links.
 function viewFromUrl(): AppNavView | null {
   if (typeof window === "undefined") return null;
@@ -615,6 +624,7 @@ export function App(): React.JSX.Element {
     }
   }, []);
   const [mainView, setMainView] = useState<MainView>(() => {
+    if (isBareLanding()) return "threads";
     const view = viewFromUrl();
     return view ?? DEFAULT_VIEW;
   });
@@ -667,7 +677,9 @@ export function App(): React.JSX.Element {
   // or its thread did not answer. Both are their own states — the surface shows
   // the bot and one Start action, and the previous bot's thread chrome, composer
   // and draft stay off screen.
-  const [botPage, setBotPage] = useState<"chat" | "pending" | "empty" | "unavailable">("chat");
+  const [botPage, setBotPage] = useState<"chat" | "pending" | "empty" | "unavailable">(() =>
+    isBareLanding() ? "pending" : "chat",
+  );
   /** Why this bot page has no conversation, when the reason is more specific than "no thread". */
   const [botPageMessage, setBotPageMessage] = useState<string | null>(null);
   // Every selection takes a ticket; an answer that arrives after a newer
@@ -801,11 +813,15 @@ export function App(): React.JSX.Element {
   // The Employees area opens the default employee's conversation; the roster stays at its own view.
   const employeesLandingRef = useRef<() => void>(() => {});
   const employeesLandingPending = useRef<boolean | null>(null);
-  if (employeesLandingPending.current === null)
-    employeesLandingPending.current =
-      typeof window !== "undefined" &&
-      ["/", "/app", "/app/"].includes(window.location.pathname) &&
-      viewFromUrl() === "custom-agents";
+  if (employeesLandingPending.current === null) employeesLandingPending.current = isBareLanding();
+  // The newest thread is only adopted if the thread list arrives within this window; after it the
+  // empty conversation stays, so the page never jumps late.
+  const [employeesLandingWaitOver, setEmployeesLandingWaitOver] = useState(false);
+  useEffect(() => {
+    if (!employeesLandingPending.current) return;
+    const timer = window.setTimeout(() => setEmployeesLandingWaitOver(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, []);
   const openArea = useCallback(
     (view: AppNavView) => {
       if (view === "custom-agents") employeesLandingRef.current();
@@ -1290,7 +1306,8 @@ export function App(): React.JSX.Element {
           ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM)
           : null,
       );
-      setMainView(nextView);
+      if (isBareLanding()) employeesLandingRef.current();
+      else setMainView(nextView);
       if (view === "analytics") return;
       if (view === "settings")
         setSettingsSection(settingsSectionFromSearch(window.location.search));
@@ -4367,27 +4384,43 @@ export function App(): React.JSX.Element {
   );
   // Employees landing: the default employee's newest thread (or its empty conversation).
   // Shared workspaces and signed-out sessions keep the roster, which has no private threads.
-  const employeesLandingReady =
-    signedIn &&
-    privateDataEnabled &&
-    sessionRegistryOwner === orchestratorName &&
-    !teamWorkspaceId &&
-    !threadsLoading &&
-    !customAgentsLoading;
+  const employeesLandingEligible =
+    signedIn && privateDataEnabled && sessionRegistryOwner === orchestratorName && !teamWorkspaceId;
   employeesLandingRef.current = () => {
-    if (employeesLandingReady) openBotPanel(undefined);
+    if (employeesLandingEligible) openBotPanel(undefined);
     else openView("custom-agents");
   };
   useEffect(() => {
     if (!employeesLandingPending.current) return;
-    if (mainView !== "custom-agents") {
+    if (mainView !== "threads" || botPage === "chat") {
       employeesLandingPending.current = false;
       return;
     }
-    if (!employeesLandingReady) return;
-    employeesLandingPending.current = false;
-    openBotPanel(undefined);
-  }, [employeesLandingReady, mainView, openBotPanel]);
+    if (teamWorkspaceId || identityIssue !== null) {
+      employeesLandingPending.current = false;
+      openView("custom-agents");
+      return;
+    }
+    if (!employeesLandingEligible) return;
+    if (!threadsLoading) {
+      employeesLandingPending.current = false;
+      if (!employeesLandingWaitOver) openBotPanel(undefined);
+      else setBotPage("empty");
+    } else if (employeesLandingWaitOver) {
+      employeesLandingPending.current = false;
+      setBotPage("empty");
+    }
+  }, [
+    botPage,
+    employeesLandingEligible,
+    employeesLandingWaitOver,
+    identityIssue,
+    mainView,
+    openBotPanel,
+    openView,
+    teamWorkspaceId,
+    threadsLoading,
+  ]);
   const setupEmployee = async (template: EmployeeTemplate) => {
     const setupScope = activeSurfaceScopeRef.current;
     const profile = await createEmployeeAgent(template, teamWorkspaceId || undefined);
@@ -4679,6 +4712,8 @@ export function App(): React.JSX.Element {
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
   let destinationPanel: React.ReactNode = null;
+  // The rail highlights the area whose side panel is showing, so the two never disagree.
+  let employeesPanelShown = false;
   if (personalOnlyNotice) {
     destinationPanel = null;
   } else if (
@@ -4688,6 +4723,7 @@ export function App(): React.JSX.Element {
     mainView === "tasks" ||
     (mainView === "threads" && !teamWorkspaceId && privateData)
   ) {
+    employeesPanelShown = true;
     destinationPanel = (
       <AgentsPanel
         {...panelProps}
@@ -4964,6 +5000,7 @@ export function App(): React.JSX.Element {
       },
     });
   };
+  const railActiveView: AppNavView = employeesPanelShown ? "custom-agents" : mainView;
   return (
     <AppShell
       activeView={mainView}
@@ -4997,7 +5034,7 @@ export function App(): React.JSX.Element {
         }}
         collapsed={mainView === "work" ? workPanelCollapsed : sessionsCollapsed}
         sidebarPanelId={mainView === "work" ? "work-panel" : "app-context-panel"}
-        activeView={mainView}
+        activeView={railActiveView}
         onNavigate={openArea}
         onOpenRoster={() => openView("custom-agents")}
         pendingApprovalCount={
@@ -5064,7 +5101,7 @@ export function App(): React.JSX.Element {
                 openView("custom-agents");
                 setMobileNavOpen(false);
               }}
-              activeView={mainView}
+              activeView={railActiveView}
               onNavigate={(view) => {
                 if (view === "settings") mobileNavWasOpen.current = false;
                 openArea(view);
