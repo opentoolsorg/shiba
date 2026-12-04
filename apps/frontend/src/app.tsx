@@ -2276,7 +2276,19 @@ export function App(): React.JSX.Element {
     startStream: startRealtimeStream,
     finishStream: finishRealtimeStream,
   } = conversationRealtime;
-  const { runsById } = useAgentToolEvents({ agent });
+  const { runsById, resetLocalState: resetToolEvents } = useAgentToolEvents({ agent });
+  // agents/react keeps reported tool runs after the socket changes, and the socket swaps one
+  // render after the thread does. Runs reported for one thread must not be shown, reviewed or
+  // linked under the next, so they count only while both the thread and its socket are the ones
+  // that reported them.
+  const toolEventsScope = useMemo(() => ({ agent, chatAgentName }), [agent, chatAgentName]);
+  const [toolEventsReportedFor, setToolEventsReportedFor] = useState(toolEventsScope);
+  const toolEventsCurrent = toolEventsReportedFor === toolEventsScope;
+  useEffect(() => {
+    if (toolEventsCurrent) return;
+    resetToolEvents();
+    setToolEventsReportedFor(toolEventsScope);
+  }, [toolEventsCurrent, toolEventsScope, resetToolEvents]);
   const appToolsContext = useMemo(
     () => ({
       sessionId: selectedSessionId,
@@ -2556,7 +2568,10 @@ export function App(): React.JSX.Element {
         mainView === "work"),
   );
 
-  const toolRuns = useMemo(() => Object.values(runsById) as ToolRunRecord[], [runsById]);
+  const toolRuns = useMemo(
+    () => (toolEventsCurrent ? (Object.values(runsById) as ToolRunRecord[]) : []),
+    [runsById, toolEventsCurrent],
+  );
 
   const pendingApprovals = useMemo(
     () => extractPendingApprovals(chat.messages, storedApprovals),

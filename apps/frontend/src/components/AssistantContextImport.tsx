@@ -2,6 +2,7 @@
 import { forwardRef, useState, type FormEvent, type JSX } from "react";
 import { Check, Copy, LockKeyhole } from "lucide-react";
 import type { MemorySource } from "./MemorySourcesView";
+import { RadioControl, RadioGroupRoot } from "./ui/Controls";
 
 export const CONTEXT_IMPORT_PROMPT =
   "Help me prepare a context brief for a new work assistant. Summarize my role, current projects, goals, working preferences, and recurring tasks. Separate facts I told you from your inferences. Leave out passwords, keys, financial or health details, and private information about other people. Do not invent missing information.";
@@ -68,15 +69,13 @@ export const AssistantContextImport = forwardRef<HTMLFormElement, {
         <h3 className="text-base font-semibold">Bring context from another assistant</h3>
         <p className="mt-1 text-xs text-[var(--ink-2)]">Ask the assistant you already use what it knows about your work, then paste its reply here.</p>
       </div>
-      <div role="radiogroup" aria-label="Assistant you use" className="flex flex-wrap gap-2">
+      <RadioGroupRoot aria-label="Assistant you use" value={assistant} disabled={busy} onValueChange={(next) => { if (next) setAssistant(next as AssistantId); }}>
         {ASSISTANTS.map((item) => (
-          <button key={item.id} type="button" role="radio" aria-checked={assistant === item.id} disabled={busy}
-            onClick={() => setAssistant(item.id)}
-            className={`${CONTROL} ${assistant === item.id ? "border-[var(--navy)] text-[var(--navy)]" : ""}`}>
+          <RadioControl key={item.id} value={item.id} className={`${CONTROL} rounded-none data-[checked]:border-[var(--navy)] data-[checked]:text-[var(--navy)]`}>
             {item.label}
-          </button>
+          </RadioControl>
         ))}
-      </div>
+      </RadioGroupRoot>
       <ol className="flex flex-col gap-4">
         <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2.5">
           <span aria-hidden className={STEP}>1</span>

@@ -3,6 +3,7 @@ import { EditorContent, type Editor } from "@tiptap/react";
 import type { KnowledgeNote } from "@shiba/shared";
 import { AlignCenter, AlignLeft, AlignRight, Bold, ChevronRight, Italic, Heading1, Heading2, Highlighter, List, ListOrdered, ListTodo, Code, MessageSquare, Pencil, Strikethrough, Underline } from "lucide-react";
 import { NoteSuggestions } from "./NoteSuggestions";
+import { ToolbarControlButton, ToolbarRoot } from "../ui/Controls";
 
 export function NoteDocument({ editor, notes, title, loading, saveStatus, readOnly = false, chatOpen = false, onToggleChat, onTitleChange, onSave }: {
   editor: Editor; notes: KnowledgeNote[]; title: string; loading: boolean; saveStatus: string; readOnly?: boolean; chatOpen?: boolean; onToggleChat?: () => void;
@@ -41,11 +42,11 @@ export function NoteDocument({ editor, notes, title, loading, saveStatus, readOn
       <button type="button" aria-label={formatOpen ? "Close formatting toolbar" : "Open formatting toolbar"} aria-expanded={formatOpen} title={formatOpen ? "Close formatting toolbar" : "Formatting"} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]" onClick={() => setFormatOpen((open) => !open)}>
         {formatOpen ? <ChevronRight size={16} /> : <Pencil size={16} />}
       </button>
-      {formatOpen ? <div role="toolbar" aria-label="Note formatting" className="flex items-center gap-0.5">
-        {actions.map(({ label, icon: Icon, active, run }) => <button type="button" key={label} title={label} aria-label={label} aria-pressed={active} disabled={loading || readOnly}
-          className={`grid size-8 place-items-center rounded-md hover:bg-[var(--surface-subtle)] disabled:opacity-40 ${active ? "bg-[var(--surface-subtle)]" : ""}`}
-          onMouseDown={(event) => event.preventDefault()} onClick={run}><Icon size={15} /></button>)}
-      </div> : null}
+      {formatOpen ? <ToolbarRoot aria-label="Note formatting" className="gap-0.5">
+        {actions.map(({ label, icon: Icon, active, run }) => <ToolbarControlButton key={label} title={label} aria-label={label} aria-pressed={active} disabled={loading || readOnly}
+          className={`grid size-8 min-h-8 min-w-8 place-items-center rounded-md hover:bg-[var(--surface-subtle)] disabled:opacity-40 ${active ? "bg-[var(--surface-subtle)]" : ""}`}
+          onMouseDown={(event) => event.preventDefault()} onClick={run}><Icon size={15} /></ToolbarControlButton>)}
+      </ToolbarRoot> : null}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
       {loading ? <div role="status" aria-label="Loading note" className="mx-auto max-w-[708px] space-y-4 motion-safe:animate-pulse"><div className="h-10 w-2/3 rounded-xl bg-[var(--surface-subtle)]" /><div className="h-4 rounded-xl bg-[var(--surface-subtle)]" /><div className="h-4 w-4/5 rounded-xl bg-[var(--surface-subtle)]" /></div> : <div className="note-page" data-layout={chatOpen ? "panel" : undefined}>
