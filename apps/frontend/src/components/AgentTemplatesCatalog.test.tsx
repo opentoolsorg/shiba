@@ -260,7 +260,7 @@ describe("AgentTemplatesCatalog", () => {
     expect(employees.getAttribute("aria-selected")).toBe("true");
   });
 
-  it("opens a template detail panel with recommendations marked not installed and no grant claims", async () => {
+  it("opens a template detail panel with recommendations marked not installed and no grant claims", () => {
     render(<AgentTemplatesCatalog onUse={vi.fn()} />);
     const template = AGENT_TEMPLATES.find((item) => item.id === "coding-coworker");
     if (!template) throw new Error("Expected the Coding Coworker template.");
@@ -269,16 +269,15 @@ describe("AgentTemplatesCatalog", () => {
     const opener = within(card).getByRole("button", { name: `Details for ${template.name}` });
     opener.focus();
     fireEvent.click(opener);
-    const dialogElement = screen.getByRole("dialog", { name: template.name });
-    const dialog = within(dialogElement);
+    const dialog = within(screen.getByRole("dialog", { name: template.name }));
     expect(dialog.getByText(template.description)).toBeTruthy();
     expect(dialog.getByText("Recommended, not installed")).toBeTruthy();
     expect(dialog.getByText("repository work")).toBeTruthy();
     expect(dialog.getByText("Not included: credentials, network access, or external permissions")).toBeTruthy();
     expect(screen.getByRole("dialog").textContent).not.toMatch(/verified|rating|installs|downloads/i);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(opener);
   });
 
   it("hires and copies from the detail panel through the existing actions", async () => {
