@@ -185,16 +185,16 @@ describe("app employee onboarding", () => {
     await act(async () => finish(Response.json({}, { status: 503 })));
     expect((await screen.findByText(/Agent created. Start a new thread from its sidebar row/)).textContent).toContain("503");
     expect(screen.queryByRole("heading", { name: "Set up your AI employees" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Team" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agents" }));
     let retry = await screen.findByRole("button", { name: "New thread with Research bot" });
     fireEvent.click(retry);
     fireEvent.click(retry);
-    fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
     fireEvent.click((await screen.findAllByRole("button", { name: "New chat" }))[0]!);
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(2));
     await act(async () => finish(Response.json({}, { status: 503 })));
     await screen.findByText(/Could not create a bot thread/);
-    fireEvent.click(screen.getByRole("button", { name: "Team" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agents" }));
     retry = await screen.findByRole("button", { name: "New thread with Research bot" });
     fireEvent.click(retry);
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(3));
@@ -342,7 +342,7 @@ describe("app Work and Threads routing", () => {
     const views = await screen.findByRole("group", { name: "Work views" });
     fireEvent.click(within(views).getByRole("button", { name: "Organization" }));
     await screen.findByRole("region", { name: "Organization view" });
-    fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
     const recent = await screen.findByRole("region", { name: "Recent runs" });
     fireEvent.click(within(recent).getByRole("button", { name: /Open all runs/ }));
 
@@ -462,7 +462,7 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(within(await screen.findByRole("dialog", { name: `Work inspector: ${payload.task}` })).getByRole("tab", { name: "Output" }));
     expect(await screen.findByText("Captured fixture output")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close task" }));
-    fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
     await screen.findByRole("textbox", { name: "Task draft" });
     fireEvent.click(screen.getByRole("button", { name: "Work" }));
     await screen.findByRole("region", { name: "Board view" });
@@ -798,7 +798,7 @@ describe("app Work and Threads routing", () => {
     expect(receipts.size).toBe(1);
     expect(window.location.pathname).toBe("/work/");
     fireEvent.click(await screen.findByRole("button", { name: "Close task" }));
-    fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
     await screen.findByRole("textbox", { name: "Task draft" });
     fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Prepare an output bundle" } });
     fireEvent.click(screen.getByRole("button", { name: "Queue fixture task" }));
@@ -836,15 +836,15 @@ describe("app Work and Threads routing", () => {
     expect(posts.filter((url) => /\/api\/(runs|sessions|approvals|outputs)|chat-suggestions|video|image/.test(url))).toEqual([]);
   });
 
-  it("opens home at root and after popstate", async () => {
+  it("opens Agents at root and after popstate", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
-    await screen.findByRole("heading", { name: "Home" });
-    fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+    await screen.findByRole("heading", { name: "Your employee roster" });
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
     await screen.findByRole("textbox", { name: "Task draft" });
     act(() => { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); });
-    await screen.findByRole("heading", { name: "Home" });
-    expect(window.location.pathname).toBe("/home/");
+    await screen.findByRole("heading", { name: "Your employee roster" });
+    expect(window.location.pathname).toBe("/custom-agents/");
   });
 
   it.each(["/work/", "/tasks/"])("does not redirect explicit %s when first-run progress resolves late", async (path) => {
@@ -857,7 +857,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await screen.findByRole("button", { name: "Chat" });
+    await screen.findByRole("button", { name: "Chats" });
     await waitFor(() => expect(resolveProgress).toBeTypeOf("function"));
     await act(async () => resolveProgress(Response.json({ revision: 1, activatedAt: null, dismissedAt: null })));
     expect(window.location.pathname).toBe(path === "/tasks/" ? "/work/" : path);
@@ -962,7 +962,7 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions", expect.objectContaining({ method: "POST" })));
     await act(async () => {});
     expect((screen.getByRole("textbox", { name: "Write a task…" }) as HTMLInputElement).value).toBe("Different quick task");
-    fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
     expect((await screen.findByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Original unfinished task");
     expect(readDraft(composerDraftScope("test-operator", "default"))).toBe("Original unfinished task");
   });
@@ -1254,7 +1254,7 @@ describe("app Work and Threads routing", () => {
 
     render(<App />);
     await screen.findByRole("heading", { name: "Room A" });
-    fireEvent.click(screen.getByRole("button", { name: "Chat directory" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chats directory" }));
     fireEvent.click(screen.getByRole("button", { name: "Rooms" }));
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     expect(window.location.search).toBe("?tab=collaboration");
@@ -1384,8 +1384,8 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/settings/?section=account");
     render(<App />);
     fireEvent.click((await screen.findAllByRole("button", { name: "Back to app" }))[0]!);
-    await screen.findByRole("heading", { name: "Home" });
-    expect(window.location.pathname).toBe("/home/");
+    await screen.findByRole("heading", { name: "Your employee roster" });
+    expect(window.location.pathname).toBe("/custom-agents/");
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     await screen.findAllByRole("button", { name: "Back to app" });
     expect(window.location.pathname).toBe("/settings/");
@@ -1440,7 +1440,7 @@ describe("app Work and Threads routing", () => {
   it("switches destinations with Alt+number shortcuts", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
-    await screen.findByRole("heading", { name: "Home" });
+    await screen.findByRole("heading", { name: "Your employee roster" });
     fireEvent.keyDown(window, { key: "2", code: "Digit2", altKey: true });
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
   });
