@@ -241,7 +241,7 @@ export function OnboardingModal({
   const guideReviewed = CORE_STEPS.every((s) => isStepDone(s.id));
 
   return (
-    <Dialog open={isOpen} onOpenChange={(next) => { if (!next) onClose(); }}>
+    <Dialog open={isOpen} onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop className="bg-[var(--overlay)]" />
       <DialogContent className="max-h-[90dvh] max-w-2xl rounded-[var(--radius-button)] p-5 sm:p-7">
         {/* Modal Header */}

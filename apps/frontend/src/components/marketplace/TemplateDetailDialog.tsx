@@ -19,7 +19,7 @@ export function TemplateDetailDialog({ template, busy, message, onHire, onCopy, 
     "Approval-gated",
   ];
   const recommended = [...template.skills, ...template.plugins].map((name) => name.replaceAll("-", " "));
-  return <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+  return <Dialog open onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
     <DialogBackdrop />
     <DialogContent className="max-w-2xl rounded-[var(--radius-button)] bg-[var(--panel)] shadow-[var(--sh-card)]">
       <DialogHeader className="px-4 py-3">

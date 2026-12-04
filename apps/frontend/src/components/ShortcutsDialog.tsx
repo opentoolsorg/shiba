@@ -81,7 +81,7 @@ export function ShortcutsDialog({
   const [singleKey, setSingleKey] = useState(singleKeyShortcutsEnabled);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop />
       <DialogContent className="max-w-lg rounded-xl border-[#e4e4e7] bg-white shadow-xl dark:border-zinc-800 dark:bg-[#121214]">
         <DialogHeader className="border-[#e4e4e7] dark:border-zinc-800">

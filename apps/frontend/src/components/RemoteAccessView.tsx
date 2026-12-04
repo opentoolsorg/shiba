@@ -59,7 +59,7 @@ function PairingModal({ pairing, onClose }: { pairing: PairingTokenResponse; onC
   };
 
   return (
-    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop />
       <DialogContent className="max-w-xl gap-4 rounded-xl border-[#e4e4e7] bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-[#121214]">
         <div className="flex items-start justify-between gap-4">

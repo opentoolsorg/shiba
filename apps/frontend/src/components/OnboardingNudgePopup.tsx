@@ -13,7 +13,7 @@ export function OnboardingNudgePopup({ open, status, onResume, onDismiss }: Onbo
   if (!visible) return null;
 
   return (
-    <Dialog open={visible} onOpenChange={(next) => { if (!next) onDismiss(); }}>
+    <Dialog open={visible} onOpenChange={(next) => { if (!next) onDismiss(); }} closeOnOutsidePress={false}>
       <DialogContent position="none" className="fixed bottom-4 right-4 z-50 max-h-[calc(100dvh-2rem)] w-full max-w-xs overflow-y-auto rounded-xl bg-[var(--popover)] text-[var(--ink)] shadow-[var(--shadow-overlay)] sm:bottom-5 sm:right-5">
         <div className="border-b border-[var(--line)] px-4 py-3">
           <DialogTitle>Your first task is waiting</DialogTitle>
