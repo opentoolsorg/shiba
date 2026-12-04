@@ -29,16 +29,15 @@ export async function openAppView(page, view) {
   }
   const rail = page.getByRole("navigation", { name: "Workspace areas", exact: true }).filter({ visible: true }).first();
   if (["Agents", "Chats", "Work"].includes(view)) {
-    const area = { Agents: "Team", Chats: "Chat", Work: "Work" }[view];
+    const area = { Agents: "Employees", Chats: "Chats", Work: "Work" }[view];
     await rail.getByRole("button", { name: area, exact: true }).click();
     return;
   }
   if (!["Integrations", "Approvals", "Pull requests"].includes(view)) {
     throw new Error(`Unsupported fixture destination: ${view}`);
   }
-  // Route retirement moved Approvals into the Home area; Integrations remains
-  // under Settings and Pull requests under Work (see APP_AREAS in app-navigation.ts).
-  const area = { Integrations: "Settings", Approvals: "Home", "Pull requests": "Work" }[view];
+  // Navigation groups moved Integrations under Extensions and approvals under Work.
+  const area = { Integrations: "Extensions", Approvals: "Work", "Pull requests": "Work" }[view];
   await rail.getByRole("button", { name: area, exact: true }).click();
   await page.getByRole("navigation", { name: `${area} destinations`, exact: true }).filter({ visible: true }).first()
     .getByRole("button", { name: view, exact: true }).click();
