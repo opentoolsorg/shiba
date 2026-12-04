@@ -46,7 +46,7 @@ afterAll(async () => { await runtime?.dispose(); });
 const WEBHOOK_SECRET = "whsec_test_secret";
 const env = (overrides: Partial<Env> = {}) => ({
   AGENT_AUDIT: db, STRIPE_SECRET_KEY: "sk_test_123", STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
-  INTERNAL_SIGNING_KEY: "ab".repeat(32), CodingOrchestrator: {}, ...overrides,
+  INTERNAL_SIGNING_KEY: "ab".repeat(32), WorkOrchestrator: {}, ...overrides,
 }) as unknown as Env;
 const zeroMeter = () => ({ status: "not_applicable" as const, cpuSeconds: 0, ramGbSeconds: 0, diskGbSeconds: 0, costUsd: 0, provenance: null });
 const run = (overrides: Partial<DelegatedRun>) => ({ runId: crypto.randomUUID(), status: "completed", createdAt: Date.now(), updatedAt: Date.now(), ...overrides }) as DelegatedRun;

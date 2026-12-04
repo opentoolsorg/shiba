@@ -53,7 +53,7 @@ vi.mock("../src/collaboration-store.js", async (original) => {
   };
 });
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 function automationsBinding(response = Response.json({ automations: [] })) {
   return {
@@ -62,7 +62,7 @@ function automationsBinding(response = Response.json({ automations: [] })) {
   };
 }
 function environment(automationsResponse?: Response) {
-  return { CodingOrchestrator: {}, Automations: automationsBinding(automationsResponse) } as unknown as Env;
+  return { WorkOrchestrator: {}, Automations: automationsBinding(automationsResponse) } as unknown as Env;
 }
 async function inbox(user?: string, env = environment()) {
   const headers = new Headers();

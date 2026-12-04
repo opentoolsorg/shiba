@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatResponseResult, ThinkSubmissionInspection } from "@cloudflare/think";
 import { runInputHash, type PendingApproval } from "@shiba/shared";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { createRun } from "../src/runs.js";
 
@@ -26,7 +26,7 @@ interface DeliveryInternals {
 
 function host(state: OrchestratorState = { runs: [] }, name = THREAD) {
   const held: Promise<unknown>[] = [];
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name,
     env: { ...productionEnvStubs(), SLACK_BOT_TOKEN: "xoxb-test" },
     state,

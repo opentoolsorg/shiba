@@ -72,6 +72,8 @@ validation cannot pin DNS answers; strict anti-rebinding control belongs in an
 operator egress policy if a deployment needs it. APNs/FCM/Expo remain reserved
 future channel ids.
 
+The `apps/mobile` Expo scaffold consumes only this paired-device boundary. It stores the access/refresh credential family in native secure storage, refreshes through a single-flight rotation path so predecessor tokens are not replayed, renders the exact frozen approval input needed for informed review without reintroducing sealed environment ciphertext, fails closed for unknown approval kinds, and requires explicit approve/reject interaction. Revoking the device is the authoritative reverse action before local credential deletion. Native APNs/FCM/Expo push is still absent; the scaffold must not imply alert delivery equivalent to dashboard Web Push.
+
 ## Authority planes
 
 | Plane | Examples | Rule |
@@ -105,7 +107,7 @@ other external system remains an external effect and uses the existing exact
 publication approval path. Cache keys are SHA-256 digests of the exact text
 and effective voice, not plaintext.
 
-Run/approval operations in the room/coding orchestrator declare their authority
+Run/approval operations in the work orchestrator declare their authority
 level, effect, caller surfaces, and hard ceilings in
 `apps/backend/src/agents/orchestrator-operations.ts`. That declaration is a
 routing and exposure contract, not authorization by itself: the existing

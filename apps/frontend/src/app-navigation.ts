@@ -22,6 +22,7 @@ export type AppNavView =
   | "inbox"
   | "memory"
   | "files"
+  | "library"
   | "notes"
   | "projects"
   | "outputs"
@@ -34,7 +35,8 @@ export type AppNavView =
   | "employee-tools"
   | "chief-of-staff"
   | "remote"
-  | "settings";
+  | "settings"
+  | "marketplace";
 
 export interface AppNavItem {
   id: AppNavView;
@@ -75,9 +77,11 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "employee-tools", label: "Tool policy", description: "Employee tool grants & approvals" },
   { id: "agents", label: "MCP", description: "Client configuration, gateway & agent tokens" },
   { id: "inbox", label: "Mailbox", description: "Cloudflare Email Routing & Send" },
+  { id: "library", label: "Library", description: "Files, attachments, deliverables and generated outputs" },
   { id: "notes", label: "Notes", description: "Markdown notes with slash commands" },
   { id: "projects", label: "Projects", description: "Group files and notes" },
   { id: "outputs", label: "Outputs", description: "Run deliverables and generated media" },
+  { id: "marketplace", label: "Marketplace", description: "Apps, agents, skills and extension types" },
   { id: "remote", label: "Remote Access", description: "Paired Local Computers & Daemon Fleet" },
 ];
 
@@ -110,8 +114,8 @@ const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
   { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "employee-tools", "chief-of-staff"] },
   { id: "chat", label: "Chats", defaultView: "threads", views: ["threads", "collaboration", "activity"] },
   { id: "work", label: "Work", defaultView: "work", views: ["work", "home", "operations", "approvals", "tasks", "swarm", "diff"] },
-  { id: "files", label: "Files", defaultView: "files", views: ["files", "notes", "projects", "outputs"] },
-  { id: "extensions", label: "Extensions", defaultView: "integrations", views: ["integrations", "skills", "agents", "spaces", "inbox"] },
+  { id: "files", label: "Files", defaultView: "files", views: ["files", "library", "notes", "projects", "outputs"] },
+  { id: "extensions", label: "Extensions", defaultView: "integrations", views: ["integrations", "marketplace", "skills", "agents", "spaces", "inbox"] },
   { id: "automations", label: "Automations", defaultView: "automations", views: ["automations"] },
   { id: "settings", label: "Settings", defaultView: "settings", views: ["settings", "team", "memory", "providers", "remote", "analytics"] },
 ];

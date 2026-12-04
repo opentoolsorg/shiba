@@ -27,7 +27,10 @@ export function validateArchiveReservation(value: ArchiveReservation, now = Date
     value.writeDeadline <= value.issuedAt || value.writeDeadline > value.issuedAt + 45 * 60_000 ||
     policy.expiresAt <= now || policy.expiresAt > value.issuedAt + RUN_OUTPUT_ARCHIVE_MAX_LEASE_MS) throw new Error("Output archive authority is invalid or expired.");
 }
-/** One SQLite statement reserves the entire lease before any source START. Unknown work never releases it early. */
+/**
+ * One SQLite statement reserves the entire lease before any source START. A released lease (a run that
+ * ended in error, cancellation or abort) stops counting; unknown work and manual revocation never release early.
+ */
 export async function reserveRunOutputArchive(env: ArchiveEnv, value: ArchiveReservation, now = Date.now()): Promise<void> {
   validateArchiveReservation(value, now);
   const digest = archiveReservationDigest(value), policy = value.policy;
@@ -35,10 +38,10 @@ export async function reserveRunOutputArchive(env: ArchiveEnv, value: ArchiveRes
     (id,owner_id,owner_account_id,session_id,run_id,sandbox_id,job_id,digest,contract_json,max_bytes,expires_at,state,created_at)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,'reserved',? WHERE EXISTS(SELECT 1 FROM shiba_auth_account_policy p JOIN "user" u ON u.id=p.account_id
       WHERE p.account_id=? AND p.email=? AND p.kind='bootstrap' AND lower(u.email)=? AND u.emailVerified=1)
-    AND (SELECT count(*) FROM run_output_archive_reservations WHERE owner_account_id=? AND expires_at>?) < ?
-    AND (SELECT coalesce(sum(max_bytes),0) FROM run_output_archive_reservations WHERE owner_account_id=? AND expires_at>?) + ? <= ?
-    AND (SELECT count(*) FROM run_output_archive_reservations WHERE owner_account_id=? AND session_id=? AND expires_at>?) < ?
-    AND (SELECT coalesce(sum(max_bytes),0) FROM run_output_archive_reservations WHERE owner_account_id=? AND session_id=? AND expires_at>?) + ? <= ?`)
+    AND (SELECT count(*) FROM run_output_archive_reservations WHERE owner_account_id=? AND expires_at>? AND released_at IS NULL) < ?
+    AND (SELECT coalesce(sum(max_bytes),0) FROM run_output_archive_reservations WHERE owner_account_id=? AND expires_at>? AND released_at IS NULL) + ? <= ?
+    AND (SELECT count(*) FROM run_output_archive_reservations WHERE owner_account_id=? AND session_id=? AND expires_at>? AND released_at IS NULL) < ?
+    AND (SELECT coalesce(sum(max_bytes),0) FROM run_output_archive_reservations WHERE owner_account_id=? AND session_id=? AND expires_at>? AND released_at IS NULL) + ? <= ?`)
     .bind(value.id, value.ownerId, value.ownerAccountId, value.sessionId, value.runId, value.sandboxId, value.jobId, digest, JSON.stringify(value), policy.maxBytes, policy.expiresAt, now,
       value.ownerAccountId, value.ownerId, value.ownerId, value.ownerAccountId, now, policy.ownerMaxArchives,
       value.ownerAccountId, now, policy.maxBytes, policy.ownerMaxBytes, value.ownerAccountId, value.sessionId, now, policy.roomMaxArchives,
@@ -56,4 +59,25 @@ export async function revokeRoomOutputArchives(env: ArchiveEnv, ownerId: string,
   if (!env.AGENT_AUDIT) return; // No reservation can ever have been made without this binding.
   await env.AGENT_AUDIT.prepare("UPDATE run_output_archive_reservations SET state='revoked' WHERE owner_id=? AND session_id=?")
     .bind(ownerId, sessionId).run();
+}
+/**
+ * Stops a terminal non-success run's reservations from counting toward capacity, without deleting them, so the
+ * run's archived output stays readable until its original lease expires. Only still-`reserved` rows of this exact
+ * owner/session/run are touched (a revoked lease is never refunded). Returns the reservation ids, including ones an
+ * earlier attempt already released, so a retry can still finish the room-side release.
+ */
+export async function releaseRunOutputArchiveReservations(env: ArchiveEnv, value: {
+  ownerId: string; ownerAccountId: string; sessionId: string; runId: string;
+}, now = Date.now()): Promise<string[]> {
+  if (!env.AGENT_AUDIT) return [];
+  const rows = await env.AGENT_AUDIT.prepare(`SELECT id FROM run_output_archive_reservations
+    WHERE owner_id=? AND owner_account_id=? AND session_id=? AND run_id=? AND state='reserved' AND expires_at>?`)
+    .bind(value.ownerId, value.ownerAccountId, value.sessionId, value.runId, now).all<{ id: string }>();
+  const ids = rows.results.map((row) => row.id);
+  for (const id of ids) {
+    await env.AGENT_AUDIT.prepare(`UPDATE run_output_archive_reservations SET released_at=?
+      WHERE id=? AND owner_id=? AND owner_account_id=? AND session_id=? AND run_id=? AND state='reserved' AND released_at IS NULL`)
+      .bind(now, id, value.ownerId, value.ownerAccountId, value.sessionId, value.runId).run();
+  }
+  return ids;
 }

@@ -22,7 +22,7 @@ async function runsIncludeSandbox(
   agentName: string,
   sandboxId: string,
 ): Promise<boolean> {
-  const stub = await getAgentByName(env.CodingOrchestrator, agentName);
+  const stub = await getAgentByName(env.WorkOrchestrator, agentName);
   const response = await stub.fetch("https://internal/api/runs?limit=500");
   if (!response.ok) return false;
   const body = (await response.json().catch(() => ({}))) as {
@@ -46,7 +46,7 @@ async function callerOwnsPrivateSession(
   try {
     // Team executors deliberately have no private-session registry entry. A
     // matching owner in their address cannot replace current room/source ACLs.
-    const owner = await getAgentByName(env.CodingOrchestrator, userId);
+    const owner = await getAgentByName(env.WorkOrchestrator, userId);
     const response = await owner.fetch(
       `https://internal/internal/web-sessions/${encodeURIComponent(parsed.sessionId)}`,
     );

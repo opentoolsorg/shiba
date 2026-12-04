@@ -75,7 +75,7 @@ export async function enforceEmployeeRouteAccess(request: Request, env: Env): Pr
   let employeeId: string | undefined;
   try {
     if (route.source === "session") {
-      const stub = await getAgentByName(env.CodingOrchestrator, userId);
+      const stub = await getAgentByName(env.WorkOrchestrator, userId);
       const response = await stub.fetch(`https://internal/internal/web-sessions/${encodeURIComponent(decodeURIComponent(route.path.exec(path)![1]!))}`);
       if (!response.ok) return Response.json({ error: "Session not found." }, { status: 404 });
       const body = await response.json() as { session?: { metadata?: Record<string, unknown> } };

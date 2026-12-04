@@ -22,7 +22,7 @@ async function fixture(team = false) {
     INSERT INTO "user"(id,email,emailVerified,name,createdAt,updatedAt) VALUES ('native-owner','owner@example.test',1,'Owner',1,1),('native-third','third@example.test',1,'Other',1,1);
     INSERT INTO shiba_auth_account_policy(account_id,email,kind,invitation_id,workspace_id) VALUES ('native-owner','owner@example.test','invited','fixture-invite','fixture-workspace'),('native-third','third@example.test','invited','fixture-invite','fixture-workspace');`);
   const env = { AGENT_AUDIT: db.database } as Env;
-  for (const name of ["AI", "CodingOrchestrator", "Sandbox", "Automations", "GITHUB_TOKEN", "OPENCONNECTOR_ADMIN_KEY", "SLACK_BOT_TOKEN", "TYPESAFE_API_KEY"])
+  for (const name of ["AI", "WorkOrchestrator", "Sandbox", "Automations", "GITHUB_TOKEN", "OPENCONNECTOR_ADMIN_KEY", "SLACK_BOT_TOKEN", "TYPESAFE_API_KEY"])
     Object.defineProperty(env, name, { get: () => { throw new Error(`Review drafts must not access ${name}`); } });
   const selected = team ? { ...actor, orgId: "team:ws_aaaaaaaaaaaaaaaaaaaaaaaa",
     teamGrant: { workspaceId: "ws_aaaaaaaaaaaaaaaaaaaaaaaa", userId: actor.ownerId, role: "owner" as const, version: 1 } } : actor;

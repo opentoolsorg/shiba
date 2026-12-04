@@ -19,7 +19,7 @@ vi.mock("@cloudflare/sandbox", () => ({
   getSandbox: vi.fn(),
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 const BASE = "https://team-ingress.example.test",
   OWNER = "owner@example.test",
@@ -83,7 +83,7 @@ function fixture() {
     ACCESS_AUD: TEST_ACCESS_AUD,
     REQUIRE_ACCESS: "1",
     SEND_EMAIL: { send },
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     Memory: {
       idFromName: (name: string) => {
         memoryNames.push(name);
@@ -304,6 +304,26 @@ describe("full Worker ingress for restricted native team members", () => {
       f.env,
     );
     expect(malformedJwt.status).toBe(403);
+    expect(routing.getAgentByName).not.toHaveBeenCalled();
+  });
+
+  it("lets an invited member load the read-only Library list", async () => {
+    const f = fixture(),
+      m = await member(f);
+    const headers = { cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId };
+    const list = await worker.fetch(request("/api/library", "GET", undefined, headers), f.env);
+    expect(list.status).toBe(200);
+    expect(await list.json()).not.toMatchObject({ code: "deployment_operator_required" });
+  });
+
+  it("never lets an invited member read Library attachment bytes", async () => {
+    const f = fixture(),
+      m = await member(f);
+    const headers = { cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId };
+    routing.getAgentByName.mockClear();
+    const bytes = await worker.fetch(request("/api/library/run-attachments/run-1/0", "GET", undefined, headers), f.env);
+    expect(bytes.status).toBe(403);
+    expect(await bytes.json()).toMatchObject({ code: "deployment_operator_required" });
     expect(routing.getAgentByName).not.toHaveBeenCalled();
   });
 

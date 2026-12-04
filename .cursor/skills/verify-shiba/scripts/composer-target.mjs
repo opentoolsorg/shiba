@@ -33,22 +33,46 @@ export async function openAppView(page, view) {
     await rail.getByRole("button", { name: area, exact: true }).click();
     return;
   }
-  if (!["Integrations", "Approvals", "Pull requests"].includes(view)) {
-    throw new Error(`Unsupported fixture destination: ${view}`);
+  if (view === "Roster") {
+    // The Employees rail opens the default employee's chat; the roster (and its create form) is
+    // "All employees" in the Employees side panel.
+    await rail.getByRole("button", { name: "Employees", exact: true }).click();
+    await page.getByRole("button", { name: "All employees", exact: true }).filter({ visible: true }).first().click();
+    await page.getByRole("heading", { name: "Your employee roster", exact: true }).waitFor();
+    return;
   }
-  // Navigation groups moved Integrations under Extensions and approvals under Work.
-  const area = { Integrations: "Extensions", Approvals: "Work", "Pull requests": "Work" }[view];
-  await rail.getByRole("button", { name: area, exact: true }).click();
-  await page.getByRole("navigation", { name: `${area} destinations`, exact: true }).filter({ visible: true }).first()
-    .getByRole("button", { name: view, exact: true }).click();
+  if (view === "Integrations") {
+    // Integrations is the Extensions area's default view; Extensions lives in the rail's More menu.
+    await rail.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Extensions", exact: true }).click();
+    return;
+  }
+  if (view !== "Approvals") throw new Error(`Unsupported fixture destination: ${view}`);
+  // Approvals sits under Work, in the area directory, which starts collapsed.
+  await rail.getByRole("button", { name: "Work", exact: true }).click();
+  const destinations = page.getByRole("navigation", { name: "Work destinations", exact: true }).filter({ visible: true }).first();
+  const directory = destinations.getByRole("button", { name: "Work directory", exact: true });
+  if (await directory.getAttribute("aria-expanded") !== "true") await directory.click();
+  await destinations.getByRole("button", { name: "Approvals", exact: true }).click();
+}
+
+/** Pull requests left navigation but stays routable: open the Work diff surface by URL, keeping the session. */
+export async function openPullRequests(page) {
+  const url = new URL(page.url());
+  url.pathname = "/work/";
+  url.searchParams.set("tab", "diff");
+  await page.goto(url.toString());
 }
 
 export async function openEmployeeThread(page, employeeName, threadName) {
   const panel = page.getByRole("complementary", { name: "Employees", exact: true });
-  const expand = panel.getByRole("button", { name: `Expand ${employeeName} threads`, exact: true });
-  const collapse = panel.getByRole("button", { name: `Collapse ${employeeName} threads`, exact: true });
-  await expand.or(collapse).waitFor({ state: "visible" });
-  if (await expand.isVisible()) await expand.click();
+  // The default employee's card toggles with "Expand/Collapse <name> threads"; other employees'
+  // rows open the employee on click and expand only through the "Show <name> threads" chevron.
+  const toggle = panel.getByRole("button", { name: `Expand ${employeeName} threads`, exact: true })
+    .or(panel.getByRole("button", { name: `Collapse ${employeeName} threads`, exact: true }))
+    .or(panel.getByRole("button", { name: `Show ${employeeName} threads`, exact: true }));
+  await toggle.waitFor({ state: "visible" });
+  if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
   await panel.getByRole("group", { name: `${employeeName} threads`, exact: true })
     .getByRole("button").filter({ has: page.getByText(threadName, { exact: true }) }).first().click();
 }

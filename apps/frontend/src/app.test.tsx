@@ -921,6 +921,27 @@ describe("app Work and Threads routing", () => {
     expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
   });
 
+  it("keeps the details panel closed on the Employees landing and the Employees rail", async () => {
+    window.history.replaceState(null, "", "/");
+    render(<App />);
+    await screen.findByText(/What should Shiba work on\?/);
+    expect(screen.queryByRole("complementary", { name: "Employee details" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Work" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Employees" }));
+    await screen.findByText(/What should Shiba work on\?/);
+    expect(screen.queryByRole("complementary", { name: "Employee details" })).toBeNull();
+  });
+
+  it("moves the rail to Chats when Chats is chosen from the Employees landing", async () => {
+    window.history.replaceState(null, "", "/");
+    render(<App />);
+    await screen.findByText(/What should Shiba work on\?/);
+    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page"));
+    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
+  });
+
   it.each(["/work/", "/tasks/"])("does not redirect explicit %s when first-run progress resolves late", async (path) => {
     window.history.replaceState(null, "", path);
     const originalFetch = fetch;
@@ -1626,6 +1647,28 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Open this feature in your personal workspace" });
   });
 
+  it("loads the Library inside a team workspace with the workspace selector", async () => {
+    const id = `ws_${"b".repeat(24)}`, actor = "member@example.com";
+    window.history.replaceState(null, "", "/memory/?tab=library");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const requested = String(url);
+      if (requested === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (requested === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+      if (requested === "/api/library") {
+        const headers = new Headers((options?.headers as HeadersInit | undefined) ?? undefined);
+        if (headers.get("X-Shiba-Workspace") !== id) return Response.json({ error: "Select an active team workspace to use this feature." }, { status: 403 });
+        return Response.json({ generatedAt: 1, counts: { all: 1, recent: 1, notInFolder: 0, deleted: 0, deletedAgents: 0, types: { images: 0, documents: 1, code: 0, spreadsheets: 0, "audio-video": 0, other: 0 } }, agents: [], workflows: [], items: [{ id: "knowledge-file:1", type: "documents", title: "TEAM-BRIEF.md", mime: "text/markdown", createdAt: 1, description: "Knowledge file not in a folder", source: { kind: "knowledge-file", label: "Knowledge file" } }], deletedItems: [], truncated: false, incomplete: false });
+      }
+      return originalFetch(url, options);
+    }));
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    render(<App />);
+    expect(await screen.findByText("TEAM-BRIEF.md")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();
+  });
+
   it.each(["/inbox/", "/memory/", "/knowledge/wiki/"])("never fetches or shows personal %s data in a team workspace", async (path) => {
     const id = `ws_${"f".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", path);
@@ -1820,7 +1863,8 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await screen.findByTestId("private-mailbox");
     fireEvent.click(screen.getByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Private-safe team" }));
+    // The workspace list loads in the background; the open menu lists it once it arrives.
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Private-safe team" }));
     await waitFor(() => expect(screen.queryByTestId("private-mailbox")).toBeNull());
     await act(async () => { window.dispatchEvent(new Event("online")); document.dispatchEvent(new Event("visibilitychange")); });
     expect(mocks.agent.reconnect).not.toHaveBeenCalled();

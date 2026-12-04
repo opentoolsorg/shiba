@@ -38,7 +38,7 @@ export async function handleDenRoutes(request: Request, env: Env): Promise<Respo
     return Response.json({ error: "Invalid den slug." }, { status: 400 });
   }
   const agentName = buildDenAgentName(userId, slug);
-  const stub = await getAgentByName(env.CodingOrchestrator, agentName);
+  const stub = await getAgentByName(env.WorkOrchestrator, agentName);
 
   if (segments.length === 1 && request.method === "GET") {
     const internal = new Request("https://internal/internal/den/snapshot", { method: "GET" });

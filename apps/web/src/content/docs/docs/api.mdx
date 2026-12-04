@@ -66,7 +66,7 @@ Include the repository, a bounded task, and the checks you want run. Keep pull r
 
 <div class="api-note"><strong>Approval is part of the contract.</strong><p>The exact input, including the optional <code>testCommand</code> argv array, is frozen with the approval. Execution waits for a human decision. Harness and model values are optional and validated before the run is approved.</p></div>
 
-The dashboard also uses the `coding-orchestrator` agent SDK routes under `/agents/`. The tool declares `needsApproval: true`; SDK approval decisions use `addToolApprovalResponse({ id, approved })`, and delegated events use `useAgentToolEvents`. HTTP requests use the approval endpoints or the configured Slack interaction. Read [Approval gates](/docs/approval-gates/) for the flow.
+The dashboard also uses the `work-orchestrator` agent SDK routes under `/agents/`. The tool declares `needsApproval: true`; SDK approval decisions use `addToolApprovalResponse({ id, approved })`, and delegated events use `useAgentToolEvents`. HTTP requests use the approval endpoints or the configured Slack interaction. Read [Approval gates](/docs/approval-gates/) for the flow.
 
 Harness unit coverage is not proof of successful inference. Review the [readiness checklist](/docs/readiness/) for recorded verification and current limits.
 
@@ -138,7 +138,7 @@ See [GitHub](/docs/github/) and [Automations](/docs/automations/) for setup and 
   <div class="api-coverage-content">
     <p>The Worker exposes more surfaces than this page documents, including approvals, sessions, audit and usage, screenshots, sandbox and computer controls, automations, memory, account setup, model configuration, authentication, subscriptions, channel callbacks, OAuth discovery, and MCP.</p>
     <p>Use <code>apps/backend/src/index.ts</code> for dispatch order and <code>apps/backend/src/request-auth.ts</code> for authentication boundaries. Run routing is implemented in <code>runs-routes.ts</code>; the email schema lives in <code>email-openapi.json</code>; webhook verification and fan-out live in <code>github-webhook-routes.ts</code>.</p>
-    <p>The <code>/agents/coding-orchestrator/*</code> SDK lane is distinct from the HTTP endpoints shown here. Consult the implementation and transport-specific schema before using an undocumented route.</p>
+    <p>The <code>/agents/work-orchestrator/*</code> SDK lane is distinct from the HTTP endpoints shown here. Consult the implementation and transport-specific schema before using an undocumented route.</p>
   </div>
 </details>
 

@@ -92,7 +92,8 @@ describe("ChatMessageComposer", () => {
     render(<ChatMessageComposer value="" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={false} streaming={false} failed={false} />);
     expect(screen.getByText("Shiba can make mistakes. Check important info.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add to message" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Mention" })).toBeTruthy();
+    // No mention menu was supplied, so there is no inert, focusable Mention button.
+    expect(screen.queryByRole("button", { name: "Mention" })).toBeNull();
   });
 
   it("locks the textbox while busy outside streaming, when there is no queued-follow-up path", () => {

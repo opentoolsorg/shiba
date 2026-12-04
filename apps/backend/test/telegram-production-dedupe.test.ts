@@ -20,7 +20,7 @@ vi.mock("agents/routing", () => ({
   routeAgentRequest: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 const PRIVATE_BACKEND_DETAIL = "private-dedupe-backend-detail";
 

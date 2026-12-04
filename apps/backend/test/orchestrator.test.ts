@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator, delegateInputSchema } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, delegateInputSchema } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
-import { HARNESS_IDS, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, runInputHash, storedApprovalInputHash } from "@shiba/shared";
+import { HARNESS_IDS, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, newRunOutputArchivePolicy, runInputHash, storedApprovalInputHash } from "@shiba/shared";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { createCustomAgent, updateCustomAgent } from "../src/custom-agents-store.js";
 import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
@@ -65,7 +65,7 @@ vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 setSandboxHandleResolver(() => ({ destroy: mocks.destroy }));
 
 function agent() {
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: {}, GITHUB_TOKEN: "test-token", DASHBOARD_APPROVERS: "reviewer@example.test" }, state: { runs: [] } as OrchestratorState,
     name: "default", messages: [],
     setState(state: OrchestratorState) { setStateLikeProduction(this, state); },
@@ -267,6 +267,35 @@ describe("local run cleanup", () => {
     expect(leakedContainers().some((leak) => leak.sandboxId === run.sandboxId)).toBe(false);
     expect(instance.state.leakedContainers?.unknown).toBeDefined();
     expect(instance.state.leakedContainers?.["real-cloud"]).toBeUndefined();
+  });
+});
+
+describe("output archive capacity release", () => {
+  it("destroys a failed run's sandbox without waiting for a slow archive capacity release", async () => {
+    const instance = agent();
+    const held: Promise<unknown>[] = [];
+    const db = customAgentD1();
+    const owner = "owner@example.test", runId = "agent-tool:approval-slow-release", id = "f".repeat(64);
+    db.sqlite.prepare(`INSERT INTO run_output_archive_reservations
+      (id,owner_id,owner_account_id,session_id,run_id,sandbox_id,job_id,digest,contract_json,max_bytes,expires_at,state,created_at)
+      VALUES(?,?,?,'default',?,'slow-release-sandbox',?,?,'{}',8388608,?,'reserved',?)`)
+      .run(id, owner, "native-owner", runId, "a".repeat(64), "b".repeat(64), Date.now() + 60_000, Date.now());
+    let finishRoom!: () => void;
+    const releaseRoom = vi.fn(() => new Promise<void>((resolve) => { finishRoom = resolve; }));
+    Object.assign(instance, { name: owner, ctx: { waitUntil: (promise: Promise<unknown>) => held.push(promise) } });
+    Object.assign(instance.env, { AGENT_AUDIT: db.database, ConversationRoom: { getByName: () => ({ releaseRunOutputArchive: releaseRoom }) } });
+    const run: DelegatedRun = { ...createRun({ runId, sandboxId: "slow-release-sandbox", repoUrl: "https://github.com/o/r",
+      task: "fix", baseBranch: "main", publishPullRequest: false, now: Date.now() }), status: "error",
+      outputArchive: newRunOutputArchivePolicy(Date.now(), "native-owner") };
+    instance.setState({ runs: [run] });
+
+    await (instance as unknown as { releaseSandboxForRun(run: DelegatedRun): Promise<void> }).releaseSandboxForRun(run);
+
+    expect(mocks.destroy).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(releaseRoom).toHaveBeenCalledWith({ ownerId: owner, sessionId: "default", runId }, [id]));
+    finishRoom();
+    await Promise.all(held);
+    expect(db.sqlite.prepare("SELECT released_at FROM run_output_archive_reservations WHERE id=?").get(id)).toEqual({ released_at: expect.any(Number) });
   });
 });
 
@@ -810,14 +839,14 @@ describe("orchestrator run routes", () => {
 
   describe("pre-start failure fence", () => {
     const input = { repoUrl: "https://github.com/o/r", task: "fix", baseBranch: "main", publishPullRequest: true };
-    const spies = (instance: CodingOrchestrator) => {
+    const spies = (instance: WorkOrchestrator) => {
       const host = instance as unknown as { postToThread: (text: string) => void; dispatchSessionDistill: (run: DelegatedRun) => void };
       return {
         post: vi.spyOn(host, "postToThread").mockImplementation(() => {}),
         distill: vi.spyOn(host, "dispatchSessionDistill").mockImplementation(() => {}),
       };
     };
-    const delegateOf = (instance: CodingOrchestrator) => instance.getTools()["delegate_coding_task"] as {
+    const delegateOf = (instance: WorkOrchestrator) => instance.getTools()["delegate_coding_task"] as {
       execute: (input: unknown, options?: unknown) => Promise<unknown>;
     };
 
@@ -2098,7 +2127,7 @@ describe("run reliability", () => {
     };
     await delegate.execute(INPUT, { toolCallId: "sched" });
     expect(mocks.schedule).toHaveBeenCalledWith(Math.ceil(RUN_DEADLINE_MS / 1000) + 60, "reclaimRuns");
-    const callback = mocks.schedule.mock.calls[0]![1] as keyof CodingOrchestrator;
+    const callback = mocks.schedule.mock.calls[0]![1] as keyof WorkOrchestrator;
     expect(typeof instance[callback]).toBe("function");
   });
 
@@ -2199,7 +2228,7 @@ describe("run reliability", () => {
 });
 
 describe("complete skill prompt approval boundary", () => {
-  const queue = (instance: CodingOrchestrator, task: string, count: number) => sendWorkerRequest(instance, new Request("https://internal/api/runs", {
+  const queue = (instance: WorkOrchestrator, task: string, count: number) => sendWorkerRequest(instance, new Request("https://internal/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Shiba-Intake": "dashboard" },
     body: JSON.stringify({
@@ -2276,7 +2305,7 @@ describe("chat approval gate", () => {
     needsApproval: (input: unknown, options: { toolCallId: string }) => Promise<boolean>;
     execute: (input: unknown, options?: unknown) => Promise<unknown>;
   };
-  const delegateOf = (instance: CodingOrchestrator) =>
+  const delegateOf = (instance: WorkOrchestrator) =>
     instance.getTools()["delegate_coding_task"] as unknown as DelegateTool;
 
   it.each([
@@ -2439,7 +2468,7 @@ describe("bounded child approval queue", () => {
     return { instance, parent };
   }
 
-  function requestChild(instance: CodingOrchestrator, body: Record<string, unknown> = {}) {
+  function requestChild(instance: WorkOrchestrator, body: Record<string, unknown> = {}) {
     return instance.onRequest(new Request("https://internal/api/runs/r1/subagents", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ task: "Implement the exact child goal", sandboxMode: "fresh", ...body }),

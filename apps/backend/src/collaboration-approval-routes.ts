@@ -96,7 +96,7 @@ export async function handleCollaborationApproval(request: Request, env: Env): P
     const contentError = requireApplicationJson(request); if (contentError) return contentError;
     decision = await decisionBody(request); if (!decision) return json({ error: "Review the exact frozen input before submitting a valid decision." }, 400);
   }
-  if (!env.AGENT_AUDIT || !env.CodingOrchestrator) return unavailable(503);
+  if (!env.AGENT_AUDIT || !env.WorkOrchestrator) return unavailable(503);
   try {
     const owner = await resolveUserId(request, env), scope = await resolveTeamCollaborationScope(request, env);
     if (!owner || !scope || owner.trim().toLowerCase() !== scope.userId ||
@@ -108,7 +108,7 @@ export async function handleCollaborationApproval(request: Request, env: Env): P
     if (!executor) return unavailable(404);
     const member = await getCollaborationMembership(env, scope, handoff.roomId, humanActorId(scope.userId));
     if (!member || member.actorKind !== "human" || !member.capabilities.includes("approval.decide")) return unavailable(404);
-    const stub = await getAgentByName(env.CodingOrchestrator, executor.agentName);
+    const stub = await getAgentByName(env.WorkOrchestrator, executor.agentName);
     const lookup = new Request("https://internal/api/approvals", { headers: { [LOCAL_INTAKE_HEADER]: LOCAL_INTAKE_DASHBOARD } });
     await signInternalRequest(lookup, env);
     const found = await stub.fetch(lookup); if (!found.ok) return unavailable(503);

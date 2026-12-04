@@ -29,7 +29,7 @@ async function fixture(withNote = false) {
   const receipts = new Map<string, string>();
   const privateBase = { messages: [{ role: "user", content: "Private parent conversation" }], approvals: ["private-approval"], tasks: ["private-task"] };
   const baseSnapshot = structuredClone(privateBase);
-  const env = { AGENT_AUDIT: db.database, BETTER_AUTH_SECRET: "fixture-only", CodingOrchestrator: { get: (name: string) => {
+  const env = { AGENT_AUDIT: db.database, BETTER_AUTH_SECRET: "fixture-only", WorkOrchestrator: { get: (name: string) => {
     touched.push(name);
     return { fetch: async (request: Request) => {
       const body = await request.json() as Record<string, unknown>;

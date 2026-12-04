@@ -1231,7 +1231,7 @@ select:focus-visible,
 .note-writing-surface pre { background: var(--panel); border-radius: 12px; padding: 1em; overflow-x: auto; }
 .note-writing-surface .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted-light); }
 
-/* Overlay-style frame: grey chrome, 8px gutter, rounded outlined side and main panels. */
+/* App frame: grey chrome, 8px gutter, rounded outlined side and main panels. */
 @media (min-width: 1024px) {
   .shiba-app-shell { gap: 8px; padding: 8px 8px 8px 0; }
   .shiba-app-shell .shiba-destination-panel,

@@ -6,12 +6,12 @@ vi.mock("@cloudflare/think", () => ({ Think: class {
 } }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { createRun } from "../src/runs.js";
 import { defaultUsageBudgetPolicy } from "../src/usage.js";
 
 function host(state: OrchestratorState = { runs: [] }) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     state, env: { INSTANCE_TYPE: "basic", USAGE_BUDGET_USD: "5" }, name: "owner@example.test",
   });
 }

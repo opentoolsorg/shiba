@@ -438,9 +438,9 @@ export class ConversationRoom extends DurableObject<Env> {
   }
 
   private async readCollaborationRunEvidence(executorAgentName: string, approvalId: string, runId: string | null): Promise<CollaborationRunEvidence> {
-    if (!this.env.CodingOrchestrator) return {};
+    if (!this.env.WorkOrchestrator) return {};
     try {
-      const owner = await getAgentByName(this.env.CodingOrchestrator, executorAgentName);
+      const owner = await getAgentByName(this.env.WorkOrchestrator, executorAgentName);
       const [approvalResponse, runResponse] = await Promise.all([
         owner.fetch("https://internal/api/approvals"),
         runId ? owner.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`) : Promise.resolve(null),
@@ -754,6 +754,16 @@ export class ConversationRoom extends DurableObject<Env> {
     const row = this.ctx.storage.sql.exec<RunJournalRow>("SELECT run_id, generation, acknowledged_through, source_sequence, event_count, character_count FROM room_run_journals WHERE job_id = ?", journal.jobId).toArray()[0];
     if (!row || row.run_id !== identity.runId || row.generation !== journal.generation) throw new Error("Journal identity does not match the approved run generation.");
     return row;
+  }
+
+  /** Frees room capacity for the exact reservations the D1 registry released; their output stays readable. */
+  async releaseRunOutputArchive(identity: RunRoomIdentity, reservationIds: readonly string[]): Promise<void> {
+    const ownerId = typeof identity.ownerId === "string" ? identity.ownerId.trim().toLowerCase() : "";
+    if (!ownerId || ownerId.length > 320 || !isValidSessionId(identity.sessionId) ||
+      typeof identity.runId !== "string" || !identity.runId || identity.runId.length > 200 ||
+      !Array.isArray(reservationIds) || reservationIds.length > 16 || !reservationIds.every((id) => JOURNAL_ID.test(id))) throw new Error("Invalid output archive release identity.");
+    if (!this.bindIdentity(ownerId, identity.sessionId)) throw new Error("Room identity does not match.");
+    this.ctx.storage.transactionSync(() => { for (const id of reservationIds) this.outputArchives.release(id, identity.runId); });
   }
 
   async completeRunOutputArchive(identity: RunRoomIdentity, journal: RunJournalIdentity, proof: ArchiveSourceProof, sourceSequence: number, exitCode: number): Promise<void> {

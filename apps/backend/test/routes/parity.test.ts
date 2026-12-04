@@ -12,7 +12,7 @@ vi.mock("agents/routing", () => ({
   routeAgentRequest: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("../../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 // Status codes captured from 1f8110a9 before the table conversion, with no bindings.
 // Exercise both a signed-out remote request and the existing loopback development lane.
 const GET_PARITY: [string, number, number][] = [

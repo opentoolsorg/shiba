@@ -27,8 +27,8 @@ export const Worker = Cloudflare.Worker("Worker", {
     INSTANCE_TYPE: "standard-3",
     ROGUE: "not-in-wrangler",
     AI: Cloudflare.Workers.AI(),
-    CodingOrchestrator: Cloudflare.DurableObject("CodingOrchestrator", {
-      className: "CodingOrchestrator",
+    WorkOrchestrator: Cloudflare.DurableObject("WorkOrchestrator", {
+      className: "WorkOrchestrator",
     }),
     OpenCodeAgent: Cloudflare.DurableObject("OpenCodeAgent", {
       className: "OpenCodeAgent",

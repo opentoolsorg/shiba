@@ -65,7 +65,7 @@ export function ChatMessageComposer({
   placeholder?: string;
   agentName?: string;
   onAttach?: () => void;
-  /** Connects the Mention button to a menu the parent renders; the button is inert without it. */
+  /** Connects the Mention button to a menu the parent renders; without it there is no Mention button. */
   mentionMenu?: MenuController;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   /** Opens the existing Work editor with this same draft; never submits or approves it. */
@@ -265,11 +265,7 @@ export function ChatMessageComposer({
             <MenuTrigger controller={mentionMenu} aria-label="Mention" className={ICON_BUTTON}>
               <AtSign aria-hidden="true" className="size-4" />
             </MenuTrigger>
-          ) : (
-            <button type="button" aria-label="Mention" className={ICON_BUTTON}>
-              <AtSign aria-hidden="true" className="size-4" />
-            </button>
-          )}
+          ) : null}
           <button
             type="button"
             aria-label={voice.recording ? "Stop voice input" : "Voice input"}

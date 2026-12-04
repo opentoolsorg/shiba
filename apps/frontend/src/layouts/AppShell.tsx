@@ -1,5 +1,5 @@
 import { Blocks, BookOpen, Bot, Brain, ChevronDown, FileText, Folder, Images, LayoutGrid, Plug, Server, Sparkles, UserCheck, Users } from "lucide-react";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useId, useState } from "react";
 import { type AppNavView, areaForView, navigationLabel } from "../app-navigation";
 
 interface ShellNavigation {
@@ -13,6 +13,7 @@ const AREA_VIEW_ICONS: Partial<Record<AppNavView, typeof FileText>> = {
   "chief-of-staff": UserCheck,
   "employee-tools": Blocks,
   providers: Plug,
+  marketplace: Plug,
   skills: Sparkles,
   agents: Server,
   team: Users,
@@ -39,6 +40,7 @@ export function AppShell({ children, ...navigation }: ShellNavigation & { childr
 export function AppAreaNavigation() {
   const shell = useContext(ShellNavigationContext);
   const [open, setOpen] = useState(false);
+  const listId = useId();
   if (!shell) return null;
   const area = areaForView(shell.activeView);
   return (
@@ -47,6 +49,7 @@ export function AppAreaNavigation() {
         <button
           type="button"
           aria-expanded={open}
+          aria-controls={listId}
           onClick={() => setOpen((value) => !value)}
           className="shiba-area-disclosure"
         >
@@ -58,36 +61,41 @@ export function AppAreaNavigation() {
           <span className="min-w-0 flex-1 truncate">{area.label} directory</span>
         </div>
       )}
-      {open ? area.views.map((view) => {
-        const Icon = AREA_VIEW_ICONS[view];
-        return (
-          <button
-            type="button"
-            key={view}
-            className="shiba-area-link"
-            aria-label={navigationLabel(view)}
-            aria-current={shell.activeView === view ? "page" : undefined}
-            onClick={() => shell.onNavigate(view)}
-          >
-            {Icon ? (
-              <Icon
-                className="size-4 shrink-0 text-[var(--muted-foreground-2)]"
-                aria-hidden="true"
-              />
-            ) : null}
-            <span className="min-w-0 flex-1 truncate">{navigationLabel(view)}</span>
-            {view === "approvals" && shell.pendingApprovalCount > 0 ? (
-              <span
-                role="status"
-                className="font-mono text-xs tabular-nums"
-                aria-label={`${shell.pendingApprovalCount} pending approvals`}
-              >
-                {shell.pendingApprovalCount}
-              </span>
-            ) : null}
-          </button>
-        );
-      }) : null}
+      {/* Always present so the toggle's aria-controls points at a real element. */}
+      <div id={listId} className="contents">
+        {open
+          ? area.views.map((view) => {
+              const Icon = AREA_VIEW_ICONS[view];
+              return (
+                <button
+                  type="button"
+                  key={view}
+                  className="shiba-area-link"
+                  aria-label={navigationLabel(view)}
+                  aria-current={shell.activeView === view ? "page" : undefined}
+                  onClick={() => shell.onNavigate(view)}
+                >
+                  {Icon ? (
+                    <Icon
+                      className="size-4 shrink-0 text-[var(--muted-foreground-2)]"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="min-w-0 flex-1 truncate">{navigationLabel(view)}</span>
+                  {view === "approvals" && shell.pendingApprovalCount > 0 ? (
+                    <span
+                      role="status"
+                      className="font-mono text-xs tabular-nums"
+                      aria-label={`${shell.pendingApprovalCount} pending approvals`}
+                    >
+                      {shell.pendingApprovalCount}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })
+          : null}
+      </div>
     </nav>
   );
 }

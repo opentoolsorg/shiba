@@ -80,6 +80,7 @@ import {
   Image02Icon,
   InboxIcon,
   KanbanIcon,
+  Layers01Icon,
   Key01Icon,
   KeyRoundIcon,
   LaptopIcon,
@@ -127,6 +128,7 @@ import {
   SourceCodeIcon,
   Square01Icon,
   SquareArrowOutUpRightIcon,
+  StarIcon,
   SquareChartGanttIcon,
   StickyNote01Icon,
   Sun03Icon,
@@ -222,6 +224,7 @@ export const Images = defineIcon("Images", Image02Icon);
 export const Italic = defineIcon("Italic", TextItalicIcon);
 export const KeyRound = defineIcon("KeyRound", KeyRoundIcon);
 export const Laptop = defineIcon("Laptop", LaptopIcon);
+export const Layers = defineIcon("Layers", Layers01Icon);
 export const LayoutGrid = defineIcon("LayoutGrid", LayoutGridIcon);
 export const Link2 = defineIcon("Link2", Link02Icon);
 export const List = defineIcon("List", LeftToRightListDashIcon);
@@ -257,6 +260,7 @@ export const Shuffle = defineIcon("Shuffle", ShuffleIcon);
 export const Sliders = defineIcon("Sliders", SlidersHorizontalIcon);
 export const Sparkles = defineIcon("Sparkles", AiSparklesIcon);
 export const Square = defineIcon("Square", Square01Icon);
+export const Star = defineIcon("Star", StarIcon);
 export const SquareArrowOutUpRight = defineIcon("SquareArrowOutUpRight", SquareArrowOutUpRightIcon);
 export const StickyNote = defineIcon("StickyNote", StickyNote01Icon);
 export const Strikethrough = defineIcon("Strikethrough", TextStrikethroughIcon);

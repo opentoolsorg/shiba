@@ -1,4 +1,4 @@
-import { APP_NAV_DESTINATIONS } from "../../frontend/src/app-navigation.js";
+import { APP_NAV_DESTINATIONS, pathForView } from "../../frontend/src/app-navigation.js";
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import worker from "../src/index.js";
@@ -15,7 +15,7 @@ vi.mock("agents/routing", () => ({
   routeAgentRequest: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 // ASSETS echoes the path it was asked for, so a test sees which file the worker served.
 const env = {
@@ -167,13 +167,27 @@ describe("app host routing", () => {
   });
 
   it("keeps deeper /agents/* paths off the shell", async () => {
-    const res = await get("/agents/coding-orchestrator/x");
+    const res = await get("/agents/work-orchestrator/x");
     expect(await res.text()).not.toBe("/app/");
   });
 
   it("has a canonical server path for every primary rail destination", () => {
-    expect(APP_NAV_DESTINATIONS).toHaveLength(6);
+    expect(APP_NAV_DESTINATIONS.map((item) => item.label)).toEqual([
+      "Employees",
+      "Chats",
+      "Work",
+      "Files",
+      "Extensions",
+      "Automations",
+      "Settings",
+    ]);
+    // Files, Extensions and Automations still live as tabs under an older container URL, so each
+    // destination's emitted path must land on a container the shell serves.
     const dashboardViews = getDashboardViews();
-    for (const { id } of APP_NAV_DESTINATIONS) expect(dashboardViews.has(id), id).toBe(true);
+    for (const { id } of APP_NAV_DESTINATIONS) {
+      const path = pathForView(id);
+      const container = path.split("?")[0]?.split("/")[1] ?? "";
+      expect(dashboardViews.has(container), `${id} -> ${path}`).toBe(true);
+    }
   });
 });

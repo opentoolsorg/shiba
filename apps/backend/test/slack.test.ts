@@ -182,7 +182,7 @@ describe("slack slash command", () => {
   }
 
   function routeEnv(overrides: Record<string, unknown> = {}) {
-    return { SLACK_SIGNING_SECRET: ROUTE_SECRET, CodingOrchestrator: {}, Automations: automationsFixture(), ...overrides } as never;
+    return { SLACK_SIGNING_SECRET: ROUTE_SECRET, WorkOrchestrator: {}, Automations: automationsFixture(), ...overrides } as never;
   }
 
   it("routes slash command to orchestrator and returns Task queued", async () => {

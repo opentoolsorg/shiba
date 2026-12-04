@@ -27,23 +27,30 @@ let fixtureAgentId;
 let fixtureSessionId;
 async function openAgentsDirectory() {
   await page.goto(new URL("/app/", base).href);
-  await openAppView(page, "Agents");
+  await openAppView(page, "Roster");
 }
 async function assertThreadProfile(profileName, choiceText = profileName) {
   const composer = await selectRepositoryTask(page);
   await composer.getByRole("button", { name: "Thread configuration", exact: true }).click();
   const config = composer.getByRole("menu", { name: "Thread configuration", exact: true });
-  const choice = config.getByRole("menuitemradio").filter({ hasText: choiceText });
+  // The default bot's item is named exactly "Shiba"; a text match would also
+  // hit the "Shiba agent" harness item in the same menu. Custom bots carry a
+  // slug in their item text, so they keep the text match.
+  const byChoice = (options = {}) =>
+    choiceText === "Shiba"
+      ? config.getByRole("menuitemradio", { ...options, name: "Shiba", exact: true })
+      : config.getByRole("menuitemradio", options).filter({ hasText: choiceText });
+  const choice = byChoice();
   // Thread selection waits for its authenticated resume request. Attachment of
   // the menu alone does not mean that asynchronous selection has completed.
-  await config.getByRole("menuitemradio", { checked: true }).filter({ hasText: choiceText }).waitFor({ state: "visible" });
+  await byChoice({ checked: true }).waitFor({ state: "visible" });
   assert.equal(await choice.getAttribute("aria-checked"), "true", `Thread configuration did not select ${choiceText}`);
   await choice.press("Escape");
   await config.waitFor({ state: "hidden" });
 }
 try {
   await openAgentsDirectory();
-  await page.getByRole("button", { name: "Create bot", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Create employee", exact: true }).waitFor();
   await page.getByText("Advanced settings", { exact: true }).click();
   await page.getByLabel("Slug", { exact: true }).fill(`browser-auditor-${stamp}`);
   await page.getByLabel("Name", { exact: true }).fill(name);
@@ -51,7 +58,7 @@ try {
   await page.getByLabel("Default repository", { exact: true }).fill("https://github.com/opentoolsorg/shiba");
   const createdResponse = page.waitForResponse((response) => response.url().endsWith("/api/custom-agents") && response.request().method() === "POST");
   const sessionResponse = page.waitForResponse((response) => response.url().endsWith("/api/sessions") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Create bot", exact: true }).click();
+  await page.getByRole("button", { name: "Create employee", exact: true }).click();
   const [created, sessionCreated] = await Promise.all([createdResponse, sessionResponse]);
   assert.equal(created.status(), 201);
   const { agent } = await created.json();
@@ -91,7 +98,7 @@ try {
   await page.screenshot({ path: resolve(output, "renamed-thread.png"), fullPage: true });
 
   await page.reload();
-  await openAppView(page, "Agents");
+  await openAppView(page, "Roster");
   await page.getByRole("list", { name: `${name} threads`, exact: true }).getByRole("button").filter({ hasText: renamed }).click();
   await assertThreadProfile(name);
   await page.getByRole("button", { name: "Rename thread", exact: true }).waitFor();

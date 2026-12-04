@@ -4,7 +4,7 @@ import { parseDenAgentName } from "@shiba/shared";
  * Web-Session routing, lifecycle, and listing/resume primitives.
  *
  * Implements T30/T32 web-session support for safe per-user multiple named
- * CodingOrchestrator sessions.
+ * WorkOrchestrator sessions.
  *
  * Security & Routing Invariants:
  * 1. Base session compatibility: The default orchestrator DO named `userId`
@@ -204,7 +204,7 @@ export function validateSessionRecordIntegrity(
 }
 
 /**
- * Constructs the Durable Object agent name for a CodingOrchestrator instance.
+ * Constructs the Durable Object agent name for a WorkOrchestrator instance.
  * For the base session ("default"), returns `userId` to preserve compatibility.
  * For named sessions, returns `web:${userId}:${sessionId}`.
  */
@@ -249,7 +249,7 @@ export function parseSessionAgentName(
 
 /**
  * Checks whether an incoming request from `authenticatedUserId` is authorized
- * to route to the CodingOrchestrator DO named `agentName`.
+ * to route to the WorkOrchestrator DO named `agentName`.
  *
  * Rules:
  * 1. Base session compatibility: if `agentName === authenticatedUserId`, authorized.

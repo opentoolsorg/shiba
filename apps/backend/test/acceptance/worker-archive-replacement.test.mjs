@@ -30,7 +30,8 @@ test("actual workerd replacement archive retains committed sanitized prefix and 
   const fixture = await startJournalWorkerFixture({ purpose: "replacement-archive" });
   try {
     const db = await fixture.database();
-    const migration = await readFile(new URL("../../migrations/0022_run_output_archives.sql", import.meta.url), "utf8");
+    const migration = (await Promise.all(["0022_run_output_archives.sql", "0091_run_output_archive_release.sql"]
+      .map((name) => readFile(new URL(`../../migrations/${name}`, import.meta.url), "utf8")))).join(";\n");
     const statements = migration.replace(/^--.*$/gm, "").split(";").map((item) => item.trim()).filter(Boolean);
     await db.batch(statements.map((sql) => db.prepare(sql)));
     await db.prepare('CREATE TABLE "user"(id TEXT PRIMARY KEY,email TEXT,emailVerified INTEGER)').run();

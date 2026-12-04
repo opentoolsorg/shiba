@@ -184,7 +184,7 @@ Secure-by-default deployment behavior:
 
 ## Architecture and safety
 
-The pnpm monorepo contains a Cloudflare Worker backend, React dashboard, Astro docs and marketing site, shared wire contracts, sandbox runtime packages, and an Electron desktop prototype.
+The pnpm monorepo contains a Cloudflare Worker backend, React dashboard, Expo mobile approval scaffold, Astro docs and marketing site, shared wire contracts, sandbox runtime packages, and an Electron desktop prototype.
 
 Core invariants:
 

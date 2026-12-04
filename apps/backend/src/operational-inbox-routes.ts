@@ -45,7 +45,7 @@ async function jsonSource(response: Response | null): Promise<{ body: Record<str
   }
 }
 
-async function orchestratorNames(env: Env, userId: string, orgId: string): Promise<{ names: string[]; truncated: boolean; failed: boolean }> {
+export async function orchestratorNames(env: Env, userId: string, orgId: string): Promise<{ names: string[]; truncated: boolean; failed: boolean }> {
   // `scope.orgId` is the orchestrator workspace key used by the approvals
   // fan-out (`team:<workspace>` in a team); do not strip the prefix here.
   const sharedName = orchestratorNameFor(env, { workspaceId: orgId });
@@ -55,7 +55,7 @@ async function orchestratorNames(env: Env, userId: string, orgId: string): Promi
   let failed = false;
   if (owner !== ORCHESTRATOR_NAME) {
     try {
-      const ownerStub = await getAgentByName(env.CodingOrchestrator, owner);
+      const ownerStub = await getAgentByName(env.WorkOrchestrator, owner);
       const response = await ownerStub.fetch(new Request("https://internal/internal/web-sessions"));
       if (!response.ok) {
         failed = true;
@@ -95,7 +95,7 @@ async function collectOrchestratorState(
   const states = await Promise.all(names.map(async (name): Promise<{ runs: InboxRunRecord[]; processes: InboxProcessRecord[]; failed: boolean }> => {
     const empty = { runs: [], processes: [], failed: true };
     try {
-      const stub = await getAgentByName(env.CodingOrchestrator, name);
+      const stub = await getAgentByName(env.WorkOrchestrator, name);
       const response = await stub.fetch(new Request("https://internal/internal/operational-state"));
       if (!response.ok) return empty;
       let body: { runs?: DelegatedRun[]; processes?: InboxProcessRecord[] };

@@ -166,6 +166,7 @@ const PATHS = [
   "/api/memory/facts",
   "/api/memory/wiki",
   "/api/files",
+  "/api/library",
   "/api/files/file_0123456789abcdef01234567/app-preview",
   "/api/notes",
   "/api/knowledge/search",
@@ -189,7 +190,7 @@ const PATHS = [
   "/api/integrations/provider/callback",
   "/api/integrations/provider/status",
   "/api/sentry/webhook",
-  "/agents/coding-orchestrator/user",
+  "/agents/work-orchestrator/user",
   "/assets/file.js",
   "/api/missing",
 ];
@@ -427,6 +428,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "filesResponse",
+      "agentResponse apiMiss assets",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "libraryResponse",
       "agentResponse apiMiss assets",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
@@ -677,7 +683,7 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "sandboxResponse",
-      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook denResponse discordResponse e2eEvidenceResponse enrollment filesResponse inboxResponse integrationsResponse knowledgeResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head runsResponse sandboxRouteResponse screenshotResponse sentryResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
+      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook denResponse discordResponse e2eEvidenceResponse enrollment filesResponse inboxResponse integrationsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head runsResponse sandboxRouteResponse screenshotResponse sentryResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
       "SDK sandbox proxy can decline before normal routing.",
     ],
     [

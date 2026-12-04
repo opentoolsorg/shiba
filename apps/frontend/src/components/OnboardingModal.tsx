@@ -80,7 +80,11 @@ export const OPERATOR_STEPS = [
     detail:
       "The dashboard cannot infer Cloudflare plan eligibility from a successful HTTP response. Review container provisioning, Durable Object migrations and account limits before deployment.",
     codeSnippet: `// wrangler.jsonc
-"migrations": [{ "tag": "v1", "new_sqlite_classes": ["CodingOrchestrator", "OpenCodeAgent", "Sandbox"] }]`,
+"migrations": [
+  { "tag": "v1", "new_sqlite_classes": ["CodingOrchestrator", "OpenCodeAgent", "Sandbox"] },
+  // ...later tags, then the data-preserving rename:
+  { "tag": "v20", "renamed_classes": [{ "from": "CodingOrchestrator", "to": "WorkOrchestrator" }] }
+]`,
     planRef: "PLAN.md §5 (T1)",
     docAnchor: "2-infrastructure-setup-planmd-5-t1t2",
   },

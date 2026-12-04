@@ -30,7 +30,7 @@ vi.mock("agents/routing", () => ({
   routeAgentRequest: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 // --- Binding fakes ---------------------------------------------------------
 
@@ -259,6 +259,7 @@ const ROUTES: RouteCase[] = [
   post("/api/files/uploads", 401, "files-routes"),
   get("/api/files/file_1", 401, "files-routes"),
   get("/api/files/file_1/download", 401, "files-routes"),
+  get("/api/library", 401, "library-routes"),
   get("/api/notes", 401, "notes-routes"),
   get("/api/notes/note_1", 401, "notes-routes"),
   get("/api/notes/note_1/body", 401, "notes-routes"),
@@ -357,8 +358,8 @@ const ROUTES: RouteCase[] = [
   get("/api/founder-reconciliation-schedules", 401, "founder-reconciliation-schedule-routes"),
   get("/api/founder-reconciliation-slack", 401, "founder-reconciliation-slack-routes"),
   get("/api/founder-stripe-slack", 401, "founder-automatic-slack-stripe-routes"),
-  get("/agents/coding-orchestrator/some-agent", 401, "DO route — gated before agent fetch"),
-  get("/agents/coding-orchestrator", 401, "DO route root — gated"),
+  get("/agents/work-orchestrator/some-agent", 401, "DO route — gated before agent fetch"),
+  get("/agents/work-orchestrator", 401, "DO route root — gated"),
   get("/agents/opencode-agent/x", 401, "routeAgentRequest — gated"),
   get("/internal/mailbox/inbox", 401, "internal paths gated like everything else"),
   get("/api/definitely-not-a-route", 401, "unmatched /api/* hits the identity gate before the JSON-404 fallback"),

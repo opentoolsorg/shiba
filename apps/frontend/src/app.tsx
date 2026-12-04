@@ -89,6 +89,7 @@ import { DashboardView } from "./components/DashboardView";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 import { FilesPanel } from "./components/FilesPanel";
+import { MarketplaceView } from "./components/MarketplaceView";
 import {
   type FirstRunProgressSnapshot,
   type FirstRunStepId,
@@ -237,6 +238,7 @@ const EmployeeToolPolicyView = lazyView(() => import("./components/EmployeeToolP
 const DiffView = lazyView(() => import("./components/DiffView").then((m) => ({ default: m.DiffView })));
 const IntegrationsView = lazyView(() => import("./components/IntegrationsView").then((m) => ({ default: m.IntegrationsView })));
 const FilesView = lazyView(() => import("./components/knowledge/FilesView").then((m) => ({ default: m.FilesView })));
+const LibraryView = lazyView(() => import("./components/knowledge/LibraryView").then((m) => ({ default: m.LibraryView })));
 const NotesEditor = lazyView(() => import("./components/knowledge/NotesEditor").then((m) => ({ default: m.NotesEditor })));
 const OutputsView = lazyView(() => import("./components/knowledge/OutputsView").then((m) => ({ default: m.OutputsView })));
 const ProjectsView = lazyView(() => import("./components/knowledge/ProjectsView").then((m) => ({ default: m.ProjectsView })));
@@ -259,7 +261,7 @@ function rememberNudgeFlag(owner: string, flag: "banner-dismissed" | "popup-show
   }
 }
 
-const ORCHESTRATOR_AGENT = "coding-orchestrator";
+const ORCHESTRATOR_AGENT = "work-orchestrator";
 
 // Guard for single-key shortcuts: never fire while the user is typing.
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -528,7 +530,9 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "skills",
   "providers",
   "integrations",
+  "marketplace",
   "files",
+  "library",
   "notes",
   "projects",
   "settings",
@@ -792,7 +796,12 @@ export function App(): React.JSX.Element {
       ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM)
       : null,
   );
+  // True while the Chats surface is showing an employee's own page (bare `/`, the Employees rail,
+  // opening one employee). The rail then stays on Employees; any other navigation hands it back
+  // to the area of the view on screen, so Chats is current when Chats was chosen.
+  const [employeePageOpen, setEmployeePageOpen] = useState(isBareLanding);
   const openView = useCallback((view: AppNavView) => {
+    setEmployeePageOpen(false);
     if (view !== "threads") clearRoomIntentRef.current();
     setShowFirstRun(false);
     setAnalyticsRunId(null);
@@ -1307,7 +1316,10 @@ export function App(): React.JSX.Element {
           : null,
       );
       if (isBareLanding()) employeesLandingRef.current();
-      else setMainView(nextView);
+      else {
+        setEmployeePageOpen(false);
+        setMainView(nextView);
+      }
       if (view === "analytics") return;
       if (view === "settings")
         setSettingsSection(settingsSectionFromSearch(window.location.search));
@@ -3958,6 +3970,7 @@ export function App(): React.JSX.Element {
       mainView === "threads" ||
       mainView === "work" ||
       mainView === "custom-agents" ||
+      mainView === "marketplace" ||
       mainView === "chief-of-staff"
     )
       refreshCustomAgents();
@@ -4341,9 +4354,11 @@ export function App(): React.JSX.Element {
   };
   // One bot, one page: select it, open its panel, and land on its newest thread
   // when it has one. A click never creates a thread, and a shared room keeps its
-  // own surface instead of borrowing this private panel.
+  // own surface instead of borrowing this private panel. Choosing one employee opens
+  // its details; the Employees landing (bare `/`, the rail) passes showDetails: false
+  // so the details panel stays closed by default.
   const openBotPanel = useCallback(
-    (agentId?: string) => {
+    (agentId?: string, { showDetails = true }: { showDetails?: boolean } = {}) => {
       if (teamWorkspaceId) {
         openView("custom-agents");
         return;
@@ -4360,7 +4375,8 @@ export function App(): React.JSX.Element {
       // land on the bot page that is opening now.
       sessionSelectionSeq.current += 1;
       setCustomAgentId(profile?.id ?? "");
-      setAgentDetailsOpen(true);
+      setEmployeePageOpen(true);
+      if (showDetails) setAgentDetailsOpen(true);
       setMainView("threads");
       if (latest) {
         // Nothing from the previous bot stays actionable while its session opens:
@@ -4388,7 +4404,7 @@ export function App(): React.JSX.Element {
   const employeesLandingEligible =
     signedIn && privateDataEnabled && sessionRegistryOwner === orchestratorName && !teamWorkspaceId;
   employeesLandingRef.current = () => {
-    if (employeesLandingEligible) openBotPanel(undefined);
+    if (employeesLandingEligible) openBotPanel(undefined, { showDetails: false });
     else openView("custom-agents");
   };
   useEffect(() => {
@@ -4405,7 +4421,7 @@ export function App(): React.JSX.Element {
     if (!employeesLandingEligible) return;
     if (!threadsLoading) {
       employeesLandingPending.current = false;
-      if (!employeesLandingWaitOver) openBotPanel(undefined);
+      if (!employeesLandingWaitOver) openBotPanel(undefined, { showDetails: false });
       else setBotPage("empty");
     } else if (employeesLandingWaitOver) {
       employeesLandingPending.current = false;
@@ -4713,9 +4729,7 @@ export function App(): React.JSX.Element {
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
   let destinationPanel: React.ReactNode = null;
-  // The rail highlights the area whose side panel is showing, so the two never disagree.
-  let employeesPanelShown = false;
-  if (personalOnlyNotice) {
+  if (personalOnlyNotice || mainView === "marketplace") {
     destinationPanel = null;
   } else if (
     mainView === "custom-agents" ||
@@ -4724,7 +4738,6 @@ export function App(): React.JSX.Element {
     mainView === "tasks" ||
     (mainView === "threads" && !teamWorkspaceId && privateData)
   ) {
-    employeesPanelShown = true;
     destinationPanel = (
       <AgentsPanel
         {...panelProps}
@@ -4904,6 +4917,7 @@ export function App(): React.JSX.Element {
         active={settingsSection}
         onSelect={setSettingsSection}
         onBack={closeSettings}
+        onNavigate={openView}
       />
     );
   }
@@ -5001,7 +5015,8 @@ export function App(): React.JSX.Element {
       },
     });
   };
-  const railActiveView: AppNavView = employeesPanelShown ? "custom-agents" : mainView;
+  const railActiveView: AppNavView =
+    mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
   return (
     <AppShell
       activeView={mainView}
@@ -5055,7 +5070,7 @@ export function App(): React.JSX.Element {
         onSelectSession={handleSelectSession}
         onNewTask={handleNewTask}
         onOpenSearch={() => setCommandMenuOpen(true)}
-        onToggleCollapse={toggleActiveSidebar}
+        onToggleCollapse={mainView === "library" ? undefined : toggleActiveSidebar}
         threadsLoading={threadsLoading}
         customAgentRecords={customAgentRecords}
         agentThreads={visibleWebSessions}
@@ -5169,7 +5184,7 @@ export function App(): React.JSX.Element {
         </div>
       ) : null}
 
-      {mainView !== "work" && !sessionsCollapsed ? (
+      {mainView !== "work" && mainView !== "library" && !sessionsCollapsed ? (
         <div id="app-context-panel" className="hidden min-h-0 lg:flex">
           {destinationPanel ?? <AppAreaSidebar />}
         </div>
@@ -6961,6 +6976,18 @@ export function App(): React.JSX.Element {
                 onCountsChange={handleMemoryCountsChange}
                 onNavigate={openView}
               />
+            ) : mainView === "library" ? (
+              <LibraryView
+                key={teamWorkspaceId || "personal"}
+                workspaceId={teamWorkspaceId || null}
+                agents={signedIn && workspaceAuthorityReady && !teamDirectory.error ? customAgentRecords : []}
+                newThreadDisabledReason={taskCreationBlocker ?? undefined}
+                onNewThread={(agentId) => {
+                  void startSidebarAgentThread(
+                    customAgentRecords.find((profile) => profile.id === agentId),
+                  );
+                }}
+              />
             ) : mainView === "files" ? (
               <FilesView
                 key={teamWorkspaceId || "personal"}
@@ -7352,6 +7379,15 @@ export function App(): React.JSX.Element {
                 onChooseWorkspace={() => openView("team")}
                 sidebarCollapsed={sessionsCollapsed}
                 onToggleSidebar={toggleSessionsCollapsed}
+              />
+            ) : mainView === "marketplace" ? (
+              <MarketplaceView
+                actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                workspaceId={teamWorkspaceId || undefined}
+                workspaceRole={teamWorkspace?.membership.role}
+                onNavigate={(view) => openView(view as never)}
+                onOpenAgents={() => openView("custom-agents")}
+                onOpenSkills={() => openView("skills")}
               />
             ) : mainView === "remote" ? (
               <RemoteAccessView />

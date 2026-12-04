@@ -36,6 +36,8 @@ describe("@shiba/sdk client", () => {
     const shiba = new Shiba({ baseUrl: mock.baseUrl, apiKey: "shk_secret_value_12345678" });
     await expect(shiba.threads.list()).rejects.toBeInstanceOf(ShibaApiError);
     expect(redactSecrets("token shk_secret_value_12345678")).not.toContain("shk_secret");
+    expect(redactSecrets("device eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.c2lnbmF0dXJldmFsdWU")).not.toContain("eyJhbGci");
+    expect(redactSecrets("refresh shdr_device_refresh_value")).not.toContain("shdr_device");
     await mock.close();
   });
 });

@@ -2,7 +2,7 @@ import { generateText } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { chatCreateTool, chatOptInTools } from "../src/conversation-mode.js";
 import { createChatAgentMediaTools } from "../src/tools/chat-agent-tools.js";
 import { insertFileRecord } from "../src/files/files-store.js";
@@ -16,9 +16,9 @@ vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 const chat = (metadata: Record<string, unknown>) => [{ role: "user", metadata: { shibaMode: "chat", ...metadata } }];
 
 function host(messages: unknown[]) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as object, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
     env: {} as Env, name: "owner@example.test", messages, state: {}, employeeToolProfileId: () => undefined,
-  }) as unknown as CodingOrchestrator;
+  }) as unknown as WorkOrchestrator;
 }
 
 describe("chat lookup opt-in", () => {
@@ -133,10 +133,10 @@ describe("chat create choice", () => {
       SHIBA_VIDEO_GENERATION: "1", SHIBA_VIDEO_BACKEND: "google",
       ARTIFACTS: {}, FILES: {}, AGENT_AUDIT: {}, AGENT_TOKENS: {}, MODEL_CREDENTIAL_KEY: "test-storage-key",
     } as unknown as Env;
-    const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as object, {
+    const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
       env, name: buildSessionAgentName("ada@example.test", "11111111-1111-4111-8111-111111111111"),
       messages: chat({ shibaChatCreate: "video" }), state: {}, employeeToolProfileId: () => undefined,
-    }) as unknown as CodingOrchestrator;
+    }) as unknown as WorkOrchestrator;
     const tools = instance.getTools();
     const turn = await instance.beforeTurn({ tools, system: instance.getSystemPrompt() } as never);
     expect(turn.activeTools).toEqual(["generate_video"]);
@@ -197,13 +197,13 @@ describe("chat knowledge lookup scope", () => {
     await add("ada@example.test", "ada-falcon.md", "Falcon rollout notes.");
     await add("ben@example.test", "ben-falcon.md", "Falcon budget notes.");
     const sessionId = "11111111-1111-4111-8111-111111111111";
-    const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as object, {
+    const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
       env,
       name: buildSessionAgentName("ada@example.test", sessionId),
       messages: [{ role: "user", id: "m1", metadata: { shibaMode: "chat", shibaChatTools: ["knowledge_search"] }, parts: [] }],
       state: { runs: [] },
       employeeToolProfileId: () => undefined,
-    }) as unknown as CodingOrchestrator;
+    }) as unknown as WorkOrchestrator;
     return { instance };
   }
 
