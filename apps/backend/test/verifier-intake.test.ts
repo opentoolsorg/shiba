@@ -97,19 +97,16 @@ describe("verifierKind intake wiring", () => {
     if (!approval) throw new Error("No approval was frozen");
     expect(approval.verifierKind).toBe("research_source_ledger");
 
-    // Mint the run exactly as mintApprovedRun does: createRun from the frozen record.
-    const frozen = { ...approval, baseBranch: approval.baseBranch ?? "main", publishPullRequest: approval.publishPullRequest === true };
-    const run = createRun({
-      ...frozen,
-      runId: `agent-tool:${approval.approvalId}`,
-      sandboxId: "verifier-sandbox",
-      approval: { approvalId: approval.approvalId, decidedBy: "human", decidedAt: Date.now(), inputHash: runInputHash(frozen) },
-    });
+    // The REAL minting path: frozen approval record in → minted run out, with
+    // the production evidence construction. If minting's evidence object ever
+    // omits verifierKind again, the decider throws here before the run exists.
+    const run = (f.instance as unknown as { mintApprovedRun(record: unknown): ReturnType<typeof createRun> })
+      .mintApprovedRun(approval);
     expect(run.verifierKind).toBe("research_source_ledger");
 
     // Dispatch envelope: the execute input round-trips through the coded wire format.
     const envelope = parseAgentToolInput([{ role: "user", text: formatAgentToolInput({
-      ...frozen,
+      ...run,
       verifierKind: run.verifierKind as "research_source_ledger",
       harness: "opencode", sandboxId: "verifier-sandbox",
       codingModel: approval.route?.modelId ?? "google/gemini-3.5-flash-lite",

@@ -7048,6 +7048,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(record.expectedDeliverables !== undefined
           ? { expectedDeliverables: record.expectedDeliverables }
           : {}),
+        ...(record.verifierKind !== undefined ? { verifierKind: record.verifierKind } : {}),
         ...(record.forkedFrom !== undefined ? { forkedFrom: record.forkedFrom } : {}),
         ...(record.role !== undefined ? { role: record.role } : {}),
         ...(record.sandboxProvider !== undefined
