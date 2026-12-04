@@ -29,7 +29,7 @@ describe("InsightsPanel", () => {
     expect(screen.getByRole("button", { name: "Dashboard" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Usage" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Activity" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Pull requests" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pull requests" })).toBeNull();
     expect(screen.getByRole("button", { name: /Approvals/ })).toBeTruthy();
 
     // Active item has aria-current="page"
@@ -45,9 +45,6 @@ describe("InsightsPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Activity" }));
     expect(onSelect).toHaveBeenCalledWith("activity");
-
-    fireEvent.click(screen.getByRole("button", { name: "Pull requests" }));
-    expect(onSelect).toHaveBeenCalledWith("diff");
 
     fireEvent.click(screen.getByRole("button", { name: /Approvals/ }));
     expect(onSelect).toHaveBeenCalledWith("approvals");
