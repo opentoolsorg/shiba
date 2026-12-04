@@ -7,6 +7,7 @@ import { listAttachableFiles, readBotLibraryLink, type AuthorizedBotFile } from 
 import { DeliverablePreview } from "../DeliverablePreview";
 import { VideoArtifactPlayer } from "../VideoArtifactPlayer";
 import { BotSectionState, FIELD_CLASS, QUIET_BUTTON, botRunsScopeNote, formatBytes, type BotNoticeTone, type BotRunsScope } from "./BotPanel";
+import { TabsPanel } from "../ui/Tabs";
 
 /** One captured file from a run this bot started. */
 export interface BotRunOutput {
@@ -140,7 +141,7 @@ export function BotLibraryTab({
   const atCap = linkedFileIds.length >= MAX_BOT_LIBRARY_FILES;
 
   return (
-    <div role="tabpanel" id="agent-panel-library" aria-labelledby="agent-tab-library" className="flex flex-col gap-5 pt-2">
+    <TabsPanel value="library" id="agent-panel-library" className="flex flex-col gap-5 pt-2">
       <section aria-labelledby="bot-library-files" className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <h3 id="bot-library-files" className="text-xs font-medium text-[var(--muted-foreground-2)]">Files</h3>
@@ -318,7 +319,7 @@ export function BotLibraryTab({
         onSave={onDeliverablesSave}
         onLibraryNotice={onLibraryNotice}
       />
-    </div>
+    </TabsPanel>
   );
 }
 

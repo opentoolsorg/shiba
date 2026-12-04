@@ -48,10 +48,10 @@ describe("CollaborationView channels tab", () => {
 
     render(<CollaborationView />);
 
-    await waitFor(() => expect(screen.getByRole("tab", { name: /Channels/ })).toBeTruthy());
-    fireEvent.click(screen.getByRole("tab", { name: /Channels/ }));
+    await waitFor(() => expect(screen.getByRole("radio", { name: /Channels/ })).toBeTruthy());
+    fireEvent.click(screen.getByRole("radio", { name: /Channels/ }));
 
     expect(await screen.findByRole("button", { name: /General/ })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /Channels.*\(2\)/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /Channels.*\(2\)/ })).toBeTruthy();
   });
 });

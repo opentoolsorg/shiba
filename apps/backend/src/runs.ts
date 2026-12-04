@@ -88,6 +88,8 @@ export function createRun(args: OnboardingRunFields & {
   testCommand?: string[];
   /** Exact workspace outputs required by this approval. */
   expectedDeliverables?: string[];
+  /** Server-resolved role-keyed deliverable verifier, frozen with the approved input. */
+  verifierKind?: import("@shiba/shared").VerifierKind;
   /** Run-fork lineage — hashed into the approved input like every field. */
   forkedFrom?: ForkLineage;
   parentRunId?: string;
@@ -144,6 +146,7 @@ export function createRun(args: OnboardingRunFields & {
       ...(args.personalExecution !== undefined ? { personalExecution: structuredClone(args.personalExecution) } : {}),
       ...(args.testCommand !== undefined ? { testCommand: args.testCommand } : {}),
       ...(args.expectedDeliverables !== undefined ? { expectedDeliverables: [...args.expectedDeliverables] } : {}),
+      ...(args.verifierKind !== undefined ? { verifierKind: args.verifierKind } : {}),
       ...(args.forkedFrom !== undefined ? { forkedFrom: args.forkedFrom } : {}),
       ...(args.parentRunId !== undefined ? { parentRunId: args.parentRunId } : {}),
       ...(args.subagentPath !== undefined ? { subagentPath: args.subagentPath } : {}),
@@ -222,6 +225,7 @@ function commandForStatus(
       ...(run.personalExecution !== undefined ? { personalExecution: structuredClone(run.personalExecution) } : {}),
           ...(run.testCommand !== undefined ? { testCommand: [...run.testCommand] } : {}),
           ...(run.expectedDeliverables !== undefined ? { expectedDeliverables: [...run.expectedDeliverables] } : {}),
+          ...(run.verifierKind !== undefined ? { verifierKind: run.verifierKind } : {}),
           ...(run.forkedFrom !== undefined ? { forkedFrom: { ...run.forkedFrom } } : {}),
           ...(run.parentRunId !== undefined ? { parentRunId: run.parentRunId } : {}),
           ...(run.subagentPath !== undefined ? { subagentPath: run.subagentPath } : {}),

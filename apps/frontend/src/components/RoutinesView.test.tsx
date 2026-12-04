@@ -40,13 +40,29 @@ it("renders Routines in Tasks, next run, last status and pause control", async (
   const fetchMock = vi.fn(async (url: string) => Response.json(url === "/api/automations" ? { automations: [{ id: "weekly", name: "Weekly summary", prompt: "Summary", enabled: true, nextRunAt: Date.UTC(2026, 10, 23, 9), triggers: [{ kind: "schedule", cron: "0 9 * * 1", timezone: "UTC" }], occurrences: [{ outcome: "approval-pending" }] }] } : { runs: [] }));
   vi.stubGlobal("fetch", fetchMock);
   render(<WorkView routinesEnabled />);
-  fireEvent.click(screen.getByRole("tab", { name: "Routines" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Routines" }));
   expect(await screen.findByText("Weekly summary")).toBeTruthy();
   expect(screen.getByText(/Every Monday 09:00/i)).toBeTruthy();
   expect(screen.getByText(/Next run:/)).toBeTruthy();
   expect(screen.getByText("Last run: Waiting for approval")).toBeTruthy();
   fireEvent.click(screen.getByRole("switch", { name: "Enable Weekly summary" }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/automations/weekly", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ enabled: false }) })));
+});
+
+it("restores focus to the routine switch after the toggle finishes", async () => {
+  let finishToggle!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => init?.method === "PATCH"
+    ? new Promise<Response>((resolve) => { finishToggle = resolve; })
+    : Promise.resolve(Response.json({ runs: [] }))));
+  render(<RoutinesList routines={[{ id: "weekly", name: "Weekly summary", prompt: "Summary", enabled: true, triggers: [{ kind: "schedule", cron: "0 9 * * 1", timezone: "UTC" }] }]} onChanged={vi.fn()} />);
+  const switchControl = screen.getByRole("switch", { name: "Enable Weekly summary" });
+  const refocus = vi.spyOn(switchControl, "focus");
+  const activeElement = vi.spyOn(document, "activeElement", "get").mockReturnValue(document.body);
+  fireEvent.click(switchControl);
+  await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/automations/weekly", expect.objectContaining({ method: "PATCH" })));
+  finishToggle(Response.json({ ok: true }));
+  await waitFor(() => expect(refocus).toHaveBeenCalled());
+  activeElement.mockRestore();
 });
 
 const routine = { id: "weekly report", name: "Weekly summary", prompt: "Summary", enabled: true,
