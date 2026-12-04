@@ -59,7 +59,6 @@ import {
 } from "./components/AgentExperience";
 import { AgentsPanel } from "./components/AgentsPanel";
 import { AgentsView } from "./components/AgentsView";
-import { AnalyticsView } from "./components/AnalyticsView";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
 import { ApprovalsView } from "./components/ApprovalsView";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
@@ -87,7 +86,6 @@ import {
 } from "./components/CustomAgentsView";
 import { DashboardView } from "./components/DashboardView";
 import { DiffView } from "./components/DiffView";
-import { EmployeeToolPolicyView } from "./components/EmployeeToolPolicyView";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 import {
@@ -97,14 +95,8 @@ import {
 } from "./components/FirstRunWizard";
 import { InboxTab } from "./components/InboxTab";
 import { InsightsPanel } from "./components/InsightsPanel";
-import { IntegrationsView } from "./components/IntegrationsView";
-import { FilesView } from "./components/knowledge/FilesView";
-import { NotesEditor } from "./components/knowledge/NotesEditor";
-import { OutputsView } from "./components/knowledge/OutputsView";
-import { ProjectsView } from "./components/knowledge/ProjectsView";
 import { type MailboxCounts, MailboxPanel, type MailboxPanelItem } from "./components/MailboxPanel";
 import { type MemoryCounts, MemoryPanel } from "./components/MemoryPanel";
-import { MemoryTab } from "./components/MemoryTab";
 import {
   type JourneyEmployee,
   type JourneyRun,
@@ -129,9 +121,7 @@ import { normalizeSettingsSection, SettingsPage, SettingsPanel } from "./compone
 import { ShibaMark } from "./components/ShibaMark";
 import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
 import { SkillsView } from "./components/SkillsView";
-import { SpacesView } from "./components/SpacesView";
 import { StepTimeline } from "./components/StepTimeline";
-import { SwarmDeskView } from "./components/SwarmDeskView";
 import { SETTINGS_SECTION_LABELS } from "./components/settings-sections";
 import { TaskComposer } from "./components/TaskComposer";
 import { TaskHistory, type TaskHistoryItem } from "./components/TaskHistory";
@@ -169,8 +159,10 @@ import {
 } from "./execution-target-input";
 import { useFirstRunSeed } from "./first-run-seed";
 import { AppAreaSidebar, AppShell } from "./layouts/AppShell";
+import { lazyView } from "./lazy-view";
 import {
   codingModelOptions,
+  fetchSharedGet,
   readyConnectionOptions,
   type SetupStatus,
   useAgentsDirectory,
@@ -236,6 +228,18 @@ import {
 import { unsubscribeFromWebPush } from "./webpush";
 import { useWorkTasks } from "./work-mutations";
 import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-search";
+
+// Heavy views nobody opens first: kept out of the main chunk.
+const AnalyticsView = lazyView(() => import("./components/AnalyticsView").then((m) => ({ default: m.AnalyticsView })));
+const EmployeeToolPolicyView = lazyView(() => import("./components/EmployeeToolPolicyView").then((m) => ({ default: m.EmployeeToolPolicyView })));
+const IntegrationsView = lazyView(() => import("./components/IntegrationsView").then((m) => ({ default: m.IntegrationsView })));
+const FilesView = lazyView(() => import("./components/knowledge/FilesView").then((m) => ({ default: m.FilesView })));
+const NotesEditor = lazyView(() => import("./components/knowledge/NotesEditor").then((m) => ({ default: m.NotesEditor })));
+const OutputsView = lazyView(() => import("./components/knowledge/OutputsView").then((m) => ({ default: m.OutputsView })));
+const ProjectsView = lazyView(() => import("./components/knowledge/ProjectsView").then((m) => ({ default: m.ProjectsView })));
+const MemoryTab = lazyView(() => import("./components/MemoryTab").then((m) => ({ default: m.MemoryTab })));
+const SpacesView = lazyView(() => import("./components/SpacesView").then((m) => ({ default: m.SpacesView })));
+const SwarmDeskView = lazyView(() => import("./components/SwarmDeskView").then((m) => ({ default: m.SwarmDeskView })));
 
 function readNudgeFlag(owner: string, flag: "banner-dismissed" | "popup-shown"): boolean {
   try {
@@ -374,7 +378,7 @@ function useAgentPrincipals(refreshToken: number, enabled: boolean): AgentPrinci
     let applied = 0;
     const load = () => {
       const seq = ++sent;
-      return fetch("/api/agents")
+      return fetchSharedGet("/api/agents")
         .then(async (response) => {
           if (!response.ok) {
             throw new Error(`Agents request failed: ${response.status}`);
@@ -643,9 +647,8 @@ export function App(): React.JSX.Element {
   const taskRouteChosen = useRef(false);
   const [customAgentId, setCustomAgentId] = useState("");
   const [workspaceEmployee, setWorkspaceEmployee] = useState<CustomAgentWire | null>(null);
-  const [agentDetailsOpen, setAgentDetailsOpen] = useState(
-    () => typeof window !== "undefined" && window.innerWidth >= 1280,
-  );
+  // Closed until the person opens it from the header toggle.
+  const [agentDetailsOpen, setAgentDetailsOpen] = useState(false);
   // A bot page can be open without its conversation: the bot has no thread yet,
   // or its thread did not answer. Both are their own states — the surface shows
   // the bot and one Start action, and the previous bot's thread chrome, composer
@@ -1814,8 +1817,9 @@ export function App(): React.JSX.Element {
     !showFirstRun &&
     !showLegacyFirstRun &&
     !showOnboardingModal;
+  const nudgePopupVisible = nudgeVisible && nudgeSession?.bannerDismissed === true && nudgeSession.popupOpen;
   useEffect(() => {
-    if (!nudgeVisible || !nudgeSession?.popupPending) return;
+    if (!nudgeVisible || !nudgeSession?.bannerDismissed || !nudgeSession.popupPending) return;
     rememberNudgeFlag(nudgeSession.owner, "popup-shown");
     setNudgeSession((session) =>
       session ? { ...session, popupPending: false, popupOpen: true } : session,
@@ -3607,7 +3611,7 @@ export function App(): React.JSX.Element {
         setCommandMenuOpen(false);
         return;
       }
-      if (nudgeVisible && nudgeSession?.popupOpen) return;
+      if (nudgePopupVisible) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCommandMenuOpen((prev) => !prev);
@@ -3724,8 +3728,7 @@ export function App(): React.JSX.Element {
     closeSettings,
     openView,
     commandMenuOpen,
-    nudgeVisible,
-    nudgeSession?.popupOpen,
+    nudgePopupVisible,
     showShortcutsModal,
     showClearModal,
     showOnboardingModal,
@@ -3865,30 +3868,39 @@ export function App(): React.JSX.Element {
     if (mainView === "threads") {
       reloadModelConfig();
       reloadAgentsDirectory();
-      // Custom endpoints carry their own default models into the composer
-      // suggestions; the list is small and the response never holds keys.
-      void fetch("/api/custom-endpoints", { cache: "no-store" })
-        .then(async (response) => {
-          if (!response.ok) return;
-          const body = (await response.json().catch(() => null)) as {
-            endpoints?: { id?: unknown; defaultModel?: unknown }[];
-          } | null;
-          if (!body || !Array.isArray(body.endpoints)) return;
-          setCustomEndpointModels(
-            body.endpoints
-              .filter(
-                (endpoint) =>
-                  typeof endpoint.id === "string" &&
-                  typeof endpoint.defaultModel === "string" &&
-                  endpoint.defaultModel !== "",
-              )
-              .map(
-                (endpoint) => `custom/${endpoint.id as string}/${endpoint.defaultModel as string}`,
-              ),
-          );
-        })
-        .catch(() => {});
     }
+  }, [mainView, reloadModelConfig, reloadAgentsDirectory]);
+  // Custom endpoints carry their own default models into the composer
+  // suggestions; the list is small and the response never holds keys. Its own
+  // effect (not the one above, which also re-runs whenever refreshCustomAgents
+  // changes identity) so the load fetches it once, after identity is known.
+  useEffect(() => {
+    if (mainView !== "threads" || !signedIn) return;
+    let cancelled = false;
+    void fetch("/api/custom-endpoints", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = (await response.json().catch(() => null)) as {
+          endpoints?: { id?: unknown; defaultModel?: unknown }[];
+        } | null;
+        if (cancelled || !body || !Array.isArray(body.endpoints)) return;
+        setCustomEndpointModels(
+          body.endpoints
+            .filter(
+              (endpoint) =>
+                typeof endpoint.id === "string" &&
+                typeof endpoint.defaultModel === "string" &&
+                endpoint.defaultModel !== "",
+            )
+            .map((endpoint) => `custom/${endpoint.id as string}/${endpoint.defaultModel as string}`),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [mainView, signedIn]);
+  useEffect(() => {
     if (
       mainView === "tasks" ||
       mainView === "threads" ||
@@ -3897,7 +3909,7 @@ export function App(): React.JSX.Element {
       mainView === "chief-of-staff"
     )
       refreshCustomAgents();
-  }, [mainView, reloadModelConfig, reloadAgentsDirectory, refreshCustomAgents]);
+  }, [mainView, refreshCustomAgents]);
 
   const repoSuggestions = useMemo(() => {
     const merged = [...savedRepos, ...allRuns.map((run) => run.repoUrl)];
@@ -5034,7 +5046,7 @@ export function App(): React.JSX.Element {
         </div>
       ) : null}
 
-      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+      <div className="shiba-shell-main flex-1 flex flex-col min-w-0 min-h-0" data-frame={mainView === "work" ? "none" : "panel"}>
         {/* TOP BAR — mobile chrome; desktop surfaces own their screen header. */}
         <header className="shiba-app-topbar pt-[env(safe-area-inset-top)] shrink-0 text-[var(--fg)] flex items-center gap-2.5 pl-2 pr-3 lg:hidden z-20">
           <button
@@ -5148,7 +5160,7 @@ export function App(): React.JSX.Element {
             ) : null}
             <OnboardingNudgePopup
               status={nudgeStatus}
-              open={nudgeSession?.popupOpen ?? false}
+              open={nudgePopupVisible}
               onResume={(step) => {
                 void resumeNudgeStep(step);
               }}
@@ -5456,7 +5468,7 @@ export function App(): React.JSX.Element {
                 onOpenActivity={() => openView("activity")}
               />
             ) : mainView === "inbox" ? null : mainView === "work" ? (
-              <div className="flex min-h-0 flex-1 p-3 gap-3 overflow-hidden">
+              <div className="flex min-h-0 flex-1 gap-3 overflow-hidden p-3 lg:gap-2 lg:p-0">
                 <div id="work-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                   {teamWorkspaceId ? (
                     <aside className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3 text-xs">
@@ -5967,18 +5979,30 @@ export function App(): React.JSX.Element {
                         }
                         workspaceLabel={teamWorkspace?.name ?? "Personal"}
                         threadAccessory={
-                          sessionApiAvailable &&
-                          activeWebSession &&
-                          selectedSessionId !== "default" ? (
-                            <ThreadTitleEditor
-                              key={selectedSessionId}
-                              sessionId={selectedSessionId}
-                              name={activeWebSession.name}
-                              onRenamed={(renamed) =>
-                                setWebSessions((current) => applyThreadRename(current, renamed))
+                          <>
+                            {sessionApiAvailable &&
+                            activeWebSession &&
+                            selectedSessionId !== "default" ? (
+                              <ThreadTitleEditor
+                                key={selectedSessionId}
+                                sessionId={selectedSessionId}
+                                name={activeWebSession.name}
+                                onRenamed={(renamed) =>
+                                  setWebSessions((current) => applyThreadRename(current, renamed))
+                                }
+                              />
+                            ) : null}
+                            <ConversationModeSwitch
+                              value={conversationMode}
+                              onChange={setConversationMode}
+                              disabled={
+                                !runtimeMainEmployee &&
+                                (chat.isStreaming ||
+                                  chat.status === "streaming" ||
+                                  chat.status === "submitted")
                               }
                             />
-                          ) : undefined
+                          </>
                         }
                         actions={[
                           ...(sessionsCollapsed
@@ -6122,7 +6146,7 @@ export function App(): React.JSX.Element {
                       ) : null}
 
                       <details
-                        className={`${runtimeMainEmployee ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}
+                        className={`${runtimeMainEmployee || (taskHistoryItems.length === 0 && !taskHistoryLoading && !taskHistoryError) ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}
                       >
                         <summary className="cursor-pointer select-none text-[11px] font-medium text-[var(--muted-foreground-3)] transition-colors hover:text-[var(--fg)]">
                           Task history · {taskHistoryItems.length}
@@ -6141,11 +6165,6 @@ export function App(): React.JSX.Element {
 
                       {runtimeMainEmployee ? (
                         <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 py-4 sm:px-5 xl:px-8">
-                          <ConversationModeSwitch
-                            value={conversationMode}
-                            onChange={setConversationMode}
-                            disabled={false}
-                          />
                           <BotRuntimeChat
                             key={`${runtimeMainEmployee.id}:${selectedSessionId}`}
                             agentId={runtimeMainEmployee.id}
@@ -6253,15 +6272,6 @@ export function App(): React.JSX.Element {
                             viewerId={realtimeViewerId}
                           />
                         ) : null}
-                        <ConversationModeSwitch
-                          value={conversationMode}
-                          onChange={setConversationMode}
-                          disabled={
-                            chat.isStreaming ||
-                            chat.status === "streaming" ||
-                            chat.status === "submitted"
-                          }
-                        />
                         {firstRunProgress?.draftTask ? (
                           <section
                             aria-label="Saved first task draft"
@@ -6361,7 +6371,7 @@ export function App(): React.JSX.Element {
                               type="button"
                               onClick={() => setShowClearModal(true)}
                               disabled={clearing || isSubmitting}
-                              className="text-[10px] font-mono text-[var(--muted-foreground-3)] hover:text-[var(--fg)] disabled:opacity-50"
+                              className="text-[11px] text-[var(--muted-foreground-3)] hover:text-[var(--fg)] disabled:opacity-50"
                             >
                               Clear conversation
                             </button>

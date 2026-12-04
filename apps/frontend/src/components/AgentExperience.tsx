@@ -374,7 +374,7 @@ export function AgentDetailsPanel({
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <h2 className="shiba-agent-display min-w-0 flex-1 truncate text-[24px] leading-tight">{name}</h2>
-            {agent ? null : <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-3)]">Pinned</span>}
+            {agent ? null : <span className="shrink-0 text-[11px] text-[var(--muted-foreground-3)]">Pinned</span>}
           </div>
           <p className="mt-1 truncate text-[11px] text-[var(--muted-foreground-2)]">
             {workspaceName ? `${workspaceName} · ` : ""}

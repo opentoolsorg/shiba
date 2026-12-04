@@ -41,6 +41,11 @@ describe("six-area desktop shell", () => {
       within(rail).getByRole("button", { name: area.label }).getAttribute("aria-current"),
     ).toBe("page");
     const destinations = screen.getByRole("navigation", { name: `${area.label} destinations` });
+    const directory = within(destinations).queryByRole("button", { name: `${area.label} directory` });
+    if (directory) {
+      expect(directory.getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(directory);
+    }
     expect(
       within(destinations)
         .getByRole("button", { name: navigationLabel(id) })

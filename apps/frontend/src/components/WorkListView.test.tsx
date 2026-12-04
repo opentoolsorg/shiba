@@ -116,7 +116,11 @@ describe("WorkListView", () => {
     });
     expect(screen.getByText("Ready for review")).toBeTruthy();
     expect(screen.getByText("Runtime migration")).toBeTruthy();
-    expect(screen.getByText(/Nov 29/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        new Date("2026-11-29T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+      ),
+    ).toBeTruthy();
   });
 
   it("uses the assigned teammate's saved Shiba preset", () => {
