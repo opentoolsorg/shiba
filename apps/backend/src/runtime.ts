@@ -842,7 +842,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       // T43 verify gate — load-bearing: an exit-0 run with an empty diff is NOT
       // completed, and a declared test command needs a clean exec.settled
       // receipt. Deterministic evidence only; this feeds T46's proof gate.
-      await verifyExpectedDeliverables(input.expectedDeliverables, completed.files);
+      await verifyExpectedDeliverables(input.expectedDeliverables, completed.files, { verifierKind: input.verifierKind });
       const verification = await this.harness.verify(input, completed);
       if (!verification.ok) {
         return failureResult(
@@ -1203,7 +1203,7 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
             result.files.some((file) => !artifact.expectedDeliverables.includes(file.path)))) {
             throw new Error("Local artifact response contains unapproved files or repository state.");
           }
-          await verifyExpectedDeliverables(input.expectedDeliverables, result.files);
+          await verifyExpectedDeliverables(input.expectedDeliverables, result.files, { verifierKind: input.verifierKind });
         } catch (error) {
           return failureResult(`Deliverable verification failed: ${shortError(error)}`, result.exitCode, stderrTail, signals);
         }

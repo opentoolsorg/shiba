@@ -13,6 +13,7 @@ import {
  type RunArtifactBundle,
  RESEARCH_SOURCE_ID_PATTERN,
  extractBracketedSourceIds } from "@shiba/shared";
+import type { VerifierKind } from "./role-verifiers.js";
 import type { Env } from "./env.js";
 import { assertWorkspaceArtifactConfiguration, createArtifactDownloadUrl, type ArtifactDownloadClaims } from "./artifact-download.js";
 import { prepareWorkspaceArchive } from "./workspace-archive.js";
@@ -205,10 +206,58 @@ export function researchSourceIds(content: string): string[] {
   } catch { return []; }
 }
 
+
+/**
+ * Role-keyed deliverable verifier registry (step 2a): the verifierKind declared
+ * in role-journey-contracts.ts dispatches here instead of path literals deciding
+ * alone. Research behavior is unchanged — the registry is a dispatch layer over
+ * the exact same validators. Kinds without a real validator (marketing,
+ * operations) dispatch to nothing yet.
+ */
+export interface DeliverableVerifier {
+  validateFile?: (path: string, content: string) => void;
+  validateCross?: (artifacts: readonly { path: string; content: string }[]) => void;
+}
+
+export const DELIVERABLE_VERIFIERS: Readonly<Partial<Record<VerifierKind, DeliverableVerifier>>> = {
+  research_source_ledger: {
+    validateFile: (path, content) => {
+      if (path === "research/sources.json") validateResearchSourceLedger(content);
+    },
+    validateCross: (artifacts) => validateResearchCitationClosure(artifacts),
+  },
+};
+
+export function deliverableVerifierFor(kind: VerifierKind | undefined): DeliverableVerifier | null {
+  if (!kind) return null;
+  return DELIVERABLE_VERIFIERS[kind] ?? null;
+}
+
+/** Citation closure enforcement, factored so the registry and the legacy path trigger share it. */
+function validateResearchCitationClosure(artifacts: readonly { path: string; content: string }[]): void {
+  const sourcesArtifact = artifacts.find((artifact) => artifact.path === "research/sources.json");
+  const reportArtifact = artifacts.find((artifact) => artifact.path === "research/report.md");
+  if (!sourcesArtifact || !reportArtifact) return;
+  // Citations are bracketed ids ([s1]) per the canonical contract; a bare
+  // substring match would let "s1" pass inside "s10" or unrelated prose, and
+  // every bracketed citation must resolve to a ledger id.
+  const ledgerIds = researchSourceIds(sourcesArtifact.content);
+  const citations = extractBracketedSourceIds(reportArtifact.content);
+  const unknown = [...new Set(citations)].filter((id) => !ledgerIds.includes(id));
+  if (unknown.length) {
+    throw new Error(`Deliverable research/report.md cites unknown source ids (${unknown.join(", ")}) not present in research/sources.json.`);
+  }
+  const uncited = ledgerIds.filter((id) => !citations.includes(id));
+  if (uncited.length > 0) {
+    throw new Error(`Deliverable research/sources.json records ${uncited.map((id) => `"${id}"`).join(", ")} never cited in research/report.md; citations must trace to the ledger.`);
+  }
+}
+
 /** Only the approved paths become artifacts, in the approved order. */
 export async function verifyExpectedDeliverables(
   expected: string[] | undefined,
   files: readonly CapturedFile[],
+  options: { verifierKind?: VerifierKind } = {},
 ): Promise<RunResultArtifact[]> {
   if (expected === undefined) return [];
   const parsed = expectedDeliverablesSchema.safeParse(expected);
@@ -257,27 +306,25 @@ export async function verifyExpectedDeliverables(
         throw new Error(`Deliverable ${path} is not valid JSON.`);
       }
     }
-    if (path === "research/sources.json") validateResearchSourceLedger(content);
+    const verifier = deliverableVerifierFor(options.verifierKind);
+    if (verifier?.validateFile) {
+      verifier.validateFile(path, content);
+    } else if (path === "research/sources.json") {
+      // Legacy path trigger: research paths validate even when the caller does
+      // not know the verifier kind — behavior unchanged from before the registry.
+      validateResearchSourceLedger(content);
+    }
     const digest = await crypto.subtle.digest("SHA-256", encoded);
     const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
     artifacts.push({ path, mediaType: mediaType(path), bytes: encoded.byteLength, sha256, content, ...(encoding ? { encoding } : {}) });
   }
-  const sourcesArtifact = artifacts.find((artifact) => artifact.path === "research/sources.json");
-  const reportArtifact = artifacts.find((artifact) => artifact.path === "research/report.md");
-  if (sourcesArtifact && reportArtifact) {
-    // Citations are bracketed ids ([s1]) per the canonical contract; a bare
-    // substring match would let "s1" pass inside "s10" or unrelated prose, and
-    // every bracketed citation must resolve to a ledger id.
-    const ledgerIds = researchSourceIds(sourcesArtifact.content);
-    const citations = extractBracketedSourceIds(reportArtifact.content);
-    const unknown = [...new Set(citations)].filter((id) => !ledgerIds.includes(id));
-    if (unknown.length) {
-      throw new Error(`Deliverable research/report.md cites unknown source ids (${unknown.join(", ")}) not present in research/sources.json.`);
-    }
-    const uncited = ledgerIds.filter((id) => !citations.includes(id));
-    if (uncited.length > 0) {
-      throw new Error(`Deliverable research/sources.json records ${uncited.map((id) => `"${id}"`).join(", ")} never cited in research/report.md; citations must trace to the ledger.`);
-    }
+  const verifier = deliverableVerifierFor(options.verifierKind);
+  if (verifier?.validateCross) {
+    verifier.validateCross(artifacts);
+  } else {
+    // Legacy behavior: the closure enforcement ran for any capture carrying both
+    // research artifacts, regardless of whether the caller knew the role.
+    validateResearchCitationClosure(artifacts);
   }
   return artifacts;
 }

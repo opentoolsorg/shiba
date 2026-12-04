@@ -174,6 +174,18 @@ An employee must not mark itself complete solely because its model said it was
 done. Critical criteria require executable checks, inspected outputs or explicit
 human acceptance, with unknowns distinguished from measured zero/success.
 
+Current implementation state of `verifierKind` (partial): the registry dispatches
+role-keyed deliverable validation instead of path literals, with the research
+source-ledger closure (both-directions citation tracing) routed through it
+unchanged. The kind is resolved server-side at run intake from the pinned
+employee profile's role template, frozen and hash-covered with the approved
+input, and threaded to every deliverable-capture call site; runs without a
+role-matched employee keep the legacy path trigger unchanged. The repository lane's retained evidence is assessed structurally —
+completion is rejected when test evidence failed or changed files escaped the
+declared deliverable scope, and absent evidence reports unverified rather than
+passing. Marketing and operations verifier kinds remain declared but
+unimplemented, and semantic correctness of content is still human review.
+
 ### Publication and follow-up
 
 Draft creation, task execution and publication have separate authority. A
