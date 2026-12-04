@@ -15,6 +15,7 @@ import { isApprover, parseApproverAllowlist } from "./slack-approval.js";
 import { readRoutines, routineMetadata } from "./routine-metadata.js";
 import { deliverableResponse, deliverableViewOptions } from "./deliverable-response.js";
 import { isTeamScopedRecord, resolveRunStoreTarget } from "./runs-routes.js";
+import { ownedLiveArchiveSql, resolveNativeArchiveOwner } from "./run-output-archive-routes.js";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
 const LIBRARY_ITEM_LIMIT = 500;
@@ -257,10 +258,12 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   const deletedAgentIds = new Set(archivedAgents.map((agent) => agent.id));
   for (const item of items) if (item.source.agentId && deletedAgentIds.has(item.source.agentId)) item.source.agentDeleted = true;
 
+  // Same owner/account/native predicate as the archive route, so every listed archive is one its download accepts.
   if (!teamScope) try {
-    const archives = await env.AGENT_AUDIT.prepare(
-      "SELECT id,run_id,session_id,created_at FROM run_output_archive_reservations WHERE owner_id=? AND state='reserved' AND expires_at>? ORDER BY created_at DESC LIMIT 40",
-    ).bind(auth.userId, now).all<{ id: string; run_id: string; session_id: string; created_at: number }>();
+    const owner = await resolveNativeArchiveOwner(request, env);
+    const archives = owner ? await env.AGENT_AUDIT.prepare(
+      `SELECT r.id,r.run_id,r.session_id,r.created_at FROM run_output_archive_reservations r WHERE ${ownedLiveArchiveSql} ORDER BY r.created_at DESC LIMIT 40`,
+    ).bind(owner.ownerId, owner.accountId, now).all<{ id: string; run_id: string; session_id: string; created_at: number }>() : { results: [] };
     for (const row of archives.results) {
       items.push({
         id: `output-archive:${row.id}`,

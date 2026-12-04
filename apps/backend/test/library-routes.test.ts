@@ -6,6 +6,12 @@ import { handleLibrary } from "../src/library-routes.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const internal = vi.hoisted(() => ({ fetch: vi.fn() }));
+const nativeSession = vi.hoisted(() => ({ account: null as null | { accountId: string; email: string } }));
+vi.mock("@shiba/auth/better-auth", async (original) => ({ ...await original<typeof import("@shiba/auth/better-auth")>(),
+  resolveBetterAuthSessionAccount: async () => nativeSession.account
+    ? { policy: { ...nativeSession.account, kind: "bootstrap" }, emailVerified: true, sessionId: "native-session", sessionExpiresAt: Date.now() + 86_400_000 }
+    : null,
+}));
 vi.mock("agents/routing", () => ({
   getAgentByName: vi.fn(async (_binding: unknown, name: string) => ({
     fetch: (request: Request) => internal.fetch(name, request),
@@ -23,6 +29,7 @@ vi.mock("../src/org-request-auth.js", async (original) => ({
 
 const databases: Array<{ close(): void }> = [];
 beforeEach(() => {
+  nativeSession.account = null;
   internal.fetch.mockReset();
   internal.fetch.mockResolvedValue(Response.json({ error: "not found" }, { status: 404 }));
 });
@@ -287,5 +294,28 @@ describe("library team and shared-store scope", () => {
     expect(shared.every((item) => !item.downloadPath && !item.previewPath)).toBe(true);
     expect(own.every((item) => item.downloadPath && item.previewPath !== undefined || item.source.kind === "workspace-archive")).toBe(true);
     expect(own.find((item) => item.source.kind === "workspace-archive")?.downloadPath).toBe("/api/artifacts/signed");
+  });
+
+  it("lists only output archives owned by the signed-in native account, keyed like the archive route", async () => {
+    const { database, sqlite } = customAgentD1();
+    databases.push(sqlite);
+    const env = { AGENT_AUDIT: database } as unknown as Env;
+    const insertUser = (accountId: string, email: string) =>
+      sqlite.prepare(`INSERT INTO "user"(id,email,emailVerified,name,createdAt,updatedAt) VALUES(?,?,1,'Fixture',1,1)`).run(accountId, email);
+    const insertArchive = (id: string, accountId: string, email: string) =>
+      sqlite.prepare(`INSERT INTO run_output_archive_reservations (id,owner_id,owner_account_id,session_id,run_id,sandbox_id,job_id,digest,contract_json,max_bytes,expires_at,state,created_at)
+        VALUES (?,?,?,'default',?,'sandbox',?,'d','{}',8388608,?,'reserved',1)`).run(id, email, accountId, `run-${id}`, id, Date.now() + 60_000);
+    insertUser("acct-alice", "alice@example.test");
+    insertUser("acct-bob", "bob@example.test");
+    sqlite.prepare("INSERT INTO shiba_auth_account_policy(account_id,email,kind) VALUES('acct-alice','alice@example.test','bootstrap')").run();
+    insertArchive("a".repeat(64), "acct-alice", "alice@example.test");
+    insertArchive("b".repeat(64), "acct-bob", "bob@example.test");
+    nativeSession.account = { accountId: "acct-alice", email: "alice@example.test" };
+    env.WorkOrchestrator = {} as never;
+    internal.fetch.mockImplementation(async () => Response.json({ runs: [], processes: [], sessions: [] }));
+    const body = await (await handleLibrary(request("acct-alice", "personal"), env))!.json() as Body;
+    const archives = body.items.filter((item) => item.source.kind === "output-archive");
+    expect(archives.map((item) => item.downloadPath)).toEqual([`/api/run-output-archives/${"a".repeat(64)}`]);
+    expect(body.incompleteSources ?? []).not.toContain("archives");
   });
 });
