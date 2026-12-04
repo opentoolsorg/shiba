@@ -12,7 +12,7 @@ function env(partial: Partial<Env> = {}): Env {
     ORCHESTRATOR_MODEL: "m",
     CODING_MODEL: "m",
     RUNTIME: "sandbox",
-    CodingOrchestrator: {} as Env["CodingOrchestrator"],
+    WorkOrchestrator: {} as Env["WorkOrchestrator"],
     OpenCodeAgent: {} as Env["OpenCodeAgent"],
     Sandbox: {} as Env["Sandbox"],
     Automations: {} as Env["Automations"],
@@ -35,13 +35,13 @@ describe("integrations provider factory", () => {
     resetIntegrationProviderCacheForTests();
   });
 
-  it("defaults to openconnector without integration credentials", () => {
-    expect(getIntegrationProvider(env()).id).toBe("openconnector");
+  it("defaults to composio without legacy connector configuration", () => {
+    expect(getIntegrationProvider(env()).id).toBe("composio");
   });
 
   it("initializes the default provider without integration credentials", async () => {
     const provider = getIntegrationProvider(env());
-    expect(await provider.health()).toMatchObject({ provider: "openconnector", status: "unconfigured" });
+    expect(await provider.health()).toMatchObject({ provider: "composio", status: "unconfigured" });
   });
 
   it("disables the adapter for unrecognized deployment values", () => {
@@ -57,8 +57,8 @@ describe("integrations provider factory", () => {
 });
 
 describe("integrations provider contract", () => {
-  it("allows only openconnector", () => {
-    expect(integrationsProviderIdSchema.options).toEqual(["openconnector"]);
+  it("allows the supported connector provider ids", () => {
+    expect(integrationsProviderIdSchema.options).toEqual(["openconnector", "composio", "none"]);
     expect(integrationsProviderIdSchema.safeParse("unknown").success).toBe(false);
   });
 });

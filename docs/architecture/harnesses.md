@@ -1,7 +1,7 @@
 # Harnesses
 
 Harnesses are pluggable execution CLIs/transports inside runtime lanes. They are
-not the Employee Orchestrator and not the center of the product. A run selects
+not the Work Orchestrator and not the center of the product. A run selects
 exactly one harness after approval; the control plane still owns identity,
 workspace scope, approval, lineage, evidence, cancellation, and publication.
 
@@ -19,6 +19,7 @@ API-key lanes (AI Gateway BYOK):
 | `codex` | `codex` | `openai/gpt-5.3-codex` | AI Gateway BYOK |
 | `devin` | `devin` | `devin/swe-2-medium` | `DEVIN_API_KEY` secret (api.devin.ai + server.codeium.com egress) |
 | `grok` | `grok` | `xai/grok-4.6` (medium reasoning) | AI Gateway BYOK |
+| `builtin` | `node` (Shiba's agent script, written at run time — nothing installed in the image) | `deepseek/deepseek-chat` | AI Gateway BYOK |
 | `cursor` | `cursor-agent` | `cursor/claude-4-5-sonnet` | AI Gateway BYOK — registered but not sandbox-runnable (no `supportedRuntimes` entry) |
 | `antigravity` | `agy` | `google/gemini-3.5-flash` | registered, likewise not sandbox-runnable |
 
@@ -51,9 +52,41 @@ auto-answered permission requests with per-call timeouts), and emits the
 run lane's normal event stream — credentials ride the provider's existing
 BYOK/worker-secret lane, so ACP lanes add no new auth surface.
 
+`opencode-acp` additionally serves user-connected OpenAI-compatible endpoints
+(BYOK custom endpoints). A run selects one with the model string
+`custom/<connectionId>/<model-id>`; resolution freezes the endpoint's label,
+normalized base URL, host, and path prefix onto the approved route
+(`route.customEndpoint`), and the approval/disclosure surfaces render that exact
+scope. The harness writes an opencode config whose provider block carries the
+frozen baseURL plus the dummy key — the wire model passed to opencode is the
+bare model id with the connection segment stripped. The endpoint host joins the
+run's egress allowlist only from that frozen pin, never from the model text, and
+the run's outbound config carries a `customEndpoint` pin override so the egress
+proxy can inject the connecting user's key. Hosts reserved for fixed provider,
+git, subscription, or control-plane lanes are refused rather than shadowed, and
+encoded path escapes are denied before credential attachment. Custom-endpoint
+runs therefore require the frozen route; a custom model string without the pin
+fails before spawn.
+
+`builtin` ("Shiba agent") is Shiba's own coding agent for API-key providers
+— DeepSeek, OpenAI, Anthropic, Google (Gemini), xAI, OpenRouter, Groq,
+Mistral, Z.ai, MiniMax, Qwen, Kimi and Meta — with no vendor CLI. At run time
+the harness writes a self-contained Node script into the sandbox and runs it
+with `node`; the seam between the Worker side and that script is
+`harness/builtin-contract.ts`. The script speaks one of two wire protocols to
+the provider: OpenAI-compatible chat completions, or the Anthropic Messages
+API. It offers the model a fixed tool set — read, write and edit files, list a
+directory, search, run a command (with a per-command timeout), and finish —
+confined to the workspace root, with a hard cap on model turns, and reports
+progress as NDJSON lines on stdout. It runs through the normal sandbox adapter,
+so checkpoints, the diff, and verification apply exactly as for the CLI lanes.
+Like `opencode` it is ungated, but it runs only in the cloud sandbox (never on
+a paired computer). The credential is AI Gateway BYOK: the container only sees
+the dummy key, which the egress proxy swaps for the real one.
+
 Defaults live in `harness/index.ts` (`HARNESS_DEFAULT_MODELS`) and are
 overridable per deploy (`CODING_MODEL`, `CLAUDE_CODE_MODEL`, `CODEX_MODEL`,
-`DEVIN_MODEL`, `GROK_MODEL`, `PI_MODEL`) and per run via the delegate tool's
+`DEVIN_MODEL`, `GROK_MODEL`, `PI_MODEL`, `BUILTIN_MODEL`) and per run via the delegate tool's
 `codingModel` input. They are defaults, **not
 availability guarantees** — model ids retire, and `coding-model.ts` asserts the
 configured model is not on the retired deny-list at first request.

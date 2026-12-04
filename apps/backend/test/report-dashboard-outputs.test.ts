@@ -121,7 +121,7 @@ describe("share to room", () => {
   const run = { status: "completed", sandboxId: "sb1", expectedDeliverables: ["dashboard.html"], deliverables: [{ path: "dashboard.html", bytes: bytes.length, sha256 }] };
   const env = () => ({
     AGENT_AUDIT: { prepare: () => ({ bind: () => ({ run: async () => ({}), first: async () => null }) }) },
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     ATTACHMENTS: { put, delete: async () => {}, get: async () => ({ arrayBuffer: async () => bytes.slice().buffer }) },
   } as unknown as Env);
   const post = (auth = true) => new Request(`https://app.test/api/collaboration/rooms/${ROOM}/shared-deliverables`, {

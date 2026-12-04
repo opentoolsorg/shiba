@@ -56,6 +56,46 @@ describe("EmployeeRuntimeStore", () => {
   });
 
 
+
+  it("migrates pre-topic/origin legacy memory tables without losing rows", () => {
+    const db = new DatabaseSync(":memory:");
+    // Legacy schema: narrow scope CHECK (no 'personal') and no topic/origin columns —
+    // the shape an older production table can actually have.
+    db.exec(`CREATE TABLE employee_runtime_memories(
+      id TEXT PRIMARY KEY, conversation_id TEXT,
+      scope TEXT NOT NULL CHECK(scope IN ('employee','team','thread')),
+      kind TEXT NOT NULL CHECK(kind IN ('fact','preference','summary','skill')),
+      content TEXT NOT NULL, essential INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    )`);
+    db.exec(`CREATE TABLE employee_runtime_memory_journal(
+      id TEXT PRIMARY KEY, memory_id TEXT,
+      action TEXT NOT NULL CHECK(action IN ('create','update','delete','undo')),
+      scope TEXT NOT NULL CHECK(scope IN ('employee','team','thread')),
+      conversation_id TEXT, before_json TEXT, after_json TEXT,
+      actor TEXT NOT NULL CHECK(actor IN ('manual','automatic','undo')),
+      created_at INTEGER NOT NULL, undone_at INTEGER
+    )`);
+    db.prepare(`INSERT INTO employee_runtime_memories VALUES('mem_legacy','default','employee','fact','legacy fact',0,1,2)`).run();
+    db.prepare(`INSERT INTO employee_runtime_memory_journal VALUES('jrn_legacy','mem_legacy','create','employee','default',NULL,'{}','manual',1,NULL)`).run();
+    const exec: SqlExec = (sql, ...params) => {
+      const sqliteParams = params.map((value) => typeof value === "boolean" ? Number(value) : value);
+      const statement = db.prepare(sql);
+      if (statement.columns().length) return statement.all(...sqliteParams) as SqlRow[];
+      statement.run(...sqliteParams);
+      return [];
+    };
+    const store = new EmployeeRuntimeStore(exec);
+    // Must not throw on the missing legacy columns, and rows must survive the rebuild.
+    store.init();
+    const rows = exec(`SELECT id, content, origin, topic FROM employee_runtime_memories WHERE id='mem_legacy'`);
+    expect(rows).toHaveLength(1);
+    expect(String(rows[0]?.content)).toBe("legacy fact");
+    expect(String(rows[0]?.origin)).toBe("manual");
+    const journal = exec(`SELECT id, memory_id FROM employee_runtime_memory_journal WHERE id='jrn_legacy'`);
+    expect(journal).toHaveLength(1);
+  });
+
   it("persists conversation messages and pinned employee profiles in order", () => {
     const store = makeStore();
     store.pinProfile("default", profile, 10);

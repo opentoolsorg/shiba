@@ -50,12 +50,14 @@
     "MCP_TRUSTED_HOSTS": "",
     "EMPLOYEE_EMAIL_DOMAIN": "",
     // Set to "none" to opt out even if the service and tokens are configured.
-    "CONNECTOR_PROVIDER": "openconnector",
+    "CONNECTOR_PROVIDER": "composio",
     // Speech synthesis uses Workers AI by default. Set empty or `none` to disable it.
     "TTS_PROVIDER": "cloudflare",
     "VAULT_WRITE_V2": "0",
     "SHIBA_PERSONAL_LOCAL_EXECUTION": "0",
     "SHIBA_TEAM_MODEL_SESSIONS": "0",
+    // Server-derived working/waiting-on-approval/idle agent presence is opt-in.
+    "SHIBA_AGENT_PRESENCE_V2": "0",
     // Emergency stop for deployment-funded inference (AI Gateway, Workers AI team turns). "1" = stopped.
     "SHIBA_HOSTED_PROVIDER_KILL_SWITCH": "0",
     // 1 = every lane stops at zero credits; 0 = plan subscriptions and paired computers are exempt.
@@ -105,7 +107,7 @@
     "SHIBA_CURSOR_SUBSCRIPTION": "0",
     "SHIBA_ANTIGRAVITY_SUBSCRIPTION": "0",
     // Sandbox SDK 1.0: passed to container start(); not a wrangler containers[] field.
-    "INSTANCE_TYPE": "standard-2",
+    "INSTANCE_TYPE": "standard-3",
     // Public hostname of this Worker (e.g. "shiba.example.com") — used to
     // mint sandbox preview URLs and absolute screenshot links for PRs.
     // Empty = PR screenshot capture disabled (capture fails safe, never fails the run).
@@ -205,7 +207,7 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "CodingOrchestrator", "class_name": "CodingOrchestrator" },
+      { "name": "WorkOrchestrator", "class_name": "WorkOrchestrator" },
       { "name": "OpenCodeAgent", "class_name": "OpenCodeAgent" },
       { "name": "Sandbox", "class_name": "Sandbox" },
       { "name": "Automations", "class_name": "Automations" },
@@ -269,6 +271,7 @@
     { "binding": "SLACK_IMPORT_WORKFLOW", "name": "shiba-slack-import", "class_name": "SlackImportWorkflow" },
     { "binding": "SLACK_MEDIA_WORKFLOW", "name": "shiba-slack-media", "class_name": "SlackMediaWorkflow" },
     { "binding": "AUTOMATION_RUN_WORKFLOW", "name": "shiba-automation-run", "class_name": "AutomationRunWorkflow" },
+    { "binding": "MEETING_SUMMARY_WORKFLOW", "name": "shiba-meeting-summary", "class_name": "MeetingSummaryWorkflow" },
   ],
   // Megaplan T8: bge-base-en-v1.5 embeddings of banked facts, keyed by
   // fact id (768-dim, cosine); `agent` metadata powers scoped recall
@@ -323,5 +326,8 @@
     { "tag": "v17", "new_sqlite_classes": ["DiscordGateway", "BrowserSession"] },
     { "tag": "v18", "new_sqlite_classes": ["EmployeeRuntime"] },
     { "tag": "v19", "new_sqlite_classes": ["EmailDirectory"] },
+    // Data-preserving rename: the namespace, its objects and their SQLite
+    // storage carry over. Never express this as deleted + new classes.
+    { "tag": "v20", "renamed_classes": [{ "from": "CodingOrchestrator", "to": "WorkOrchestrator" }] },
   ],
 }

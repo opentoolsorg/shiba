@@ -42,7 +42,7 @@ vi.mock("agents/routing", () => ({
 }));
 
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 const SECRET = "a".repeat(32);
 const BASE = "http://localhost:8787";
@@ -95,7 +95,7 @@ function fakeD1(): D1Database {
 
 function makeEnv(overrides: Record<string, unknown> = {}): Env {
   return {
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     Sandbox: {},
     ASSETS: { fetch: async () => new Response("assets") },
     AGENT_AUDIT: fakeD1(),
@@ -157,14 +157,14 @@ describe("better-auth lane predicates", () => {
 
 describe("gate composition", () => {
   it("stays fail-closed for non-loopback when nothing is configured", () => {
-    const env = { ASSETS: {}, CodingOrchestrator: {}, Sandbox: {} } as unknown as Env;
+    const env = { ASSETS: {}, WorkOrchestrator: {}, Sandbox: {} } as unknown as Env;
     const request = new Request("https://example.com/api/runs");
     expect(isAuthenticated(request, env)).toBe(false);
     expect(isAuthenticated(new Request("http://localhost/api/runs"), env)).toBe(true);
   });
 
   it("limits anonymous previews to the static shell without inventing an owner", async () => {
-    const env = { ASSETS: {}, CodingOrchestrator: {}, Sandbox: {}, OPEN_DASHBOARD: "1" } as unknown as Env;
+    const env = { ASSETS: {}, WorkOrchestrator: {}, Sandbox: {}, OPEN_DASHBOARD: "1" } as unknown as Env;
     const request = new Request("https://example.com/api/runs");
     expect(isAuthenticated(new Request("https://example.com/app/"), env)).toBe(true);
     expect(isAuthenticated(request, env)).toBe(false);
@@ -175,7 +175,7 @@ describe("gate composition", () => {
     if ("error" in target) expect(target.error.status).toBe(401);
   });
 
-  it.each(["/api/api-keys", "/api/org/model-keys", "/api/workspaces", "/api/collaboration/rooms", "/api/providers", "/agents/coding-orchestrator/default"])("does not authorize %s through the preview flag", async (path) => {
+  it.each(["/api/api-keys", "/api/org/model-keys", "/api/workspaces", "/api/collaboration/rooms", "/api/providers", "/agents/work-orchestrator/default"])("does not authorize %s through the preview flag", async (path) => {
     const env = { OPEN_DASHBOARD: "1" } as unknown as Env;
     for (const method of ["GET", "POST"]) {
       const request = new Request(`https://example.com${path}`, { method });
@@ -251,7 +251,7 @@ describe("worker-level 401 codes", () => {
     expect(await statusFor("/api/runs", env)).toEqual({ status: 401, code: "access_not_configured" });
   });
 
-  it.each(["/api/whoami", "/api/tasks", "/api/runs", "/api/approvals", "/api/api-keys", "/agents/coding-orchestrator/default"])("keeps anonymous preview %s behind the Worker identity gate", async (path) => {
+  it.each(["/api/whoami", "/api/tasks", "/api/runs", "/api/approvals", "/api/api-keys", "/agents/work-orchestrator/default"])("keeps anonymous preview %s behind the Worker identity gate", async (path) => {
     const worker = (await import("../src/index.js")).default;
     const env = makeEnv({ AGENT_AUDIT: undefined, BETTER_AUTH_SECRET: undefined, OPEN_DASHBOARD: "1" });
     for (const method of ["GET", "POST"]) {

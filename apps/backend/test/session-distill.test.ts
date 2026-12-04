@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
+import { storedApprovalInputHash } from "@shiba/shared";
 
 vi.mock("@cloudflare/think", () => ({ Think: class {
   schedule() { return Promise.resolve({}); }
@@ -8,7 +9,7 @@ vi.mock("agents/agent-tools", () => ({ agentTool: vi.fn() }));
 vi.mock("ai", () => ({ tool: vi.fn() }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
 
 // Same seam as orchestrator-result: run completion always destroys the
@@ -403,14 +404,14 @@ describe("T10 distillSession", () => {
 describe("T10 orchestrator wiring", () => {
   function makeOrchestrator(env: Env) {
     const pending: Promise<unknown>[] = [];
-    const instance: any = Object.create(CodingOrchestrator.prototype);
+    const instance: any = Object.create(WorkOrchestrator.prototype);
     instance.state = { runs: [] };
     instance.env = env;
     instance.name = "intern";
     instance.ctx = { waitUntil: (p: Promise<unknown>) => pending.push(p) };
     instance.keepAliveWhile = (fn: () => Promise<unknown>) => fn();
     instance.setState = (s: unknown) => {
-      setStateLikeProduction(instance, s as Parameters<CodingOrchestrator["setState"]>[0]);
+      setStateLikeProduction(instance, s as Parameters<WorkOrchestrator["setState"]>[0]);
     };
     return { instance, pending };
   }
@@ -525,6 +526,7 @@ describe("T10 orchestrator wiring", () => {
       approvalId: "ap-fallback",
       approved: true,
       decidedBy: "test",
+      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.[0] as never),
     });
     expect(res.status).toBe(200);
     await new Promise((resolve) => setImmediate(resolve));
@@ -559,6 +561,7 @@ describe("T10 orchestrator wiring", () => {
       approvalId: "ap-fenced",
       approved: true,
       decidedBy: "test",
+      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.[0] as never),
     });
     expect(res.status).toBe(200);
     await new Promise((resolve) => setImmediate(resolve));
@@ -585,6 +588,7 @@ describe("T10 orchestrator wiring", () => {
       approvalId: "ap-abort",
       approved: true,
       decidedBy: "test",
+      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.[0] as never),
     });
     expect(res.status).toBe(200);
     await new Promise((resolve) => setImmediate(resolve));

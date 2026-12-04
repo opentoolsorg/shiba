@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { storedApprovalInputHash } from "@shiba/shared";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { handleCollaboration } from "../src/collaboration-routes.js";
 import { handleRuns, queueCollaborationRun, resolveRunStoreTarget } from "../src/runs-routes.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
@@ -30,12 +31,12 @@ vi.mock("agents/routing", () => ({
 
 function fixture() {
   const { database, sqlite } = customAgentD1();
-  const owners = new Map<string, CodingOrchestrator>();
+  const owners = new Map<string, WorkOrchestrator>();
   const env = { ...productionEnvStubs(), AGENT_AUDIT: database, Sandbox: {}, REQUIRE_ACCESS: "1" } as unknown as Env;
   const owner = (name: string) => {
     let value = owners.get(name);
     if (!value) {
-      value = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+      value = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
         name, env, state: { runs: [] } as OrchestratorState,
         setState(state: OrchestratorState) { setStateLikeProduction(this, state); },
       });
@@ -43,7 +44,7 @@ function fixture() {
     }
     return value;
   };
-  Object.assign(env, { CodingOrchestrator: { get: (name: string) => ({
+  Object.assign(env, { WorkOrchestrator: { get: (name: string) => ({
     fetch: (input: Request | string) => owner(name).onRequest(typeof input === "string" ? new Request(input) : input),
   }) } });
   const request = (path: string, userId: string, method = "GET", body?: unknown, workspaceId?: string) => new Request(`https://worker.test${path}`, {
@@ -122,7 +123,7 @@ describe("mixed-case collaboration executor compatibility", () => {
     Object.assign(owner, { dispatchApprovedRun: vi.fn() });
     const approved = await owner.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ threadKey: identity, approvalId: handoff.approvalId, approved: true, decidedBy: identity }),
+      body: JSON.stringify({ threadKey: identity, approvalId: handoff.approvalId, approved: true, decidedBy: identity, expectedInputHash: storedApprovalInputHash(owner.state.pendingApprovals?.find((approval) => approval.approvalId === handoff.approvalId) as never) }),
     }));
     expect(approved.status).toBe(200);
     owner.setState({ ...owner.state, runs: owner.state.runs.map(run => ({ ...run, status: "completed", summary: "Draft retained" })) });
@@ -138,7 +139,7 @@ describe("mixed-case collaboration executor compatibility", () => {
     Object.assign(owner, { dispatchApprovedRun: vi.fn() });
     await owner.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ threadKey: identity, approvalId: handoff.approvalId, approved: true, decidedBy: identity }),
+      body: JSON.stringify({ threadKey: identity, approvalId: handoff.approvalId, approved: true, decidedBy: identity, expectedInputHash: storedApprovalInputHash(owner.state.pendingApprovals?.find((approval) => approval.approvalId === handoff.approvalId) as never) }),
     }));
     owner.setState({ ...owner.state, pendingApprovals: [], runs: owner.state.runs.map(run => ({ ...run, status: "completed", summary: "Historical retained draft" })) });
     f.sqlite.prepare("UPDATE collaboration_handoffs SET executor_agent_name=NULL WHERE handoff_id=?").run("mixed-owner");
@@ -271,7 +272,7 @@ describe("isolated explicit-workspace executors", () => {
     const f = fixture();
     const team = await teamRoom(f);
     let loseResponse = true;
-    Object.assign(f.env.CodingOrchestrator, { get: (name: string) => ({ fetch: async (input: Request | string) => {
+    Object.assign(f.env.WorkOrchestrator, { get: (name: string) => ({ fetch: async (input: Request | string) => {
       const request = typeof input === "string" ? new Request(input) : input;
       const response = await f.owner(name).onRequest(request);
       if (loseResponse && new URL(request.url).pathname === "/api/runs" && request.method === "POST") {

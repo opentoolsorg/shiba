@@ -85,6 +85,17 @@ The `apps/mobile` Expo scaffold consumes only this paired-device boundary. It st
 | Publication approval | Send, post, merge, publish, purchase, invite, delete | Controls external effects after review. |
 | Observation/evidence | Read-only connector reads, screenshots, logs, receipts | Provides proof. It must not become hidden mutation authority. |
 
+## Recorded workflow skills
+
+A completed run's retained terminal events may be compiled into a draft skill for
+the same authenticated owner and session. Compilation is an observation-to-text
+transform only: it removes credential-shaped values, cookies, tokens, and sensitive
+keys, replaces user-specific values with fresh-input placeholders, and saves the
+result as a `draft` in the versioned skill library. The draft still requires the
+normal review and activation lifecycle. Attaching or replaying a skill only adds
+instruction text and exact skill pins to a newly queued run; it never bypasses or
+reuses a prior run approval, and the new run mints its own approval before execution.
+
 ## Voice synthesis
 
 Speech transcription and synthesis are inference transformations inside the
@@ -96,12 +107,25 @@ other external system remains an external effect and uses the existing exact
 publication approval path. Cache keys are SHA-256 digests of the exact text
 and effective voice, not plaintext.
 
-Run/approval operations in the room/coding orchestrator declare their authority
+Run/approval operations in the work orchestrator declare their authority
 level, effect, caller surfaces, and hard ceilings in
 `apps/backend/src/agents/orchestrator-operations.ts`. That declaration is a
 routing and exposure contract, not authorization by itself: the existing
 per-surface authentication, vouched-principal scoping, frozen approval hash,
-and human-decision checks still execute in the handler path. MCP exposure may also
+and human-decision checks still execute in the handler path. Run and budget
+approvals hash their frozen run/decision inputs. Exact side-effect approvals
+(`email_send`, `email_delete`, `pr_merge`, `pr_publish`, and
+`meeting_summary_post`) instead hash a versioned kind-plus-frozen-executor-payload
+contract through the shared approval-presentation helper; artifact content digests
+inside those payloads are evidence fields, not the approval decision hash. `pr_merge`
+freezes canonical execution semantics: an absent method is `squash`, and empty commit
+title/message fields are omitted. Dashboard and mobile emitters send that hash, Slack
+cards carry it in their interaction pointer, and the chat adapters reload the pending
+record and attach the same canonical hash before resolving. Every decision surface
+fails closed when a hash-bound approval's hash is absent or stale, and exact
+payload approvals with missing or malformed payloads fail closed rather than bypassing
+enforcement. Legacy cards without a hash are not migrated; they must be recreated as
+fresh approvals. MCP exposure may also
 be adapted into agent-tool/codemode surfaces under the same token scope and
 principal ownership rules; that exposure is declared in `callers` rather than
 implemented as a separate mutation path. `sandbox:exec` mutation tools return
@@ -118,6 +142,21 @@ approval resolution is deliberately not projected into MCP or employee tools.
 - Tokens are scoped to the approved repository and never become general GitHub
   credentials inside the container.
 - Model and subscription tokens are attached outside the container.
+- Custom OpenAI-compatible endpoint keys are per-user secrets, encrypted at rest
+  in AGENT_TOKENS under the connecting user's id and never returned by any API.
+  The endpoint base URL is validated at connect time (https only, no userinfo,
+  no query credentials, no loopback/private/local or IP-literal-internal targets,
+  no encoded separators or dot segments, and no host reserved for Shiba's fixed
+  provider, git, subscription, or control-plane lanes) and re-validated at every
+  use. Queue time freezes connection id, label, normalized base URL, host, and
+  path prefix onto the approved route; dispatch revalidates the frozen route
+  against the stored connection and key, failing closed when either is gone or
+  altered. The endpoint host enters a run's egress allowlist only from that
+  frozen pin and can never replace a protected lane's outbound handler. The
+  egress proxy rejects encoded path escapes before attaching the key as a bearer
+  token, attaches it only for the run's initiating user, only within the pinned
+  path prefix, and strips credential query parameters — other runs to the same
+  host are denied. The container sees only the dummy key.
 - Output archives are private. Owner-only access is minted when requested.
 - Harness CLIs are execution tools inside the lane. They do not define workspace
   authority.

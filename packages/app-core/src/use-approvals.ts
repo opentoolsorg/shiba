@@ -13,6 +13,7 @@ export type UseApprovalsResult = {
       threadKey: string;
       approved: boolean;
       claimAction?: "queue" | "new_branch" | "cancel";
+      expectedInputHash?: string;
     },
   ) => Promise<unknown>;
 };
@@ -30,6 +31,7 @@ export function useApprovals(enabled = true): UseApprovalsResult {
         threadKey: string;
         approved: boolean;
         claimAction?: "queue" | "new_branch" | "cancel";
+        expectedInputHash?: string;
       },
     ) => client.approvals.decide(approvalId, input),
     [client],

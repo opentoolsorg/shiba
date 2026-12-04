@@ -24,11 +24,12 @@
     "MCP_TRUSTED_HOSTS": "",
     "EMPLOYEE_EMAIL_DOMAIN": "",
     "AGENT_HARNESS": "opencode",
-    "CONNECTOR_PROVIDER": "openconnector",
+    "CONNECTOR_PROVIDER": "composio",
     // Speech synthesis uses Workers AI by default. Set empty or `none` to disable it.
     "TTS_PROVIDER": "cloudflare",
     "SHIBA_PERSONAL_LOCAL_EXECUTION": "0",
     "SHIBA_TEAM_MODEL_SESSIONS": "0",
+    "SHIBA_AGENT_PRESENCE_V2": "0",
     "SHIBA_SHARED_COMPUTER": "0",
     "SHIBA_SHARED_COMPUTER_IMAGE": "",
     "FOUNDER_AUTOMATIC_READS_ENABLED": "false",
@@ -66,7 +67,7 @@
     "SHIBA_CODEX_DEVICE_AUTH": "0",
     "SHIBA_CURSOR_SUBSCRIPTION": "0",
     "SHIBA_ANTIGRAVITY_SUBSCRIPTION": "0",
-    "INSTANCE_TYPE": "standard-2",
+    "INSTANCE_TYPE": "standard-3",
     "WORKER_HOSTNAME": "",
     "BETTER_AUTH_URL": "https://shiba-ai-coworker-dogfood.opentoolsorg.workers.dev",
     "ROLE_MODEL_MAP": "{\"orchestrator\":{\"harness\":\"codex\",\"model\":\"openai/gpt-6-sol\"},\"explorer\":{\"harness\":\"codex\",\"model\":\"openai/gpt-6-sol\"},\"fixer\":{\"harness\":\"claude-code\",\"model\":\"anthropic/claude-sonnet-5-5\"},\"reviewer\":{\"harness\":\"opencode\",\"model\":\"opencode-go/gpt-6.1-sol\"},\"designer\":{\"harness\":\"claude-code\",\"model\":\"anthropic/claude-opus-5-5\"}}"
@@ -90,8 +91,8 @@
   "durable_objects": {
     "bindings": [
       {
-        "name": "CodingOrchestrator",
-        "class_name": "CodingOrchestrator"
+        "name": "WorkOrchestrator",
+        "class_name": "WorkOrchestrator"
       },
       {
         "name": "OpenCodeAgent",
@@ -291,6 +292,11 @@
       "binding": "AUTOMATION_RUN_WORKFLOW",
       "name": "shiba-automation-run-dogfood",
       "class_name": "AutomationRunWorkflow"
+    },
+    {
+      "binding": "MEETING_SUMMARY_WORKFLOW",
+      "name": "shiba-meeting-summary-dogfood",
+      "class_name": "MeetingSummaryWorkflow"
     }
   ],
   "vectorize": [
@@ -332,7 +338,9 @@
   "exports": {
     "Automations": { "type": "durable-object", "storage": "sqlite" },
     "ChatGptAuth": { "type": "durable-object", "storage": "sqlite" },
-    "CodingOrchestrator": { "type": "durable-object", "storage": "sqlite" },
+    // Data-preserving rename tombstone; keep it so the namespace carries over.
+    "CodingOrchestrator": { "type": "durable-object", "state": "renamed", "renamed_to": "WorkOrchestrator" },
+    "WorkOrchestrator": { "type": "durable-object", "storage": "sqlite" },
     "ConversationRoom": { "type": "durable-object", "storage": "sqlite" },
     "DiscordGateway": { "type": "durable-object", "storage": "sqlite" },
     "LocalDispatch": { "type": "durable-object", "storage": "sqlite" },

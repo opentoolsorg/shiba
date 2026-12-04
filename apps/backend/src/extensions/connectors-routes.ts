@@ -10,7 +10,7 @@ import { rejectCrossOriginMutation, rejectNonJsonMutation } from "../dashboard-m
 import { resolveOrgForApiRequest, type ResolvedOrgAuth } from "../org-request-auth.js";
 import { ConnectorProviderError } from "../ports/connector/errors.js";
 import { getIntegrationProvider } from "../ports/connector/registry.js";
-import { openConnectorGate, isOpenConnectorSetupError } from "../integrations-provider-routes.js";
+import { connectorProviderGate, isConnectorSetupError } from "../integrations-provider-routes.js";
 import {
   archiveWorkspaceConnector,
   createWorkspaceConnector,
@@ -23,6 +23,10 @@ import {
 
 const BASE = "/api/v1/extensions/connectors";
 const views = ["personal", "workspace", "archived"] as const;
+
+function catalogServiceIds(entry: (typeof INTEGRATION_CATALOG)[number], providerId: string): string[] | undefined {
+  return providerId === "composio" ? entry.composioServiceIds ?? entry.openConnectorServiceIds : entry.openConnectorServiceIds;
+}
 
 function badRequest(message: string): Response {
   return Response.json({ error: message }, { status: 400 });
@@ -78,10 +82,10 @@ async function buildConnectorDirectory(ctx: V1Context, userId: string, teamWorks
     if (error instanceof ConnectorProviderError) throw error;
     items = INTEGRATION_CATALOG.map((entry) => ({
       id: entry.id,
-      providerKey: entry.openConnectorServiceIds?.[0] ?? entry.id,
+      providerKey: catalogServiceIds(entry, provider.id)?.[0] ?? entry.id,
       name: entry.name,
       description: entry.summary,
-      source: "openconnector" as const,
+      source: "static" as const,
       connectable: entry.status === "live",
       setupState: entry.status === "live" ? "ready" as const : "needs_configuration" as const,
       isConnected: false,
@@ -91,14 +95,14 @@ async function buildConnectorDirectory(ctx: V1Context, userId: string, teamWorks
   const merged = new Map<string, IntegrationProviderCatalogItem>();
   for (const item of items) merged.set(item.providerKey, item);
   for (const entry of INTEGRATION_CATALOG) {
-    const providerKey = entry.openConnectorServiceIds?.[0];
+    const providerKey = catalogServiceIds(entry, provider.id)?.[0];
     if (!providerKey || merged.has(providerKey)) continue;
     merged.set(providerKey, {
       id: entry.id,
       providerKey,
       name: entry.name,
       description: entry.summary,
-      source: "openconnector",
+      source: provider.id,
       connectable: entry.status === "live",
       setupState: entry.status === "live" ? "ready" : "needs_configuration",
       isConnected: false,
@@ -148,12 +152,12 @@ export async function handleExtensionConnectors(ctx: V1Context): Promise<Respons
 
   if (pathname === `${BASE}/directory` && ctx.request.method === "GET") {
     const noStore = { headers: { "cache-control": "no-store" } };
-    if (!getIntegrationProvider(ctx.env).capabilities.configured) return Response.json(setupRequiredCatalog(), noStore);
+    if (!getIntegrationProvider(ctx.env).capabilities.configured) return Response.json(setupRequiredCatalog(undefined, undefined, getIntegrationProvider(ctx.env).id), noStore);
     try {
       const directory = await buildConnectorDirectory(ctx, userId, teamWorkspaceId);
       return Response.json(directory ?? { items: [], fallbackCatalog: true }, noStore);
     } catch (error) {
-      if (isOpenConnectorSetupError(error)) return Response.json(setupRequiredCatalog(), noStore);
+      if (isConnectorSetupError(error)) return Response.json(setupRequiredCatalog(undefined, undefined, getIntegrationProvider(ctx.env).id), noStore);
       return Response.json({ ok: false, error: "Integration catalog unavailable." }, { status: 503 });
     }
   }
@@ -175,9 +179,10 @@ export async function handleExtensionConnectors(ctx: V1Context): Promise<Respons
       const connectedAccountId = typeof body?.connectedAccountId === "string" ? body.connectedAccountId.trim() : "";
       const scope = body?.scope === "workspace" ? "workspace" : "personal";
       if (!providerKey || !connectedAccountId) return badRequest("providerKey and connectedAccountId are required");
-      const setupRequired = openConnectorGate(getIntegrationProvider(ctx.env));
+      const provider = getIntegrationProvider(ctx.env);
+      const setupRequired = connectorProviderGate(provider);
       if (setupRequired) return setupRequired;
-      if (body?.provider !== undefined && body.provider !== "openconnector") return badRequest("Only openconnector is supported");
+      if (body?.provider !== undefined && body.provider !== provider.id) return badRequest(`Only ${provider.id} is supported on this deployment`);
       try {
         const connector = await createWorkspaceConnector(
           ctx.env,

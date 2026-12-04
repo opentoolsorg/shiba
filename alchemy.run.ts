@@ -50,7 +50,7 @@ import { Effect, Redacted } from "effect";
 import * as Alchemy from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { deploymentConfig } from "./deploy-config.js";
-import type { CodingOrchestrator } from "./apps/backend/src/agents/orchestrator.js";
+import type { WorkOrchestrator } from "./apps/backend/src/agents/orchestrator.js";
 import type { OpenCodeAgent } from "./apps/backend/src/agents/opencode-agent.js";
 import type { Mailbox } from "./apps/backend/src/mailbox-do.js";
 import type { EmailDirectory } from "./apps/backend/src/email-directory-do.js";
@@ -200,11 +200,12 @@ export const Worker = Cloudflare.Worker("Worker", {
   crons: isPreview ? [] : ["*/5 * * * *"],
   env: {
     GATEWAY_ID: "default",
-    CONNECTOR_PROVIDER: "openconnector",
+    CONNECTOR_PROVIDER: "composio",
     TTS_PROVIDER: "cloudflare",
     VAULT_WRITE_V2: "0",
     SHIBA_PERSONAL_LOCAL_EXECUTION: "0",
     SHIBA_TEAM_MODEL_SESSIONS: "0",
+    SHIBA_AGENT_PRESENCE_V2: "0",
     SHIBA_HOSTED_PROVIDER_KILL_SWITCH: "0",
     SHIBA_CREDITS_GATE_USER_FUNDED_RUNS: "1",
     SHIBA_ERROR_REPORTING: "none",
@@ -254,7 +255,7 @@ export const Worker = Cloudflare.Worker("Worker", {
     SHIBA_CURSOR_SUBSCRIPTION: "0",
     SHIBA_ANTIGRAVITY_SUBSCRIPTION: "0",
     // Must match the Sandbox container's instanceType.
-    INSTANCE_TYPE: "standard-2",
+    INSTANCE_TYPE: "standard-3",
     // Public hostname for preview URLs + absolute screenshot links (T33).
     // Preview stages use their validated workers.dev host, never the live origin.
     WORKER_HOSTNAME: workerHost,
@@ -271,9 +272,13 @@ export const Worker = Cloudflare.Worker("Worker", {
     // Workers Browser Rendering (T33) — wrangler `browser.binding`.
     BROWSER: Cloudflare.Browser("BROWSER"),
 
-    CodingOrchestrator: Cloudflare.DurableObject<CodingOrchestrator>(
+    // The logical id stays "CodingOrchestrator" on purpose. Alchemy matches
+    // Durable Object classes by logical id: the same id with a new className
+    // ships a data-preserving `renamed_classes` migration, while a new id
+    // would ship delete + create and wipe every run, approval and room.
+    WorkOrchestrator: Cloudflare.DurableObject<WorkOrchestrator>(
       "CodingOrchestrator",
-      { className: "CodingOrchestrator" },
+      { className: "WorkOrchestrator" },
     ),
     OpenCodeAgent: Cloudflare.DurableObject<OpenCodeAgent>(
       "OpenCodeAgent",
@@ -392,6 +397,10 @@ export const Worker = Cloudflare.Worker("Worker", {
     className: "AutomationRunWorkflow",
     workflowName: `shiba-automation-run${resSuffix}`,
   }),
+  MEETING_SUMMARY_WORKFLOW: Cloudflare.Workflow("MeetingSummaryWorkflow", {
+    className: "MeetingSummaryWorkflow",
+    workflowName: `shiba-meeting-summary${resSuffix}`,
+  }),
 
     // wrangler durable_objects.bindings Sandbox + containers[0]: the
     // Container decl is the DO namespace binding plus its container app.
@@ -403,7 +412,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       ...(process.env.SANDBOX_IMAGE
         ? { image: process.env.SANDBOX_IMAGE }
         : { context: "./apps/backend", dockerfile: "./apps/backend/Dockerfile" }),
-      instanceType: "standard-2",
+      instanceType: "standard-3",
       schedulingPolicy: "durable_object",
       maxInstances: isPreview ? 1 : 10,
     }),
@@ -439,6 +448,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "SLACK_BOT_TOKEN",
       "SLACK_CHANNEL_REPOS",
       "TYPESAFE_API_KEY",
+      "COMPOSIO_API_KEY",
       "AI_GATEWAY_TOKEN",
       // T48: the operator's `claude setup-token` output; per-account secrets
       // (CLAUDE_SUBSCRIPTION_TOKEN_<ACCOUNT>) resolve by name at egress.
@@ -559,6 +569,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "SHIBA_LOCAL_RUNTIME",
       "SHIBA_PERSONAL_LOCAL_EXECUTION",
       "SHIBA_TEAM_MODEL_SESSIONS",
+      "SHIBA_AGENT_PRESENCE_V2",
       "SHIBA_HOSTED_PROVIDER_KILL_SWITCH",
       "SHIBA_CREDITS_GATE_USER_FUNDED_RUNS",
       "SHIBA_SHARED_COMPUTER",
@@ -626,6 +637,7 @@ export const Worker = Cloudflare.Worker("Worker", {
       "GMAIL_REDIRECT_URI",
       "CONNECTOR_PROVIDER",
       "TTS_PROVIDER",
+      "COMPOSIO_API_BASE_URL",
       "OPEN_CONNECTOR_URL",
     ]),
   },

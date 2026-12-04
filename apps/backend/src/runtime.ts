@@ -1,4 +1,4 @@
-import { onboardingSourceInstructions } from "@shiba/shared";
+import { onboardingSourceInstructions, RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
 import { parseRoutineOutcome, routineCommandFiles, routineTask } from "./routine-outcome.js";
 import type { JournalExecutionOptions, JournalFrame } from "@shiba/sandbox";
 import { approvedRuntimeIdentity, assertPreparedRuntimeExecution, runtimeIdentity, type PreparedRuntimeExecution } from "./runtime-recovery.js";
@@ -48,6 +48,7 @@ import {
 } from "./git-checkpoint.js";
 import { AcpErrorEvent, AcpEventError } from "./harness/acp.js";
 import { AGENT_HARNESS_SOURCE } from "./harness/agent-harness-source.js";
+import { BuiltinErrorEvent, BuiltinEventError } from "./harness/builtin.js";
 import { AntigravityErrorEvent } from "./harness/antigravity.js";
 import { AntigravityUsageLimitError } from "./harness/antigravity-subscription.js";
 import { ClaudeCodeErrorEvent } from "./harness/claude-code.js";
@@ -62,7 +63,7 @@ import {
 } from "./harness/opencode.js";
 import { PiErrorEvent, PiEventError } from "./harness/pi.js";
 import { HARNESS_RETRY, withRetry } from "./harness/retry.js";
-import type { AgentHarness } from "./harness/types.js";
+import { type AgentHarness, harnessWorkdir } from "./harness/types.js";
 import type { CodingTaskInput, CodingTaskResult } from "./opencode-input.js";
 import type { RunTracer } from "./observability.js";
 import { runTraceSpanId } from "./run-trace.js";
@@ -326,7 +327,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
     if (computer) input = { ...input, task: `${input.task}\n\n${runComputerInstructions(input.computerDisplay)}` };
     const routineCommands = routineCommandFiles(input);
     const ephemeral = isEphemeralWorkspace(input.executionTarget);
-    const workdir = ephemeral ? "/workspace" : `/workspace/${input.sandboxId}`;
+    const workdir = harnessWorkdir(input, input.sandboxId);
     const harnessInput = withAttachmentNote(input);
     const configValue = this.harness.configFile(harnessInput, input.sandboxId);
     const configFiles =
@@ -675,6 +676,8 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
         error instanceof CursorErrorEvent ||
         error instanceof AcpErrorEvent ||
         error instanceof AcpEventError ||
+        error instanceof BuiltinErrorEvent ||
+        error instanceof BuiltinEventError ||
         error instanceof ClaudeUsageLimitError ||
         error instanceof CodexUsageLimitError ||
         error instanceof AntigravityUsageLimitError ||
@@ -1010,6 +1013,14 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
   ): Promise<CodingTaskResult> {
     const signals = opts?.signals ?? [];
     if (input.computer === true) return failureResult("A cloud desktop is not available on the local runtime.", 0, "", signals);
+    // Conservative authority boundary: personal execution preserves an exact
+    // approved authority snapshot, so its task must never be mutated with
+    // injected instructions — and capture validation cannot then enforce
+    // deliverables the agent was never told about. Reject the combination at
+    // this earliest lane-aware validation seam rather than failing at capture.
+    if (input.personalExecution && (input.expectedDeliverables ?? []).length) {
+      return failureResult("Personal local execution does not support required deliverables: the approved authority snapshot freezes the exact task.", 0, "", signals);
+    }
     const artifact = input.executionTarget?.kind === "artifact-workspace" ? input.executionTarget : undefined;
     if (input.executionTarget?.kind === "connected-app" || (artifact && (
       input.personalExecution || input.repoUrl || input.publishPullRequest || !artifact.expectedDeliverables.length ||
@@ -1020,6 +1031,7 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
       ...input,
       task: `${input.task}${onboardingSourceInstructions(input.onboardingSourceSnapshot)}\n\nWrite only these approved complete deliverables relative to your current working directory: ${artifact.expectedDeliverables.map((path) => `${path} (max ${deliverableByteLimit(path)} bytes)`).join(", ")}. ${DELIVERABLE_FORMAT_HINT} Only these files will be privately exported; other files are not recoverable artifacts.`,
     } : withDeliverableInstructions(input);
+    if (artifact && !input.personalExecution) input = withResearchLedgerContract(input);
     const milestone = (kind: RunSignalKind, detail?: string) => {
       signals.push(
         detail !== undefined ? { kind, at: Date.now(), detail } : { kind, at: Date.now() },
@@ -1418,6 +1430,8 @@ function streamProgress(
             error instanceof CursorErrorEvent ||
             error instanceof AcpErrorEvent ||
             error instanceof AcpEventError ||
+            error instanceof BuiltinErrorEvent ||
+            error instanceof BuiltinEventError ||
             error instanceof ClaudeUsageLimitError ||
             error instanceof CodexUsageLimitError ||
             error instanceof AntigravityUsageLimitError ||
@@ -1439,7 +1453,18 @@ function streamProgress(
   return stream;
 }
 
-function withDeliverableInstructions(input: CodingTaskInput): CodingTaskInput {
+/** Append the canonical research ledger/citation contract whenever the run
+ * expects research/sources.json. Every execution path that enforces expected
+ * deliverables must route through this — including lanes (like the local
+ * artifact runtime) that build their own deliverable instructions instead of
+ * calling withDeliverableInstructions. */
+export function withResearchLedgerContract(input: CodingTaskInput): CodingTaskInput {
+  const expected = expectedDeliverablesSchema.parse(input.expectedDeliverables ?? []);
+  if (!expected.includes("research/sources.json")) return input;
+  return { ...input, task: `${input.task}\n\n${RESEARCH_LEDGER_INSTRUCTIONS}` };
+}
+
+export function withDeliverableInstructions(input: CodingTaskInput): CodingTaskInput {
   const sourceContext = onboardingSourceInstructions(input.onboardingSourceSnapshot);
   if (sourceContext) input = { ...input, task: input.task + sourceContext };
   if (isEphemeralWorkspace(input.executionTarget)) {
@@ -1448,6 +1473,7 @@ function withDeliverableInstructions(input: CodingTaskInput): CodingTaskInput {
   }
   const expected = expectedDeliverablesSchema.parse(input.expectedDeliverables ?? []);
   if (!expected.length) return input;
+  input = withResearchLedgerContract(input);
   const workspace = input.executionTarget?.kind === "artifact-workspace"
     ? `the approved artifact workspace${input.executionTarget.workspaceName ? ` (${input.executionTarget.workspaceName})` : ""}`
     : "the approved repository workspace";

@@ -1,5 +1,5 @@
 import { integrationLogos } from "./integration-logos.js";
-import type { IntegrationProviderCatalogItem } from "./integrations-provider.js";
+import type { IntegrationProviderCatalogItem, IntegrationsProviderId } from "./integrations-provider.js";
 
 export type FeaturedIntegrationAuthKind = "oauth" | "api-key";
 
@@ -9,8 +9,9 @@ type FeaturedSeed = {
   category: string;
   description: string;
   authKind: FeaturedIntegrationAuthKind;
-  /** Service id in OpenConnector; live provider rows are matched on it. */
+  /** Legacy OpenConnector service id used only for migration matching. */
   openConnectorProviderId: string;
+  composioProviderId?: string;
   scopesSummary: string;
 };
 
@@ -18,7 +19,7 @@ const SEEDS: FeaturedSeed[] = [
   { id: "stripe", name: "Stripe", category: "Revenue", description: "Read payments, invoices and subscriptions.", authKind: "api-key", openConnectorProviderId: "stripe", scopesSummary: "Read-only access to payments, invoices and customers." },
   { id: "hubspot", name: "HubSpot", category: "Sales", description: "Read contacts, companies and deals.", authKind: "oauth", openConnectorProviderId: "hubspot", scopesSummary: "CRM contacts, companies and deals." },
   { id: "google-ads", name: "Google Ads", category: "Marketing", description: "Read campaign spend and performance.", authKind: "oauth", openConnectorProviderId: "googleads", scopesSummary: "Campaign and ad group reporting." },
-  { id: "meta-ads", name: "Meta Ads", category: "Marketing", description: "Read ad account spend and results.", authKind: "oauth", openConnectorProviderId: "meta", scopesSummary: "Ad account insights and campaigns." },
+  { id: "meta-ads", name: "Meta Ads", category: "Marketing", description: "Read ad account spend and results.", authKind: "oauth", openConnectorProviderId: "meta", composioProviderId: "metaads", scopesSummary: "Ad account insights and campaigns." },
   { id: "notion", name: "Notion", category: "Docs", description: "Search and read pages and databases.", authKind: "oauth", openConnectorProviderId: "notion", scopesSummary: "Pages and databases you share with the app." },
   { id: "gmail", name: "Gmail", category: "Email", description: "Read and draft email.", authKind: "oauth", openConnectorProviderId: "gmail", scopesSummary: "Mailbox read access and drafts; sends need approval." },
   { id: "google-calendar", name: "Google Calendar", category: "Calendar", description: "Read events and availability.", authKind: "oauth", openConnectorProviderId: "googlecalendar", scopesSummary: "Calendar events and free/busy." },
@@ -38,21 +39,39 @@ export const FEATURED_INTEGRATIONS: readonly FeaturedIntegration[] = SEEDS.map((
   logo: integrationLogos(seed.id)[0]?.src ?? null,
 }));
 
-export const INTEGRATION_SETUP_GUIDE = {
-  title: "Set up integrations",
-  steps: [
-    "Deploy the OpenConnector worker, or set OPEN_CONNECTOR_URL to an existing one.",
-    "Add its admin and runtime tokens as secrets (OPEN_CONNECTOR_ADMIN_TOKEN, OPEN_CONNECTOR_RUNTIME_TOKEN).",
-    "Reload this page.",
-  ],
-  docsUrl: "/docs/integrations-setup/",
-} as const;
+export function integrationSetupGuide(provider: IntegrationsProviderId = "composio") {
+  return {
+    title: "Set up integrations",
+    steps: provider === "composio"
+      ? [
+          "Add COMPOSIO_API_KEY as a Worker secret.",
+          "Configure the app auth in Composio, then connect the account from Shiba.",
+          "Reload this page.",
+        ]
+      : provider === "none"
+        ? [
+            "Connector integrations are disabled on this deployment.",
+            "Ask the operator to enable Composio or the explicit legacy OpenConnector adapter.",
+            "Reload this page after the deployment is updated.",
+          ]
+        : [
+            "Deploy the legacy OpenConnector worker explicitly, or set OPEN_CONNECTOR_URL to an existing one.",
+            "Add its admin and runtime tokens as secrets (OPEN_CONNECTOR_ADMIN_TOKEN, OPEN_CONNECTOR_RUNTIME_TOKEN).",
+            "Reload this page.",
+          ],
+    docsUrl: "/docs/integrations-setup/",
+  } as const;
+}
+
+/** @deprecated Use integrationSetupGuide(provider). */
+export const INTEGRATION_SETUP_GUIDE = integrationSetupGuide("composio");
 
 /** Catalog row that fits the provider item schema plus the featured fields. */
 export type FeaturedCatalogItem = IntegrationProviderCatalogItem & {
   category: string;
   authKind: FeaturedIntegrationAuthKind;
   openConnectorProviderId: string;
+  composioProviderId?: string;
   scopesSummary: string;
   logo: string | null;
   available: boolean;
@@ -81,31 +100,31 @@ function baseItem(entry: FeaturedIntegration): FeaturedCatalogItem {
 export function featuredSetupItems(query?: string, serviceIds?: readonly string[]): FeaturedCatalogItem[] {
   const needle = query?.trim().toLowerCase();
   return FEATURED_INTEGRATIONS
-    .filter((entry) => !serviceIds || serviceIds.includes(entry.openConnectorProviderId))
+    .filter((entry) => !serviceIds || serviceIds.includes(entry.openConnectorProviderId) || Boolean(entry.composioProviderId && serviceIds.includes(entry.composioProviderId)))
     .filter((entry) => !needle || `${entry.name} ${entry.id} ${entry.category}`.toLowerCase().includes(needle))
     .map((entry) => ({ ...baseItem(entry), reason: "setup_required" as const }));
 }
 
-/** Merge live provider rows into the featured list by OpenConnector provider id. */
+/** Merge live provider rows into the featured list by the selected provider id. */
 export function mergeFeaturedWithLive(live: readonly IntegrationProviderCatalogItem[]): FeaturedCatalogItem[] {
   const byKey = new Map(live.map((item) => [item.providerKey, item]));
   return FEATURED_INTEGRATIONS.map((entry) => {
     const base = baseItem(entry);
-    const found = byKey.get(entry.openConnectorProviderId);
+    const found = byKey.get(entry.composioProviderId ?? "") ?? byKey.get(entry.openConnectorProviderId);
     if (!found) return { ...base, reason: "not_offered" as const };
     return { ...base, ...found, id: entry.id, category: base.category, authKind: base.authKind, openConnectorProviderId: base.openConnectorProviderId,
       scopesSummary: base.scopesSummary, logo: found.logoUrl ?? base.logo, available: true };
   });
 }
 
-/** Body of a catalog read when OpenConnector is not bound. */
-export function setupRequiredCatalog(query?: string, serviceIds?: readonly string[]) {
+/** Body of a catalog read when the selected connector provider is not configured. */
+export function setupRequiredCatalog(query?: string, serviceIds?: readonly string[], provider: IntegrationsProviderId = "composio") {
   const items = featuredSetupItems(query, serviceIds);
   return {
     ok: true as const,
-    provider: "openconnector" as const,
+    provider,
     configured: false as const,
-    setup: INTEGRATION_SETUP_GUIDE,
+    setup: integrationSetupGuide(provider),
     items,
     nextCursor: null,
     hasMore: false,

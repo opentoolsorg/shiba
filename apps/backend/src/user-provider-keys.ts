@@ -3,11 +3,45 @@
  * Ciphertext lives in AGENT_TOKENS. Egress reads it; responses never do.
  */
 import type { Env } from "./env.js";
-import { decryptAuthJson, encryptAuthJson, modelCredentialKeyConfigured } from "./subscription-credentials.js";
+import {
+  decryptAuthJson,
+  encryptAuthJson,
+  modelCredentialKeyConfigured,
+} from "./subscription-credentials.js";
 
-export const USER_SECRET_KINDS = ["google", "xai", "opencode", "claude-setup", "openai-api", "anthropic-api", "openrouter", "groq", "copilot", "kimi", "meta",
-  "deepseek", "zai", "minimax", "qwen", "mistral"] as const;
+export const USER_SECRET_KINDS = [
+  "google",
+  "xai",
+  "opencode",
+  "claude-setup",
+  "openai-api",
+  "anthropic-api",
+  "openrouter",
+  "groq",
+  "copilot",
+  "kimi",
+  "meta",
+  "deepseek",
+  "zai",
+  "minimax",
+  "qwen",
+  "mistral",
+] as const;
 export type UserSecretKind = (typeof USER_SECRET_KINDS)[number];
+
+/**
+ * Custom OpenAI-compatible endpoint keys are per-connection: the kind is
+ * `custom:<connId>` where the id is server-minted (`ep_*`). They never appear
+ * in USER_SECRET_KINDS — that list is the fixed provider catalog — but they
+ * share the same encrypted vault lane, so every helper here accepts them.
+ */
+export type CustomEndpointSecretKind = `custom:${string}`;
+export type SecretKind = UserSecretKind | CustomEndpointSecretKind;
+
+/** The vault kind for one custom endpoint connection's key. */
+export function customEndpointSecretKind(connectionId: string): CustomEndpointSecretKind {
+  return `custom:${connectionId}`;
+}
 
 const SECRET_PREFIX = "user_provider_secret:";
 const OWNER_PREFIX = "user_provider_owner:";
@@ -17,11 +51,11 @@ type KeyEnv = Pick<Env, "MODEL_CREDENTIAL_KEY" | "VAULT_KEYRING" | "VAULT_WRITE_
   AGENT_TOKENS?: Env["AGENT_TOKENS"];
 };
 
-function secretKey(userId: string, kind: UserSecretKind): string {
+function secretKey(userId: string, kind: SecretKind): string {
   return `${SECRET_PREFIX}${encodeURIComponent(userId)}:${kind}`;
 }
 
-function ownerKey(orgId: string, kind: UserSecretKind): string {
+function ownerKey(orgId: string, kind: SecretKind): string {
   return `${OWNER_PREFIX}${encodeURIComponent(orgId)}:${kind}`;
 }
 
@@ -31,8 +65,10 @@ export function pasteProviderKind(id: string): UserSecretKind | null {
   if (id === "opencode") return "opencode";
   if (id === "openai") return "openai-api";
   if (id === "anthropic") return "anthropic-api";
-  if (id === "deepseek" || id === "zai" || id === "minimax" || id === "qwen" || id === "mistral") return id;
-  if (id === "openrouter" || id === "groq" || id === "copilot" || id === "kimi" || id === "meta") return id;
+  if (id === "deepseek" || id === "zai" || id === "minimax" || id === "qwen" || id === "mistral")
+    return id;
+  if (id === "openrouter" || id === "groq" || id === "copilot" || id === "kimi" || id === "meta")
+    return id;
   return null;
 }
 
@@ -58,7 +94,9 @@ export function kindForHost(host: string): UserSecretKind | null {
 export function assertPastableSecret(value: string): string {
   const secret = value.trim();
   if (secret.length < 12 || secret.length > 4_000 || /\s/.test(secret)) {
-    throw new Error("Paste the key from the provider. This page does not take a file or a sentence.");
+    throw new Error(
+      "Paste the key from the provider. This page does not take a file or a sentence.",
+    );
   }
   return secret;
 }
@@ -66,7 +104,7 @@ export function assertPastableSecret(value: string): string {
 export async function putUserProviderSecret(
   env: KeyEnv,
   userId: string,
-  kind: UserSecretKind,
+  kind: SecretKind,
   secret: string,
 ): Promise<void> {
   if (!env.AGENT_TOKENS || !modelCredentialKeyConfigured(env)) {
@@ -80,7 +118,7 @@ export async function putUserProviderSecret(
 export async function readUserProviderSecret(
   env: KeyEnv,
   userId: string,
-  kind: UserSecretKind,
+  kind: SecretKind,
 ): Promise<string | null> {
   if (!env.AGENT_TOKENS || !modelCredentialKeyConfigured(env) || userId.trim() === "") return null;
   const cipher = await env.AGENT_TOKENS.get(secretKey(userId, kind), { type: "text" });
@@ -96,7 +134,7 @@ export async function readUserProviderSecret(
 export async function readProviderSecretForOrg(
   env: KeyEnv,
   orgId: string | undefined,
-  kind: UserSecretKind,
+  kind: SecretKind,
   credentialUserId?: string,
 ): Promise<string | null> {
   const org = orgId?.trim() || "self-hosted";
@@ -108,13 +146,24 @@ export async function readProviderSecretForOrg(
   if (!env.AGENT_TOKENS) return null;
   const owner = await env.AGENT_TOKENS.get(ownerKey(org, kind), { type: "text" });
   if (!owner || owner === org) return null;
-  if (credentialUserId !== undefined && credentialUserId.trim() !== "" && owner !== credentialUserId.trim()) {
+  if (
+    credentialUserId !== undefined &&
+    credentialUserId.trim() !== "" &&
+    owner !== credentialUserId.trim()
+  ) {
     return null;
   }
   return readUserProviderSecret(env, owner, kind);
 }
 
-export async function deleteUserProviderSecret(env: KeyEnv, userId: string, kind: UserSecretKind): Promise<void> {
+export async function deleteUserProviderSecret(
+  env: KeyEnv,
+  userId: string,
+  kind: SecretKind,
+): Promise<void> {
   if (!env.AGENT_TOKENS) return;
   await env.AGENT_TOKENS.delete(secretKey(userId, kind));
+  // The owner alias is written paired with the secret by the same put; a
+  // delete that leaves it behind is half a delete.
+  await env.AGENT_TOKENS.delete(ownerKey(userId, kind));
 }

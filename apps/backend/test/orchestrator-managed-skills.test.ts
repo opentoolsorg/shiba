@@ -12,11 +12,11 @@ vi.mock("@cloudflare/think", () => ({ Think: class { getTools() { return {}; } }
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 vi.mock("../src/agents/specialists/tools.js", () => ({ createSpecialistTools: () => ({}) }));
 vi.mock("../src/ports/connector/registry.js", () => ({ getIntegrationProvider: () => ({
-  id: "openconnector", listConnections: async () => { await provider.list?.(); return [{ id: "connection:owner", providerKey: "github", executionReady: true }]; },
+  id: "composio", listConnections: async () => { await provider.list?.(); return [{ id: "connection:owner", providerKey: "github", executionReady: true }]; },
   searchActions: provider.search, executeTool: provider.execute,
 }) }));
 
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { createWebSession } from "../src/web-sessions.js";
 import { activateSkill, createSkill, disableSkill, reviewSkill } from "../src/skills-store.js";
@@ -26,12 +26,12 @@ import { preparedGoal } from "./fixtures/onboarding-goal.js";
 
 const owner = "owner@example.test";
 function host(env: Env, name: string, metadata: Record<string, unknown>, text: string) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as object, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
     env, name, state: { runs: [] },
     messages: [{ role: "user", id: "human", metadata, parts: [{ type: "text", text }] }],
     approvedRunDelegate: () => ({}),
     setState(state: unknown) { Object.assign(this, { state }); },
-  }) as unknown as CodingOrchestrator;
+  }) as unknown as WorkOrchestrator;
 }
 function execute<T>(tools: ToolSet, name: string, input: unknown, toolCallId: string): Promise<T> {
   return (tools[name]!.execute as (value: unknown, options: unknown) => Promise<T>)(input, { toolCallId, messages: [] });
@@ -44,7 +44,7 @@ async function reviewedSkill(env: Env, orgId = "self-hosted") {
   return skill;
 }
 async function fixture(normal = false, capability = "mcp:shiba:run_status") {
-  const env = { AGENT_AUDIT: customAgentD1().database, CodingOrchestrator: {} } as unknown as Env;
+  const env = { AGENT_AUDIT: customAgentD1().database, WorkOrchestrator: {} } as unknown as Env;
   Object.defineProperty(env, "Sandbox", { get: () => { throw new Error("Managed skills must never create a sandbox"); } });
   const employee = await createCustomAgent(env, "self-hosted", owner, {
     name: "Writer", instructions: "Draft from selected context", harness: "opencode", toolScopes: normal ? [capability] : [],
@@ -54,7 +54,7 @@ async function fixture(normal = false, capability = "mcp:shiba:run_status") {
     ...(capability.startsWith("mcp:shiba:integrations.") ? {
       resourceConnectionsByCapability: { [capability]: { github: "connection:owner" } },
       resourceAccountsByCapability: { [capability]: { github: "account:owner" } },
-      resourcePolicyVersionsByCapability: { [capability]: { github: "integrations:openconnector" } },
+      resourcePolicyVersionsByCapability: { [capability]: { github: "integrations:composio" } },
     } : {}),
   });
   const goal = await preparedGoal(env, owner, employee.id, employee.version, false, "Release on Friday.");

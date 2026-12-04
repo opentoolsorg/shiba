@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { storedApprovalInputHash } from "@shiba/shared";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { formatAgentResult } from "../src/opencode-input.js";
 import { signSlackCanvasIntake } from "../src/slack-canvas.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
@@ -52,7 +53,7 @@ function host(options: { state?: OrchestratorState; storage?: ReturnType<typeof 
     SLACK_BOT_TOKEN: "xoxb-native-fixture-only",
     SLACK_CANVAS_OWNERS: JSON.stringify([{ teamId: "T1", channelId: "C1", ownerId: "owner@example.test" }]),
   } as unknown as Env;
-  const instance = new CodingOrchestrator(ctx as unknown as ConstructorParameters<typeof CodingOrchestrator>[0], env);
+  const instance = new WorkOrchestrator(ctx as unknown as ConstructorParameters<typeof WorkOrchestrator>[0], env);
   if (options.state) Object.assign(instance, { state: structuredClone(options.state) });
   return { instance, held, ctx, env };
 }
@@ -96,7 +97,7 @@ async function queue(context: ReturnType<typeof host>, signed = true) {
 }
 async function approve(context: ReturnType<typeof host>, approvalId: string) {
   const response = await context.instance.onRequest(new Request("https://internal/api/approvals", { method: "POST",
-    headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalId, threadKey: ORIGIN, approved: true, decidedBy: REVIEWER }) }));
+    headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalId, threadKey: ORIGIN, approved: true, decidedBy: REVIEWER, expectedInputHash: storedApprovalInputHash(context.instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never) }) }));
   expect(response.status).toBe(200);
 }
 async function flush(context: ReturnType<typeof host>) {
@@ -131,7 +132,7 @@ describe("native Slack lifecycle from committed orchestration with fixture HTTP"
     await flush(context);
     expect(fixture.statuses).toEqual(["suspended", "processing", "active"]);
     expect(mocks.child).toHaveBeenCalledOnce();
-    expect(Object.getOwnPropertyNames(CodingOrchestrator.prototype).some((key) => /slackAgentSession/i.test(key))).toBe(false);
+    expect(Object.getOwnPropertyNames(WorkOrchestrator.prototype).some((key) => /slackAgentSession/i.test(key))).toBe(false);
   });
 
   it("recovers the commit-to-outbox gap on start and does not redeliver confirmed status after another restart", async () => {

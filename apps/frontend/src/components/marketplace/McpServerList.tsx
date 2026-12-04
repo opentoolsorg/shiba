@@ -14,6 +14,6 @@ export function McpServerList({ personalScope = true }: { personalScope?: boolea
         <a href={vendor.docsUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center text-xs ${link}`}>Docs<span className="sr-only"> for {vendor.name} (opens in a new tab)</span></a>
       </li>)}
     </ul>
-    <p className="mt-3 text-xs text-[var(--muted-foreground-2)]">Connecting a server does not give any employee access. Grant access separately in {personalScope ? <a href="/employee-tools/" className={link}>Tool policy</a> : "Tool policy, which is available in your personal workspace"}.</p>
+    <p className="mt-3 text-xs text-[var(--muted-foreground-2)]">Connecting a server does not give any employee access. Grant access separately in {personalScope ? <a href="/custom-agents/?tab=employee-tools" className={link}>Tool policy</a> : "Tool policy, which is available in your personal workspace"}.</p>
   </section>;
 }

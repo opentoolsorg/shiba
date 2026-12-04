@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AGENT_PRINCIPAL_HEADER, type DelegatedRun, type PendingApproval, type RunPatch } from "@shiba/shared";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { AGENT_PRINCIPAL_HEADER, storedApprovalInputHash, type DelegatedRun, type PendingApproval, type RunPatch } from "@shiba/shared";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { formatAgentResult, parseAgentToolInput, type CodingTaskInput, type CodingTaskResult } from "../src/opencode-input.js";
 import { stagePrPublishApproval, type PrPublicationProposal } from "../src/pr-publish-approval.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
@@ -65,7 +65,7 @@ function host(state: OrchestratorState = { runs: [] }) {
   const held: Promise<unknown>[] = [];
   const writes: OrchestratorState[] = [];
   const objects = new Map<string, Uint8Array<ArrayBuffer>>();
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name: OWNER, messages: [] as UIMessage[],
     env: {
       ...productionEnvStubs(), Sandbox: {}, GITHUB_TOKEN: "test-worker-github-token",
@@ -92,7 +92,7 @@ function host(state: OrchestratorState = { runs: [] }) {
   return { instance, writes, held, objects };
 }
 
-function publication(instance: CodingOrchestrator): PendingApproval | undefined {
+function publication(instance: WorkOrchestrator): PendingApproval | undefined {
   return instance.state.pendingApprovals?.find((approval) => approval.kind === "pr_publish");
 }
 
@@ -107,15 +107,16 @@ async function drainHeldWork(held: Promise<unknown>[]): Promise<void> {
   }
 }
 
-function decide(instance: CodingOrchestrator, record: PendingApproval, decidedBy = REVIEWER, principal?: string) {
+function decide(instance: WorkOrchestrator, record: PendingApproval, decidedBy = REVIEWER, principal?: string) {
   return sendWorkerRequest(instance, post("/api/approvals", {
     threadKey: record.threadKey, approvalId: record.approvalId, approved: true, decidedBy,
+    expectedInputHash: storedApprovalInputHash(record),
   }, principal));
 }
 
 async function completeRun(
   changeProposal: (proposal: PrPublicationProposal) => PrPublicationProposal = (proposal) => proposal,
-  beforeReturn?: (instance: CodingOrchestrator, runId: string) => Promise<unknown>,
+  beforeReturn?: (instance: WorkOrchestrator, runId: string) => Promise<unknown>,
   result: CodingTaskResult = RESULT,
 ) {
   const context = host();
@@ -435,7 +436,7 @@ describe("orchestrator external publication approval", () => {
     const persisted = JSON.parse(JSON.stringify(checkpoint)) as OrchestratorState;
     const interrupted = host(JSON.parse(JSON.stringify(checkpoint)) as OrchestratorState);
     Object.assign((interrupted.instance as unknown as { ctx: object }).ctx, { abort: mocks.abort });
-    interrupted.instance.setState = CodingOrchestrator.prototype.setState;
+    interrupted.instance.setState = WorkOrchestrator.prototype.setState;
     const internals = interrupted.instance as unknown as {
       completeRunWithPublication(runId: string, patch: RunPatch, generation: number, proposal: PrPublicationProposal): DelegatedRun | null;
     };

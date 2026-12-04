@@ -10,10 +10,11 @@ import {
   LOCAL_INTAKE_HEADER,
   LOCAL_RUNTIME_FLAG,
   parseRunEnv,
+  storedApprovalInputHash,
   runInputHash,
   type DelegatedRun,
 } from "@shiba/shared";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { Env } from "../src/env.js";
 import { opencodeHarness } from "../src/harness/opencode.js";
 import type { CodingTaskResult } from "../src/opencode-input.js";
@@ -141,12 +142,12 @@ it("binds the env digest into the approval hash", () => {
 
 describe("/api/runs intake", () => {
   function makeOrchestrator(env: Record<string, unknown> = {}) {
-    const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+    const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
       env: { ...productionEnvStubs(), ...KEY, ...env },
       name: "default",
       state: { runs: [] },
       setState(next: unknown) {
-        setStateLikeProduction(this as unknown as CodingOrchestrator, next as Parameters<CodingOrchestrator["setState"]>[0]);
+        setStateLikeProduction(this as unknown as WorkOrchestrator, next as Parameters<WorkOrchestrator["setState"]>[0]);
       },
       // Dispatch is fire-and-forget here; this suite asserts state, not the child run.
       keepAliveWhile: () => Promise.resolve(),
@@ -199,7 +200,7 @@ describe("/api/runs intake", () => {
       new Request("https://internal/api/approvals", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "owner" }),
+        body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "owner", expectedInputHash: storedApprovalInputHash((orchestrator.state as { pendingApprovals?: unknown[] }).pendingApprovals?.find((approval) => (approval as { approvalId?: string }).approvalId === approvalId) as never) }),
       }),
     );
     expect(approve.status).toBe(200);
@@ -449,7 +450,7 @@ describe("leak guard", () => {
 });
 
 describe("POST /api/runs/env-seal", () => {
-  const env = { CodingOrchestrator: {}, ...KEY } as unknown as Env;
+  const env = { WorkOrchestrator: {}, ...KEY } as unknown as Env;
   const seal = (environmentVariables: unknown) =>
     handleRuns(
       new Request("https://shiba.test/api/runs/env-seal", {

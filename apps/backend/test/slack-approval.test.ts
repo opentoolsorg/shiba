@@ -1,3 +1,4 @@
+import { approvalPresentation } from "@shiba/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { requestEmployeeActionApproval } from "../src/employee-tool-store.js";
@@ -63,7 +64,7 @@ function routeEnv(approvers: string | undefined) {
   return {
     SLACK_SIGNING_SECRET: SECRET,
     ...(approvers === undefined ? {} : { SLACK_APPROVERS: approvers }),
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
   } as never;
 }
 
@@ -155,6 +156,35 @@ describe("buildApprovalBlocks", () => {
     expect(context).toContain("&lt;!channel&gt;");
   });
 
+  it("renders the canonical approval fields and hash-bound pointer", () => {
+    const inputHash = "a".repeat(64);
+    const expiresAt = Date.UTC(2026, 11, 4, 12, 0, 0);
+    const input = {
+      threadKey: "slack:T:C:123.456",
+      approvalId: "appr_hash",
+      repoUrl: "https://github.com/owner/repo",
+      workspaceLabel: "https://github.com/owner/repo · main",
+      task: "Fix the login bug",
+      actor: "requester@example.com",
+      inputHash,
+      expiresAt,
+    };
+    const expected = approvalPresentation({
+      actor: input.actor,
+      target: input.workspaceLabel,
+      action: input.task,
+      inputHash,
+      expiresAt,
+    });
+    const section = buildApprovalBlocks(input)[0] as { text: { text: string } };
+    for (const field of expected.fields) {
+      expect(section.text.text).toContain(`*${field.label}:* ${field.value}`);
+    }
+    expect(section.text.text).not.toContain(inputHash);
+    const buttons = (buildApprovalBlocks(input)[2] as { elements: { value: string }[] }).elements;
+    expect(parseApprovalValue(buttons[0]!.value).inputHash).toBe(inputHash);
+  });
+
   it("renders the exact structured input and pointer-valued buttons", () => {
     const pointer = { threadKey: "slack:T:C:123.456", approvalId: "appr_1" };
     const blocks = buildApprovalBlocks({
@@ -210,11 +240,8 @@ describe("buildApprovalBlocks", () => {
       kind: "email_send",
     });
     const text = JSON.stringify(blocks[0]);
-    // Spec copy verbatim: "Agent X requests email send to Y: subject" —
-    // the record's repoUrl is the sending mailbox, task carries the
-    // action phrase the headline reads after "requests".
-    expect(text).toContain("agent-a@shiba.dev");
-    expect(text).toContain("requests email send to person@example.com: Status update");
+    expect(text).toContain("*Actor:* agent-a@shiba.dev");
+    expect(text).toContain("*Action:* email send to person@example.com: Status update");
     expect(text).not.toContain("*Repo:*");
     expect(text).not.toContain("Send email to");
 
@@ -390,7 +417,31 @@ describe("handleSlackInteract", () => {
       approved: true,
       decidedBy: "U1",
     });
+    expect(payload).not.toHaveProperty("expectedInputHash");
     expect(forwarded.url).toBe("https://internal/api/approvals");
+  });
+
+  it("orchestratorStub dispatch sends expectedInputHash only for hash-bound cards", async () => {
+    const fetchMock = vi.fn(
+      async (_req: Request) => new Response(JSON.stringify({ result: "approved" }), { status: 200 }),
+    );
+    const inputHash = "c".repeat(64);
+    const request = await signedInteractRequest({
+      userId: "U1",
+      actionId: "approve",
+      threadKey: THREAD,
+      approvalId: "appr_hash",
+      rawValue: buildApprovalValue({ threadKey: THREAD, approvalId: "appr_hash", inputHash }),
+    });
+    const response = await handleSlackInteract(request, routeEnv("U1"), {
+      orchestratorStub: { fetch: fetchMock },
+      replaceCard: async () => {},
+    });
+    expect(response?.status).toBe(200);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    const forwarded = fetchMock.mock.calls[0]?.[0] as unknown as Request;
+    const payload = (await forwarded.json()) as Record<string, unknown>;
+    expect(payload).toMatchObject({ approvalId: "appr_hash", expectedInputHash: inputHash });
   });
 
   it("resolveOrchestrator routes the click to the pointer threadKey", async () => {
@@ -543,6 +594,26 @@ it.each(["slack:T:C:123.456", "slack:T:other:123.456"])("binds signed Slack empl
 }, 15_000);
 
 
+describe("Slack approval stale-hash fencing", () => {
+  it("passes the frozen input hash from the card pointer to the approval decision", async () => {
+    const deps = testDeps();
+    const inputHash = "b".repeat(64);
+    const threadKey = "slack:T1:C1:123.456";
+    const request = await signedInteractRequest({
+      userId: "U1",
+      actionId: "approve",
+      threadKey,
+      approvalId: "appr_hash",
+      rawValue: buildApprovalValue({ threadKey, approvalId: "appr_hash", inputHash }),
+    });
+    expect((await handleSlackInteract(request, routeEnv("U1"), deps))?.status).toBe(200);
+    expect(deps.dispatchApprove).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ threadKey, approvalId: "appr_hash", inputHash }),
+      "U1",
+    );
+  });
+});
+
 describe("Slack approval workspace binding", () => {
   it("blocks a validly signed click copied into another Slack workspace with zero decision side effects", async () => {
     const deps = testDeps();
@@ -560,12 +631,12 @@ describe("Slack approval workspace binding", () => {
   it("includes the target workspace and labels the safe dashboard home link accurately", () => {
     const input = { threadKey: "default", approvalId: "appr_1", repoUrl: "", workspaceLabel: "Workspace report-1", task: "Generate report", canvasUrl: "https://shiba.example/app/" };
     const blocks = JSON.stringify(buildApprovalBlocks(input));
-    expect(blocks).toContain("Target Workspace");
+    expect(blocks).toContain("*Target:*");
     expect(blocks).toContain("Workspace report-1");
     expect(blocks).toContain("https://shiba.example/app/|Open Shiba");
     expect(approvalCardText(input)).toContain("Open Shiba: https://shiba.example/app/");
     expect(blocks).not.toContain("Live Web Canvas");
-    expect(blocks).toContain("Approve Action");
+    expect(blocks).toContain("Approve");
     expect(JSON.stringify(buildApprovalBlocks({ threadKey: "default", approvalId: "appr_1", repoUrl: "", task: "Generate report", canvasUrl: "javascript:alert(1)" }))).not.toContain("javascript:");
   });
 });

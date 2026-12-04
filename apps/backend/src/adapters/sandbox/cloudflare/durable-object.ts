@@ -6,8 +6,9 @@
 import { Files } from "@cloudflare/sandbox";
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../../../env.js";
-import type { EgressOverride } from "../../../harness/types.js";
-import { resolveInstanceType, type InstanceType } from "../../../instance-type.js";
+import { resolveInstanceType } from "../../../instance-type.js";
+import { SANDBOX_RESOURCES } from "../../../sandbox-metering.js";
+import { assertCustomEndpointHostAllowed, type EgressOverride } from "../../../harness/types.js";
 import { boundTail, redactSecrets } from "../../../security.js";
 import {
   defaultOutboundConfig,
@@ -139,6 +140,7 @@ export class Sandbox extends DurableObject<Env> {
   async approveEgressOverrides(overrides: EgressOverride[]): Promise<void> {
     const config = this.getOutboundConfig();
     for (const override of overrides) {
+      if (override.handler === "customEndpoint") assertCustomEndpointHostAllowed(override.host);
       config.outboundByHost[override.host] = {
         kind: "named",
         handler: override.handler as NamedOutboundHandler,
@@ -618,7 +620,10 @@ export class Sandbox extends DurableObject<Env> {
       if (this.ctx.storage.kv.get(RETIRED_KEY)) throw new Error("This sandbox attempt was retired.");
       return;
     }
-    const instanceType = resolveInstanceType(this.env.INSTANCE_TYPE) as Exclude<InstanceType, "basic">;
+    const resolvedInstanceType = resolveInstanceType(this.env.INSTANCE_TYPE);
+    const instanceType = resolvedInstanceType === "basic"
+      ? { vcpu: SANDBOX_RESOURCES.basic.cpu, memoryMib: SANDBOX_RESOURCES.basic.ram * 1024, diskMb: SANDBOX_RESOURCES.basic.disk * 1000 }
+      : resolvedInstanceType;
     const snapshotId = await this.ctx.storage.get<string>("container-snapshot-id");
     if (this.ctx.storage.kv.get(RETIRED_KEY)) throw new Error("This sandbox attempt was retired.");
     this.ctx.storage.kv.put(JOURNAL_DEADLINES_KEY, {});

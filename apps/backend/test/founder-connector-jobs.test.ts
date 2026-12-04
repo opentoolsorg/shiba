@@ -135,7 +135,7 @@ async function founderFixture() {
   const skill = (await getSkill(f.env, `team:${f.workspace.workspaceId}`, OWNER, installed.skillId))!;
   await reviewSkill(f.env, skill.orgId, OWNER, skill.id, skill.version, skill.content.instructions, Date.now(), options);
   await activateSkill(f.env, skill.orgId, OWNER, skill.id, skill.version, skill.content.instructions, Date.now(), options);
-  for (const key of ["AI", "CodingOrchestrator", "Sandbox", "TYPESAFE_API_KEY", "AI_GATEWAY_TOKEN"])
+  for (const key of ["AI", "WorkOrchestrator", "Sandbox", "TYPESAFE_API_KEY", "AI_GATEWAY_TOKEN"])
     Object.defineProperty(f.env, key, { get: () => { throw new Error(`Founder connector flow must not access ${key}`); } });
   const input = { employeeId: f.employee.id, employeeVersion: f.employee.version, skillId: skill.id, skillVersion: skill.version,
     connectionId: connection.id, connectionVersion: connection.version, actionId: "github.create_issue", arguments: { title: "One exact reviewed founder operation" },

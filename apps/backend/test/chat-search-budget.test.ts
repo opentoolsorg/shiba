@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { buildSessionAgentName } from "../src/web-sessions.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
@@ -19,9 +19,9 @@ function fixture(messages: unknown[]) {
   const env = { AGENT_AUDIT: database, WEB_SEARCH_API_KEY: "budget-test-key", WEB_SEARCH_PROVIDER: "tavily" } as unknown as Env;
   const sessionId = "11111111-1111-4111-8111-111111111111";
   const agentName = buildSessionAgentName("ada@example.test", sessionId);
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as object, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
     env, name: agentName, messages, state: { runs: [] }, employeeToolProfileId: () => undefined,
-  }) as unknown as CodingOrchestrator & { messages: unknown[] };
+  }) as unknown as WorkOrchestrator & { messages: unknown[] };
   return { database, instance, tools: () => instance.getTools() as unknown as ToolSet };
 }
 

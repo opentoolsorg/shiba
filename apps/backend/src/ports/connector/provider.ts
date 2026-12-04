@@ -8,9 +8,9 @@ import type {
 } from "./types.js";
 
 export interface ConnectorProvider {
-  /** Legacy wire identity; adapterId identifies the selected implementation. */
+  /** Public wire identity; adapterId identifies the selected implementation. */
   readonly id: IntegrationsProviderId;
-  readonly adapterId: "openconnector" | "none";
+  readonly adapterId: "openconnector" | "composio" | "none";
   readonly capabilities: ConnectorCapabilities;
   health(): Promise<IntegrationProviderHealth>;
   listCatalog(query: IntegrationCatalogQuery): Promise<IntegrationCatalogPage>;

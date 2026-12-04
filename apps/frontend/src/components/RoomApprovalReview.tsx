@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type JSX } from "react";
-import { APPROVAL_TTL_MS, personalExecutionSnapshotSchema, type PendingApproval } from "@shiba/shared";
+import { APPROVAL_TTL_MS, approvalPresentation, approvalTargetText, describeRoute, personalExecutionSnapshotSchema, type PendingApproval, storedApprovalRequester} from "@shiba/shared";
 import { teamWorkspaceHeaders, TeamWorkspaceRequestError } from "../team-workspaces-client";
 
 export interface RoomApprovalReviewProps {
@@ -223,8 +223,18 @@ function ScopedRoomApproval({
   };
 
   const approval = card?.approval;
-  const target = approval?.executionTarget;
   const personal = approval?.personalExecution;
+  const presentation = card && approval
+    ? approvalPresentation({
+        // Canonical actor contract: the requester, aligned with the Home
+        // card and the Slack card headline contract.
+        actor: storedApprovalRequester(approval),
+        target: approvalTargetText(approval),
+        action: approval.task,
+        inputHash: card.inputHash,
+        expiresAt: approvalExpiry(approval),
+      })
+    : null;
   return (
     <section
       aria-label="Review shared run approval"
@@ -281,28 +291,22 @@ function ScopedRoomApproval({
         </div>
       ) : (
         <>
+          {presentation ? (
+            <dl className="mt-4 grid min-w-0 gap-2 text-xs" data-testid="approval-semantic-fields">
+              {presentation.fields.map((field) => (
+                <div key={field.id} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
+                  <dt className="font-semibold">{field.label}</dt>
+                  <dd className="break-words text-[var(--ink-2)]">{field.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
           <dl className="mt-4 grid min-w-0 gap-3 text-xs sm:grid-cols-2">
             <div>
               <dt className="font-semibold">Workspace</dt>
               <dd className="mt-1 break-all">
                 {workspaceName ? `${workspaceName} · ` : ""}
                 {workspaceId}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-semibold">Requester</dt>
-              <dd className="mt-1 break-all">{card.requesterUserId}</dd>
-            </div>
-            <div>
-              <dt className="font-semibold">Execution target</dt>
-              <dd className="mt-1 break-all">
-                {target?.kind === "artifact-workspace"
-                  ? `Artifact workspace${target.workspaceName ? ` · ${target.workspaceName}` : ""}`
-                  : target?.kind === "repository"
-                    ? `${target.repoUrl} · ${target.baseBranch}`
-                    : target?.kind === "connected-app"
-                      ? `${target.connectionId} · ${target.action}`
-                      : `${approval.repoUrl} · ${approval.baseBranch ?? "Branch not specified"}`}
               </dd>
             </div>
             <div>
@@ -317,15 +321,8 @@ function ScopedRoomApproval({
               <dt className="font-semibold">Provider and coding tool</dt>
               <dd className="mt-1 break-all">
                 {personal ? `${personal.harness} · ${personal.codingModel} · your native subscription account`
-                  : <>{approval.route?.harness ?? approval.harness ?? "Not specified in frozen record"} ·{" "}
-                    {approval.route?.modelId ?? "Model not specified"} · connection{" "}{approval.route?.connectionId ?? "deployment default"}
+                  : <>{approval.route ? describeRoute(approval.route) : `${approval.harness ?? "Not specified in frozen record"} · Model not specified · connection deployment default`}
                     {approval.authAccount ? ` · account ${approval.authAccount}` : ""}</>}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-semibold">Expires</dt>
-              <dd className="mt-1">
-                {new Date(approvalExpiry(approval)).toLocaleString()}
               </dd>
             </div>
             {personal && <>
@@ -335,12 +332,6 @@ function ScopedRoomApproval({
               <div><dt className="font-semibold">Personal execution scope</dt><dd className="mt-1 break-words">Public repository {personal.repoUrl} · exact model {personal.codingModel}. Local repository task only. No deployment account, cloud model, specialist, publication or app fallback.</dd></div>
               <div className="sm:col-span-2"><dt className="font-semibold">Local host access</dt><dd className="mt-1 break-words">The CLI runs as your operating system user and can access host files. A fresh configuration home is not an OS sandbox. This deployment still hosts Worker and storage costs.</dd></div>
             </>}
-            <div className="sm:col-span-2">
-              <dt className="font-semibold">Exact task and selected context</dt>
-              <dd className="mt-2 whitespace-pre-wrap break-words leading-relaxed">
-                {approval.task}
-              </dd>
-            </div>
             <div>
               <dt className="font-semibold">Reviewed skill pins</dt>
               <dd className="mt-1">
@@ -371,10 +362,6 @@ function ScopedRoomApproval({
                 Starting this run may incur provider or runtime usage on the configured account. No
                 purchase, transfer, or amount-based spend approval is included.
               </dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="font-semibold">Frozen input hash</dt>
-              <dd className="mt-1 break-all font-mono text-[10px]">{card.inputHash}</dd>
             </div>
           </dl>
           <details className="mt-4 border-y border-[var(--line)] py-3">

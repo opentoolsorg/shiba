@@ -1,8 +1,9 @@
 import type { LanguageModelV4CallOptions, LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
 import type { ToolSet } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { sealSpecialistDispatch } from "../src/agents/specialists/contract.js";
 import { ExplorerAgent } from "../src/agents/specialists/explorer-agent.js";
 import { ReviewerAgent } from "../src/agents/specialists/reviewer-agent.js";
@@ -77,7 +78,7 @@ function coordinator({
   metadata?: Record<string, unknown>; env?: Partial<Env>; name?: string; text?: string;
   screen?: boolean; resizeTool?: string;
 } = {}) {
-  const host: CodingOrchestrator = Object.create(CodingOrchestrator.prototype);
+  const host: WorkOrchestrator = Object.create(WorkOrchestrator.prototype);
   Object.defineProperties(host, {
     env: { value: env },
     name: { value: name },
@@ -103,7 +104,7 @@ function coordinator({
   return host;
 }
 
-async function captureTurn(host: CodingOrchestrator) {
+async function captureTurn(host: WorkOrchestrator) {
   const parts: LanguageModelV4StreamPart[] = [
     { type: "stream-start", warnings: [] },
     { type: "text-start", id: "response" },
@@ -123,7 +124,7 @@ async function captureTurn(host: CodingOrchestrator) {
   return call;
 }
 
-async function executeTurn(host: CodingOrchestrator) {
+async function executeTurn(host: WorkOrchestrator) {
   expect(await host.configureContext()).toEqual([]);
   expect(await host.configureChannels()).toEqual({});
   expect(await host.getSkills()).toEqual([]);
@@ -241,7 +242,7 @@ afterAll(() => {
 it("captures actual coordinator instructions and filtered tool schemas", async () => {
   const { database, sqlite } = customAgentD1();
   using db = sqlite;
-  const env = { AGENT_AUDIT: database, LOADER: loader, CodingOrchestrator: {} } as unknown as Env;
+  const env = { AGENT_AUDIT: database, LOADER: loader, WorkOrchestrator: {} } as unknown as Env;
   const slackEnv = { ...env, SLACK_BOT_TOKEN: "unused-fixture-marker" };
   const insertFact = db.prepare("INSERT INTO workspace_channel_facts (id,team_id,connection_id,fact,created_by,source_channel,created_at) VALUES (?, 'T1', 'legacy', ?, 'U1', 'C1', ?)");
   const facts = Array.from({ length: 32 }, (_, index) => {
@@ -434,7 +435,7 @@ it("captures the default coordinator provider and read-only specialist binding r
     const agent: ExplorerAgent | ReviewerAgent = Object.create(prototype);
     Object.defineProperties(agent, {
       env: { value: env },
-      parentPath: { value: [{ className: "CodingOrchestrator", name: owner }] },
+      parentPath: { value: [{ className: "WorkOrchestrator", name: owner }] },
       specialistRole: { value: role },
       messages: { value: [{ id: "fixture", role: "user", parts: [{ type: "text", text: JSON.stringify(dispatch) }] }] },
     });
@@ -501,3 +502,38 @@ it("captures hosted coding and paired-runtime task carriers without launching ei
   expect(argv).toContain(task);
   checkCapture("harness-paired-opencode", { instructions: Buffer.byteLength(task), carrier: Buffer.byteLength(JSON.stringify({ task, argv })) });
 });
+
+
+it("withDeliverableInstructions injects the canonical ledger contract only when research/sources.json is expected", async () => {
+    const { withDeliverableInstructions } = await import("../src/runtime.js");
+    const base = { task: "do research", repoUrl: "https://github.com/o/r" } as unknown as Parameters<typeof withDeliverableInstructions>[0];
+    const withResearch = withDeliverableInstructions({ ...base, expectedDeliverables: ["research/report.md", "research/sources.json"] });
+    expect(withResearch.task).toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+    expect(withResearch.task).toContain("[a-z][a-z0-9-]{0,31}");
+    // unrelated deliverable sets must not receive research rules
+    const without = withDeliverableInstructions({ ...base, expectedDeliverables: ["operations/runbook.md"] });
+    expect(without.task).not.toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+    // and no deliverables at all → no injection either
+    const none = withDeliverableInstructions({ ...base });
+    expect(none.task).not.toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+  });
+
+  it("withResearchLedgerContract covers lanes that bypass withDeliverableInstructions (local artifact runtime)", async () => {
+    const { withResearchLedgerContract } = await import("../src/runtime.js");
+    const base = { task: "triage", repoUrl: "" } as unknown as Parameters<typeof withResearchLedgerContract>[0];
+    // the local artifact lane builds its own instructions; the contract seam
+    // must still inject for research expectations and stay silent otherwise
+    const artifactShaped = { ...base, executionTarget: { kind: "artifact-workspace", expectedDeliverables: ["research/sources.json"] }, expectedDeliverables: ["research/sources.json"] } as unknown as typeof base;
+    expect(withResearchLedgerContract(artifactShaped).task).toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+    const opsLane = { ...base, expectedDeliverables: ["operations/runbook.md"] } as unknown as typeof base;
+    expect(withResearchLedgerContract(opsLane).task).not.toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+  });
+
+  it("never double-injects the contract on the standard path", async () => {
+    const { withDeliverableInstructions } = await import("../src/runtime.js");
+    const base = { task: "do research", repoUrl: "https://github.com/o/r", expectedDeliverables: ["research/sources.json"] } as unknown as Parameters<typeof withDeliverableInstructions>[0];
+    const out = withDeliverableInstructions(base).task;
+    const first = out.indexOf(RESEARCH_LEDGER_INSTRUCTIONS);
+    expect(first).toBeGreaterThan(-1);
+    expect(out.indexOf(RESEARCH_LEDGER_INSTRUCTIONS, first + 1)).toBe(-1);
+  });

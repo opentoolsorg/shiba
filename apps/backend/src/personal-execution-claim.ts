@@ -21,7 +21,7 @@ export async function validatePersonalExecutionClaim(env: Env, candidate: unknow
       method: "POST", headers: { "content-type": "application/json", "X-Agent-Principal": personalClaimPrincipal(proof) }, body: JSON.stringify(proof),
     });
     await signInternalRequest(request, env);
-    const host = await getAgentByName(env.CodingOrchestrator, proof.executionOwner);
+    const host = await getAgentByName(env.WorkOrchestrator, proof.executionOwner);
     const response = await host.fetch(request);
     if (!response.ok) return false;
     const result = await response.json() as { authorized?: unknown; inputHash?: unknown };

@@ -33,8 +33,8 @@ the current product contract. These constraints still apply:
 
 When output names a domain concept, use the term defined in the
 [architecture map](../../../../ARCHITECTURE.md). Use **Employee Runtime**,
-**Room/Coding Orchestrator**, and **Run Execution Agent** for architecture
-roles. Use `EmployeeRuntime`, `CodingOrchestrator`, and `OpenCodeAgent` only
+**Work Orchestrator**, and **Run Execution Agent** for architecture
+roles. Use `EmployeeRuntime`, `WorkOrchestrator`, and `OpenCodeAgent` only
 when referring to the current implementation bindings.
 
 If a needed concept is missing, either the output is inventing project language

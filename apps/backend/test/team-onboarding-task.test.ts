@@ -41,7 +41,7 @@ async function fixture(withEmployee = false) {
   const parameters = new URLSearchParams({ draftTaskId: saved.draftTaskId, draftTaskVersion: String(saved.draftTask.version), expectedRevision: String(saved.revision) });
   const path = `/api/onboarding/progress/team-task?${parameters}`;
   const call = async (req = request(path)) => { const response = (await handleTeamOnboardingTask(req, env))!; return { response, body: await response.json() as Record<string, unknown> }; };
-  for (const name of ["Memory", "CodingOrchestrator", "Sandbox", "AI", "OPEN_CONNECTOR", "SLACK_BOT_TOKEN", "GITHUB_TOKEN", "AI_GATEWAY_TOKEN"]) Object.defineProperty(env, name, { get() { throw new Error(`Task snapshot must not access ${name}`); } });
+  for (const name of ["Memory", "WorkOrchestrator", "Sandbox", "AI", "OPEN_CONNECTOR", "SLACK_BOT_TOKEN", "GITHUB_TOKEN", "AI_GATEWAY_TOKEN"]) Object.defineProperty(env, name, { get() { throw new Error(`Task snapshot must not access ${name}`); } });
   return { ...f, env, employee, answers, saved, path, parameters, call, request, setup, workspaceId: team.workspaceId, otherId: other.workspaceId };
 }
 

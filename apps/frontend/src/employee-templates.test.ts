@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
 import { CUSTOM_AGENT_ROLE_TEMPLATE_IDS, expectedDeliverablesSchema } from "@shiba/shared";
 import { EMPLOYEE_TEMPLATES, employeeRole, recommendEmployeeTemplate } from "./employee-templates";
 
@@ -54,6 +55,41 @@ describe("employee role templates", () => {
     expect(employeeRole("my-finance-bot")).toBe("custom");
   });
 
+  it("operations template requires the product-role sections with draft-only external actions", () => {
+    const ops = EMPLOYEE_TEMPLATES.find((template) => template.id === "operations")!.config.instructions;
+    // Product-contract parity: status report, prioritized actions, source ids, proposed actions, reply/task drafts.
+    expect(ops).toContain("status report");
+    expect(ops).toContain("prioritized action list");
+    expect(ops).toContain("source event or message ids");
+    expect(ops).toContain("proposed actions");
+    expect(ops).toContain("reply or task drafts");
+    expect(ops).toContain("draft-only");
+  });
+
+  it("operations template covers the product-role event lifecycle edge cases", () => {
+    const ops = EMPLOYEE_TEMPLATES.find((template) => template.id === "operations")!.config.instructions;
+    // Product-contract parity: duplicate events, revoked access, transient failure,
+    // visible/stoppable follow-up, idempotent separately-authorized actions.
+    expect(ops).toContain("duplicate events");
+    expect(ops).toContain("revoked or missing access");
+    expect(ops).toContain("transient failures");
+    expect(ops).toContain("visible and stoppable");
+    expect(ops).toContain("idempotent");
+  });
+
+  it("research template carries the canonical ledger contract verbatim (no drift)", () => {
+    const research = EMPLOYEE_TEMPLATES.find((template) => template.id === "research")!.config.instructions;
+    expect(research).toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+    expect(research).toContain("[a-z][a-z0-9-]{0,31}");
+  });
+
+  it("research template pins the exact source-ledger keys the verifier enforces", () => {
+    const research = EMPLOYEE_TEMPLATES.find((template) => template.id === "research")!.config.instructions;
+    for (const key of ['"id"', '"title"', '"url"', '"path"', '"accessedAt"', '"evidence"', '"accessLimitations"']) {
+      expect(research).toContain(key);
+    }
+  });
+
   it("keeps sensitive role outcomes as evidence-based drafts under human control", () => {
     const instructions = (id: string) => EMPLOYEE_TEMPLATES.find((template) => template.id === id)!.config.instructions;
     expect(instructions("gtm")).toContain("Mark unapproved budgets, dates, and owners as proposals");
@@ -85,7 +121,7 @@ describe("employee role templates", () => {
     const operations = EMPLOYEE_TEMPLATES.find((template) => template.id === "operations");
     const qa = EMPLOYEE_TEMPLATES.find((template) => template.id === "qa");
     expect(research?.config.instructions).toContain("Separate verified facts from inferences and hypotheses");
-    expect(research?.config.instructions).toContain("Validate the JSON");
+    expect(research?.config.instructions).toContain("well-formed unique ledger entries");
     expect(research?.config.instructions).toContain("Never invent citations");
     expect(operations?.config.instructions).toContain("rollback or recovery steps");
     expect(operations?.config.instructions).toContain("Do not claim a schedule, notification, backup, or deployment exists");

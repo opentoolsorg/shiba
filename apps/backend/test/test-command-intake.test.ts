@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER } from "@shiba/shared";
+import { LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, storedApprovalInputHash } from "@shiba/shared";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { parseAgentToolInput } from "../src/opencode-input.js";
 import type { PendingApproval } from "../src/pending-approvals.js";
@@ -39,7 +39,7 @@ function env(overrides: Partial<Env> = {}): Env {
 }
 
 function agent(overrides: Partial<Env> = {}) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: env(overrides),
     state: { runs: [] } as OrchestratorState,
     setState(state: OrchestratorState) {
@@ -48,7 +48,7 @@ function agent(overrides: Partial<Env> = {}) {
   });
 }
 
-function queueRun(instance: CodingOrchestrator, input: Record<string, unknown> = {}) {
+function queueRun(instance: WorkOrchestrator, input: Record<string, unknown> = {}) {
   return instance.onRequest(
     new Request("https://internal/api/runs", {
       method: "POST",
@@ -62,12 +62,12 @@ function queueRun(instance: CodingOrchestrator, input: Record<string, unknown> =
   );
 }
 
-function approveRun(instance: CodingOrchestrator, approvalId: string) {
+function approveRun(instance: WorkOrchestrator, approvalId: string) {
   return instance.onRequest(
     new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "test" }),
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "test", expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never) }),
     }),
   );
 }

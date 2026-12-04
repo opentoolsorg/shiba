@@ -17,6 +17,9 @@ vi.mock("../src/request-auth.js", async (importOriginal) => ({
   isAuthorizedRequest: vi.fn(async () => auth.authorized),
   resolveUserId: vi.fn(async () => auth.userId),
 }));
+vi.mock("agents/routing", () => ({
+  getAgentByName: async (namespace: { get(name: string): unknown }, name: string) => namespace.get(name),
+}));
 
 const databases: DatabaseSync[] = [];
 beforeEach(() => { auth.userId = "owner@example.test"; auth.authorized = true; });
@@ -62,6 +65,41 @@ function upgrade(extra: Record<string, string> = {}, origin = "https://worker.te
   return new Request(`https://worker.test/api/collaboration/rooms/${identity.roomId}/realtime?viewer=22222222-2222-4222-8222-222222222222`, { headers: { Upgrade: "websocket", Origin: origin, ...extra } });
 }
 
+function addAgentMember(sqlite: DatabaseSync, displayName = "Writer") {
+  sqlite.prepare(
+    `INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,profile_version,created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+  ).run(identity.tenantId, identity.workspaceId, identity.roomId, scope.userId, displayName, "agent:writer", "agent", "agent", "active", JSON.stringify(["room.read", "message.send"]), 1, 2);
+}
+
+function addAgentHandoff(sqlite: DatabaseSync, input: { approvalId?: string; runId?: string; executor?: string; createdAt?: number } = {}) {
+  sqlite.prepare(
+    `INSERT INTO collaboration_handoffs (handoff_id,tenant_id,workspace_id,room_id,task_id,sender_user_id,sender_actor_id,recipient_user_id,recipient_actor_id,parent_handoff_id,root_handoff_id,depth,ancestor_handoff_ids_json,remaining_budget,granted_capabilities_json,profile_version,status,created_at,cancelled_at,approval_id,run_id,executor_agent_name)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  ).run(
+    "handoff-presence", identity.tenantId, identity.workspaceId, identity.roomId, "task-presence", scope.userId, `human:${scope.userId}`, scope.userId, "agent:writer",
+    null, "handoff-presence", 0, "[]", 0, JSON.stringify(["room.read", "message.send"]), 1, "active", input.createdAt ?? 10, null,
+    input.approvalId ?? null, input.runId ?? null, input.executor ?? null,
+  );
+}
+
+function orchestratorEvidence(state: { approvalStatus?: string; runStatus?: string }) {
+  return {
+    get: (_name: string) => ({
+      fetch: async (input: Request | string) => {
+        const path = new URL(typeof input === "string" ? input : input.url).pathname;
+        if (path === "/api/approvals") {
+          return Response.json(state.approvalStatus === "pending"
+            ? { approvals: [{ approvalId: "approval-presence", status: "pending" }], decided: [] }
+            : { approvals: [], decided: state.approvalStatus ? [{ approvalId: "approval-presence", status: state.approvalStatus }] : [] });
+        }
+        if (path === "/api/runs/run-presence" && state.runStatus) return Response.json({ run: { runId: "run-presence", status: state.runStatus } });
+        return Response.json({}, { status: 404 });
+      },
+    }),
+  };
+}
+
 describe("authenticated shared-room realtime", () => {
   it("shares normalized cursors across authenticated members using only server-owned identity", async () => {
     const { room, addSocket, db } = await fixture();
@@ -73,6 +111,82 @@ describe("authenticated shared-room realtime", () => {
     expect(db.prepare("SELECT COUNT(*) AS count FROM room_messages").get()?.count).toBe(0);
     expect(db.prepare("SELECT COUNT(*) AS count FROM room_run_events").get()?.count).toBe(0);
   });
+  it("keeps agent presence absent when SHIBA_AGENT_PRESENCE_V2 is off", async () => {
+    const { room, sqlite, addSocket } = await fixture();
+    addAgentMember(sqlite);
+    sqlite.prepare("INSERT INTO collaboration_reply_claims (tenant_id,workspace_id,room_id,trigger_message_id,slot,actor_id,claimed_at) VALUES (?,?,?,?,?,?,?)")
+      .run(identity.tenantId, identity.workspaceId, identity.roomId, "message-1", "agent:writer", "agent:writer", Date.now());
+    const owner = await addSocket(scope.userId);
+    await room.notifyCollaborationChange(identity);
+    const presence = owner.events.filter((event) => event.type === "collaboration:presence").at(-1);
+    expect((presence?.viewers as Array<{ actorKind?: string }>).every((viewer) => viewer.actorKind !== "agent")).toBe(true);
+  });
+
+  it("uses a fresh reply claim as waiting evidence before its handoff is visible", async () => {
+    const { env, room, sqlite, addSocket } = await fixture();
+    env.SHIBA_AGENT_PRESENCE_V2 = "1";
+    addAgentMember(sqlite);
+    const owner = await addSocket(scope.userId);
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    sqlite.prepare("INSERT INTO collaboration_reply_claims (tenant_id,workspace_id,room_id,trigger_message_id,slot,actor_id,claimed_at) VALUES (?,?,?,?,?,?,?)")
+      .run(identity.tenantId, identity.workspaceId, identity.roomId, "message-claim", "agent:writer", "agent:writer", now);
+    await room.notifyCollaborationChange(identity);
+    const agentStatus = () => (owner.events.filter((event) => event.type === "collaboration:presence").at(-1)?.viewers as Array<Record<string, unknown>>)
+      .find((viewer) => viewer.actorKind === "agent")?.status;
+    expect(agentStatus()).toBe("waiting-on-approval");
+    now += 60_001;
+    await room.alarm();
+    expect(agentStatus()).toBe("idle");
+  });
+
+  it("derives waiting-on-approval and working agent presence server-side when flagged on", async () => {
+    const { env, room, sqlite, addSocket } = await fixture();
+    env.SHIBA_AGENT_PRESENCE_V2 = "1";
+    addAgentMember(sqlite);
+    addAgentHandoff(sqlite, { approvalId: "approval-presence", runId: "run-presence", executor: "executor-presence" });
+    const state = { approvalStatus: "pending", runStatus: undefined as string | undefined };
+    env.WorkOrchestrator = orchestratorEvidence(state) as unknown as Env["WorkOrchestrator"];
+    const owner = await addSocket(scope.userId);
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    await room.notifyCollaborationChange(identity);
+    let agent = (owner.events.filter((event) => event.type === "collaboration:presence").at(-1)?.viewers as Array<Record<string, unknown>>).find((viewer) => viewer.actorKind === "agent");
+    expect(agent).toMatchObject({ label: "Writer", status: "waiting-on-approval", typing: false, cursor: null });
+    expect(String(agent?.viewerId)).toMatch(/^[0-9a-f-]{36}$/i);
+
+    state.approvalStatus = "approved";
+    state.runStatus = "running";
+    now += 60_001;
+    await room.notifyCollaborationChange(identity);
+    agent = (owner.events.filter((event) => event.type === "collaboration:presence").at(-1)?.viewers as Array<Record<string, unknown>>).find((viewer) => viewer.actorKind === "agent");
+    expect(agent).toMatchObject({ label: "Writer", status: "working" });
+  });
+
+  it("flips a killed mid-run agent to idle within the 60 second presence TTL", async () => {
+    const { env, room, sqlite, addSocket } = await fixture();
+    env.SHIBA_AGENT_PRESENCE_V2 = "1";
+    addAgentMember(sqlite);
+    addAgentHandoff(sqlite, { approvalId: "approval-presence", runId: "run-presence", executor: "executor-presence" });
+    const state = { approvalStatus: "approved", runStatus: "running" };
+    env.WorkOrchestrator = orchestratorEvidence(state) as unknown as Env["WorkOrchestrator"];
+    const owner = await addSocket(scope.userId);
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    await room.notifyCollaborationChange(identity);
+    const agentStatus = () => (owner.events.filter((event) => event.type === "collaboration:presence").at(-1)?.viewers as Array<Record<string, unknown>>)
+      .find((viewer) => viewer.actorKind === "agent")?.status;
+    expect(agentStatus()).toBe("working");
+
+    state.runStatus = "cancelled";
+    now += 30_000;
+    await room.notifyCollaborationChange(identity);
+    expect(agentStatus()).toBe("working");
+    now += 30_001;
+    await room.alarm();
+    expect(agentStatus()).toBe("idle");
+  });
+
   it("tracks away/online status and drops viewers that stop heartbeating", async () => {
     const { room, addSocket } = await fixture(); const owner = await addSocket(scope.userId), teammate = await addSocket("teammate@example.test");
     let now = Date.now(); vi.spyOn(Date, "now").mockImplementation(() => now);

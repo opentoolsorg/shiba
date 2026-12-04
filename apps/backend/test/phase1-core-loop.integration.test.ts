@@ -9,7 +9,7 @@ import { createHmac } from "node:crypto";
 import { getAgentByName } from "agents/routing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { createRun } from "../src/runs.js";
 import { stagePrPublishApproval } from "../src/pr-publish-approval.js";
 import type { CodingTaskResult } from "../src/opencode-input.js";
@@ -18,7 +18,7 @@ import {
   formatAgentResult,
   parseAgentToolInput,
 } from "../src/opencode-input.js";
-import { runInputHash } from "@shiba/shared";
+import { runInputHash, storedApprovalInputHash } from "@shiba/shared";
 import { deliverableStorageKey, persistRunDeliverables, verifyExpectedDeliverables } from "../src/run-deliverables.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
@@ -216,7 +216,7 @@ function env(overrides: Partial<Env> = {}): Env {
 }
 
 function agent(overrides: Partial<Env> = {}) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: env(overrides),
     name: "default", messages: [],
     state: { runs: [] } as OrchestratorState,
@@ -226,7 +226,7 @@ function agent(overrides: Partial<Env> = {}) {
   });
 }
 
-async function queueAndApprove(instance: CodingOrchestrator, body: Record<string, unknown> = {}) {
+async function queueAndApprove(instance: WorkOrchestrator, body: Record<string, unknown> = {}) {
   const queued = await instance.onRequest(
     new Request("https://internal/api/runs", {
       method: "POST",
@@ -241,12 +241,12 @@ async function queueAndApprove(instance: CodingOrchestrator, body: Record<string
     }),
   );
   expect(queued.status).toBe(200);
-  const { approvalId } = (await queued.json()) as { approvalId: string };
+  const { approvalId, approvalInputHash } = (await queued.json()) as { approvalId: string; approvalInputHash: string };
   const approved = await instance.onRequest(
     new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester" }),
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester", expectedInputHash: approvalInputHash }),
     }),
   );
   expect(approved.status).toBe(200);
@@ -463,7 +463,7 @@ it("runs the operator-provisioned Slack mention and command journeys through the
 
 
 /** Retained legacy publications carry their original human review authorization. */
-async function seedApprovedHistoricalPull(instance: CodingOrchestrator) {
+async function seedApprovedHistoricalPull(instance: WorkOrchestrator) {
   const fields = { repoUrl: REPO, task: "Add a README", baseBranch: "main", publishPullRequest: true, reviewAfterPublish: true };
   const codingRunId = "agent-tool:historical-publication";
   const coding = {
@@ -482,12 +482,12 @@ async function seedApprovedHistoricalPull(instance: CodingOrchestrator) {
   return { codingRunId };
 }
 
-async function approvePublication(instance: CodingOrchestrator, codingRunId: string) {
+async function approvePublication(instance: WorkOrchestrator, codingRunId: string) {
   const approvalId = `pr-publish:${codingRunId}`;
   await vi.waitFor(() => expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId)?.status).toBe("pending"));
   const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester" }),
+    body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester", expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never) }),
   }));
   expect(approved.status).toBe(200);
   await vi.waitFor(() => expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId)?.execution?.status).toBe("executed"));
@@ -517,10 +517,10 @@ describe("Phase 1 core loop (integration)", () => {
     expect(queued.status).toBe(granted ? 200 : 409);
     expect(mocks.execute).not.toHaveBeenCalled();
     if (!granted) return;
-    const { approvalId } = await queued.json() as { approvalId: string };
+    const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
     const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester" }),
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester", expectedInputHash: approvalInputHash }),
     }));
     expect(approved.status).toBe(200);
     await vi.waitFor(() => expect(instance.state.runs.find((run) => run.runId === `agent-tool:${approvalId}`)?.status).toBe("completed"));
@@ -558,12 +558,12 @@ describe("Phase 1 core loop (integration)", () => {
     expect(queued.status).toBe(200);
     expect(mocks.execute).not.toHaveBeenCalled();
     expect(mocks.destroy).not.toHaveBeenCalled();
-    const { approvalId } = (await queued.json()) as { approvalId: string };
+    const { approvalId, approvalInputHash } = (await queued.json()) as { approvalId: string; approvalInputHash: string };
     const approved = await instance.onRequest(
       new Request("https://internal/api/approvals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester" }),
+        body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester", expectedInputHash: approvalInputHash }),
       }),
     );
     expect(approved.status).toBe(200);
@@ -623,7 +623,7 @@ describe("Phase 1 core loop (integration)", () => {
     expect((await queue("true")).status).toBe(400);
     const queued = await queue(true);
     expect(queued.status).toBe(200);
-    const { approvalId } = await queued.json() as { approvalId: string };
+    const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
     const replay = await queue(false);
     expect(await replay.json()).toMatchObject({ approvalId });
     expect(instance.state.pendingApprovals?.find((row) => row.approvalId === approvalId)).toMatchObject({
@@ -635,7 +635,7 @@ describe("Phase 1 core loop (integration)", () => {
 
     const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester", computer: false }),
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "tester", expectedInputHash: approvalInputHash, computer: false }),
     }));
     expect(approved.status).toBe(200);
     await vi.waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
@@ -865,7 +865,9 @@ describe("Phase 1 core loop (integration)", () => {
     const replay = await postRun(payload);
     expect(replay.status).toBe(200);
     expect(firstBody.approvalInputHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(await replay.json()).toEqual({ ok: true, approvalId: firstBody.approvalId, approvalInputHash: firstBody.approvalInputHash, deduped: true });
+    const replayBody = await replay.json() as Record<string, unknown>;
+    expect(replayBody).toMatchObject({ ok: true, approvalId: firstBody.approvalId, approvalInputHash: firstBody.approvalInputHash, deduped: true });
+    expect(replayBody.approvalExpiresAt).toEqual(expect.any(Number));
     expect(instance.state.pendingApprovals).toHaveLength(1);
   });
 

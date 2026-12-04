@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CURATED_MCP_VENDORS, INTEGRATION_CATALOG } from "@shiba/shared";
+import { AGENT_TEMPLATES, CURATED_MCP_VENDORS, INTEGRATION_CATALOG } from "@shiba/shared";
 import { describe, expect, it } from "vitest";
 import { SKILL_LIBRARY } from "../src/skill-library/index.js";
 
@@ -83,14 +83,38 @@ describe.skipIf(!built)("new marketing pages", () => {
     expect(html).toContain("Catalog entries, not connected accounts.");
     expect(html).toContain("Skills do not connect accounts.");
     expect(html).toContain("No automatic execution or publishing.");
+    expect(html).toContain("A marketplace of capabilities.");
+    expect(html).toContain("No automatic authority.");
+    expect(html).toContain(`${AGENT_TEMPLATES.length} role briefs`);
+    for (const fragment of ["marketplace-employee-templates", "marketplace-plugin-packages", "marketplace-memory-sources"]) {
+      expect(html).toContain(`id="${fragment}"`);
+    }
+    for (const copy of [
+      "Agent package imports",
+      "Memory and private sources",
+      "Nothing is installed, connected, executed, or granted before review.",
+      "Memory is inspectable and forgettable; it is not a marketplace plugin yet.",
+    ]) {
+      expect(html).toContain(copy);
+    }
+    expect(html).toContain('id="catalog-filter"');
+    expect(html).toContain("Showing all catalog entries.");
+    expect(html).toContain("Same marketplace.");
+    expect(html).toContain("Same deployment boundary.");
+    expect(html).toContain("A local self-hosted installation and a cloud deployment use the same authenticated APIs");
+    expect(html).toContain("grant only scoped employee access");
   });
 
   it("publishes distinct, canonical and indexable story and signup pages with light and dark theme support", () => {
     const why = page("why-shiba/index.html");
+    const essay = page("blog/why-i-built-shiba/index.html");
     const waitlist = page("waitlist/index.html");
     expect(why).toContain('href="https://tryshiba.dev/why-shiba/"');
     expect(waitlist).toContain('href="https://tryshiba.dev/waitlist/"');
-    expect(why).toContain("Choosing a tool");
+    expect(why).toContain("AI employees without surrendering the company.");
+    expect(why).toContain("Three claims you can inspect");
+    expect(essay).toContain("Choosing a tool");
+    expect(essay).toContain("I wanted background execution");
     expect(why).not.toMatch(/cloudroom/i);
     expect(waitlist).toContain('id="waitlist-form"');
     expect(waitlist).toContain('name="consent"');
@@ -100,8 +124,8 @@ describe.skipIf(!built)("new marketing pages", () => {
     expect(waitlist).toContain("theme-toggle-btn");
     expect(why).toContain("theme-toggle-btn");
     expect(waitlist).toContain("shiba-theme");
-    // Founder-voice narrative body copy, not just layout chrome.
-    expect(why).toContain("I wanted background execution");
+    // Founder-voice narrative body copy lives on the blog essay; the buyer page keeps the licence claim.
+    expect(essay).toContain("I wanted background execution");
     expect(why).toContain("AGPL-3.0-only");
   });
 });

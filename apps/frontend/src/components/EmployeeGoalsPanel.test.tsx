@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { storedApprovalInputHash } from "@shiba/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { EmployeeGoalDetail } from "@shiba/shared";
@@ -162,7 +163,10 @@ describe("EmployeeGoalsPanel", () => {
     fireEvent.click(approve);
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url === "/api/approvals" && init?.method === "POST")).toBe(true));
     const decision = fetchMock.mock.calls.find(([url, init]) => url === "/api/approvals" && init?.method === "POST");
-    expect(JSON.parse(String(decision?.[1]?.body))).toEqual({ threadKey: "owner@example.test", approvalId: "approval-1", approved: true });
+    const decisionBody = JSON.parse(String(decision?.[1]?.body)) as Record<string, unknown>;
+    expect(decisionBody).toMatchObject({ threadKey: "owner@example.test", approvalId: "approval-1", approved: true });
+    // Regression: employee-goal decisions must be hash-bound like the canonical dashboard path.
+    expect(decisionBody.expectedInputHash).toBe(storedApprovalInputHash(frozenApproval as never));
   });
 
   it("saves plan edits as a new immutable version using the current CAS revision", async () => {

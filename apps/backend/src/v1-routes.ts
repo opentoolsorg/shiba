@@ -139,7 +139,7 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
   const ctx: V1Context = { request, env, url, principal, forward: async (method, path, input) => {
     const resolved = await (deps.resolveTarget ?? resolveRunStoreTarget)(request, env, url, principal.principal);
     if ("error" in resolved) return resolved.error;
-    const stub = await (deps.getStub ?? (async (bindings, name) => getAgentByName(bindings.CodingOrchestrator, name)))(env, resolved.agentName);
+    const stub = await (deps.getStub ?? (async (bindings, name) => getAgentByName(bindings.WorkOrchestrator, name)))(env, resolved.agentName);
     const headers = new Headers(request.headers);
     headers.set(LOCAL_INTAKE_HEADER, LOCAL_INTAKE_DASHBOARD);
     headers.delete(AGENT_PRINCIPAL_HEADER);
@@ -209,7 +209,7 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
   }
   const resolved = await (deps.resolveTarget ?? resolveRunStoreTarget)(request, env, url, principal.principal);
   if ("error" in resolved) return resolved.error;
-  const stub = await (deps.getStub ?? (async (bindings, name) => getAgentByName(bindings.CodingOrchestrator, name)))(env, resolved.agentName);
+  const stub = await (deps.getStub ?? (async (bindings, name) => getAgentByName(bindings.WorkOrchestrator, name)))(env, resolved.agentName);
   const forward = async (method: string, path: string, input?: Record<string, unknown>) => {
     const headers = new Headers(request.headers);
     headers.delete(LOCAL_INTAKE_HEADER);

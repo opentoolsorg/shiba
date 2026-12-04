@@ -104,7 +104,7 @@ export async function handleWebSessions(request: Request, env: Env): Promise<Res
   if (auth.principal) return Response.json({ error: "Human session required." }, { status: 403 });
 
   const userId = (await resolveUserId(request, env)) ?? "default";
-  const stub = await getAgentByName(env.CodingOrchestrator, userId);
+  const stub = await getAgentByName(env.WorkOrchestrator, userId);
   // Team selectors cannot expose the caller's legacy/base DO or another team's sessions.
   {
     const encodedId = roomAlias?.[1] ?? url.pathname.match(/^\/api\/sessions\/([^/]+)/)?.[1];
@@ -441,7 +441,7 @@ export async function handleWebSessions(request: Request, env: Env): Promise<Res
       //    cleanup may be incomplete.
       let teardownFailed = false;
       try {
-        const sessionStub = await getAgentByName(env.CodingOrchestrator, sessionAgentName);
+        const sessionStub = await getAgentByName(env.WorkOrchestrator, sessionAgentName);
         const teardownRes = await sessionStub.fetch(
           `https://internal/internal/session-teardown${force ? "?force=true" : ""}`,
           { method: "POST" },

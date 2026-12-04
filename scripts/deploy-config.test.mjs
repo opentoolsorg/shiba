@@ -113,9 +113,9 @@ test("normal deploy paths bind the canonical connector selector", () => {
   const stack = readFileSync(new URL("../alchemy.run.ts", import.meta.url), "utf8");
   const configVars = stack.match(/\.\.\.configVars\(\[([\s\S]*?)\]\)/)?.[1];
   assert.match(configVars ?? "", /"CONNECTOR_PROVIDER"/);
-  assert.match(stack, /\bCONNECTOR_PROVIDER: "openconnector"/);
+  assert.match(stack, /\bCONNECTOR_PROVIDER: "composio"/);
   for (const path of ["wrangler.jsonc", "wrangler.dogfood.jsonc"]) {
     const config = readFileSync(new URL(`../apps/backend/${path}`, import.meta.url), "utf8");
-    assert.match(config, /"CONNECTOR_PROVIDER": "openconnector"/);
+    assert.match(config, /"CONNECTOR_PROVIDER": "composio"/);
   }
 });

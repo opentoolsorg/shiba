@@ -1,6 +1,7 @@
 import type { Env } from "../../env.js";
 import { OpenConnectorIntegrationProvider } from "../../adapters/connector/openconnector/provider.js";
 import { NoneConnectorProvider } from "../../adapters/connector/none/provider.js";
+import { ComposioConnectorProvider } from "../../adapters/connector/composio/provider.js";
 import type { ConnectorProvider } from "./provider.js";
 import type { FetchImpl } from "./types.js";
 
@@ -13,9 +14,16 @@ export interface ConnectorDependencies {
 export function createConnectorProvider(env: Env, dependencies: ConnectorDependencies = {}): ConnectorProvider {
   if (dependencies.provider) return dependencies.provider;
   const selected = env.CONNECTOR_PROVIDER?.trim().toLowerCase();
+  if (selected === "composio") return new ComposioConnectorProvider({ env, fetchImpl: dependencies.fetchImpl });
   if (selected && selected !== "openconnector") return new NoneConnectorProvider();
-  // Preserve the existing default, including its unconfigured health response.
-  return new OpenConnectorIntegrationProvider({ env, fetchImpl: dependencies.fetchImpl });
+  if (selected === "openconnector") return new OpenConnectorIntegrationProvider({ env, fetchImpl: dependencies.fetchImpl });
+  // Migration-safe legacy fallback: only existing deployments with actual
+  // OpenConnector configuration keep the unswitched legacy adapter. Every
+  // other unset selector means Composio, matching new deployment config.
+  if (env.OPEN_CONNECTOR || env.OPEN_CONNECTOR_URL || env.OPEN_CONNECTOR_ADMIN_TOKEN || env.OPEN_CONNECTOR_RUNTIME_TOKEN) {
+    return new OpenConnectorIntegrationProvider({ env, fetchImpl: dependencies.fetchImpl });
+  }
+  return new ComposioConnectorProvider({ env, fetchImpl: dependencies.fetchImpl });
 }
 
 // Only a context key is shared. Each environment owns its injected provider.

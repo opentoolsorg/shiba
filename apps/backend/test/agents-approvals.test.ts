@@ -255,8 +255,9 @@ describe("ApprovalsView unified pending list", () => {
     expect(markup).toContain("via default");
     // Stored cards: kind labels + agent line + frozen args.
     expect(markup).toContain("Email send");
-    expect(markup).toContain("via agent-a@shiba.dev");
-    expect(markup).toContain("via slack:C123");
+    expect(markup).toContain("Actor");
+    expect(markup).toContain("agent-a@shiba.dev");
+    expect(markup).toContain("slack:C123");
     expect(markup).toContain("publishPullRequest");
     expect(markup.match(/Approve/g)?.length).toBeGreaterThanOrEqual(3);
     expect(markup).toContain("Reject");
@@ -281,6 +282,6 @@ describe("ApprovalsView unified pending list", () => {
       }),
     );
     expect(markup).toContain("Email delete");
-    expect(markup).toContain("via agent-b@shiba.dev");
+    expect(markup).toContain("agent-b@shiba.dev");
   });
 });

@@ -24,7 +24,7 @@ const BEN = "ben@example.test";
 async function fixture() {
   const { database, sqlite } = customAgentD1();
   databases.push(sqlite);
-  const env = { AGENT_AUDIT: database, CodingOrchestrator: {} } as unknown as Env;
+  const env = { AGENT_AUDIT: database, WorkOrchestrator: {} } as unknown as Env;
   const workspace = await createTeamWorkspace(env, ADA, { name: "Palette" }, 1);
   const invite = await createTeamWorkspaceInvitation(env, workspace.workspaceId, ADA, { email: BEN, role: "member" }, 2);
   await acceptTeamWorkspaceInvitation(env, BEN, invite.token, 3);

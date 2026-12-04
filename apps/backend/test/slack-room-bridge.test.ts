@@ -33,7 +33,7 @@ vi.mock("agents/routing", () => ({
   routeAgentRequest: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 const SIGNING_SECRET = "local-signed-event-test-secret";
 

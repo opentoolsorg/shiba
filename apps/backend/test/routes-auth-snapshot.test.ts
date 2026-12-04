@@ -30,7 +30,7 @@ vi.mock("agents/routing", () => ({
   routeAgentRequest: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 // --- Binding fakes ---------------------------------------------------------
 
@@ -320,6 +320,7 @@ const ROUTES: RouteCase[] = [
   post("/api/workspaces/ws_1/work/task_1/archive", 401, "team-work-routes"),
   get("/api/workspaces/ws_1/primary-bot", 401, "collaboration-primary-bot-routes"),
   get("/api/needs-you", 401, "team-work-routes"),
+  get("/api/operational-inbox", 401, "operational-inbox-routes"),
   get("/api/collaboration/rooms/room_1", 401, "collaboration-room-routes"),
   get("/api/collaboration/rooms/room_1/realtime", 401, "collaboration-room-routes realtime"),
   get("/api/collaboration/handoffs/h_1/artifacts/0", 401, "collaboration-room-routes"),
@@ -356,8 +357,8 @@ const ROUTES: RouteCase[] = [
   get("/api/founder-reconciliation-schedules", 401, "founder-reconciliation-schedule-routes"),
   get("/api/founder-reconciliation-slack", 401, "founder-reconciliation-slack-routes"),
   get("/api/founder-stripe-slack", 401, "founder-automatic-slack-stripe-routes"),
-  get("/agents/coding-orchestrator/some-agent", 401, "DO route — gated before agent fetch"),
-  get("/agents/coding-orchestrator", 401, "DO route root — gated"),
+  get("/agents/work-orchestrator/some-agent", 401, "DO route — gated before agent fetch"),
+  get("/agents/work-orchestrator", 401, "DO route root — gated"),
   get("/agents/opencode-agent/x", 401, "routeAgentRequest — gated"),
   get("/internal/mailbox/inbox", 401, "internal paths gated like everything else"),
   get("/api/definitely-not-a-route", 401, "unmatched /api/* hits the identity gate before the JSON-404 fallback"),

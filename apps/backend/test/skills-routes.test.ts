@@ -73,6 +73,30 @@ describe("authenticated versioned skills", () => {
     expect(resolved?.instructions).toContain(`${id}@2`);
   });
 
+  it("keeps the active pin executable while a newer edit waits for review and activation", async () => {
+    const bindings = env();
+    const createdResponse = await handleSkills(request("", "POST", content("Runbook", "Use the approved steps.")), bindings);
+    const id = String((await createdResponse!.json() as { skill: { id: string } }).skill.id);
+    await handleSkills(request(`/${id}/review`, "POST", { version: 1, reviewedInstructions: "Use the approved steps." }), bindings);
+    await handleSkills(request(`/${id}/activate`, "POST", { version: 1, reviewedInstructions: "Use the approved steps." }), bindings);
+
+    const updated = await handleSkills(request(`/${id}`, "PATCH", {
+      ...content("Runbook", "Use the replacement steps."), expectedVersion: 1,
+    }), bindings);
+    expect(await updated?.json()).toMatchObject({ skill: { version: 2, status: "active", activeVersion: 1 } });
+    const originalPin = [{ skillId: id, version: 1 }];
+    const resolvedOriginal = await resolveSkillPins(bindings, "self-hosted", "owner@example.test", originalPin);
+    expect(resolvedOriginal?.instructions).toContain("Use the approved steps.");
+    expect(resolvedOriginal?.instructions).not.toContain("replacement steps");
+    expect(await resolveSkillPins(bindings, "self-hosted", "owner@example.test", [{ skillId: id, version: 2 }])).toBeNull();
+
+    await handleSkills(request(`/${id}/review`, "POST", { version: 2, reviewedInstructions: "Use the replacement steps." }), bindings);
+    expect(await resolveSkillPins(bindings, "self-hosted", "owner@example.test", originalPin)).not.toBeNull();
+    await handleSkills(request(`/${id}/activate`, "POST", { version: 2, reviewedInstructions: "Use the replacement steps." }), bindings);
+    expect(await resolveSkillPins(bindings, "self-hosted", "owner@example.test", originalPin)).toBeNull();
+    expect((await resolveSkillPins(bindings, "self-hosted", "owner@example.test", [{ skillId: id, version: 2 }]))?.instructions).toContain("replacement steps");
+  });
+
   it("filters org discovery and hides another owner's drafts and inactive versions", async () => {
     const bindings = env();
     const createdResponse = await handleSkills(request("", "POST", content("Private draft", "Do not expose.")), bindings);

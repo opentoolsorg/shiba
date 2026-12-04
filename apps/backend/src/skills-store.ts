@@ -182,8 +182,8 @@ export async function updateSkill(
   const guard = teamSkillWriteGuard(orgId, ownerId, options.teamGrant);
   const changes = await env.AGENT_AUDIT.batch([
     env.AGENT_AUDIT.prepare(
-      `UPDATE skills SET version = ?, status = 'draft', reviewed_version = NULL,
-       reviewed_instructions = NULL, updated_at = ?
+      `UPDATE skills SET version = ?, status = CASE WHEN status = 'active' AND active_version IS NOT NULL THEN 'active' ELSE 'draft' END,
+       reviewed_version = NULL, reviewed_instructions = NULL, updated_at = ?
        WHERE id = ? AND org_id = ? AND owner_id = ? AND version = ?${guard.sql}`,
     ).bind(next, now, id, orgId, ownerId, current.version, ...guard.values),
     env.AGENT_AUDIT.prepare(
@@ -212,7 +212,8 @@ export async function reviewSkill(
   }
   const guard = teamSkillWriteGuard(orgId, ownerId, options.teamGrant);
   const result = await env.AGENT_AUDIT.prepare(
-    `UPDATE skills SET status = 'review', reviewed_version = ?, reviewed_instructions = ?, updated_at = ?
+    `UPDATE skills SET status = CASE WHEN status = 'active' AND active_version IS NOT NULL AND active_version <> version THEN 'active' ELSE 'review' END,
+     reviewed_version = ?, reviewed_instructions = ?, updated_at = ?
      WHERE id = ? AND org_id = ? AND owner_id = ? AND version = ? AND status = ? AND reviewed_version IS ?${guard.sql}`,
   ).bind(version, reviewedInstructions, now, id, orgId, ownerId, version, current.status, current.reviewedVersion ?? null, ...guard.values).run();
   if (result.meta.changes !== 1) throw new Error("review_mismatch");
@@ -232,13 +233,14 @@ export async function activateSkill(
   const current = await getSkill(env, orgId, ownerId, id);
   if (!current) return null;
   if (
-    current.status !== "review" || current.version !== version || current.reviewedVersion !== version ||
+    (current.status !== "review" && !(current.status === "active" && current.activeVersion !== current.version)) ||
+    current.version !== version || current.reviewedVersion !== version ||
     current.reviewedInstructions !== reviewedInstructions || current.content.instructions !== reviewedInstructions
   ) throw new Error("review_required");
   const guard = teamSkillWriteGuard(orgId, ownerId, options.teamGrant);
   const result = await env.AGENT_AUDIT.prepare(
     `UPDATE skills SET status = 'active', active_version = ?, updated_at = ?
-     WHERE id = ? AND org_id = ? AND owner_id = ? AND status = 'review' AND reviewed_version = ? AND version = ?${guard.sql}`,
+     WHERE id = ? AND org_id = ? AND owner_id = ? AND (status = 'review' OR (status = 'active' AND active_version <> version)) AND reviewed_version = ? AND version = ?${guard.sql}`,
   ).bind(version, now, id, orgId, ownerId, version, version, ...guard.values).run();
   if (result.meta.changes !== 1) throw new Error("review_required");
   return getSkill(env, orgId, ownerId, id);
@@ -272,20 +274,28 @@ export async function resolveSkillPins(
   const pins: SkillPin[] = [];
   const sections: string[] = [];
   for (const ref of requested) {
-    const skill = await getSkill(env, orgId, ownerId, ref.skillId, { includeSharedActive: true });
-    if (!skill || skill.status !== "active" || skill.activeVersion !== ref.version || skill.version !== ref.version) return null;
+    const row = await env.AGENT_AUDIT.prepare(
+      `SELECT s.status, s.active_version, v.skill_id, v.org_id, v.owner_id, v.version AS content_version,
+              v.name, v.instructions, v.source_url, v.created_at AS content_created_at
+       FROM skills s JOIN skill_versions v ON v.skill_id = s.id AND v.version = ?
+       WHERE s.org_id = ? AND s.id = ? AND (s.owner_id = ? OR s.status = 'active')`,
+    ).bind(ref.version, orgId, ref.skillId, ownerId).first();
+    const content = row ? versionFromRow(row as Record<string, unknown>) : null;
+    const status = row?.status;
+    const activeVersion = row?.active_version == null ? undefined : Number(row.active_version);
+    if (!content || status !== "active" || activeVersion !== ref.version) return null;
     const pin: SkillPin = {
-      skillId: skill.id,
-      version: skill.version,
-      name: skill.content.name,
-      ...(skill.content.sourceUrl ? { sourceUrl: skill.content.sourceUrl } : {}),
+      skillId: content.skillId,
+      version: ref.version,
+      name: content.name,
+      ...(content.sourceUrl ? { sourceUrl: content.sourceUrl } : {}),
     };
     pins.push(pin);
     sections.push([
       `Skill: ${pin.name} (${pin.skillId}@${pin.version})`,
       ...(pin.sourceUrl ? [`Source: ${pin.sourceUrl}`] : []),
       "Reviewed instructions:",
-      skill.content.instructions,
+      content.instructions,
     ].join("\n"));
   }
   return { pins, instructions: sections.length ? `Skills:\n${sections.join("\n\n")}` : "" };
@@ -302,8 +312,8 @@ export async function areSkillPinsActive(
   for (const pin of pins) {
     const row = await env.AGENT_AUDIT.prepare(
       `SELECT 1 AS active FROM skills
-       WHERE id = ? AND org_id = ? AND status = 'active' AND version = ? AND active_version = ?`,
-    ).bind(pin.skillId, orgId, pin.version, pin.version).first();
+       WHERE id = ? AND org_id = ? AND status = 'active' AND active_version = ?`,
+    ).bind(pin.skillId, orgId, pin.version).first();
     if (!row) return false;
   }
   return true;

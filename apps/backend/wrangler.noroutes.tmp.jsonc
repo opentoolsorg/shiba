@@ -28,7 +28,7 @@
     "CODING_MODEL": "google/gemini-3.5-flash-lite",
     "RUNTIME": "sandbox",
     // Must match containers.instance_type. Deploy-time size knob.
-    "INSTANCE_TYPE": "standard-1",
+    "INSTANCE_TYPE": "standard-3",
     // Public hostname of this Worker (e.g. "shiba.example.com") — used to
     // mint sandbox preview URLs and absolute screenshot links for PRs.
     // Empty = PR screenshot capture disabled (capture fails safe, never fails the run).
@@ -94,7 +94,7 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "CodingOrchestrator", "class_name": "CodingOrchestrator" },
+      { "name": "WorkOrchestrator", "class_name": "WorkOrchestrator" },
       { "name": "OpenCodeAgent", "class_name": "OpenCodeAgent" },
       { "name": "Sandbox", "class_name": "Sandbox" },
       { "name": "Automations", "class_name": "Automations" },
@@ -146,7 +146,7 @@
       "class_name": "Sandbox",
       "name": "shiba-ai-coworker-sandbox",
       "image": "./Dockerfile",
-      "instance_type": "standard-1",
+      "instance_type": "standard-3",
       "max_instances": 5,
     },
   ],
@@ -163,5 +163,6 @@
     // alchemy deploy left this tag on the published script; wrangler must
     // see it so it doesn't re-apply already-existing DO migrations.
     { "tag": "alchemy:v10" },
+    { "tag": "v20", "renamed_classes": [{ "from": "CodingOrchestrator", "to": "WorkOrchestrator" }] },
   ],
 }

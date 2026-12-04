@@ -9,7 +9,7 @@ function Logo({ item }: { item: FeaturedCatalogItem }): JSX.Element {
   return <img src={item.logo} alt="" className="size-8 shrink-0 object-contain" onError={() => setFailed(true)} />;
 }
 
-/** Shown only while OpenConnector is not set up; renders nothing for a configured provider. */
+/** Shown only while the selected connector provider is not set up. */
 export function IntegrationsSetupCard({ workspaceId }: { workspaceId?: string }): JSX.Element | null {
   const [catalog, setCatalog] = useState<SetupCatalog | null>(null);
   const cardRef = useRef<HTMLElement>(null);

@@ -15,6 +15,20 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Completed runs can be saved as compiled skill drafts from the dashboard. The
+  compile preview parameterizes user-specific values, removes credential-shaped
+  values before storage, and saves only a draft that still needs review,
+  activation, and a fresh run approval before replay.
+- Meeting capture foundation: authenticated manual transcript intake accepts pasted
+  text or uploaded WebVTT/plain text, a workflow-owned summarization step produces
+  structured draft artifacts, and optional channel delivery is gated by an exact
+  meeting-summary publication approval. Teams Graph transcript webhook setup is
+  documented but not implemented because the current Teams adapter cannot fetch
+  transcripts.
+- Unified operational inbox at `/operations/`: a read-only triage view aggregating
+  pending approvals, failed or stalled automation occurrences, stalled delegations,
+  stale active runs, and leaked sandbox processes, with links back to the owning
+  operational surfaces.
 - Agent definition import for Claude Code, Codex, Cursor, and OpenClaw source
   files. The employees area can paste or upload static definitions, review the
   parsed employee bundle and untranslated-field notes, then create only an
@@ -74,6 +88,9 @@ How to use this file:
 ### Security
 - SDK error redaction now covers compact device access JWTs and `shdr_`
   device refresh tokens in addition to existing API-key and bearer redaction.
+
+### Fixed
+- Cloud sandbox containers now default to `standard-3` so the current multi-harness image can unpack within the instance disk with documented runtime headroom.
 
 ### Changed
 - Self-hosted Alchemy bootstrap now applies the append-only D1 migration history

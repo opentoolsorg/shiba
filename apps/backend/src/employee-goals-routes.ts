@@ -155,7 +155,7 @@ async function readExecutionProjection(env: Env, auth: GoalRequestAuth, detail: 
   const runId = newestLink(detail, "run")?.runId;
   if (!approval || !runId) return undefined;
   try {
-    const stub = await getAgentByName(env.CodingOrchestrator, auth.runStoreUserId);
+    const stub = await getAgentByName(env.WorkOrchestrator, auth.runStoreUserId);
     const [runResponse, approvalsResponse] = await Promise.all([
       stub.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`),
       stub.fetch("https://internal/api/approvals"),

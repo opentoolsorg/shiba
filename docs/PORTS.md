@@ -58,49 +58,42 @@ names remain `listCatalog`, `searchActions`, `listConnections`, `beginConnect`,
 `disconnect` and `executeTool` to preserve callers and response shapes.
 
 `registry.ts` creates adapters from an environment and accepts a provider
-instance for dependency injection. Set `CONNECTOR_PROVIDER=openconnector` for
-the current service or `CONNECTOR_PROVIDER=none` to disable it. With no selector,
-the registry preserves the existing OpenConnector default. Adapter selection is
-reported by `adapterId`; the existing integration wire identifier stays
-`openconnector` for compatibility with current shared schemas.
+instance for dependency injection. `CONNECTOR_PROVIDER=composio` is the deployment
+configuration, `openconnector` remains the legacy self-hosted
+migration path, and `none` disables the port. Adapter selection is reported by
+`adapterId`; public wire responses use `provider: "composio"`,
+`"openconnector"`, or `"none"` so clients can render setup instructions truthfully.
+An unset selector preserves legacy OpenConnector only when OpenConnector
+configuration is already present; otherwise it selects Composio.
 
-The OpenConnector adapter supports OAuth redirects. API-key and custom-credential
-accounts remain operator-managed and cannot acquire execution authority through
-this OAuth path. Its capabilities declare this limit. Supporting a credential
-form requires a separate approved enrollment path; this extraction adds none.
+The Composio adapter supports OAuth Connect Links. All Composio HTTP access
+stays inside `adapters/connector/composio/`; the rest of the Worker sees only
+the port. Composio user ids are server-derived digests, never raw Shiba user
+ids. Owned account ids and authorization fingerprints bind the external user,
+toolkit, connected account, and auth config, so a replacement consent
+generation cannot borrow the old approval. Owned account reads follow bounded
+`next_cursor` pagination and fail closed on repeated or non-terminating cursors
+so consent reconciliation, execution ownership, and disconnect see every owned
+account. `approvedConnectionId`, `approvedUntil`, and `beforeDispatch` remain
+Worker-owned permission checks after provider preflight. Cancellation before
+dispatch is marked `cancelledBeforeDispatch` because no external effect was
+possible; cancellation after dispatch remains outcome-unknown. Composio account
+deletion with a revocation job reports that job as `revocation_pending`, and a
+successful delete without a job is also unconfirmed rather than complete.
+
+The OpenConnector adapter remains for migration. Its API-key and
+custom-credential accounts remain operator-managed and cannot acquire execution
+authority through this OAuth path.
 
 `ConnectorProviderError` distinguishes `not_configured`, `auth_expired`,
-`forbidden`, `rate_limited` and `unavailable`. Missing configuration must produce
+`forbidden`, `rate_limited`, `unavailable`, `cancelled`, and `revocation_pending`. Missing configuration must produce
 a setup state. Catalog and connections reads return HTTP 200 with
 `configured:false` when setup is absent. Provider failures never include upstream
-response bodies.
-
-Permissions remain Worker-owned: `approvedConnectionId` binds the current consent
-generation, `approvedUntil` bounds human approval, and `beforeDispatch` rechecks
-trusted authority after provider preflight. These fields are internal function
-arguments, never model input or browser authority. The port does not replace
-workspace, employee or exact-action checks.
+response bodies or credentials.
 
 The reusable contract suite is `ports/connector/contract.ts`, registered by
-`test/connector-port.test.ts` for both adapters. It exercises a fake gateway;
-existing provider and route tests retain coverage of the service protocol and
-security boundaries.
-
-## Adding Composio
-
-1. Implement `ConnectorProvider` under `adapters/connector/composio/`. Keep all
-   Composio SDK or HTTP access inside that directory.
-2. Map app/action/auth metadata and owned account identifiers to the port types.
-   Preserve server-derived identity, consent generations, cancellation and the
-   final permission hook. Declare only capabilities the implementation supports.
-3. Translate service errors to `ConnectorProviderError`; keep credentials and
-   upstream error bodies out of returned errors.
-4. Add the adapter to the single connector registry and register a fake-gateway
-   factory with `connectorProviderContract`. Run the same contract suite and add
-   service-specific tests for identity and authorization behavior.
-5. Extend shared wire identifiers and credential-form contracts in a separate
-   behavior change with API and frontend coverage before enabling the adapter.
-
-No Composio implementation or dependency is included here. PR #260 owns the
-richer integrations setup card; this extraction keeps the route change to the
-unconfigured read response.
+`test/connector-port.test.ts` for Composio, OpenConnector, and `none`. It
+exercises fake provider transports for catalog, scoping, connect, revoke,
+approval-gated execution, cancellation hooks, and error classification. Live
+Composio account connection still requires real provider verification before
+deployment adoption.

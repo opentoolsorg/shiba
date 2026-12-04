@@ -194,6 +194,7 @@ const HARNESS_OPTIONS: { value: string; label: string; desc: string }[] = [
     desc: "Your ChatGPT subscription — no AI Gateway token",
   },
   { value: "pi", label: "Pi", desc: "Earendil Pi agent — Anthropic, OpenAI, Google, xAI" },
+  { value: "builtin", label: "Shiba agent", desc: "Shiba's built-in agent — any API-key model, no CLI" },
 ];
 
 // Only these harnesses declare local support — the backend refuses anything
@@ -1404,6 +1405,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                           {active ? <Check className="size-2.5 text-[var(--primary-text)]" /> : null}
                         </span>
                         <span className="flex-1 truncate">{skill.name}</span>
+                        <span className="font-mono text-[10px] text-[var(--muted-foreground-2)]">v{skill.activeVersion ?? skill.version}</span>
                       </button>
                     );
                   })

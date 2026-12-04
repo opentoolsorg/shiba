@@ -1,17 +1,18 @@
 /** Deterministic capture checks; these do not assess a document's semantic quality. */
 import {
-  deliverableByteLimit,
-  deliverableBudget,
-  deliverableBudgetLimits,
-  deliverableExtension,
-  deliverableMediaType,
-  expectedDeliverablesSchema,
-  hasDeliverableMagic,
-  isBinaryDeliverablePath,
-  type RunDeliverable,
-  type RunResultArtifact,
-  type RunArtifactBundle,
-} from "@shiba/shared";
+ deliverableByteLimit,
+ deliverableBudget,
+ deliverableBudgetLimits,
+ deliverableExtension,
+ deliverableMediaType,
+ expectedDeliverablesSchema,
+ hasDeliverableMagic,
+ isBinaryDeliverablePath,
+ type RunDeliverable,
+ type RunResultArtifact,
+ type RunArtifactBundle,
+ RESEARCH_SOURCE_ID_PATTERN,
+ extractBracketedSourceIds } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { assertWorkspaceArtifactConfiguration, createArtifactDownloadUrl, type ArtifactDownloadClaims } from "./artifact-download.js";
 import { prepareWorkspaceArchive } from "./workspace-archive.js";
@@ -153,6 +154,57 @@ function containsBinaryControl(content: string): boolean {
   return false;
 }
 
+/**
+ * Typed shape of the research source ledger the role template instructs the
+ * model to produce. Validation is structural verification, not a live-content
+ * claim: it proves the ledger is a well-formed array of traceable source
+ * records, never that the sources say what the report asserts.
+ */
+export function validateResearchSourceLedger(content: string): void {
+  let parsed: unknown;
+  try { parsed = JSON.parse(content); } catch {
+    throw new Error("Deliverable research/sources.json is not valid JSON.");
+  }
+  if (!Array.isArray(parsed)) throw new Error("Deliverable research/sources.json must be a JSON array of source records.");
+  const seenIds = new Set<string>();
+  for (const [index, entry] of parsed.entries()) {
+    const label = `research/sources.json entry ${index + 1}`;
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Deliverable ${label} must be an object.`);
+    }
+    const record = entry as Record<string, unknown>;
+    if (typeof record.id !== "string" || !record.id.trim()) throw new Error(`Deliverable ${label} is missing a non-empty "id".`);
+    if (!RESEARCH_SOURCE_ID_PATTERN.test(record.id)) {
+      throw new Error(`Deliverable ${label} "id" must match the canonical grammar [a-z][a-z0-9-]{0,31}.`);
+    }
+    if (seenIds.has(record.id)) throw new Error(`Deliverable research/sources.json has duplicate id "${record.id}".`);
+    seenIds.add(record.id);
+    if (typeof record.title !== "string" || !record.title.trim()) throw new Error(`Deliverable ${label} is missing a non-empty "title".`);
+    const hasUrl = typeof record.url === "string" && record.url.trim() !== "";
+    const hasPath = typeof record.path === "string" && record.path.trim() !== "";
+    if (!hasUrl && !hasPath) throw new Error(`Deliverable ${label} needs a non-empty "url" or "path".`);
+    if (typeof record.evidence !== "string" || !record.evidence.trim()) {
+      throw new Error(`Deliverable ${label} is missing "evidence" describing what was actually used from the source.`);
+    }
+    if (record.accessedAt !== undefined && record.accessedAt !== null && typeof record.accessedAt !== "string") {
+      throw new Error(`Deliverable ${label} has a non-string "accessedAt".`);
+    }
+    if (record.accessLimitations !== undefined && record.accessLimitations !== null && typeof record.accessLimitations !== "string") {
+      throw new Error(`Deliverable ${label} has a non-string "accessLimitations".`);
+    }
+  }
+}
+
+/** Ids recorded in the ledger must actually be cited in the report when both are captured. */
+export function researchSourceIds(content: string): string[] {
+  try {
+    const parsed = JSON.parse(content);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry) => typeof entry === "object" && entry !== null && typeof (entry as { id?: unknown }).id === "string")
+      .map((entry) => (entry as { id: string }).id);
+  } catch { return []; }
+}
+
 /** Only the approved paths become artifacts, in the approved order. */
 export async function verifyExpectedDeliverables(
   expected: string[] | undefined,
@@ -205,9 +257,27 @@ export async function verifyExpectedDeliverables(
         throw new Error(`Deliverable ${path} is not valid JSON.`);
       }
     }
+    if (path === "research/sources.json") validateResearchSourceLedger(content);
     const digest = await crypto.subtle.digest("SHA-256", encoded);
     const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
     artifacts.push({ path, mediaType: mediaType(path), bytes: encoded.byteLength, sha256, content, ...(encoding ? { encoding } : {}) });
+  }
+  const sourcesArtifact = artifacts.find((artifact) => artifact.path === "research/sources.json");
+  const reportArtifact = artifacts.find((artifact) => artifact.path === "research/report.md");
+  if (sourcesArtifact && reportArtifact) {
+    // Citations are bracketed ids ([s1]) per the canonical contract; a bare
+    // substring match would let "s1" pass inside "s10" or unrelated prose, and
+    // every bracketed citation must resolve to a ledger id.
+    const ledgerIds = researchSourceIds(sourcesArtifact.content);
+    const citations = extractBracketedSourceIds(reportArtifact.content);
+    const unknown = [...new Set(citations)].filter((id) => !ledgerIds.includes(id));
+    if (unknown.length) {
+      throw new Error(`Deliverable research/report.md cites unknown source ids (${unknown.join(", ")}) not present in research/sources.json.`);
+    }
+    const uncited = ledgerIds.filter((id) => !citations.includes(id));
+    if (uncited.length > 0) {
+      throw new Error(`Deliverable research/sources.json records ${uncited.map((id) => `"${id}"`).join(", ")} never cited in research/report.md; citations must trace to the ledger.`);
+    }
   }
   return artifacts;
 }

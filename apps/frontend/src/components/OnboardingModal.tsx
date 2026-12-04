@@ -79,7 +79,11 @@ export const OPERATOR_STEPS = [
     detail:
       "The dashboard cannot infer Cloudflare plan eligibility from a successful HTTP response. Review container provisioning, Durable Object migrations and account limits before deployment.",
     codeSnippet: `// wrangler.jsonc
-"migrations": [{ "tag": "v1", "new_sqlite_classes": ["CodingOrchestrator", "OpenCodeAgent", "Sandbox"] }]`,
+"migrations": [
+  { "tag": "v1", "new_sqlite_classes": ["CodingOrchestrator", "OpenCodeAgent", "Sandbox"] },
+  // ...later tags, then the data-preserving rename:
+  { "tag": "v20", "renamed_classes": [{ "from": "CodingOrchestrator", "to": "WorkOrchestrator" }] }
+]`,
     planRef: "PLAN.md §5 (T1)",
     docAnchor: "2-infrastructure-setup-planmd-5-t1t2",
   },
@@ -278,7 +282,7 @@ export function OnboardingModal({
           <section aria-label="Setup paths" className="border border-[var(--border-1)] bg-[var(--bg)] p-3 text-xs">
             <p className="text-[var(--muted-foreground-2)]">Start with an optional employee role and a draft task. Review actual connection status and supported runtimes before approving work.</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {[["/custom-agents/", "Choose employees"], ["/providers/", "Claude and Codex providers"], ["/remote/", "Pair a computer"], ["/integrations/", "Apps and MCP servers"], ["/skills/", "Review skills"]].map(([href, label]) => <a key={href} href={href} className="inline-flex min-h-11 items-center border border-[var(--border-1)] px-3 text-[var(--text-link)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{label}</a>)}
+              {[["/custom-agents/", "Choose employees"], ["/settings/?tab=providers", "Claude and Codex providers"], ["/settings/?tab=remote", "Pair a computer"], ["/settings/?tab=integrations", "Apps and MCP servers"], ["/memory/?tab=skills", "Review skills"]].map(([href, label]) => <a key={href} href={href} className="inline-flex min-h-11 items-center border border-[var(--border-1)] px-3 text-[var(--text-link)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{label}</a>)}
             </div>
           </section>
           {CORE_STEPS.map((step, idx) => {

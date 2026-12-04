@@ -4,7 +4,7 @@ import worker, {
   Automations,
   BrowserSession,
   ChatGptAuth,
-  CodingOrchestrator,
+  WorkOrchestrator,
   ConversationRoom,
   DiscordGateway,
   EmailDirectory,
@@ -17,6 +17,7 @@ import worker, {
   Sandbox,
   SlackImportWorkflow,
   SlackMediaWorkflow,
+  MeetingSummaryWorkflow,
   AutomationRunWorkflow,
   Spaces,
   UserProviderOAuth,
@@ -28,7 +29,7 @@ vi.mock("agents/routing", () => ({
   getAgentByName: vi.fn(),
   routeAgentRequest: vi.fn().mockResolvedValue(null),
 }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 
 it("serves only thin liveness while every other route is locked", async () => {
@@ -61,7 +62,7 @@ it("re-exports the production migration classes required by the locked upload", 
     Automations,
     BrowserSession,
     ChatGptAuth,
-    CodingOrchestrator,
+    WorkOrchestrator,
     ConversationRoom,
     DiscordGateway,
     EmailDirectory,
@@ -82,8 +83,15 @@ it("re-exports the production migration classes required by the locked upload", 
     .flatMap(([, list]) => [...(list ?? "").matchAll(/"([^"]+)"/g)].map(([, name]) => name));
   const deleted = [...wrangler.matchAll(/"deleted_classes"\s*:\s*\[([^\]]+)\]/g)]
     .flatMap(([, list]) => [...(list ?? "").matchAll(/"([^"]+)"/g)].map(([, name]) => name));
-  expect(Object.keys(durableObjects).sort()).toEqual(introduced.filter((name) => !deleted.includes(name)).sort());
-  for (const exportedClass of [...Object.values(durableObjects), SlackImportWorkflow, SlackMediaWorkflow, AutomationRunWorkflow]) {
+  const renamed = [...wrangler.matchAll(/"from"\s*:\s*"([^"]+)"\s*,\s*"to"\s*:\s*"([^"]+)"/g)].map(
+    ([, from, to]) => [from, to] as const,
+  );
+  const live = renamed.reduce(
+    (names, [from, to]) => names.map((name) => (name === from ? to : name)),
+    introduced.filter((name) => !deleted.includes(name)),
+  );
+  expect(Object.keys(durableObjects).sort()).toEqual(live.sort());
+  for (const exportedClass of [...Object.values(durableObjects), SlackImportWorkflow, SlackMediaWorkflow, AutomationRunWorkflow, MeetingSummaryWorkflow]) {
     expect(typeof exportedClass).toBe("function");
   }
 });

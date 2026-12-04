@@ -5,19 +5,33 @@
  * Kept out of sandbox.ts: that module imports the Sandbox SDK, which pulls
  * `cloudflare:` builtins and cannot be loaded by the node test runner.
  */
-import type { Env as WorkerEnv } from "./env.js";
-import { flag } from "./config/flags.js";
+
 import { authFlowPermitsSubscriptionEgress } from "@shiba/auth";
+import { DRY_RUN_REFUSAL, dryRunAllowsRepositoryRequest, isCustomEndpointId } from "@shiba/shared";
 import { chatGptAuthStub } from "./chatgpt-auth-do.js";
-import { userProviderOAuthStub } from "./user-provider-oauth-do.js";
-import { parseResolvedCodexCredential, resolveCodexSubscriptionAuthJson } from "./codex-subscription-credential.js";
-import { sanitizeContainerHeaders, stripCredentialParams } from "./provider-gateway.js";
-import { getDecryptedOrgModelKey } from "./org-model-keys-store.js";
-import { kindForHost, readProviderSecretForOrg, type UserSecretKind } from "./user-provider-keys.js";
-import { DRY_RUN_REFUSAL, dryRunAllowsRepositoryRequest } from "@shiba/shared";
+import {
+  parseResolvedCodexCredential,
+  resolveCodexSubscriptionAuthJson,
+} from "./codex-subscription-credential.js";
+import { flag } from "./config/flags.js";
+import { hasEncodedPathEscape, validateCustomEndpointBaseURL } from "./custom-endpoints.js";
 import { recordBlockedWrite } from "./dry-run.js";
-import { hostedProviderStoppedResponse, isHostedProviderAccessStopped } from "./hosted-provider-kill-switch.js";
+import type { Env as WorkerEnv } from "./env.js";
+import {
+  hostedProviderStoppedResponse,
+  isHostedProviderAccessStopped,
+} from "./hosted-provider-kill-switch.js";
 import { log } from "./obs/log.js";
+import { getDecryptedOrgModelKey } from "./org-model-keys-store.js";
+import { sanitizeContainerHeaders, stripCredentialParams } from "./provider-gateway.js";
+import {
+  customEndpointSecretKind,
+  kindForHost,
+  readProviderSecretForOrg,
+  readUserProviderSecret,
+  type UserSecretKind,
+} from "./user-provider-keys.js";
+import { userProviderOAuthStub } from "./user-provider-oauth-do.js";
 
 export type EgressEnv = Pick<
   WorkerEnv,
@@ -69,7 +83,9 @@ function denyCredentialExchangePath(request: Request, ctx?: OutboundHandlerCtx):
   const target = new URL(request.url);
   if (target.pathname !== "/auth/exchange_user_api_key") return null;
   if (credentialExchangeAllowed(ctx)) return null;
-  return new Response("Credential exchange is not available through sandbox egress.", { status: 403 });
+  return new Response("Credential exchange is not available through sandbox egress.", {
+    status: 403,
+  });
 }
 
 function approvedPath(ctx?: OutboundHandlerCtx): string | undefined {
@@ -80,10 +96,17 @@ function approvedPath(ctx?: OutboundHandlerCtx): string | undefined {
 }
 
 /** A routine test run refuses and records repository writes at this boundary. */
-function dryRunScope(ctx?: OutboundHandlerCtx): { runId: string; automationId: string; workspaceId?: string } | null {
+function dryRunScope(
+  ctx?: OutboundHandlerCtx,
+): { runId: string; automationId: string; workspaceId?: string } | null {
   const params = ctx?.params;
   if (typeof params !== "object" || params === null) return null;
-  const scope = params as { dryRun?: unknown; runId?: unknown; automationId?: unknown; workspaceId?: unknown };
+  const scope = params as {
+    dryRun?: unknown;
+    runId?: unknown;
+    automationId?: unknown;
+    workspaceId?: unknown;
+  };
   if (scope.dryRun !== "1" || typeof scope.runId !== "string" || !scope.runId) return null;
   return {
     runId: scope.runId,
@@ -212,7 +235,8 @@ async function forwardProvider(
       target.pathname = `${target.pathname.replace(/\/+$/, "")}${source.pathname}`;
       target.search = stripCredentialParams(source.search);
       const headers = outboundHeaders(request);
-      if (env.AI_GATEWAY_TOKEN) headers.set("cf-aig-authorization", `Bearer ${env.AI_GATEWAY_TOKEN}`);
+      if (env.AI_GATEWAY_TOKEN)
+        headers.set("cf-aig-authorization", `Bearer ${env.AI_GATEWAY_TOKEN}`);
       headers.set("cf-aig-byok-alias", gatewayByokAlias);
       return await fetch(target, {
         method: request.method,
@@ -230,8 +254,11 @@ async function forwardProvider(
     // Go run reaches this host with only the OpenCode key saved. The saved
     // DeepSeek platform key wins when both exist; neither key leaves the
     // owning user's own record.
-    const secret = await readProviderSecretForOrg(env, orgId, kind, providerCredentialUser(ctx)) ??
-      (host === "api.deepseek.com" ? await readProviderSecretForOrg(env, orgId, "opencode", providerCredentialUser(ctx)) : null);
+    const secret =
+      (await readProviderSecretForOrg(env, orgId, kind, providerCredentialUser(ctx))) ??
+      (host === "api.deepseek.com"
+        ? await readProviderSecretForOrg(env, orgId, "opencode", providerCredentialUser(ctx))
+        : null);
     if (secret) return fetchWithUserKey(request, host, kind, secret);
     if (typeof ctx === "object" && ctx?.initiatorUserId) {
       return new Response("Connect this provider in Settings → Providers.", { status: 503 });
@@ -239,9 +266,23 @@ async function forwardProvider(
   }
   const slug = GATEWAY_PROVIDERS[host];
   if (!slug) {
-    if (["api.deepseek.com", "openrouter.ai", "api.groq.com", "api.githubcopilot.com", "api.kimi.ai", "api.meta.ai",
-      "api.z.ai", "api.minimax.io", "dashscope-intl.aliyuncs.com", "api.mistral.ai"].includes(host)) {
-      return new Response("No saved key for this provider. Paste one on the Providers page.", { status: 503 });
+    if (
+      [
+        "api.deepseek.com",
+        "openrouter.ai",
+        "api.groq.com",
+        "api.githubcopilot.com",
+        "api.kimi.ai",
+        "api.meta.ai",
+        "api.z.ai",
+        "api.minimax.io",
+        "dashscope-intl.aliyuncs.com",
+        "api.mistral.ai",
+      ].includes(host)
+    ) {
+      return new Response("No saved key for this provider. Paste one on the Providers page.", {
+        status: 503,
+      });
     }
     return new Response("Invalid provider destination.", { status: 403 });
   }
@@ -347,38 +388,147 @@ export function forwardDeepSeek(
 }
 
 /** Fixed API-key destinations; allowedHosts remains scoped to the selected model. */
-export function forwardOpenRouter(request: Request, env: EgressEnv, ctx?: OutboundHandlerCtx): Promise<Response> {
+export function forwardOpenRouter(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
   return forwardProvider(request, env, "openrouter.ai", ctx);
 }
-export function forwardGroq(request: Request, env: EgressEnv, ctx?: OutboundHandlerCtx): Promise<Response> {
+export function forwardGroq(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
   return forwardProvider(request, env, "api.groq.com", ctx);
 }
-export function forwardCopilot(request: Request, env: EgressEnv, ctx?: OutboundHandlerCtx): Promise<Response> {
+export function forwardCopilot(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
   return forwardProvider(request, env, "api.githubcopilot.com", ctx);
 }
 /** Kimi Code plan key (Kimi Code Console); usage draws on the member's plan quota. */
-export function forwardKimi(request: Request, env: EgressEnv, ctx?: OutboundHandlerCtx): Promise<Response> {
+export function forwardKimi(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
   return forwardProvider(request, env, "api.kimi.ai", ctx);
 }
 /** Meta Model API key for the Muse models. */
-export function forwardMeta(request: Request, env: EgressEnv, ctx?: OutboundHandlerCtx): Promise<Response> {
+export function forwardMeta(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
   return forwardProvider(request, env, "api.meta.ai", ctx);
 }
 /** Z.ai platform key (GLM models, OpenAI-compatible paas/v4 surface). */
-export function forwardZai(request: Request, env: EgressEnv, ctx?: OutboundHandlerCtx): Promise<Response> {
+export function forwardZai(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
   return forwardProvider(request, env, "api.z.ai", ctx);
 }
 /** MiniMax platform key. */
-export function forwardMiniMax(request: Request, env: EgressEnv, ctx?: OutboundHandlerCtx): Promise<Response> {
+export function forwardMiniMax(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
   return forwardProvider(request, env, "api.minimax.io", ctx);
 }
 /** Alibaba Model Studio (DashScope international, OpenAI-compatible mode). */
-export function forwardQwen(request: Request, env: EgressEnv, ctx?: OutboundHandlerCtx): Promise<Response> {
+export function forwardQwen(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
   return forwardProvider(request, env, "dashscope-intl.aliyuncs.com", ctx);
 }
 /** Mistral La Plateforme. */
-export function forwardMistral(request: Request, env: EgressEnv, ctx?: OutboundHandlerCtx): Promise<Response> {
+export function forwardMistral(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
   return forwardProvider(request, env, "api.mistral.ai", ctx);
+}
+
+/**
+ * Custom OpenAI-compatible endpoint (per-user BYOK). The per-run named rule
+ * carries the frozen pin — connectionId, baseURL, host — resolved server-side
+ * at queue time; the model string is never a URL. The destination is
+ * re-validated against that pin exactly the way fetchWithUserKey validates
+ * fixed providers (scheme/host/port/userinfo/path prefix), and the key is
+ * read only from the initiating user's own vault record: a run without the
+ * pin, without the initiator, or without the key fails closed.
+ */
+export async function forwardCustomEndpoint(
+  request: Request,
+  env: EgressEnv,
+  ctx?: OutboundHandlerCtx,
+): Promise<Response> {
+  const params = (ctx?.params ?? {}) as Record<string, unknown>;
+  const connectionId = typeof params.connectionId === "string" ? params.connectionId : "";
+  const baseURL = typeof params.baseURL === "string" ? params.baseURL : "";
+  const host = typeof params.host === "string" ? params.host : "";
+  if (!isCustomEndpointId(connectionId) || baseURL === "" || host === "") {
+    return new Response("Invalid custom endpoint destination.", { status: 403 });
+  }
+  let validated: ReturnType<typeof validateCustomEndpointBaseURL>;
+  try {
+    validated = validateCustomEndpointBaseURL(baseURL);
+  } catch {
+    return new Response("Invalid custom endpoint destination.", { status: 403 });
+  }
+  if (validated.baseURL !== baseURL || validated.host !== host) {
+    return new Response("Invalid custom endpoint destination.", { status: 403 });
+  }
+  const target = new URL(request.url);
+  if (
+    target.protocol !== "https:" ||
+    target.hostname.toLowerCase() !== host ||
+    target.port !== validated.port ||
+    target.username !== "" ||
+    target.password !== "" ||
+    hasEncodedPathEscape(target.pathname) ||
+    (validated.pathPrefix !== "" &&
+      target.pathname !== validated.pathPrefix &&
+      !target.pathname.startsWith(`${validated.pathPrefix}/`))
+  ) {
+    return new Response("Invalid custom endpoint destination.", { status: 403 });
+  }
+  if (request.method !== "POST" && request.method !== "GET") {
+    return new Response("Method not allowed.", { status: 405 });
+  }
+  const userId = ctx?.initiatorUserId?.trim();
+  if (!userId) {
+    return new Response("Custom endpoint runs require an initiating user.", { status: 503 });
+  }
+  const secret = await readUserProviderSecret(env, userId, customEndpointSecretKind(connectionId));
+  if (secret === null) {
+    return new Response(
+      "The key for this custom endpoint is missing — reconnect it in Settings → Providers.",
+      { status: 503 },
+    );
+  }
+  target.search = stripCredentialParams(target.search);
+  const headers = outboundHeaders(request);
+  headers.set("Authorization", `Bearer ${secret}`);
+  try {
+    return await fetch(target, {
+      method: request.method,
+      headers,
+      body: request.method === "POST" ? request.body : undefined,
+      redirect: "manual",
+    });
+  } catch {
+    return new Response("Custom endpoint request failed.", { status: 502 });
+  }
 }
 
 /**
@@ -395,28 +545,29 @@ export async function forwardClaudeSubscription(
   env: EgressEnv,
   ctx?: OutboundHandlerCtx,
 ): Promise<Response> {
-  if (flag(env, "SHIBA_CLAUDE_SUBSCRIPTION") === "0") return new Response("Provider sign-in is disabled.", { status: 403 });
+  if (flag(env, "SHIBA_CLAUDE_SUBSCRIPTION") === "0")
+    return new Response("Provider sign-in is disabled.", { status: 403 });
   const params = (ctx?.params ?? {}) as Record<string, unknown>;
-  const account = typeof params.account === "string" && params.account !== "" ? params.account : "default";
+  const account =
+    typeof params.account === "string" && params.account !== "" ? params.account : "default";
   const secretName =
     account === "default"
       ? "CLAUDE_SUBSCRIPTION_TOKEN"
       : `CLAUDE_SUBSCRIPTION_TOKEN_${account.toUpperCase().replace(/-/g, "_")}`;
   const saved =
     account === "default"
-      ? await readProviderSecretForOrg(
-          env,
-          ctx?.orgId,
-          "claude-setup",
-          providerCredentialUser(ctx),
-        )
+      ? await readProviderSecretForOrg(env, ctx?.orgId, "claude-setup", providerCredentialUser(ctx))
       : undefined;
   const configured = (env as Record<string, unknown>)[secretName];
   const personal = ctx?.initiatorUserId;
-  const token = personal ? saved : saved ?? (typeof configured === "string" ? configured : undefined);
+  const token = personal
+    ? saved
+    : (saved ?? (typeof configured === "string" ? configured : undefined));
   if (!personal && env.AGENT_TOKENS) {
     const instanceId = `claude-sub:${account}`;
-    if (!(await authFlowPermitsSubscriptionEgress({ AGENT_TOKENS: env.AGENT_TOKENS }, instanceId))) {
+    if (
+      !(await authFlowPermitsSubscriptionEgress({ AGENT_TOKENS: env.AGENT_TOKENS }, instanceId))
+    ) {
       return new Response("Subscription sign-in is not active.", { status: 403 });
     }
   }
@@ -472,7 +623,8 @@ export async function forwardCodexPlan(
   env: EgressEnv,
   ctx?: OutboundHandlerCtx,
 ): Promise<Response> {
-  if (flag(env, "SHIBA_CODEX_SUBSCRIPTION") === "0") return new Response("Provider sign-in is disabled.", { status: 403 });
+  if (flag(env, "SHIBA_CODEX_SUBSCRIPTION") === "0")
+    return new Response("Provider sign-in is disabled.", { status: 403 });
   const target = new URL(request.url);
   if (
     target.protocol !== "https:" ||
@@ -500,7 +652,11 @@ export async function forwardCodexPlan(
     accessToken?: unknown;
     planUsageEnabled?: unknown;
   } | null;
-  if (typeof body?.accessToken !== "string" || body.accessToken === "" || body.planUsageEnabled === false) {
+  if (
+    typeof body?.accessToken !== "string" ||
+    body.accessToken === "" ||
+    body.planUsageEnabled === false
+  ) {
     return new Response("ChatGPT plan access is not available for this run.", { status: 503 });
   }
   target.search = stripCredentialParams(target.search);
@@ -523,10 +679,13 @@ export async function forwardCodexSubscription(
   env: EgressEnv,
   ctx?: OutboundHandlerCtx,
 ): Promise<Response> {
-  if (flag(env, "SHIBA_CODEX_SUBSCRIPTION") === "0") return new Response("Provider sign-in is disabled.", { status: 403 });
+  if (flag(env, "SHIBA_CODEX_SUBSCRIPTION") === "0")
+    return new Response("Provider sign-in is disabled.", { status: 403 });
   const params = (ctx?.params ?? {}) as Record<string, unknown>;
-  const account = typeof params.account === "string" && params.account !== "" ? params.account : "default";
-  const userId = typeof params.userId === "string" && params.userId !== "" ? params.userId : undefined;
+  const account =
+    typeof params.account === "string" && params.account !== "" ? params.account : "default";
+  const userId =
+    typeof params.userId === "string" && params.userId !== "" ? params.userId : undefined;
   const secretName =
     account === "default"
       ? "CODEX_SUBSCRIPTION_AUTH_JSON"
@@ -555,7 +714,10 @@ export async function forwardCodexSubscription(
   }
   const credential = parseResolvedCodexCredential(raw);
   if (credential === null) {
-    return new Response("Stored codex auth.json is invalid — reconnect ChatGPT subscription in Settings.", { status: 503 });
+    return new Response(
+      "Stored codex auth.json is invalid — reconnect ChatGPT subscription in Settings.",
+      { status: 503 },
+    );
   }
   target.search = stripCredentialParams(target.search);
   const headers = outboundHeaders(request);
@@ -599,12 +761,14 @@ export async function forwardCursorSubscription(
   env: EgressEnv,
   ctx?: OutboundHandlerCtx,
 ): Promise<Response> {
-  if (flag(env, "SHIBA_CURSOR_SUBSCRIPTION") === "0") return new Response("Provider sign-in is disabled.", { status: 403 });
+  if (flag(env, "SHIBA_CURSOR_SUBSCRIPTION") === "0")
+    return new Response("Provider sign-in is disabled.", { status: 403 });
   const params = (ctx?.params ?? {}) as Record<string, unknown>;
   if (ctx?.initiatorUserId || (typeof params.userId === "string" && params.userId.trim())) {
     return new Response("Connect Cursor in Settings → Providers.", { status: 503 });
   }
-  const account = typeof params.account === "string" && params.account !== "" ? params.account : "default";
+  const account =
+    typeof params.account === "string" && params.account !== "" ? params.account : "default";
   const secretName =
     account === "default"
       ? "CURSOR_SUBSCRIPTION_TOKEN"
@@ -660,7 +824,9 @@ async function loadUserOAuthAccess(
   if (typeof body?.accessToken !== "string" || body.accessToken === "") return null;
   return {
     accessToken: body.accessToken,
-    ...(typeof body.projectId === "string" && body.projectId !== "" ? { projectId: body.projectId } : {}),
+    ...(typeof body.projectId === "string" && body.projectId !== ""
+      ? { projectId: body.projectId }
+      : {}),
   };
 }
 
@@ -670,7 +836,8 @@ export async function forwardAntigravityUser(
   env: EgressEnv,
   ctx?: OutboundHandlerCtx,
 ): Promise<Response> {
-  if (flag(env, "SHIBA_ANTIGRAVITY_SUBSCRIPTION") === "0") return new Response("Provider sign-in is disabled.", { status: 403 });
+  if (flag(env, "SHIBA_ANTIGRAVITY_SUBSCRIPTION") === "0")
+    return new Response("Provider sign-in is disabled.", { status: 403 });
   const params = (ctx?.params ?? {}) as Record<string, unknown>;
   const userId = typeof params.userId === "string" ? params.userId.trim() : "";
   const auth = await loadUserOAuthAccess(env, userId, "antigravity");
@@ -680,7 +847,12 @@ export async function forwardAntigravityUser(
     target.hostname === "daily-cloudcode-pa.googleapis.com" ||
     target.hostname === "dl.google.com" ||
     target.hostname === "generativelanguage.googleapis.com";
-  if (target.protocol !== "https:" || !allowed || target.username !== "" || target.password !== "") {
+  if (
+    target.protocol !== "https:" ||
+    !allowed ||
+    target.username !== "" ||
+    target.password !== ""
+  ) {
     return new Response("Invalid Antigravity destination.", { status: 403 });
   }
   target.search = stripCredentialParams(target.search);
@@ -727,7 +899,8 @@ export async function forwardCursorUser(
   env: EgressEnv,
   ctx?: OutboundHandlerCtx,
 ): Promise<Response> {
-  if (flag(env, "SHIBA_CURSOR_SUBSCRIPTION") === "0") return new Response("Provider sign-in is disabled.", { status: 403 });
+  if (flag(env, "SHIBA_CURSOR_SUBSCRIPTION") === "0")
+    return new Response("Provider sign-in is disabled.", { status: 403 });
   const params = (ctx?.params ?? {}) as Record<string, unknown>;
   const userId = typeof params.userId === "string" ? params.userId.trim() : "";
   const auth = await loadUserOAuthAccess(env, userId, "cursor");
@@ -744,7 +917,8 @@ export async function forwardCursorUser(
     if (userId !== "") {
       return new Response("Cursor OAuth access is unavailable.", { status: 503 });
     }
-    const account = typeof params.account === "string" && params.account !== "" ? params.account : "default";
+    const account =
+      typeof params.account === "string" && params.account !== "" ? params.account : "default";
     return forwardCursorSubscription(request, env, { ...ctx, params: { account } });
   }
   const denied = denyCredentialExchangePath(request, ctx);
@@ -774,7 +948,12 @@ export async function forwardXaiUser(
   const userId = typeof params.userId === "string" ? params.userId.trim() : "";
   const auth = await loadUserOAuthAccess(env, userId, "xai");
   const target = new URL(request.url);
-  if (target.protocol !== "https:" || target.hostname !== "api.x.ai" || target.username !== "" || target.password !== "") {
+  if (
+    target.protocol !== "https:" ||
+    target.hostname !== "api.x.ai" ||
+    target.username !== "" ||
+    target.password !== ""
+  ) {
     return new Response("Invalid xAI destination.", { status: 403 });
   }
   if (!auth) {
@@ -813,9 +992,7 @@ async function forwardGitHub(request: Request, env: EgressEnv): Promise<Response
   // transfer-encoding (smart-HTTP and Connect-RPC servers reject chunked
   // POSTs). Bodies on these paths are small: git-upload-pack wants, RPC calls.
   const body =
-    request.method === "GET" || request.method === "HEAD"
-      ? undefined
-      : await request.arrayBuffer();
+    request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
   if (body) headers.delete("content-length");
   try {
     const response = await fetch(target, {
@@ -825,7 +1002,9 @@ async function forwardGitHub(request: Request, env: EgressEnv): Promise<Response
       redirect: "manual",
     });
     if (response.status >= 400) {
-      log.warn(`github egress ${request.method} ${target.pathname} -> ${response.status} ce=${ce} gp=${gp}`);
+      log.warn(
+        `github egress ${request.method} ${target.pathname} -> ${response.status} ce=${ce} gp=${gp}`,
+      );
     }
     return response;
   } catch {
@@ -838,6 +1017,7 @@ async function forwardGitHub(request: Request, env: EgressEnv): Promise<Response
  * `/o/repo-evil` must not match `/o/repo`. GitHub paths are case-insensitive.
  */
 export function isWithinRepoScope(pathname: string, allowedPath: string): boolean {
+  if (hasEncodedPathEscape(pathname) || hasEncodedPathEscape(allowedPath)) return false;
   const path = pathname.toLowerCase();
   const scope = allowedPath.toLowerCase();
   if (!scope.startsWith("/") || scope === "/") return false;
@@ -880,18 +1060,23 @@ export async function forwardGitHubScoped(
   const dryRun = dryRunScope(ctx);
   if (dryRun && !dryRunAllowsRepositoryRequest(request.method, target.pathname)) {
     if (env.Automations) {
-      await recordBlockedWrite({ Automations: env.Automations, SHIBA_SCOPED_DO: env.SHIBA_SCOPED_DO }, {
-        runId: dryRun.runId,
-        automationId: dryRun.automationId,
-        kind: "repository_write",
-        target: `${request.method.toUpperCase()} ${target.pathname}`,
-        workspaceId: dryRun.workspaceId,
-      });
+      await recordBlockedWrite(
+        { Automations: env.Automations, SHIBA_SCOPED_DO: env.SHIBA_SCOPED_DO },
+        {
+          runId: dryRun.runId,
+          automationId: dryRun.automationId,
+          kind: "repository_write",
+          target: `${request.method.toUpperCase()} ${target.pathname}`,
+          workspaceId: dryRun.workspaceId,
+        },
+      );
     }
     return new Response(DRY_RUN_REFUSAL, { status: 403 });
   }
   if (!isAllowedGitHubRequest(request.method, target.pathname)) {
-    return new Response("Only read-only repository traffic is allowed for this run.", { status: 403 });
+    return new Response("Only read-only repository traffic is allowed for this run.", {
+      status: 403,
+    });
   }
   return forwardGitHub(request, env);
 }

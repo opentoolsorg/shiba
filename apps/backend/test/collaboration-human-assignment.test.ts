@@ -14,7 +14,7 @@ beforeEach(() => { auth.userId = "owner@example.test"; queue.mockReset(); });
 async function fixture() {
   const { database, sqlite } = customAgentD1();
   const env = { AGENT_AUDIT: database } as unknown as Env;
-  for (const key of ["Memory", "CodingOrchestrator", "Sandbox"]) Object.defineProperty(env, key, { get() { throw new Error("Human assignment must not use private memory, providers or execution."); } });
+  for (const key of ["Memory", "WorkOrchestrator", "Sandbox"]) Object.defineProperty(env, key, { get() { throw new Error("Human assignment must not use private memory, providers or execution."); } });
   const workspace = await createTeamWorkspace(env, auth.userId, { name: "Human team" });
   const invitation = await createTeamWorkspaceInvitation(env, workspace.workspaceId, auth.userId, { email: "member@example.test", role: "member" });
   await acceptTeamWorkspaceInvitation(env, "member@example.test", invitation.token);

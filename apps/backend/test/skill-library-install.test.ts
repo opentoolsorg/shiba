@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { installLibrarySkill, uninstallLibrarySkill } from "../src/skill-library/install.js";
+import { installLibrarySkill, installSkillDefinition, uninstallLibrarySkill } from "../src/skill-library/install.js";
 import { getSkillInstall, listSkillInstalls } from "../src/skill-library-store.js";
-import { activateSkill, disableSkill, getSkill, reviewSkill } from "../src/skills-store.js";
+import { activateSkill, areSkillPinsActive, disableSkill, getSkill, resolveSkillPins, reviewSkill } from "../src/skills-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { applyAllMigrations } from "./fixtures/all-migrations.js";
 
@@ -25,6 +25,38 @@ describe("library install ownership and concurrency", () => {
     await activateSkill(bindings, orgId, ownerId, skill.id, skill.version, skill.content.instructions);
     expect(await installLibrarySkill(bindings, orgId, ownerId, slug)).toMatchObject({ skillId: skill.id, status: "active", created: false });
   });
+  it("updates an installed library skill into a pending draft while the active pin keeps running", async () => {
+    const { bindings } = setup();
+    const oldDefinition = { slug, version: "1.0.0-test", name: "Checklist", instructions: "Old active instruction identity", sourceUrl: "https://example.test/old" };
+    const newDefinition = { slug, version: "2.0.0-test", name: "Checklist", instructions: "Catalog update replacement identity", sourceUrl: "https://example.test/new" };
+    const installed = await installSkillDefinition(bindings, orgId, ownerId, oldDefinition);
+    const original = await getSkill(bindings, orgId, ownerId, installed.skillId);
+    if (!original) throw new Error("Missing installed draft");
+    await reviewSkill(bindings, orgId, ownerId, original.id, original.version, original.content.instructions);
+    await activateSkill(bindings, orgId, ownerId, original.id, original.version, original.content.instructions);
+
+    const updated = await installSkillDefinition(bindings, orgId, ownerId, newDefinition);
+
+    expect(updated).toMatchObject({ skillId: original.id, status: "active", created: false, updated: true });
+    const skill = await getSkill(bindings, orgId, ownerId, original.id);
+    expect(skill?.version).toBe(original.version + 1);
+    expect(skill?.status).toBe("active");
+    expect(skill?.activeVersion).toBe(original.version);
+    expect((await getSkillInstall(bindings, orgId, ownerId, slug))?.libraryVersion).toBe("2.0.0-test");
+
+    const originalPin = [{ skillId: original.id, version: original.version }];
+    const resolved = await resolveSkillPins(bindings, orgId, ownerId, originalPin);
+    expect(resolved?.instructions).toContain(original.content.instructions);
+    expect(resolved?.instructions).toContain("Old active instruction identity");
+    expect(resolved?.instructions).not.toContain("Catalog update replacement identity");
+    expect(await areSkillPinsActive(bindings, orgId, originalPin)).toBe(true);
+    const pending = await getSkill(bindings, orgId, ownerId, original.id);
+    if (!pending) throw new Error("Missing pending update");
+    await reviewSkill(bindings, orgId, ownerId, pending.id, pending.version, pending.content.instructions);
+    await activateSkill(bindings, orgId, ownerId, pending.id, pending.version, pending.content.instructions);
+    expect(await areSkillPinsActive(bindings, orgId, originalPin)).toBe(false);
+  });
+
   it("keeps installs and uninstall authority separate for owners in the same org", async () => {
     const { bindings } = setup();
     const first = await installLibrarySkill(bindings, orgId, ownerId, slug);

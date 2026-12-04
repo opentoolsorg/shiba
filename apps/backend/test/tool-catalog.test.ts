@@ -109,7 +109,7 @@ describe("employee lazy tool catalog", () => {
     dispatched.length = 0;
     const { search, describe: describeTools, call } = lazyTools();
     const found = await search({ queries: ["github create issue"] }) as { matches: Array<{ name: string; source: string; inputSchema?: unknown }> };
-    expect(found.matches[0]).toMatchObject({ name: "github.create_issue", source: "openconnector", effect: "approval_required" });
+    expect(found.matches[0]).toMatchObject({ name: "github.create_issue", source: "connector", effect: "approval_required" });
     expect(found.matches[0]!.inputSchema).toBeDefined();
     expect(dispatched.map((item) => item.tool)).toEqual(["integrations.search_actions"]);
     expect(await search({ queries: ["run status"] })).toMatchObject({ matches: [expect.objectContaining({ name: "run_status", source: "builtin", resources: ["run-1"] })] });

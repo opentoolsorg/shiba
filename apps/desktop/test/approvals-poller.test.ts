@@ -12,7 +12,7 @@ function makeDeps(queue: ApprovalLike[][], notified: string[]) {
       json: async () => ({ approvals: queue.length ? queue.shift()! : [] }),
     }),
     approvalsUrl: "https://shiba.example.com/api/approvals",
-    openUrl: "https://shiba.example.com/approvals/",
+    openUrl: "https://shiba.example.com/home/?tab=approvals",
     showWindow: () => undefined,
     loadURL: () => undefined,
     notify: (n) => {
@@ -61,7 +61,7 @@ it("stays off when the endpoint does not return 200", async () => {
   const deps: ApprovalsPollerDeps = {
     fetch: async () => ({ status: 404, json: async () => ({}) }),
     approvalsUrl: "https://shiba.example.com/api/approvals",
-    openUrl: "https://shiba.example.com/approvals/",
+    openUrl: "https://shiba.example.com/home/?tab=approvals",
     showWindow: () => undefined,
     loadURL: () => undefined,
     notify: (n) => {

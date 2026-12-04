@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator, delegateInputSchema } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, delegateInputSchema } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
-import { HARNESS_IDS, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, runInputHash } from "@shiba/shared";
+import { HARNESS_IDS, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, runInputHash, storedApprovalInputHash } from "@shiba/shared";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { createCustomAgent, updateCustomAgent } from "../src/custom-agents-store.js";
 import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
@@ -65,7 +65,7 @@ vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 setSandboxHandleResolver(() => ({ destroy: mocks.destroy }));
 
 function agent() {
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: {}, GITHUB_TOKEN: "test-token", DASHBOARD_APPROVERS: "reviewer@example.test" }, state: { runs: [] } as OrchestratorState,
     name: "default", messages: [],
     setState(state: OrchestratorState) { setStateLikeProduction(this, state); },
@@ -810,14 +810,14 @@ describe("orchestrator run routes", () => {
 
   describe("pre-start failure fence", () => {
     const input = { repoUrl: "https://github.com/o/r", task: "fix", baseBranch: "main", publishPullRequest: true };
-    const spies = (instance: CodingOrchestrator) => {
+    const spies = (instance: WorkOrchestrator) => {
       const host = instance as unknown as { postToThread: (text: string) => void; dispatchSessionDistill: (run: DelegatedRun) => void };
       return {
         post: vi.spyOn(host, "postToThread").mockImplementation(() => {}),
         distill: vi.spyOn(host, "dispatchSessionDistill").mockImplementation(() => {}),
       };
     };
-    const delegateOf = (instance: CodingOrchestrator) => instance.getTools()["delegate_coding_task"] as {
+    const delegateOf = (instance: WorkOrchestrator) => instance.getTools()["delegate_coding_task"] as {
       execute: (input: unknown, options?: unknown) => Promise<unknown>;
     };
 
@@ -1405,9 +1405,9 @@ describe("orchestrator run routes", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "fix it", baseBranch: "develop" }),
     }));
-    const { approvalId } = await queued.json() as { approvalId: string };
+    const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
     mocks.execute.mockResolvedValue("ok");
-    const pointer = { threadKey: "default", approvalId };
+    const pointer = { threadKey: "default", approvalId, expectedInputHash: approvalInputHash };
     const post = (approved: boolean) => instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1430,11 +1430,11 @@ describe("orchestrator run routes", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "second", baseBranch: "develop", publishPullRequest: true, source: "slack" }),
     }));
-    const { approvalId: freshId } = await second.json() as { approvalId: string };
+    const { approvalId: freshId, approvalInputHash: freshHash } = await second.json() as { approvalId: string; approvalInputHash: string };
     const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId: freshId, approved: true, decidedBy: "reviewer@example.test" }),
+      body: JSON.stringify({ threadKey: "default", approvalId: freshId, approved: true, decidedBy: "reviewer@example.test", expectedInputHash: freshHash }),
     }));
     expect((await approved.json() as { result: string }).result).toBe("approved");
     // Dispatch rides keepAliveWhile — the approval response returns before the
@@ -1461,6 +1461,71 @@ describe("approval handoff recovery", () => {
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
+  it("fails closed for a legacy Slack run card without an input digest", async () => {
+    const instance = agent();
+    const queued = await instance.onRequest(new Request("https://internal/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "Frozen Slack work" }) }));
+    const { approvalId } = await queued.json() as { approvalId: string };
+    const response = await instance.onRequest(new Request("https://internal/api/approvals", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test", source: "slack" }) }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "The frozen input changed. Request a new approval; this approval will not run." });
+    expect(instance.state.pendingApprovals?.[0]?.status).toBe("pending");
+    expect(instance.state.runs).toEqual([]);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+
+  it.each(["dashboard", "mobile", undefined])("fails closed when a hash-bound decision omits expectedInputHash (source %s)", async (source) => {
+    const instance = agent();
+    const queued = await instance.onRequest(new Request("https://internal/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "Frozen dashboard work" }) }));
+    const { approvalId } = await queued.json() as { approvalId: string };
+    const response = await instance.onRequest(new Request("https://internal/api/approvals", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test", ...(source ? { source } : {}) }) }));
+    expect(response.status).toBe(409);
+    expect(instance.state.pendingApprovals?.[0]?.status).toBe("pending");
+    expect(instance.state.runs).toEqual([]);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+  it("fails closed for a malformed exact-payload approval instead of bypassing hash enforcement", async () => {
+    const instance = agent();
+    const queued = await instance.onRequest(new Request("https://internal/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "pr_merge", approvalId: "merge-malformed", threadKey: "default",
+        payload: { owner: "o", repo: "r", number: 1, expectedHeadSha: "a".repeat(40) },
+      }) }));
+    expect(queued.status).toBe(200);
+    const record = instance.state.pendingApprovals?.find((approval) => approval.approvalId === "merge-malformed");
+    expect(record).toBeTruthy();
+    (record as { payload?: unknown }).payload = undefined;
+    const response = await instance.onRequest(new Request("https://internal/api/approvals", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ threadKey: "default", approvalId: "merge-malformed", approved: true, decidedBy: "reviewer@example.test", source: "dashboard" }) }));
+    expect(response.status).toBe(409);
+    expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === "merge-malformed")?.status).toBe("pending");
+  });
+
+  it("canonicalizes pr_merge freeze payloads so equivalent decisions hash identically", async () => {
+    const queue = async (payload: Record<string, unknown>) => {
+      const instance = agent();
+      const response = await instance.onRequest(new Request("https://internal/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "pr_merge", approvalId: "merge-canonical", threadKey: "default", payload }) }));
+      expect(response.status).toBe(200);
+      const record = instance.state.pendingApprovals?.find((approval) => approval.approvalId === "merge-canonical");
+      expect(record).toBeTruthy();
+      return record!;
+    };
+    const base = { owner: "o", repo: "r", number: 1, expectedHeadSha: "a".repeat(40) };
+    const implicit = await queue(base);
+    const explicit = await queue({ ...base, mergeMethod: "squash", commitTitle: "", commitMessage: "" });
+    expect(implicit.payload).toEqual({ ...base, mergeMethod: "squash" });
+    expect(explicit.payload).toEqual({ ...base, mergeMethod: "squash" });
+    expect(storedApprovalInputHash(implicit as never)).toBe(storedApprovalInputHash(explicit as never));
+    const different = await queue({ ...base, mergeMethod: "merge" });
+    expect(storedApprovalInputHash(different as never)).not.toBe(storedApprovalInputHash(implicit as never));
+  });
+
   it("rechecks the frozen approval digest after asynchronous availability checks", async () => {
     const instance = agent();
     const queued = await instance.onRequest(new Request("https://internal/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -1483,7 +1548,7 @@ describe("approval handoff recovery", () => {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "approved work" }),
     }));
-    const { approvalId } = await queued.json() as { approvalId: string };
+    const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
     const messages = [{ role: "user", metadata: mode === "chat"
       ? { shibaMode: "chat" }
       : { shibaMode: "work", shibaWorkTarget: "app-tools" } }];
@@ -1494,7 +1559,7 @@ describe("approval handoff recovery", () => {
     }));
     const approve = () => new Request("https://internal/api/approvals", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test" }),
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test", expectedInputHash: approvalInputHash }),
     });
     expect((await instance.onRequest(approve())).status).toBe(200);
     await vi.waitFor(() => expect(instance.state.runs[0]?.status).toBe("completed"));
@@ -1514,7 +1579,7 @@ describe("approval handoff recovery", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "fix" }),
     }));
-    const { approvalId } = await queued.json() as { approvalId: string };
+    const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
     let crashState: OrchestratorState | undefined;
     const writes: OrchestratorState[] = [];
     instance.setState = (state) => {
@@ -1532,7 +1597,7 @@ describe("approval handoff recovery", () => {
     const request = () => new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test" }),
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test", expectedInputHash: approvalInputHash }),
     });
     expect((await instance.onRequest(request())).status).toBe(200);
     expect(writes[0]?.pendingApprovals?.[0]?.status).toBe("approved");
@@ -1927,11 +1992,11 @@ describe("slack thread wiring", () => {
       body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "fix", harness: "claude-code", threadKey }),
     }));
     expect(queued.status).toBe(200);
-    const { approvalId } = await queued.json() as { approvalId: string };
+    const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
     const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "slack:T1:C1:1758217400.000100", approvalId, approved: true, decidedBy: "reviewer@example.test" }),
+      body: JSON.stringify({ threadKey: "slack:T1:C1:1758217400.000100", approvalId, approved: true, decidedBy: "reviewer@example.test", expectedInputHash: approvalInputHash }),
     }));
     expect(approved.status).toBe(200);
     await vi.waitFor(() => expect(mocks.execute).toHaveBeenCalled());
@@ -2009,11 +2074,11 @@ describe("run reliability", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "fix" }),
     }));
-    const { approvalId } = await queued.json() as { approvalId: string };
+    const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
     const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test" }),
+      body: JSON.stringify({ threadKey: "default", approvalId, approved: true, decidedBy: "reviewer@example.test", expectedInputHash: approvalInputHash }),
     }));
     expect((await approved.json() as { result: string }).result).toBe("approved");
     await vi.waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
@@ -2033,7 +2098,7 @@ describe("run reliability", () => {
     };
     await delegate.execute(INPUT, { toolCallId: "sched" });
     expect(mocks.schedule).toHaveBeenCalledWith(Math.ceil(RUN_DEADLINE_MS / 1000) + 60, "reclaimRuns");
-    const callback = mocks.schedule.mock.calls[0]![1] as keyof CodingOrchestrator;
+    const callback = mocks.schedule.mock.calls[0]![1] as keyof WorkOrchestrator;
     expect(typeof instance[callback]).toBe("function");
   });
 
@@ -2134,7 +2199,7 @@ describe("run reliability", () => {
 });
 
 describe("complete skill prompt approval boundary", () => {
-  const queue = (instance: CodingOrchestrator, task: string, count: number) => sendWorkerRequest(instance, new Request("https://internal/api/runs", {
+  const queue = (instance: WorkOrchestrator, task: string, count: number) => sendWorkerRequest(instance, new Request("https://internal/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Shiba-Intake": "dashboard" },
     body: JSON.stringify({
@@ -2211,7 +2276,7 @@ describe("chat approval gate", () => {
     needsApproval: (input: unknown, options: { toolCallId: string }) => Promise<boolean>;
     execute: (input: unknown, options?: unknown) => Promise<unknown>;
   };
-  const delegateOf = (instance: CodingOrchestrator) =>
+  const delegateOf = (instance: WorkOrchestrator) =>
     instance.getTools()["delegate_coding_task"] as unknown as DelegateTool;
 
   it.each([
@@ -2264,6 +2329,7 @@ describe("chat approval gate", () => {
           approvalId: "chat-1",
           approved: true,
           decidedBy: "reviewer@example.test",
+          expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === "chat-1") as never),
         }),
       }),
     );
@@ -2311,7 +2377,7 @@ describe("chat approval gate", () => {
     const resolved = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: "owner@example.test", approvalId: "project-chat-1", approved: true, decidedBy: "owner@example.test" }),
+      body: JSON.stringify({ threadKey: "owner@example.test", approvalId: "project-chat-1", approved: true, decidedBy: "owner@example.test", expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === "project-chat-1") as never) }),
     }));
     expect(resolved.status).toBe(200);
     await vi.waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
@@ -2373,7 +2439,7 @@ describe("bounded child approval queue", () => {
     return { instance, parent };
   }
 
-  function requestChild(instance: CodingOrchestrator, body: Record<string, unknown> = {}) {
+  function requestChild(instance: WorkOrchestrator, body: Record<string, unknown> = {}) {
     return instance.onRequest(new Request("https://internal/api/runs/r1/subagents", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ task: "Implement the exact child goal", sandboxMode: "fresh", ...body }),
@@ -2406,7 +2472,7 @@ describe("bounded child approval queue", () => {
     if (!frozen) throw new Error("Child approval was not queued.");
     const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ threadKey: frozen.threadKey, approvalId, approved: true, decidedBy: "reviewer@example.test", task: "forged replacement" }),
+      body: JSON.stringify({ threadKey: frozen.threadKey, approvalId, approved: true, decidedBy: "reviewer@example.test", task: "forged replacement", expectedInputHash: runInputHash({ ...frozen, baseBranch: frozen.baseBranch ?? "main", publishPullRequest: frozen.publishPullRequest ?? false }) }),
     }));
     expect(approved.status).toBe(200);
     const child = instance.state.runs.find((run) => run.parentRunId === parent.runId);

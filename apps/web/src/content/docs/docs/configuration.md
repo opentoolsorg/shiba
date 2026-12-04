@@ -72,6 +72,7 @@ webhook is unchanged and is unrelated to this reporting adapter.
 | `CLAUDE_CODE_MODEL` | `anthropic/claude-sonnet-4-6` | Claude Code default model |
 | `CODEX_MODEL` | `openai/gpt-5.3-codex` | Codex default model |
 | `GROK_MODEL` | `xai/grok-4.6` | Grok default model; medium reasoning effort |
+| `BUILTIN_MODEL` | `deepseek/deepseek-chat` | Shiba agent (`builtin`) default model; any supported API-key provider |
 | `PI_MODEL` | `anthropic/claude-sonnet-4-6` | Pi default model |
 | `TTS_PROVIDER` | `cloudflare` | Workers AI speech synthesis for `POST /api/voice/speak`; empty or `none` disables voice synthesis |
 | `AGENT_HARNESS` | `opencode` | Deployment fallback; a task can select a harness explicitly |
@@ -92,7 +93,7 @@ webhook is unchanged and is unrelated to this reporting adapter.
 | `ROLE_MODEL_MAP` | unset | JSON map pinning a harness+model per delegation role, e.g. `{"fixer":{"harness":"opencode","model":"opencode-go/deepseek-v3.2"}}` |
 | `ROLE_MODEL__ORCHESTRATOR` / `__EXPLORER` / `__FIXER` / `__REVIEWER` / `__DESIGNER` | unset | Per-role pin as `"harness/model"` or bare `"harness"` — consulted when the map has no entry for that role |
 | `RUNTIME` | `sandbox` | Runtime adapter; current default is Cloudflare Sandbox |
-| `INSTANCE_TYPE` | `standard-2` | Configured Cloudflare container size |
+| `INSTANCE_TYPE` | `standard-3` | Configured Cloudflare container size |
 | `SHIBA_ELEVATED_CONCURRENCY` | unset | Raises the orchestrator policy cap from five to ten active runs; deployment container capacity is a separate limit |
 | `SHIBA_DAILY_CONTAINER_BUDGET_USD` | unset | Blocks new starts at a configured harness-reported usage threshold, not a full invoice cap |
 | `REQUIRE_ACCESS` | Wrangler default unset; live Alchemy stages set `1` | Enable the Access identity lane at the Worker boundary; built-in Better Auth is a separate configured lane. Without either identity system, only loopback development hosts bypass authentication |

@@ -52,6 +52,29 @@ afterEach(() => {
 });
 
 describe("requester-only shared run approval", () => {
+  it("renders the canonical requester as Actor, aligned with Home and Slack", async () => {
+    // Regression: this surface previously passed card.requesterUserId. The
+    // canonical contract (Slack card headline, Home card) is the requester:
+    // queuedBy when present, else the queueing thread key.
+    const fetcher = vi.fn(async () => Response.json(card())); vi.stubGlobal("fetch", fetcher);
+    render(<RoomApprovalReview {...props} />);
+    await screen.findByRole("button", { name: "Approve run" });
+    const fields = screen.getByTestId("approval-semantic-fields");
+    const actorRow = Array.from(fields.querySelectorAll("div")).find((row) => row.querySelector("dt")?.textContent === "Actor");
+    expect(actorRow?.querySelector("dd")?.textContent).toBe("web:requester");
+    expect(fields.textContent).not.toContain("requester@example.com");
+  });
+  it("queuedBy wins over threadKey as the canonical requester", async () => {
+    const withQueuedBy = { ...card(), approval: { ...approval(), queuedBy: "human:owner@example.test" } };
+    const fetcher = vi.fn(async () => Response.json(withQueuedBy)); vi.stubGlobal("fetch", fetcher);
+    render(<RoomApprovalReview {...props} />);
+    await screen.findByRole("button", { name: "Approve run" });
+    const fields = screen.getByTestId("approval-semantic-fields");
+    const actorRow = Array.from(fields.querySelectorAll("div")).find((row) => row.querySelector("dt")?.textContent === "Actor");
+    expect(actorRow?.querySelector("dd")?.textContent).toBe("human:owner@example.test");
+  });
+
+
   it("shows the frozen own-account route before an explicit human decision", async () => {
     const personal = { ...personalFixture().grant.snapshot, actorId: props.actorId, workspaceId };
     const response = { ...card(), approval: { ...approval(), runtime: "local", targetMachineId: personal.machineId,

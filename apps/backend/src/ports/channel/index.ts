@@ -46,6 +46,10 @@ export interface ChannelPublicationCardInput {
   text: string;
   canvasUrl?: string;
   liveCanvas?: boolean;
+  /** Canonical requester, frozen-input digest and expiry when the owning surface knows them. */
+  actor?: string;
+  inputHash?: string;
+  expiresAt?: number;
 }
 
 export type ChannelPublicationResult =

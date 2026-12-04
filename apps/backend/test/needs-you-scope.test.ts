@@ -17,7 +17,7 @@ vi.mock("agents/routing", () => ({
   routeAgentRequest: async () => null,
 }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 const onboarding = vi.hoisted(() => vi.fn(async (_request: Request, _env: unknown) => null as Response | null));
 vi.mock("../src/onboarding-progress.js", () => ({ handleOnboardingProgress: onboarding }));
@@ -71,7 +71,7 @@ beforeEach(() => {
   ]);
 });
 
-function environment() { return { AGENT_AUDIT: database(), CodingOrchestrator: {} } as unknown as Env; }
+function environment() { return { AGENT_AUDIT: database(), WorkOrchestrator: {} } as unknown as Env; }
 
 async function needsYou(userId: string, workspaceId?: string, env = environment()) {
   const headers = new Headers({ "X-Test-User": userId });

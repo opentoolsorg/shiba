@@ -18,6 +18,32 @@ const capture = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8" });
 
 const env = existsSync(ENV_FILE) ? parseDeploymentEnvText(readFileSync(ENV_FILE, "utf8")) : {};
 
+const dryRun = process.argv.includes("--dry-run");
+if (dryRun) {
+  const dockerAvailable = capture("docker", ["info"]).status === 0;
+  const required = ["CLOUDFLARE_ACCOUNT_ID", "WORKERS_SUBDOMAIN", "WORKER_HOSTNAME", "ACCESS_EMAILS"];
+  const present = (name) => Boolean(process.env[name]?.trim() || env[name]?.trim());
+  const missing = required.filter((name) => !present(name));
+  console.log("\n== shiba-ai-coworker bootstrap dry run ==\n");
+  console.log("No files, secrets, Cloudflare resources, or container images will be created or changed.");
+  for (const resource of [
+    "Worker shiba-ai-coworker",
+    "Durable Object namespaces",
+    "Sandbox container application/image binding",
+    "D1 database and migrations",
+    "KV namespaces",
+    "R2 buckets",
+    "Vectorize index",
+    "Queues and Workflows",
+    "Cloudflare Access application when ACCESS_EMAILS is configured",
+  ]) console.log(`  would create or update: ${resource}`);
+  console.log(`  docker daemon: ${dockerAvailable ? "available" : "not available"}`);
+  console.log(`  sandbox image source: ${process.env.SANDBOX_IMAGE || env.SANDBOX_IMAGE ? "pre-pushed SANDBOX_IMAGE" : "local Dockerfile build"}`);
+  if (missing.length) console.log(`  missing non-secret configuration: ${missing.join(", ")}`);
+  else console.log("  required non-secret configuration: present");
+  process.exit(0);
+}
+
 // Preserve comments, ordering, empty assignments, unknown lines and values the
 // operator did not change. Writes are atomic so bootstrap cannot truncate secrets.
 const save = () => {
@@ -47,11 +73,12 @@ const ask = async (name, hint, fallback = env[name] ?? "") => {
 console.log("\n== shiba-ai-coworker bootstrap (Alchemy) ==\n");
 
 // 1. Preflight: container images build locally.
-if (capture("docker", ["info"]).status !== 0) {
-  console.log("Docker daemon not running — start Docker Desktop/OrbStack and re-run.");
+const dockerAvailable = capture("docker", ["info"]).status === 0;
+if (!dockerAvailable && !process.env.SANDBOX_IMAGE && !env.SANDBOX_IMAGE) {
+  console.log("Docker daemon not running. Start Docker, or set SANDBOX_IMAGE to the pre-pushed registry.cloudflare.com image built by the repository workflow, then re-run.");
   process.exit(1);
 }
-ok("docker running");
+ok(dockerAvailable ? "docker running" : "using pre-pushed SANDBOX_IMAGE without Docker");
 
 // 2. Cloudflare credentials for Alchemy: browser OAuth (includes Access scopes), stored in ~/.alchemy.
 const who = capture("npx", ["wrangler", "whoami"]);
@@ -142,6 +169,7 @@ if (run("node", deployArgs, { env: deploymentEnv }).status !== 0) {
 
 console.log(`
 == Deployed ==
+Bootstrap is safe to re-run: Alchemy reconciles existing resources and lock-first state resumes only incomplete steps.
 Dashboard (web + iPhone: open in Safari → Share → Add to Home Screen):
   https://${host}/app/
 Custom domain (optional): CF dashboard → Workers → shiba-ai-coworker →

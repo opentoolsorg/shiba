@@ -87,7 +87,7 @@ accepts a domain object.
 /w/$workspaceId/machines             paired local machines and dispatch state
 /w/$workspaceId/computers            shared/dedicated computers and evidence
 /w/$workspaceId/browser              browser profiles and sessions
-/w/$workspaceId/memory               shared/private context, sources, revocation
+/w/$workspaceId/memory               shared/private context, sources, revocation, read-only wiki
 /w/$workspaceId/automations          schedules, budgets, triggers, kill switch
 /w/$workspaceId/audit                governance, receipts, exports
 /w/$workspaceId/settings             workspace settings and danger zone
@@ -111,7 +111,7 @@ are independently addressable.
 | `features/integrations` | Connections, workspace/member/employee grants, action receipts |
 | `features/machines` | Local pairing, machine health, dispatch claims |
 | `features/computers` | Dedicated/shared computers, browser control, evidence, takeover |
-| `features/memory` | Memory/context visibility, sharing scope, revocation |
+| `features/memory` | Memory/context visibility, sharing scope, revocation, read-only wiki projection |
 | `features/automations` | Automation definitions, schedules, budgets, manual trigger state |
 | `features/audit` | Audit search, receipts, exports, governance evidence |
 

@@ -92,7 +92,7 @@ export async function verifySpecialistDispatch(
   now = Date.now(),
 ): Promise<SpecialistDispatch> {
   const dispatch = dispatchSchema.parse(value);
-  if (dispatch.role !== role || parentPath.length !== 1 || parentPath[0]?.className !== "CodingOrchestrator" || parentPath[0]?.name !== dispatch.parentName) {
+  if (dispatch.role !== role || parentPath.length !== 1 || parentPath[0]?.className !== "WorkOrchestrator" || parentPath[0]?.name !== dispatch.parentName) {
     throw new Error("Specialist dispatch parent or role is invalid.");
   }
   if (dispatch.issuedAt > now || dispatch.expiresAt <= now || dispatch.expiresAt - dispatch.issuedAt > SPECIALIST_TIMEOUT_MS) {

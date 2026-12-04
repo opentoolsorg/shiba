@@ -35,7 +35,7 @@ Queues and Workflows carry asynchronous work. `EmployeeRuntime` is the
 provider-independent per-employee boundary for actor-private chat, memory,
 routines, cancellation, recovery, resumable streams, and lightweight tool turns.
 The shared-room and repository-work spine is exported as
-`CodingOrchestrator`; it coordinates room/repository work while `EmployeeRuntime`
+`WorkOrchestrator`; it coordinates room/repository work while `EmployeeRuntime`
 owns the employee boundary. Approved work enters the run/event spine and is claimed by one
 execution lane. Repository work uses an ephemeral Sandbox
 container and a sandbox-side **Run Execution Agent** — currently implemented as
@@ -45,6 +45,17 @@ work follow the same approval, evidence, and publication boundaries even when
 they do not use a repository sandbox. The MCP gateway is stateless
 (`createMcpHandler` per request), not a Durable Object. Nothing runs before the
 required approval; credentials never enter containers.
+
+## Dashboard shell routes
+
+The hosted dashboard is a catch-all SPA, not one file-backed route per surface.
+The Worker serves the shell only at the six canonical flat destinations —
+`/home/`, `/threads/`, `/work/`, `/custom-agents/`, `/memory/`, and `/settings/` —
+plus sign-in and special public shell paths. Retired flat view paths are public
+308 aliases in `packages/shared/src/dashboard-routes.ts`; the redirect target
+carries the hosted surface in `?tab=` and preserves unrelated deep-link query
+keys. The SPA resolves that query to the owning surface component, while the
+Electron shell consumes the same shared map instead of hardcoding retired paths.
 
 ## Domain model
 
@@ -89,7 +100,7 @@ authority.
 | **Ingress/API** | `apps/backend/src/index.ts`, `routes/`, channel ingress | Authentication, workspace selection, REST/RPC, Slack/Teams/Discord/Telegram/email/webhook/MCP ingress. |
 | **Employee runtime** | `apps/backend/src/employee-runtime-do.ts`, `employee-runtime-store.ts`, `employee-runtime-routes.ts` | Provider-independent actor-private conversation state, memory, routines, execution checkpoints, stream cursors, cancellation, recovery, turn guards, memory review/undo, inspectable memory projections, and lightweight tool turns. |
 | **Goal planning ledger** | `apps/backend/src/employee-goals-store.ts`, `employee-goals-routes.ts`, `role-journey-contracts.ts`, `apps/frontend/src/components/EmployeeGoalsPanel.tsx` | Workspace-scoped employee goals, immutable plan versions, links to execution/lineage, honest readiness explanation, and a narrow personal artifact-workspace execution request path. That path only mints the ordinary frozen approval and records lineage; it performs no execution, publication, or permission grants itself. |
-| **Room/coding orchestration** | `apps/backend/src/agents/orchestrator.ts` | Shared-room conversation, goal/plan/task interpretation, approval queue, delegation, and run lineage. Current implementation `CodingOrchestrator`. |
+| **Work orchestration** | `apps/backend/src/agents/orchestrator.ts` | Shared-room conversation, goal/plan/task interpretation, approval queue, delegation, and run lineage. Current implementation `WorkOrchestrator`. |
 | **Run execution control** | `apps/backend/src/agents/opencode-agent.ts`, sandbox/run modules | Structured execution envelope, progress/events, result envelopes. Conceptual Run Execution Agent; current implementation `OpenCodeAgent`. |
 | **Authority and policy** | approvals, workspace/employee access, tool policy, funding/receipt modules | Decide whether a run/action is executable, what exact resources it may use, and whether a result may be published. |
 | **Execution lanes** | sandbox harnesses, artifact workspace, integrations, local daemon, browser/computer sessions | Perform approved work. Lanes share lineage and evidence contracts but have lane-specific runtimes. |

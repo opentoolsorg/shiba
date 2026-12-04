@@ -4,7 +4,7 @@
  * Worker code.
  */
 import type { OpenCodeAgent } from "./agents/opencode-agent.js";
-import type { CodingOrchestrator } from "./agents/orchestrator.js";
+import type { WorkOrchestrator } from "./agents/orchestrator.js";
 import type { Sandbox } from "./sandbox.js";
 import type { ConversationRoom } from "./conversation-room-do.js";
 import type { EmployeeRuntime } from "./employee-runtime-do.js";
@@ -31,7 +31,7 @@ export interface Env {
    * Optional so local/typecheck without the binding degrades to no tool.
    */
   LOADER?: WorkerLoader;
-  CodingOrchestrator: DurableObjectNamespace<CodingOrchestrator>;
+  WorkOrchestrator: DurableObjectNamespace<WorkOrchestrator>;
   /** Per-owner, per-session live viewer presence and persisted chat stream deltas. */
   ConversationRoom: DurableObjectNamespace<ConversationRoom>;
   /** Provider-independent per-employee runtime coordination boundary. */
@@ -208,6 +208,8 @@ export interface Env {
   SHIBA_ROUTER_CLASSIFY?: string;
   /** Optional default model for the pi harness, e.g. anthropic/claude-sonnet-4-6. */
   PI_MODEL?: string;
+  /** Optional default model for the builtin (Shiba agent) harness, e.g. deepseek/deepseek-chat. */
+  BUILTIN_MODEL?: string;
   /**
    * Optional per-role routing pins (T52, `agents/roles.ts`). A delegation
    * carrying `role` resolves harness+model from `ROLE_MODEL_MAP` (one JSON
@@ -255,6 +257,8 @@ export interface Env {
   SHIBA_PERSONAL_LOCAL_EXECUTION?: string;
   /** Explicit operator-funded, bounded native team text turns. Default off. */
   SHIBA_TEAM_MODEL_SESSIONS?: string;
+  /** Server-derived collaboration agent realtime presence. Exactly "1" enables; default off. */
+  SHIBA_AGENT_PRESENCE_V2?: string;
   /** Exact supported Workers AI model; changes invalidate prior funding grants. */
   SHIBA_TEAM_MODEL_MODEL?: string;
   /** Reason Network local companion dispatch is explicitly disabled unless set to "1". */
@@ -654,8 +658,11 @@ export interface Env {
   SHIBA_ELEVATED_CONCURRENCY?: string;
   /** Phase 2b: optional UTC-day USD cap on summed run.usage.costUsd. */
   SHIBA_DAILY_CONTAINER_BUDGET_USD?: string;
-  /** Connector adapter selection: openconnector (default) or none. */
+  /** Connector adapter selection: composio, openconnector (explicit legacy adapter), or none. Unset preserves a configured legacy deployment, otherwise composio. */
   CONNECTOR_PROVIDER?: string;
+  COMPOSIO_API_KEY?: string;
+  /** Test/self-host override; production uses the pinned Composio API origin. */
+  COMPOSIO_API_BASE_URL?: string;
   /** Review metadata only; never enables non-OAuth execution. */
   OPEN_CONNECTOR_OPERATOR_REVIEW_ENABLED?: string;
   /** Optional sibling Worker; preferred over OPEN_CONNECTOR_URL. */
@@ -671,6 +678,8 @@ export interface Env {
   SLACK_IMPORT_WORKFLOW?: Workflow;
   SLACK_MEDIA_WORKFLOW?: Workflow<import("./slack-media-output.js").SlackMediaWorkflowInput>;
   AUTOMATION_RUN_WORKFLOW?: Workflow;
+  MEETING_SUMMARY_WORKFLOW?: Workflow<import("./meeting-capture.js").MeetingSummaryWorkflowInput>;
+  MEETING_SUMMARY_MODEL?: string;
   /** General file storage (WS07); distinct from run-scoped ARTIFACTS. */
   FILES?: R2Bucket;
   /** Workspace-scoped live update fan-out (hibernatable WebSockets). */

@@ -11,7 +11,7 @@
  * the container by the Worker's egress handler (src/egress.ts).
  */
 import type { RunUsage } from "@shiba/shared";
-import { isEphemeralWorkspace } from "@shiba/shared";
+import { isEphemeralWorkspace, parseCustomEndpointModel } from "@shiba/shared";
 import type { CodingTaskInput, CodingTaskResult } from "../opencode-input.js";
 import { shellJoin } from "../security.js";
 import type { HarnessTextSanitizer } from "./event-sanitizer.js";
@@ -30,6 +30,8 @@ export type AgentHarnessName =
   | "antigravity"
   | "antigravity-subscription"
   | "cursor-subscription"
+  // Shiba's own agent loop for API-key providers — no vendor CLI.
+  | "builtin"
   // ACP (Agent Client Protocol) lanes — the same transport cursor uses,
   // parameterized by spawn argv in acp.ts.
   | "claude-acp"
@@ -139,14 +141,64 @@ export const PROVIDER_KEY_ENV: Record<string, string> = {
   minimax: "MINIMAX_API_KEY",
   qwen: "DASHSCOPE_API_KEY",
   mistral: "MISTRAL_API_KEY",
+  // Custom OpenAI-compatible endpoints: the container holds the dummy like
+  // every other lane; the user's real key is attached at egress per run.
+  custom: "CUSTOM_ENDPOINT_API_KEY",
   // OpenCode Go authenticates with its issued API key; the container holds
   // the dummy and the gateway injects the real one at egress.
   "opencode-go": "OPENCODE_GO_API_KEY",
   cursor: "CURSOR_API_KEY",
 };
 
+/**
+ * The directory the runtime adapter checks the run out into and execs the
+ * harness from. One definition so a harness that must name the workspace
+ * root at config time (builtin) agrees with the adapter's cwd.
+ */
+export function harnessWorkdir(
+  input: Pick<CodingTaskInput, "executionTarget">,
+  sandboxId: string,
+): string {
+  return isEphemeralWorkspace(input.executionTarget) ? "/workspace" : `/workspace/${sandboxId}`;
+}
+
 /** Hosts every harness needs regardless of provider. */
 export const GIT_EGRESS_HOSTS = ["github.com", "codeload.github.com"];
+
+/**
+ * Hosts whose egress rules are owned by Shiba's fixed provider, git,
+ * subscription, auth, or install lanes. A user-defined endpoint may use
+ * another public host, but it may never claim one of these and shadow the
+ * protected credential boundary for that lane.
+ */
+const CONTROL_PLANE_EGRESS_HOSTS = [
+  "api.github.com",
+  "auth.openai.com",
+  "claude.ai",
+  "api2.cursor.sh",
+  "repo2.cursor.sh",
+  "cloudcode-pa.googleapis.com",
+  "daily-cloudcode-pa.googleapis.com",
+  "dl.google.com",
+  "accounts.google.com",
+  "oauth2.googleapis.com",
+  "pypi.org",
+];
+
+export function isProtectedEgressHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase().replace(/\.+$/, "");
+  return (
+    GIT_EGRESS_HOSTS.includes(normalized) ||
+    Object.values(PROVIDER_HOSTS).includes(normalized) ||
+    CONTROL_PLANE_EGRESS_HOSTS.includes(normalized)
+  );
+}
+
+export function assertCustomEndpointHostAllowed(host: string): void {
+  if (isProtectedEgressHost(host)) {
+    throw new Error("Custom endpoints cannot use a host reserved for Shiba's fixed provider, git, subscription, or control-plane egress lanes.");
+  }
+}
 
 /** `provider/model` → provider. Returns null when the id has no provider part. */
 export function providerOf(model: string): string | null {
@@ -160,7 +212,11 @@ export function providerOf(model: string): string | null {
  * old hard-coded `google/*` rejection (B11). Users may point at any provider
  * their harness and their gateway both understand.
  */
-export function assertSupportedModel(harnessName: AgentHarnessName, supported: readonly string[], model: string): string {
+export function assertSupportedModel(
+  harnessName: AgentHarnessName,
+  supported: readonly string[],
+  model: string,
+): string {
   const provider = providerOf(model);
   if (provider === null) {
     throw new Error(
@@ -171,6 +227,17 @@ export function assertSupportedModel(harnessName: AgentHarnessName, supported: r
     throw new Error(
       `Unsupported coding model ${JSON.stringify(model)}: the ${harnessName} harness supports ${supported.join(", ")}, not ${JSON.stringify(provider)}.`,
     );
+  }
+  // Custom endpoints have no static host: the shape is validated here, and
+  // the frozen route pin (input.route.customEndpoint) supplies the host and
+  // baseURL wherever the harness emits config, egress hosts, or overrides.
+  if (provider === "custom") {
+    if (parseCustomEndpointModel(model) === null) {
+      throw new Error(
+        `Unsupported coding model ${JSON.stringify(model)}: custom endpoint models use "custom/<connection-id>/<model-id>".`,
+      );
+    }
+    return provider;
   }
   if (!(provider in PROVIDER_HOSTS)) {
     throw new Error(`Provider ${JSON.stringify(provider)} has no known API host.`);
@@ -210,8 +277,10 @@ export type HarnessEvent =
 /** Human-readable one-liner for a usage event's `text` slot. */
 export function describeUsage(usage: RunUsage): string {
   const parts: string[] = [];
-  if (usage.inputTokens !== undefined) parts.push(`${usage.inputTokens.toLocaleString("en-US")} in`);
-  if (usage.outputTokens !== undefined) parts.push(`${usage.outputTokens.toLocaleString("en-US")} out`);
+  if (usage.inputTokens !== undefined)
+    parts.push(`${usage.inputTokens.toLocaleString("en-US")} in`);
+  if (usage.outputTokens !== undefined)
+    parts.push(`${usage.outputTokens.toLocaleString("en-US")} out`);
   if (usage.costUsd !== undefined) parts.push(`$${usage.costUsd.toFixed(4)}`);
   return parts.length > 0 ? `usage: ${parts.join(" / ")}` : "usage reported";
 }
@@ -278,18 +347,24 @@ export function verifyRunOutcome(
   capabilities: Pick<HarnessCapabilities, "canRunTests">,
 ): VerificationOutcome {
   if (result.status !== "completed") return { ok: true };
-  if (result.changedFiles.length === 0 && result.diff.trim() === "" && !isEphemeralWorkspace(input.executionTarget) &&
-      !(input.routineRun && (result.routineOutcome?.noUpdate || result.routineOutcome?.failureReason))) {
+  if (
+    result.changedFiles.length === 0 &&
+    result.diff.trim() === "" &&
+    !isEphemeralWorkspace(input.executionTarget) &&
+    !(input.routineRun && (result.routineOutcome?.noUpdate || result.routineOutcome?.failureReason))
+  ) {
     return {
       ok: false,
-      reason: "Run exited 0 but produced no file changes — refusing to report a no-op as completed.",
+      reason:
+        "Run exited 0 but produced no file changes — refusing to report a no-op as completed.",
     };
   }
   if (input.testCommand !== undefined && input.testCommand.length > 0) {
     if (!capabilities.canRunTests) {
       return {
         ok: false,
-        reason: "testCommand was declared but this harness cannot run tests — refusing to report unverified success.",
+        reason:
+          "testCommand was declared but this harness cannot run tests — refusing to report unverified success.",
       };
     }
     // Receipts record the shell-joined command — compare the parsed receipt, not substrings.
@@ -328,7 +403,10 @@ export interface AgentHarness {
    */
   egressHosts(model: string): string[];
   /** The config file(s) to write, or null when the harness is configured by env alone. */
-  configFile(input: CodingTaskInput, sandboxId: string): HarnessConfigFile | HarnessConfigFile[] | null;
+  configFile(
+    input: CodingTaskInput,
+    sandboxId: string,
+  ): HarnessConfigFile | HarnessConfigFile[] | null;
   /** Container env. Provider keys here are always the dummy key. */
   env(input: CodingTaskInput, configPath: string | null): Record<string, string>;
   buildArgv(input: CodingTaskInput, workdir: string): string[];

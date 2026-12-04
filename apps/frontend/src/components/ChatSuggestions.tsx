@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type JSX } from "react";
 
 export function chatSuggestionsUrl(agentName: string): string {
-  return `/agents/coding-orchestrator/${encodeURIComponent(agentName)}/chat-suggestions`;
+  return `/agents/work-orchestrator/${encodeURIComponent(agentName)}/chat-suggestions`;
 }
 
 /** Suggested next prompts for a chat thread; renders nothing until the backend returns some. Asks only while it could show them, so a prefilled draft never triggers a model call. */

@@ -23,8 +23,8 @@ describe("openconnector runtime and routes", () => {
   it("accepts the default openconnector provider and catalog source", () => {
     expect(integrationsProviderIdSchema.parse("openconnector")).toBe("openconnector");
     expect(parseIntegrationsProviderId(" OPENCONNECTOR ")).toBe("openconnector");
-    expect(parseIntegrationsProviderId(undefined)).toBe("openconnector");
-    expect(parseIntegrationsProviderId("unknown")).toBe("openconnector");
+    expect(parseIntegrationsProviderId(undefined)).toBe("composio");
+    expect(parseIntegrationsProviderId("unknown")).toBe("composio");
     expect(integrationProviderCatalogItemSchema.parse({
       id: "github", providerKey: "github", name: "GitHub", description: "", source: "openconnector",
       isConnected: false, connectable: true,

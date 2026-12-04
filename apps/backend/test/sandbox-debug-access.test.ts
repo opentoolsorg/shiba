@@ -31,7 +31,7 @@ describe("assertAuthorizedSandboxDebug", () => {
         Response.json({ runs: [{ runId: "r1", sandboxId: "run-abc123" }] }),
       ),
     });
-    const env = { CodingOrchestrator: {} } as Env;
+    const env = { WorkOrchestrator: {} } as Env;
     const request = new Request("https://internal/api/sandboxes/run-abc123/info");
     expect(await assertAuthorizedSandboxDebug(env, request, "run-abc123")).toBeNull();
   });
@@ -40,7 +40,7 @@ describe("assertAuthorizedSandboxDebug", () => {
     getAgentByName.mockResolvedValue({
       fetch: vi.fn(async () => Response.json({ runs: [{ runId: "r1", sandboxId: "run-mine" }] })),
     });
-    const env = { CodingOrchestrator: {} } as Env;
+    const env = { WorkOrchestrator: {} } as Env;
     const request = new Request("https://internal/api/sandboxes/run-theirs/info");
     const denied = await assertAuthorizedSandboxDebug(env, request, "run-theirs");
     expect(denied?.status).toBe(403);

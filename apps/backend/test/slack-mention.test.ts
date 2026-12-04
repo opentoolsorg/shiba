@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { handleSlackEvent, type SlackMentionDeps } from "../src/slack-mention.js";
 import type { SlackEventCallbackBody } from "../src/slack-events.js";
 import { escapeMrkdwn } from "../src/slack-approval.js";
+import { createCustomAgent } from "../src/custom-agents-store.js";
+import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const REPO = "https://github.com/owner/repo";
 const THREAD = "slack:T1:C1:1758217392.000100";
@@ -85,6 +87,23 @@ describe("slack mention dispatch", () => {
     });
     expect(queueRun).not.toHaveBeenCalled();
     expect(postMessage).not.toHaveBeenCalled();
+  });
+
+  it("lists the configured workspace employee roster without queueing a run", async () => {
+    const fixture = customAgentD1();
+    const workspaceId = "ws_aaaaaaaaaaaaaaaaaaaaaaaa";
+    await createCustomAgent({ AGENT_AUDIT: fixture.database } as never, `team:${workspaceId}`, "qa", { name: "QA", instructions: "Test carefully.", harness: "opencode" });
+    const queueRun = vi.fn<QueueRun>(async () => ({ approvalId: "appr_1" }));
+    const postMessage = vi.fn<PostMessage>(async () => {});
+    await handleSlackEvent(mention({ text: "<@U0> employees" }), env({ AGENT_AUDIT: fixture.database, CHAT_EMPLOYEE_ORG_ID: `team:${workspaceId}` }), {
+      queueRun,
+      postMessage,
+      fetchThread: async () => [],
+    });
+    expect(queueRun).not.toHaveBeenCalled();
+    expect(postMessage).toHaveBeenCalledOnce();
+    expect(postMessage.mock.calls.at(0)?.at(0)?.text).toContain("employee:qa");
+    expect(postMessage.mock.calls.at(0)?.at(0)?.text).toContain("Nothing runs before approval");
   });
 
   it("ignores non-mention events", async () => {

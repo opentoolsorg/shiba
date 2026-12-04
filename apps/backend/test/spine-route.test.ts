@@ -4,9 +4,9 @@
  * and outbox entries on runs they queued.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
-import type { SpineEvent, OutboxEntry } from "@shiba/shared";
+import { storedApprovalInputHash, type SpineEvent, type OutboxEntry } from "@shiba/shared";
 import { createRun, transitionRun } from "../src/runs.js";
 import { evidenceFor } from "./seeding.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
@@ -49,14 +49,14 @@ setSandboxHandleResolver(() => ({ destroy: mocks.destroy }));
 const AGENT_PRINCIPAL_HEADER = "X-Agent-Principal";
 
 function agent(threadName?: string) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: {}, GITHUB_TOKEN: "test-token", SLACK_BOT_TOKEN: "xoxb-test", DASHBOARD_APPROVERS: "reviewer@example.test" },
     name: threadName,
     ctx: { waitUntil: (promise: Promise<unknown>) => void promise.catch(() => undefined) },
     state: { runs: [] } as OrchestratorState,
     // The test subclass shadows the P9 setState override — the shared
     // host drives the real flush in production order: apply → commit → drain.
-    setState(this: CodingOrchestrator, next: OrchestratorState) {
+    setState(this: WorkOrchestrator, next: OrchestratorState) {
       setStateLikeProduction(this, next);
     },
   });
@@ -77,11 +77,11 @@ const spineGet = (principal?: string) =>
     headers: principal ? { [AGENT_PRINCIPAL_HEADER]: principal } : {},
   });
 
-const resolveBody = (approvalId: string, approved = true) =>
+const resolveBody = (instance: WorkOrchestrator, approvalId: string, approved = true) =>
   new Request("https://internal/api/approvals", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ threadKey: "default", approvalId, approved, decidedBy: "reviewer@example.test" }),
+    body: JSON.stringify({ threadKey: "default", approvalId, approved, decidedBy: "reviewer@example.test", expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalId) as never) }),
   });
 
 /**
@@ -128,7 +128,7 @@ describe("GET /api/spine", () => {
     expect(before.events[0]!.seq).toBe(1);
     expect(Array.isArray(before.outbox)).toBe(true);
 
-    const resolved = await instance.onRequest(resolveBody(approvalId));
+    const resolved = await instance.onRequest(resolveBody(instance, approvalId));
     expect(resolved.status).toBe(200);
     const after = (await (await instance.onRequest(spineGet())).json()) as {
       events: SpineEvent[];
@@ -151,8 +151,8 @@ describe("GET /api/spine", () => {
     const { approvalId: mineApproval } = (await mine.json()) as { approvalId: string };
     const theirs = await instance.onRequest(queueBody("theirs"));
     const { approvalId: theirsApproval } = (await theirs.json()) as { approvalId: string };
-    await instance.onRequest(resolveBody(mineApproval));
-    await instance.onRequest(resolveBody(theirsApproval));
+    await instance.onRequest(resolveBody(instance, mineApproval));
+    await instance.onRequest(resolveBody(instance, theirsApproval));
 
     const mineRun = `agent-tool:${mineApproval}`;
     const theirsRun = `agent-tool:${theirsApproval}`;
@@ -184,8 +184,8 @@ describe("GET /api/spine", () => {
     const { approvalId: mineApproval } = (await mine.json()) as { approvalId: string };
     const theirs = await instance.onRequest(queueBody("theirs"));
     const { approvalId: theirsApproval } = (await theirs.json()) as { approvalId: string };
-    await instance.onRequest(resolveBody(mineApproval));
-    await instance.onRequest(resolveBody(theirsApproval));
+    await instance.onRequest(resolveBody(instance, mineApproval));
+    await instance.onRequest(resolveBody(instance, theirsApproval));
     const mineRun = `agent-tool:${mineApproval}`;
     const theirsRun = `agent-tool:${theirsApproval}`;
 
@@ -231,7 +231,7 @@ describe("GET /api/spine", () => {
     const instance = agent();
     const queued = await instance.onRequest(queueBody("fix"));
     const { approvalId } = (await queued.json()) as { approvalId: string };
-    await instance.onRequest(resolveBody(approvalId));
+    await instance.onRequest(resolveBody(instance, approvalId));
 
     const full = (await (await instance.onRequest(spineGet())).json()) as {
       events: SpineEvent[];

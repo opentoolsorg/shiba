@@ -53,7 +53,7 @@ export async function handleApprovals(request: Request, env: Env): Promise<Respo
   const teamScope = workspaceId !== DASHBOARD_ORG_ID;
   const sharedName = orchestratorNameFor(env, { workspaceId });
   const userId = (await resolveUserId(request, env)) ?? ORCHESTRATOR_NAME;
-  const userStub = await getAgentByName(env.CodingOrchestrator, teamScope ? sharedName : userId);
+  const userStub = await getAgentByName(env.WorkOrchestrator, teamScope ? sharedName : userId);
   let sessionAgentNames: string[] = [];
   try {
     if (!teamScope) {
@@ -76,7 +76,7 @@ export async function handleApprovals(request: Request, env: Env): Promise<Respo
   }
   const names = teamScope ? [sharedName] : [...new Set([userId, ...sessionAgentNames, ORCHESTRATOR_NAME, sharedName])];
   const stubs = await Promise.all(
-    names.map((name) => getAgentByName(env.CodingOrchestrator, name)),
+    names.map((name) => getAgentByName(env.WorkOrchestrator, name)),
   );
   if (request.method === "GET") {
     const seen = new Map<string, PendingApproval>();
@@ -197,6 +197,10 @@ export async function handleApprovals(request: Request, env: Env): Promise<Respo
             approved: body.approved,
             decidedBy,
             source: "dashboard",
+            // Forward the frozen-input hash the dashboard client read from the
+            // card it rendered; without it the DO's stale-hash refusal can
+            // never fire on this production path.
+            ...(typeof body.expectedInputHash === "string" ? { expectedInputHash: body.expectedInputHash } : {}),
           }),
         }),
       );

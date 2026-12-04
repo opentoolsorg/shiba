@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { createRun } from "../src/runs.js";
-import { AGENT_PRINCIPAL_HEADER, runInputHash } from "@shiba/shared";
+import { AGENT_PRINCIPAL_HEADER, runInputHash, storedApprovalInputHash } from "@shiba/shared";
 import { frozenTaskInputFromApproval } from "../src/task-attempts.js";
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn(), keepAliveWhile: vi.fn((fn: () => Promise<unknown>) => fn()) }));
@@ -17,7 +17,7 @@ vi.mock("agents/agent-tools", () => ({ agentTool: () => ({ execute: mocks.execut
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 
 function host(state: OrchestratorState = { runs: [] }, name = "task-owner") {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name,
     env: { ...productionEnvStubs(), Sandbox: {}, DASHBOARD_APPROVERS: "reviewer@example.test" },
     state,
@@ -111,6 +111,7 @@ describe("orchestrator durable task-attempt routes", () => {
       approvalId: retryBody.approvalId,
       approved: true,
       decidedBy: "reviewer@example.test",
+      expectedInputHash: storedApprovalInputHash(original.state.pendingApprovals?.find((approval) => approval.approvalId === retryBody.approvalId) as never),
     }));
     expect(approved.status).toBe(200);
     expect(original.state.runs[0]?.approval?.inputHash).toBe(secondStored?.frozen.inputHash);
@@ -182,6 +183,7 @@ describe("orchestrator durable task-attempt routes", () => {
       approvalId: approvalA,
       approved: true,
       decidedBy: "reviewer@example.test",
+      expectedInputHash: storedApprovalInputHash(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approvalA) as never),
     }));
     expect(approvedA.status).toBe(200);
     const runAId = instance.state.runs[0]?.runId;

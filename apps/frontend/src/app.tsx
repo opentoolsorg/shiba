@@ -1,159 +1,259 @@
-import { RepeatRoutineDialog } from "./components/RoutinesView";
-import { routineSourceFromRun, type RoutineSource } from "./routines";
-import { AppShell, AppAreaSidebar } from "./layouts/AppShell";
-import { pathForView, readNavigationView } from "./app-navigation";
-import { connectedTaskDefault } from "./supported-task-routes";
-import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-search";
-/**
- * Complete End-to-End Shiba Dashboard.
- * Approval-gated coding tasks delegated to isolated Cloudflare Sandbox containers running OpenCode.
- */
-import { readRoomLink, useRoomLinkRoute } from "./room-links";
-import { useProjectWorkspaceRoute } from "./project-links";
-import { DEFAULT_THREAD_ID, readThreadLink, resolveLinkedThread, withThreadLink } from "./thread-links";
-import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 import { useAgentChat } from "@cloudflare/ai-chat/react";
-import { useConversationRoomRealtime, type ConversationRoomMessage } from "./conversation-room-realtime";
-import { useAgent, useAgentToolEvents } from "agents/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { startDashboardObservability } from "./observability";
-import { COMPUTER_DISPLAYS, DEFAULT_COMPUTER_DISPLAY, HARNESS_REASONING_EFFORTS, MAX_RUN_ATTACHMENTS, MAX_RUN_ATTACHMENT_BYTES, MAX_RUN_ATTACHMENTS_TOTAL_BYTES, onboardingTaskText, deriveOnboardingStatus, type OnboardingStepStatus, type ReasoningEffort, type RunAttachment, type TeamOnboardingTask, type AcpProvidersSnapshot, type ComputerDisplay } from "@shiba/shared";
-import { normalizeRunStatus, type VMRun } from "./types";
-import { ActivityView } from "./components/ActivityView";
-import { ActivityReportView } from "./components/ActivityReportView";
-import { SwarmDeskView } from "./components/SwarmDeskView";
-import { CollaborationView, type IncomingTaskDraft } from "./components/CollaborationView";
-import { RoomExecutionPanel } from "./components/RoomExecutionPanel";
-import { RoomApprovalReview } from "./components/RoomApprovalReview";
-import { TeamWorkspaceView } from "./components/TeamWorkspaceView";
-import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
-import { lastTeamWorkspace, rememberLastTeamWorkspace, useTeamWorkspaceDirectory } from "./team-workspaces-client";
-import { useWorkTasks } from "./work-mutations";
-import { useFirstRunSeed } from "./first-run-seed";
-import { AnalyticsView } from "./components/AnalyticsView";
-import { AutomationsView } from "./components/AutomationsView";
-import { AgentsView } from "./components/AgentsView";
-import { ProvidersView } from "./components/ProvidersView";
-import { SkillsView } from "./components/SkillsView";
-import { SpacesView } from "./components/SpacesView";
-import { CustomAgentsView, useCustomAgentOptions, type CustomAgentWire } from "./components/CustomAgentsView";
-import { EmployeeToolPolicyView } from "./components/EmployeeToolPolicyView";
-import { AgentDetailsPanel, BotThreadlessState, EmployeeOnboarding, ONBOARDING_DISMISSED_KEY, createEmployeeAgent, employeeExamples } from "./components/AgentExperience";
-import type { BotRunsScope } from "./components/bot/BotPanel";
-import { BotRuntimeChat } from "./components/bot/BotRuntimeChat";
-import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
-import { applyThreadRename, createAgentThread, loadThreadMessages, threadAgentId, useAgentThreadDefaults, type WebThread } from "./agent-threads";
-import { saveBotConfig, saveBotDeliverables, type BotConfigEdit } from "./bot-library";
-import { useProjectContexts } from "./project-contexts";
-import { buildExecutionTargetFields, hasComposerInput, parseArtifactDeliverables, type DashboardExecutionTargetFields } from "./execution-target-input";
-import { appToolsWorkIssue, sendAppToolsWork } from "./app-tools-work";
-import type { EmployeeTemplate } from "./employee-templates";
-import { RemoteAccessView } from "./components/RemoteAccessView";
-import { ChromeBrowserBridge } from "./chrome-browser-bridge";
-import { setSavedLibraryActor, useSavedRepos, useSavedSkills, saveRepo, composerDraftScope, readDraft, readDraftReference, writeDraft } from "./saved";
-import { useSocketLiveness } from "./socket-liveness";
 import {
-  codingModelOptions,
-  readyConnectionOptions,
-  useAgentsDirectory,
-  useModelConfig,
-  type SetupStatus,
-} from "./live-status";
-import { chatLookupOptions, selectedChatLookups, type ChatLookupId } from "./chat-lookups";
-import { DashboardView } from "./components/DashboardView";
-import { WorkView, type WorkViewMode } from "./components/WorkView";
-import type { OrganizationEmployee } from "./components/WorkOrganizationView";
-import { employeeRole, employeeRoleLabel } from "./employee-templates";
-import { TasksHomeView } from "./components/TasksHomeView";
-import { OnboardingModal, detectSetupSteps } from "./components/OnboardingModal";
-import { FirstRunWizard, type FirstRunProgressSnapshot, type FirstRunStepId } from "./components/FirstRunWizard";
-import { OnboardingProgressClient, type FirstRunProgressUpdate } from "./onboarding-progress-client";
-import { ConversationalOnboarding } from "./components/ConversationalOnboarding";
-import { OnboardingJourney, type JourneyEmployee, type JourneyRun } from "./components/OnboardingJourney";
-import { deriveJourney, shouldOpenJourney, type JourneyStepId } from "./onboarding-journey";
-import { teamWorkspaceHeaders, teamWorkspaceRequest } from "./team-workspaces-client";
-import { OnboardingNudgeBanner } from "./components/OnboardingNudgeBanner";
-import { OnboardingNudgePopup } from "./components/OnboardingNudgePopup";
-import { TeamOnboardingDraft } from "./components/TeamOnboardingDraft";
-import type { OnboardingDraftRef, SelectedOnboardingDraft } from "./onboarding-draft";
-import { SessionsSidebar, type SessionItem } from "./components/SessionsSidebar";
-import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
-import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
-import { ConversationModeSwitch } from "./components/ConversationModeSwitch";
+  type AcpProvidersSnapshot,
+  COMPUTER_DISPLAYS,
+  type ComputerDisplay,
+  DEFAULT_COMPUTER_DISPLAY,
+  deriveOnboardingStatus,
+  HARNESS_REASONING_EFFORTS,
+  MAX_RUN_ATTACHMENT_BYTES,
+  MAX_RUN_ATTACHMENTS,
+  MAX_RUN_ATTACHMENTS_TOTAL_BYTES,
+  type OnboardingStepStatus,
+  onboardingTaskText,
+  type ReasoningEffort,
+  type RunAttachment,
+  storedApprovalInputHash,
+  type TeamOnboardingTask,
+} from "@shiba/shared";
+import { useRouter } from "@tanstack/react-router";
+import { useAgent, useAgentToolEvents } from "agents/react";
+import { BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import {
+  applyThreadRename,
+  createAgentThread,
+  loadThreadMessages,
+  threadAgentId,
+  useAgentThreadDefaults,
+  type WebThread,
+} from "./agent-threads";
+import {
+  APP_AREAS,
+  APP_NAV_DESTINATIONS,
+  isAppNavView,
+  isKnowledgeWikiPath,
+  navigationLabel,
+  pathForMemoryView,
+  pathForView,
+  readNavigationView,
+} from "./app-navigation";
+import { appToolsWorkIssue, sendAppToolsWork } from "./app-tools-work";
+import { authClient } from "./auth-client";
+import { type BotConfigEdit, saveBotConfig, saveBotDeliverables } from "./bot-library";
+import { type ChatLookupId, chatLookupOptions, selectedChatLookups } from "./chat-lookups";
+import { ChromeBrowserBridge } from "./chrome-browser-bridge";
+import { ActivityReportView } from "./components/ActivityReportView";
+import { ActivityView } from "./components/ActivityView";
 import { AgentChatEmptyState } from "./components/AgentChatEmptyState";
-import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
 import { AgentChatHeader } from "./components/AgentChatHeader";
 import { AgentComposerShell } from "./components/AgentComposerShell";
-import type { ChatCreateChoice } from "./components/ChatMessageComposer";
 import {
+  AgentDetailsPanel,
+  BotThreadlessState,
+  createEmployeeAgent,
+  EmployeeOnboarding,
+  employeeExamples,
+  ONBOARDING_DISMISSED_KEY,
+} from "./components/AgentExperience";
+import { AgentsPanel } from "./components/AgentsPanel";
+import { AgentsView } from "./components/AgentsView";
+import { AnalyticsView } from "./components/AnalyticsView";
+import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { ApprovalsView } from "./components/ApprovalsView";
+import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
+import {
+  type AutomationRecord,
+  AutomationsPanel,
+  AutomationsView,
+} from "./components/AutomationsView";
+import { BrowserPanel } from "./components/BrowserPanel";
+import type { BotRunsScope } from "./components/bot/BotPanel";
+import { BotRuntimeChat } from "./components/bot/BotRuntimeChat";
+import type { ChatCreateChoice } from "./components/ChatMessageComposer";
+import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
+import { ChatsPanel } from "./components/ChatsPanel";
+import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
+import { CollaborationView, type IncomingTaskDraft } from "./components/CollaborationView";
+import { ConversationalOnboarding } from "./components/ConversationalOnboarding";
+import { ConversationModeSwitch } from "./components/ConversationModeSwitch";
+import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
+import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
+import {
+  CustomAgentsView,
+  type CustomAgentWire,
+  useCustomAgentOptions,
+} from "./components/CustomAgentsView";
+import { DashboardView } from "./components/DashboardView";
+import { DiffView } from "./components/DiffView";
+import { EmployeeToolPolicyView } from "./components/EmployeeToolPolicyView";
+import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
+import { ExtensionsPanel } from "./components/ExtensionsPanel";
+import { MarketplaceView } from "./components/MarketplaceView";
+import {
+  type FirstRunProgressSnapshot,
+  type FirstRunStepId,
+  FirstRunWizard,
+} from "./components/FirstRunWizard";
+import { InboxTab } from "./components/InboxTab";
+import { InsightsPanel } from "./components/InsightsPanel";
+import { IntegrationsView } from "./components/IntegrationsView";
+import { FilesView } from "./components/knowledge/FilesView";
+import { NotesEditor } from "./components/knowledge/NotesEditor";
+import { OutputsView } from "./components/knowledge/OutputsView";
+import { ProjectsView } from "./components/knowledge/ProjectsView";
+import { type MailboxCounts, MailboxPanel, type MailboxPanelItem } from "./components/MailboxPanel";
+import { type MemoryCounts, MemoryPanel } from "./components/MemoryPanel";
+import { MemoryTab } from "./components/MemoryTab";
+import {
+  type JourneyEmployee,
+  type JourneyRun,
+  OnboardingJourney,
+} from "./components/OnboardingJourney";
+import { detectSetupSteps, OnboardingModal } from "./components/OnboardingModal";
+import { OnboardingNudgeBanner } from "./components/OnboardingNudgeBanner";
+import { OnboardingNudgePopup } from "./components/OnboardingNudgePopup";
+import { OperationalInboxView } from "./components/OperationalInboxView";
+import { ProvidersView } from "./components/ProvidersView";
+import { PullRequestCard } from "./components/PullRequestCard";
+import { CommandPalette } from "./components/palette/CommandPalette";
+import { RemoteAccessView } from "./components/RemoteAccessView";
+import { ReviewFindings } from "./components/ReviewFindings";
+import { RoomApprovalReview } from "./components/RoomApprovalReview";
+import { RoomExecutionPanel } from "./components/RoomExecutionPanel";
+import { RepeatRoutineDialog } from "./components/RoutinesView";
+import { RunProgressCard } from "./components/RunProgressCard";
+import { RunUsageCard } from "./components/RunUsageSummary";
+import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar";
+import { normalizeSettingsSection, SettingsPage, SettingsPanel } from "./components/SettingsPage";
+import { ShibaMark } from "./components/ShibaMark";
+import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
+import { SkillsView } from "./components/SkillsView";
+import { SpacesView } from "./components/SpacesView";
+import { StepTimeline } from "./components/StepTimeline";
+import { SwarmDeskView } from "./components/SwarmDeskView";
+import { SETTINGS_SECTION_LABELS } from "./components/settings-sections";
+import { TaskComposer } from "./components/TaskComposer";
+import { TaskHistory, type TaskHistoryItem } from "./components/TaskHistory";
+import { TasksHomeView } from "./components/TasksHomeView";
+import { TeamOnboardingDraft } from "./components/TeamOnboardingDraft";
+import { TeamWorkspaceView } from "./components/TeamWorkspaceView";
+import { useTheme } from "./components/ThemeProvider";
+import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
+import { Tooltip } from "./components/Tooltip";
+import { UiBlockQuestions } from "./components/UiBlockQuestions";
+import { MainCard, type Scope } from "./components/ui/ContextPanel";
+import type { OrganizationEmployee } from "./components/WorkOrganizationView";
+import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
+import { WorkView, type WorkViewMode } from "./components/WorkView";
+import {
+  type ConversationMode,
   readConversationMode,
   readRememberedSessionId,
   resolveRememberedSessionId,
   writeConversationMode,
   writeRememberedSessionId,
-  type ConversationMode,
 } from "./conversation-mode";
-import { StepTimeline } from "./components/StepTimeline";
-import { UiBlockQuestions } from "./components/UiBlockQuestions";
-import { DiffView } from "./components/DiffView";
-import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
-import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
-import { ApprovalsView } from "./components/ApprovalsView";
-import { InboxTab } from "./components/InboxTab";
-import { IntegrationsView } from "./components/IntegrationsView";
-import { BrowserPanel } from "./components/BrowserPanel";
-import { MemoryTab } from "./components/MemoryTab";
-import { FilesView } from "./components/knowledge/FilesView";
-import { NotesEditor } from "./components/knowledge/NotesEditor";
-import { OutputsView } from "./components/knowledge/OutputsView";
-import { ProjectsView } from "./components/knowledge/ProjectsView";
-import { SettingsPage, SettingsPanel, normalizeSettingsSection } from "./components/SettingsPage";
-import { MainCard, type Scope } from "./components/ui/ContextPanel";
-import { AgentsPanel } from "./components/AgentsPanel";
-import { ChatsPanel } from "./components/ChatsPanel";
-import { ExtensionsPanel } from "./components/ExtensionsPanel";
-import { MailboxPanel, type MailboxCounts, type MailboxPanelItem } from "./components/MailboxPanel";
-import { MemoryPanel, type MemoryCounts } from "./components/MemoryPanel";
-import { InsightsPanel } from "./components/InsightsPanel";
-import { AutomationsPanel, type AutomationRecord } from "./components/AutomationsView";
-import { TaskComposer } from "./components/TaskComposer";
-import { TaskHistory, type TaskHistoryItem } from "./components/TaskHistory";
-import { PullRequestCard } from "./components/PullRequestCard";
-import { ReviewFindings } from "./components/ReviewFindings";
-import { RunUsageCard } from "./components/RunUsageSummary";
-import { RunProgressCard } from "./components/RunProgressCard";
+import {
+  type ConversationRoomMessage,
+  useConversationRoomRealtime,
+} from "./conversation-room-realtime";
 import { useDesktopStatus } from "./desktop-status";
+import type { EmployeeTemplate } from "./employee-templates";
+import { employeeRole, employeeRoleLabel } from "./employee-templates";
+import {
+  buildExecutionTargetFields,
+  type DashboardExecutionTargetFields,
+  hasComposerInput,
+  parseArtifactDeliverables,
+} from "./execution-target-input";
+import { useFirstRunSeed } from "./first-run-seed";
+import { AppAreaSidebar, AppShell } from "./layouts/AppShell";
+import {
+  codingModelOptions,
+  readyConnectionOptions,
+  type SetupStatus,
+  useAgentsDirectory,
+  useModelConfig,
+} from "./live-status";
 import { useLocalRunTarget } from "./local-run-target";
-import { toast } from "sonner";
-import { BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
-import { useRouter } from "@tanstack/react-router";
-import { AppNavRail, APP_NAV_ITEMS, type AppNavView } from "./components/AppNavRail";
-import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
-import { ShibaMark } from "./components/ShibaMark";
-import { authClient } from "./auth-client";
-import { unsubscribeFromWebPush } from "./webpush";
-import { CommandPalette } from "./components/palette/CommandPalette";
-import { SETTINGS_SECTION_LABELS } from "./components/settings-sections";
-import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
-import { useTheme } from "./components/ThemeProvider";
-import { Tooltip } from "./components/Tooltip";
-import { extractPendingApprovals, extractCompletedDiff, parseRepoName, readPromptParam, runsListUrl, statusChipClass, statusLabel } from "./ui-helpers";
+import { startDashboardObservability } from "./observability";
+import type { OnboardingDraftRef, SelectedOnboardingDraft } from "./onboarding-draft";
+import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
+import {
+  type FirstRunProgressUpdate,
+  OnboardingProgressClient,
+} from "./onboarding-progress-client";
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
+import { useProjectContexts } from "./project-contexts";
+import { useProjectWorkspaceRoute } from "./project-links";
+import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
+/**
+ * Complete End-to-End Shiba Dashboard.
+ * Approval-gated coding tasks delegated to isolated Cloudflare Sandbox containers running OpenCode.
+ */
+import { readRoomLink, useRoomLinkRoute } from "./room-links";
+import { type RoutineSource, routineSourceFromRun } from "./routines";
+import {
+  activeSkillPin,
+  composerDraftScope,
+  readDraft,
+  readDraftReference,
+  saveRepo,
+  setSavedLibraryActor,
+  useSavedRepos,
+  useSavedSkills,
+  writeDraft,
+} from "./saved";
+import { useSocketLiveness } from "./socket-liveness";
 import { useApprovalsState } from "./state/approvals";
 import { useWorkspaceEvents } from "./state/workspace-events";
+import { connectedTaskDefault } from "./supported-task-routes";
+import {
+  lastTeamWorkspace,
+  rememberLastTeamWorkspace,
+  teamWorkspaceHeaders,
+  teamWorkspaceRequest,
+  useTeamWorkspaceDirectory,
+} from "./team-workspaces-client";
+import {
+  DEFAULT_THREAD_ID,
+  readThreadLink,
+  resolveLinkedThread,
+  withThreadLink,
+} from "./thread-links";
 import type { AgentPrincipal, RetainedRun, StoredApproval, ToolRunRecord } from "./types";
+import { normalizeRunStatus, type VMRun } from "./types";
+import {
+  extractCompletedDiff,
+  extractPendingApprovals,
+  parseRepoName,
+  readPromptParam,
+  runsListUrl,
+  statusChipClass,
+  statusLabel,
+} from "./ui-helpers";
+import { unsubscribeFromWebPush } from "./webpush";
+import { useWorkTasks } from "./work-mutations";
+import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-search";
 
 function readNudgeFlag(owner: string, flag: "banner-dismissed" | "popup-shown"): boolean {
-  try { return sessionStorage.getItem(`shiba:onboarding-nudge:${flag}:${owner}`) === "true"; }
-  catch { return false; }
+  try {
+    return sessionStorage.getItem(`shiba:onboarding-nudge:${flag}:${owner}`) === "true";
+  } catch {
+    return false;
+  }
 }
 function rememberNudgeFlag(owner: string, flag: "banner-dismissed" | "popup-shown"): void {
-  try { sessionStorage.setItem(`shiba:onboarding-nudge:${flag}:${owner}`, "true"); }
-  catch { /* Keep this visit usable when browser storage is unavailable. */ }
+  try {
+    sessionStorage.setItem(`shiba:onboarding-nudge:${flag}:${owner}`, "true");
+  } catch {
+    /* Keep this visit usable when browser storage is unavailable. */
+  }
 }
 
-
-const ORCHESTRATOR_AGENT = "coding-orchestrator";
+const ORCHESTRATOR_AGENT = "work-orchestrator";
 
 // Guard for single-key shortcuts: never fire while the user is typing.
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -171,7 +271,13 @@ function useRetainedRuns(
   sessionApiAvailable: boolean,
   fullDetail: boolean,
   enabled: boolean,
-): { runs: RetainedRun[]; error: string | null; detailReady: boolean; listSettled: boolean; runsSession: string | null } {
+): {
+  runs: RetainedRun[];
+  error: string | null;
+  detailReady: boolean;
+  listSettled: boolean;
+  runsSession: string | null;
+} {
   const [runs, setRuns] = useState<RetainedRun[]>([]);
   // The session whose answer produced the rows on screen. Rows stay visible
   // while a new scope loads, so anything that builds a URL from a run must read
@@ -186,7 +292,9 @@ function useRetainedRuns(
 
   useEffect(() => {
     if (!enabled) {
-      setRuns([]); setError(null); setDetailReady(false);
+      setRuns([]);
+      setError(null);
+      setDetailReady(false);
       setRunsSession(null);
       setListSettled(true);
       return;
@@ -243,9 +351,14 @@ function useRetainedRuns(
     };
   }, [refreshToken, sessionId, sessionApiAvailable, fullDetail, enabled]);
 
-  return { runs: enabled ? runs : [], error: enabled ? error : null, detailReady: enabled && detailReady, listSettled, runsSession: enabled ? runsSession : null };
+  return {
+    runs: enabled ? runs : [],
+    error: enabled ? error : null,
+    detailReady: enabled && detailReady,
+    listSettled,
+    runsSession: enabled ? runsSession : null,
+  };
 }
-
 
 // Registered MCP-token principals, polled on the same cadence as stored
 // approvals. No error surface: a failed poll just keeps the last list —
@@ -343,7 +456,11 @@ async function fetchIdentity(attempt = 0): Promise<IdentityResult> {
       : { issue: "signin", message: "Sign-in required." };
   }
   // Non-JSON means something other than the Worker answered (static host, dev proxy).
-  const body = (await res.json().catch(() => null)) as { agent?: unknown; auth?: unknown; teamMember?: unknown } | null;
+  const body = (await res.json().catch(() => null)) as {
+    agent?: unknown;
+    auth?: unknown;
+    teamMember?: unknown;
+  } | null;
   if (
     body === null ||
     res.status === 404 ||
@@ -373,7 +490,7 @@ function toolRunInput(run: ToolRunRecord): Record<string, unknown> {
 }
 
 type MainView = AppNavView;
-const DEFAULT_VIEW: MainView = "tasks";
+const DEFAULT_VIEW: MainView = "home";
 /**
  * A bare /settings/ lands on Overview; an explicit ?section= deep-link keeps its section.
  * normalizeSettingsSection validates the requested section against the settings nav.
@@ -382,14 +499,32 @@ function settingsSectionFromSearch(search: string): string {
   return normalizeSettingsSection(new URLSearchParams(search).get("section") || "overview");
 }
 /** Views that work inside a team workspace; every other view is personal-only. */
-const TEAM_WORKSPACE_VIEWS: readonly string[] = ["dashboard", "team", "work", "threads", "collaboration", "custom-agents", "skills", "providers", "integrations", "files", "notes", "projects", "settings"];
+const TEAM_WORKSPACE_VIEWS: readonly string[] = [
+  "home",
+  "dashboard",
+  "team",
+  "work",
+  "operations",
+  "threads",
+  "collaboration",
+  "custom-agents",
+  "skills",
+  "providers",
+  "integrations",
+  "marketplace",
+  "files",
+  "notes",
+  "projects",
+  "settings",
+];
 
 // Room/run links retain precedence over a view selector, including legacy /app links.
 function viewFromUrl(): AppNavView | null {
   if (typeof window === "undefined") return null;
   const search = window.location.search;
   const params = new URLSearchParams(search);
-  if (readRoomLink(search) !== null || params.has("run") || readPromptParam(search).prompt !== null) return "threads";
+  if (readRoomLink(search) !== null || params.has("run") || readPromptParam(search).prompt !== null)
+    return "threads";
   return readNavigationView(window.location.pathname, search);
 }
 
@@ -399,6 +534,26 @@ function workViewFromUrl(): WorkViewMode {
   if (typeof window === "undefined") return "list";
   const view = new URLSearchParams(window.location.search).get("view");
   return WORK_VIEW_MODES.find((mode) => mode === view) ?? "list";
+}
+
+function memoryViewFromUrl(): "facts" | "sources" | "sessions" | "wiki" {
+  if (typeof window !== "undefined" && isKnowledgeWikiPath(window.location.pathname)) return "wiki";
+  return "facts";
+}
+
+function splitNavTarget(target: string): [string, string] {
+  const [pathname = "/", query = ""] = target.split("?", 2);
+  return [pathname, query];
+}
+
+function mergedNavTarget(target: string, preservedSearch = "", preservedHash = ""): string {
+  const [pathname, targetQuery] = splitNavTarget(target);
+  const params = new URLSearchParams(targetQuery);
+  for (const [key, value] of new URLSearchParams(preservedSearch).entries()) {
+    if (!params.has(key)) params.append(key, value);
+  }
+  const query = params.toString();
+  return `${pathname}${query ? `?${query}` : ""}${preservedHash}`;
 }
 
 const SETUP_TOTAL_STEPS = 6;
@@ -436,7 +591,11 @@ export function App(): React.JSX.Element {
   });
   useEffect(() => {
     if (new URLSearchParams(window.location.hash.slice(1)).has("invite")) {
-      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
     }
   }, []);
   const [mainView, setMainView] = useState<MainView>(() => {
@@ -463,15 +622,19 @@ export function App(): React.JSX.Element {
   }, []);
   const latestComposerTask = useRef(task);
   latestComposerTask.current = task;
-  const [selectedOnboardingDraftRef, setSelectedOnboardingDraftRef] = useState<OnboardingDraftRef | null>(null);
+  const [selectedOnboardingDraftRef, setSelectedOnboardingDraftRef] =
+    useState<OnboardingDraftRef | null>(null);
   const latestSelectedDraftRef = useRef(selectedOnboardingDraftRef);
   latestSelectedDraftRef.current = selectedOnboardingDraftRef;
   const selectedOnboardingTaskText = useRef<string | null>(null);
   const initialComposerPrompt = useRef(task);
-  const initialVideoHandoff = useRef(typeof window !== "undefined" && readPromptParam(window.location.search).createVideo === true);
+  const initialVideoHandoff = useRef(
+    typeof window !== "undefined" && readPromptParam(window.location.search).createVideo === true,
+  );
   const [videoHandoffScope, setVideoHandoffScope] = useState<string | null>(null);
   const consumeVideoHandoff = useCallback(() => setVideoHandoffScope(null), []);
-  const [pendingOnboardingDraft, setPendingOnboardingDraft] = useState<SelectedOnboardingDraft | null>(null);
+  const [pendingOnboardingDraft, setPendingOnboardingDraft] =
+    useState<SelectedOnboardingDraft | null>(null);
   const [incomingSlackTask, setIncomingSlackTask] = useState<IncomingTaskDraft | null>(null);
   const [publishPullRequest, setPublishPullRequest] = useState(false);
   const [reviewAfterPublish, setReviewAfterPublish] = useState(true);
@@ -482,7 +645,9 @@ export function App(): React.JSX.Element {
   const taskRouteChosen = useRef(false);
   const [customAgentId, setCustomAgentId] = useState("");
   const [workspaceEmployee, setWorkspaceEmployee] = useState<CustomAgentWire | null>(null);
-  const [agentDetailsOpen, setAgentDetailsOpen] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1280);
+  const [agentDetailsOpen, setAgentDetailsOpen] = useState(
+    () => typeof window !== "undefined" && window.innerWidth >= 1280,
+  );
   // A bot page can be open without its conversation: the bot has no thread yet,
   // or its thread did not answer. Both are their own states — the surface shows
   // the bot and one Start action, and the previous bot's thread chrome, composer
@@ -494,17 +659,31 @@ export function App(): React.JSX.Element {
   // selection threw its ticket away is dropped.
   const sessionSelectionSeq = useRef(0);
   const [employeeOnboardingDismissed, setEmployeeOnboardingDismissed] = useState(() => {
-    try { return localStorage.getItem(ONBOARDING_DISMISSED_KEY) === "true"; } catch { return false; }
+    try {
+      return localStorage.getItem(ONBOARDING_DISMISSED_KEY) === "true";
+    } catch {
+      return false;
+    }
   });
   const dismissEmployeeOnboarding = () => {
-    try { localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true"); } catch { /* The current session can still dismiss it. */ }
+    try {
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    } catch {
+      /* The current session can still dismiss it. */
+    }
     setEmployeeOnboardingDismissed(true);
   };
   const [projectContextId, setProjectContextId] = useState("");
   const [initialEmployeeId, setInitialEmployeeId] = useState<string | null>(null);
-  const [toolPolicyIntent, setToolPolicyIntent] = useState<{ scope: string; employeeId: string } | null>(null);
-  const [initialEmployeeTemplateId, setInitialEmployeeTemplateId] = useState<EmployeeTemplate["id"] | null>(null);
+  const [toolPolicyIntent, setToolPolicyIntent] = useState<{
+    scope: string;
+    employeeId: string;
+  } | null>(null);
+  const [initialEmployeeTemplateId, setInitialEmployeeTemplateId] = useState<
+    EmployeeTemplate["id"] | null
+  >(null);
   const [codingModel, setCodingModel] = useState("");
+  const [customEndpointModels, setCustomEndpointModels] = useState<string[]>([]);
   const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort | "">("");
   const [envVars, setEnvVars] = useState<{ name: string; value: string }[]>([]);
   const [connectionId, setConnectionId] = useState("");
@@ -520,7 +699,9 @@ export function App(): React.JSX.Element {
   // Queued chat follow-ups, scoped to the conversation they were typed in.
   // They are plain chat turns: each one drains in order only after the current
   // response finishes, and any work inside them still needs human approval.
-  const [chatQueueItems, setChatQueueItems] = useState<{ id: string; text: string; scope: string }[]>([]);
+  const [chatQueueItems, setChatQueueItems] = useState<
+    { id: string; text: string; scope: string }[]
+  >([]);
   const [chatQueuePaused, setChatQueuePaused] = useState(false);
   const chatQueueStopVersion = useRef(0);
   const [cancellingRunId, setCancellingRunId] = useState<string | null>(null);
@@ -542,7 +723,11 @@ export function App(): React.JSX.Element {
     if (notice) toast(notice);
   }, [notice]);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
-  const [memoryView, setMemoryView] = useState<"facts" | "sources" | "sessions">("facts");
+  const [memoryView, setMemoryView] = useState<"facts" | "sources" | "sessions" | "wiki">(
+    memoryViewFromUrl,
+  );
+  const memoryViewRef = useRef(memoryView);
+  if (memoryViewRef.current !== memoryView) memoryViewRef.current = memoryView;
   const [memoryCounts, setMemoryCounts] = useState<Partial<MemoryCounts>>({});
   const [mailboxFolder, setMailboxFolder] = useState("inbox");
   const [mailboxAddress, setMailboxAddress] = useState("");
@@ -550,18 +735,28 @@ export function App(): React.JSX.Element {
   const [mailboxes, setMailboxes] = useState<MailboxPanelItem[]>([]);
   // Stable callbacks: inline ones retrigger the child loaders on every render (refetch loop).
   const handleMailboxesChange = useCallback((items: { label?: string | null }[]) => {
-    setMailboxes((items as MailboxPanelItem[]).map((item) => ({ ...item, label: item.label ?? undefined })));
+    setMailboxes(
+      (items as MailboxPanelItem[]).map((item) => ({ ...item, label: item.label ?? undefined })),
+    );
   }, []);
   const handleMemoryCountsChange = useCallback((counts: Partial<MemoryCounts>) => {
-    setMemoryCounts((current) => (Object.entries(counts).every(([k, v]) => current[k as keyof MemoryCounts] === v) ? current : { ...current, ...counts }));
+    setMemoryCounts((current) =>
+      Object.entries(counts).every(([k, v]) => current[k as keyof MemoryCounts] === v)
+        ? current
+        : { ...current, ...counts },
+    );
   }, []);
   const [selectedAutomationId, setSelectedAutomationId] = useState<string | null>(null);
   const [repeatSource, setRepeatSource] = useState<RoutineSource | null>(null);
-  const [automationDraft, setAutomationDraft] = useState<{ prompt: string; repoUrl: string } | null>(null);
+  const [automationDraft, setAutomationDraft] = useState<{
+    prompt: string;
+    repoUrl: string;
+  } | null>(null);
   const [automationList, setAutomationList] = useState<AutomationRecord[]>([]);
   // Settings is a full page; the section lives in ?section= and "Back to app" returns to the previous view.
   const [settingsSection, setSettingsSection] = useState<string>(() =>
-    settingsSectionFromSearch(typeof window === "undefined" ? "" : window.location.search));
+    settingsSectionFromSearch(typeof window === "undefined" ? "" : window.location.search),
+  );
   const previousViewRef = useRef<MainView>(DEFAULT_VIEW);
   const clearRoomIntentRef = useRef<() => void>(() => {});
   const [analyticsRunId, setAnalyticsRunId] = useState<string | null>(() =>
@@ -574,10 +769,16 @@ export function App(): React.JSX.Element {
     setShowFirstRun(false);
     setAnalyticsRunId(null);
     if (view === "custom-agents") setWorkspaceEmployee(null);
-    if (view === "settings") previousViewRef.current = currentNavigation.current.view === "settings" ? previousViewRef.current : currentNavigation.current.view;
+    if (view === "settings")
+      previousViewRef.current =
+        currentNavigation.current.view === "settings"
+          ? previousViewRef.current
+          : currentNavigation.current.view;
     setMainView(view);
   }, []);
-  useEffect(() => { if (mainView !== "custom-agents") setWorkspaceEmployee(null); }, [mainView]);
+  useEffect(() => {
+    if (mainView !== "custom-agents") setWorkspaceEmployee(null);
+  }, [mainView]);
   const closeSettings = useCallback(() => {
     setMainView((view) => (view === "settings" ? previousViewRef.current : view));
   }, []);
@@ -587,11 +788,14 @@ export function App(): React.JSX.Element {
   if (mainView === "inbox" && !inboxMounted) setInboxMounted(true);
   const [setupDone, setSetupDone] = useState<number | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
-  const openRunInAnalytics = useCallback((runId: string) => {
-    openView("analytics");
-    setSelectedRunId(runId);
-    setAnalyticsRunId(runId);
-  }, [openView]);
+  const openRunInAnalytics = useCallback(
+    (runId: string) => {
+      openView("analytics");
+      setSelectedRunId(runId);
+      setAnalyticsRunId(runId);
+    },
+    [openView],
+  );
   const [selectedSessionId, setSelectedSessionId] = useState<string>("default");
   // A thread link is applied only once the registry confirms this viewer may open
   // it. Until then the composer stays shut: a draft restored into a socket that
@@ -601,29 +805,41 @@ export function App(): React.JSX.Element {
     const linked = readThreadLink(window.location.search);
     return linked && linked !== "invalid" && linked.threadId !== "default" ? linked.threadId : null;
   });
-const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
+  const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const [taskHistoryError, setTaskHistoryError] = useState<string | null>(null);
   const [taskHistoryLoading, setTaskHistoryLoading] = useState(false);
-  const [conversationMode, setConversationModeState] = useState<ConversationMode>(() => readConversationMode("default"));
+  const [conversationMode, setConversationModeState] = useState<ConversationMode>(() =>
+    readConversationMode("default"),
+  );
   useEffect(() => {
     setConversationModeState(readConversationMode(selectedSessionId));
   }, [selectedSessionId]);
-  const setConversationMode = useCallback((mode: ConversationMode) => {
-    setConversationModeState(mode);
-    writeConversationMode(selectedSessionId, mode);
-  }, [selectedSessionId]);
+  const setConversationMode = useCallback(
+    (mode: ConversationMode) => {
+      setConversationModeState(mode);
+      writeConversationMode(selectedSessionId, mode);
+    },
+    [selectedSessionId],
+  );
 
   // Local runs use the authenticated paired fleet in both web and desktop.
   const [runTarget, setRunTarget] = useState<"sandbox" | "local">("sandbox");
   const [appToolsWork, setAppToolsWork] = useState(false);
-  const [executionTargetKind, setExecutionTargetKind] = useState<"repository" | "artifact-workspace">("repository");
+  const [executionTargetKind, setExecutionTargetKind] = useState<
+    "repository" | "artifact-workspace"
+  >("repository");
   const [artifactWorkspaceName, setArtifactWorkspaceName] = useState("My workspace");
   const [artifactDeliverables, setArtifactDeliverables] = useState("deliverables/brief.md");
   const { status: desktopStatus } = useDesktopStatus();
   // Only these harnesses run locally; anything else would show as a
   // deployment pin the backend then refuses.
   useEffect(() => {
-    if (runTarget === "local" && executionTargetKind === "repository" && !customAgentId && !["opencode", "claude-code", "codex"].includes(harness))
+    if (
+      runTarget === "local" &&
+      executionTargetKind === "repository" &&
+      !customAgentId &&
+      !["opencode", "claude-code", "codex"].includes(harness)
+    )
       setHarness("opencode");
   }, [runTarget, harness, customAgentId, executionTargetKind]);
   const [sessionApiAvailable, setSessionApiAvailable] = useState(false);
@@ -639,7 +855,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const selectedSessionIdRef = useRef<string>(selectedSessionId);
   selectedSessionIdRef.current = selectedSessionId;
   const [sessionRegistryOwner, setSessionRegistryOwner] = useState<string | null>(null);
-  const [sessionRegistryAnswer, setSessionRegistryAnswer] = useState<{ actor: string | null; failed: boolean } | null>(null);
+  const [sessionRegistryAnswer, setSessionRegistryAnswer] = useState<{
+    actor: string | null;
+    failed: boolean;
+  } | null>(null);
 
   // Uploads belong to one session; drop results that arrive after switching threads.
   const attachmentsGeneration = useRef(0);
@@ -667,7 +886,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             setNotice(`Attachment ${file.name} must be at most ${MAX_RUN_ATTACHMENT_BYTES} bytes.`);
             continue;
           }
-          if (current.reduce((sum, a) => sum + a.size, 0) + file.size > MAX_RUN_ATTACHMENTS_TOTAL_BYTES) {
+          if (
+            current.reduce((sum, a) => sum + a.size, 0) + file.size >
+            MAX_RUN_ATTACHMENTS_TOTAL_BYTES
+          ) {
             setNotice(`Attachments must total at most ${MAX_RUN_ATTACHMENTS_TOTAL_BYTES} bytes.`);
             continue;
           }
@@ -680,7 +902,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
               headers: { "content-type": "application/octet-stream" },
               body: file,
             });
-            const data = (await res.json().catch(() => ({}))) as Partial<RunAttachment> & { error?: string };
+            const data = (await res.json().catch(() => ({}))) as Partial<RunAttachment> & {
+              error?: string;
+            };
             if (generation !== attachmentsGeneration.current) return;
             if (!res.ok || !data.name || !data.sha256 || typeof data.size !== "number") {
               setNotice(data.error ?? `Failed to upload ${file.name} (${res.status}).`);
@@ -690,12 +914,17 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
               setNotice(`Two attachments are named ${data.name}.`);
               continue;
             }
-            const next = [...attachmentsRef.current, { name: data.name, sha256: data.sha256, size: data.size }];
+            const next = [
+              ...attachmentsRef.current,
+              { name: data.name, sha256: data.sha256, size: data.size },
+            ];
             attachmentsRef.current = next;
             setAttachments(next);
           } catch (error) {
             if (generation !== attachmentsGeneration.current) return;
-            setNotice(`Failed to upload ${file.name}: ${error instanceof Error ? error.message : String(error)}`);
+            setNotice(
+              `Failed to upload ${file.name}: ${error instanceof Error ? error.message : String(error)}`,
+            );
           }
         }
       } finally {
@@ -774,42 +1003,61 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   // Back/Forward inside Work restores a selector without changing any loaded data.
   const [workLocationTick, setWorkLocationTick] = useState(0);
   // What the server answered for decisions taken here, so a receipt never claims more than it recorded.
-  const [storedDecisionReceipts, setStoredDecisionReceipts] = useState<Record<string, { kind?: string; result: string }>>({});
-  const applyWorkSelection = useCallback((state: WorkSearchState, mode: "push" | "replace") => {
-    const search = new URLSearchParams(window.location.search);
-    search.delete("run");
-    search.delete("prompt");
-    const query = updateWorkSearch(search, state).toString();
-    // The receipt belongs in the URL before the route changes: a route remount
-    // restores the same inspector instead of depending on transient React state.
-    const target = `${pathForView("work")}?${query}${window.location.hash}`;
-    // A replace (bridge or fallback) lands through Work's own URL writer, so the
-    // address never names an inspector the screen has not switched to yet.
-    if (mode === "replace") workSearchReplace.current = true;
-    else if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== target) router.history.push(target);
-    setWorkViewMode(state.view);
-    setWorkInspectionRequest(state);
-  }, [router]);
-  const writeWorkSearch = useCallback((state: WorkSearchState, restore: boolean) => {
-    const query = updateWorkSearch(new URLSearchParams(window.location.search), state).toString();
-    // TanStack may still be flushing a handoff from Threads;
-    // Work search always belongs to the canonical Work path.
-    const target = `${pathForView("work")}${query ? `?${query}` : ""}${window.location.hash}`;
-    if (target === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
-    const replace = restore || workSearchReplace.current;
-    workSearchReplace.current = false;
-    if (replace) router.history.replace(target);
-    else router.history.push(target);
-  }, [router]);
-  const inspectWork = useCallback((task: string, taskKind: "approval" | "run", tab: "approval" | "steps") => {
-    applyWorkSelection({ view: "board", task, taskKind, tab }, "push");
-    setMainView("work");
-  }, [applyWorkSelection]);
+  const [storedDecisionReceipts, setStoredDecisionReceipts] = useState<
+    Record<string, { kind?: string; result: string }>
+  >({});
+  const applyWorkSelection = useCallback(
+    (state: WorkSearchState, mode: "push" | "replace") => {
+      const search = new URLSearchParams(window.location.search);
+      search.delete("run");
+      search.delete("prompt");
+      const query = updateWorkSearch(search, state).toString();
+      // The receipt belongs in the URL before the route changes: a route remount
+      // restores the same inspector instead of depending on transient React state.
+      const target = `${pathForView("work")}?${query}${window.location.hash}`;
+      // A replace (bridge or fallback) lands through Work's own URL writer, so the
+      // address never names an inspector the screen has not switched to yet.
+      if (mode === "replace") workSearchReplace.current = true;
+      else if (
+        `${window.location.pathname}${window.location.search}${window.location.hash}` !== target
+      )
+        router.history.push(target);
+      setWorkViewMode(state.view);
+      setWorkInspectionRequest(state);
+    },
+    [router],
+  );
+  const writeWorkSearch = useCallback(
+    (state: WorkSearchState, restore: boolean) => {
+      const query = updateWorkSearch(new URLSearchParams(window.location.search), state).toString();
+      // TanStack may still be flushing a handoff from Threads;
+      // Work search always belongs to the canonical Work path.
+      const target = `${pathForView("work")}${query ? `?${query}` : ""}${window.location.hash}`;
+      if (target === `${window.location.pathname}${window.location.search}${window.location.hash}`)
+        return;
+      const replace = restore || workSearchReplace.current;
+      workSearchReplace.current = false;
+      if (replace) router.history.replace(target);
+      else router.history.push(target);
+    },
+    [router],
+  );
+  const inspectWork = useCallback(
+    (task: string, taskKind: "approval" | "run", tab: "approval" | "steps") => {
+      applyWorkSelection({ view: "board", task, taskKind, tab }, "push");
+      setMainView("work");
+    },
+    [applyWorkSelection],
+  );
 
   const submitFailed = useRef(false);
   const submitInFlight = useRef(false);
   // Same request body => same commandId, so a retried POST dedupes server-side.
-  const runCommand = useRef<{ key: string; id: string; executionTarget: DashboardExecutionTargetFields["executionTarget"] } | null>(null);
+  const runCommand = useRef<{
+    key: string;
+    id: string;
+    executionTarget: DashboardExecutionTargetFields["executionTarget"];
+  } | null>(null);
   const clearInFlight = useRef(false);
   const [decisions, setDecisions] = useState<Record<string, boolean>>({});
   const [approvalAnnouncement, setApprovalAnnouncement] = useState("");
@@ -832,18 +1080,28 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   useEffect(() => {
     if (signedIn) return startDashboardObservability();
   }, [signedIn]);
-  const teamIdentityAvailable = signedIn && /^[^\s@:]+@[^\s@:]+\.[^\s@:]+$/.test(orchestratorName ?? "");
-  const teamDirectory = useTeamWorkspaceDirectory({ actorId: teamIdentityAvailable ? orchestratorName?.trim().toLowerCase() ?? null : null, enabled: teamIdentityAvailable });
-  const roomRoute = useRoomLinkRoute(teamIdentityAvailable ? orchestratorName?.trim().toLowerCase() ?? null : null, teamDirectory);
+  const teamIdentityAvailable =
+    signedIn && /^[^\s@:]+@[^\s@:]+\.[^\s@:]+$/.test(orchestratorName ?? "");
+  const teamDirectory = useTeamWorkspaceDirectory({
+    actorId: teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
+    enabled: teamIdentityAvailable,
+  });
+  const roomRoute = useRoomLinkRoute(
+    teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
+    teamDirectory,
+  );
   useProjectWorkspaceRoute(teamDirectory);
   useEffect(() => {
     clearRoomIntentRef.current = roomRoute.clearIntent;
   }, [roomRoute.clearIntent]);
-  const workspaceAuthorityReady = roomRoute.ready && (!teamIdentityAvailable || teamDirectory.verified);
+  const workspaceAuthorityReady =
+    roomRoute.ready && (!teamIdentityAvailable || teamDirectory.verified);
   const teamWorkspaceId = teamDirectory.selectedWorkspaceId;
   const toolPolicyScope = JSON.stringify([orchestratorName, teamWorkspaceId]);
   useEffect(() => {
-    setToolPolicyIntent((intent) => mainView === "employee-tools" && intent?.scope === toolPolicyScope ? intent : null);
+    setToolPolicyIntent((intent) =>
+      mainView === "employee-tools" && intent?.scope === toolPolicyScope ? intent : null,
+    );
   }, [mainView, toolPolicyScope]);
   const openEmployeeToolPolicy = (employeeId?: string) => {
     setToolPolicyIntent(employeeId ? { scope: toolPolicyScope, employeeId } : null);
@@ -857,7 +1115,12 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       const next = !current;
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem(personalThreads ? "shiba:personal-threads-sidebar-collapsed" : "shiba:sidebar-collapsed", String(next));
+          localStorage.setItem(
+            personalThreads
+              ? "shiba:personal-threads-sidebar-collapsed"
+              : "shiba:sidebar-collapsed",
+            String(next),
+          );
         } catch {
           // Ignore storage quota or access errors in private mode
         }
@@ -866,7 +1129,8 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     });
   }, [personalThreads]);
   // The rail toggle and the keyboard shortcut collapse whichever sidebar the current view shows.
-  const toggleActiveSidebar = mainView === "work" ? toggleWorkPanelCollapsed : toggleSessionsCollapsed;
+  const toggleActiveSidebar =
+    mainView === "work" ? toggleWorkPanelCollapsed : toggleSessionsCollapsed;
   const urlSynced = useRef(false);
   const syncedView = useRef<MainView | null>(null);
   const historyTraversal = useRef(false);
@@ -874,7 +1138,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   // remembered thread, falling back from a dead link and pruning a deleted one
   // replace the entry, so the first Back press goes somewhere real.
   const threadUrlMode = useRef<"push" | "replace">("replace");
-  const pushThreadUrl = useCallback(() => { threadUrlMode.current = "push"; }, []);
+  const pushThreadUrl = useCallback(() => {
+    threadUrlMode.current = "push";
+  }, []);
 
   useEffect(() => {
     const first = !urlSynced.current;
@@ -884,12 +1150,15 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     const traversing = historyTraversal.current;
     historyTraversal.current = false;
     syncedView.current = mainView;
-    const base = pathForView(mainView);
+    const base = mainView === "memory" ? pathForMemoryView(memoryView) : pathForView(mainView);
     if (mainView === "settings") {
       const params = new URLSearchParams(first ? window.location.search : "");
       params.set("section", settingsSection);
       const target = `${base}?${params.toString()}${first ? window.location.hash : ""}`;
-      if (window.location.pathname + window.location.search + window.location.hash === target) { urlSynced.current = true; return; }
+      if (window.location.pathname + window.location.search + window.location.hash === target) {
+        urlSynced.current = true;
+        return;
+      }
       if (first || window.location.pathname === base) router.history.replace(target);
       else router.history.push(target);
       urlSynced.current = true;
@@ -902,7 +1171,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       // An unconfirmed private link keeps the address it arrived with; rewriting
       // it now would drop the selector the reader just followed. A shared
       // destination has nothing to confirm and drops the stray selector at once.
-      if (threadLinkPending && !shared) { urlSynced.current = true; return; }
+      if (threadLinkPending && !shared) {
+        urlSynced.current = true;
+        return;
+      }
       // A resume from Chat must keep the previous entry intact for Back.
       if (botPage === "pending" && !shared && !viewChanged) return;
       // Query state belongs to the view that set it, so a view change starts
@@ -927,18 +1199,43 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       const params = new URLSearchParams(keep ? window.location.search : "");
       if (analyticsRunId) params.set(ANALYTICS_RUN_PARAM, analyticsRunId);
       else params.delete(ANALYTICS_RUN_PARAM);
-      const query = params.toString();
-      const target = `${base}${query ? `?${query}` : ""}${keep ? window.location.hash : ""}`;
-      if (window.location.pathname + window.location.search + window.location.hash === target) return;
+      const [analyticsPath, analyticsBaseQuery] = splitNavTarget(base);
+      const hostedParams = new URLSearchParams(analyticsBaseQuery);
+      for (const [key, value] of params.entries()) hostedParams.set(key, value);
+      const query = hostedParams.toString();
+      const target = `${analyticsPath}${query ? `?${query}` : ""}${keep ? window.location.hash : ""}`;
+      if (window.location.pathname + window.location.search + window.location.hash === target)
+        return;
       if (first) router.history.replace(target);
       else router.history.push(target);
       return;
     }
     urlSynced.current = true;
-    if (window.location.pathname === base) return;
-    if (first) router.history.replace(base + window.location.search + window.location.hash);
-    else router.history.push(base);
-  }, [mainView, settingsSection, selectedSessionId, analyticsRunId, botPage, teamWorkspaceId, threadLinkPending, router]);
+    const [basePath] = splitNavTarget(base);
+    if (
+      window.location.pathname === basePath &&
+      readNavigationView(window.location.pathname, window.location.search) === mainView
+    )
+      return;
+    const target = mergedNavTarget(
+      base,
+      first ? window.location.search : "",
+      first ? window.location.hash : "",
+    );
+    if (window.location.pathname + window.location.search + window.location.hash === target) return;
+    if (first) router.history.replace(target);
+    else router.history.push(target);
+  }, [
+    mainView,
+    memoryView,
+    settingsSection,
+    selectedSessionId,
+    analyticsRunId,
+    botPage,
+    teamWorkspaceId,
+    threadLinkPending,
+    router,
+  ]);
 
   useEffect(() => {
     const onPop = () => {
@@ -948,28 +1245,42 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       // changes. A same-view traversal (project to project, task to task) would
       // leave the flag armed, and the next navigation — opening Analytics, say —
       // would mistake itself for a traversal and keep the stale Projects address.
-      if (nextView !== syncedView.current) historyTraversal.current = true;
+      const nextMemoryView = memoryViewFromUrl();
+      const memoryModeChanged = view === "memory" && nextMemoryView !== memoryViewRef.current;
+      if (nextView !== syncedView.current || memoryModeChanged) historyTraversal.current = true;
+      if (view === "memory") setMemoryView(nextMemoryView);
       setWorkLocationTick((tick) => tick + 1);
       setWorkViewMode(workViewFromUrl());
-      setAnalyticsRunId(view === "analytics" ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM) : null);
+      setAnalyticsRunId(
+        view === "analytics"
+          ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM)
+          : null,
+      );
       setMainView(nextView);
       if (view === "analytics") return;
-      if (view === "settings") setSettingsSection(settingsSectionFromSearch(window.location.search));
+      if (view === "settings")
+        setSettingsSection(settingsSectionFromSearch(window.location.search));
       if (readRoomLink(window.location.search) !== null) return;
       const linked = readThreadLink(window.location.search);
       // A dead link — deleted, or never ours to open — restores the default
       // session and says why, instead of stranding Back/Forward on a thread
       // this viewer cannot see. Replacing the entry keeps Forward intact.
-      const unavailable = linked === "invalid" || (linked !== null && linked.threadId !== DEFAULT_THREAD_ID &&
-        !webSessionsRef.current.some((session) => session.id === linked.threadId));
+      const unavailable =
+        linked === "invalid" ||
+        (linked !== null &&
+          linked.threadId !== DEFAULT_THREAD_ID &&
+          !webSessionsRef.current.some((session) => session.id === linked.threadId));
       if (unavailable) {
         setSelectedSessionId(DEFAULT_THREAD_ID);
         writeRememberedSessionId(DEFAULT_THREAD_ID);
         setSelectedRunId(null);
-        setNotice("That thread isn't available to you. It may belong to another workspace or have been deleted.");
+        setNotice(
+          "That thread isn't available to you. It may belong to another workspace or have been deleted.",
+        );
         const query = withThreadLink(window.location.search, null);
         const path = `${pathForView("threads")}${query ? `?${query}` : ""}`;
-        if (window.location.pathname + window.location.search !== path) router.history.replace(path + window.location.hash);
+        if (window.location.pathname + window.location.search !== path)
+          router.history.replace(path + window.location.hash);
         return;
       }
       // A selector-less /threads/ is the default session, not "keep whatever is open".
@@ -992,76 +1303,185 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   }, [mainView, teamWorkspaceId]);
   // The directory forgets its selection when switching to Personal; keep the last team separately for the Workspace tab.
   useEffect(() => {
-    if (teamWorkspaceId && orchestratorName) rememberLastTeamWorkspace(orchestratorName.trim().toLowerCase(), teamWorkspaceId);
+    if (teamWorkspaceId && orchestratorName)
+      rememberLastTeamWorkspace(orchestratorName.trim().toLowerCase(), teamWorkspaceId);
   }, [teamWorkspaceId, orchestratorName]);
-  const teamWorkspace = teamDirectory.workspaces.find(item => item.workspaceId === teamWorkspaceId);
+  const teamWorkspace = teamDirectory.workspaces.find(
+    (item) => item.workspaceId === teamWorkspaceId,
+  );
   useEffect(() => {
     setMailboxCounts({});
     setMailboxes([]);
     setMemoryCounts({});
   }, [orchestratorName]);
-  const currentSlackTask = incomingSlackTask?.workspaceId === teamWorkspaceId && incomingSlackTask.actorId === orchestratorName?.trim().toLowerCase() ? incomingSlackTask : null;
+  const currentSlackTask =
+    incomingSlackTask?.workspaceId === teamWorkspaceId &&
+    incomingSlackTask.actorId === orchestratorName?.trim().toLowerCase()
+      ? incomingSlackTask
+      : null;
   useEffect(() => setIncomingSlackTask(null), [teamWorkspaceId, orchestratorName]);
-  const privateDataEnabled = signedIn && workspaceAuthorityReady && !teamDirectory.error && !teamWorkspaceId && !restrictedTeamMember;
+  const privateDataEnabled =
+    signedIn &&
+    workspaceAuthorityReady &&
+    !teamDirectory.error &&
+    !teamWorkspaceId &&
+    !restrictedTeamMember;
   const scope: Scope = teamWorkspaceId ? "workspace" : "personal";
   const handleScopeChange = (next: Scope) => {
     if (teamDirectory.loading) return;
-    if (next === "personal") { flushDraft(); roomRoute.clearForWorkspaceSelection(""); teamDirectory.selectWorkspace(""); return; }
-    const rememberedId = orchestratorName ? lastTeamWorkspace(orchestratorName.trim().toLowerCase()) : "";
-    const remembered = rememberedId ? teamDirectory.workspaces.find((item) => item.workspaceId === rememberedId) : undefined;
-    const target = remembered ?? (teamDirectory.workspaces.length === 1 ? teamDirectory.workspaces[0] : undefined);
-    if (target) { flushDraft(); roomRoute.clearForWorkspaceSelection(target.workspaceId); teamDirectory.selectWorkspace(target.workspaceId); } else { roomRoute.clear(); openView("team"); }
+    if (next === "personal") {
+      flushDraft();
+      roomRoute.clearForWorkspaceSelection("");
+      teamDirectory.selectWorkspace("");
+      return;
+    }
+    const rememberedId = orchestratorName
+      ? lastTeamWorkspace(orchestratorName.trim().toLowerCase())
+      : "";
+    const remembered = rememberedId
+      ? teamDirectory.workspaces.find((item) => item.workspaceId === rememberedId)
+      : undefined;
+    const target =
+      remembered ??
+      (teamDirectory.workspaces.length === 1 ? teamDirectory.workspaces[0] : undefined);
+    if (target) {
+      flushDraft();
+      roomRoute.clearForWorkspaceSelection(target.workspaceId);
+      teamDirectory.selectWorkspace(target.workspaceId);
+    } else {
+      roomRoute.clear();
+      openView("team");
+    }
   };
   setSavedLibraryActor(privateDataEnabled ? orchestratorName : null);
   const savedRepos = useSavedRepos(privateDataEnabled ? orchestratorName : null);
   const savedSkills = useSavedSkills(privateDataEnabled ? orchestratorName : null);
-  const selectableSkills = privateDataEnabled ? savedSkills.skills.filter((skill) => skill.status === "active") : [];
-  const visibleWebSessions = privateDataEnabled && sessionRegistryOwner === orchestratorName ? webSessions : [];
-  const activeSurfaceKey = JSON.stringify([signedIn ? orchestratorName : null, teamWorkspaceId, privateDataEnabled]);
+  const selectableSkills = privateDataEnabled
+    ? savedSkills.skills.filter((skill) => skill.status === "active")
+    : [];
+  const visibleWebSessions =
+    privateDataEnabled && sessionRegistryOwner === orchestratorName ? webSessions : [];
+  const activeSurfaceKey = JSON.stringify([
+    signedIn ? orchestratorName : null,
+    teamWorkspaceId,
+    privateDataEnabled,
+  ]);
   const activeSurfaceScopeRef = useRef({ key: activeSurfaceKey });
-  if (activeSurfaceScopeRef.current.key !== activeSurfaceKey) activeSurfaceScopeRef.current = { key: activeSurfaceKey };
+  if (activeSurfaceScopeRef.current.key !== activeSurfaceKey)
+    activeSurfaceScopeRef.current = { key: activeSurfaceKey };
   const slackTaskSurface = activeSurfaceScopeRef.current;
   const adoptSlackTask = (text: string) => {
-    if (activeSurfaceScopeRef.current !== slackTaskSurface || !signedIn || !teamWorkspaceId || !orchestratorName || typeof text !== "string" || !text.trim()) return;
-    setIncomingSlackTask({ id: crypto.randomUUID(), workspaceId: teamWorkspaceId, actorId: orchestratorName.trim().toLowerCase(), text });
+    if (
+      activeSurfaceScopeRef.current !== slackTaskSurface ||
+      !signedIn ||
+      !teamWorkspaceId ||
+      !orchestratorName ||
+      typeof text !== "string" ||
+      !text.trim()
+    )
+      return;
+    setIncomingSlackTask({
+      id: crypto.randomUUID(),
+      workspaceId: teamWorkspaceId,
+      actorId: orchestratorName.trim().toLowerCase(),
+      text,
+    });
     setMainView("threads");
     setConversationMode("work");
   };
   const openSlackHandoff = (roomId: string, handoffId: string) => {
-    if (activeSurfaceScopeRef.current !== slackTaskSurface || !signedIn || !teamWorkspaceId || !orchestratorName ||
-      !/^room_[a-f0-9]{24}$/.test(roomId) || !/^scx_[a-f0-9]{32}$/.test(handoffId)) return;
-    roomRoute.clear(); setIncomingSlackTask(null); setSharedRoomId(roomId); setSharedHandoffId(handoffId); setSharedEmployeeId(undefined);
-    setShowFirstRun(false); setMainView("threads"); setConversationMode("work");
+    if (
+      activeSurfaceScopeRef.current !== slackTaskSurface ||
+      !signedIn ||
+      !teamWorkspaceId ||
+      !orchestratorName ||
+      !/^room_[a-f0-9]{24}$/.test(roomId) ||
+      !/^scx_[a-f0-9]{32}$/.test(handoffId)
+    )
+      return;
+    roomRoute.clear();
+    setIncomingSlackTask(null);
+    setSharedRoomId(roomId);
+    setSharedHandoffId(handoffId);
+    setSharedEmployeeId(undefined);
+    setShowFirstRun(false);
+    setMainView("threads");
+    setConversationMode("work");
   };
   const stageTeamSetupTask = (draft: TeamOnboardingTask) => {
-    if (activeSurfaceScopeRef.current !== slackTaskSurface || !signedIn || !teamWorkspaceId || !orchestratorName ||
-      draft.workspaceId !== teamWorkspaceId || draft.actorId !== orchestratorName.trim().toLowerCase() || draft.expiresAt <= Date.now()) return;
-    setIncomingSlackTask({ id: crypto.randomUUID(), workspaceId: draft.workspaceId, actorId: draft.actorId, text: draft.text,
-      source: "team-onboarding", draftTaskId: draft.draftTaskId, draftTaskVersion: draft.draftTaskVersion, progressRevision: draft.progressRevision, expiresAt: draft.expiresAt });
-    setSharedHandoffId(undefined); setSharedEmployeeId(undefined);
-    setShowFirstRun(false); setMainView("threads"); setConversationMode("work");
+    if (
+      activeSurfaceScopeRef.current !== slackTaskSurface ||
+      !signedIn ||
+      !teamWorkspaceId ||
+      !orchestratorName ||
+      draft.workspaceId !== teamWorkspaceId ||
+      draft.actorId !== orchestratorName.trim().toLowerCase() ||
+      draft.expiresAt <= Date.now()
+    )
+      return;
+    setIncomingSlackTask({
+      id: crypto.randomUUID(),
+      workspaceId: draft.workspaceId,
+      actorId: draft.actorId,
+      text: draft.text,
+      source: "team-onboarding",
+      draftTaskId: draft.draftTaskId,
+      draftTaskVersion: draft.draftTaskVersion,
+      progressRevision: draft.progressRevision,
+      expiresAt: draft.expiresAt,
+    });
+    setSharedHandoffId(undefined);
+    setSharedEmployeeId(undefined);
+    setShowFirstRun(false);
+    setMainView("threads");
+    setConversationMode("work");
   };
   const sharedRoomScope = JSON.stringify([orchestratorName, teamWorkspaceId]);
   const [sharedRoom, setSharedRoom] = useState<{ id: string; scope: string }>();
   const sharedRoomId = sharedRoom?.scope === sharedRoomScope ? sharedRoom.id : undefined;
-  const [roomMention, setRoomMention] = useState<{ id: string; roomId: string; agentId: string; scope: string }>();
+  const [roomMention, setRoomMention] = useState<{
+    id: string;
+    roomId: string;
+    agentId: string;
+    scope: string;
+  }>();
   const incomingRoomMention = roomMention?.scope === sharedRoomScope ? roomMention : undefined;
-  const setSharedRoomId = useCallback((id: string | undefined) => {
-    setSharedRoom((current) => {
-      if (!id) return undefined;
-      return current?.id === id && current.scope === sharedRoomScope ? current : { id, scope: sharedRoomScope };
-    });
-  }, [sharedRoomScope]);
+  const setSharedRoomId = useCallback(
+    (id: string | undefined) => {
+      setSharedRoom((current) => {
+        if (!id) return undefined;
+        return current?.id === id && current.scope === sharedRoomScope
+          ? current
+          : { id, scope: sharedRoomScope };
+      });
+    },
+    [sharedRoomScope],
+  );
   const [sharedHandoffId, setSharedHandoffId] = useState<string | undefined>();
   const [sharedEmployeeId, setSharedEmployeeId] = useState<string | undefined>();
-  const sharedWork = useWorkTasks(signedIn ? orchestratorName : null, teamWorkspaceId, signedIn && (mainView === "work" || mainView === "dashboard" || mainView === "custom-agents"));
-  useEffect(() => { setSharedHandoffId(undefined); setSharedEmployeeId(undefined); }, [teamWorkspaceId, orchestratorName]);
+  const sharedWork = useWorkTasks(
+    signedIn ? orchestratorName : null,
+    teamWorkspaceId,
+    signedIn &&
+      (mainView === "work" ||
+        mainView === "dashboard" ||
+        mainView === "home" ||
+        mainView === "custom-agents"),
+  );
+  useEffect(() => {
+    setSharedHandoffId(undefined);
+    setSharedEmployeeId(undefined);
+  }, [teamWorkspaceId, orchestratorName]);
   const projectContexts = useProjectContexts(privateDataEnabled ? orchestratorName : null);
   useEffect(() => setProjectContextId(""), [signedIn, orchestratorName]);
   // Per-session composer draft: a scope change loads that scope's draft
   // instead of writing the old text into it; otherwise edits persist after 300 ms idle.
-  const composerScope = privateDataEnabled && orchestratorName ? composerDraftScope(orchestratorName, selectedSessionId) : null;
-  const useCloudComputer = runTarget === "sandbox" && computerDraftScope !== null && computerDraftScope === composerScope;
+  const composerScope =
+    privateDataEnabled && orchestratorName
+      ? composerDraftScope(orchestratorName, selectedSessionId)
+      : null;
+  const useCloudComputer =
+    runTarget === "sandbox" && computerDraftScope !== null && computerDraftScope === composerScope;
   useEffect(() => {
     setWorkInspectionRequest(undefined);
   }, [orchestratorName, teamWorkspaceId, selectedSessionId]);
@@ -1069,7 +1489,12 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const draftScope = useRef<string | null>(null);
   const [restoredComposerScope, setRestoredComposerScope] = useState<string | null>(null);
   const composerVisible = composerScope !== null && restoredComposerScope === composerScope;
-  const pendingDraft = useRef<{ ownerId: string; scope: string; text: string; onboardingDraft: OnboardingDraftRef | null } | null>(null);
+  const pendingDraft = useRef<{
+    ownerId: string;
+    scope: string;
+    text: string;
+    onboardingDraft: OnboardingDraftRef | null;
+  } | null>(null);
   const flushDraft = useCallback(() => {
     const pending = pendingDraft.current;
     pendingDraft.current = null;
@@ -1078,11 +1503,13 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   useEffect(() => {
     // A ?prompt= handoff waits for the session list: a remembered or linked
     // thread decides which composer it lands in.
-    if (composerScope && initialComposerPrompt.current && sessionsSettledFor !== orchestratorName) return;
+    if (composerScope && initialComposerPrompt.current && sessionsSettledFor !== orchestratorName)
+      return;
     if (draftScope.current !== composerScope) {
       flushDraft(); // the old scope's unwritten keystrokes land before switching
       const handoff = composerScope ? initialComposerPrompt.current : "";
-      const keepCurrentTask = !handoff && draftScope.current === null && composerScope !== null && task !== "";
+      const keepCurrentTask =
+        !handoff && draftScope.current === null && composerScope !== null && task !== "";
       draftScope.current = composerScope;
       setRestoredComposerScope(composerScope);
       const quick = quickDraft.current?.scope === composerScope ? quickDraft.current : null;
@@ -1101,39 +1528,70 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       }
       selectedOnboardingTaskText.current = restored;
       setTask(restored);
-      if (composerScope && handoff) writeDraft(composerScope, restored, null, orchestratorName ?? "");
-      setSelectedOnboardingDraftRef(composerScope && !keepCurrentTask && !handoff ? readDraftReference(composerScope) : null);
+      if (composerScope && handoff)
+        writeDraft(composerScope, restored, null, orchestratorName ?? "");
+      setSelectedOnboardingDraftRef(
+        composerScope && !keepCurrentTask && !handoff ? readDraftReference(composerScope) : null,
+      );
       return;
     }
     if (!composerScope) return;
-    if (quickDraft.current?.scope === composerScope && quickDraft.current.text === task) quickDraft.current = null;
+    if (quickDraft.current?.scope === composerScope && quickDraft.current.text === task)
+      quickDraft.current = null;
     const linked = task === selectedOnboardingTaskText.current ? selectedOnboardingDraftRef : null;
     if (selectedOnboardingDraftRef && !linked) setSelectedOnboardingDraftRef(null);
-    pendingDraft.current = { ownerId: orchestratorName ?? "", scope: composerScope, text: task, onboardingDraft: linked };
+    pendingDraft.current = {
+      ownerId: orchestratorName ?? "",
+      scope: composerScope,
+      text: task,
+      onboardingDraft: linked,
+    };
     // An emptied composer (submit or clear) flushes now; typing waits for 300 ms idle.
     if (!task.trim()) return flushDraft();
     const timer = window.setTimeout(flushDraft, 300);
     return () => window.clearTimeout(timer);
-  }, [composerScope, sessionsSettledFor, task, selectedOnboardingDraftRef, flushDraft, setConversationMode]);
+  }, [
+    composerScope,
+    sessionsSettledFor,
+    task,
+    selectedOnboardingDraftRef,
+    flushDraft,
+    setConversationMode,
+  ]);
   // A failed submit restores its text only into the session it came from.
-  const restoreDraft = useCallback((scope: string, text: string, reference?: OnboardingDraftRef | null) => {
-    if (draftScope.current === scope) {
-      if (latestComposerTask.current !== "" && latestComposerTask.current !== text) return;
-      const selected = latestSelectedDraftRef.current;
-      if (selected && (selected.draftTaskId !== reference?.draftTaskId || selected.version !== reference?.version)) return;
-      selectedOnboardingTaskText.current = text;
-      setSelectedOnboardingDraftRef(reference ?? null);
-      setTask((current) => (current === "" ? text : current));
-    } else if (!readDraft(scope)) writeDraft(scope, text, reference);
-  }, []);
+  const restoreDraft = useCallback(
+    (scope: string, text: string, reference?: OnboardingDraftRef | null) => {
+      if (draftScope.current === scope) {
+        if (latestComposerTask.current !== "" && latestComposerTask.current !== text) return;
+        const selected = latestSelectedDraftRef.current;
+        if (
+          selected &&
+          (selected.draftTaskId !== reference?.draftTaskId ||
+            selected.version !== reference?.version)
+        )
+          return;
+        selectedOnboardingTaskText.current = text;
+        setSelectedOnboardingDraftRef(reference ?? null);
+        setTask((current) => (current === "" ? text : current));
+      } else if (!readDraft(scope)) writeDraft(scope, text, reference);
+    },
+    [],
+  );
   const {
     agents: customAgentRecords,
     refresh: refreshCustomAgents,
     applyAgent: applyCustomAgentRecord,
     loading: customAgentsLoading,
     error: customAgentsError,
-  } = useCustomAgentOptions(signedIn && workspaceAuthorityReady && !teamDirectory.error, teamWorkspaceId || undefined, orchestratorName ?? undefined);
-  const firstRunSeed = useFirstRunSeed({ actorId: orchestratorName, enabled: signedIn && workspaceAuthorityReady && !teamDirectory.error && !restrictedTeamMember });
+  } = useCustomAgentOptions(
+    signedIn && workspaceAuthorityReady && !teamDirectory.error,
+    teamWorkspaceId || undefined,
+    orchestratorName ?? undefined,
+  );
+  const firstRunSeed = useFirstRunSeed({
+    actorId: orchestratorName,
+    enabled: signedIn && workspaceAuthorityReady && !teamDirectory.error && !restrictedTeamMember,
+  });
   // The seed may add a workspace and starter agents; reload both lists so they appear without a page refresh.
   const handledSeed = useRef<object | null>(null);
   useEffect(() => {
@@ -1163,14 +1621,17 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       customAgentRecords.map((record) => ({
         id: record.id,
         name: record.config.name,
-        role: employeeRoleLabel(employeeRole(record.slug, record.config.roleTemplateId)) || "Employee",
+        role:
+          employeeRoleLabel(employeeRole(record.slug, record.config.roleTemplateId)) || "Employee",
         emoji: record.config.emoji,
         slug: record.slug,
         config: record.config,
       })),
     [customAgentRecords],
   );
-  useEffect(() => { setWorkspaceEmployee(null); }, [teamWorkspaceId]);
+  useEffect(() => {
+    setWorkspaceEmployee(null);
+  }, [teamWorkspaceId]);
   const {
     localRunAvailable,
     targetMachineId: selectedLocalMachineId,
@@ -1181,7 +1642,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     selectMachine: selectLocalMachine,
     refresh: refreshLocalComputers,
   } = useLocalRunTarget({
-    harness: customAgentId ? customAgentRecords.find((profile) => profile.id === customAgentId)?.config.harness ?? "" : harness,
+    harness: customAgentId
+      ? (customAgentRecords.find((profile) => profile.id === customAgentId)?.config.harness ?? "")
+      : harness,
     desktopStatus,
     enabled: privateDataEnabled,
     identityKey: orchestratorName ?? "",
@@ -1190,9 +1653,14 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const [toolSetup, setToolSetup] = useState<SetupStatus["toolSetup"] | null>(null);
   const [chatLookupIds, setChatLookupIds] = useState<ChatLookupId[]>([]);
   useEffect(() => {
-    setChatLookupIds((current) => current.includes("browser") ? current.filter((id) => id !== "browser") : current);
+    setChatLookupIds((current) =>
+      current.includes("browser") ? current.filter((id) => id !== "browser") : current,
+    );
   }, [orchestratorName, selectedSessionId]);
-  const chatLookups = useMemo(() => chatLookupOptions(toolSetup ?? null, chatLookupIds), [toolSetup, chatLookupIds]);
+  const chatLookups = useMemo(
+    () => chatLookupOptions(toolSetup ?? null, chatLookupIds),
+    [toolSetup, chatLookupIds],
+  );
   // The lookup toggles must not change the submit callback's identity after mount:
   // StrictMode render retries restore the composer draft against it.
   const chatLookupsRef = useRef(chatLookups);
@@ -1210,7 +1678,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   // Bumped when something outside this render can change readiness: a provider
   // screen mutation, the guide reopening, or the window regaining focus.
   const [providerReadinessRevision, setProviderReadinessRevision] = useState(0);
-  const refreshProviderReadiness = useCallback(() => setProviderReadinessRevision((value) => value + 1), []);
+  const refreshProviderReadiness = useCallback(
+    () => setProviderReadinessRevision((value) => value + 1),
+    [],
+  );
   // Which guided-journey stage the person is looking at; null follows the
   // derived resume point, so a satisfied stage is never re-asked.
   const [journeyStage, setJourneyStage] = useState<JourneyStepId | null>(null);
@@ -1230,21 +1701,31 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         if (cancelled) return;
         setToolSetup((setup as SetupStatus | null)?.toolSetup ?? null);
         const gateway = Boolean(
-          setup && typeof setup === "object" && (setup as { gateway?: { token?: boolean } }).gateway?.token,
+          setup &&
+            typeof setup === "object" &&
+            (setup as { gateway?: { token?: boolean } }).gateway?.token,
         );
         const list =
           providers && typeof providers === "object"
-            ? (providers as { providers?: { label?: string; connection?: { phase?: string } }[] }).providers
+            ? (providers as { providers?: { label?: string; connection?: { phase?: string } }[] })
+                .providers
             : undefined;
-        const connected = Array.isArray(list) && list.some((provider) => provider.connection?.phase === "connected");
+        const connected =
+          Array.isArray(list) &&
+          list.some((provider) => provider.connection?.phase === "connected");
         setLaunchBlocked(!gateway && !connected);
         const connectedProvider = Array.isArray(list)
           ? list.find((provider) => provider.connection?.phase === "connected")
           : undefined;
         const findings =
           setup && typeof setup === "object"
-            ? ((setup as { doctor?: { findings?: { severity: string; message: string; fix?: string }[] } }).doctor?.findings ?? [])
-                .filter((finding) => finding.severity !== "ok")
+            ? (
+                (
+                  setup as {
+                    doctor?: { findings?: { severity: string; message: string; fix?: string }[] };
+                  }
+                ).doctor?.findings ?? []
+              ).filter((finding) => finding.severity !== "ok")
             : [];
         setProviderReadiness({
           ready: gateway || Boolean(connectedProvider),
@@ -1308,41 +1789,79 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   // person opened from the rail or the account menu is theirs to keep open.
   const journeyAutoOpened = useRef(false);
   const [showLegacyFirstRun, setShowLegacyFirstRun] = useState(false);
-  const [storedFirstRunProgress, setFirstRunProgress] = useState<FirstRunProgressSnapshot | null>(null);
+  const [storedFirstRunProgress, setFirstRunProgress] = useState<FirstRunProgressSnapshot | null>(
+    null,
+  );
   const [firstRunProgressOwner, setFirstRunProgressOwner] = useState<string | null>(null);
-  const firstRunProgress = firstRunProgressOwner === orchestratorName ? storedFirstRunProgress : null;
-  const [nudgeSession, setNudgeSession] = useState<{ owner: string; bannerDismissed: boolean; popupPending: boolean; popupOpen: boolean } | null>(null);
+  const firstRunProgress =
+    firstRunProgressOwner === orchestratorName ? storedFirstRunProgress : null;
+  const [nudgeSession, setNudgeSession] = useState<{
+    owner: string;
+    bannerDismissed: boolean;
+    popupPending: boolean;
+    popupOpen: boolean;
+  } | null>(null);
   const nudgeScope = useRef("");
   nudgeScope.current = JSON.stringify([orchestratorName, teamWorkspaceId, privateDataEnabled]);
   const nudgeStatus = firstRunProgress ? deriveOnboardingStatus(firstRunProgress) : null;
-  const nudgeVisible = authMode === "better-auth" && privateDataEnabled && identityIssue !== "signin" &&
-    !!orchestratorName && nudgeSession?.owner === orchestratorName && !!nudgeStatus && !nudgeStatus.complete &&
-    !teamWorkspaceId && !showFirstRun && !showLegacyFirstRun && !showOnboardingModal;
+  const nudgeVisible =
+    authMode === "better-auth" &&
+    privateDataEnabled &&
+    identityIssue !== "signin" &&
+    !!orchestratorName &&
+    nudgeSession?.owner === orchestratorName &&
+    !!nudgeStatus &&
+    !nudgeStatus.complete &&
+    !teamWorkspaceId &&
+    !showFirstRun &&
+    !showLegacyFirstRun &&
+    !showOnboardingModal;
   useEffect(() => {
     if (!nudgeVisible || !nudgeSession?.popupPending) return;
     rememberNudgeFlag(nudgeSession.owner, "popup-shown");
-    setNudgeSession((session) => session ? { ...session, popupPending: false, popupOpen: true } : session);
+    setNudgeSession((session) =>
+      session ? { ...session, popupPending: false, popupOpen: true } : session,
+    );
   }, [nudgeVisible, nudgeSession]);
-  const closeNudgePopup = () => setNudgeSession((session) => session ? { ...session, popupOpen: false } : session);
+  const closeNudgePopup = () =>
+    setNudgeSession((session) => (session ? { ...session, popupOpen: false } : session));
   const dismissNudgeBanner = () => {
     if (!orchestratorName) return;
     rememberNudgeFlag(orchestratorName, "banner-dismissed");
-    setNudgeSession((session) => session ? { ...session, bannerDismissed: true } : session);
+    setNudgeSession((session) => (session ? { ...session, bannerDismissed: true } : session));
   };
   const firstRunProgressClient = useRef<OnboardingProgressClient | null>(null);
   if (!firstRunProgressClient.current) {
-    firstRunProgressClient.current = new OnboardingProgressClient((input, init) => fetch(input, init), setFirstRunProgress);
+    firstRunProgressClient.current = new OnboardingProgressClient(
+      (input, init) => fetch(input, init),
+      setFirstRunProgress,
+    );
   }
   const refreshFirstRunProgress = useCallback(async (): Promise<void> => {
     await firstRunProgressClient.current?.read();
   }, []);
   const updateFirstRunProgress = useCallback((body: FirstRunProgressUpdate): Promise<void> => {
-    return firstRunProgressClient.current?.update(body) ?? Promise.reject(new Error("Onboarding progress client is unavailable."));
+    return (
+      firstRunProgressClient.current?.update(body) ??
+      Promise.reject(new Error("Onboarding progress client is unavailable."))
+    );
   }, []);
-  const resumeFirstRunProgress = useCallback(() => updateFirstRunProgress({ action: "resume" }), [updateFirstRunProgress]);
-  const saveFirstRunStep = useCallback((currentStep: FirstRunStepId) => updateFirstRunProgress({ action: "step", currentStep }), [updateFirstRunProgress]);
-  const dismissFirstRunProgress = useCallback((currentStep: FirstRunStepId) => updateFirstRunProgress({ action: "dismiss", currentStep }), [updateFirstRunProgress]);
-  const dismissOutcomeSetup = useCallback(() => updateFirstRunProgress({ action: "dismiss" }), [updateFirstRunProgress]);
+  const resumeFirstRunProgress = useCallback(
+    () => updateFirstRunProgress({ action: "resume" }),
+    [updateFirstRunProgress],
+  );
+  const saveFirstRunStep = useCallback(
+    (currentStep: FirstRunStepId) => updateFirstRunProgress({ action: "step", currentStep }),
+    [updateFirstRunProgress],
+  );
+  const dismissFirstRunProgress = useCallback(
+    (currentStep: FirstRunStepId) => updateFirstRunProgress({ action: "dismiss", currentStep }),
+    [updateFirstRunProgress],
+  );
+  const dismissOutcomeSetup = useCallback(
+    () => updateFirstRunProgress({ action: "dismiss" }),
+    [updateFirstRunProgress],
+  );
   const openFirstRun = useCallback(() => {
     journeyAutoOpened.current = false;
     refreshProviderReadiness();
@@ -1352,53 +1871,84 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     else setShowLegacyFirstRun(true);
   }, [authMode, refreshProviderReadiness]);
   const canonicalOnboardingDraft = firstRunProgress?.draftTask;
-  const preparedOnboardingSelection: SelectedOnboardingDraft | null = firstRunProgress?.draftTaskId && canonicalOnboardingDraft?.preparedAt
-    ? { draftTaskId: firstRunProgress.draftTaskId, version: canonicalOnboardingDraft.version, draftTask: canonicalOnboardingDraft } : null;
-  const activeOnboardingRef = selectedOnboardingDraftRef && task === selectedOnboardingTaskText.current &&
-    firstRunProgress?.draftTaskId === selectedOnboardingDraftRef.draftTaskId && canonicalOnboardingDraft?.version === selectedOnboardingDraftRef.version && canonicalOnboardingDraft.preparedAt
-    ? selectedOnboardingDraftRef : null;
-  const onboardingExecutionIssue = selectedOnboardingDraftRef && !activeOnboardingRef
-    ? "The linked first task draft is unavailable or changed. Review and select its saved version, or remove the link before sending."
-    : activeOnboardingRef && canonicalOnboardingDraft
-    ? !canonicalOnboardingDraft.employeeId
-      ? "Configure an employee, then choose it in the saved setup draft before starting this goal."
-      : canonicalOnboardingDraft.employeeId !== customAgentId
-        ? "Launch the employee selected in this goal before starting work."
-        : customAgentRecords.find((profile) => profile.id === customAgentId)?.version !== canonicalOnboardingDraft.employeeVersion
-          ? "The employee changed. Review its saved version in setup before starting this goal."
-          : null
-    : null;
-  const applyOnboardingDraft = useCallback((selection: SelectedOnboardingDraft, replace = false) => {
-    if (firstRunProgress?.draftTaskId !== selection.draftTaskId || firstRunProgress.draftTask?.version !== selection.version || !firstRunProgress.draftTask.preparedAt) {
-      setNotice("The first task draft changed. Review its saved version before using it.");
-      openFirstRun();
-      return;
-    }
-    if (!composerScope) { setNotice("Sign in before selecting a task draft."); return; }
-    const text = onboardingTaskText(firstRunProgress.draftTask);
-    if (!replace && task.trim() && task !== text) {
-      setPendingOnboardingDraft(selection); setShowFirstRun(false); setMainView("threads"); setConversationMode("work"); return;
-    }
-    const reference = { draftTaskId: selection.draftTaskId, version: selection.version };
-    selectedOnboardingTaskText.current = text;
-    setSelectedOnboardingDraftRef(reference);
-    setTask(text);
-    writeDraft(composerScope, text, reference);
-    setPendingOnboardingDraft(null);
-    setShowFirstRun(false);
-    setMainView("threads");
-    setConversationMode("work");
-  }, [firstRunProgress, task, composerScope, openFirstRun, setConversationMode]);
+  const preparedOnboardingSelection: SelectedOnboardingDraft | null =
+    firstRunProgress?.draftTaskId && canonicalOnboardingDraft?.preparedAt
+      ? {
+          draftTaskId: firstRunProgress.draftTaskId,
+          version: canonicalOnboardingDraft.version,
+          draftTask: canonicalOnboardingDraft,
+        }
+      : null;
+  const activeOnboardingRef =
+    selectedOnboardingDraftRef &&
+    task === selectedOnboardingTaskText.current &&
+    firstRunProgress?.draftTaskId === selectedOnboardingDraftRef.draftTaskId &&
+    canonicalOnboardingDraft?.version === selectedOnboardingDraftRef.version &&
+    canonicalOnboardingDraft.preparedAt
+      ? selectedOnboardingDraftRef
+      : null;
+  const onboardingExecutionIssue =
+    selectedOnboardingDraftRef && !activeOnboardingRef
+      ? "The linked first task draft is unavailable or changed. Review and select its saved version, or remove the link before sending."
+      : activeOnboardingRef && canonicalOnboardingDraft
+        ? !canonicalOnboardingDraft.employeeId
+          ? "Configure an employee, then choose it in the saved setup draft before starting this goal."
+          : canonicalOnboardingDraft.employeeId !== customAgentId
+            ? "Launch the employee selected in this goal before starting work."
+            : customAgentRecords.find((profile) => profile.id === customAgentId)?.version !==
+                canonicalOnboardingDraft.employeeVersion
+              ? "The employee changed. Review its saved version in setup before starting this goal."
+              : null
+        : null;
+  const applyOnboardingDraft = useCallback(
+    (selection: SelectedOnboardingDraft, replace = false) => {
+      if (
+        firstRunProgress?.draftTaskId !== selection.draftTaskId ||
+        firstRunProgress.draftTask?.version !== selection.version ||
+        !firstRunProgress.draftTask.preparedAt
+      ) {
+        setNotice("The first task draft changed. Review its saved version before using it.");
+        openFirstRun();
+        return;
+      }
+      if (!composerScope) {
+        setNotice("Sign in before selecting a task draft.");
+        return;
+      }
+      const text = onboardingTaskText(firstRunProgress.draftTask);
+      if (!replace && task.trim() && task !== text) {
+        setPendingOnboardingDraft(selection);
+        setShowFirstRun(false);
+        setMainView("threads");
+        setConversationMode("work");
+        return;
+      }
+      const reference = { draftTaskId: selection.draftTaskId, version: selection.version };
+      selectedOnboardingTaskText.current = text;
+      setSelectedOnboardingDraftRef(reference);
+      setTask(text);
+      writeDraft(composerScope, text, reference);
+      setPendingOnboardingDraft(null);
+      setShowFirstRun(false);
+      setMainView("threads");
+      setConversationMode("work");
+    },
+    [firstRunProgress, task, composerScope, openFirstRun, setConversationMode],
+  );
   const resumeNudgeStep = async (step: OnboardingStepStatus): Promise<void> => {
     closeNudgePopup();
     const scope = nudgeScope.current;
     const navigation = currentNavigation.current;
-    const stillCurrent = () => scope === nudgeScope.current && navigation === currentNavigation.current;
+    const stillCurrent = () =>
+      scope === nudgeScope.current && navigation === currentNavigation.current;
     const target = step.target;
     try {
       if (target.kind === "setup") {
         if (firstRunProgress?.draftTask?.currentStep !== target.outcomeStep) {
-          await updateFirstRunProgress({ action: "save-draft", draftTask: { currentStep: target.outcomeStep } });
+          await updateFirstRunProgress({
+            action: "save-draft",
+            draftTask: { currentStep: target.outcomeStep },
+          });
         }
         if (stillCurrent()) {
           // Open the guided flow on the stage that owns the answered step, not
@@ -1409,7 +1959,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       } else if (target.view === "custom-agents") {
         setInitialEmployeeTemplateId(firstRunProgress?.draftTask?.employeeTemplateId ?? null);
         openView("custom-agents");
-      } else if ((target.view === "threads" || target.view === "work") && preparedOnboardingSelection) {
+      } else if (
+        (target.view === "threads" || target.view === "work") &&
+        preparedOnboardingSelection
+      ) {
         applyOnboardingDraft(preparedOnboardingSelection);
       } else {
         openView(target.view);
@@ -1428,34 +1981,53 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     }
     firstRunProgressClient.current?.reset();
     setFirstRunProgressOwner(orchestratorName);
-    setNudgeSession({ owner: orchestratorName, bannerDismissed: readNudgeFlag(orchestratorName, "banner-dismissed"), popupPending: false, popupOpen: false });
+    setNudgeSession({
+      owner: orchestratorName,
+      bannerDismissed: readNudgeFlag(orchestratorName, "banner-dismissed"),
+      popupPending: false,
+      popupOpen: false,
+    });
     const navigation = currentNavigation.current;
     let cancelled = false;
-    void firstRunProgressClient.current!.read().then((progress) => {
-      if (!cancelled && progress) {
-        // A prepared draft does not end the flow: the journey resumes at approval
-        // and result. Only a recorded deliverable review or an explicit dismissal
-        // stops it opening, and so does a completed run this account already has
-        // outside onboarding — that check needs the runs read, which may land later.
-        const show = progress.activatedAt === null && progress.dismissedAt === null && !returningWorkRef.current;
-        const autoOpened = show && navigation === currentNavigation.current && navigation.view === "threads";
-        setNudgeSession((session) => session?.owner === orchestratorName ? {
-          ...session, popupPending: !autoOpened && !readNudgeFlag(orchestratorName, "popup-shown"),
-        } : session);
-        if (navigation === currentNavigation.current && navigation.view === "threads") {
-          journeyAutoOpened.current = show;
-          setShowFirstRun(show);
+    void firstRunProgressClient
+      .current!.read()
+      .then((progress) => {
+        if (!cancelled && progress) {
+          // A prepared draft does not end the flow: the journey resumes at approval
+          // and result. Only a recorded deliverable review or an explicit dismissal
+          // stops it opening, and so does a completed run this account already has
+          // outside onboarding — that check needs the runs read, which may land later.
+          const show =
+            progress.activatedAt === null &&
+            progress.dismissedAt === null &&
+            !returningWorkRef.current;
+          const autoOpened =
+            show && navigation === currentNavigation.current && navigation.view === "threads";
+          setNudgeSession((session) =>
+            session?.owner === orchestratorName
+              ? {
+                  ...session,
+                  popupPending: !autoOpened && !readNudgeFlag(orchestratorName, "popup-shown"),
+                }
+              : session,
+          );
+          if (navigation === currentNavigation.current && navigation.view === "threads") {
+            journeyAutoOpened.current = show;
+            setShowFirstRun(show);
+          }
         }
-      }
-    }).catch(() => {
-      if (!cancelled) {
-        setFirstRunProgress(null);
-        if (navigation === currentNavigation.current && navigation.view === "threads") {
-          setShowFirstRun(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFirstRunProgress(null);
+          if (navigation === currentNavigation.current && navigation.view === "threads") {
+            setShowFirstRun(true);
+          }
         }
-      }
-    });
-    return () => { cancelled = true; };
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [authMode, orchestratorName, privateDataEnabled]);
 
   // Better-auth lane sign-out: clears the session cookie, then re-runs
@@ -1466,10 +2038,13 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     await unsubscribeFromWebPush().catch(() => {});
     await authClient.signOut().catch(() => {});
     firstRunProgressClient.current?.reset();
-    setTask(""); setSelectedOnboardingDraftRef(null); setPendingOnboardingDraft(null);
+    setTask("");
+    setSelectedOnboardingDraftRef(null);
+    setPendingOnboardingDraft(null);
     setComputerDraftScope(null);
     setAutomationDraft(null);
-    setWebSessions([]); setSessionRegistryOwner(null);
+    setWebSessions([]);
+    setSessionRegistryOwner(null);
     setOrchestratorName(null);
     setAuthMode(null);
     setIdentityIssue("signin");
@@ -1531,7 +2106,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     const now = Date.now();
     invalidateSince.current ??= now;
     window.clearTimeout(invalidateTimer.current);
-    const due = Math.max(lastInvalidateRefresh.current + 1000, Math.min(now + 150, invalidateSince.current + 1000));
+    const due = Math.max(
+      lastInvalidateRefresh.current + 1000,
+      Math.min(now + 150, invalidateSince.current + 1000),
+    );
     invalidateTimer.current = window.setTimeout(() => {
       invalidateTimer.current = undefined;
       invalidateSince.current = undefined;
@@ -1552,7 +2130,13 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     // Also restore when the registry arrives after mount, not only on sidebar clicks.
     setCustomAgentId(sessionCustomAgentId);
   }, [selectedSessionId, sessionCustomAgentId, botPage]);
-  const builtinTaskDefaults = useRef<{ harness: string; codingModel: string; connectionId: string; repoUrl: string; runTarget: "sandbox" | "local" } | null>(null);
+  const builtinTaskDefaults = useRef<{
+    harness: string;
+    codingModel: string;
+    connectionId: string;
+    repoUrl: string;
+    runTarget: "sandbox" | "local";
+  } | null>(null);
   const applyThreadProfile = useCallback((profile: CustomAgentWire) => {
     taskRouteChosen.current = true;
     setHarness(profile.config.harness ?? "");
@@ -1562,7 +2146,12 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     setPublishPullRequest(false);
     setRunTarget("sandbox");
   }, []);
-  useAgentThreadDefaults(selectedSessionId, sessionCustomAgentId, customAgentRecords, applyThreadProfile);
+  useAgentThreadDefaults(
+    selectedSessionId,
+    sessionCustomAgentId,
+    customAgentRecords,
+    applyThreadProfile,
+  );
   const chatAgentName = activeWebSession?.agentName ?? orchestratorName;
   const chatAgentNameRef = useRef(chatAgentName);
   chatAgentNameRef.current = chatAgentName;
@@ -1584,21 +2173,30 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     // placeholder — it 403s by design. The socket object lags one render
     // behind a thread switch (it swaps in an effect), so gate on the active
     // base or named-session agent and discard responses from a previous thread.
-    getInitialMessages: ({ name, url }) => !privateDataEnabled ? Promise.resolve([]) : loadThreadMessages(name, url, chatAgentNameRef),
+    getInitialMessages: ({ name, url }) =>
+      !privateDataEnabled ? Promise.resolve([]) : loadThreadMessages(name, url, chatAgentNameRef),
     onError: () => {
       submitFailed.current = true;
     },
   });
-  const receiveRoomMessage = useCallback((message: ConversationRoomMessage) => {
-    chat.setMessages((current) => current.some((item) => item.id === message.messageId)
-      ? current
-      : [...current, {
-          id: message.messageId,
-          role: "user",
-          metadata: { shibaRoomViewerId: message.viewerId, shibaPeerChat: true },
-          parts: [{ type: "text", text: message.text }],
-        }]);
-  }, [chat.setMessages]);
+  const receiveRoomMessage = useCallback(
+    (message: ConversationRoomMessage) => {
+      chat.setMessages((current) =>
+        current.some((item) => item.id === message.messageId)
+          ? current
+          : [
+              ...current,
+              {
+                id: message.messageId,
+                role: "user",
+                metadata: { shibaRoomViewerId: message.viewerId, shibaPeerChat: true },
+                parts: [{ type: "text", text: message.text }],
+              },
+            ],
+      );
+    },
+    [chat.setMessages],
+  );
   const conversationRealtime = useConversationRoomRealtime({
     sessionId: selectedSessionId,
     enabled: privateDataEnabled && mainView === "work",
@@ -1615,17 +2213,42 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     finishStream: finishRealtimeStream,
   } = conversationRealtime;
   const { runsById } = useAgentToolEvents({ agent });
-  const appToolsContext = useMemo(() => ({
-    sessionId: selectedSessionId,
-    session: activeWebSession,
-    sessionAvailable: sessionApiAvailable && sessionsLoaded && sessionRegistryOwner === orchestratorName,
-    employeeId: customAgentId,
-    profile: customAgentRecords.find((profile) => profile.id === customAgentId),
-    profilesUnavailable: customAgentsLoading || Boolean(customAgentsError),
-    socketName: agent.name,
-    connected: orchestratorName !== null && agent.identified && !agent.connectionError && agent.readyState === 1,
-    hasPreparedContext: Boolean(activeOnboardingRef && !onboardingExecutionIssue),
-  }), [selectedSessionId, activeWebSession, sessionApiAvailable, sessionsLoaded, sessionRegistryOwner, orchestratorName, customAgentId, customAgentRecords, customAgentsLoading, customAgentsError, agent.name, agent.identified, agent.connectionError, agent.readyState, activeOnboardingRef, onboardingExecutionIssue]);
+  const appToolsContext = useMemo(
+    () => ({
+      sessionId: selectedSessionId,
+      session: activeWebSession,
+      sessionAvailable:
+        sessionApiAvailable && sessionsLoaded && sessionRegistryOwner === orchestratorName,
+      employeeId: customAgentId,
+      profile: customAgentRecords.find((profile) => profile.id === customAgentId),
+      profilesUnavailable: customAgentsLoading || Boolean(customAgentsError),
+      socketName: agent.name,
+      connected:
+        orchestratorName !== null &&
+        agent.identified &&
+        !agent.connectionError &&
+        agent.readyState === 1,
+      hasPreparedContext: Boolean(activeOnboardingRef && !onboardingExecutionIssue),
+    }),
+    [
+      selectedSessionId,
+      activeWebSession,
+      sessionApiAvailable,
+      sessionsLoaded,
+      sessionRegistryOwner,
+      orchestratorName,
+      customAgentId,
+      customAgentRecords,
+      customAgentsLoading,
+      customAgentsError,
+      agent.name,
+      agent.identified,
+      agent.connectionError,
+      agent.readyState,
+      activeOnboardingRef,
+      onboardingExecutionIssue,
+    ],
+  );
 
   useEffect(() => {
     if (!privateDataEnabled) {
@@ -1667,7 +2290,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
           setPendingThreadLink(null);
           writeRememberedSessionId(restoredSessionId);
           if (linkedId && restoredSessionId !== linkedId) {
-            setNotice("That thread isn't available to you. It may belong to another workspace or have been deleted.");
+            setNotice(
+              "That thread isn't available to you. It may belong to another workspace or have been deleted.",
+            );
           }
           // The mount-time fetch can run pre-auth (e.g. AuthScreen up); once a
           // later attempt succeeds, drop the failure it toasted.
@@ -1691,20 +2316,27 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     };
   }, [privateDataEnabled, orchestratorName]);
   // Inspectors need the retained details; other surfaces use the summary projection.
-  const { runs: fetchedRuns, error: runsError, detailReady: runsDetailReady, listSettled, runsSession } =
-    useRetainedRuns(
-      refreshToken,
-      selectedSessionId,
-      sessionApiAvailable,
-      mainView === "diff" || mainView === "work",
-      privateDataEnabled,
-    );
+  const {
+    runs: fetchedRuns,
+    error: runsError,
+    detailReady: runsDetailReady,
+    listSettled,
+    runsSession,
+  } = useRetainedRuns(
+    refreshToken,
+    selectedSessionId,
+    sessionApiAvailable,
+    mainView === "diff" || mainView === "work",
+    privateDataEnabled,
+  );
   // Rows outlive the session they were read from, so every consumer reads this
   // one gated list: while another session's answer is pending, a run from the
   // previous session is not on screen to be linked, reviewed or measured.
   const runsStale = runsSession !== null && runsSession !== selectedSessionId;
   const retainedRuns = runsStale ? [] : fetchedRuns;
-  const legacyWorkSettled = listSettled && retainedRuns.some((candidate) => !candidate.draftTaskId && candidate.status === "completed");
+  const legacyWorkSettled =
+    listSettled &&
+    retainedRuns.some((candidate) => !candidate.draftTaskId && candidate.status === "completed");
   returningWorkRef.current = returningWorkRef.current || legacyWorkSettled;
   // A late runs read closes a guide that opened itself, never one the person
   // opened or navigated in.
@@ -1719,48 +2351,81 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     if (!journeyAutoOpened.current) return;
     journeyAutoOpened.current = false;
     setShowFirstRun(false);
-  }, [listSettled, legacyWorkSettled, firstRunProgress?.activatedAt, firstRunProgress?.dismissedAt]);
+  }, [
+    listSettled,
+    legacyWorkSettled,
+    firstRunProgress?.activatedAt,
+    firstRunProgress?.dismissedAt,
+  ]);
   useEffect(() => {
     if (!privateDataEnabled) {
-      setTaskHistoryItems([]); setTaskHistoryError(null); setTaskHistoryLoading(false);
+      setTaskHistoryItems([]);
+      setTaskHistoryError(null);
+      setTaskHistoryLoading(false);
       return;
     }
     if (mainView !== "threads") return;
     let cancelled = false;
     let generation = 0;
     setTaskHistoryLoading(true);
-    const scopeQuery = sessionApiAvailable && selectedSessionId !== "default"
-      ? `?session=${encodeURIComponent(selectedSessionId)}`
-      : "";
+    const scopeQuery =
+      sessionApiAvailable && selectedSessionId !== "default"
+        ? `?session=${encodeURIComponent(selectedSessionId)}`
+        : "";
     const load = async () => {
       const current = ++generation;
       try {
-        const refreshQuery = scopeQuery ? `${scopeQuery}&refresh=${refreshToken}` : `?refresh=${refreshToken}`;
+        const refreshQuery = scopeQuery
+          ? `${scopeQuery}&refresh=${refreshToken}`
+          : `?refresh=${refreshToken}`;
         const response = await fetch(`/api/tasks${refreshQuery}`);
-        const body = await response.json().catch(() => ({})) as { tasks?: TaskHistoryItem[]; error?: string };
-        if (!response.ok) throw new Error(body.error ?? `Task history request failed: ${response.status}`);
+        const body = (await response.json().catch(() => ({}))) as {
+          tasks?: TaskHistoryItem[];
+          error?: string;
+        };
+        if (!response.ok)
+          throw new Error(body.error ?? `Task history request failed: ${response.status}`);
         if (!cancelled && current === generation) {
           setTaskHistoryItems(Array.isArray(body.tasks) ? body.tasks : []);
           setTaskHistoryError(null);
         }
       } catch (error: unknown) {
-        if (!cancelled && current === generation) setTaskHistoryError(error instanceof Error ? error.message : String(error));
+        if (!cancelled && current === generation)
+          setTaskHistoryError(error instanceof Error ? error.message : String(error));
       } finally {
         if (!cancelled && current === generation) setTaskHistoryLoading(false);
       }
     };
     void load();
     const timer = window.setInterval(() => void load(), 5_000);
-    return () => { cancelled = true; window.clearInterval(timer); };
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
   }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView]);
   const approvalsEnabled =
-    privateDataEnabled && (mainView === "approvals" || mainView === "tasks" || mainView === "threads" || mainView === "dashboard" || mainView === "work" || mainView === "diff");
+    privateDataEnabled &&
+    (mainView === "approvals" ||
+      mainView === "tasks" ||
+      mainView === "threads" ||
+      mainView === "dashboard" ||
+      mainView === "home" ||
+      mainView === "work" ||
+      mainView === "diff");
   const workspaceEventsEnabled =
-    Boolean(teamWorkspaceId) && (mainView === "tasks" || mainView === "work" || mainView === "threads");
+    Boolean(teamWorkspaceId) &&
+    (mainView === "tasks" || mainView === "work" || mainView === "threads");
   const workspaceLive = useWorkspaceEvents({
     workspaceId: teamWorkspaceId || null,
     enabled: workspaceEventsEnabled,
-    onEvent: (event) => { if (event.kind.startsWith("run.") || event.kind.startsWith("approval.") || event.kind.startsWith("ask_user.")) refreshRuns(); },
+    onEvent: (event) => {
+      if (
+        event.kind.startsWith("run.") ||
+        event.kind.startsWith("approval.") ||
+        event.kind.startsWith("ask_user.")
+      )
+        refreshRuns();
+    },
     onReconnect: refreshRuns,
   });
   const {
@@ -1783,15 +2448,33 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     // receipt's kind and outcome are unknown, not absent.
     const local = storedDecisionReceipts[state.task];
     if (!local && !storedApprovalsLoaded) return;
-    const recorded = storedApprovals.find((item) => item.approvalId === state.task) ??
+    const recorded =
+      storedApprovals.find((item) => item.approvalId === state.task) ??
       decidedStoredApprovals.find((item) => item.approvalId === state.task);
     const kind = local ? local.kind : recorded?.kind;
-    const approved = local ? local.result !== "rejected" : recorded ? recorded.status === "approved" : true;
+    const approved = local
+      ? local.result !== "rejected"
+      : recorded
+        ? recorded.status === "approved"
+        : true;
     if (!approved || (kind !== undefined && kind !== "run")) return;
     const linked = retainedRuns.filter((item) => item.approval?.approvalId === state.task);
     if (linked.length !== 1) return;
-    applyWorkSelection({ view: state.view, task: linked[0]!.runId, taskKind: "run", tab: "steps" }, "replace");
-  }, [mainView, retainedRuns, storedApprovals, decidedStoredApprovals, storedDecisionReceipts, storedApprovalsLoaded, workLocationTick, privateDataEnabled, applyWorkSelection]);
+    applyWorkSelection(
+      { view: state.view, task: linked[0]!.runId, taskKind: "run", tab: "steps" },
+      "replace",
+    );
+  }, [
+    mainView,
+    retainedRuns,
+    storedApprovals,
+    decidedStoredApprovals,
+    storedDecisionReceipts,
+    storedApprovalsLoaded,
+    workLocationTick,
+    privateDataEnabled,
+    applyWorkSelection,
+  ]);
   const reviewAfterPublishById = useMemo(() => {
     const map: Record<string, boolean> = {};
     for (const approval of storedApprovals) {
@@ -1801,7 +2484,12 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   }, [storedApprovals]);
   const agentPrincipals = useAgentPrincipals(
     refreshToken,
-    privateDataEnabled && (mainView === "tasks" || mainView === "threads" || mainView === "dashboard" || mainView === "work"),
+    privateDataEnabled &&
+      (mainView === "tasks" ||
+        mainView === "threads" ||
+        mainView === "dashboard" ||
+        mainView === "home" ||
+        mainView === "work"),
   );
 
   const toolRuns = useMemo(() => Object.values(runsById) as ToolRunRecord[], [runsById]);
@@ -1831,7 +2519,11 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
 
   // Waking from background or regaining network: reconnect now instead of
   // waiting out the socket's backoff, and refetch runs/approvals/identity.
-  useEffect(() => { setShowClearModal(false); setShowOnboardingModal(false); setRepeatSource(null); }, [orchestratorName, teamWorkspaceId]);
+  useEffect(() => {
+    setShowClearModal(false);
+    setShowOnboardingModal(false);
+    setRepeatSource(null);
+  }, [orchestratorName, teamWorkspaceId]);
   const hiddenAt = useRef<number | null>(null);
   useEffect(() => {
     const revive = (force: boolean) => {
@@ -1895,13 +2587,19 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       try {
         await chat.addToolApprovalResponse({ id: approvalId, approved });
         setApprovalAnnouncement(
-          tool === "browser_sign_in" ? (approved ? "Saved sign-in approved for this browser." : "Saved sign-in rejected. No saved credentials will be used.") :
-          tool === "generate_video" ? `Video generation ${approved ? "approved. Paid provider generation is now permitted." : "rejected. No video will be generated."}` :
-          tool && ["screen_click", "screen_type", "screen_key"].includes(tool) ? `Screen input ${approved ? "approved" : "rejected"}.` : `Task ${approved ? "approved" : "rejected"}. ${
-            approved
-              ? "Sandbox execution is now permitted."
-              : "No sandbox will start for this tool call."
-          }`,
+          tool === "browser_sign_in"
+            ? approved
+              ? "Saved sign-in approved for this browser."
+              : "Saved sign-in rejected. No saved credentials will be used."
+            : tool === "generate_video"
+              ? `Video generation ${approved ? "approved. Paid provider generation is now permitted." : "rejected. No video will be generated."}`
+              : tool && ["screen_click", "screen_type", "screen_key"].includes(tool)
+                ? `Screen input ${approved ? "approved" : "rejected"}.`
+                : `Task ${approved ? "approved" : "rejected"}. ${
+                    approved
+                      ? "Sandbox execution is now permitted."
+                      : "No sandbox will start for this tool call."
+                  }`,
         );
         setNotice(null);
       } catch (decisionError) {
@@ -1953,15 +2651,23 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       return changed ? next : current;
     });
     setStoredDecisionReceipts((current) =>
-      Object.keys(current).every(keep) ? current : Object.fromEntries(Object.entries(current).filter(([id]) => keep(id))),
+      Object.keys(current).every(keep)
+        ? current
+        : Object.fromEntries(Object.entries(current).filter(([id]) => keep(id))),
     );
   }, [storedApprovals, decidedStoredApprovals]);
 
   // Decide a DO-state approval pointer: POST resolves it in place — the
   // frozen payload executes or the queued draft is released.
-  const [claimConflicts, setClaimConflicts] = useState<Record<string, { actorId: string; branch: string; repo: string; runId: string }>>({});
+  const [claimConflicts, setClaimConflicts] = useState<
+    Record<string, { actorId: string; branch: string; repo: string; runId: string }>
+  >({});
   const decideStoredApproval = useCallback(
-    async (approval: StoredApproval, approved: boolean, claimAction?: "queue" | "new_branch" | "cancel") => {
+    async (
+      approval: StoredApproval,
+      approved: boolean,
+      claimAction?: "queue" | "new_branch" | "cancel",
+    ) => {
       const approvalId = approval.approvalId;
       if (!claimAction && decidedStoredRef.current.has(approvalId)) return;
       decidedStoredRef.current.add(approvalId);
@@ -1974,6 +2680,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             threadKey: approval.threadKey,
             approvalId,
             approved,
+            ...(storedApprovalInputHash(approval)
+              ? { expectedInputHash: storedApprovalInputHash(approval) }
+              : {}),
             ...(claimAction ? { claimAction } : {}),
           }),
         });
@@ -1991,7 +2700,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             return next;
           });
           setClaimConflicts((current) => ({ ...current, [approvalId]: body.conflict! }));
-          setNotice("Someone is already working on this branch. Queue, start a new branch, or cancel.");
+          setNotice(
+            "Someone is already working on this branch. Queue, start a new branch, or cancel.",
+          );
           return;
         }
         setClaimConflicts((current) => {
@@ -2010,7 +2721,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         // every render, so no in-memory handoff can be lost to a refresh.
         setStoredDecisionReceipts((current) => ({
           ...current,
-          [approvalId]: { kind: approval.kind, result: body.result ?? (approved ? "approved" : "rejected") },
+          [approvalId]: {
+            kind: approval.kind,
+            result: body.result ?? (approved ? "approved" : "rejected"),
+          },
         }));
         setApprovalAnnouncement(
           approved
@@ -2041,7 +2755,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   // Sends one chat turn. Shared by the composer submit path and the queued
   // follow-up drain so both carry the same mode, lookup and viewer metadata.
   const sendChatText = useCallback(
-    async (draft: string, options?: { create?: ChatCreateChoice; computerRunId?: string; preserveComposer?: boolean }) => {
+    async (
+      draft: string,
+      options?: { create?: ChatCreateChoice; computerRunId?: string; preserveComposer?: boolean },
+    ) => {
       if (!composerScope) return;
       if (!draft.trim()) {
         setNotice("Enter a message first.");
@@ -2049,11 +2766,13 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       }
       if (!orchestratorName || agent.connectionError || !agent.identified) {
         setNotice(
-          `Message not sent: ${agent.connectionError
-            ? `connection error: ${agent.connectionError.message ?? "unknown"}`
-            : !orchestratorName
-              ? "still resolving your agent identity"
-              : "still connecting to the orchestrator"}.`,
+          `Message not sent: ${
+            agent.connectionError
+              ? `connection error: ${agent.connectionError.message ?? "unknown"}`
+              : !orchestratorName
+                ? "still resolving your agent identity"
+                : "still connecting to the orchestrator"
+          }.`,
         );
         return;
       }
@@ -2077,7 +2796,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
               ...(options?.computerRunId ? { shibaComputerRunId: options.computerRunId } : {}),
               shibaRoomViewerId: realtimeViewerId,
               ...(options?.create ? { shibaChatCreate: options.create } : {}),
-              ...(selectedChatLookups(chatLookupsRef.current).length ? { shibaChatTools: selectedChatLookups(chatLookupsRef.current) } : {}),
+              ...(selectedChatLookups(chatLookupsRef.current).length
+                ? { shibaChatTools: selectedChatLookups(chatLookupsRef.current) }
+                : {}),
             },
           });
           finishRealtimeStream(streamId, "complete");
@@ -2093,7 +2814,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         return true;
       } catch (error) {
         if (!options?.preserveComposer) restoreDraft(draftSession, draft, activeOnboardingRef);
-        setNotice(`Message could not be sent: ${error instanceof Error ? error.message : String(error)}`);
+        setNotice(
+          `Message could not be sent: ${error instanceof Error ? error.message : String(error)}`,
+        );
         return false;
       } finally {
         submitInFlight.current = false;
@@ -2114,27 +2837,49 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   );
 
   const submitTask = useCallback(
-    async (event?: React.FormEvent, options?: { forceWork?: boolean; customAgentId?: string; create?: ChatCreateChoice; computerRunId?: string }) => {
+    async (
+      event?: React.FormEvent,
+      options?: {
+        forceWork?: boolean;
+        customAgentId?: string;
+        create?: ChatCreateChoice;
+        computerRunId?: string;
+      },
+    ) => {
       if (threadLinkPending) return;
       // A bot page that is opening, empty or failed has no committed conversation
       // to send into; the keyboard shortcut reaches here too.
       if (botPage !== "chat" && !options?.customAgentId) return;
       const selectedCustomAgentId = options?.customAgentId ?? customAgentId;
       if (event) event.preventDefault();
-      if (submitInFlight.current || clearInFlight.current || attachmentsUploadingRef.current) return;
-      if (!composerScope || !composerVisible) { setNotice("Wait for your conversation draft to reconnect before sending."); return; }
-      if (attachments.length > 0 && ((!options?.forceWork && conversationMode === "chat") || appToolsWork)) {
-        setNotice("Attachments are supported for sandbox work tasks. Switch to Work mode or remove the files first.");
+      if (submitInFlight.current || clearInFlight.current || attachmentsUploadingRef.current)
+        return;
+      if (!composerScope || !composerVisible) {
+        setNotice("Wait for your conversation draft to reconnect before sending.");
+        return;
+      }
+      if (
+        attachments.length > 0 &&
+        ((!options?.forceWork && conversationMode === "chat") || appToolsWork)
+      ) {
+        setNotice(
+          "Attachments are supported for sandbox work tasks. Switch to Work mode or remove the files first.",
+        );
         return;
       }
       if (!options?.forceWork && conversationMode === "chat") {
         return sendChatText(task, options);
       }
       if (selectedOnboardingDraftRef && !activeOnboardingRef) {
-        setNotice("The linked first task draft is unavailable or changed. Review its saved version before sending.");
+        setNotice(
+          "The linked first task draft is unavailable or changed. Review its saved version before sending.",
+        );
         return;
       }
-      if (onboardingExecutionIssue) { setNotice(onboardingExecutionIssue); return; }
+      if (onboardingExecutionIssue) {
+        setNotice(onboardingExecutionIssue);
+        return;
+      }
       if (appToolsWork) {
         if (chat.isStreaming || chat.status === "streaming" || chat.status === "submitted") {
           setNotice("Wait for the current app task to finish before sending another.");
@@ -2153,26 +2898,46 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         setNotice(null);
         setTask("");
         try {
-          await sendAppToolsWork(appToolsContext, draft, (message) => chat.sendMessage(message), activeOnboardingRef,
-            selectableSkills.filter((skill) => selectedSkillIds.includes(skill.id)).map((skill) => ({ skillId: skill.id, version: skill.version })));
+          await sendAppToolsWork(
+            appToolsContext,
+            draft,
+            (message) => chat.sendMessage(message),
+            activeOnboardingRef,
+            selectableSkills
+              .filter((skill) => selectedSkillIds.includes(skill.id))
+              .map(activeSkillPin),
+          );
           if (submitFailed.current) restoreDraft(draftSession, draft, activeOnboardingRef);
         } catch (error) {
           restoreDraft(draftSession, draft, activeOnboardingRef);
-          setNotice(`App task could not be sent: ${error instanceof Error ? error.message : String(error)}`);
+          setNotice(
+            `App task could not be sent: ${error instanceof Error ? error.message : String(error)}`,
+          );
         } finally {
           submitInFlight.current = false;
           setIsSubmitting(false);
         }
         return;
       }
-      if (selectedCustomAgentId && (customAgentsLoading || customAgentsError || !customAgentRecords.some((profile) => profile.id === selectedCustomAgentId))) {
-        setNotice(customAgentsLoading
-          ? "Wait for the selected bot to load before sending."
-          : "The selected bot is unavailable. Choose an available bot before sending.");
+      if (
+        selectedCustomAgentId &&
+        (customAgentsLoading ||
+          customAgentsError ||
+          !customAgentRecords.some((profile) => profile.id === selectedCustomAgentId))
+      ) {
+        setNotice(
+          customAgentsLoading
+            ? "Wait for the selected bot to load before sending."
+            : "The selected bot is unavailable. Choose an available bot before sending.",
+        );
         return;
       }
       if (!task.trim() || (executionTargetKind === "repository" && !repoUrl.trim())) {
-        setNotice(executionTargetKind === "repository" ? "Enter a repository URL and a task first." : "Enter a task first.");
+        setNotice(
+          executionTargetKind === "repository"
+            ? "Enter a repository URL and a task first."
+            : "Enter a task first.",
+        );
         return;
       }
       const normalizedRepoUrl = normalizeRepositoryInput(repoUrl);
@@ -2186,24 +2951,43 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         return;
       }
       const branch = baseBranch.trim() || "main";
-      if (useCloudComputer && (teamWorkspaceId || envVars.some((entry) => entry.name.trim() !== ""))) {
-        setNotice("Cloud computers are only available for private runs without environment variables.");
+      if (
+        useCloudComputer &&
+        (teamWorkspaceId || envVars.some((entry) => entry.name.trim() !== ""))
+      ) {
+        setNotice(
+          "Cloud computers are only available for private runs without environment variables.",
+        );
         return;
       }
       const effort =
         reasoningEffort && (HARNESS_REASONING_EFFORTS[harness] ?? []).includes(reasoningEffort)
           ? reasoningEffort
           : "";
-      const attachedSkills = selectableSkills.filter((skill) => selectedSkillIds.includes(skill.id));
-      if (runTarget === "local" || selectedCustomAgentId || executionTargetKind === "artifact-workspace") {
-        if (runTarget === "local" && (!selectedLocalMachineId || localComputersLoading || localComputersError)) {
-          setNotice(localComputersError ?? (localComputersLoading
-            ? "Wait for paired computers to be checked before sending."
-            : "Choose an online paired computer that supports this bot before sending."));
+      const attachedSkills = selectableSkills.filter((skill) =>
+        selectedSkillIds.includes(skill.id),
+      );
+      if (
+        runTarget === "local" ||
+        selectedCustomAgentId ||
+        executionTargetKind === "artifact-workspace"
+      ) {
+        if (
+          runTarget === "local" &&
+          (!selectedLocalMachineId || localComputersLoading || localComputersError)
+        ) {
+          setNotice(
+            localComputersError ??
+              (localComputersLoading
+                ? "Wait for paired computers to be checked before sending."
+                : "Choose an online paired computer that supports this bot before sending."),
+          );
           return;
         }
         if (!sessionApiAvailable && selectedSessionId !== "default") {
-          setNotice("This conversation cannot queue tasks until its session connection is available. Retry after reconnecting.");
+          setNotice(
+            "This conversation cannot queue tasks until its session connection is available. Retry after reconnecting.",
+          );
           return;
         }
         const directTarget = runTarget === "local" ? "runs on this computer" : "cloud runs";
@@ -2224,18 +3008,30 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         // directly, just like a local task, without a separate planner call.
         // The Worker resolves its saved profile and requires human approval
         // of the frozen task before dispatching either runtime.
-        const targetFields = executionTargetKind === "repository"
-          ? buildExecutionTargetFields({ kind: "repository", repoUrl: normalizedRepoUrl ?? repoUrl.trim(), baseBranch: branch })
-          : buildExecutionTargetFields({
-              kind: "artifact-workspace",
-              workspaceName: artifactWorkspaceName,
-              expectedDeliverables: parsedArtifactDeliverables.success ? parsedArtifactDeliverables.data : [],
-            });
+        const targetFields =
+          executionTargetKind === "repository"
+            ? buildExecutionTargetFields({
+                kind: "repository",
+                repoUrl: normalizedRepoUrl ?? repoUrl.trim(),
+                baseBranch: branch,
+              })
+            : buildExecutionTargetFields({
+                kind: "artifact-workspace",
+                workspaceName: artifactWorkspaceName,
+                expectedDeliverables: parsedArtifactDeliverables.success
+                  ? parsedArtifactDeliverables.data
+                  : [],
+              });
         const fields = {
           ...targetFields,
           task: task.trim(),
-          ...(activeOnboardingRef ? { draftTaskId: activeOnboardingRef.draftTaskId, draftTaskVersion: activeOnboardingRef.version } : {}),
-          skillPins: attachedSkills.map((skill) => ({ skillId: skill.id, version: skill.version })),
+          ...(activeOnboardingRef
+            ? {
+                draftTaskId: activeOnboardingRef.draftTaskId,
+                draftTaskVersion: activeOnboardingRef.version,
+              }
+            : {}),
+          skillPins: attachedSkills.map(activeSkillPin),
           ...(harness ? { harness } : {}),
           ...(codingModel.trim() ? { codingModel: codingModel.trim() } : {}),
           ...(connectionId.trim() ? { connectionId: connectionId.trim() } : {}),
@@ -2249,11 +3045,24 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         // A retry retains its command ID across daemon re-pairing, but a
         // different owner, conversation or runtime is a distinct command.
         // The automatic workspace ID is generated state, not changed intent.
-        const keyTarget = fields.executionTarget.kind === "artifact-workspace" && fields.executionTarget.expectedDeliverables.length === 0
-          ? { ...fields.executionTarget, workspaceId: undefined }
-          : fields.executionTarget;
-        const key = JSON.stringify({ ...fields, executionTarget: keyTarget, owner: orchestratorName, runtime: runTarget, session: selectedSessionId });
-        if (runCommand.current?.key !== key) runCommand.current = { key, id: crypto.randomUUID(), executionTarget: fields.executionTarget };
+        const keyTarget =
+          fields.executionTarget.kind === "artifact-workspace" &&
+          fields.executionTarget.expectedDeliverables.length === 0
+            ? { ...fields.executionTarget, workspaceId: undefined }
+            : fields.executionTarget;
+        const key = JSON.stringify({
+          ...fields,
+          executionTarget: keyTarget,
+          owner: orchestratorName,
+          runtime: runTarget,
+          session: selectedSessionId,
+        });
+        if (runCommand.current?.key !== key)
+          runCommand.current = {
+            key,
+            id: crypto.randomUUID(),
+            executionTarget: fields.executionTarget,
+          };
         const commandId = runCommand.current.id;
         const body = {
           ...fields,
@@ -2283,25 +3092,40 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             let detail = raw.slice(0, 400);
             try {
               const parsed = JSON.parse(raw) as { error?: string };
-              if (typeof parsed.error === "string" && parsed.error.trim()) detail = parsed.error.trim();
+              if (typeof parsed.error === "string" && parsed.error.trim())
+                detail = parsed.error.trim();
             } catch {
               /* plain text */
             }
             throw new Error(detail || `Run request failed with ${res.status}`);
           }
-          const receipt = await res.json().catch(() => null) as { approvalId?: unknown } | null;
-          const approvalId = typeof receipt?.approvalId === "string" && receipt.approvalId.trim() ? receipt.approvalId : null;
-          if (!approvalId) throw new Error("The server did not return an approval receipt. Retry to recover the same request.");
+          const receipt = (await res.json().catch(() => null)) as { approvalId?: unknown } | null;
+          const approvalId =
+            typeof receipt?.approvalId === "string" && receipt.approvalId.trim()
+              ? receipt.approvalId
+              : null;
+          if (!approvalId)
+            throw new Error(
+              "The server did not return an approval receipt. Retry to recover the same request.",
+            );
           runCommand.current = null;
-          if (useCloudComputer) setComputerDraftScope((scope) => scope === draftSession ? null : scope);
-          if (executionTargetKind === "repository") saveRepo(normalizedRepoUrl ?? repoUrl.trim(), orchestratorName);
-          setNotice(runTarget === "local"
-            ? "Queued — approve the run card to execute on this computer."
-            : executionTargetKind === "artifact-workspace"
-              ? "Draft queued — review and approve the run card before the cloud sandbox starts."
-              : "Bot task queued — review and approve the run card to launch it.");
+          if (useCloudComputer)
+            setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
+          if (executionTargetKind === "repository")
+            saveRepo(normalizedRepoUrl ?? repoUrl.trim(), orchestratorName);
+          setNotice(
+            runTarget === "local"
+              ? "Queued — approve the run card to execute on this computer."
+              : executionTargetKind === "artifact-workspace"
+                ? "Draft queued — review and approve the run card before the cloud sandbox starts."
+                : "Bot task queued — review and approve the run card to launch it.",
+          );
           refreshRuns();
-          if (draftScope.current === draftSession && activeSurfaceScopeRef.current === dispatchSurface && currentNavigation.current.view === "threads") {
+          if (
+            draftScope.current === draftSession &&
+            activeSurfaceScopeRef.current === dispatchSurface &&
+            currentNavigation.current.view === "threads"
+          ) {
             inspectWork(approvalId, "approval", "approval");
           }
         } catch (error) {
@@ -2368,7 +3192,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             error?: string;
           };
           if (!sealRes.ok) {
-            sealFailed(sealData.error ?? `Failed to seal environment variables (${sealRes.status}).`);
+            sealFailed(
+              sealData.error ?? `Failed to seal environment variables (${sealRes.status}).`,
+            );
             return;
           }
           if (!sealData.sealed || !sealData.digest || !Array.isArray(sealData.names)) {
@@ -2399,7 +3225,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         ...(sealedEnv ? [`Environment variables: ${sealedEnv.names.join(", ")}`] : []),
         ...(runSetup ? ["Run repo setup: yes"] : []),
         ...(useCloudComputer ? [`Cloud computer: yes (${computerDisplay})`] : []),
-        ...(attachments.length ? [`Attachments: ${attachments.map((a) => a.name).join(", ")}`] : []),
+        ...(attachments.length
+          ? [`Attachments: ${attachments.map((a) => a.name).join(", ")}`]
+          : []),
         ...(connectionId.trim() ? [`Model connection: ${connectionId.trim()}`] : []),
         `Open a pull request with the result: ${publishPullRequest ? "yes" : "no"}`,
         ...(publishPullRequest
@@ -2424,8 +3252,13 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             shibaTask: {
               repoUrl: normalizedRepoUrl ?? repoUrl.trim(),
               task: task.trim(),
-              ...(activeOnboardingRef ? { draftTaskId: activeOnboardingRef.draftTaskId, draftTaskVersion: activeOnboardingRef.version } : {}),
-              skillPins: attachedSkills.map((skill) => ({ skillId: skill.id, version: skill.version })),
+              ...(activeOnboardingRef
+                ? {
+                    draftTaskId: activeOnboardingRef.draftTaskId,
+                    draftTaskVersion: activeOnboardingRef.version,
+                  }
+                : {}),
+              skillPins: attachedSkills.map(activeSkillPin),
               baseBranch: branch,
               ...(harness ? { harness } : {}),
               publishPullRequest,
@@ -2433,7 +3266,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
               ...(codingModel.trim() ? { codingModel: codingModel.trim() } : {}),
               ...(connectionId.trim() ? { connectionId: connectionId.trim() } : {}),
               ...(effort ? { reasoningEffort: effort } : {}),
-              ...(sealedEnv ? { environment: { sealed: sealedEnv.sealed, digest: sealedEnv.digest } } : {}),
+              ...(sealedEnv
+                ? { environment: { sealed: sealedEnv.sealed, digest: sealedEnv.digest } }
+                : {}),
               ...(runSetup ? { runSetup: true } : {}),
               ...(useCloudComputer ? { computer: true, computerDisplay } : {}),
               ...(selectedCustomAgentId ? { customAgentId: selectedCustomAgentId } : {}),
@@ -2447,7 +3282,8 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
           restoreDraft(draftSession, draft, activeOnboardingRef);
         } else {
           saveRepo(normalizedRepoUrl ?? repoUrl.trim(), orchestratorName);
-          if (useCloudComputer) setComputerDraftScope((scope) => scope === draftSession ? null : scope);
+          if (useCloudComputer)
+            setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
           setEnvVars([]);
           attachmentsGeneration.current += 1;
           attachmentsRef.current = [];
@@ -2545,7 +3381,11 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   // Queued follow-ups drain one at a time, in order, only when this thread is
   // idle — never into a running stream and never across a thread switch. After
   // the person stops a response the queue stays paused until they send again.
-  const chatResponseActive = chat.isStreaming || chat.isRecovering || chat.status === "streaming" || chat.status === "submitted";
+  const chatResponseActive =
+    chat.isStreaming ||
+    chat.isRecovering ||
+    chat.status === "streaming" ||
+    chat.status === "submitted";
   useEffect(() => {
     if (conversationMode !== "chat" || !composerVisible) return;
     if (chatResponseActive || chatQueuePaused) return;
@@ -2559,10 +3399,23 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       // A queued turn is not acknowledged until the ordinary send path accepts
       // it. Put it back at the front when the socket was not ready; pause after
       // an attempted send failed so a persistent failure cannot retry forever.
-      setChatQueueItems((items) => items.some((item) => item.id === next.id) ? items : [next, ...items]);
+      setChatQueueItems((items) =>
+        items.some((item) => item.id === next.id) ? items : [next, ...items],
+      );
       if (sent === false) setChatQueuePaused(true);
     });
-  }, [conversationMode, composerVisible, chatResponseActive, chatQueuePaused, chatQueueItems, composerScope, sendChatText, isSubmitting, orchestratorName, agent]);
+  }, [
+    conversationMode,
+    composerVisible,
+    chatResponseActive,
+    chatQueuePaused,
+    chatQueueItems,
+    composerScope,
+    sendChatText,
+    isSubmitting,
+    orchestratorName,
+    agent,
+  ]);
 
   const confirmClearAll = useCallback(async () => {
     setShowClearModal(false);
@@ -2575,13 +3428,20 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       await chat.clearHistory();
       historyCleared = true;
       if (sessionCustomAgentId) {
-        const runtimeResponse = await fetch(`/api/custom-agents/${encodeURIComponent(sessionCustomAgentId)}/runtime/clear`, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "content-type": "application/json", ...teamWorkspaceHeaders(teamWorkspaceId || undefined) },
-          body: JSON.stringify({ conversationId: selectedSessionId }),
-        });
-        if (!runtimeResponse.ok) throw new Error(`Runtime conversation clear failed: ${runtimeResponse.status}`);
+        const runtimeResponse = await fetch(
+          `/api/custom-agents/${encodeURIComponent(sessionCustomAgentId)}/runtime/clear`,
+          {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "content-type": "application/json",
+              ...teamWorkspaceHeaders(teamWorkspaceId || undefined),
+            },
+            body: JSON.stringify({ conversationId: selectedSessionId }),
+          },
+        );
+        if (!runtimeResponse.ok)
+          throw new Error(`Runtime conversation clear failed: ${runtimeResponse.status}`);
       }
       // Session-scoped delete only when the sessions API exists; never fall
       // back to an unscoped delete for a named session — that would wipe runs
@@ -2633,7 +3493,14 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       clearInFlight.current = false;
       setClearing(false);
     }
-  }, [chat, refreshRuns, selectedSessionId, sessionApiAvailable, sessionCustomAgentId, teamWorkspaceId]);
+  }, [
+    chat,
+    refreshRuns,
+    selectedSessionId,
+    sessionApiAvailable,
+    sessionCustomAgentId,
+    teamWorkspaceId,
+  ]);
 
   const cancelRun = useCallback(
     async (runId: string) => {
@@ -2680,43 +3547,55 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     [refreshRuns, selectedSessionId, sessionApiAvailable],
   );
 
-  const retryTaskHistory = useCallback(async (taskId: string) => {
-    const query = sessionApiAvailable && selectedSessionId !== "default"
-      ? `?session=${encodeURIComponent(selectedSessionId)}`
-      : "";
-    try {
-      const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/retry${query}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ commandId: crypto.randomUUID() }),
-      });
-      const body = await response.json().catch(() => ({})) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? `Retry request failed: ${response.status}`);
-      setNotice("Retry queued for approval. Review the new approval card before it runs.");
-      refreshRuns();
-    } catch (error) {
-      setNotice(`Task retry could not be queued: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }, [refreshRuns, selectedSessionId, sessionApiAvailable]);
+  const retryTaskHistory = useCallback(
+    async (taskId: string) => {
+      const query =
+        sessionApiAvailable && selectedSessionId !== "default"
+          ? `?session=${encodeURIComponent(selectedSessionId)}`
+          : "";
+      try {
+        const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/retry${query}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ commandId: crypto.randomUUID() }),
+        });
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        if (!response.ok) throw new Error(body.error ?? `Retry request failed: ${response.status}`);
+        setNotice("Retry queued for approval. Review the new approval card before it runs.");
+        refreshRuns();
+      } catch (error) {
+        setNotice(
+          `Task retry could not be queued: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    },
+    [refreshRuns, selectedSessionId, sessionApiAvailable],
+  );
 
-  const cancelTaskHistory = useCallback(async (taskId: string, attempt: number) => {
-    const query = sessionApiAvailable && selectedSessionId !== "default"
-      ? `?session=${encodeURIComponent(selectedSessionId)}`
-      : "";
-    try {
-      const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/cancel${query}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ attempt }),
-      });
-      const body = await response.json().catch(() => ({})) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? `Cancellation failed: ${response.status}`);
-      setNotice("Task cancellation recorded.");
-      refreshRuns();
-    } catch (error) {
-      setNotice(`Task cancellation could not be completed: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }, [refreshRuns, selectedSessionId, sessionApiAvailable]);
+  const cancelTaskHistory = useCallback(
+    async (taskId: string, attempt: number) => {
+      const query =
+        sessionApiAvailable && selectedSessionId !== "default"
+          ? `?session=${encodeURIComponent(selectedSessionId)}`
+          : "";
+      try {
+        const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/cancel${query}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ attempt }),
+        });
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        if (!response.ok) throw new Error(body.error ?? `Cancellation failed: ${response.status}`);
+        setNotice("Task cancellation recorded.");
+        refreshRuns();
+      } catch (error) {
+        setNotice(
+          `Task cancellation could not be completed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    },
+    [refreshRuns, selectedSessionId, sessionApiAvailable],
+  );
 
   // Keyboard shortcut listener: Cmd/Ctrl+Enter submits, Escape closes modals
   useEffect(() => {
@@ -2736,12 +3615,22 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         setCommandMenuOpen((prev) => !prev);
         return;
       }
-      if (commandMenuOpen || showShortcutsModal || showClearModal || showOnboardingModal || showFirstRun) {
+      if (
+        commandMenuOpen ||
+        showShortcutsModal ||
+        showClearModal ||
+        showOnboardingModal ||
+        showFirstRun
+      ) {
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
         if (e.defaultPrevented) return;
-        if (!isSubmitting && !attachmentsUploading && hasComposerInput({ task, repoUrl, executionTargetKind, conversationMode, appToolsWork })) {
+        if (
+          !isSubmitting &&
+          !attachmentsUploading &&
+          hasComposerInput({ task, repoUrl, executionTargetKind, conversationMode, appToolsWork })
+        ) {
           e.preventDefault();
           const chatForm = document.forms.namedItem("chat-message-composer");
           if (chatForm) chatForm.requestSubmit();
@@ -2750,21 +3639,44 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         return;
       }
       if (isEditableTarget(e.target)) return;
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-7]$/.test(e.code)) {
-        const target = ([teamWorkspaceId ? "work" : "tasks", "custom-agents", "threads", "integrations", "inbox", "memory", "settings"] as const)[Number(e.code.slice(5)) - 1];
-        if (target) { e.preventDefault(); openView(target); }
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-6]$/.test(e.code)) {
+        const target = APP_AREAS[Number(e.code.slice(5)) - 1]?.defaultView;
+        if (target) {
+          e.preventDefault();
+          openView(target);
+        }
         return;
       }
       // WCAG 2.1.4: single-character shortcuts can be turned off in the shortcuts dialog.
       if (!e.metaKey && !e.ctrlKey && !e.altKey && !singleKeyShortcutsEnabled()) return;
-      if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "c" || e.key === "C") && currentNavigation.current.view === "work") {
+      if (
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        (e.key === "c" || e.key === "C") &&
+        currentNavigation.current.view === "work"
+      ) {
         const input = document.querySelector<HTMLInputElement>('input[placeholder*="Add a task"]');
-        if (input) { e.preventDefault(); input.focus(); }
+        if (input) {
+          e.preventDefault();
+          input.focus();
+        }
         return;
       }
-      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && currentNavigation.current.view === "threads") {
-        const composer = document.querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea');
-        if (composer) { e.preventDefault(); composer.focus(); }
+      if (
+        e.key === "/" &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        currentNavigation.current.view === "threads"
+      ) {
+        const composer = document.querySelector<HTMLTextAreaElement>(
+          '[data-testid="task-composer"] textarea',
+        );
+        if (composer) {
+          e.preventDefault();
+          composer.focus();
+        }
         return;
       }
       if ((e.key === "j" || e.key === "k") && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -2786,7 +3698,8 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         toggleActiveSidebar();
       } else if ((e.metaKey || e.ctrlKey) && e.key === ",") {
         e.preventDefault();
-        if (currentNavigation.current.view === "settings") closeSettings(); else openView("settings");
+        if (currentNavigation.current.view === "settings") closeSettings();
+        else openView("settings");
       } else if (e.key.toLowerCase() === "d" && !e.metaKey && !e.ctrlKey && !e.altKey) {
         toggleTheme();
       } else if (e.key === "[") {
@@ -2851,7 +3764,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
         ...(r.pullUrl !== undefined ? { pullUrl: r.pullUrl } : {}),
         ...(r.reviewAfterPublish !== undefined ? { reviewAfterPublish: r.reviewAfterPublish } : {}),
         ...(r.customAgentVersion !== undefined ? { customAgentVersion: r.customAgentVersion } : {}),
-        ...(r.expectedDeliverables !== undefined ? { expectedDeliverables: r.expectedDeliverables } : {}),
+        ...(r.expectedDeliverables !== undefined
+          ? { expectedDeliverables: r.expectedDeliverables }
+          : {}),
         ...(r.deliverables !== undefined ? { deliverables: r.deliverables } : {}),
         ...(r.artifactBundle !== undefined ? { artifactBundle: r.artifactBundle } : {}),
         ...(r.executionTarget !== undefined ? { executionTarget: r.executionTarget } : {}),
@@ -2899,7 +3814,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const reviewRun = useMemo(() => {
     const selected = allRuns.find((run) => run.runId === selectedRunId);
     if (selected) return selected;
-    const retainedNewestFirst = [...retainedRuns].sort((left, right) => right.updatedAt - left.updatedAt);
+    const retainedNewestFirst = [...retainedRuns].sort(
+      (left, right) => right.updatedAt - left.updatedAt,
+    );
     const retained = retainedNewestFirst.find(canInspectThreadRun) ?? retainedNewestFirst[0];
     if (retained) return allRuns.find((run) => run.runId === retained.runId);
     const newest = [...allRuns].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -2911,10 +3828,14 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
 
   const threadHasWork = chat.messages.length > 0 || reviewThreadId !== null;
   const pendingApprovalCount = pendingApprovals.length + visibleStoredApprovals.length;
-  const hasSignInApproval = pendingApprovals.some((approval) => approval.tool === "browser_sign_in");
+  const hasSignInApproval = pendingApprovals.some(
+    (approval) => approval.tool === "browser_sign_in",
+  );
   // Model-by-purpose config: connections + the coding-purpose suggestion list.
   const modelConfig = useModelConfig(signedIn && workspaceAuthorityReady && !restrictedTeamMember);
-  const agentsDirectory = useAgentsDirectory(signedIn && workspaceAuthorityReady && !restrictedTeamMember);
+  const agentsDirectory = useAgentsDirectory(
+    signedIn && workspaceAuthorityReady && !restrictedTeamMember,
+  );
   const modelConnections = useMemo(
     () =>
       modelConfig.state.kind === "data"
@@ -2931,8 +3852,11 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             .map((agent) => agent.defaultModel)
             .filter((m) => typeof m === "string" && m.includes("/"))
         : [];
-    return codingModelOptions(models, modelConnections, connectionId);
-  }, [agentsDirectory.state, modelConnections, connectionId]);
+    const base = codingModelOptions(models, modelConnections, connectionId);
+    // Custom endpoint models are user-owned connections outside the
+    // deployment catalog: offer them when no catalog connection is picked.
+    return connectionId === "" ? [...new Set([...base, ...customEndpointModels])] : base;
+  }, [agentsDirectory.state, modelConnections, connectionId, customEndpointModels]);
 
   // Connections/agents can change in Settings — refetch each time the user
   // returns to the composer so the pickers never serve a stale snapshot.
@@ -2943,8 +3867,39 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     if (mainView === "threads") {
       reloadModelConfig();
       reloadAgentsDirectory();
+      // Custom endpoints carry their own default models into the composer
+      // suggestions; the list is small and the response never holds keys.
+      void fetch("/api/custom-endpoints", { cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const body = (await response.json().catch(() => null)) as {
+            endpoints?: { id?: unknown; defaultModel?: unknown }[];
+          } | null;
+          if (!body || !Array.isArray(body.endpoints)) return;
+          setCustomEndpointModels(
+            body.endpoints
+              .filter(
+                (endpoint) =>
+                  typeof endpoint.id === "string" &&
+                  typeof endpoint.defaultModel === "string" &&
+                  endpoint.defaultModel !== "",
+              )
+              .map(
+                (endpoint) => `custom/${endpoint.id as string}/${endpoint.defaultModel as string}`,
+              ),
+          );
+        })
+        .catch(() => {});
     }
-    if (mainView === "tasks" || mainView === "threads" || mainView === "work" || mainView === "custom-agents" || mainView === "chief-of-staff") refreshCustomAgents();
+    if (
+      mainView === "tasks" ||
+      mainView === "threads" ||
+      mainView === "work" ||
+      mainView === "custom-agents" ||
+      mainView === "marketplace" ||
+      mainView === "chief-of-staff"
+    )
+      refreshCustomAgents();
   }, [mainView, reloadModelConfig, reloadAgentsDirectory, refreshCustomAgents]);
 
   const repoSuggestions = useMemo(() => {
@@ -2975,9 +3930,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             ? "needs-provider"
             : "ready",
       updatedAt: session.updatedAt,
-      live:
-        session.id === selectedSessionId &&
-        (chat.isStreaming || chat.status === "streaming"),
+      live: session.id === selectedSessionId && (chat.isStreaming || chat.status === "streaming"),
       webSession: true,
       agent: botOf(session),
     }));
@@ -2993,9 +3946,7 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
               ? "needs-provider"
               : "ready",
         updatedAt: 0,
-        live:
-          selectedSessionId === "default" &&
-          (chat.isStreaming || chat.status === "streaming"),
+        live: selectedSessionId === "default" && (chat.isStreaming || chat.status === "streaming"),
         webSession: true,
       });
     }
@@ -3047,7 +3998,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const liveSession = sessions.find((session) => session.id === selectedSessionId) ?? sessions[0];
 
   const handleSelectSession = useCallback(
-    async (id: string, intent: "bot" | "thread" = "thread"): Promise<"ok" | "failed" | "superseded"> => {
+    async (
+      id: string,
+      intent: "bot" | "thread" = "thread",
+    ): Promise<"ok" | "failed" | "superseded"> => {
       if (!privateDataEnabled) return "failed";
       const selectionScope = activeSurfaceScopeRef.current;
       const selectionTicket = ++sessionSelectionSeq.current;
@@ -3081,7 +4035,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
               if (intent === "bot") {
                 // The page keeps the bot it was opened from; only the thread it
                 // pointed at is gone, so the panel explains that and offers Start.
-                setBotPageMessage("That thread was removed from this workspace. Start a new one with this bot.");
+                setBotPageMessage(
+                  "That thread was removed from this workspace. Start a new one with this bot.",
+                );
               } else {
                 setNotice("That session no longer exists — it was removed from the list.");
               }
@@ -3122,6 +4078,24 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
     [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics],
   );
 
+  const openOperationalRun = useCallback(
+    async (runId: string, sessionId?: string) => {
+      if (!teamWorkspaceId && sessionId && sessionId !== selectedSessionId) {
+        if (
+          sessionId !== DEFAULT_THREAD_ID &&
+          !visibleWebSessions.some((session) => session.id === sessionId)
+        ) {
+          setNotice("The session that owns this run is no longer available.");
+          return;
+        }
+        const selected = await handleSelectSession(sessionId);
+        if (selected !== "ok") return;
+      }
+      inspectWork(runId, "run", "steps");
+    },
+    [teamWorkspaceId, selectedSessionId, visibleWebSessions, handleSelectSession, inspectWork],
+  );
+
   sessionsNavRef.current = sessions;
   selectedNavIdRef.current = selectedRunId ?? selectedSessionId;
   selectSessionRef.current = (id: string) => {
@@ -3145,7 +4119,10 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
             : null;
   const handleNewTask = useCallback(async () => {
     if (teamWorkspaceId) {
-      setSharedRoomId(undefined); setSharedHandoffId(undefined); setSharedEmployeeId(undefined); setMainView("threads");
+      setSharedRoomId(undefined);
+      setSharedHandoffId(undefined);
+      setSharedEmployeeId(undefined);
+      setMainView("threads");
       return null;
     }
     if (threadCreationPending.current) return null;
@@ -3164,8 +4141,8 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       if (activeSurfaceScopeRef.current !== creationScope) return null;
       if (response.status === 404 || response.status === 405) {
         setSessionApiAvailable(false);
-      setNotice("Session creation is unavailable. Your existing draft has been kept.");
-      return null;
+        setNotice("Session creation is unavailable. Your existing draft has been kept.");
+        return null;
       }
       if (!response.ok) throw new Error(`Could not create session: ${response.status}`);
       const body = (await response.json()) as {
@@ -3187,7 +4164,9 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       setMobileSessionsOpen(false);
       setMainView("threads");
       window.setTimeout(() => {
-        document.querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')?.focus();
+        document
+          .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
+          ?.focus();
       }, 0);
       return body.session.id;
     } catch (error) {
@@ -3198,61 +4177,92 @@ const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
       threadCreationPending.current = false;
     }
   }, [taskCreationBlocker, teamWorkspaceId, pushThreadUrl]);
-  handleNewTaskRef.current = () => { void handleNewTask(); };
+  handleNewTaskRef.current = () => {
+    void handleNewTask();
+  };
 
+  function employeeConversationRoomTitle(name: string): string {
+    const suffix = " conversation";
+    const base =
+      name
+        .trim()
+        .slice(0, 120 - suffix.length)
+        .trimEnd() || "Employee";
+    return `${base}${suffix}`;
+  }
 
-function employeeConversationRoomTitle(name: string): string {
-  const suffix = " conversation";
-  const base = name.trim().slice(0, 120 - suffix.length).trimEnd() || "Employee";
-  return `${base}${suffix}`;
-}
-
-  const handleStartAgentThread = useCallback(async (profile: CustomAgentWire) => {
-    if (teamWorkspaceId) {
-      const created = await teamWorkspaceRequest<{ room: { roomId: string } }>("/api/collaboration/rooms", {
-        method: "POST",
-        headers: teamWorkspaceHeaders(teamWorkspaceId),
-        body: JSON.stringify({ title: employeeConversationRoomTitle(profile.config.name), visibility: "private" }),
-      });
-      await teamWorkspaceRequest(`/api/collaboration/rooms/${encodeURIComponent(created.room.roomId)}/agents`, {
-        method: "POST",
-        headers: teamWorkspaceHeaders(teamWorkspaceId),
-        body: JSON.stringify({ profileId: profile.id, profileVersion: profile.version }),
-      });
-      setSharedRoomId(created.room.roomId); setSharedHandoffId(undefined); setSharedEmployeeId(profile.id); setMainView("threads");
-      roomRoute.onRoomChange(created.room.roomId, { push: true });
-      return created.room.roomId;
-    }
-    if (taskCreationBlocker) throw new Error(taskCreationBlocker);
-    const creationScope = activeSurfaceScopeRef.current;
-    if (threadCreationPending.current) throw new Error("Another thread is being created. Wait, then try again.");
-    threadCreationPending.current = true;
-    try {
-      const session = await createAgentThread(profile);
-      if (activeSurfaceScopeRef.current !== creationScope) return null;
-      setSessionRegistryOwner(orchestratorName);
-      setWebSessions((current) => [session, ...current.filter((item) => item.id !== session.id)]);
-      setSessionApiAvailable(true);
-      pushThreadUrl();
-      setSelectedSessionId(session.id);
-      writeRememberedSessionId(session.id);
-      setSelectedRunId(null);
-      setBotPage("chat");
-      setBotPageMessage(null);
-      setCustomAgentId(profile.id);
-      applyThreadProfile(profile);
-      setNotice(null);
-      refreshCustomAgents();
-      setMainView("threads");
-      setMobileSessionsOpen(false);
-      window.setTimeout(() => {
-        document.querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')?.focus();
-      }, 0);
-      return session.id;
-    } finally {
-      threadCreationPending.current = false;
-    }
-  }, [applyThreadProfile, orchestratorName, refreshCustomAgents, roomRoute.onRoomChange, teamWorkspaceId, taskCreationBlocker, pushThreadUrl]);
+  const handleStartAgentThread = useCallback(
+    async (profile: CustomAgentWire) => {
+      if (teamWorkspaceId) {
+        const created = await teamWorkspaceRequest<{ room: { roomId: string } }>(
+          "/api/collaboration/rooms",
+          {
+            method: "POST",
+            headers: teamWorkspaceHeaders(teamWorkspaceId),
+            body: JSON.stringify({
+              title: employeeConversationRoomTitle(profile.config.name),
+              visibility: "private",
+            }),
+          },
+        );
+        await teamWorkspaceRequest(
+          `/api/collaboration/rooms/${encodeURIComponent(created.room.roomId)}/agents`,
+          {
+            method: "POST",
+            headers: teamWorkspaceHeaders(teamWorkspaceId),
+            body: JSON.stringify({ profileId: profile.id, profileVersion: profile.version }),
+          },
+        );
+        setSharedRoomId(created.room.roomId);
+        setSharedHandoffId(undefined);
+        setSharedEmployeeId(profile.id);
+        setMainView("threads");
+        roomRoute.onRoomChange(created.room.roomId, { push: true });
+        return created.room.roomId;
+      }
+      if (taskCreationBlocker) throw new Error(taskCreationBlocker);
+      const creationScope = activeSurfaceScopeRef.current;
+      if (threadCreationPending.current)
+        throw new Error("Another thread is being created. Wait, then try again.");
+      threadCreationPending.current = true;
+      try {
+        const session = await createAgentThread(profile);
+        if (activeSurfaceScopeRef.current !== creationScope) return null;
+        setSessionRegistryOwner(orchestratorName);
+        setWebSessions((current) => [session, ...current.filter((item) => item.id !== session.id)]);
+        setSessionApiAvailable(true);
+        pushThreadUrl();
+        setSelectedSessionId(session.id);
+        writeRememberedSessionId(session.id);
+        setSelectedRunId(null);
+        setBotPage("chat");
+        setBotPageMessage(null);
+        setCustomAgentId(profile.id);
+        applyThreadProfile(profile);
+        setNotice(null);
+        refreshCustomAgents();
+        setMainView("threads");
+        setMobileSessionsOpen(false);
+        window.setTimeout(() => {
+          document
+            .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
+            ?.focus();
+        }, 0);
+        return session.id;
+      } finally {
+        threadCreationPending.current = false;
+      }
+    },
+    [
+      applyThreadProfile,
+      orchestratorName,
+      refreshCustomAgents,
+      roomRoute.onRoomChange,
+      teamWorkspaceId,
+      taskCreationBlocker,
+      pushThreadUrl,
+    ],
+  );
 
   const startSidebarAgentThread = async (profile?: CustomAgentWire) => {
     const creationScope = activeSurfaceScopeRef.current;
@@ -3261,43 +4271,57 @@ function employeeConversationRoomTitle(name: string): string {
       else await handleNewTask();
     } catch (error) {
       if (activeSurfaceScopeRef.current !== creationScope) return;
-      setNotice(error instanceof Error ? error.message : "Could not start a thread. Try again from the sidebar.");
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Could not start a thread. Try again from the sidebar.",
+      );
     }
   };
   // One bot, one page: select it, open its panel, and land on its newest thread
   // when it has one. A click never creates a thread, and a shared room keeps its
   // own surface instead of borrowing this private panel.
-  const openBotPanel = useCallback((agentId?: string) => {
-    if (teamWorkspaceId) { openView("custom-agents"); return; }
-    const profile = agentId ? customAgentRecordsRef.current.find((item) => item.id === agentId) : undefined;
-    const latest = visibleWebSessions
-      .filter((session) => (profile ? threadAgentId(session) === profile.id : !threadAgentId(session)))
-      .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-    // Fence any reply still in flight for the conversation on screen: it must not
-    // land on the bot page that is opening now.
-    sessionSelectionSeq.current += 1;
-    setCustomAgentId(profile?.id ?? "");
-    setAgentDetailsOpen(true);
-    setMainView("threads");
-    if (latest) {
-      // Nothing from the previous bot stays actionable while its session opens:
-      // a failed or slow resume must not leave another bot's composer live here.
-      setBotPage("pending");
-      setBotPageMessage(null);
-      const opening = handleSelectSession(latest.id, "bot");
-      const ticket = sessionSelectionSeq.current;
-      void opening.then((result) => {
-        // A newer selection owns the surface; it decides what shows.
-        if (ticket !== sessionSelectionSeq.current) return;
-        if (result === "failed") setBotPage("unavailable");
-      });
-    } else {
-      // No thread is this bot's own state, not a reason to keep the last bot's
-      // thread selected with its title editor and composer pointed at it.
-      setBotPage("empty");
-      setSelectedRunId(null);
-    }
-  }, [handleSelectSession, openView, teamWorkspaceId, visibleWebSessions]);
+  const openBotPanel = useCallback(
+    (agentId?: string) => {
+      if (teamWorkspaceId) {
+        openView("custom-agents");
+        return;
+      }
+      const profile = agentId
+        ? customAgentRecordsRef.current.find((item) => item.id === agentId)
+        : undefined;
+      const latest = visibleWebSessions
+        .filter((session) =>
+          profile ? threadAgentId(session) === profile.id : !threadAgentId(session),
+        )
+        .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      // Fence any reply still in flight for the conversation on screen: it must not
+      // land on the bot page that is opening now.
+      sessionSelectionSeq.current += 1;
+      setCustomAgentId(profile?.id ?? "");
+      setAgentDetailsOpen(true);
+      setMainView("threads");
+      if (latest) {
+        // Nothing from the previous bot stays actionable while its session opens:
+        // a failed or slow resume must not leave another bot's composer live here.
+        setBotPage("pending");
+        setBotPageMessage(null);
+        const opening = handleSelectSession(latest.id, "bot");
+        const ticket = sessionSelectionSeq.current;
+        void opening.then((result) => {
+          // A newer selection owns the surface; it decides what shows.
+          if (ticket !== sessionSelectionSeq.current) return;
+          if (result === "failed") setBotPage("unavailable");
+        });
+      } else {
+        // No thread is this bot's own state, not a reason to keep the last bot's
+        // thread selected with its title editor and composer pointed at it.
+        setBotPage("empty");
+        setSelectedRunId(null);
+      }
+    },
+    [handleSelectSession, openView, teamWorkspaceId, visibleWebSessions],
+  );
   const setupEmployee = async (template: EmployeeTemplate) => {
     const setupScope = activeSurfaceScopeRef.current;
     const profile = await createEmployeeAgent(template, teamWorkspaceId || undefined);
@@ -3311,7 +4335,9 @@ function employeeConversationRoomTitle(name: string): string {
       if (activeSurfaceScopeRef.current !== setupScope) return;
       dismissEmployeeOnboarding();
       setMainView("threads");
-      setNotice(`Agent created. Start a new thread from its sidebar row. ${error instanceof Error ? error.message : "Thread creation failed."}`);
+      setNotice(
+        `Agent created. Start a new thread from its sidebar row. ${error instanceof Error ? error.message : "Thread creation failed."}`,
+      );
       refreshCustomAgents();
     }
   };
@@ -3319,69 +4345,172 @@ function employeeConversationRoomTitle(name: string): string {
   // succession must send the version the first save returned.
   const customAgentRecordsRef = useRef(customAgentRecords);
   customAgentRecordsRef.current = customAgentRecords;
-  const saveBotLibrary = useCallback(async (employeeId: string, deliverables: string[]) => {
-    const employee = customAgentRecordsRef.current.find((profile) => profile.id === employeeId);
-    if (!employee) throw new Error("This bot is no longer in this workspace. Reload to see the current directory.");
-    applyCustomAgentRecord(await saveBotDeliverables(employee, deliverables, teamWorkspaceId || undefined));
-  }, [applyCustomAgentRecord, teamWorkspaceId]);
+  const saveBotLibrary = useCallback(
+    async (employeeId: string, deliverables: string[]) => {
+      const employee = customAgentRecordsRef.current.find((profile) => profile.id === employeeId);
+      if (!employee)
+        throw new Error(
+          "This bot is no longer in this workspace. Reload to see the current directory.",
+        );
+      applyCustomAgentRecord(
+        await saveBotDeliverables(employee, deliverables, teamWorkspaceId || undefined),
+      );
+    },
+    [applyCustomAgentRecord, teamWorkspaceId],
+  );
   // One bot-panel edit path: the record is read at call time so a second save
   // sends the version the first one returned, and a panel that has moved on to
   // another bot cannot write through stale props.
-  const saveBotConfigEdit = useCallback(async (employeeId: string, edit: BotConfigEdit) => {
-    const employee = customAgentRecordsRef.current.find((profile) => profile.id === employeeId);
-    if (!employee) throw new Error("This bot is no longer in this workspace. Reload to see the current directory.");
-    applyCustomAgentRecord(await saveBotConfig(employee, edit, teamWorkspaceId || undefined));
-  }, [applyCustomAgentRecord, teamWorkspaceId]);
+  const saveBotConfigEdit = useCallback(
+    async (employeeId: string, edit: BotConfigEdit) => {
+      const employee = customAgentRecordsRef.current.find((profile) => profile.id === employeeId);
+      if (!employee)
+        throw new Error(
+          "This bot is no longer in this workspace. Reload to see the current directory.",
+        );
+      applyCustomAgentRecord(await saveBotConfig(employee, edit, teamWorkspaceId || undefined));
+    },
+    [applyCustomAgentRecord, teamWorkspaceId],
+  );
   const activeEmployee = customAgentRecords.find((profile) => profile.id === customAgentId);
   // Runs this bot started and the files they captured. Shiba's list is the runs
   // queued without a profile; no bot ever sees another bot's runs.
   const botRuns = useMemo(() => {
-    const mine = retainedRuns.filter((run) => (customAgentId ? run.customAgentId === customAgentId : !run.customAgentId));
+    const mine = retainedRuns.filter((run) =>
+      customAgentId ? run.customAgentId === customAgentId : !run.customAgentId,
+    );
     return [...mine].sort((a, b) => b.createdAt - a.createdAt);
   }, [retainedRuns, customAgentId]);
-  const botRunRows = useMemo(() => botRuns.slice(0, 8).map((run) => ({
-    runId: run.runId, status: run.status, task: run.task, createdAt: run.createdAt, updatedAt: run.updatedAt,
-  })), [botRuns]);
+  const botRunRows = useMemo(
+    () =>
+      botRuns.slice(0, 8).map((run) => ({
+        runId: run.runId,
+        status: run.status,
+        task: run.task,
+        createdAt: run.createdAt,
+        updatedAt: run.updatedAt,
+      })),
+    [botRuns],
+  );
   // Rows stay on screen while the next scope loads, so a run's link must carry
   // the session its own answer came from — not the one just selected.
   const runsSourceSession = runsSession ?? selectedSessionId;
   // Runs are stored per session and the deliverable route reads only the session
   // it is given, so every captured file carries the conversation that owns it.
-  const botRunOutputs = useMemo(() => botRuns.flatMap((run) => (run.deliverables ?? []).map((file, index) => ({
-    runId: run.runId, runStatus: run.status, runCreatedAt: run.createdAt, path: file.path, index,
-    sessionId: runsSourceSession,
-    ...(file.bytes !== undefined ? { bytes: file.bytes } : {}),
-    ...(file.mediaType !== undefined ? { mediaType: file.mediaType } : {}),
-  }))), [botRuns, runsSourceSession]);
+  const botRunOutputs = useMemo(
+    () =>
+      botRuns.flatMap((run) =>
+        (run.deliverables ?? []).map((file, index) => ({
+          runId: run.runId,
+          runStatus: run.status,
+          runCreatedAt: run.createdAt,
+          path: file.path,
+          index,
+          sessionId: runsSourceSession,
+          ...(file.bytes !== undefined ? { bytes: file.bytes } : {}),
+          ...(file.mediaType !== undefined ? { mediaType: file.mediaType } : {}),
+        })),
+      ),
+    [botRuns, runsSourceSession],
+  );
   // This bot's other threads, which the run list cannot see: the dashboard reads
   // runs per session, so the panel names that narrower coverage instead of
   // calling one thread's runs the bot's whole history.
   const botRunsScope = useMemo<BotRunsScope>(() => {
-    const threads = visibleWebSessions.filter((session) => customAgentId ? threadAgentId(session) === customAgentId : !threadAgentId(session));
+    const threads = visibleWebSessions.filter((session) =>
+      customAgentId ? threadAgentId(session) === customAgentId : !threadAgentId(session),
+    );
     return {
       // A retained list from the previous session is not this session's answer.
       state: runsStale ? "loading" : runsError ? "error" : listSettled ? "ready" : "loading",
-      ...(selectedSessionId !== "default" && activeWebSession && botPage === "chat" ? { threadName: activeWebSession.name || "this thread" } : {}),
+      ...(selectedSessionId !== "default" && activeWebSession && botPage === "chat"
+        ? { threadName: activeWebSession.name || "this thread" }
+        : {}),
       otherThreadCount: Math.max(0, threads.length - 1),
     };
-  }, [visibleWebSessions, customAgentId, runsStale, runsError, listSettled, selectedSessionId, activeWebSession, botPage]);
+  }, [
+    visibleWebSessions,
+    customAgentId,
+    runsStale,
+    runsError,
+    listSettled,
+    selectedSessionId,
+    activeWebSession,
+    botPage,
+  ]);
   const botPendingApprovals = useMemo(
-    () => visibleStoredApprovals.filter((approval) => (customAgentId ? approval.customAgentId === customAgentId : !approval.customAgentId)).length,
+    () =>
+      visibleStoredApprovals.filter((approval) =>
+        customAgentId ? approval.customAgentId === customAgentId : !approval.customAgentId,
+      ).length,
     [visibleStoredApprovals, customAgentId],
   );
-  const botModelEdit = useMemo(() => (activeEmployee ? {
-    value: activeEmployee.config.codingModel ?? "",
-    options: codingModelSuggestions.map((model) => ({ id: model, label: model })),
-    busy: false,
-    onChange: (value: string) => { void saveBotConfigEdit(activeEmployee.id, { codingModel: value || null }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Could not save the model.")); },
-  } : null), [activeEmployee, codingModelSuggestions, saveBotConfigEdit]);
+  const botModelEdit = useMemo(
+    () =>
+      activeEmployee
+        ? {
+            value: activeEmployee.config.codingModel ?? "",
+            options: codingModelSuggestions.map((model) => ({ id: model, label: model })),
+            busy: false,
+            onChange: (value: string) => {
+              void saveBotConfigEdit(activeEmployee.id, { codingModel: value || null }).catch(
+                (error: unknown) =>
+                  setNotice(error instanceof Error ? error.message : "Could not save the model."),
+              );
+            },
+          }
+        : null,
+    [activeEmployee, codingModelSuggestions, saveBotConfigEdit],
+  );
   const employeeName = activeEmployee?.config.name ?? "Shiba";
-  const chatAgent = { id: activeEmployee?.id ?? "shiba", name: employeeName, mascotPreset: activeEmployee?.config.mascotPreset, look: activeEmployee?.config.look, avatar: activeEmployee?.config.avatar, role: activeEmployee ? employeeRole(activeEmployee.slug, activeEmployee.config.roleTemplateId) : undefined };
-  const hasLegacyChatHistory = chat.messages.some((message) => (message.metadata as { shibaMode?: unknown } | undefined)?.shibaMode !== "work");
-  const runtimeMainEmployee = !teamWorkspaceId && botPage === "chat" && conversationMode === "chat" && activeEmployee && sessionCustomAgentId === activeEmployee.id && selectedSessionId !== DEFAULT_THREAD_ID && !hasLegacyChatHistory && videoHandoffScope !== composerScope ? activeEmployee : null;
-  const mentionableAgents = customAgentRecords.map((record) => ({ id: record.id, name: record.config.name, mascotPreset: record.config.mascotPreset, look: record.config.look, avatar: record.config.avatar, role: employeeRole(record.slug, record.config.roleTemplateId) }));
-  const employeeNameById = useMemo(() => Object.fromEntries(customAgentRecords.map((record) => [record.id, record.config.name])), [customAgentRecords]);
-  const showEmployeeOnboarding = !teamWorkspaceId && !restrictedTeamMember && !employeeOnboardingDismissed && !threadsLoading && !customAgentsLoading && !customAgentsError && sessionApiAvailable && customAgentRecords.length === 0 && webSessions.every((session) => session.id === "default") && sessions.every((session) => session.id === "default") && !threadHasWork;
+  const chatAgent = {
+    id: activeEmployee?.id ?? "shiba",
+    name: employeeName,
+    mascotPreset: activeEmployee?.config.mascotPreset,
+    look: activeEmployee?.config.look,
+    avatar: activeEmployee?.config.avatar,
+    role: activeEmployee
+      ? employeeRole(activeEmployee.slug, activeEmployee.config.roleTemplateId)
+      : undefined,
+  };
+  const hasLegacyChatHistory = chat.messages.some(
+    (message) => (message.metadata as { shibaMode?: unknown } | undefined)?.shibaMode !== "work",
+  );
+  const runtimeMainEmployee =
+    !teamWorkspaceId &&
+    botPage === "chat" &&
+    conversationMode === "chat" &&
+    activeEmployee &&
+    sessionCustomAgentId === activeEmployee.id &&
+    selectedSessionId !== DEFAULT_THREAD_ID &&
+    !hasLegacyChatHistory &&
+    videoHandoffScope !== composerScope
+      ? activeEmployee
+      : null;
+  const mentionableAgents = customAgentRecords.map((record) => ({
+    id: record.id,
+    name: record.config.name,
+    mascotPreset: record.config.mascotPreset,
+    look: record.config.look,
+    avatar: record.config.avatar,
+    role: employeeRole(record.slug, record.config.roleTemplateId),
+  }));
+  const employeeNameById = useMemo(
+    () => Object.fromEntries(customAgentRecords.map((record) => [record.id, record.config.name])),
+    [customAgentRecords],
+  );
+  const showEmployeeOnboarding =
+    !teamWorkspaceId &&
+    !restrictedTeamMember &&
+    !employeeOnboardingDismissed &&
+    !threadsLoading &&
+    !customAgentsLoading &&
+    !customAgentsError &&
+    sessionApiAvailable &&
+    customAgentRecords.length === 0 &&
+    webSessions.every((session) => session.id === "default") &&
+    sessions.every((session) => session.id === "default") &&
+    !threadHasWork;
 
   const activeSandboxCount = useMemo(() => {
     return (
@@ -3478,13 +4607,13 @@ function employeeConversationRoomTitle(name: string): string {
           : null;
 
   const panelProps = { scope, onScopeChange: handleScopeChange } as const;
-  const isNavId = (id: string): id is AppNavView => APP_NAV_ITEMS.some((item) => item.id === id);
+  const isNavId = (id: string): id is AppNavView => isAppNavView(id);
   const privateData = privateDataEnabled && sessionRegistryOwner === orchestratorName;
   const personalOnlyNotice = Boolean(teamWorkspaceId) && !TEAM_WORKSPACE_VIEWS.includes(mainView);
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
   let destinationPanel: React.ReactNode = null;
-  if (personalOnlyNotice) {
+  if (personalOnlyNotice || mainView === "marketplace") {
     destinationPanel = null;
   } else if (
     mainView === "custom-agents" ||
@@ -3496,31 +4625,69 @@ function employeeConversationRoomTitle(name: string): string {
     destinationPanel = (
       <AgentsPanel
         {...panelProps}
-        active={mainView === "custom-agents" ? customAgentId : mainView === "threads" ? selectedRunId ?? selectedSessionId : mainView}
-        onSelect={(id) => { if (id === "employee-tools" || id === "swarm" || id === "tasks") openView(id); }}
-        agents={signedIn && workspaceAuthorityReady && !teamDirectory.error ? customAgentRecords : []}
+        active={
+          mainView === "custom-agents"
+            ? customAgentId
+            : mainView === "threads"
+              ? (selectedRunId ?? selectedSessionId)
+              : mainView
+        }
+        onSelect={(id) => {
+          if (id === "employee-tools" || id === "swarm" || id === "tasks") openView(id);
+        }}
+        agents={
+          signedIn && workspaceAuthorityReady && !teamDirectory.error ? customAgentRecords : []
+        }
         threads={visibleWebSessions}
         threadsLoading={mainView === "threads" && threadsLoading}
         runs={mainView === "threads" ? sessions.filter((session) => !session.webSession) : []}
-        onLoadMoreRuns={mainView === "threads" ? () => {
-          setWorkViewMode("list");
-          openView("work");
-        } : undefined}
+        onLoadMoreRuns={
+          mainView === "threads"
+            ? () => {
+                setWorkViewMode("list");
+                openView("work");
+              }
+            : undefined
+        }
         // Only the open thread has a live stream; the rest fall back to stored session metadata.
-        threadStates={{ [selectedSessionId]: chat.isStreaming || chat.status === "streaming" || chat.status === "submitted" ? "working" : pendingApprovals.length > 0 ? "waiting" : "idle" }}
+        threadStates={{
+          [selectedSessionId]:
+            chat.isStreaming || chat.status === "streaming" || chat.status === "submitted"
+              ? "working"
+              : pendingApprovals.length > 0
+                ? "waiting"
+                : "idle",
+        }}
         ownerName={orchestratorName ?? undefined}
         workspaceName={teamWorkspace?.name}
         loading={customAgentsLoading}
         error={customAgentsError}
-        onSelectAgent={mainView === "threads" ? openBotPanel : (id) => {
-          setInitialEmployeeId(id);
-          openView("custom-agents");
-        }}
+        onSelectAgent={
+          mainView === "threads"
+            ? openBotPanel
+            : (id) => {
+                setInitialEmployeeId(id);
+                openView("custom-agents");
+              }
+        }
         onOpenAgent={openBotPanel}
-        onSelectThread={(id) => { void handleSelectSession(id); openView("threads"); }}
+        onSelectThread={(id) => {
+          void handleSelectSession(id);
+          openView("threads");
+        }}
         onSelectRun={openRunInAnalytics}
-        onNewThread={(agentId) => { void startSidebarAgentThread(customAgentRecords.find((profile) => profile.id === agentId)); }}
-        onNewChat={mainView === "threads" ? () => { void handleNewTask(); } : undefined}
+        onNewThread={(agentId) => {
+          void startSidebarAgentThread(
+            customAgentRecords.find((profile) => profile.id === agentId),
+          );
+        }}
+        onNewChat={
+          mainView === "threads"
+            ? () => {
+                void handleNewTask();
+              }
+            : undefined
+        }
         onSearchAll={mainView === "threads" ? () => setCommandMenuOpen(true) : undefined}
         newThreadDisabledReason={taskCreationBlocker ?? undefined}
         onNewAgent={mainView === "custom-agents" ? undefined : () => openView("custom-agents")}
@@ -3531,16 +4698,30 @@ function employeeConversationRoomTitle(name: string): string {
       <ChatsPanel
         {...panelProps}
         active={selectedRunId ?? selectedSessionId}
-        onSelect={(id) => { openView("threads"); void handleSelectSession(id); }}
+        onSelect={(id) => {
+          openView("threads");
+          void handleSelectSession(id);
+        }}
         showWorkspaceGroups={false}
         loading={privateData && threadsLoading}
         sessions={privateData ? sessions : []}
-        onNewChat={() => { void handleNewTask(); }}
+        onNewChat={() => {
+          void handleNewTask();
+        }}
         onSearchClick={() => setCommandMenuOpen(true)}
       />
     );
   } else if (["integrations", "skills", "agents", "providers", "spaces"].includes(mainView)) {
-    destinationPanel = <ExtensionsPanel {...panelProps} active={mainView} onSelect={(id) => { if (isNavId(id)) openView(id); }} onSearchClick={() => setCommandMenuOpen(true)} />;
+    destinationPanel = (
+      <ExtensionsPanel
+        {...panelProps}
+        active={mainView}
+        onSelect={(id) => {
+          if (isNavId(id)) openView(id);
+        }}
+        onSearchClick={() => setCommandMenuOpen(true)}
+      />
+    );
   } else if (mainView === "inbox") {
     destinationPanel = (
       <MailboxPanel
@@ -3554,13 +4735,46 @@ function employeeConversationRoomTitle(name: string): string {
       />
     );
   } else if (mainView === "memory") {
-    destinationPanel = <MemoryPanel {...panelProps} active={memoryView} onSelect={(id) => setMemoryView(id as "facts" | "sources" | "sessions")} counts={privateData ? memoryCounts : noMemoryCounts} />;
+    destinationPanel = (
+      <MemoryPanel
+        {...panelProps}
+        active={memoryView}
+        onSelect={(id) => setMemoryView(id as "facts" | "sources" | "sessions" | "wiki")}
+        counts={privateData ? memoryCounts : noMemoryCounts}
+      />
+    );
   } else if (["dashboard", "analytics", "activity", "diff", "approvals"].includes(mainView)) {
-    destinationPanel = <InsightsPanel {...panelProps} active={mainView} onSelect={(id) => { if (isNavId(id)) openView(id); }} pendingApprovalsCount={teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length} />;
+    destinationPanel = (
+      <InsightsPanel
+        {...panelProps}
+        active={mainView}
+        onSelect={(id) => {
+          if (isNavId(id)) openView(id);
+        }}
+        pendingApprovalsCount={
+          teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
+        }
+      />
+    );
   } else if (mainView === "automations") {
-    destinationPanel = <AutomationsPanel {...panelProps} automations={privateDataEnabled && scope === "personal" ? automationList : []} active={selectedAutomationId ?? ""} onSelect={setSelectedAutomationId} />;
+    destinationPanel = (
+      <AutomationsPanel
+        {...panelProps}
+        automations={privateDataEnabled && scope === "personal" ? automationList : []}
+        active={selectedAutomationId ?? ""}
+        onSelect={setSelectedAutomationId}
+      />
+    );
   } else if (mainView === "settings") {
-    destinationPanel = <SettingsPanel {...panelProps} active={settingsSection} onSelect={setSettingsSection} onBack={closeSettings} />;
+    destinationPanel = (
+      <SettingsPanel
+        {...panelProps}
+        active={settingsSection}
+        onSelect={setSettingsSection}
+        onBack={closeSettings}
+        onNavigate={openView}
+      />
+    );
   }
 
   // Guided journey: every stage is derived from state the server already owns,
@@ -3571,11 +4785,16 @@ function employeeConversationRoomTitle(name: string): string {
   // an unrelated approval can carry the same words, and offering it here would put
   // this flow's framing on someone else's decision.
   const journeyApproval: StoredApproval | null = firstRunProgress?.draftTaskId
-    ? visibleStoredApprovals.find((approval) => approval.draftTaskId === firstRunProgress.draftTaskId) ?? null
+    ? (visibleStoredApprovals.find(
+        (approval) => approval.draftTaskId === firstRunProgress.draftTaskId,
+      ) ?? null)
     : null;
-  const journeyOtherApprovalCount = visibleStoredApprovals.filter((approval) => approval.approvalId !== journeyApproval?.approvalId).length;
+  const journeyOtherApprovalCount = visibleStoredApprovals.filter(
+    (approval) => approval.approvalId !== journeyApproval?.approvalId,
+  ).length;
   const journeyRunRecord = firstRunProgress?.draftTaskId
-    ? retainedRuns.find((candidate) => candidate.draftTaskId === firstRunProgress.draftTaskId) ?? null
+    ? (retainedRuns.find((candidate) => candidate.draftTaskId === firstRunProgress.draftTaskId) ??
+      null)
     : null;
   const journeyRun: JourneyRun | null = journeyRunRecord
     ? {
@@ -3607,22 +4826,35 @@ function employeeConversationRoomTitle(name: string): string {
     dismissed: firstRunProgress?.dismissedAt != null,
   });
   // A finished flow opens on its result; an unfinished one on its resume point.
-  const activeJourneyStage: JourneyStepId = journeyStage ?? journey.resume ?? (journey.complete ? "result" : "task");
+  const activeJourneyStage: JourneyStepId =
+    journeyStage ?? journey.resume ?? (journey.complete ? "result" : "task");
   const journeyEmployees: JourneyEmployee[] = customAgentRecords
     .filter((record) => record.archivedAt === undefined)
-    .map((record) => ({ id: record.id, version: record.version, name: record.config.name, slug: record.slug, look: record.config.look, roleTemplateId: record.config.roleTemplateId }));
+    .map((record) => ({
+      id: record.id,
+      version: record.version,
+      name: record.config.name,
+      slug: record.slug,
+      look: record.config.look,
+      roleTemplateId: record.config.roleTemplateId,
+    }));
   const createJourneyWorkspace = async (name: string): Promise<void> => {
-    const body = await teamWorkspaceRequest<{ workspace: { workspaceId: string } }>("/api/workspaces", {
-      method: "POST",
-      body: JSON.stringify({ name }),
-    });
+    const body = await teamWorkspaceRequest<{ workspace: { workspaceId: string } }>(
+      "/api/workspaces",
+      {
+        method: "POST",
+        body: JSON.stringify({ name }),
+      },
+    );
     await teamDirectory.refresh();
     teamDirectory.selectWorkspace(body.workspace.workspaceId);
   };
   const selectJourneyEmployee = (employee: JourneyEmployee): Promise<void> => {
     // Choosing the employee here answers the draft's own employee question, so the
     // guided brief continues at the first unanswered outcome question.
-    const nextStep = (["goal", "audience", "acceptance"] as const).find((id) => !journeyDraft?.[id]?.trim()) ?? "review";
+    const nextStep =
+      (["goal", "audience", "acceptance"] as const).find((id) => !journeyDraft?.[id]?.trim()) ??
+      "review";
     return updateFirstRunProgress({
       action: "save-draft",
       draftTask: {
@@ -3631,25 +4863,51 @@ function employeeConversationRoomTitle(name: string): string {
         employeeVersion: employee.version,
         employeeTemplateId: null,
         employeeTemplateVersion: null,
-        completedSteps: [...new Set([...(journeyDraft?.completedSteps ?? []), "employee" as const])],
+        completedSteps: [
+          ...new Set([...(journeyDraft?.completedSteps ?? []), "employee" as const]),
+        ],
         currentStep: nextStep,
       },
     });
   };
   return (
-    <AppShell activeView={mainView} onNavigate={openView} pendingApprovalCount={teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length}>
+    <AppShell
+      activeView={mainView}
+      onNavigate={openView}
+      pendingApprovalCount={
+        teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
+      }
+    >
       <ChromeBrowserBridge sessionId={selectedSessionId} />
       {/* LEFT: app navigation rail (lg+; phones use the sheet below) */}
       <AppNavRail
-        workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }} onManage={() => openView("team")} />}
+        workspaceSwitcher={
+          <WorkspaceSwitcher
+            workspaces={teamDirectory.workspaces}
+            selectedWorkspaceId={teamWorkspaceId}
+            loading={teamDirectory.loading}
+            onSelect={(id) => {
+              flushDraft();
+              roomRoute.clearForWorkspaceSelection(id);
+              teamDirectory.selectWorkspace(id);
+            }}
+            onManage={() => openView("team")}
+          />
+        }
         workspaces={teamDirectory.workspaces}
         selectedWorkspaceId={teamWorkspaceId}
-        onSelectWorkspace={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }}
+        onSelectWorkspace={(id) => {
+          flushDraft();
+          roomRoute.clearForWorkspaceSelection(id);
+          teamDirectory.selectWorkspace(id);
+        }}
         collapsed={mainView === "work" ? workPanelCollapsed : sessionsCollapsed}
         sidebarPanelId={mainView === "work" ? "work-panel" : "app-context-panel"}
         activeView={mainView}
         onNavigate={openView}
-        pendingApprovalCount={teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length}
+        pendingApprovalCount={
+          teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
+        }
         theme={theme}
         onToggleTheme={toggleTheme}
         activeSandboxCount={activeSandboxCount}
@@ -3690,7 +4948,22 @@ function employeeConversationRoomTitle(name: string): string {
           />
           <div className="absolute inset-y-0 left-0 shadow-[var(--sh-overlay)] animate-enter-x">
             <AppNavRail
-              workspaceSwitcher={<WorkspaceSwitcher workspaces={teamDirectory.workspaces} selectedWorkspaceId={teamWorkspaceId} loading={teamDirectory.loading} onSelect={(id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id); teamDirectory.selectWorkspace(id); }} onManage={() => { openView("team"); setMobileNavOpen(false); }} />}
+              workspaceSwitcher={
+                <WorkspaceSwitcher
+                  workspaces={teamDirectory.workspaces}
+                  selectedWorkspaceId={teamWorkspaceId}
+                  loading={teamDirectory.loading}
+                  onSelect={(id) => {
+                    flushDraft();
+                    roomRoute.clearForWorkspaceSelection(id);
+                    teamDirectory.selectWorkspace(id);
+                  }}
+                  onManage={() => {
+                    openView("team");
+                    setMobileNavOpen(false);
+                  }}
+                />
+              }
               variant="sheet"
               activeView={mainView}
               onNavigate={(view) => {
@@ -3698,7 +4971,9 @@ function employeeConversationRoomTitle(name: string): string {
                 openView(view);
                 setMobileNavOpen(false);
               }}
-              pendingApprovalCount={teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length}
+              pendingApprovalCount={
+                teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
+              }
               theme={theme}
               onToggleTheme={toggleTheme}
               activeSandboxCount={activeSandboxCount}
@@ -3715,7 +4990,9 @@ function employeeConversationRoomTitle(name: string): string {
               accountEmail={orchestratorName}
               onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
               onClose={() => setMobileNavOpen(false)}
-              sessions={privateDataEnabled && sessionRegistryOwner === orchestratorName ? sessions : []}
+              sessions={
+                privateDataEnabled && sessionRegistryOwner === orchestratorName ? sessions : []
+              }
               selectedSessionId={selectedRunId ?? selectedSessionId}
               onSelectSession={(id) => {
                 handleSelectSession(id);
@@ -3728,8 +5005,14 @@ function employeeConversationRoomTitle(name: string): string {
               threadsLoading={threadsLoading}
               customAgentRecords={customAgentRecords}
               agentThreads={visibleWebSessions}
-              onNewAgentThread={(profile) => { startSidebarAgentThread(profile); setMobileNavOpen(false); }}
-              onOpenAgent={(agentId) => { openBotPanel(agentId); setMobileNavOpen(false); }}
+              onNewAgentThread={(profile) => {
+                startSidebarAgentThread(profile);
+                setMobileNavOpen(false);
+              }}
+              onOpenAgent={(agentId) => {
+                openBotPanel(agentId);
+                setMobileNavOpen(false);
+              }}
               onOpenSearch={() => {
                 mobileNavWasOpen.current = false;
                 mobileNavTriggerRef.current?.focus();
@@ -3749,7 +5032,11 @@ function employeeConversationRoomTitle(name: string): string {
         </div>
       ) : null}
 
-      {mainView !== "work" && !sessionsCollapsed ? <div id="app-context-panel" className="hidden min-h-0 lg:flex">{destinationPanel ?? <AppAreaSidebar />}</div> : null}
+      {mainView !== "work" && !sessionsCollapsed ? (
+        <div id="app-context-panel" className="hidden min-h-0 lg:flex">
+          {destinationPanel ?? <AppAreaSidebar />}
+        </div>
+      ) : null}
 
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* TOP BAR — mobile chrome; desktop surfaces own their screen header. */}
@@ -3774,10 +5061,23 @@ function employeeConversationRoomTitle(name: string): string {
             </svg>
           </button>
           <div className="flex min-w-0 items-center gap-2 text-[13px]">
-            <span className="shiba-workspace-indicator" aria-hidden="true">{teamWorkspaceId ? "T" : "P"}</span>
-            <span className="truncate font-medium" title={teamWorkspaceId ? (teamWorkspace?.name ?? "Team workspace") : "Personal workspace"}>{teamWorkspaceId ? (teamWorkspace?.name ?? "Team workspace") : "Personal workspace"}</span>
-            <span className="hidden text-[var(--muted-foreground-3)] sm:inline" aria-hidden="true">/</span>
-            <span className="hidden truncate text-[var(--muted-foreground-2)] sm:inline">{APP_NAV_ITEMS.find((item) => item.id === mainView)?.label ?? "Threads"}</span>
+            <span className="shiba-workspace-indicator" aria-hidden="true">
+              {teamWorkspaceId ? "T" : "P"}
+            </span>
+            <span
+              className="truncate font-medium"
+              title={
+                teamWorkspaceId ? (teamWorkspace?.name ?? "Team workspace") : "Personal workspace"
+              }
+            >
+              {teamWorkspaceId ? (teamWorkspace?.name ?? "Team workspace") : "Personal workspace"}
+            </span>
+            <span className="hidden text-[var(--muted-foreground-3)] sm:inline" aria-hidden="true">
+              /
+            </span>
+            <span className="hidden truncate text-[var(--muted-foreground-2)] sm:inline">
+              {navigationLabel(mainView)}
+            </span>
           </div>
           <div className="ml-auto flex items-center gap-1.5">
             <Tooltip content="Command menu" shortcut="⌘K" side="bottom">
@@ -3802,7 +5102,9 @@ function employeeConversationRoomTitle(name: string): string {
                   />
                 </svg>
                 <span className="hidden sm:inline">Search and commands</span>
-                <kbd className="hidden rounded border border-[var(--border-1)] px-1 py-0.5 font-mono text-[10px] text-[var(--muted-foreground-2)] sm:inline">⌘K</kbd>
+                <kbd className="hidden rounded border border-[var(--border-1)] px-1 py-0.5 font-mono text-[10px] text-[var(--muted-foreground-2)] sm:inline">
+                  ⌘K
+                </kbd>
               </button>
             </Tooltip>
           </div>
@@ -3836,1071 +5138,2113 @@ function employeeConversationRoomTitle(name: string): string {
           </div>
         ) : null}
 
-        {nudgeVisible && nudgeStatus ? <>
-          {!nudgeSession?.bannerDismissed ? <OnboardingNudgeBanner key={orchestratorName} status={nudgeStatus} onResume={(step) => { void resumeNudgeStep(step); }} onDismiss={dismissNudgeBanner} /> : null}
-          <OnboardingNudgePopup status={nudgeStatus} open={nudgeSession?.popupOpen ?? false} onResume={(step) => { void resumeNudgeStep(step); }} onDismiss={closeNudgePopup} />
-        </> : null}
+        {nudgeVisible && nudgeStatus ? (
+          <>
+            {!nudgeSession?.bannerDismissed ? (
+              <OnboardingNudgeBanner
+                key={orchestratorName}
+                status={nudgeStatus}
+                onResume={(step) => {
+                  void resumeNudgeStep(step);
+                }}
+                onDismiss={dismissNudgeBanner}
+              />
+            ) : null}
+            <OnboardingNudgePopup
+              status={nudgeStatus}
+              open={nudgeSession?.popupOpen ?? false}
+              onResume={(step) => {
+                void resumeNudgeStep(step);
+              }}
+              onDismiss={closeNudgePopup}
+            />
+          </>
+        ) : null}
 
         <div className="shiba-app-content flex-1 flex min-w-0 min-h-0">
           <MainCard className="!rounded-none !border-0 !bg-transparent !shadow-none">
-          {inboxMounted && privateDataEnabled ? (
-            <div
-              className="flex flex-1 flex-col h-full min-h-0 overflow-hidden"
-              style={mainView === "inbox" ? undefined : { display: "none" }}
-            >
-              <InboxTab
-                key={orchestratorName ?? "signed-out"}
-                scope={scope}
-                activeFolder={mailboxFolder}
-                onSelectFolder={setMailboxFolder}
-                mailboxFilter={mailboxAddress}
-                onSelectMailbox={setMailboxAddress}
-                showFolderSwitcher={sessionsCollapsed}
-                onCountsChange={setMailboxCounts}
-                onMailboxesChange={handleMailboxesChange}
-                onOpenApprovals={() => setMainView("approvals")}
-              />
-            </div>
-          ) : null}
-{repeatSource && privateDataEnabled && !teamWorkspaceId ? <RepeatRoutineDialog key={`${orchestratorName}:${selectedSessionId}`} source={repeatSource} employees={customAgentRecords.map((record) => ({ id: record.id, name: record.config.name }))} onClose={() => setRepeatSource(null)} onCreated={() => { setNotice("Routine created. Find it in Tasks → Routines."); refreshRuns(); }} /> : null}
-{showFirstRun && teamWorkspaceId && workspaceAuthorityReady ? (
-            <TeamOnboardingDraft key={`${orchestratorName}:${teamWorkspaceId}`} workspaceId={teamWorkspaceId} workspaceName={teamWorkspace?.name} actorId={orchestratorName?.trim().toLowerCase()} onStageTask={stageTeamSetupTask} onConfigureEmployee={teamWorkspace && ["owner", "admin"].includes(teamWorkspace.membership.role) ? (templateId) => { setInitialEmployeeTemplateId(templateId); setShowFirstRun(false); openView("custom-agents"); } : undefined} onClose={() => setShowFirstRun(false)} onOpenRooms={() => { setShowFirstRun(false); openView("threads"); }} />
-          ) : showFirstRun && privateDataEnabled ? (
-            <OnboardingJourney
-              key={orchestratorName ?? "pending"}
-              status={journey}
-              stage={activeJourneyStage}
-              onSelectStage={setJourneyStage}
-              onSkip={() => { void dismissOutcomeSetup().then(() => setShowFirstRun(false)).catch(() => setNotice("Your setup place could not be saved. Retry Skip for now.")); }}
-              workspace={{
-                personalReady: signedIn && workspaceAuthorityReady && !restrictedTeamMember,
-                workspaces: teamDirectory.workspaces.map((item) => ({ id: item.workspaceId, name: item.name, role: item.membership?.role })),
-                selectedId: teamWorkspaceId || null,
-                canCreate: workspaceAuthorityReady && !restrictedTeamMember && !teamDirectory.error,
-                onSelect: (id) => { flushDraft(); roomRoute.clearForWorkspaceSelection(id ?? ""); teamDirectory.selectWorkspace(id ?? ""); },
-                onCreate: createJourneyWorkspace,
-              }}
-              provider={{
-                ready: providerReadiness.ready,
-                pending: providerReadiness.pending,
-                label: providerReadiness.label,
-                findings: providerReadiness.findings,
-                error: providerReadiness.error,
-                onOpenProviders: () => { setShowFirstRun(false); openView("providers"); },
-                onRecheck: refreshProviderReadiness,
-              }}
-              employees={journeyEmployees}
-              selectedEmployeeId={journeyDraft?.employeeId ?? null}
-              onSelectEmployee={selectJourneyEmployee}
-              onCreateEmployee={(templateId) => { setInitialEmployeeTemplateId(templateId); setShowFirstRun(false); openView("custom-agents"); }}
-              approval={journeyApproval ? { approvalId: journeyApproval.approvalId, task: journeyApproval.task, repoUrl: journeyApproval.repoUrl } : null}
-              otherApprovalCount={journeyOtherApprovalCount}
-              onReviewApproval={(approval) => {
-                // The decision is taken on the existing approval surface, so the
-                // guide steps aside and the person lands on that surface rather
-                // than at the top of a new view.
-                setShowFirstRun(false);
-                inspectWork(approval.approvalId, "approval", "approval");
-                let frames = 0;
-                const land = () => {
-                  const card = document.querySelector<HTMLElement>(`[data-approval-id="${CSS.escape(approval.approvalId)}"]`);
-                  if (card) card.focus();
-                  else if (frames++ < 20) window.requestAnimationFrame(land);
-                };
-                window.requestAnimationFrame(land);
-              }}
-              onOpenApprovals={() => { setShowFirstRun(false); openView("approvals"); }}
-              draftPrepared={Boolean(journeyDraft?.preparedAt && firstRunProgress?.draftTaskId)}
-              onSendForApproval={() => { if (preparedOnboardingSelection) applyOnboardingDraft(preparedOnboardingSelection, true); }}
-              onOpenDraft={() => setJourneyStage("task")}
-              run={journeyRun}
-              onOpenRun={() => { if (journeyRun) { setShowFirstRun(false); inspectWork(journeyRun.runId, "run", "steps"); } }}
-              onOpenReview={() => { setShowFirstRun(false); openView("threads"); }}
-              taskStage={
-                <ConversationalOnboarding key={`${orchestratorName ?? "pending"}:task`} progress={firstRunProgress}
-                  onUpdate={updateFirstRunProgress} onResume={resumeFirstRunProgress} onRefresh={refreshFirstRunProgress}
-                  onDismiss={dismissOutcomeSetup} onClose={() => setShowFirstRun(false)} onNavigate={(view) => { if (view === "memory") setMemoryView("sources"); openView(view); }}
-                  onLegacyGuide={() => { setShowFirstRun(false); setShowLegacyFirstRun(true); }}
-                  onConfigureEmployee={(templateId) => { setInitialEmployeeTemplateId(templateId); setShowFirstRun(false); openView("custom-agents"); }}
-                  onUseDraft={applyOnboardingDraft} employees={customAgentRecords} draftScope={orchestratorName ?? undefined} />
-              }
-            />
-          ) : (!roomRoute.ready || (teamIdentityAvailable && (!teamDirectory.verified || teamDirectory.error))) && mainView !== "team" ? (
-            <section className="m-4 min-w-0 p-6 text-sm text-[var(--fg)]" aria-label="Workspace verification"><h1 className="text-xl font-medium">{teamDirectory.loading || roomRoute.pending ? "Checking workspace access…" : "Workspace access could not be verified"}</h1>{teamDirectory.error || !roomRoute.ready && !teamDirectory.loading ? <><p className="mt-3 text-[var(--muted-foreground-2)]">{teamDirectory.error ?? "This room link is invalid or its workspace is unavailable to your account. Links do not grant access."}</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { void teamDirectory.refresh(); }}>Retry workspace access</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Open personal workspace</button></> : <p role="status" className="mt-3">Your selected workspace is being checked before conversations load.</p>}</section>
-          ) : restrictedTeamMember && !teamWorkspaceId && !["team", "providers", "memory"].includes(mainView) ? (
-            <TeamWorkspaceView actorId={orchestratorName?.trim().toLowerCase() ?? null} invitationToken={invitationToken}
-              onOpenAgents={() => openView("custom-agents")} onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
-              onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
-              onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }} />
-          ) : personalOnlyNotice ? (
-            <section className="m-4 min-w-0 p-6 text-sm text-[var(--fg)]" aria-label="Personal workspace feature"><h1 className="text-xl font-medium">Open this feature in your personal workspace</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">This view uses personal or deployment settings. Team messages, context and results stay in the selected team’s shared chat and Work views.</p><button type="button" className="mt-4 min-h-11 border border-[var(--border-1)] px-4" onClick={() => { roomRoute.clear(); teamDirectory.selectWorkspace(""); }}>Switch to personal workspace</button><button type="button" className="ml-3 min-h-11 border border-[var(--border-1)] px-4" onClick={() => openView("threads")}>Open team chat</button></section>
-          ) : mainView === "inbox" ? null : mainView === "work" ? (
-            <div className="flex min-h-0 flex-1 p-3 gap-3 overflow-hidden">
-              <div id="work-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                {teamWorkspaceId ? <aside className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3 text-xs"><p>Plan your first team task with optional role and employee choices. Saved drafts start no work.</p><button type="button" disabled={authMode !== "better-auth"} className="min-h-11 border border-[var(--line)] px-3 disabled:opacity-50" onClick={() => setShowFirstRun(true)}>{authMode === "better-auth" ? "Set up a team task" : "Saved setup requires email sign-in"}</button></aside> : null}
-                {showEmployeeOnboarding ? <EmployeeOnboarding onSelect={setupEmployee} onSkip={dismissEmployeeOnboarding} /> : null}
-                <WorkView
-                  key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
-                  routinesEnabled={privateDataEnabled && !teamWorkspaceId}
-                  routinesRefreshToken={refreshToken}
-                  onRepeatTask={!teamWorkspaceId ? (run) => setRepeatSource(routineSourceFromRun(run)) : undefined}
-                  view={workViewMode}
-                  onViewChange={setWorkViewMode}
-                  sidebarCollapsed={workPanelCollapsed}
-                  onToggleSidebar={toggleWorkPanelCollapsed}
-                  onScopeChange={handleScopeChange}
-                  employees={workEmployees}
-                  // Browsing the org chart must not rewrite the composer's bot or model settings.
-                  onOpenEmployee={(id) => { setInitialEmployeeId(id); openView("custom-agents"); }}
-                  // The approvals queue is personal-only; team workspaces would land on a notice.
-                  onOpenApprovals={teamWorkspaceId ? undefined : () => setMainView("approvals")}
-                  onOpenChief={teamWorkspaceId ? undefined : () => { void handleSelectSession("default"); openView("threads"); }}
-                  onOpenChiefPage={teamWorkspaceId ? undefined : () => openView("chief-of-staff")}
-                  // In a team workspace only owners and admins configure employees.
-                  onHireEmployee={teamWorkspaceId && teamWorkspace?.membership.role !== "owner" && teamWorkspace?.membership.role !== "admin" ? undefined : () => openView("custom-agents")}
-                  onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
-                  workspaceId={teamWorkspaceId || undefined}
-                  workspaceName={teamWorkspace?.name}
-                  currentActorId={orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : undefined}
-                  sharedTasks={sharedWork.tasks}
-                  sharedTasksLoading={sharedWork.loading}
-                  sharedTasksError={sharedWork.error ?? undefined}
-                  onCreateTask={(title, patch) => sharedWork.create(title, patch)}
-                  onUpdateTask={(id, patch) => { void sharedWork.update(id, patch); }}
-                  onArchiveTask={(id) => { void sharedWork.archive(id); }}
-                  onCommentTask={(id, text) => { void sharedWork.comment(id, text); }}
-                  agents={teamWorkspaceId ? mentionableAgents.map((agent) => ({ ...agent, id: `agent:${agent.id}` })) : mentionableAgents}
-                  onOpenTeam={() => openView("team")}
-                  onOpenSharedTask={(item) => { if (!item.roomId) { setMainView("work"); return; } roomRoute.clear(); setSharedRoomId(item.roomId); setSharedHandoffId(item.id); setMainView("threads"); }}
-                  runs={retainedRuns}
-                  sessions={sessions}
-                  storedApprovals={visibleStoredApprovals}
-                  decidedApprovals={decidedStoredApprovals}
-                  runsDetailReady={runsDetailReady}
-                  selectionResolved={storedApprovalsSettled && listSettled}
-                  onMissingSelection={() => applyWorkSelection({ view: workViewMode, task: null, tab: "steps" }, "replace")}
-                  pendingApprovals={pendingApprovals}
-                  requestedState={workInspectionRequest}
-                  onDecideApproval={decideApproval}
-                  onDecideStoredApproval={decideStoredApproval}
-                  claimConflicts={claimConflicts}
-                  approvalDecisions={{ ...decisions, ...storedDecisions }}
-                  approvalDecisionResults={Object.fromEntries(Object.entries(storedDecisionReceipts).map(([id, receipt]) => [id, receipt.result]))}
-                  runsError={runsError}
-                  peekSessionId={selectedSessionId}
-                  peekNotice={notice}
-                  renderPeekContent={(task, tab) => {
-                    if (tab !== "steps" || task.kind !== "session" || task.id !== selectedSessionId ||
-                      sessionRegistryOwner !== orchestratorName || agent.name !== chatAgentName ||
-                      !agent.identified || agent.connectionError || !chat.messages.length) return undefined;
-                    return <><StepTimeline messages={chat.messages}
-                      isStreaming={chat.isStreaming || chat.status === "streaming"}
-                      pendingApprovals={pendingApprovals} decisions={decisions}
-                      onDecideApproval={decideApproval} reviewAfterPublishById={reviewAfterPublishById} />
-                      {chatAgentName ? <UiBlockQuestions key={chatAgentName} runId={chatAgentName} sessionId={selectedSessionId} /> : null}</>;
-                  }}
-                  onSearchChange={(state) => writeWorkSearch(state, false)}
-                  onSearchRestore={(state) => writeWorkSearch(state, true)}
-                  onSelectTask={(id, kind) => {
-                    if (kind === "approval") { setMainView("approvals"); return; }
-                    void handleSelectSession(id);
-                    setMainView("threads");
-                  }}
-                  newTaskBlockedReason={taskCreationBlocker ?? undefined}
-                  onNewTask={taskCreationBlocker ? undefined : handleNewTask}
-                  onQuickAddTask={taskCreationBlocker ? undefined : async (taskText) => {
-                    const id = await handleNewTask();
-                    if (!id) return false;
-                    if (!orchestratorName) return false;
-                    const scope = composerDraftScope(orchestratorName, id);
-                    quickDraft.current = { scope, text: taskText };
-                    writeDraft(scope, taskText);
-                    setTask(taskText);
-                    return true;
-                  }}
-                  onOpenRunTab={(runId, tab) => {
-                    // Stay in Work: select the run itself so its steps and diff are loaded.
-                    applyWorkSelection({ view: workViewMode, task: runId, taskKind: "run", tab }, "push");
-                  }}
-                  onReviewApproval={(approvalId) => {
-                    // Stay in Work: the review is a tab on the same receipt.
-                    applyWorkSelection({ view: workViewMode, task: approvalId, taskKind: "approval", tab: "approval" }, "push");
-                  }}
+            {inboxMounted && privateDataEnabled ? (
+              <div
+                className="flex flex-1 flex-col h-full min-h-0 overflow-hidden"
+                style={mainView === "inbox" ? undefined : { display: "none" }}
+              >
+                <InboxTab
+                  key={orchestratorName ?? "signed-out"}
+                  scope={scope}
+                  activeFolder={mailboxFolder}
+                  onSelectFolder={setMailboxFolder}
+                  mailboxFilter={mailboxAddress}
+                  onSelectMailbox={setMailboxAddress}
+                  showFolderSwitcher={sessionsCollapsed}
+                  onCountsChange={setMailboxCounts}
+                  onMailboxesChange={handleMailboxesChange}
+                  onOpenApprovals={() => setMainView("approvals")}
                 />
               </div>
-            </div>
-          ) : mainView === "tasks" ? (
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            {showEmployeeOnboarding ? <EmployeeOnboarding onSelect={setupEmployee} onSkip={dismissEmployeeOnboarding} /> : null}
-            <TasksHomeView
-              workspaceId={teamWorkspaceId || undefined}
-              task={composerVisible ? task : ""}
-              onTaskChange={setTask}
-              onAutomationDraft={(prompt) => { setAutomationDraft({ prompt, repoUrl }); openView("automations"); }}
-              onOpenSuggestion={(item) => {
-                if (item.kind === "setup") {
-                  const step = nudgeStatus?.steps.find((candidate) => item.id === `setup:${candidate.id}`);
-                  if (step) void resumeNudgeStep(step);
-                  else openFirstRun();
-                  return;
-                }
-                const view = item.action.payload.view;
-                if (view && isNavId(view)) openView(view);
-              }}
-              agents={customAgentRecords.map((profile) => ({
-                id: profile.id,
-                name: profile.config.name,
-                slug: profile.slug,
-                emoji: profile.config.emoji,
-                defaultRepoUrl: profile.config.defaultRepoUrl,
-                mascotPreset: profile.config.mascotPreset,
-                avatar: profile.config.avatar,
-                look: profile.config.look,
-                role: employeeRole(profile.slug, profile.config.roleTemplateId),
-              }))}
-              agentsLoading={customAgentsLoading}
-              selectedAgentId={customAgentId}
-              onAgentChange={(id) => {
-                const profile = customAgentRecords.find((candidate) => candidate.id === id);
-                if (profile) {
-                  if (!customAgentId) builtinTaskDefaults.current = { harness, codingModel, connectionId, repoUrl, runTarget };
-                  setCustomAgentId(profile.id);
-                  applyThreadProfile(profile);
-                  if (!profile.config.defaultRepoUrl && !repoUrl) setRepoUrl(repoSuggestions[0] ?? "");
-                } else {
-                  setCustomAgentId("");
-                  const defaults = builtinTaskDefaults.current;
-                  setHarness(defaults?.harness ?? "opencode");
-                  setCodingModel(defaults?.codingModel ?? "");
-                  setConnectionId(defaults?.connectionId ?? "");
-                  setRepoUrl(defaults?.repoUrl ?? "");
-                  setRunTarget(defaults?.runTarget ?? "sandbox");
-                  setPublishPullRequest(false);
-                }
-                setNotice(null);
-              }}
-              repoUrl={repoUrl}
-              repoSuggestions={repoSuggestions}
-              onRepoUrlChange={setRepoUrl}
-              runs={retainedRuns}
-              approvals={visibleStoredApprovals}
-              pendingApprovals={pendingApprovals}
-              busy={busy}
-              submitNotice={notice}
-              route={{ harness, codingModel, connectionId, runTarget }}
-              onOpenModels={() => { setSettingsSection("models"); setMainView("settings"); }}
-              onOpenProviders={() => { setSettingsSection("providers"); setMainView("settings"); }}
-              onSubmit={async (event, agentId) => { await submitTask(event, { forceWork: true, customAgentId: agentId }); }}
-              onOpenRun={(runId) => { void handleSelectSession(runId); }}
-              onOpenApproval={() => setMainView("approvals")}
-              onToggleAgents={toggleSessionsCollapsed}
-              agentsOpen={!sessionsCollapsed}
-            />
-            </div>
-          ) : mainView === "dashboard" ? (
-
-            <DashboardView
-              runs={retainedRuns}
-              pendingApprovals={pendingApprovals}
-              storedApprovals={visibleStoredApprovals}
-              agents={agentPrincipals}
-              workspaceId={teamWorkspaceId || undefined}
-              currentActorId={orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : undefined}
-              sharedTasksLoading={Boolean(teamWorkspaceId && sharedWork.loading)}
-              scope={teamWorkspaceId ? "workspace" : "personal"}
-              launchBlocked={launchBlocked}
-              connectionLabel={connectionState}
-              connectionTone={
-                identityError || agent.connectionError
-                  ? "error"
-                  : launchBlocked || !agent.identified
-                    ? "pending"
-                    : "ok"
-              }
-              runsError={runsError}
-              onNavigate={openView}
-              onNewTask={handleNewTask}
-              onInspectRun={openRunInAnalytics}
-              employees={workEmployees}
-              workspaceName={teamWorkspace?.name}
-              sharedTasks={sharedWork.tasks}
-              onOpenEmployee={(id) => { setInitialEmployeeId(id); openView("custom-agents"); }}
-              onOpenSharedTask={(item) => { if (!item.roomId) { applyWorkSelection({ view: workViewMode, task: item.id, tab: "steps" }, "push"); setMainView("work"); return; } roomRoute.clear(); setSharedRoomId(item.roomId); setSharedHandoffId(item.id); setMainView("threads"); }}
-            />
-          ) : mainView === "threads" && teamWorkspaceId ? (
-            <CollaborationView key={`${orchestratorName}:${teamWorkspaceId}`} workspaceId={teamWorkspaceId} initialRoomId={roomRoute.roomId ?? sharedRoomId} initialHandoffId={sharedHandoffId} initialEmployeeId={sharedEmployeeId} incomingMention={incomingRoomMention} onMentionConsumed={(id) => setRoomMention((current) => current?.id === id ? undefined : current)} incomingTaskDraft={currentSlackTask ?? undefined} onTaskDraftConsumed={(id) => setIncomingSlackTask((current) => current?.id === id ? null : current)} onRoomChange={(id) => { setSharedRoomId(id); roomRoute.onRoomChange(id); }} onOpenNotificationPreferences={teamWorkspaceId ? undefined : () => { setSettingsSection("notifications"); openView("settings"); }}
-              renderApproval={(handoff) => teamWorkspaceId && handoff.senderActorId === `human:${orchestratorName?.trim().toLowerCase()}` ? <RoomApprovalReview workspaceId={teamWorkspaceId} workspaceName={teamWorkspace?.name} roomId={handoff.roomId} handoffId={handoff.handoffId} actorId={orchestratorName?.trim().toLowerCase() ?? null} /> : null}
-              renderExecution={(handoff) => <RoomExecutionPanel key={`${handoff.handoffId}:${handoff.runId}:${handoff.execution?.approvalStatus}`} workspaceId={teamWorkspaceId} roomId={handoff.roomId} handoffId={handoff.handoffId} runId={handoff.runId} />} />
-          ) : mainView === "threads" ? (
-            <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
-              {/* Mobile sessions drawer (below lg) */}
-              {mobileSessionsOpen ? (
-                <div className="fixed inset-0 z-40 lg:hidden">
-                  <button
-                    type="button"
-                    aria-label="Close sessions"
-                    className="absolute inset-0 bg-[var(--overlay)]"
-                    onClick={() => setMobileSessionsOpen(false)}
-                  />
-                  <div className="absolute inset-y-0 left-0 shadow-[var(--sh-overlay)] bg-[var(--bg)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-enter-x">
-                    <SessionsSidebar
-                      variant="sessions"
-                      sessions={sessions}
-                      agents={agentPrincipals}
-                      selectedId={selectedRunId ?? selectedSessionId}
-                      onSelect={handleSelectSession}
-                      onNewTask={handleNewTask}
-                      connectionLabel={connectionState}
-                      connectionTone={
-                        identityError || agent.connectionError
-                          ? "error"
-                          : launchBlocked || !agent.identified
-                            ? "pending"
-                            : "ok"
+            ) : null}
+            {repeatSource && privateDataEnabled && !teamWorkspaceId ? (
+              <RepeatRoutineDialog
+                key={`${orchestratorName}:${selectedSessionId}`}
+                source={repeatSource}
+                employees={customAgentRecords.map((record) => ({
+                  id: record.id,
+                  name: record.config.name,
+                }))}
+                onClose={() => setRepeatSource(null)}
+                onCreated={() => {
+                  setNotice("Routine created. Find it in Tasks → Routines.");
+                  refreshRuns();
+                }}
+              />
+            ) : null}
+            {showFirstRun && teamWorkspaceId && workspaceAuthorityReady ? (
+              <TeamOnboardingDraft
+                key={`${orchestratorName}:${teamWorkspaceId}`}
+                workspaceId={teamWorkspaceId}
+                workspaceName={teamWorkspace?.name}
+                actorId={orchestratorName?.trim().toLowerCase()}
+                onStageTask={stageTeamSetupTask}
+                onConfigureEmployee={
+                  teamWorkspace && ["owner", "admin"].includes(teamWorkspace.membership.role)
+                    ? (templateId) => {
+                        setInitialEmployeeTemplateId(templateId);
+                        setShowFirstRun(false);
+                        openView("custom-agents");
                       }
-                      setupDone={setupDone}
-                      setupTotal={SETUP_TOTAL_STEPS}
-                      onOpenSetup={() => {
-                        setMobileSessionsOpen(false);
-                        openFirstRun();
-                      }}
-                      isMobileDrawer={true}
-                      onToggleCollapse={() => setMobileSessionsOpen(false)}
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {/* CENTER: conversation timeline + composer */}
-              <main
-                className={`group/thread flex min-h-full min-w-0 shrink-0 flex-col bg-[var(--bg)] xl:min-h-0 ${conversationMode === "chat" ? "flex-[1_0_auto] xl:flex-1 xl:overflow-y-auto" : "flex-1 overflow-hidden"}`}
-                aria-busy={busy}
-              >
-                {botPage !== "chat" ? (
-                  <BotThreadlessState
-                    name={chatAgent.name}
-                    slug={activeEmployee?.slug}
-                    role={chatAgent.role}
-                    agentId={chatAgent.id}
-                    mascotPreset={chatAgent.mascotPreset}
-                    look={chatAgent.look}
-                    avatar={chatAgent.avatar}
-                    busy={threadLinkPending}
-                    state={botPage}
-                    message={botPageMessage ?? undefined}
-                    onStart={() => void startSidebarAgentThread(activeEmployee)}
-                  />
-                ) : (
-                  <>
-                <AgentChatHeader
-                  sideQuestion={sessionCustomAgentId && selectedSessionId !== "default" && !teamWorkspaceId ? { employeeId: sessionCustomAgentId, threadId: selectedSessionId } : undefined}
-                  agent={chatAgent}
-                  thread={selectedSessionId !== "default" && activeWebSession ? {
-                    name: activeWebSession.name,
-                    state: chat.isStreaming || chat.status === "streaming" || chat.status === "submitted"
-                      ? "working"
-                      : pendingApprovals.length + threadStoredApprovals.length > 0 ? "waiting" : "idle",
-                  } : undefined}
-                  participants={[{ id: "you", name: "You" }, { id: chatAgent.id, name: chatAgent.name }]}
-                  panelOpen={agentDetailsOpen}
-                  onTogglePanel={() => setAgentDetailsOpen((open) => !open)}
-                  // Only offer task details when this thread is backed by a real run.
-                  onOpenTaskDetails={chatDetailsRunId ? () => {
-                    applyWorkSelection({ view: "board", task: chatDetailsRunId, taskKind: "run", tab: "steps" }, "push");
-                    setMainView("work");
-                  } : undefined}
-                  workspaceLabel={teamWorkspace?.name ?? "Personal"}
-                  threadAccessory={sessionApiAvailable && activeWebSession && selectedSessionId !== "default" ? (
-                    <ThreadTitleEditor key={selectedSessionId} sessionId={selectedSessionId} name={activeWebSession.name} onRenamed={(renamed) => setWebSessions((current) => applyThreadRename(current, renamed))} />
-                  ) : undefined}
-                  actions={[
-                    ...(sessionsCollapsed ? [{ label: "Show sidebar", onSelect: toggleSessionsCollapsed }] : []),
-                    { label: "Start shared conversation", onSelect: () => { setNotice("Choose a team workspace, then start a shared conversation. Your private messages are not copied."); openView("team"); } },
-                    { label: "Edit agent", onSelect: () => openView("custom-agents") },
-                  ]}
-                />
-                {showEmployeeOnboarding ? <div className="max-h-[65vh] shrink-0 overflow-y-auto"><EmployeeOnboarding onSelect={setupEmployee} onSkip={dismissEmployeeOnboarding} /></div> : null}
-                {/* PENDING APPROVALS STRIP */}
-                {pendingApprovalCount > 0 ||
-                approvalAnnouncement ? (
-                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-1)] px-3 py-2 sm:px-5 xl:px-6">
-                    <p
-                      className="text-sm font-medium text-[var(--fg)]"
-                      role="status"
-                      aria-live="polite"
-                    >
-                      {pendingApprovalCount > 0 ? (
-                        <span className="flex items-center gap-2 text-[var(--warning-fg)]">
-                          <span className="w-2.5 h-2.5 rounded-full bg-[var(--warning-fg)] animate-pulse" />
-                          {hasSignInApproval && pendingApprovalCount === 1
-                            ? "Saved sign-in waiting for your approval."
-                            : `${pendingApprovalCount} ${hasSignInApproval ? "request" : "task"}${pendingApprovalCount === 1 ? "" : "s"} waiting for your approval.`}
-                        </span>
-                      ) : (
-                        <span className="text-[var(--success-fg)] flex items-center gap-2">
-                          <svg
-                            aria-hidden="true"
-                            className="w-4 h-4"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M5 13l4 4L19 7"
-                            />
-                          </svg>
-                          {approvalAnnouncement}
-                        </span>
-                      )}
-                    </p>
-                    {visibleStoredApprovals.length > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => setMainView("approvals")}
-                        className="min-h-9 shrink-0 rounded-[var(--radius-button)] px-3 text-xs font-medium text-[var(--warning-fg)] transition-colors hover:bg-[var(--secondary)] touch:min-h-11"
-                      >
-                        Review
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {/* NOTICES / ERRORS */}
-                {notice || chat.error || runsError ? (
-                  <div className="px-3 sm:px-5 xl:px-6 pt-3 flex flex-col gap-2 shrink-0">
-                    {notice ? (
-                      <div
-                        role="status"
-                        aria-live="polite"
-                        className="text-xs text-[var(--muted-foreground-2)] bg-[var(--card)] p-3 rounded-[var(--radius-button)] border border-[var(--border-1)] flex items-start gap-2"
-                      >
-                        <svg
-                          aria-hidden="true"
-                          className="w-4 h-4 text-[var(--text-link)] shrink-0 mt-0.5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                          />
-                        </svg>
-                        <div className="break-words">{notice}</div>
-                      </div>
-                    ) : null}
-                    {chat.error ? (
-                      <div
-                        role="alert"
-                        className="text-xs text-[var(--destructive-fg)] bg-[var(--destructive-soft)] p-3 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] flex items-start gap-2"
-                      >
-                        <svg
-                          aria-hidden="true"
-                          className="w-4 h-4 text-[var(--destructive)] shrink-0 mt-0.5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                          />
-                        </svg>
-                        <div className="break-words">Chat error: {chat.error.message}</div>
-                      </div>
-                    ) : null}
-                    {runsError ? (
-                      <div className="text-xs text-[var(--destructive-fg)] bg-[var(--destructive-soft)] p-3 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] flex items-start gap-2">
-                        <svg
-                          aria-hidden="true"
-                          className="w-4 h-4 text-[var(--destructive)] shrink-0 mt-0.5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                          />
-                        </svg>
-                        <div className="break-words">Runs registry: {runsError}</div>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                <details className={`${runtimeMainEmployee ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}>
-                  <summary className="cursor-pointer select-none text-[11px] font-medium text-[var(--muted-foreground-3)] transition-colors hover:text-[var(--fg)]">
-                    Task history · {taskHistoryItems.length}
-                  </summary>
-                  <div className="mt-3 max-h-[35vh] overflow-y-auto">
-                    <TaskHistory
-                      tasks={taskHistoryItems}
-                      loading={taskHistoryLoading}
-                      error={taskHistoryError}
-                      onRetry={retryTaskHistory}
-                      onCancel={cancelTaskHistory}
-                      onSelectRun={openRunInAnalytics}
-                    />
-                  </div>
-                </details>
-
-                {runtimeMainEmployee ? (
-                  <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 py-4 sm:px-5 xl:px-8">
-                    <ConversationModeSwitch value={conversationMode} onChange={setConversationMode} disabled={false} />
-                    <BotRuntimeChat key={`${runtimeMainEmployee.id}:${selectedSessionId}`} agentId={runtimeMainEmployee.id} workspaceId={teamWorkspaceId || undefined} conversationId={selectedSessionId} variant="main" draft={task} onDraftChange={setTask} employeeNames={employeeNameById} employee={{ ...chatAgent, slug: runtimeMainEmployee.slug, roleTemplateId: runtimeMainEmployee.config.roleTemplateId }} />
-                  </div>
-                ) : null}
-
-                {/* TIMELINE (scrollable) — hidden on the empty-state hero */}
-                <div
-                  className={`min-h-0 px-3 sm:px-5 xl:px-8 py-5 ${conversationMode === "chat" ? "flex-auto xl:flex-1 xl:overflow-y-auto xl:overscroll-contain" : "flex-1 overflow-y-auto overscroll-contain"} ${threadHasWork ? "" : "hidden"}`}
-                  style={runtimeMainEmployee ? { display: "none" } : undefined}
-                >
-                  {conversationMode === "chat" ? <RemoteAgentStream stream={realtimeRemoteStream} /> : null}
-                  {privateDataEnabled && chatAgentName && conversationMode !== "chat" ? <UiBlockQuestions key={chatAgentName} runId={chatAgentName} sessionId={selectedSessionId} /> : null}
-                  {chat.messages.length > 0 ? (
-                    <StepTimeline
-                      messages={chat.messages}
-                      isStreaming={chat.isStreaming || chat.status === "streaming"}
-                      pendingApprovals={pendingApprovals}
-                      decisions={decisions}
-                      onDecideApproval={decideApproval}
-                      reviewAfterPublishById={reviewAfterPublishById}
-                      starters={STARTER_TEMPLATES}
-                      onStarter={(starterTask) => {
-                        setTask(starterTask);
-                      }}
-                    />
-                  ) : null}
-                  {reviewThreadId ? (
-                    <div className="mt-4 flex flex-col gap-3">
-                      <RunProgressCard
-                        run={reviewRun}
-                        sessionId={selectedSessionId}
-                        onCancel={retainedReviewRun ? cancelRun : undefined}
-                        cancelling={cancellingRunId === reviewRun?.runId}
-                        publicationApprovals={storedApprovals}
-                        onReviewPublication={(approvalId) => {
-                          applyWorkSelection({ view: "board", task: approvalId, taskKind: "approval", tab: "approval" }, "push");
-                          setMainView("work");
-                        }}
-                      />
-                      <RunUsageCard runs={retainedRuns} />
-                      <PullRequestCard
-                        threadId={reviewThreadId}
-                        sessionId={selectedSessionId}
-                        fallbackPullUrl={reviewRun?.pullUrl}
-                        publishRequested={reviewRun?.publishPullRequest === true}
-                      />
-                      <ReviewFindings
-                        threadId={reviewThreadId}
-                        sessionId={selectedSessionId}
-                        reviewAfterPublish={reviewRun?.reviewAfterPublish === true}
-                      />
-                    </div>
-                  ) : null}
-                </div>
-
-                {privateDataEnabled && !runtimeMainEmployee && !threadLinkPending && conversationMode === "chat" ? (
-                  <BrowserPanel key={orchestratorName} sessionId={selectedSessionId} />
-                ) : null}
-
-                {/* COMPOSER — hero when the session is empty, docked once the run is going */}
-                <div
-                  className={
-                    chat.messages.length === 0 && !reviewThreadId
-                      ? `flex flex-col min-h-0 ${conversationMode === "chat" ? "flex-auto xl:flex-1" : "flex-1"}`
-                      : "shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
+                    : undefined
+                }
+                onClose={() => setShowFirstRun(false)}
+                onOpenRooms={() => {
+                  setShowFirstRun(false);
+                  openView("threads");
+                }}
+              />
+            ) : showFirstRun && privateDataEnabled ? (
+              <OnboardingJourney
+                key={orchestratorName ?? "pending"}
+                status={journey}
+                stage={activeJourneyStage}
+                onSelectStage={setJourneyStage}
+                onSkip={() => {
+                  void dismissOutcomeSetup()
+                    .then(() => setShowFirstRun(false))
+                    .catch(() =>
+                      setNotice("Your setup place could not be saved. Retry Skip for now."),
+                    );
+                }}
+                workspace={{
+                  personalReady: signedIn && workspaceAuthorityReady && !restrictedTeamMember,
+                  workspaces: teamDirectory.workspaces.map((item) => ({
+                    id: item.workspaceId,
+                    name: item.name,
+                    role: item.membership?.role,
+                  })),
+                  selectedId: teamWorkspaceId || null,
+                  canCreate:
+                    workspaceAuthorityReady && !restrictedTeamMember && !teamDirectory.error,
+                  onSelect: (id) => {
+                    flushDraft();
+                    roomRoute.clearForWorkspaceSelection(id ?? "");
+                    teamDirectory.selectWorkspace(id ?? "");
+                  },
+                  onCreate: createJourneyWorkspace,
+                }}
+                provider={{
+                  ready: providerReadiness.ready,
+                  pending: providerReadiness.pending,
+                  label: providerReadiness.label,
+                  findings: providerReadiness.findings,
+                  error: providerReadiness.error,
+                  onOpenProviders: () => {
+                    setShowFirstRun(false);
+                    openView("providers");
+                  },
+                  onRecheck: refreshProviderReadiness,
+                }}
+                employees={journeyEmployees}
+                selectedEmployeeId={journeyDraft?.employeeId ?? null}
+                onSelectEmployee={selectJourneyEmployee}
+                onCreateEmployee={(templateId) => {
+                  setInitialEmployeeTemplateId(templateId);
+                  setShowFirstRun(false);
+                  openView("custom-agents");
+                }}
+                approval={
+                  journeyApproval
+                    ? {
+                        approvalId: journeyApproval.approvalId,
+                        task: journeyApproval.task,
+                        repoUrl: journeyApproval.repoUrl,
+                      }
+                    : null
+                }
+                otherApprovalCount={journeyOtherApprovalCount}
+                onReviewApproval={(approval) => {
+                  // The decision is taken on the existing approval surface, so the
+                  // guide steps aside and the person lands on that surface rather
+                  // than at the top of a new view.
+                  setShowFirstRun(false);
+                  inspectWork(approval.approvalId, "approval", "approval");
+                  let frames = 0;
+                  const land = () => {
+                    const card = document.querySelector<HTMLElement>(
+                      `[data-approval-id="${CSS.escape(approval.approvalId)}"]`,
+                    );
+                    if (card) card.focus();
+                    else if (frames++ < 20) window.requestAnimationFrame(land);
+                  };
+                  window.requestAnimationFrame(land);
+                }}
+                onOpenApprovals={() => {
+                  setShowFirstRun(false);
+                  openView("approvals");
+                }}
+                draftPrepared={Boolean(journeyDraft?.preparedAt && firstRunProgress?.draftTaskId)}
+                onSendForApproval={() => {
+                  if (preparedOnboardingSelection)
+                    applyOnboardingDraft(preparedOnboardingSelection, true);
+                }}
+                onOpenDraft={() => setJourneyStage("task")}
+                run={journeyRun}
+                onOpenRun={() => {
+                  if (journeyRun) {
+                    setShowFirstRun(false);
+                    inspectWork(journeyRun.runId, "run", "steps");
                   }
-                  style={runtimeMainEmployee ? { display: "none" } : undefined}
-                >
-                  {conversationMode === "chat" ? (
-                    <ConversationRoomPresence
-                      status={realtimeStatus}
-                      viewers={realtimeViewers}
-                      viewerId={realtimeViewerId}
-                    />
-                  ) : null}
-                  <ConversationModeSwitch
-                    value={conversationMode}
-                    onChange={setConversationMode}
-                    disabled={chat.isStreaming || chat.status === "streaming" || chat.status === "submitted"}
+                }}
+                onOpenReview={() => {
+                  setShowFirstRun(false);
+                  openView("threads");
+                }}
+                taskStage={
+                  <ConversationalOnboarding
+                    key={`${orchestratorName ?? "pending"}:task`}
+                    progress={firstRunProgress}
+                    onUpdate={updateFirstRunProgress}
+                    onResume={resumeFirstRunProgress}
+                    onRefresh={refreshFirstRunProgress}
+                    onDismiss={dismissOutcomeSetup}
+                    onClose={() => setShowFirstRun(false)}
+                    onNavigate={(view) => {
+                      if (view === "memory") setMemoryView("sources");
+                      openView(view);
+                    }}
+                    onLegacyGuide={() => {
+                      setShowFirstRun(false);
+                      setShowLegacyFirstRun(true);
+                    }}
+                    onConfigureEmployee={(templateId) => {
+                      setInitialEmployeeTemplateId(templateId);
+                      setShowFirstRun(false);
+                      openView("custom-agents");
+                    }}
+                    onUseDraft={applyOnboardingDraft}
+                    employees={customAgentRecords}
+                    draftScope={orchestratorName ?? undefined}
                   />
-                  {firstRunProgress?.draftTask ? <section aria-label="Saved first task draft" className="mx-3 mt-3 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]">
-                    <strong>{firstRunProgress.draftTask.preparedAt ? "First task draft saved" : "First task setup saved"}</strong>
-                    <p className="mt-1 break-words">{firstRunProgress.draftTask.goal || "Continue shaping your first outcome."}</p>
-                    <div className="mt-2 flex flex-wrap gap-3"><button type="button" onClick={openFirstRun} className="text-[var(--text-link)]">Review setup draft</button>{preparedOnboardingSelection ? <button type="button" onClick={() => applyOnboardingDraft(preparedOnboardingSelection)} className="text-[var(--text-link)]">Use first task draft</button> : null}</div>
-                    <p className="mt-2 text-[var(--muted-foreground-2)]">Saved brief only. Employee configuration and access are checked before work starts.</p>
-                    {firstRunProgress.draftTask.employeeTemplateId && !firstRunProgress.draftTask.employeeId ? <button type="button" className="mt-2 text-[var(--text-link)]" onClick={() => { setInitialEmployeeTemplateId(firstRunProgress.draftTask?.employeeTemplateId ?? null); openView("custom-agents"); }}>Configure suggested employee</button> : null}
-                  </section> : null}
-                  {composerVisible && selectedOnboardingDraftRef ? <div role="group" aria-label="Selected first-task goal" className="mx-3 mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--fg)]"><span>First-task goal · v{selectedOnboardingDraftRef.version}{!activeOnboardingRef ? " · saved version needs review" : ""}</span><button type="button" onClick={() => setSelectedOnboardingDraftRef(null)} className="text-[var(--text-link)]">Remove first-task goal link</button></div> : null}
-                  {pendingOnboardingDraft ? <section role="alertdialog" aria-modal="false" aria-label="Replace unsent task" className="mx-3 mt-3 border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]"><p>Replace the unsent task with your saved first task draft?</p><div className="mt-2 flex gap-3"><button type="button" onClick={() => setPendingOnboardingDraft(null)}>Keep current task</button><button type="button" onClick={() => applyOnboardingDraft(pendingOnboardingDraft, true)}>Replace with saved draft</button></div></section> : null}
-                  {conversationMode === "chat" && chat.messages.length > 0 ? (
-                    <div className="flex justify-end px-3 sm:px-5 xl:px-8 pt-2">
+                }
+              />
+            ) : (!roomRoute.ready ||
+                (teamIdentityAvailable && (!teamDirectory.verified || teamDirectory.error))) &&
+              mainView !== "team" ? (
+              <section
+                className="m-4 min-w-0 p-6 text-sm text-[var(--fg)]"
+                aria-label="Workspace verification"
+              >
+                <h1 className="text-xl font-medium">
+                  {teamDirectory.loading || roomRoute.pending
+                    ? "Checking workspace access…"
+                    : "Workspace access could not be verified"}
+                </h1>
+                {teamDirectory.error || (!roomRoute.ready && !teamDirectory.loading) ? (
+                  <>
+                    <p className="mt-3 text-[var(--muted-foreground-2)]">
+                      {teamDirectory.error ??
+                        "This room link is invalid or its workspace is unavailable to your account. Links do not grant access."}
+                    </p>
+                    <button
+                      type="button"
+                      className="mt-4 min-h-11 border border-[var(--border-1)] px-4"
+                      onClick={() => {
+                        void teamDirectory.refresh();
+                      }}
+                    >
+                      Retry workspace access
+                    </button>
+                    <button
+                      type="button"
+                      className="ml-3 min-h-11 border border-[var(--border-1)] px-4"
+                      onClick={() => {
+                        roomRoute.clear();
+                        teamDirectory.selectWorkspace("");
+                      }}
+                    >
+                      Open personal workspace
+                    </button>
+                  </>
+                ) : (
+                  <p role="status" className="mt-3">
+                    Your selected workspace is being checked before conversations load.
+                  </p>
+                )}
+              </section>
+            ) : restrictedTeamMember &&
+              !teamWorkspaceId &&
+              !["team", "providers", "memory"].includes(mainView) ? (
+              <TeamWorkspaceView
+                actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                invitationToken={invitationToken}
+                onOpenAgents={() => openView("custom-agents")}
+                onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
+                onInvitationAccepted={(id) => {
+                  setInvitationToken("");
+                  void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
+                }}
+                onSelectWorkspace={(id) => {
+                  roomRoute.clearForWorkspaceSelection(id);
+                  void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
+                }}
+                onChanged={() => {
+                  void teamDirectory.refresh();
+                }}
+              />
+            ) : personalOnlyNotice ? (
+              <section
+                className="m-4 min-w-0 p-6 text-sm text-[var(--fg)]"
+                aria-label="Personal workspace feature"
+              >
+                <h1 className="text-xl font-medium">
+                  Open this feature in your personal workspace
+                </h1>
+                <p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">
+                  This view uses personal or deployment settings. Team messages, context and results
+                  stay in the selected team’s shared chat and Work views.
+                </p>
+                <button
+                  type="button"
+                  className="mt-4 min-h-11 border border-[var(--border-1)] px-4"
+                  onClick={() => {
+                    roomRoute.clear();
+                    teamDirectory.selectWorkspace("");
+                  }}
+                >
+                  Switch to personal workspace
+                </button>
+                <button
+                  type="button"
+                  className="ml-3 min-h-11 border border-[var(--border-1)] px-4"
+                  onClick={() => openView("threads")}
+                >
+                  Open team chat
+                </button>
+              </section>
+            ) : mainView === "operations" ? (
+              <OperationalInboxView
+                key={teamWorkspaceId || "personal"}
+                workspaceId={teamWorkspaceId || undefined}
+                onOpenApprovals={() => openView("approvals")}
+                onOpenAutomation={(automationId) => {
+                  setSelectedAutomationId(automationId ?? null);
+                  openView("automations");
+                }}
+                onOpenRun={(runId, sessionId) => {
+                  void openOperationalRun(runId, sessionId);
+                }}
+                onOpenHandoff={(roomId, handoffId) => {
+                  roomRoute.clear();
+                  setSharedRoomId(roomId);
+                  setSharedHandoffId(handoffId);
+                  setSharedEmployeeId(undefined);
+                  openView("threads");
+                }}
+                onOpenActivity={() => openView("activity")}
+              />
+            ) : mainView === "inbox" ? null : mainView === "work" ? (
+              <div className="flex min-h-0 flex-1 p-3 gap-3 overflow-hidden">
+                <div id="work-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                  {teamWorkspaceId ? (
+                    <aside className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3 text-xs">
+                      <p>
+                        Plan your first team task with optional role and employee choices. Saved
+                        drafts start no work.
+                      </p>
                       <button
                         type="button"
-                        onClick={() => setShowClearModal(true)}
-                        disabled={clearing || isSubmitting}
-                        className="text-[10px] font-mono text-[var(--muted-foreground-3)] hover:text-[var(--fg)] disabled:opacity-50"
+                        disabled={authMode !== "better-auth"}
+                        className="min-h-11 border border-[var(--line)] px-3 disabled:opacity-50"
+                        onClick={() => setShowFirstRun(true)}
                       >
-                        Clear conversation
+                        {authMode === "better-auth"
+                          ? "Set up a team task"
+                          : "Saved setup requires email sign-in"}
                       </button>
-                    </div>
+                    </aside>
                   ) : null}
-                  {conversationMode === "chat" ? (
-                    <div className={
-                      chat.messages.length === 0 && !reviewThreadId
-                        ? "flex min-h-0 flex-auto flex-col items-center [justify-content:safe_center] gap-5 px-3 sm:px-5 xl:flex-1 xl:overflow-y-auto xl:px-8 py-5"
-                        : "shrink-0 px-3 sm:px-5 xl:px-8 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-                    }>
-                      {chat.messages.length === 0 ? (
-                        <div className="contents group-has-[[data-browser-expanded]]/thread:hidden"><AgentChatEmptyState agent={chatAgent} onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")} /></div>
-                      ) : null}
-                      {privateDataEnabled && chatAgentName && !busy && !chat.error &&
-                        (chat.messages.length === 0 || chat.messages.at(-1)?.role === "assistant") ? (
-                        <ChatSuggestions agentName={chatAgentName} refreshKey={chat.messages.at(-1)?.id ?? "empty"} busy={busy} hidden={!composerVisible || task.trim() !== ""} onPick={pickSuggestion} />
-                      ) : null}
-                      <AgentComposerShell
-                        key={composerScope}
-                        agentName={employeeName}
-                        agents={mentionableAgents}
-                        value={composerVisible ? task : ""}
-                        onChange={setTask}
-                        onPrepareWork={() => setConversationMode("work")}
-                        onSubmit={submitTask}
-                        onVideoHandoff={composerVisible && videoHandoffScope === composerScope ? consumeVideoHandoff : undefined}
-                        onStop={() => { chatQueueStopVersion.current += 1; setChatQueuePaused(true); void chat.stop(); }}
-                        onRetry={() => { void chat.regenerate(); }}
-                        busy={!composerVisible || isSubmitting || clearing || threadLinkPending}
-                        streaming={chat.isStreaming || chat.isRecovering || chat.status === "streaming" || chat.status === "submitted"}
-                        failed={Boolean(chat.error)}
-                        queue={{
-                          items: chatQueueItems.filter((item) => item.scope === composerScope),
-                          paused: chatQueuePaused,
-                          onEnqueue: enqueueChatMessage,
-                          onEditItem: editQueuedChatMessage,
-                          onRemoveItem: removeQueuedChatMessage,
-                        }}
-                        lookups={chatLookups}
-                        computerRunId={privateDataEnabled && !teamWorkspaceId && chatAgentName && chatAgentName !== "default" && composerVisible && reviewRun?.computer && reviewRun.status === "running" ? reviewRun.runId : undefined}
-                        onToggleLookup={(id) => setChatLookupIds((current) => current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id])}
-                      />
-                    </div>
-                  ) : (
-                  <TaskComposer
-                    onRepeat={privateDataEnabled && !teamWorkspaceId && !appToolsWork && runTarget === "sandbox" && !useCloudComputer ? () => {
-                      const normalizedRepoUrl = normalizeRepositoryInput(repoUrl);
-                      if (executionTargetKind === "repository" && !normalizedRepoUrl) { setNotice(REPOSITORY_INPUT_ERROR); return; }
-                      const deliverables = parseArtifactDeliverables(artifactDeliverables);
-                      if (executionTargetKind === "artifact-workspace" && !deliverables.success) { setNotice("Choose valid deliverable paths before creating a routine."); return; }
-                      const fields = executionTargetKind === "repository"
-                        ? buildExecutionTargetFields({ kind: "repository", repoUrl: normalizedRepoUrl ?? repoUrl.trim(), baseBranch: baseBranch.trim() || "main" })
-                        : buildExecutionTargetFields({ kind: "artifact-workspace", workspaceName: artifactWorkspaceName, expectedDeliverables: deliverables.data ?? [] });
-                      setRepeatSource({ prompt: task.trim(), executionTarget: fields.executionTarget, customAgentId: customAgentId || undefined });
-                    } : undefined}
-                    blockedReason={onboardingExecutionIssue ?? (useCloudComputer && envVars.some((entry) => entry.name.trim() !== "") ? "Remove the environment variables or turn off the cloud computer before sending." : null)}
-                    appToolsWork={appToolsWork}
-                    onAppToolsWorkChange={(value) => {
-                      setAppToolsWork(value);
-                      if (value) setComputerDraftScope(null);
+                  {showEmployeeOnboarding ? (
+                    <EmployeeOnboarding
+                      onSelect={setupEmployee}
+                      onSkip={dismissEmployeeOnboarding}
+                    />
+                  ) : null}
+                  <WorkView
+                    key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
+                    routinesEnabled={privateDataEnabled && !teamWorkspaceId}
+                    routinesRefreshToken={refreshToken}
+                    onRepeatTask={
+                      !teamWorkspaceId
+                        ? (run) => setRepeatSource(routineSourceFromRun(run))
+                        : undefined
+                    }
+                    view={workViewMode}
+                    onViewChange={setWorkViewMode}
+                    sidebarCollapsed={workPanelCollapsed}
+                    onToggleSidebar={toggleWorkPanelCollapsed}
+                    onScopeChange={handleScopeChange}
+                    employees={workEmployees}
+                    // Browsing the org chart must not rewrite the composer's bot or model settings.
+                    onOpenEmployee={(id) => {
+                      setInitialEmployeeId(id);
+                      openView("custom-agents");
                     }}
-                    appToolsWorkIssue={appToolsWorkIssue(appToolsContext)}
-                    onOpenEmployeeTools={() => openView("employee-tools")}
-                    repoUrl={repoUrl}
-                    task={composerVisible ? task : ""}
-                    baseBranch={baseBranch}
-                    publishPullRequest={publishPullRequest}
-                    reviewAfterPublish={reviewAfterPublish}
-                    harness={harness}
-                    busy={busy}
-                    repoSuggestions={repoSuggestions}
-                    skills={selectableSkills}
-                    selectedSkillIds={selectedSkillIds}
-                    onToggleSkill={(id) =>
-                      setSelectedSkillIds((current) =>
-                        current.includes(id)
-                          ? current.filter((entry) => entry !== id)
-                          : [...current, id],
+                    // The approvals queue is personal-only; team workspaces would land on a notice.
+                    onOpenApprovals={teamWorkspaceId ? undefined : () => setMainView("approvals")}
+                    onOpenChief={
+                      teamWorkspaceId
+                        ? undefined
+                        : () => {
+                            void handleSelectSession("default");
+                            openView("threads");
+                          }
+                    }
+                    onOpenChiefPage={teamWorkspaceId ? undefined : () => openView("chief-of-staff")}
+                    // In a team workspace only owners and admins configure employees.
+                    onHireEmployee={
+                      teamWorkspaceId &&
+                      teamWorkspace?.membership.role !== "owner" &&
+                      teamWorkspace?.membership.role !== "admin"
+                        ? undefined
+                        : () => openView("custom-agents")
+                    }
+                    onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
+                    workspaceId={teamWorkspaceId || undefined}
+                    workspaceName={teamWorkspace?.name}
+                    currentActorId={
+                      orchestratorName
+                        ? `human:${orchestratorName.trim().toLowerCase()}`
+                        : undefined
+                    }
+                    sharedTasks={sharedWork.tasks}
+                    sharedTasksLoading={sharedWork.loading}
+                    sharedTasksError={sharedWork.error ?? undefined}
+                    onCreateTask={(title, patch) => sharedWork.create(title, patch)}
+                    onUpdateTask={(id, patch) => {
+                      void sharedWork.update(id, patch);
+                    }}
+                    onArchiveTask={(id) => {
+                      void sharedWork.archive(id);
+                    }}
+                    onCommentTask={(id, text) => {
+                      void sharedWork.comment(id, text);
+                    }}
+                    agents={
+                      teamWorkspaceId
+                        ? mentionableAgents.map((agent) => ({ ...agent, id: `agent:${agent.id}` }))
+                        : mentionableAgents
+                    }
+                    onOpenTeam={() => openView("team")}
+                    onOpenSharedTask={(item) => {
+                      if (!item.roomId) {
+                        setMainView("work");
+                        return;
+                      }
+                      roomRoute.clear();
+                      setSharedRoomId(item.roomId);
+                      setSharedHandoffId(item.id);
+                      setMainView("threads");
+                    }}
+                    runs={retainedRuns}
+                    sessions={sessions}
+                    storedApprovals={visibleStoredApprovals}
+                    decidedApprovals={decidedStoredApprovals}
+                    runsDetailReady={runsDetailReady}
+                    selectionResolved={storedApprovalsSettled && listSettled}
+                    onMissingSelection={() =>
+                      applyWorkSelection(
+                        { view: workViewMode, task: null, tab: "steps" },
+                        "replace",
                       )
                     }
-                    isSubmitting={isSubmitting}
-                    clearing={clearing}
-                    executionTargetKind={executionTargetKind}
-                    onExecutionTargetKindChange={(value) => {
-                      setExecutionTargetKind(value);
-                      if (value === "artifact-workspace") {
-                        setPublishPullRequest(false);
-                        setRunSetup(false);
+                    pendingApprovals={pendingApprovals}
+                    requestedState={workInspectionRequest}
+                    onDecideApproval={decideApproval}
+                    onDecideStoredApproval={decideStoredApproval}
+                    claimConflicts={claimConflicts}
+                    approvalDecisions={{ ...decisions, ...storedDecisions }}
+                    approvalDecisionResults={Object.fromEntries(
+                      Object.entries(storedDecisionReceipts).map(([id, receipt]) => [
+                        id,
+                        receipt.result,
+                      ]),
+                    )}
+                    runsError={runsError}
+                    peekSessionId={selectedSessionId}
+                    peekNotice={notice}
+                    renderPeekContent={(task, tab) => {
+                      if (
+                        tab !== "steps" ||
+                        task.kind !== "session" ||
+                        task.id !== selectedSessionId ||
+                        sessionRegistryOwner !== orchestratorName ||
+                        agent.name !== chatAgentName ||
+                        !agent.identified ||
+                        agent.connectionError ||
+                        !chat.messages.length
+                      )
+                        return undefined;
+                      return (
+                        <>
+                          <StepTimeline
+                            messages={chat.messages}
+                            isStreaming={chat.isStreaming || chat.status === "streaming"}
+                            pendingApprovals={pendingApprovals}
+                            decisions={decisions}
+                            onDecideApproval={decideApproval}
+                            reviewAfterPublishById={reviewAfterPublishById}
+                          />
+                          {chatAgentName ? (
+                            <UiBlockQuestions
+                              key={chatAgentName}
+                              runId={chatAgentName}
+                              sessionId={selectedSessionId}
+                            />
+                          ) : null}
+                        </>
+                      );
+                    }}
+                    onSearchChange={(state) => writeWorkSearch(state, false)}
+                    onSearchRestore={(state) => writeWorkSearch(state, true)}
+                    onSelectTask={(id, kind) => {
+                      if (kind === "approval") {
+                        setMainView("approvals");
+                        return;
                       }
+                      void handleSelectSession(id);
+                      setMainView("threads");
                     }}
-                    artifactWorkspaceName={artifactWorkspaceName}
-                    onArtifactWorkspaceNameChange={setArtifactWorkspaceName}
-                    artifactDeliverables={artifactDeliverables}
-                    onArtifactDeliverablesChange={setArtifactDeliverables}
-                    runTarget={runTarget}
-                    onRunTargetChange={(value) => {
-                      taskRouteChosen.current = true;
-                      setRunTarget(value);
-                      if (value === "local") setComputerDraftScope(null);
+                    newTaskBlockedReason={taskCreationBlocker ?? undefined}
+                    onNewTask={taskCreationBlocker ? undefined : handleNewTask}
+                    onQuickAddTask={
+                      taskCreationBlocker
+                        ? undefined
+                        : async (taskText) => {
+                            const id = await handleNewTask();
+                            if (!id) return false;
+                            if (!orchestratorName) return false;
+                            const scope = composerDraftScope(orchestratorName, id);
+                            quickDraft.current = { scope, text: taskText };
+                            writeDraft(scope, taskText);
+                            setTask(taskText);
+                            return true;
+                          }
+                    }
+                    onOpenRunTab={(runId, tab) => {
+                      // Stay in Work: select the run itself so its steps and diff are loaded.
+                      applyWorkSelection(
+                        { view: workViewMode, task: runId, taskKind: "run", tab },
+                        "push",
+                      );
                     }}
-                    computer={useCloudComputer}
-                    onComputerChange={teamWorkspaceId ? undefined : (enabled) => setComputerDraftScope(enabled ? composerScope : null)}
-                    computerDisplay={computerDisplay}
-                    computerDisplayOptions={COMPUTER_DISPLAYS}
-                    onComputerDisplayChange={setComputerDisplay}
-                    localRunAvailable={localRunAvailable}
-                    localComputers={localComputers}
-                    targetMachineId={selectedLocalMachineId}
-                    onTargetMachineChange={selectLocalMachine}
-                    localComputersLoading={localComputersLoading}
-                    localComputersError={localComputersError}
-                    onRefreshLocalComputers={refreshLocalComputers}
-                    onRepoUrlChange={setRepoUrl}
-                    onTaskChange={setTask}
-                    onBaseBranchChange={setBaseBranch}
-                    onPublishPullRequestChange={(value) => {
-                      setPublishPullRequest(value);
-                      if (value) setReviewAfterPublish(true);
+                    onReviewApproval={(approvalId) => {
+                      // Stay in Work: the review is a tab on the same receipt.
+                      applyWorkSelection(
+                        {
+                          view: workViewMode,
+                          task: approvalId,
+                          taskKind: "approval",
+                          tab: "approval",
+                        },
+                        "push",
+                      );
                     }}
-                    onReviewAfterPublishChange={setReviewAfterPublish}
-                    runSetup={runSetup}
-                    onRunSetupChange={setRunSetup}
-                    attachments={attachments}
-                    attachmentsUploading={attachmentsUploading}
-                    onAttachFiles={attachFiles}
-                    onRemoveAttachment={removeAttachment}
-                    onHarnessChange={(value) => { taskRouteChosen.current = true; setHarness(value); }}
-                    customAgents={customAgentPickerOptions}
-                    customAgentId={customAgentId}
-                    projects={projectContexts}
-                    projectContextId={projectContextId}
-                    onProjectContextChange={setProjectContextId}
-                    onApplyProjectDefaults={(project) => {
-                      if (project.defaultCustomAgentId) setCustomAgentId(project.defaultCustomAgentId);
-                      if (project.defaultHarness) { taskRouteChosen.current = true; setHarness(project.defaultHarness); }
-                    }}
-                    customAgentsLoading={customAgentsLoading}
-                    onCustomAgentChange={setCustomAgentId}
-                    routing={{
-                      codingModel,
-                      connectionId,
-                      onCodingModelChange: (value) => { taskRouteChosen.current = true; setCodingModel(value); },
-                      onConnectionChange: (value) => { taskRouteChosen.current = true; setConnectionId(value); },
-                      reasoningEffort,
-                      onReasoningEffortChange: setReasoningEffort,
-                      modelSuggestions: codingModelSuggestions,
-                      connections: modelConnections,
-                    }}
-                    envVars={envVars}
-                    onEnvVarsChange={setEnvVars}
-                    variant={threadHasWork ? "docked" : "hero"}
-                    agentName={employeeName}
-                    examplePrompts={employeeExamples(activeEmployee)}
-                    onSubmit={submitTask}
-                    onClear={() => setShowClearModal(true)}
                   />
-                  )}
                 </div>
-                  </>
-                )}
-              </main>
-              {agentDetailsOpen ? (
-                <AgentDetailsPanel
-                  key={customAgentId || "shiba"}
-                  agent={activeEmployee}
-                  directoryLoading={customAgentsLoading && Boolean(customAgentId)}
-                  workspaceName={teamWorkspace?.name}
+              </div>
+            ) : mainView === "tasks" ? (
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                {showEmployeeOnboarding ? (
+                  <EmployeeOnboarding onSelect={setupEmployee} onSkip={dismissEmployeeOnboarding} />
+                ) : null}
+                <TasksHomeView
                   workspaceId={teamWorkspaceId || undefined}
-                  conversationId={botPage === "chat" ? selectedSessionId : undefined}
-                  ownerName={orchestratorName ?? undefined}
-                  editing={!teamWorkspaceId && !restrictedTeamMember}
-                  modelEdit={botModelEdit}
-                  runtime={{
-                    harness: activeEmployee?.config.harness ?? harness,
-                    sandboxProvider: activeEmployee?.config.sandboxProvider,
-                    localAvailable: localRunAvailable,
-                    paired: pairedLocalComputers,
-                    loading: localComputersLoading,
-                    error: localComputersError,
+                  task={composerVisible ? task : ""}
+                  onTaskChange={setTask}
+                  onAutomationDraft={(prompt) => {
+                    setAutomationDraft({ prompt, repoUrl });
+                    openView("automations");
                   }}
-                  runs={botRunRows}
-                  pendingApprovals={botPendingApprovals}
-                  runOutputs={botRunOutputs}
-                  runsScope={botRunsScope}
-                  onOpenRun={openRunInAnalytics}
-                  onOpenApprovals={() => setMainView("approvals")}
-                  onManageTools={activeEmployee ? () => openEmployeeToolPolicy(activeEmployee.id) : undefined}
-                  onConfigSave={activeEmployee ? (edit) => saveBotConfigEdit(activeEmployee.id, edit) : undefined}
-                  onLibrarySave={activeEmployee ? (deliverables) => saveBotLibrary(activeEmployee.id, deliverables) : undefined}
-                  onClose={() => setAgentDetailsOpen(false)}
-                  onEdit={() => {
-                    if (customAgentId) setInitialEmployeeId(customAgentId);
-                    openView("custom-agents");
+                  onOpenSuggestion={(item) => {
+                    if (item.kind === "setup") {
+                      const step = nudgeStatus?.steps.find(
+                        (candidate) => item.id === `setup:${candidate.id}`,
+                      );
+                      if (step) void resumeNudgeStep(step);
+                      else openFirstRun();
+                      return;
+                    }
+                    const view = item.action.payload.view;
+                    if (view && isNavId(view)) openView(view);
                   }}
+                  agents={customAgentRecords.map((profile) => ({
+                    id: profile.id,
+                    name: profile.config.name,
+                    slug: profile.slug,
+                    emoji: profile.config.emoji,
+                    defaultRepoUrl: profile.config.defaultRepoUrl,
+                    mascotPreset: profile.config.mascotPreset,
+                    avatar: profile.config.avatar,
+                    look: profile.config.look,
+                    role: employeeRole(profile.slug, profile.config.roleTemplateId),
+                  }))}
+                  agentsLoading={customAgentsLoading}
+                  selectedAgentId={customAgentId}
+                  onAgentChange={(id) => {
+                    const profile = customAgentRecords.find((candidate) => candidate.id === id);
+                    if (profile) {
+                      if (!customAgentId)
+                        builtinTaskDefaults.current = {
+                          harness,
+                          codingModel,
+                          connectionId,
+                          repoUrl,
+                          runTarget,
+                        };
+                      setCustomAgentId(profile.id);
+                      applyThreadProfile(profile);
+                      if (!profile.config.defaultRepoUrl && !repoUrl)
+                        setRepoUrl(repoSuggestions[0] ?? "");
+                    } else {
+                      setCustomAgentId("");
+                      const defaults = builtinTaskDefaults.current;
+                      setHarness(defaults?.harness ?? "opencode");
+                      setCodingModel(defaults?.codingModel ?? "");
+                      setConnectionId(defaults?.connectionId ?? "");
+                      setRepoUrl(defaults?.repoUrl ?? "");
+                      setRunTarget(defaults?.runTarget ?? "sandbox");
+                      setPublishPullRequest(false);
+                    }
+                    setNotice(null);
+                  }}
+                  repoUrl={repoUrl}
+                  repoSuggestions={repoSuggestions}
+                  onRepoUrlChange={setRepoUrl}
+                  runs={retainedRuns}
+                  approvals={visibleStoredApprovals}
+                  pendingApprovals={pendingApprovals}
+                  busy={busy}
+                  submitNotice={notice}
+                  route={{ harness, codingModel, connectionId, runTarget }}
+                  onOpenModels={() => {
+                    setSettingsSection("models");
+                    setMainView("settings");
+                  }}
+                  onOpenProviders={() => {
+                    setSettingsSection("providers");
+                    setMainView("settings");
+                  }}
+                  onSubmit={async (event, agentId) => {
+                    await submitTask(event, { forceWork: true, customAgentId: agentId });
+                  }}
+                  onOpenRun={(runId) => {
+                    void handleSelectSession(runId);
+                  }}
+                  onOpenApproval={() => setMainView("approvals")}
+                  onToggleAgents={toggleSessionsCollapsed}
+                  agentsOpen={!sessionsCollapsed}
                 />
-              ) : null}
-            </div>
-          ) : mainView === "activity" ? (
-            // Remount on session switch so the previous session's spine never
-            // renders as the new one's while its first fetch is in flight.
-            <div className="flex-1 overflow-y-auto">
-              <ActivityReportView
-                key={selectedSessionId}
-                sessionId={selectedSessionId}
-                sessionApiAvailable={sessionApiAvailable}
+              </div>
+            ) : mainView === "dashboard" || mainView === "home" ? (
+              <DashboardView
+                runs={retainedRuns}
+                pendingApprovals={pendingApprovals}
+                storedApprovals={visibleStoredApprovals}
+                decisions={decisions}
+                onDecideApproval={decideApproval}
+                storedDecisions={storedDecisions}
+                onDecideStoredApproval={decideStoredApproval}
+                claimConflicts={claimConflicts}
+                orchestratorName={orchestratorName}
+                agents={agentPrincipals}
+                workspaceId={teamWorkspaceId || undefined}
+                currentActorId={
+                  orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : undefined
+                }
+                sharedTasksLoading={Boolean(teamWorkspaceId && sharedWork.loading)}
+                scope={teamWorkspaceId ? "workspace" : "personal"}
+                launchBlocked={launchBlocked}
+                connectionLabel={connectionState}
+                connectionTone={
+                  identityError || agent.connectionError
+                    ? "error"
+                    : launchBlocked || !agent.identified
+                      ? "pending"
+                      : "ok"
+                }
+                runsError={runsError}
                 onNavigate={openView}
+                onNewTask={handleNewTask}
+                onInspectRun={openRunInAnalytics}
+                employees={workEmployees}
+                workspaceName={teamWorkspace?.name}
+                sharedTasks={sharedWork.tasks}
+                onOpenEmployee={(id) => {
+                  setInitialEmployeeId(id);
+                  openView("custom-agents");
+                }}
+                onOpenSharedTask={(item) => {
+                  if (!item.roomId) {
+                    applyWorkSelection({ view: workViewMode, task: item.id, tab: "steps" }, "push");
+                    setMainView("work");
+                    return;
+                  }
+                  roomRoute.clear();
+                  setSharedRoomId(item.roomId);
+                  setSharedHandoffId(item.id);
+                  setMainView("threads");
+                }}
               />
-              <div className="flex h-[max(520px,70vh)] flex-col">
-                <ActivityView
+            ) : mainView === "threads" && teamWorkspaceId ? (
+              <CollaborationView
+                key={`${orchestratorName}:${teamWorkspaceId}`}
+                workspaceId={teamWorkspaceId}
+                initialRoomId={roomRoute.roomId ?? sharedRoomId}
+                initialHandoffId={sharedHandoffId}
+                initialEmployeeId={sharedEmployeeId}
+                incomingMention={incomingRoomMention}
+                onMentionConsumed={(id) =>
+                  setRoomMention((current) => (current?.id === id ? undefined : current))
+                }
+                incomingTaskDraft={currentSlackTask ?? undefined}
+                onTaskDraftConsumed={(id) =>
+                  setIncomingSlackTask((current) => (current?.id === id ? null : current))
+                }
+                onRoomChange={(id) => {
+                  setSharedRoomId(id);
+                  roomRoute.onRoomChange(id);
+                }}
+                onOpenNotificationPreferences={
+                  teamWorkspaceId
+                    ? undefined
+                    : () => {
+                        setSettingsSection("notifications");
+                        openView("settings");
+                      }
+                }
+                renderApproval={(handoff) =>
+                  teamWorkspaceId &&
+                  handoff.senderActorId === `human:${orchestratorName?.trim().toLowerCase()}` ? (
+                    <RoomApprovalReview
+                      workspaceId={teamWorkspaceId}
+                      workspaceName={teamWorkspace?.name}
+                      roomId={handoff.roomId}
+                      handoffId={handoff.handoffId}
+                      actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                    />
+                  ) : null
+                }
+                renderExecution={(handoff) => (
+                  <RoomExecutionPanel
+                    key={`${handoff.handoffId}:${handoff.runId}:${handoff.execution?.approvalStatus}`}
+                    workspaceId={teamWorkspaceId}
+                    roomId={handoff.roomId}
+                    handoffId={handoff.handoffId}
+                    runId={handoff.runId}
+                  />
+                )}
+              />
+            ) : mainView === "threads" ? (
+              <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
+                {/* Mobile sessions drawer (below lg) */}
+                {mobileSessionsOpen ? (
+                  <div className="fixed inset-0 z-40 lg:hidden">
+                    <button
+                      type="button"
+                      aria-label="Close sessions"
+                      className="absolute inset-0 bg-[var(--overlay)]"
+                      onClick={() => setMobileSessionsOpen(false)}
+                    />
+                    <div className="absolute inset-y-0 left-0 shadow-[var(--sh-overlay)] bg-[var(--bg)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-enter-x">
+                      <SessionsSidebar
+                        variant="sessions"
+                        sessions={sessions}
+                        agents={agentPrincipals}
+                        selectedId={selectedRunId ?? selectedSessionId}
+                        onSelect={handleSelectSession}
+                        onNewTask={handleNewTask}
+                        connectionLabel={connectionState}
+                        connectionTone={
+                          identityError || agent.connectionError
+                            ? "error"
+                            : launchBlocked || !agent.identified
+                              ? "pending"
+                              : "ok"
+                        }
+                        setupDone={setupDone}
+                        setupTotal={SETUP_TOTAL_STEPS}
+                        onOpenSetup={() => {
+                          setMobileSessionsOpen(false);
+                          openFirstRun();
+                        }}
+                        isMobileDrawer={true}
+                        onToggleCollapse={() => setMobileSessionsOpen(false)}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* CENTER: conversation timeline + composer */}
+                <main
+                  className={`group/thread flex min-h-full min-w-0 shrink-0 flex-col bg-[var(--bg)] xl:min-h-0 ${conversationMode === "chat" ? "flex-[1_0_auto] xl:flex-1 xl:overflow-y-auto" : "flex-1 overflow-hidden"}`}
+                  aria-busy={busy}
+                >
+                  {botPage !== "chat" ? (
+                    <BotThreadlessState
+                      name={chatAgent.name}
+                      slug={activeEmployee?.slug}
+                      role={chatAgent.role}
+                      agentId={chatAgent.id}
+                      mascotPreset={chatAgent.mascotPreset}
+                      look={chatAgent.look}
+                      avatar={chatAgent.avatar}
+                      busy={threadLinkPending}
+                      state={botPage}
+                      message={botPageMessage ?? undefined}
+                      onStart={() => void startSidebarAgentThread(activeEmployee)}
+                    />
+                  ) : (
+                    <>
+                      <AgentChatHeader
+                        sideQuestion={
+                          sessionCustomAgentId &&
+                          selectedSessionId !== "default" &&
+                          !teamWorkspaceId
+                            ? { employeeId: sessionCustomAgentId, threadId: selectedSessionId }
+                            : undefined
+                        }
+                        agent={chatAgent}
+                        thread={
+                          selectedSessionId !== "default" && activeWebSession
+                            ? {
+                                name: activeWebSession.name,
+                                state:
+                                  chat.isStreaming ||
+                                  chat.status === "streaming" ||
+                                  chat.status === "submitted"
+                                    ? "working"
+                                    : pendingApprovals.length + threadStoredApprovals.length > 0
+                                      ? "waiting"
+                                      : "idle",
+                              }
+                            : undefined
+                        }
+                        participants={[
+                          { id: "you", name: "You" },
+                          { id: chatAgent.id, name: chatAgent.name },
+                        ]}
+                        panelOpen={agentDetailsOpen}
+                        onTogglePanel={() => setAgentDetailsOpen((open) => !open)}
+                        // Only offer task details when this thread is backed by a real run.
+                        onOpenTaskDetails={
+                          chatDetailsRunId
+                            ? () => {
+                                applyWorkSelection(
+                                  {
+                                    view: "board",
+                                    task: chatDetailsRunId,
+                                    taskKind: "run",
+                                    tab: "steps",
+                                  },
+                                  "push",
+                                );
+                                setMainView("work");
+                              }
+                            : undefined
+                        }
+                        workspaceLabel={teamWorkspace?.name ?? "Personal"}
+                        threadAccessory={
+                          sessionApiAvailable &&
+                          activeWebSession &&
+                          selectedSessionId !== "default" ? (
+                            <ThreadTitleEditor
+                              key={selectedSessionId}
+                              sessionId={selectedSessionId}
+                              name={activeWebSession.name}
+                              onRenamed={(renamed) =>
+                                setWebSessions((current) => applyThreadRename(current, renamed))
+                              }
+                            />
+                          ) : undefined
+                        }
+                        actions={[
+                          ...(sessionsCollapsed
+                            ? [{ label: "Show sidebar", onSelect: toggleSessionsCollapsed }]
+                            : []),
+                          {
+                            label: "Start shared conversation",
+                            onSelect: () => {
+                              setNotice(
+                                "Choose a team workspace, then start a shared conversation. Your private messages are not copied.",
+                              );
+                              openView("team");
+                            },
+                          },
+                          { label: "Edit agent", onSelect: () => openView("custom-agents") },
+                        ]}
+                      />
+                      {showEmployeeOnboarding ? (
+                        <div className="max-h-[65vh] shrink-0 overflow-y-auto">
+                          <EmployeeOnboarding
+                            onSelect={setupEmployee}
+                            onSkip={dismissEmployeeOnboarding}
+                          />
+                        </div>
+                      ) : null}
+                      {/* PENDING APPROVALS STRIP */}
+                      {pendingApprovalCount > 0 || approvalAnnouncement ? (
+                        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-1)] px-3 py-2 sm:px-5 xl:px-6">
+                          <p
+                            className="text-sm font-medium text-[var(--fg)]"
+                            role="status"
+                            aria-live="polite"
+                          >
+                            {pendingApprovalCount > 0 ? (
+                              <span className="flex items-center gap-2 text-[var(--warning-fg)]">
+                                <span className="w-2.5 h-2.5 rounded-full bg-[var(--warning-fg)] animate-pulse" />
+                                {hasSignInApproval && pendingApprovalCount === 1
+                                  ? "Saved sign-in waiting for your approval."
+                                  : `${pendingApprovalCount} ${hasSignInApproval ? "request" : "task"}${pendingApprovalCount === 1 ? "" : "s"} waiting for your approval.`}
+                              </span>
+                            ) : (
+                              <span className="text-[var(--success-fg)] flex items-center gap-2">
+                                <svg
+                                  aria-hidden="true"
+                                  className="w-4 h-4"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M5 13l4 4L19 7"
+                                  />
+                                </svg>
+                                {approvalAnnouncement}
+                              </span>
+                            )}
+                          </p>
+                          {visibleStoredApprovals.length > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => setMainView("approvals")}
+                              className="min-h-9 shrink-0 rounded-[var(--radius-button)] px-3 text-xs font-medium text-[var(--warning-fg)] transition-colors hover:bg-[var(--secondary)] touch:min-h-11"
+                            >
+                              Review
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      {/* NOTICES / ERRORS */}
+                      {notice || chat.error || runsError ? (
+                        <div className="px-3 sm:px-5 xl:px-6 pt-3 flex flex-col gap-2 shrink-0">
+                          {notice ? (
+                            <div
+                              role="status"
+                              aria-live="polite"
+                              className="text-xs text-[var(--muted-foreground-2)] bg-[var(--card)] p-3 rounded-[var(--radius-button)] border border-[var(--border-1)] flex items-start gap-2"
+                            >
+                              <svg
+                                aria-hidden="true"
+                                className="w-4 h-4 text-[var(--text-link)] shrink-0 mt-0.5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                                />
+                              </svg>
+                              <div className="break-words">{notice}</div>
+                            </div>
+                          ) : null}
+                          {chat.error ? (
+                            <div
+                              role="alert"
+                              className="text-xs text-[var(--destructive-fg)] bg-[var(--destructive-soft)] p-3 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] flex items-start gap-2"
+                            >
+                              <svg
+                                aria-hidden="true"
+                                className="w-4 h-4 text-[var(--destructive)] shrink-0 mt-0.5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                                />
+                              </svg>
+                              <div className="break-words">Chat error: {chat.error.message}</div>
+                            </div>
+                          ) : null}
+                          {runsError ? (
+                            <div className="text-xs text-[var(--destructive-fg)] bg-[var(--destructive-soft)] p-3 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] flex items-start gap-2">
+                              <svg
+                                aria-hidden="true"
+                                className="w-4 h-4 text-[var(--destructive)] shrink-0 mt-0.5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                                />
+                              </svg>
+                              <div className="break-words">Runs registry: {runsError}</div>
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      <details
+                        className={`${runtimeMainEmployee ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}
+                      >
+                        <summary className="cursor-pointer select-none text-[11px] font-medium text-[var(--muted-foreground-3)] transition-colors hover:text-[var(--fg)]">
+                          Task history · {taskHistoryItems.length}
+                        </summary>
+                        <div className="mt-3 max-h-[35vh] overflow-y-auto">
+                          <TaskHistory
+                            tasks={taskHistoryItems}
+                            loading={taskHistoryLoading}
+                            error={taskHistoryError}
+                            onRetry={retryTaskHistory}
+                            onCancel={cancelTaskHistory}
+                            onSelectRun={openRunInAnalytics}
+                          />
+                        </div>
+                      </details>
+
+                      {runtimeMainEmployee ? (
+                        <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 py-4 sm:px-5 xl:px-8">
+                          <ConversationModeSwitch
+                            value={conversationMode}
+                            onChange={setConversationMode}
+                            disabled={false}
+                          />
+                          <BotRuntimeChat
+                            key={`${runtimeMainEmployee.id}:${selectedSessionId}`}
+                            agentId={runtimeMainEmployee.id}
+                            workspaceId={teamWorkspaceId || undefined}
+                            conversationId={selectedSessionId}
+                            variant="main"
+                            draft={task}
+                            onDraftChange={setTask}
+                            employeeNames={employeeNameById}
+                            employee={{
+                              ...chatAgent,
+                              slug: runtimeMainEmployee.slug,
+                              roleTemplateId: runtimeMainEmployee.config.roleTemplateId,
+                            }}
+                          />
+                        </div>
+                      ) : null}
+
+                      {/* TIMELINE (scrollable) — hidden on the empty-state hero */}
+                      <div
+                        className={`min-h-0 px-3 sm:px-5 xl:px-8 py-5 ${conversationMode === "chat" ? "flex-auto xl:flex-1 xl:overflow-y-auto xl:overscroll-contain" : "flex-1 overflow-y-auto overscroll-contain"} ${threadHasWork ? "" : "hidden"}`}
+                        style={runtimeMainEmployee ? { display: "none" } : undefined}
+                      >
+                        {conversationMode === "chat" ? (
+                          <RemoteAgentStream stream={realtimeRemoteStream} />
+                        ) : null}
+                        {privateDataEnabled && chatAgentName && conversationMode !== "chat" ? (
+                          <UiBlockQuestions
+                            key={chatAgentName}
+                            runId={chatAgentName}
+                            sessionId={selectedSessionId}
+                          />
+                        ) : null}
+                        {chat.messages.length > 0 ? (
+                          <StepTimeline
+                            messages={chat.messages}
+                            isStreaming={chat.isStreaming || chat.status === "streaming"}
+                            pendingApprovals={pendingApprovals}
+                            decisions={decisions}
+                            onDecideApproval={decideApproval}
+                            reviewAfterPublishById={reviewAfterPublishById}
+                            starters={STARTER_TEMPLATES}
+                            onStarter={(starterTask) => {
+                              setTask(starterTask);
+                            }}
+                          />
+                        ) : null}
+                        {reviewThreadId ? (
+                          <div className="mt-4 flex flex-col gap-3">
+                            <RunProgressCard
+                              run={reviewRun}
+                              sessionId={selectedSessionId}
+                              onCancel={retainedReviewRun ? cancelRun : undefined}
+                              cancelling={cancellingRunId === reviewRun?.runId}
+                              publicationApprovals={storedApprovals}
+                              onReviewPublication={(approvalId) => {
+                                applyWorkSelection(
+                                  {
+                                    view: "board",
+                                    task: approvalId,
+                                    taskKind: "approval",
+                                    tab: "approval",
+                                  },
+                                  "push",
+                                );
+                                setMainView("work");
+                              }}
+                            />
+                            <RunUsageCard runs={retainedRuns} />
+                            <PullRequestCard
+                              threadId={reviewThreadId}
+                              sessionId={selectedSessionId}
+                              fallbackPullUrl={reviewRun?.pullUrl}
+                              publishRequested={reviewRun?.publishPullRequest === true}
+                            />
+                            <ReviewFindings
+                              threadId={reviewThreadId}
+                              sessionId={selectedSessionId}
+                              reviewAfterPublish={reviewRun?.reviewAfterPublish === true}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {privateDataEnabled &&
+                      !runtimeMainEmployee &&
+                      !threadLinkPending &&
+                      conversationMode === "chat" ? (
+                        <BrowserPanel key={orchestratorName} sessionId={selectedSessionId} />
+                      ) : null}
+
+                      {/* COMPOSER — hero when the session is empty, docked once the run is going */}
+                      <div
+                        className={
+                          chat.messages.length === 0 && !reviewThreadId
+                            ? `flex flex-col min-h-0 ${conversationMode === "chat" ? "flex-auto xl:flex-1" : "flex-1"}`
+                            : "shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
+                        }
+                        style={runtimeMainEmployee ? { display: "none" } : undefined}
+                      >
+                        {conversationMode === "chat" ? (
+                          <ConversationRoomPresence
+                            status={realtimeStatus}
+                            viewers={realtimeViewers}
+                            viewerId={realtimeViewerId}
+                          />
+                        ) : null}
+                        <ConversationModeSwitch
+                          value={conversationMode}
+                          onChange={setConversationMode}
+                          disabled={
+                            chat.isStreaming ||
+                            chat.status === "streaming" ||
+                            chat.status === "submitted"
+                          }
+                        />
+                        {firstRunProgress?.draftTask ? (
+                          <section
+                            aria-label="Saved first task draft"
+                            className="mx-3 mt-3 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]"
+                          >
+                            <strong>
+                              {firstRunProgress.draftTask.preparedAt
+                                ? "First task draft saved"
+                                : "First task setup saved"}
+                            </strong>
+                            <p className="mt-1 break-words">
+                              {firstRunProgress.draftTask.goal ||
+                                "Continue shaping your first outcome."}
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-3">
+                              <button
+                                type="button"
+                                onClick={openFirstRun}
+                                className="text-[var(--text-link)]"
+                              >
+                                Review setup draft
+                              </button>
+                              {preparedOnboardingSelection ? (
+                                <button
+                                  type="button"
+                                  onClick={() => applyOnboardingDraft(preparedOnboardingSelection)}
+                                  className="text-[var(--text-link)]"
+                                >
+                                  Use first task draft
+                                </button>
+                              ) : null}
+                            </div>
+                            <p className="mt-2 text-[var(--muted-foreground-2)]">
+                              Saved brief only. Employee configuration and access are checked before
+                              work starts.
+                            </p>
+                            {firstRunProgress.draftTask.employeeTemplateId &&
+                            !firstRunProgress.draftTask.employeeId ? (
+                              <button
+                                type="button"
+                                className="mt-2 text-[var(--text-link)]"
+                                onClick={() => {
+                                  setInitialEmployeeTemplateId(
+                                    firstRunProgress.draftTask?.employeeTemplateId ?? null,
+                                  );
+                                  openView("custom-agents");
+                                }}
+                              >
+                                Configure suggested employee
+                              </button>
+                            ) : null}
+                          </section>
+                        ) : null}
+                        {composerVisible && selectedOnboardingDraftRef ? (
+                          <div
+                            role="group"
+                            aria-label="Selected first-task goal"
+                            className="mx-3 mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--fg)]"
+                          >
+                            <span>
+                              First-task goal · v{selectedOnboardingDraftRef.version}
+                              {!activeOnboardingRef ? " · saved version needs review" : ""}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOnboardingDraftRef(null)}
+                              className="text-[var(--text-link)]"
+                            >
+                              Remove first-task goal link
+                            </button>
+                          </div>
+                        ) : null}
+                        {pendingOnboardingDraft ? (
+                          <section
+                            role="alertdialog"
+                            aria-modal="false"
+                            aria-label="Replace unsent task"
+                            className="mx-3 mt-3 border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]"
+                          >
+                            <p>Replace the unsent task with your saved first task draft?</p>
+                            <div className="mt-2 flex gap-3">
+                              <button type="button" onClick={() => setPendingOnboardingDraft(null)}>
+                                Keep current task
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => applyOnboardingDraft(pendingOnboardingDraft, true)}
+                              >
+                                Replace with saved draft
+                              </button>
+                            </div>
+                          </section>
+                        ) : null}
+                        {conversationMode === "chat" && chat.messages.length > 0 ? (
+                          <div className="flex justify-end px-3 sm:px-5 xl:px-8 pt-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowClearModal(true)}
+                              disabled={clearing || isSubmitting}
+                              className="text-[10px] font-mono text-[var(--muted-foreground-3)] hover:text-[var(--fg)] disabled:opacity-50"
+                            >
+                              Clear conversation
+                            </button>
+                          </div>
+                        ) : null}
+                        {conversationMode === "chat" ? (
+                          <div
+                            className={
+                              chat.messages.length === 0 && !reviewThreadId
+                                ? "flex min-h-0 flex-auto flex-col items-center [justify-content:safe_center] gap-5 px-3 sm:px-5 xl:flex-1 xl:overflow-y-auto xl:px-8 py-5"
+                                : "shrink-0 px-3 sm:px-5 xl:px-8 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                            }
+                          >
+                            {chat.messages.length === 0 ? (
+                              <div className="contents group-has-[[data-browser-expanded]]/thread:hidden">
+                                <AgentChatEmptyState
+                                  agent={chatAgent}
+                                  onOpenToolPolicy={
+                                    teamWorkspaceId ? undefined : () => openView("employee-tools")
+                                  }
+                                />
+                              </div>
+                            ) : null}
+                            {privateDataEnabled &&
+                            chatAgentName &&
+                            !busy &&
+                            !chat.error &&
+                            (chat.messages.length === 0 ||
+                              chat.messages.at(-1)?.role === "assistant") ? (
+                              <ChatSuggestions
+                                agentName={chatAgentName}
+                                refreshKey={chat.messages.at(-1)?.id ?? "empty"}
+                                busy={busy}
+                                hidden={!composerVisible || task.trim() !== ""}
+                                onPick={pickSuggestion}
+                              />
+                            ) : null}
+                            <AgentComposerShell
+                              key={composerScope}
+                              agentName={employeeName}
+                              agents={mentionableAgents}
+                              value={composerVisible ? task : ""}
+                              onChange={setTask}
+                              onPrepareWork={() => setConversationMode("work")}
+                              onSubmit={submitTask}
+                              onVideoHandoff={
+                                composerVisible && videoHandoffScope === composerScope
+                                  ? consumeVideoHandoff
+                                  : undefined
+                              }
+                              onStop={() => {
+                                chatQueueStopVersion.current += 1;
+                                setChatQueuePaused(true);
+                                void chat.stop();
+                              }}
+                              onRetry={() => {
+                                void chat.regenerate();
+                              }}
+                              busy={
+                                !composerVisible || isSubmitting || clearing || threadLinkPending
+                              }
+                              streaming={
+                                chat.isStreaming ||
+                                chat.isRecovering ||
+                                chat.status === "streaming" ||
+                                chat.status === "submitted"
+                              }
+                              failed={Boolean(chat.error)}
+                              queue={{
+                                items: chatQueueItems.filter(
+                                  (item) => item.scope === composerScope,
+                                ),
+                                paused: chatQueuePaused,
+                                onEnqueue: enqueueChatMessage,
+                                onEditItem: editQueuedChatMessage,
+                                onRemoveItem: removeQueuedChatMessage,
+                              }}
+                              lookups={chatLookups}
+                              computerRunId={
+                                privateDataEnabled &&
+                                !teamWorkspaceId &&
+                                chatAgentName &&
+                                chatAgentName !== "default" &&
+                                composerVisible &&
+                                reviewRun?.computer &&
+                                reviewRun.status === "running"
+                                  ? reviewRun.runId
+                                  : undefined
+                              }
+                              onToggleLookup={(id) =>
+                                setChatLookupIds((current) =>
+                                  current.includes(id)
+                                    ? current.filter((entry) => entry !== id)
+                                    : [...current, id],
+                                )
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <TaskComposer
+                            onRepeat={
+                              privateDataEnabled &&
+                              !teamWorkspaceId &&
+                              !appToolsWork &&
+                              runTarget === "sandbox" &&
+                              !useCloudComputer
+                                ? () => {
+                                    const normalizedRepoUrl = normalizeRepositoryInput(repoUrl);
+                                    if (
+                                      executionTargetKind === "repository" &&
+                                      !normalizedRepoUrl
+                                    ) {
+                                      setNotice(REPOSITORY_INPUT_ERROR);
+                                      return;
+                                    }
+                                    const deliverables =
+                                      parseArtifactDeliverables(artifactDeliverables);
+                                    if (
+                                      executionTargetKind === "artifact-workspace" &&
+                                      !deliverables.success
+                                    ) {
+                                      setNotice(
+                                        "Choose valid deliverable paths before creating a routine.",
+                                      );
+                                      return;
+                                    }
+                                    const fields =
+                                      executionTargetKind === "repository"
+                                        ? buildExecutionTargetFields({
+                                            kind: "repository",
+                                            repoUrl: normalizedRepoUrl ?? repoUrl.trim(),
+                                            baseBranch: baseBranch.trim() || "main",
+                                          })
+                                        : buildExecutionTargetFields({
+                                            kind: "artifact-workspace",
+                                            workspaceName: artifactWorkspaceName,
+                                            expectedDeliverables: deliverables.data ?? [],
+                                          });
+                                    setRepeatSource({
+                                      prompt: task.trim(),
+                                      executionTarget: fields.executionTarget,
+                                      customAgentId: customAgentId || undefined,
+                                    });
+                                  }
+                                : undefined
+                            }
+                            blockedReason={
+                              onboardingExecutionIssue ??
+                              (useCloudComputer && envVars.some((entry) => entry.name.trim() !== "")
+                                ? "Remove the environment variables or turn off the cloud computer before sending."
+                                : null)
+                            }
+                            appToolsWork={appToolsWork}
+                            onAppToolsWorkChange={(value) => {
+                              setAppToolsWork(value);
+                              if (value) setComputerDraftScope(null);
+                            }}
+                            appToolsWorkIssue={appToolsWorkIssue(appToolsContext)}
+                            onOpenEmployeeTools={() => openView("employee-tools")}
+                            repoUrl={repoUrl}
+                            task={composerVisible ? task : ""}
+                            baseBranch={baseBranch}
+                            publishPullRequest={publishPullRequest}
+                            reviewAfterPublish={reviewAfterPublish}
+                            harness={harness}
+                            busy={busy}
+                            repoSuggestions={repoSuggestions}
+                            skills={selectableSkills}
+                            selectedSkillIds={selectedSkillIds}
+                            onToggleSkill={(id) =>
+                              setSelectedSkillIds((current) =>
+                                current.includes(id)
+                                  ? current.filter((entry) => entry !== id)
+                                  : [...current, id],
+                              )
+                            }
+                            isSubmitting={isSubmitting}
+                            clearing={clearing}
+                            executionTargetKind={executionTargetKind}
+                            onExecutionTargetKindChange={(value) => {
+                              setExecutionTargetKind(value);
+                              if (value === "artifact-workspace") {
+                                setPublishPullRequest(false);
+                                setRunSetup(false);
+                              }
+                            }}
+                            artifactWorkspaceName={artifactWorkspaceName}
+                            onArtifactWorkspaceNameChange={setArtifactWorkspaceName}
+                            artifactDeliverables={artifactDeliverables}
+                            onArtifactDeliverablesChange={setArtifactDeliverables}
+                            runTarget={runTarget}
+                            onRunTargetChange={(value) => {
+                              taskRouteChosen.current = true;
+                              setRunTarget(value);
+                              if (value === "local") setComputerDraftScope(null);
+                            }}
+                            computer={useCloudComputer}
+                            onComputerChange={
+                              teamWorkspaceId
+                                ? undefined
+                                : (enabled) => setComputerDraftScope(enabled ? composerScope : null)
+                            }
+                            computerDisplay={computerDisplay}
+                            computerDisplayOptions={COMPUTER_DISPLAYS}
+                            onComputerDisplayChange={setComputerDisplay}
+                            localRunAvailable={localRunAvailable}
+                            localComputers={localComputers}
+                            targetMachineId={selectedLocalMachineId}
+                            onTargetMachineChange={selectLocalMachine}
+                            localComputersLoading={localComputersLoading}
+                            localComputersError={localComputersError}
+                            onRefreshLocalComputers={refreshLocalComputers}
+                            onRepoUrlChange={setRepoUrl}
+                            onTaskChange={setTask}
+                            onBaseBranchChange={setBaseBranch}
+                            onPublishPullRequestChange={(value) => {
+                              setPublishPullRequest(value);
+                              if (value) setReviewAfterPublish(true);
+                            }}
+                            onReviewAfterPublishChange={setReviewAfterPublish}
+                            runSetup={runSetup}
+                            onRunSetupChange={setRunSetup}
+                            attachments={attachments}
+                            attachmentsUploading={attachmentsUploading}
+                            onAttachFiles={attachFiles}
+                            onRemoveAttachment={removeAttachment}
+                            onHarnessChange={(value) => {
+                              taskRouteChosen.current = true;
+                              setHarness(value);
+                            }}
+                            customAgents={customAgentPickerOptions}
+                            customAgentId={customAgentId}
+                            projects={projectContexts}
+                            projectContextId={projectContextId}
+                            onProjectContextChange={setProjectContextId}
+                            onApplyProjectDefaults={(project) => {
+                              if (project.defaultCustomAgentId)
+                                setCustomAgentId(project.defaultCustomAgentId);
+                              if (project.defaultHarness) {
+                                taskRouteChosen.current = true;
+                                setHarness(project.defaultHarness);
+                              }
+                            }}
+                            customAgentsLoading={customAgentsLoading}
+                            onCustomAgentChange={setCustomAgentId}
+                            routing={{
+                              codingModel,
+                              connectionId,
+                              onCodingModelChange: (value) => {
+                                taskRouteChosen.current = true;
+                                setCodingModel(value);
+                              },
+                              onConnectionChange: (value) => {
+                                taskRouteChosen.current = true;
+                                setConnectionId(value);
+                              },
+                              reasoningEffort,
+                              onReasoningEffortChange: setReasoningEffort,
+                              modelSuggestions: codingModelSuggestions,
+                              connections: modelConnections,
+                            }}
+                            envVars={envVars}
+                            onEnvVarsChange={setEnvVars}
+                            variant={threadHasWork ? "docked" : "hero"}
+                            agentName={employeeName}
+                            examplePrompts={employeeExamples(activeEmployee)}
+                            onSubmit={submitTask}
+                            onClear={() => setShowClearModal(true)}
+                          />
+                        )}
+                      </div>
+                    </>
+                  )}
+                </main>
+                {agentDetailsOpen ? (
+                  <AgentDetailsPanel
+                    key={customAgentId || "shiba"}
+                    agent={activeEmployee}
+                    directoryLoading={customAgentsLoading && Boolean(customAgentId)}
+                    workspaceName={teamWorkspace?.name}
+                    workspaceId={teamWorkspaceId || undefined}
+                    conversationId={botPage === "chat" ? selectedSessionId : undefined}
+                    ownerName={orchestratorName ?? undefined}
+                    editing={!teamWorkspaceId && !restrictedTeamMember}
+                    modelEdit={botModelEdit}
+                    runtime={{
+                      harness: activeEmployee?.config.harness ?? harness,
+                      sandboxProvider: activeEmployee?.config.sandboxProvider,
+                      localAvailable: localRunAvailable,
+                      paired: pairedLocalComputers,
+                      loading: localComputersLoading,
+                      error: localComputersError,
+                    }}
+                    runs={botRunRows}
+                    pendingApprovals={botPendingApprovals}
+                    runOutputs={botRunOutputs}
+                    runsScope={botRunsScope}
+                    onOpenRun={openRunInAnalytics}
+                    onOpenApprovals={() => setMainView("approvals")}
+                    onManageTools={
+                      activeEmployee ? () => openEmployeeToolPolicy(activeEmployee.id) : undefined
+                    }
+                    onConfigSave={
+                      activeEmployee
+                        ? (edit) => saveBotConfigEdit(activeEmployee.id, edit)
+                        : undefined
+                    }
+                    onLibrarySave={
+                      activeEmployee
+                        ? (deliverables) => saveBotLibrary(activeEmployee.id, deliverables)
+                        : undefined
+                    }
+                    onClose={() => setAgentDetailsOpen(false)}
+                    onEdit={() => {
+                      if (customAgentId) setInitialEmployeeId(customAgentId);
+                      openView("custom-agents");
+                    }}
+                  />
+                ) : null}
+              </div>
+            ) : mainView === "activity" ? (
+              // Remount on session switch so the previous session's spine never
+              // renders as the new one's while its first fetch is in flight.
+              <div className="flex-1 overflow-y-auto">
+                <ActivityReportView
                   key={selectedSessionId}
                   sessionId={selectedSessionId}
                   sessionApiAvailable={sessionApiAvailable}
+                  onNavigate={openView}
                 />
+                <div className="flex h-[max(520px,70vh)] flex-col">
+                  <ActivityView
+                    key={selectedSessionId}
+                    sessionId={selectedSessionId}
+                    sessionApiAvailable={sessionApiAvailable}
+                  />
+                </div>
               </div>
-            </div>
-          ) : mainView === "analytics" ? (
-            <AnalyticsView
-              runs={retainedRuns}
-              selectedRun={retainedRuns.find((run) => run.runId === analyticsRunId) ?? allRuns.find((run) => run.runId === analyticsRunId)}
-              error={runsError}
-              sessionId={selectedSessionId}
-              sessionApiAvailable={sessionApiAvailable}
-              onNavigate={openView}
-              onOpenSettings={(section) => { setSettingsSection(section); openView("settings"); }}
-            />
-          ) : mainView === "diff" ? (
-            <DiffView
-              runs={allRuns}
-              sessionId={selectedSessionId}
-              selectedRunId={
-                selectedRunId ??
-                (allRuns.some((run) => run.runId === selectedSessionId) ? selectedSessionId : null)
-              }
-              onSelectRun={(id) => setSelectedRunId(id)}
-              onOpenInWork={(runId) => {
-                applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "diff" }, "push");
-                setMainView("work");
-              }}
-              onOpenEvidence={(runId) => {
-                applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "steps" }, "push");
-                setMainView("work");
-              }}
-              publicationApprovals={storedApprovals}
-              onOpenApproval={(approvalId) => {
-                applyWorkSelection({ view: "board", task: approvalId, taskKind: "approval", tab: "approval" }, "push");
-                setMainView("work");
-              }}
-              loading={!runsDetailReady}
-              error={runsError}
-              liveHarness
-            />
-          ) : mainView === "approvals" ? (
-            <ApprovalsView
-              pendingApprovals={pendingApprovals}
-              decisions={decisions}
-              onDecideApproval={decideApproval}
-              storedApprovals={visibleStoredApprovals}
-              storedDecisions={storedDecisions}
-              decidedStoredApprovals={decidedStoredApprovals}
-              storedApprovalsError={storedApprovalsError}
-              onDecideStoredApproval={decideStoredApproval}
-              claimConflicts={claimConflicts}
-              orchestratorName={orchestratorName}
-              onRefresh={refreshRuns}
-              reviewAfterPublishById={reviewAfterPublishById}
-              onOpenInWork={(approval) => {
-                applyWorkSelection({ view: "board", task: approval.approvalId, taskKind: "approval", tab: "approval" }, "push");
-                setMainView("work");
-              }}
-              onInspectRunDiff={(runId) => {
-                applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "diff" }, "push");
-                setMainView("work");
-              }}
-              onOpenRunEvidence={(runId) => {
-                applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "steps" }, "push");
-                setMainView("work");
-              }}
-              liveHarness
-            />
-          ) : mainView === "memory" ? (
-            <MemoryTab
-              activeView={memoryView}
-              onSelectView={setMemoryView}
-              sidebarCollapsed={sessionsCollapsed}
-              scope={scope}
-              onCountsChange={handleMemoryCountsChange}
-              onNavigate={openView}
-            />
-          ) : mainView === "files" ? (
-            <FilesView key={teamWorkspaceId || "personal"} workspaceId={teamWorkspaceId || null} appPreviewOwner={privateDataEnabled && authMode === "access" ? orchestratorName?.trim().toLowerCase() : undefined} onNavigate={(view) => { if (view === "memory") setMemoryView("sources"); openView(view); }} />
-          ) : mainView === "notes" ? (
-            <NotesEditor workspaceId={teamWorkspaceId || null} workspaceRole={teamWorkspace?.membership.role} actorId={orchestratorName?.trim().toLowerCase()} onNavigate={(view) => { if (view === "memory") setMemoryView("sources"); openView(view); }} />
-          ) : mainView === "projects" ? (
-            <ProjectsView key={teamWorkspaceId || "personal"} workspaceId={teamWorkspaceId || null} workspaceRole={teamWorkspace?.membership.role} actorId={orchestratorName?.trim().toLowerCase()} onNavigate={openView} />
-          ) : mainView === "outputs" ? (
-            <OutputsView onNavigate={openView} onOpenEvidence={(runId) => {
-              applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "steps" }, "push");
-              setMainView("work");
-            }} />
-          ) : mainView === "automations" ? (
-            <AutomationsView initialDraft={automationDraft} onDraftSaved={() => setAutomationDraft(null)} scope={scope} sidebarCollapsed={sessionsCollapsed} onToggleSidebar={toggleSessionsCollapsed} selectedAutomationId={selectedAutomationId} onSelectAutomation={setSelectedAutomationId} onAutomationsChange={setAutomationList} />
-          ) : mainView === "swarm" ? (
-            <SwarmDeskView
-              runs={retainedRuns}
-              onOpenRun={(runId) => {
-                applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "steps" }, "push");
-                setMainView("work");
-              }}
-              onResolve={async (runId) => {
-                const params = new URLSearchParams();
-                if (selectedSessionId) params.set("session", selectedSessionId);
-                const response = await fetch(`/api/runs/${encodeURIComponent(runId)}/archive?${params}`, { method: "POST" });
-                if (!response.ok) {
-                  const body = await response.json().catch(() => ({})) as { error?: string };
-                  throw new Error(body.error ?? `Resolve failed (${response.status}).`);
+            ) : mainView === "analytics" ? (
+              <AnalyticsView
+                runs={retainedRuns}
+                selectedRun={
+                  retainedRuns.find((run) => run.runId === analyticsRunId) ??
+                  allRuns.find((run) => run.runId === analyticsRunId)
                 }
-                refreshRuns();
-              }}
-              onApplyIntake={(prompt) => {
-                setTask(prompt);
-                setMainView("threads");
-                window.setTimeout(() => {
-                  document.querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')?.focus();
-                }, 0);
-              }}
-              shareUrlFor={async (runId) => {
-                const response = await fetch("/api/swarm/share", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ runId }),
-                });
-                const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
-                if (!response.ok || typeof body.url !== "string") {
-                  throw new Error(body.error ?? `Share failed (${response.status}).`);
+                error={runsError}
+                sessionId={selectedSessionId}
+                sessionApiAvailable={sessionApiAvailable}
+                onNavigate={openView}
+                onOpenSettings={(section) => {
+                  setSettingsSection(section);
+                  openView("settings");
+                }}
+              />
+            ) : mainView === "diff" ? (
+              <DiffView
+                runs={allRuns}
+                sessionId={selectedSessionId}
+                selectedRunId={
+                  selectedRunId ??
+                  (allRuns.some((run) => run.runId === selectedSessionId)
+                    ? selectedSessionId
+                    : null)
                 }
-                return body.url;
-              }}
-            />
-          ) : mainView === "collaboration" ? (
-            <CollaborationView key={`legacy:${orchestratorName}:${teamWorkspaceId || "personal"}`} workspaceId={teamWorkspaceId || undefined} initialRoomId={sharedRoomId} initialHandoffId={sharedHandoffId} initialEmployeeId={sharedEmployeeId} incomingMention={incomingRoomMention} onMentionConsumed={(id) => setRoomMention((current) => current?.id === id ? undefined : current)} incomingTaskDraft={currentSlackTask ?? undefined} onTaskDraftConsumed={(id) => setIncomingSlackTask((current) => current?.id === id ? null : current)} onRoomChange={(id) => { setSharedRoomId(id); }} onOpenNotificationPreferences={teamWorkspaceId ? undefined : () => { setSettingsSection("notifications"); openView("settings"); }}
-              renderApproval={(handoff) => teamWorkspaceId && handoff.senderActorId === `human:${orchestratorName?.trim().toLowerCase()}` ? <RoomApprovalReview workspaceId={teamWorkspaceId} workspaceName={teamWorkspace?.name} roomId={handoff.roomId} handoffId={handoff.handoffId} actorId={orchestratorName?.trim().toLowerCase() ?? null} /> : null}
-              renderExecution={(handoff) => <RoomExecutionPanel key={`${handoff.handoffId}:${handoff.runId}:${handoff.execution?.approvalStatus}`} workspaceId={teamWorkspaceId || undefined} roomId={handoff.roomId} handoffId={handoff.handoffId} runId={handoff.runId} />} />
-          ) : mainView === "team" ? (
-            <TeamWorkspaceView actorId={signedIn ? orchestratorName?.trim().toLowerCase() ?? null : null} workspaceId={teamWorkspaceId || undefined} invitationToken={invitationToken}
-              onOpenAgents={() => openView("custom-agents")} onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
-              onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
-              onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }} onChanged={() => { void teamDirectory.refresh(); }}
-              onOpenChat={() => openView("threads")} onOpenWork={() => openView("work")} onOpenApps={() => openView("integrations")} />
-          ) : mainView === "providers" ? (
-            restrictedTeamMember ? <section className="m-4 border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--fg)]" aria-label="Personal provider setup unavailable"><h1 className="text-xl font-medium">Personal provider setup needs an explicit account grant</h1><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">Your invitation gives you team collaboration access. Connecting Claude or Codex and launching employee execution are unavailable for invited accounts until an owned provider and its billing permissions are verified. A deployment operator can request approved work and share its results in your team room.</p><p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">Your account will not fall back to a deployment credential. You can continue using shared chat, selected context, workspace membership and permitted employee recipes.</p></section> : <ProvidersView onProviderStateChanged={refreshProviderReadiness} onOpenSettings={(section) => { setSettingsSection(section); openView("settings"); }} />
-          ) : mainView === "skills" ? (
-            <SkillsView key={`${orchestratorName}:${teamWorkspaceId || "personal"}`} workspaceId={teamWorkspaceId || undefined} actorId={orchestratorName ?? undefined} workspaceRole={teamWorkspace?.membership.role} onNavigate={openView} />
-          ) : mainView === "spaces" ? (
-            <SpacesView />
-          ) : mainView === "custom-agents" ? (
-            <div className="flex min-h-0 flex-1 flex-col">
-              {firstRunProgress?.draftTask ? <section aria-label="Return to first task setup" className="border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-3 text-xs text-[var(--fg)]"><p>Configure and save an employee here. Then choose its saved version for your first task.</p><button type="button" className="mt-2 text-[var(--text-link)]" onClick={() => { void updateFirstRunProgress({ action: "save-draft", draftTask: { currentStep: "employee" } }).then(() => { openFirstRun(); setJourneyStage("employee"); }).catch(() => setNotice("Setup could not be opened. Retry from your saved first task draft.")); }}>Choose saved employee in setup</button></section> : null}
-            {workspaceEmployee ? (
-              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                <button type="button" className="m-4 mb-0 min-h-11 self-start border border-[var(--border-1)] px-3 text-xs" onClick={() => setWorkspaceEmployee(null)}>Back to employees</button>
-                <EmployeeWorkspace
-                  key={workspaceEmployee.id}
-                  employee={workspaceEmployee}
-                  employees={customAgentRecords}
-                  actorId={orchestratorName ?? undefined}
-                  workspaceId={teamWorkspaceId || undefined}
-                  onOpenConversation={teamWorkspaceId ? undefined : openBotPanel}
-                  onOpenToolPolicy={teamWorkspaceId ? undefined : openEmployeeToolPolicy}
-                  onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
+                onSelectRun={(id) => setSelectedRunId(id)}
+                onOpenInWork={(runId) => {
+                  applyWorkSelection(
+                    { view: "board", task: runId, taskKind: "run", tab: "diff" },
+                    "push",
+                  );
+                  setMainView("work");
+                }}
+                onOpenEvidence={(runId) => {
+                  applyWorkSelection(
+                    { view: "board", task: runId, taskKind: "run", tab: "steps" },
+                    "push",
+                  );
+                  setMainView("work");
+                }}
+                publicationApprovals={storedApprovals}
+                onOpenApproval={(approvalId) => {
+                  applyWorkSelection(
+                    { view: "board", task: approvalId, taskKind: "approval", tab: "approval" },
+                    "push",
+                  );
+                  setMainView("work");
+                }}
+                loading={!runsDetailReady}
+                error={runsError}
+                liveHarness
+              />
+            ) : mainView === "approvals" ? (
+              <ApprovalsView
+                pendingApprovals={pendingApprovals}
+                decisions={decisions}
+                onDecideApproval={decideApproval}
+                storedApprovals={visibleStoredApprovals}
+                storedDecisions={storedDecisions}
+                decidedStoredApprovals={decidedStoredApprovals}
+                storedApprovalsError={storedApprovalsError}
+                onDecideStoredApproval={decideStoredApproval}
+                claimConflicts={claimConflicts}
+                orchestratorName={orchestratorName}
+                onRefresh={refreshRuns}
+                reviewAfterPublishById={reviewAfterPublishById}
+                onOpenInWork={(approval) => {
+                  applyWorkSelection(
+                    {
+                      view: "board",
+                      task: approval.approvalId,
+                      taskKind: "approval",
+                      tab: "approval",
+                    },
+                    "push",
+                  );
+                  setMainView("work");
+                }}
+                onInspectRunDiff={(runId) => {
+                  applyWorkSelection(
+                    { view: "board", task: runId, taskKind: "run", tab: "diff" },
+                    "push",
+                  );
+                  setMainView("work");
+                }}
+                onOpenRunEvidence={(runId) => {
+                  applyWorkSelection(
+                    { view: "board", task: runId, taskKind: "run", tab: "steps" },
+                    "push",
+                  );
+                  setMainView("work");
+                }}
+                liveHarness
+              />
+            ) : mainView === "memory" ? (
+              <MemoryTab
+                activeView={memoryView}
+                onSelectView={setMemoryView}
+                sidebarCollapsed={sessionsCollapsed}
+                scope={scope}
+                onCountsChange={handleMemoryCountsChange}
+                onNavigate={openView}
+              />
+            ) : mainView === "files" ? (
+              <FilesView
+                key={teamWorkspaceId || "personal"}
+                workspaceId={teamWorkspaceId || null}
+                appPreviewOwner={
+                  privateDataEnabled && authMode === "access"
+                    ? orchestratorName?.trim().toLowerCase()
+                    : undefined
+                }
+                onNavigate={(view) => {
+                  if (view === "memory") setMemoryView("sources");
+                  openView(view);
+                }}
+              />
+            ) : mainView === "notes" ? (
+              <NotesEditor
+                workspaceId={teamWorkspaceId || null}
+                workspaceRole={teamWorkspace?.membership.role}
+                actorId={orchestratorName?.trim().toLowerCase()}
+                onNavigate={(view) => {
+                  if (view === "memory") setMemoryView("sources");
+                  openView(view);
+                }}
+              />
+            ) : mainView === "projects" ? (
+              <ProjectsView
+                key={teamWorkspaceId || "personal"}
+                workspaceId={teamWorkspaceId || null}
+                workspaceRole={teamWorkspace?.membership.role}
+                actorId={orchestratorName?.trim().toLowerCase()}
+                onNavigate={openView}
+              />
+            ) : mainView === "outputs" ? (
+              <OutputsView
+                onNavigate={openView}
+                onOpenEvidence={(runId) => {
+                  applyWorkSelection(
+                    { view: "board", task: runId, taskKind: "run", tab: "steps" },
+                    "push",
+                  );
+                  setMainView("work");
+                }}
+              />
+            ) : mainView === "automations" ? (
+              <AutomationsView
+                initialDraft={automationDraft}
+                onDraftSaved={() => setAutomationDraft(null)}
+                scope={scope}
+                sidebarCollapsed={sessionsCollapsed}
+                onToggleSidebar={toggleSessionsCollapsed}
+                selectedAutomationId={selectedAutomationId}
+                onSelectAutomation={setSelectedAutomationId}
+                onAutomationsChange={setAutomationList}
+              />
+            ) : mainView === "swarm" ? (
+              <SwarmDeskView
+                runs={retainedRuns}
+                onOpenRun={(runId) => {
+                  applyWorkSelection(
+                    { view: "board", task: runId, taskKind: "run", tab: "steps" },
+                    "push",
+                  );
+                  setMainView("work");
+                }}
+                onResolve={async (runId) => {
+                  const params = new URLSearchParams();
+                  if (selectedSessionId) params.set("session", selectedSessionId);
+                  const response = await fetch(
+                    `/api/runs/${encodeURIComponent(runId)}/archive?${params}`,
+                    { method: "POST" },
+                  );
+                  if (!response.ok) {
+                    const body = (await response.json().catch(() => ({}))) as { error?: string };
+                    throw new Error(body.error ?? `Resolve failed (${response.status}).`);
+                  }
+                  refreshRuns();
+                }}
+                onApplyIntake={(prompt) => {
+                  setTask(prompt);
+                  setMainView("threads");
+                  window.setTimeout(() => {
+                    document
+                      .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
+                      ?.focus();
+                  }, 0);
+                }}
+                shareUrlFor={async (runId) => {
+                  const response = await fetch("/api/swarm/share", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ runId }),
+                  });
+                  const body = (await response.json().catch(() => ({}))) as {
+                    url?: string;
+                    error?: string;
+                  };
+                  if (!response.ok || typeof body.url !== "string") {
+                    throw new Error(body.error ?? `Share failed (${response.status}).`);
+                  }
+                  return body.url;
+                }}
+              />
+            ) : mainView === "collaboration" ? (
+              <CollaborationView
+                key={`legacy:${orchestratorName}:${teamWorkspaceId || "personal"}`}
+                workspaceId={teamWorkspaceId || undefined}
+                initialRoomId={sharedRoomId}
+                initialHandoffId={sharedHandoffId}
+                initialEmployeeId={sharedEmployeeId}
+                incomingMention={incomingRoomMention}
+                onMentionConsumed={(id) =>
+                  setRoomMention((current) => (current?.id === id ? undefined : current))
+                }
+                incomingTaskDraft={currentSlackTask ?? undefined}
+                onTaskDraftConsumed={(id) =>
+                  setIncomingSlackTask((current) => (current?.id === id ? null : current))
+                }
+                onRoomChange={(id) => {
+                  setSharedRoomId(id);
+                }}
+                onOpenNotificationPreferences={
+                  teamWorkspaceId
+                    ? undefined
+                    : () => {
+                        setSettingsSection("notifications");
+                        openView("settings");
+                      }
+                }
+                renderApproval={(handoff) =>
+                  teamWorkspaceId &&
+                  handoff.senderActorId === `human:${orchestratorName?.trim().toLowerCase()}` ? (
+                    <RoomApprovalReview
+                      workspaceId={teamWorkspaceId}
+                      workspaceName={teamWorkspace?.name}
+                      roomId={handoff.roomId}
+                      handoffId={handoff.handoffId}
+                      actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                    />
+                  ) : null
+                }
+                renderExecution={(handoff) => (
+                  <RoomExecutionPanel
+                    key={`${handoff.handoffId}:${handoff.runId}:${handoff.execution?.approvalStatus}`}
+                    workspaceId={teamWorkspaceId || undefined}
+                    roomId={handoff.roomId}
+                    handoffId={handoff.handoffId}
+                    runId={handoff.runId}
+                  />
+                )}
+              />
+            ) : mainView === "team" ? (
+              <TeamWorkspaceView
+                actorId={signedIn ? (orchestratorName?.trim().toLowerCase() ?? null) : null}
+                workspaceId={teamWorkspaceId || undefined}
+                invitationToken={invitationToken}
+                onOpenAgents={() => openView("custom-agents")}
+                onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
+                onInvitationAccepted={(id) => {
+                  setInvitationToken("");
+                  void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
+                }}
+                onSelectWorkspace={(id) => {
+                  roomRoute.clearForWorkspaceSelection(id);
+                  void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
+                }}
+                onChanged={() => {
+                  void teamDirectory.refresh();
+                }}
+                onOpenChat={() => openView("threads")}
+                onOpenWork={() => openView("work")}
+                onOpenApps={() => openView("integrations")}
+              />
+            ) : mainView === "providers" ? (
+              restrictedTeamMember ? (
+                <section
+                  className="m-4 border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--fg)]"
+                  aria-label="Personal provider setup unavailable"
+                >
+                  <h1 className="text-xl font-medium">
+                    Personal provider setup needs an explicit account grant
+                  </h1>
+                  <p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">
+                    Your invitation gives you team collaboration access. Connecting Claude or Codex
+                    and launching employee execution are unavailable for invited accounts until an
+                    owned provider and its billing permissions are verified. A deployment operator
+                    can request approved work and share its results in your team room.
+                  </p>
+                  <p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">
+                    Your account will not fall back to a deployment credential. You can continue
+                    using shared chat, selected context, workspace membership and permitted employee
+                    recipes.
+                  </p>
+                </section>
+              ) : (
+                <ProvidersView
+                  onProviderStateChanged={refreshProviderReadiness}
+                  onOpenSettings={(section) => {
+                    setSettingsSection(section);
+                    openView("settings");
+                  }}
                 />
+              )
+            ) : mainView === "skills" ? (
+              <SkillsView
+                key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
+                workspaceId={teamWorkspaceId || undefined}
+                actorId={orchestratorName ?? undefined}
+                workspaceRole={teamWorkspace?.membership.role}
+                onNavigate={openView}
+              />
+            ) : mainView === "spaces" ? (
+              <SpacesView />
+            ) : mainView === "custom-agents" ? (
+              <div className="flex min-h-0 flex-1 flex-col">
+                {firstRunProgress?.draftTask ? (
+                  <section
+                    aria-label="Return to first task setup"
+                    className="border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-3 text-xs text-[var(--fg)]"
+                  >
+                    <p>
+                      Configure and save an employee here. Then choose its saved version for your
+                      first task.
+                    </p>
+                    <button
+                      type="button"
+                      className="mt-2 text-[var(--text-link)]"
+                      onClick={() => {
+                        void updateFirstRunProgress({
+                          action: "save-draft",
+                          draftTask: { currentStep: "employee" },
+                        })
+                          .then(() => {
+                            openFirstRun();
+                            setJourneyStage("employee");
+                          })
+                          .catch(() =>
+                            setNotice(
+                              "Setup could not be opened. Retry from your saved first task draft.",
+                            ),
+                          );
+                      }}
+                    >
+                      Choose saved employee in setup
+                    </button>
+                  </section>
+                ) : null}
+                {workspaceEmployee ? (
+                  <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                    <button
+                      type="button"
+                      className="m-4 mb-0 min-h-11 self-start border border-[var(--border-1)] px-3 text-xs"
+                      onClick={() => setWorkspaceEmployee(null)}
+                    >
+                      Back to employees
+                    </button>
+                    <EmployeeWorkspace
+                      key={workspaceEmployee.id}
+                      employee={workspaceEmployee}
+                      employees={customAgentRecords}
+                      actorId={orchestratorName ?? undefined}
+                      workspaceId={teamWorkspaceId || undefined}
+                      onOpenConversation={teamWorkspaceId ? undefined : openBotPanel}
+                      onOpenToolPolicy={teamWorkspaceId ? undefined : openEmployeeToolPolicy}
+                      onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
+                      onOpenMemory={() => openView("memory")}
+                      onInspectRun={openRunInAnalytics}
+                      sharedTasks={sharedWork.tasks}
+                      runs={retainedRuns}
+                    />
+                  </div>
+                ) : (
+                  <CustomAgentsView
+                    key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
+                    onOpenWorkspace={setWorkspaceEmployee}
+                    workspaceId={teamWorkspaceId || undefined}
+                    actorId={orchestratorName ?? undefined}
+                    draftScope={
+                      orchestratorName
+                        ? `${orchestratorName}:${teamWorkspaceId || "personal"}`
+                        : undefined
+                    }
+                    onStartThread={async (profile) => {
+                      await handleStartAgentThread(profile);
+                    }}
+                    initialTemplateId={initialEmployeeTemplateId}
+                    onInitialTemplateApplied={() => setInitialEmployeeTemplateId(null)}
+                    initialAgentId={initialEmployeeId}
+                    onInitialAgentApplied={() => setInitialEmployeeId(null)}
+                    connections={modelConnections}
+                    modelSuggestions={
+                      agentsDirectory.state.kind === "data"
+                        ? agentsDirectory.state.data.agents
+                            .map((agent) => agent.defaultModel)
+                            .filter(
+                              (model): model is string =>
+                                typeof model === "string" && model.includes("/"),
+                            )
+                        : []
+                    }
+                    threads={visibleWebSessions}
+                    threadsLoading={!sessionsLoaded}
+                    threadsUnavailable={sessionsLoaded && !sessionApiAvailable}
+                    sharedTasks={teamWorkspaceId ? sharedWork.tasks : []}
+                    sharedTasksLoading={Boolean(teamWorkspaceId && sharedWork.loading)}
+                    onCreateSharedTask={
+                      teamWorkspaceId
+                        ? (title, patch) => sharedWork.create(title, patch)
+                        : undefined
+                    }
+                    onUpdateSharedTask={
+                      teamWorkspaceId
+                        ? (id, patch) => {
+                            void sharedWork.update(id, patch);
+                          }
+                        : undefined
+                    }
+                    onOpenSharedTask={
+                      teamWorkspaceId
+                        ? (task) => {
+                            applyWorkSelection(
+                              { view: workViewMode, task: task.id, tab: "steps" },
+                              "push",
+                            );
+                            setMainView("work");
+                          }
+                        : undefined
+                    }
+                    onOpenToolPolicy={openEmployeeToolPolicy}
+                    onOpenThread={(id) => {
+                      void handleSelectSession(id);
+                    }}
+                  />
+                )}
               </div>
-            ) : (
-            <CustomAgentsView
-              key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
-              onOpenWorkspace={setWorkspaceEmployee}
-              workspaceId={teamWorkspaceId || undefined}
-              actorId={orchestratorName ?? undefined}
-              draftScope={orchestratorName ? `${orchestratorName}:${teamWorkspaceId || "personal"}` : undefined}
-              onStartThread={async (profile) => { await handleStartAgentThread(profile); }}
-              initialTemplateId={initialEmployeeTemplateId}
-              onInitialTemplateApplied={() => setInitialEmployeeTemplateId(null)}
-              initialAgentId={initialEmployeeId}
-              onInitialAgentApplied={() => setInitialEmployeeId(null)}
-              connections={modelConnections}
-              modelSuggestions={agentsDirectory.state.kind === "data" ? agentsDirectory.state.data.agents.map((agent) => agent.defaultModel).filter((model): model is string => typeof model === "string" && model.includes("/")) : []}
-              threads={visibleWebSessions}
-              threadsLoading={!sessionsLoaded}
-              threadsUnavailable={sessionsLoaded && !sessionApiAvailable}
-              sharedTasks={teamWorkspaceId ? sharedWork.tasks : []}
-              sharedTasksLoading={Boolean(teamWorkspaceId && sharedWork.loading)}
-              onCreateSharedTask={teamWorkspaceId ? (title, patch) => sharedWork.create(title, patch) : undefined}
-              onUpdateSharedTask={teamWorkspaceId ? (id, patch) => { void sharedWork.update(id, patch); } : undefined}
-              onOpenSharedTask={teamWorkspaceId ? (task) => {
-                applyWorkSelection({ view: workViewMode, task: task.id, tab: "steps" }, "push");
-                setMainView("work");
-              } : undefined}
-              onOpenToolPolicy={openEmployeeToolPolicy}
-              onOpenThread={(id) => { void handleSelectSession(id); }}
-            />
-            )}
-            </div>
-          ) : mainView === "chief-of-staff" ? (
-            <ChiefOfStaffView
-              employees={workEmployees}
-              loading={customAgentsLoading}
-              error={customAgentsError}
-              onRetry={refreshCustomAgents}
-              onOpenChief={teamWorkspaceId ? undefined : () => { void handleSelectSession("default"); openView("threads"); }}
-              onOpenApprovals={teamWorkspaceId ? undefined : () => setMainView("approvals")}
-              onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
-              onOpenEmployee={teamWorkspaceId ? undefined : (id) => { const record = customAgentRecords.find((item) => item.id === id); if (!record) return; openView("custom-agents"); setWorkspaceEmployee(record); }}
-            />
-          ) : mainView === "employee-tools" ? (
-            <EmployeeToolPolicyView initialEmployeeId={toolPolicyIntent?.scope === toolPolicyScope ? toolPolicyIntent.employeeId : null} />
-          ) : mainView === "agents" ? (
-            <AgentsView />
-          ) : mainView === "integrations" ? (
-            <IntegrationsView onNavigate={openView} onAdoptSlackTask={adoptSlackTask} onOpenSlackHandoff={openSlackHandoff} actorId={orchestratorName ?? undefined} nativeSession={authMode === "better-auth"} workspaceId={teamWorkspaceId || undefined} workspaceName={teamWorkspace?.name} workspaceRole={teamWorkspace?.membership.role} allowPersonalScope={!restrictedTeamMember} onPersonalScope={() => teamDirectory.selectWorkspace("")} onChooseWorkspace={() => openView("team")} />
-          ) : mainView === "remote" ? (
-            <RemoteAccessView />
-          ) : mainView === "settings" ? (
-            <SettingsPage
-              key={orchestratorName ?? "signed-out"}
-              withPanel={false}
-              showSectionSwitcher={sessionsCollapsed}
-              onOpenPersonalWorkspace={teamWorkspaceId ? () => teamDirectory.selectWorkspace("") : undefined}
-              personalDataBlocked={!privateDataEnabled}
-              providersBlocked={restrictedTeamMember}
-              section={settingsSection}
-              onSectionChange={setSettingsSection}
-              onBack={closeSettings}
-              onNavigate={openView}
-              onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
-              scope={scope}
-              onScopeChange={handleScopeChange}
-              actorId={orchestratorName?.trim().toLowerCase() ?? null}
-              workspaceId={teamWorkspaceId || undefined}
-              slackWorkspaceId={teamWorkspace?.membership.role === "owner" ? teamWorkspaceId || undefined : undefined}
-              slackActorId={orchestratorName ?? undefined}
-              slackSyncWorkspaceId={teamWorkspaceId || undefined}
-              invitationToken={invitationToken}
-              onInvitationAccepted={(id) => { setInvitationToken(""); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
-              onSelectWorkspace={(id) => { roomRoute.clearForWorkspaceSelection(id); void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id)); }}
-              onChanged={() => { void teamDirectory.refresh(); }}
-              onOpenChat={() => openView("threads")}
-              onOpenWork={() => openView("work")} onOpenApps={() => openView("integrations")}
-            />
-          ) : null}
+            ) : mainView === "chief-of-staff" ? (
+              <ChiefOfStaffView
+                employees={workEmployees}
+                loading={customAgentsLoading}
+                error={customAgentsError}
+                onRetry={refreshCustomAgents}
+                onOpenChief={
+                  teamWorkspaceId
+                    ? undefined
+                    : () => {
+                        void handleSelectSession("default");
+                        openView("threads");
+                      }
+                }
+                onOpenApprovals={teamWorkspaceId ? undefined : () => setMainView("approvals")}
+                onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
+                onOpenEmployee={
+                  teamWorkspaceId
+                    ? undefined
+                    : (id) => {
+                        const record = customAgentRecords.find((item) => item.id === id);
+                        if (!record) return;
+                        openView("custom-agents");
+                        setWorkspaceEmployee(record);
+                      }
+                }
+              />
+            ) : mainView === "employee-tools" ? (
+              <EmployeeToolPolicyView
+                initialEmployeeId={
+                  toolPolicyIntent?.scope === toolPolicyScope ? toolPolicyIntent.employeeId : null
+                }
+              />
+            ) : mainView === "agents" ? (
+              <AgentsView />
+            ) : mainView === "integrations" ? (
+              <IntegrationsView
+                onNavigate={openView}
+                onAdoptSlackTask={adoptSlackTask}
+                onOpenSlackHandoff={openSlackHandoff}
+                actorId={orchestratorName ?? undefined}
+                nativeSession={authMode === "better-auth"}
+                workspaceId={teamWorkspaceId || undefined}
+                workspaceName={teamWorkspace?.name}
+                workspaceRole={teamWorkspace?.membership.role}
+                allowPersonalScope={!restrictedTeamMember}
+                onPersonalScope={() => teamDirectory.selectWorkspace("")}
+                onChooseWorkspace={() => openView("team")}
+              />
+            ) : mainView === "marketplace" ? (
+              <MarketplaceView
+                actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                workspaceId={teamWorkspaceId || undefined}
+                workspaceRole={teamWorkspace?.membership.role}
+                onNavigate={(view) => openView(view as never)}
+                onOpenAgents={() => openView("custom-agents")}
+                onOpenSkills={() => openView("skills")}
+              />
+            ) : mainView === "remote" ? (
+              <RemoteAccessView />
+            ) : mainView === "settings" ? (
+              <SettingsPage
+                key={orchestratorName ?? "signed-out"}
+                withPanel={false}
+                showSectionSwitcher={sessionsCollapsed}
+                onOpenPersonalWorkspace={
+                  teamWorkspaceId ? () => teamDirectory.selectWorkspace("") : undefined
+                }
+                personalDataBlocked={!privateDataEnabled}
+                providersBlocked={restrictedTeamMember}
+                section={settingsSection}
+                onSectionChange={setSettingsSection}
+                onBack={closeSettings}
+                onNavigate={openView}
+                onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
+                scope={scope}
+                onScopeChange={handleScopeChange}
+                actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                workspaceId={teamWorkspaceId || undefined}
+                slackWorkspaceId={
+                  teamWorkspace?.membership.role === "owner"
+                    ? teamWorkspaceId || undefined
+                    : undefined
+                }
+                slackActorId={orchestratorName ?? undefined}
+                slackSyncWorkspaceId={teamWorkspaceId || undefined}
+                invitationToken={invitationToken}
+                onInvitationAccepted={(id) => {
+                  setInvitationToken("");
+                  void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
+                }}
+                onSelectWorkspace={(id) => {
+                  roomRoute.clearForWorkspaceSelection(id);
+                  void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
+                }}
+                onChanged={() => {
+                  void teamDirectory.refresh();
+                }}
+                onOpenChat={() => openView("threads")}
+                onOpenWork={() => openView("work")}
+                onOpenApps={() => openView("integrations")}
+              />
+            ) : null}
           </MainCard>
 
           {/* CLEAR HISTORY CONFIRMATION MODAL */}
@@ -4911,9 +7255,9 @@ function employeeConversationRoomTitle(name: string): string {
                   Clear Conversation & Runs?
                 </h3>
                 <p className="text-sm text-[var(--muted-foreground-2)] mb-5 leading-relaxed">
-                  This will erase all active conversation history, including lightweight employee runtime
-                  messages, and delete retained run registry records on the orchestrator. Active
-                  sandboxes will not be destroyed automatically.
+                  This will erase all active conversation history, including lightweight employee
+                  runtime messages, and delete retained run registry records on the orchestrator.
+                  Active sandboxes will not be destroyed automatically.
                 </p>
                 <div className="flex items-center justify-end gap-3">
                   <button
@@ -4936,76 +7280,131 @@ function employeeConversationRoomTitle(name: string): string {
           ) : null}
 
           {/* ONBOARDING SETUP MODAL */}
-          {privateDataEnabled ? <FirstRunWizard
-            open={showLegacyFirstRun && privateDataEnabled}
-            onClose={() => setShowLegacyFirstRun(false)}
-            progress={authMode === "better-auth" ? firstRunProgress : null}
-            onRefresh={authMode === "better-auth" ? refreshFirstRunProgress : undefined}
-            onResume={authMode === "better-auth" ? resumeFirstRunProgress : undefined}
-            onStepChange={authMode === "better-auth" ? saveFirstRunStep : undefined}
-            onDismiss={authMode === "better-auth" ? dismissFirstRunProgress : undefined}
-            onNavigate={openView}
-            onStartEmployeeSetup={(template) => {
-              setInitialEmployeeTemplateId(template.id);
-              setShowLegacyFirstRun(false);
-              openView("custom-agents");
-            }}
-            onOpenModels={() => {
-              setSettingsSection("models");
-              openView("settings");
-            }}
-            onOpenChecklist={() => setShowOnboardingModal(true)}
-            onOpenEnvironments={() => {
-              setSettingsSection("environments");
-              openView("settings");
-            }}
-          /> : null}
+          {privateDataEnabled ? (
+            <FirstRunWizard
+              open={showLegacyFirstRun && privateDataEnabled}
+              onClose={() => setShowLegacyFirstRun(false)}
+              progress={authMode === "better-auth" ? firstRunProgress : null}
+              onRefresh={authMode === "better-auth" ? refreshFirstRunProgress : undefined}
+              onResume={authMode === "better-auth" ? resumeFirstRunProgress : undefined}
+              onStepChange={authMode === "better-auth" ? saveFirstRunStep : undefined}
+              onDismiss={authMode === "better-auth" ? dismissFirstRunProgress : undefined}
+              onNavigate={openView}
+              onStartEmployeeSetup={(template) => {
+                setInitialEmployeeTemplateId(template.id);
+                setShowLegacyFirstRun(false);
+                openView("custom-agents");
+              }}
+              onOpenModels={() => {
+                setSettingsSection("models");
+                openView("settings");
+              }}
+              onOpenChecklist={() => setShowOnboardingModal(true)}
+              onOpenEnvironments={() => {
+                setSettingsSection("environments");
+                openView("settings");
+              }}
+            />
+          ) : null}
 
-          {privateDataEnabled ? <OnboardingModal
-            isOpen={showOnboardingModal && privateDataEnabled}
-            onClose={() => setShowOnboardingModal(false)}
-            onOpenInbox={() => setMainView("inbox")}
-            onSelectStarterTask={(repo, t, h) => {
-              setRepoUrl(repo);
-              setTask(t);
-              taskRouteChosen.current = true;
-              setHarness(h);
-            }}
-          /> : null}
+          {privateDataEnabled ? (
+            <OnboardingModal
+              isOpen={showOnboardingModal && privateDataEnabled}
+              onClose={() => setShowOnboardingModal(false)}
+              onOpenInbox={() => setMainView("inbox")}
+              onSelectStarterTask={(repo, t, h) => {
+                setRepoUrl(repo);
+                setTask(t);
+                taskRouteChosen.current = true;
+                setHarness(h);
+              }}
+            />
+          ) : null}
 
           <ShortcutsDialog open={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
           <CommandPalette
             open={commandMenuOpen}
             onClose={() => setCommandMenuOpen(false)}
             workspaceId={teamWorkspaceId || null}
-            roomThreadOpen={Boolean(sharedRoomId && (mainView === "collaboration" || (mainView === "threads" && teamWorkspaceId)))}
-            settings={Object.entries(SETTINGS_SECTION_LABELS).map(([id, item]) => ({ id, label: item.label }))}
+            roomThreadOpen={Boolean(
+              sharedRoomId &&
+                (mainView === "collaboration" || (mainView === "threads" && teamWorkspaceId)),
+            )}
+            settings={Object.entries(SETTINGS_SECTION_LABELS).map(([id, item]) => ({
+              id,
+              label: item.label,
+            }))}
             extraActions={[
-              ...(teamWorkspaceId ? [{ id: "connect-app", label: "Connect app", run: () => { setSettingsSection("integrations"); openView("settings"); } }] : []),
-              ...APP_NAV_ITEMS.map((item) => ({ id: `nav-${item.id}`, label: `Go to ${item.label}`, run: () => openView(item.id) })),
+              ...(teamWorkspaceId
+                ? [
+                    {
+                      id: "connect-app",
+                      label: "Connect app",
+                      run: () => {
+                        setSettingsSection("integrations");
+                        openView("settings");
+                      },
+                    },
+                  ]
+                : []),
+              ...APP_NAV_DESTINATIONS.map((item) => ({
+                id: `nav-${item.id}`,
+                label: `Go to ${item.label}`,
+                run: () => openView(item.id),
+              })),
               { id: "toggle-sessions", label: "Toggle sessions sidebar", run: toggleActiveSidebar },
               { id: "setup-guide", label: "Open setup guide", run: openFirstRun },
             ]}
-            onNewTask={() => { void handleNewTask(); }}
+            onNewTask={() => {
+              void handleNewTask();
+            }}
             newTaskBlockedReason={taskCreationBlocker ?? undefined}
             onNewChannel={() => openView("threads")}
             onOpenBot={(bot, focusComposer) => {
               if (bot.roomId) setSharedRoomId(bot.roomId);
               openView("threads");
-              if (focusComposer) window.setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-testid='task-composer'] textarea, [data-testid='chat-composer'] textarea")?.focus(), 0);
+              if (focusComposer)
+                window.setTimeout(
+                  () =>
+                    document
+                      .querySelector<HTMLTextAreaElement>(
+                        "[data-testid='task-composer'] textarea, [data-testid='chat-composer'] textarea",
+                      )
+                      ?.focus(),
+                  0,
+                );
             }}
-            onOpenChat={(hit) => { setSharedRoomId(hit.roomId); openView("threads"); }}
+            onOpenChat={(hit) => {
+              setSharedRoomId(hit.roomId);
+              openView("threads");
+            }}
             onOpenTask={(hit) => {
-              const next = updateWorkSearch(new URLSearchParams(window.location.search), { view: "list", task: hit.taskId, taskKind: "run", tab: "steps" });
+              const next = updateWorkSearch(new URLSearchParams(window.location.search), {
+                view: "list",
+                task: hit.taskId,
+                taskKind: "run",
+                tab: "steps",
+              });
               router.history.push(`${pathForView("work")}?${next.toString()}`);
               openView("work");
             }}
             onOpenKnowledge={() => openView("files")}
-            onOpenSettings={(section) => { setSettingsSection(section); openView("settings"); }}
+            onOpenSettings={(section) => {
+              setSettingsSection(section);
+              openView("settings");
+            }}
             onOpenNeedsYou={() => openView("work")}
             onToggleTheme={toggleTheme}
             onOpenShortcuts={() => setShowShortcutsModal(true)}
-            onInsertAgentMention={(agentId) => { if (sharedRoomId) setRoomMention({ id: crypto.randomUUID(), roomId: sharedRoomId, agentId, scope: sharedRoomScope }); }}
+            onInsertAgentMention={(agentId) => {
+              if (sharedRoomId)
+                setRoomMention({
+                  id: crypto.randomUUID(),
+                  roomId: sharedRoomId,
+                  agentId,
+                  scope: sharedRoomScope,
+                });
+            }}
             onSearchAll={(q) => {
               const next = new URLSearchParams(window.location.search);
               next.set("q", q);

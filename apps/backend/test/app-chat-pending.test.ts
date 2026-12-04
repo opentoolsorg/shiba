@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { loadThreadMessages } from "../../frontend/src/agent-threads";
 
 // Regression guard for the one-shot 403 on
-// /agents/coding-orchestrator/identity-pending/get-messages.
+// /agents/work-orchestrator/identity-pending/get-messages.
 //
 // useAgentChat's prefetch gate is `getInitialMessages ? true : !!agentUrl`.
 // The pending placeholder URL is truthy, so making getInitialMessages
@@ -21,7 +21,9 @@ const appSource = readFileSync(
 describe("app chat initial-message prefetch", () => {
   it("disables private sockets until both identity and workspace authority resolve", () => {
     expect(appSource).toContain("enabled: privateDataEnabled");
-    expect(appSource).toContain("signedIn && workspaceAuthorityReady && !teamDirectory.error && !teamWorkspaceId && !restrictedTeamMember");
+    expect(appSource).toMatch(
+      /signedIn\s*&&\s*workspaceAuthorityReady\s*&&\s*!teamDirectory\.error\s*&&\s*!teamWorkspaceId\s*&&\s*!restrictedTeamMember/,
+    );
   });
 
   it("never lets the default prefetch fire while the placeholder name is in use", () => {

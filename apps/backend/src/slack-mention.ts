@@ -36,6 +36,8 @@ import {
 } from "./slack-thread.js";
 import {
   chatEmployeeQueueExtras,
+  chatEmployeeRosterText,
+  isChatEmployeeRosterCommand,
   resolveChatEmployeeFromText,
 } from "./chat-employee.js";
 import { requestSlackMedia } from "./slack-media-output.js";
@@ -47,6 +49,8 @@ const SLACK_REPLIES = "https://slack.com/api/conversations.replies";
 
 export interface SlackMentionQueueResult {
   approvalId: string;
+  approvalInputHash?: string;
+  approvalExpiresAt?: number;
 }
 
 export interface SlackMentionDeps {
@@ -328,6 +332,11 @@ export async function handleSlackEvent(
     try { await sendMessage(input); }
     catch (error) { console.error("Slack message post failed", redactSecrets(String(error))); }
   };
+  const strippedMentionText = stripMentionMarkersKeepLines(mentionText);
+  if (isChatEmployeeRosterCommand(strippedMentionText)) {
+    await postMessage({ channel: channelId, threadTs, text: await chatEmployeeRosterText(env) });
+    return;
+  }
   if ((!reply || event.channel_type === "im") && teamId && await requestSlackMedia(env, {
     id: body.event_id, threadName: buildSlackThreadName(teamId, channelId, threadTs),
     slackUserId: userId, text: stripMentionMarkersKeepLines(mentionText),
@@ -354,7 +363,7 @@ export async function handleSlackEvent(
 
   if (event.thread_ts) {
     const threadKey = buildSlackThreadName(teamId, channelId, threadTs);
-    const buffer = deps.bufferMessage ?? (env.CodingOrchestrator ? async (input: BufferedSlackMessage & { threadKey: string; lookupOnly?: boolean }) => {
+    const buffer = deps.bufferMessage ?? (env.WorkOrchestrator ? async (input: BufferedSlackMessage & { threadKey: string; lookupOnly?: boolean }) => {
       const stub = await getSlackThreadStub<{ fetch(request: Request): Promise<Response> }>(env, { teamId, channelId, threadTs });
       const response = await stub.fetch(await signSlackBufferRequest(new Request("https://internal/api/slack/buffer", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
@@ -537,13 +546,13 @@ ${taskForRun}` : taskForRun;
       }
       const queued = await stub.fetch(request);
       if (!queued.ok) throw new Error(`Queue failed (${queued.status}).`);
-      const queuedBody = (await queued.json().catch(() => ({}))) as { approvalId?: string };
+      const queuedBody = (await queued.json().catch(() => ({}))) as { approvalId?: string; approvalInputHash?: string; approvalExpiresAt?: number };
       if (!queuedBody.approvalId) throw new Error("Orchestrator did not return an approval id.");
-      return { approvalId: queuedBody.approvalId };
+      return { approvalId: queuedBody.approvalId, approvalInputHash: queuedBody.approvalInputHash, approvalExpiresAt: queuedBody.approvalExpiresAt };
     });
 
   try {
-    const { approvalId } = await queueRun({
+    const { approvalId, approvalInputHash, approvalExpiresAt } = await queueRun({
       ...payload,
       threadKey,
       repoUrl,
@@ -574,6 +583,9 @@ ${taskForRun}` : taskForRun;
         liveCanvas: !!liveCanvasUrl,
         workspaceLabel: workspaceTarget ? `Workspace ${workspaceTarget.workspaceId}` : repoUrl || "Ephemeral workspace",
         publishPullRequest: payload.publishPullRequest,
+        actor: userId,
+        ...(approvalInputHash ? { inputHash: approvalInputHash } : {}),
+        ...(approvalExpiresAt ? { expiresAt: approvalExpiresAt } : {}),
         ...(employeeExtras?.ok ? { employeeLabel: employeeExtras.extras.employeeLabel } : {}),
       }),
     });

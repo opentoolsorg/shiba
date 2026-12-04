@@ -12,7 +12,7 @@ Current Durable Object bindings in `apps/backend/wrangler.jsonc`:
 
 | Durable Object | Coordinates |
 |---|---|
-| **Room/Coding Orchestrator** (`CodingOrchestrator` in current code and binding) | Shared-room conversation, employee/run orchestration, approval queue, retained run lineage, delegation, and event-spine state for room and repository execution. |
+| **Work Orchestrator** (`WorkOrchestrator`) | Shared-room conversation, employee/run orchestration, approval queue, retained run lineage, delegation, and event-spine state for room and repository execution. |
 | **Run Execution Agent** (`OpenCodeAgent` in current code and binding) | Sandbox-side execution child session, structured input envelope, progress, and result envelope. |
 | `Sandbox` | Container lifecycle for one sandbox run. |
 | `Automations` | Automation definitions and scheduled trigger coordination. |
@@ -25,7 +25,7 @@ Current Durable Object bindings in `apps/backend/wrangler.jsonc`:
 | `ChatGptAuth` | ChatGPT subscription authentication state. |
 | `UserProviderOAuth` | User provider OAuth state. |
 | `Spaces` | Shared workspace/space presence and coordination. |
-| `ConversationRoom` | Room-scoped chat/session state. |
+| `ConversationRoom` | Room-scoped chat/session state, including socket-owned human realtime presence and, behind `SHIBA_AGENT_PRESENCE_V2`, read-only server-derived agent working/waiting-on-approval/idle presence. |
 | `WorkspaceEvents` | Workspace event distribution and realtime coordination. |
 | **Employee Runtime** (`EmployeeRuntime` in current code and binding) | Per-employee live actor-private conversation coordination, execution checkpoints, durable stream cursors, cancellation, recovery, routines, private working memory, memory-review state, the memory undo journal, one-way thread-to-employee memory promotion whose cap accounting protects the private source, deterministic inspectable memory-file projections, durable pre-dispatch delegation cancellation fences, and exact cancellation/failure receipts. The Markdown/JSONL projections are read-only views; DO SQLite remains the mutable owner. |
 | `DiscordGateway` | Discord gateway connection state. |

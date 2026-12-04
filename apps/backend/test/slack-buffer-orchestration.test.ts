@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENT_PRINCIPAL_HEADER } from "@shiba/shared";
 import type { RunTurnSubmit, SubmitMessagesResult } from "@cloudflare/think";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import type { Env } from "../src/env.js";
 import { formatAgentResult } from "../src/opencode-input.js";
 import { signSlackBufferRequest, SlackTurnBuffer, type SlackBufferStorage } from "../src/slack-turn-buffer.js";
@@ -84,7 +84,7 @@ function durableMemoryStorage(faults: { failNextAcknowledge?: boolean } = {}) {
 
 function host(storage = durableMemoryStorage(), state: OrchestratorState = { runs: [] }) {
   const held: Promise<unknown>[] = [];
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name: THREAD,
     env: {
       ...productionEnvStubs(),
@@ -108,11 +108,11 @@ function bufferRequest(overrides: Record<string, unknown> = {}): Request {
   });
 }
 
-async function sendBuffer(instance: CodingOrchestrator, overrides: Record<string, unknown> = {}): Promise<Response> {
+async function sendBuffer(instance: WorkOrchestrator, overrides: Record<string, unknown> = {}): Promise<Response> {
   return instance.onRequest(await signSlackBufferRequest(bufferRequest(overrides), KEY));
 }
 
-async function startApprovedRun(instance: CodingOrchestrator): Promise<{ approvalId: string; settle: () => void }> {
+async function startApprovedRun(instance: WorkOrchestrator): Promise<{ approvalId: string; settle: () => void }> {
   let resolveChild: (result: string) => void = () => { throw new Error("The child was not started."); };
   mocks.execute.mockImplementation(() => new Promise<string>((resolve) => { resolveChild = resolve; }));
   const queued = await instance.onRequest(new Request("https://internal/api/runs", {
@@ -120,11 +120,11 @@ async function startApprovedRun(instance: CodingOrchestrator): Promise<{ approva
     body: JSON.stringify({ threadKey: THREAD, repoUrl: REPO, task: "Fix the login issue", publishPullRequest: false }),
   }));
   expect(queued.status).toBe(200);
-  const { approvalId } = await queued.json() as { approvalId: string };
+  const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
   expect(mocks.execute).not.toHaveBeenCalled();
   const approved = await instance.onRequest(new Request("https://internal/api/approvals", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ threadKey: THREAD, approvalId, approved: true, decidedBy: "U1", source: "slack" }),
+    body: JSON.stringify({ threadKey: THREAD, approvalId, approved: true, decidedBy: "U1", source: "slack", expectedInputHash: approvalInputHash }),
   }));
   expect(approved.status).toBe(200);
   await vi.waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());

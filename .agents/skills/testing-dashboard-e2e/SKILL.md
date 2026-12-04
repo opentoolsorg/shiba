@@ -51,7 +51,7 @@ instead of Vite, run `pnpm build:dashboard` and serve the Worker on :8787.
 
 - Approval-queue endpoints (`POST /api/runs`, `GET /api/approvals`) work fully
   without containers, secrets, or Cloudflare auth — they only write a pending
-  approval row in the local CodingOrchestrator DO. Caveats verified locally:
+  approval row in the local WorkOrchestrator DO. Caveats verified locally:
   - `publishPullRequest: true` in the POST body → 400
     `"publishPullRequest was requested but GITHUB_TOKEN is not configured."`
     unless you provide GITHUB_TOKEN (e.g. `--var GITHUB_TOKEN:$GITHUB_PAT` or a
@@ -97,14 +97,14 @@ worker edge. The reliable seam is the agents-SDK state row in the DO sqlite.
    sqlite but NOT the `cf_state_row_id` row — it only exists after a state write.
    The DO's sqlite filename is a hash — identify the `default`-named DO via
    `SELECT * FROM __miniflare_do_name` inside each
-   `apps/backend/.wrangler/state/v3/do/shiba-ai-coworker-CodingOrchestrator/*.sqlite`.
+   `apps/backend/.wrangler/state/v3/do/shiba-ai-coworker-WorkOrchestrator/*.sqlite`.
 2. Stop wrangler (the DO caches `this._state` in memory — inject while stopped).
 3. Update the JSON state row (merge — keep `pendingApprovals`, set `runs`):
 
 ```bash
 node -e '
 const {DatabaseSync} = require("node:sqlite");
-const f = "apps/backend/.wrangler/state/v3/do/shiba-ai-coworker-CodingOrchestrator/<hash>.sqlite"; // the non-metadata .sqlite
+const f = "apps/backend/.wrangler/state/v3/do/shiba-ai-coworker-WorkOrchestrator/<hash>.sqlite"; // the non-metadata .sqlite
 const db = new DatabaseSync(f);
 const row = db.prepare("SELECT state FROM cf_agents_state WHERE id=\"cf_state_row_id\"").get();
 const state = JSON.parse(row.state);

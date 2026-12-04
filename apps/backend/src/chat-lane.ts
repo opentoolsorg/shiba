@@ -4,7 +4,7 @@
  * stores each task's reply address separately from its orchestrator name.
  * Intake only queues a pending approval; nothing here starts a container.
  */
-import { parseChatThreadName } from "@shiba/shared";
+import { parseChatThreadName, storedApprovalInputHash } from "@shiba/shared";
 import type { ChatPlatform, ChatTaskRequest, ExecutionTarget } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import type { Env } from "./env.js";
@@ -29,14 +29,19 @@ export function parseChatTaskRequest(input: {
   repoMap?: string;
   mapName: string;
   usage: string;
+  /** Employee profiles may supply a default repository or artifact target after parsing. */
+  repoOptional?: boolean;
 }): ChatTaskRequest | { error: string } {
   const inText = extractGitHubRepoUrl(input.text);
   const repoUrl = inText ?? parseChannelRepoMap(input.repoMap)[input.conversationId] ?? null;
   const task = (inText ? input.text.replace(inText, " ") : input.text).replace(/\s+/g, " ").trim();
   if (!repoUrl) {
-    return {
-      error: `No repository: include a https://github.com/owner/repo URL, or map this conversation in ${input.mapName}. ${input.usage}`,
-    };
+    if (!input.repoOptional) {
+      return {
+        error: `No repository: include a https://github.com/owner/repo URL, or map this conversation in ${input.mapName}. ${input.usage}`,
+      };
+    }
+    return { repoUrl: "", task };
   }
   if (!task) {
     return { error: `Describe the task after the repository URL. ${input.usage}` };
@@ -111,7 +116,7 @@ export interface OrchestratorStub {
 export type ResolveOrchestrator = (threadKey: string) => Promise<OrchestratorStub>;
 
 function defaultResolver(env: Env): ResolveOrchestrator {
-  return async (threadKey) => (await getAgentByName(env.CodingOrchestrator, threadKey)) as unknown as OrchestratorStub;
+  return async (threadKey) => (await getAgentByName(env.WorkOrchestrator, threadKey)) as unknown as OrchestratorStub;
 }
 
 /** Queue a pending approval on the conversation's orchestrator. Never throws. */
@@ -188,6 +193,28 @@ export async function decideChatApproval(
   let response: Response;
   try {
     const stub = await resolve(input.threadKey);
+    // Bind the decision to the approval bytes the orchestrator actually froze,
+    // even on chat platforms whose button payloads cannot carry a 64-byte hash.
+    // The pointer alone is never enough: the resolver still re-checks ownership
+    // and pending state, while this hash proves which exact input was decided.
+    const listed = await stub.fetch(new Request("https://internal/api/approvals"));
+    if (!listed.ok) {
+      return { ok: false, error: `The exact approval input could not be verified (${listed.status}).` };
+    }
+    const listedBody = (await listed.json().catch(() => ({}))) as { approvals?: unknown };
+    const stored = Array.isArray(listedBody.approvals)
+      ? listedBody.approvals.find((approval) =>
+          typeof approval === "object" && approval !== null &&
+          (approval as { threadKey?: unknown }).threadKey === input.threadKey &&
+          (approval as { approvalId?: unknown }).approvalId === input.approvalId)
+      : undefined;
+    if (!stored) {
+      return { ok: false, error: "This approval is already resolved or expired — nothing to do." };
+    }
+    const expectedInputHash = storedApprovalInputHash(stored as never);
+    if (!expectedInputHash) {
+      return { ok: false, error: "The exact approval input could not be verified. Request a new approval." };
+    }
     response = await stub.fetch(
       new Request("https://internal/api/approvals", {
         method: "POST",
@@ -198,6 +225,7 @@ export async function decideChatApproval(
           approved: input.approved,
           decidedBy: input.decidedBy,
           source: input.platform,
+          expectedInputHash,
         }),
       }),
     );
