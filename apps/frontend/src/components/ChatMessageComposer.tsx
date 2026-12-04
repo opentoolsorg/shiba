@@ -1,13 +1,14 @@
-import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { ArrowUp, AtSign, BookOpen, Check, Globe2, ListEnd, LoaderCircle, Mic, Monitor, Paperclip, Pencil, Plus, Square, X } from "lucide-react";
+import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { ArrowUp, AtSign, BookOpen, Globe2, ListEnd, LoaderCircle, Mic, Monitor, Paperclip, Pencil, Plus, Square, X } from "lucide-react";
 import type { ChatLookupId, ChatLookupOption } from "../chat-lookups";
 import { useVoiceInput } from "../hooks/useVoiceInput";
+import type { MenuController } from "@ui-sdk/react/menu";
+import { Menu, MenuCheckboxItem, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/Menu";
 
 const CREATE_CHOICES = ["image", "video", "report", "page"] as const;
 export type ChatCreateChoice = typeof CREATE_CHOICES[number];
 
 const ICON_BUTTON = "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:size-11";
-const MENU_ITEM = "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-[var(--secondary)] focus-visible:bg-[var(--secondary)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9";
 
 /** A follow-up the person typed while a response was still streaming. */
 export interface ChatQueueItem {
@@ -42,8 +43,7 @@ export function ChatMessageComposer({
   placeholder = "What do you want to get done?",
   agentName = "Shiba",
   onAttach,
-  onMention,
-  mentionOpen,
+  mentionMenu,
   textareaRef,
   onPrepareWork,
   lookups = [],
@@ -65,8 +65,8 @@ export function ChatMessageComposer({
   placeholder?: string;
   agentName?: string;
   onAttach?: () => void;
-  onMention?: () => void;
-  mentionOpen?: boolean;
+  /** Connects the Mention button to a menu the parent renders; the button is inert without it. */
+  mentionMenu?: MenuController;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   /** Opens the existing Work editor with this same draft; never submits or approves it. */
   onPrepareWork?: () => void;
@@ -87,31 +87,11 @@ export function ChatMessageComposer({
     onTranscript: (text) => onChange(value.trim() ? `${value.trim()} ${text}` : text),
   });
 
-  const [toolsOpen, setToolsOpen] = useState(false);
-  const toolsRef = useRef<HTMLDivElement | null>(null);
   const hasToolsMenu = Boolean(onAttach || (onToggleLookup && lookups.length) || onCreateChange);
   const activeChips = [
     ...lookups.filter((lookup) => lookup.on && onToggleLookup).map((lookup) => ({ key: lookup.id, label: lookup.label, clear: () => onToggleLookup?.(lookup.id) })),
     ...(createChoice && onCreateChange ? [{ key: "create", label: `Create ${createChoice}`, clear: () => onCreateChange(undefined) }] : []),
   ];
-
-  useEffect(() => {
-    if (!toolsOpen) return;
-    const closeOutside = (event: PointerEvent) => {
-      if (!toolsRef.current?.contains(event.target as Node)) setToolsOpen(false);
-    };
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setToolsOpen(false);
-      toolsRef.current?.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')?.focus();
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [toolsOpen]);
 
   useEffect(() => {
     const area = resolvedTextareaRef.current;
@@ -219,87 +199,77 @@ export function ChatMessageComposer({
           className="max-h-40 min-h-12 w-full min-w-0 resize-none bg-transparent px-2 py-2.5 text-sm leading-5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:opacity-60"
         />
         <div className="flex items-center gap-1 px-0.5 text-[var(--muted-foreground-1)]">
-          <div ref={toolsRef} className="relative shrink-0">
-            <button
-              type="button"
+          <Menu>
+            <MenuTrigger
+              disabled={!hasToolsMenu}
               aria-label="Add to message"
               title={hasToolsMenu ? "Add to message" : "Attachments are not available in Chat yet"}
-              aria-haspopup={hasToolsMenu ? "menu" : undefined}
-              aria-expanded={hasToolsMenu ? toolsOpen : undefined}
-              disabled={!hasToolsMenu}
-              onClick={() => setToolsOpen((open) => !open)}
               className={`${ICON_BUTTON} disabled:cursor-not-allowed disabled:opacity-40`}
             >
               <Plus aria-hidden="true" className="size-4" />
-            </button>
-            {toolsOpen ? (
-              <div role="menu" aria-label="Add to message" className="absolute bottom-full left-0 z-20 mb-2 w-60 rounded-xl border border-[var(--border-1)] bg-[var(--popover)] p-1.5 text-sm text-[var(--fg)] shadow-overlay">
-                {onAttach ? (
-                  <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => { setToolsOpen(false); onAttach(); }}>
-                    <Paperclip aria-hidden="true" className="size-4" />Attach a file
-                  </button>
-                ) : null}
-                {onToggleLookup && lookups.length ? (
-                  <div role="group" aria-label="Tools for this message">
-                    <p className="px-2.5 pb-1 pt-2 text-xs text-[var(--muted-foreground-2)]">Tools for this message</p>
-                    {lookups.map((lookup) => {
-                      const Icon = lookup.id === "browser" ? Monitor : lookup.id === "web_search" ? Globe2 : BookOpen;
-                      return (
-                        <button
-                          key={lookup.id}
-                          type="button"
-                          role="menuitemcheckbox"
-                          aria-checked={lookup.on}
-                          disabled={!lookup.available || streaming}
-                          title={lookup.available
-                            ? lookup.id === "browser" ? `${lookup.on ? "Turn off" : "Turn on"} the browser for Chat in this thread. Saved sign-in requires your approval.`
-                            : `${lookup.on ? "Turn off" : "Turn on"} the ${lookup.label.toLowerCase()} lookup.${
-                              lookup.id === "knowledge_search" ? " It searches your personal files and notes." : ""
-                            } It stays on for later Chat messages until you turn it off.`
-                            : lookup.unavailableReason}
-                          onClick={() => onToggleLookup(lookup.id)}
-                          className={MENU_ITEM}
-                        >
-                          <Icon aria-hidden="true" className="size-4" />
-                          <span className="flex-1">{lookup.label}</span>
-                          {lookup.on ? <Check aria-hidden="true" className="size-4 text-[var(--text-link)]" /> : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-                {onCreateChange ? (
-                  <div role="group" aria-label="Create for this message">
-                    <p className="px-2.5 pb-1 pt-2 text-xs text-[var(--muted-foreground-2)]">Create one output, this message only</p>
-                    {CREATE_CHOICES.map((choice) => (
-                      <button
-                        key={choice}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={createChoice === choice}
-                        disabled={busy || streaming}
-                        onClick={() => { onCreateChange(createChoice === choice ? undefined : choice); setToolsOpen(false); }}
-                        className={MENU_ITEM}
+            </MenuTrigger>
+            <MenuContent side="top" align="start" className="w-60">
+              {onAttach ? (
+                <MenuItem value="attach" onSelect={onAttach}>
+                  <Paperclip aria-hidden="true" className="size-4" />Attach a file
+                </MenuItem>
+              ) : null}
+              {onToggleLookup && lookups.length ? (
+                <MenuGroup>
+                  <MenuGroupLabel>Tools for this message</MenuGroupLabel>
+                  {lookups.map((lookup) => {
+                    const Icon = lookup.id === "browser" ? Monitor : lookup.id === "web_search" ? Globe2 : BookOpen;
+                    return (
+                      <MenuCheckboxItem
+                        key={lookup.id}
+                        value={lookup.id}
+                        checked={lookup.on}
+                        onCheckedChange={() => onToggleLookup(lookup.id)}
+                        disabled={!lookup.available || streaming}
+                        title={lookup.available
+                          ? lookup.id === "browser" ? `${lookup.on ? "Turn off" : "Turn on"} the browser for Chat in this thread. Saved sign-in requires your approval.`
+                          : `${lookup.on ? "Turn off" : "Turn on"} the ${lookup.label.toLowerCase()} lookup.${
+                            lookup.id === "knowledge_search" ? " It searches your personal files and notes." : ""
+                          } It stays on for later Chat messages until you turn it off.`
+                          : lookup.unavailableReason}
                       >
-                        <span className="flex-1">{choice.charAt(0).toUpperCase() + choice.slice(1)}</span>
-                        {createChoice === choice ? <Check aria-hidden="true" className="size-4 text-[var(--text-link)]" /> : null}
-                      </button>
+                        <Icon aria-hidden="true" className="size-4" />
+                        {lookup.label}
+                      </MenuCheckboxItem>
+                    );
+                  })}
+                </MenuGroup>
+              ) : null}
+              {onCreateChange ? (
+                <MenuGroup>
+                  <MenuGroupLabel>Create one output, this message only</MenuGroupLabel>
+                  <MenuRadioGroup value={createChoice ?? ""} onValueChange={(choice) => onCreateChange(CREATE_CHOICES.find((option) => option === choice))}>
+                    {CREATE_CHOICES.map((choice) => (
+                      <MenuRadioItem
+                        key={choice}
+                        value={choice}
+                        closeOnSelect
+                        disabled={busy || streaming}
+                        onClick={() => { if (createChoice === choice) onCreateChange(undefined); }}
+                        onKeyDown={(event) => { if (createChoice === choice && (event.key === "Enter" || event.key === " ")) onCreateChange(undefined); }}
+                      >
+                        {choice.charAt(0).toUpperCase() + choice.slice(1)}
+                      </MenuRadioItem>
                     ))}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            aria-label="Mention"
-            aria-haspopup={onMention ? "menu" : undefined}
-            aria-expanded={onMention ? Boolean(mentionOpen) : undefined}
-            onClick={onMention}
-            className={ICON_BUTTON}
-          >
-            <AtSign aria-hidden="true" className="size-4" />
-          </button>
+                  </MenuRadioGroup>
+                </MenuGroup>
+              ) : null}
+            </MenuContent>
+          </Menu>
+          {mentionMenu ? (
+            <MenuTrigger controller={mentionMenu} aria-label="Mention" className={ICON_BUTTON}>
+              <AtSign aria-hidden="true" className="size-4" />
+            </MenuTrigger>
+          ) : (
+            <button type="button" aria-label="Mention" className={ICON_BUTTON}>
+              <AtSign aria-hidden="true" className="size-4" />
+            </button>
+          )}
           <button
             type="button"
             aria-label={voice.recording ? "Stop voice input" : "Voice input"}
