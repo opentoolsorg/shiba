@@ -10,6 +10,7 @@ import {
   type EmployeeGoalExecution,
   type EmployeeGoalListItem,
   type EmployeeGoalState,
+  type ExecutionTarget,
 } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import type { Env } from "./env.js";
@@ -180,6 +181,9 @@ async function readExecutionProjection(env: Env, auth: GoalRequestAuth, detail: 
       ...(run?.status ? { runStatus: run.status } : {}),
       ...(run?.summary ? { summary: run.summary } : {}),
       ...(run?.error ? { error: run.error } : {}),
+      ...(run?.diff !== undefined ? { diff: run.diff } : {}),
+      ...(run?.changedFiles ? { changedFiles: run.changedFiles } : {}),
+      ...(run?.testEvidence ? { testEvidence: run.testEvidence } : {}),
       ...(run?.deliverables ? { deliverables: run.deliverables } : {}),
     };
   } catch {
@@ -229,6 +233,9 @@ function employeeGoalExecutionTask(detail: GoalDetail): string {
     `Outcome: ${detail.goal.outcome}`,
     `Plan v${detail.currentPlan.version}: ${plan.summary}`,
   ];
+  if (plan.executionLaneKind === "repository" && plan.repository) {
+    lines.push(`Repository target, exactly: ${plan.repository.repoUrl} (base branch ${plan.repository.baseBranch})`);
+  }
   if (plan.tasks.length > 0) {
     lines.push("Planned tasks:");
     for (const task of plan.tasks) {
@@ -250,6 +257,25 @@ function employeeGoalExecutionTask(detail: GoalDetail): string {
     throw new EmployeeGoalError("The frozen goal brief is too large for one approval. Shorten the outcome, materials, or plan before requesting execution.", 409, "goal_brief_too_large");
   }
   return task;
+}
+
+function employeeGoalExecutionTarget(detail: GoalDetail): ExecutionTarget {
+  const plan = detail.currentPlan.plan;
+  if (plan.executionLaneKind === "artifact-workspace") {
+    return {
+      kind: "artifact-workspace",
+      workspaceName: `Employee goal ${detail.goal.goalId.slice(0, 24)}`,
+      expectedDeliverables: detail.goal.deliverableContract.requiredPaths,
+    };
+  }
+  if (plan.executionLaneKind === "repository" && plan.repository) {
+    return {
+      kind: "repository",
+      repoUrl: plan.repository.repoUrl,
+      baseBranch: plan.repository.baseBranch,
+    };
+  }
+  throw new EmployeeGoalError("Only repository and artifact-workspace goal execution is implemented. Supplied-events lanes still use their own explicit lanes.", 409, "lane_unimplemented");
 }
 
 function errorResponse(error: unknown): Response {
@@ -282,7 +308,10 @@ export async function handleEmployeeGoals(request: Request, env: Env): Promise<R
         if (leadEmployeeId !== undefined && (leadEmployeeId.length > 128 || leadEmployeeId.includes("/"))) {
           return json({ error: "Invalid employee filter.", code: "invalid_input" }, 400);
         }
-        const goals = await listEmployeeGoals(env, auth, { ...(leadEmployeeId ? { leadEmployeeId } : {}) });
+        const goals = await listEmployeeGoals(env, auth, {
+          ...(leadEmployeeId ? { leadEmployeeId } : {}),
+          ...(auth.teamWorkspaceId ? {} : { ownerUserId: auth.actorUserId }),
+        });
         return json({ ok: true, goals: await listWithReadiness(env, auth, goals) });
       }
       if (request.method === "POST") {
@@ -309,7 +338,9 @@ export async function handleEmployeeGoals(request: Request, env: Env): Promise<R
     if (/[/\\]/.test(goalId)) return json({ error: "Invalid employee goal id.", code: "invalid_input" }, 400);
     const action = match[2];
     const existing = await readEmployeeGoalDetail(env, auth, goalId);
-    if (!existing) return json({ error: "Employee goal not found.", code: "not_found" }, 404);
+    if (!existing || (!auth.teamWorkspaceId && existing.goal.ownerUserId !== auth.actorUserId)) {
+      return json({ error: "Employee goal not found.", code: "not_found" }, 404);
+    }
     const required = request.method === "GET" || request.method === "HEAD" ? "view" : "chat";
     const accessError = await employeeAccessResponse(env, auth, existing.goal.leadEmployeeId, required);
     if (accessError) return accessError;
@@ -339,9 +370,10 @@ export async function handleEmployeeGoals(request: Request, env: Env): Promise<R
       if (readiness.state !== "ready") {
         return json({ error: "This goal is not ready to execute. Resolve the readiness findings first.", code: "goal_not_ready", readiness }, 409);
       }
-      if (existing.currentPlan.plan.executionLaneKind !== "artifact-workspace") {
-        return json({ error: "Only artifact-workspace goal execution is implemented. Repository and supplied-events lanes still use their own explicit lanes.", code: "lane_unimplemented" }, 409);
+      if (existing.currentPlan.plan.executionLaneKind === "supplied-events") {
+        return json({ error: "Only repository and artifact-workspace goal execution is implemented. Supplied-events lanes still use their own explicit lanes.", code: "lane_unimplemented" }, 409);
       }
+      const executionTarget = employeeGoalExecutionTarget(existing);
       const retryOfFirstRequest = existing.goal.state === "awaiting_approval" &&
         parsed.data.expectedRevision + 1 === existing.goal.revision &&
         existing.links.some((link) => link.kind === "approval") &&
@@ -356,11 +388,9 @@ export async function handleEmployeeGoals(request: Request, env: Env): Promise<R
       const commandId = `employee-goal:${goalId}:r${parsed.data.expectedRevision}`.slice(0, 200);
       const queued = await queueCollaborationRun(request, env, {
         task,
-        executionTarget: {
-          kind: "artifact-workspace",
-          workspaceName: `Employee goal ${goalId.slice(0, 24)}`,
-          expectedDeliverables: existing.goal.deliverableContract.requiredPaths,
-        },
+        ...(executionTarget.kind === "repository" ? { repoUrl: executionTarget.repoUrl } : {}),
+        executionTarget,
+        ...(executionTarget.kind === "repository" ? { expectedDeliverables: existing.goal.deliverableContract.requiredPaths } : {}),
         customAgentId: existing.goal.leadEmployeeId,
         profileVersion: existing.goal.leadEmployeeVersion,
         commandId,

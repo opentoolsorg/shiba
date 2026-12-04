@@ -44,6 +44,12 @@ export interface DashboardRunProvenance {
   fromSharedStore?: true;
 }
 
+export interface RunTestEvidence {
+  command: string;
+  exitCode: number;
+  outputTail: string;
+}
+
 export interface DelegatedRun extends OnboardingRunFields {
   routineRun?: { automationId: string; test: boolean; dryRun?: boolean };
   routineOutcome?: { noUpdate: boolean; failureReason?: string };
@@ -92,6 +98,8 @@ export interface DelegatedRun extends OnboardingRunFields {
   /** Classified error code; set on every error/unknown transition. */
   errorCode?: RunErrorCode;
   diff?: string;
+  changedFiles?: string[];
+  testEvidence?: RunTestEvidence;
   /** Published PR, kept apart from `summary` where a long diff would truncate it away. */
   pullUrl?: string;
   /** Absolute URL serving the stored preview PNG on this Worker (T33); null when capture failed. */
@@ -281,6 +289,8 @@ export type RunPatch = {
   error?: string;
   errorCode?: RunErrorCode;
   diff?: string;
+  changedFiles?: string[];
+  testEvidence?: RunTestEvidence;
   pullUrl?: string;
   screenshotUrl?: string | null;
   browserE2eManifestUrl?: string | null;

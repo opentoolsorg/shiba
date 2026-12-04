@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { EmployeeGoalCreateInput, EmployeeGoalDetail, EmployeeGoalPlan } from "@shiba/shared";
+import { runInputHash, type EmployeeGoalCreateInput, type EmployeeGoalDetail, type EmployeeGoalPlan } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { handleEmployeeGoals } from "../src/employee-goals-routes.js";
@@ -26,6 +26,19 @@ const bob = "bob@example.test";
 function plan(summary = "Research the brief"): EmployeeGoalPlan {
   return { summary, executionLaneKind: "artifact-workspace", tasks: [], requiredResources: [], questions: [] };
 }
+const repositoryTarget = { repoUrl: "https://github.com/acme/app", baseBranch: "main" } as const;
+function repositoryPlan(summary = "Fix the approved issue", overrides: Partial<EmployeeGoalPlan> = {}): EmployeeGoalPlan {
+  return { summary, executionLaneKind: "repository", repository: { ...repositoryTarget }, tasks: [], requiredResources: [], questions: [], ...overrides };
+}
+function repositoryInput(leadEmployeeId: string, overrides: Partial<EmployeeGoalCreateInput> = {}): EmployeeGoalCreateInput {
+  return input(leadEmployeeId, {
+    outcome: "Fix the approved repository issue.",
+    deliverableContract: { kind: "workspace-files", requiredPaths: ["reports/fix.md"] },
+    successCriteria: [{ id: "verified", description: "Relevant checks ran and the diff is reviewable.", verification: "deterministic" }],
+    plan: repositoryPlan(),
+    ...overrides,
+  });
+}
 function input(leadEmployeeId: string, overrides: Partial<EmployeeGoalCreateInput> = {}): EmployeeGoalCreateInput {
   return {
     leadEmployeeId,
@@ -45,7 +58,10 @@ async function fixture() {
   const employee = await createCustomAgent(env, "self-hosted", "researcher", {
     name: "Researcher", instructions: "Research carefully.", roleTemplateId: "research",
   });
-  return { env, sqlite, employee };
+  const engineer = await createCustomAgent(env, "self-hosted", "engineer", {
+    name: "Engineer", instructions: "Make focused repository changes.", roleTemplateId: "engineering",
+  });
+  return { env, sqlite, employee, engineer };
 }
 function request(path = "", method = "GET", body?: unknown, headers: Record<string, string> = {}) {
   return new Request(`https://worker.test/api/employee-goals${path}`, {
@@ -333,6 +349,189 @@ describe("employee goal routes", () => {
     }, headers), f.env);
     expect(teamResult?.status).toBe(409);
     expect(await json<{ code?: string }>(must(teamResult))).toMatchObject({ code: "team_goal_execution_unavailable" });
+    expect(runQueue.queue).not.toHaveBeenCalled();
+  });
+
+  it("requests approval-backed repository execution with exact frozen inputs, dedupes retries, and preserves hash coverage", async () => {
+    const f = await fixture();
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", repositoryInput(f.engineer.id)), f.env)));
+    expect(created.readiness.state).toBe("ready");
+    const response = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }), f.env);
+    expect(response?.status).toBe(200);
+    const body = await json<EmployeeGoalDetail & { approvalId: string; runId: string; deduped: boolean }>(must(response));
+    expect(body).toMatchObject({ approvalId: "approval-1", runId: "agent-tool:approval-1", deduped: false });
+    expect(body.goal.state).toBe("awaiting_approval");
+    expect(body.links).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "approval", approvalId: "approval-1" }),
+      expect.objectContaining({ kind: "run", runId: "agent-tool:approval-1" }),
+    ]));
+    const queuedInput = runQueue.queue.mock.calls[0]?.[2] as {
+      task: string; repoUrl?: string; expectedDeliverables?: string[]; customAgentId: string; profileVersion: number; commandId: string;
+      executionTarget: { kind: "repository"; repoUrl: string; baseBranch: string };
+    };
+    expect(queuedInput).toMatchObject({
+      repoUrl: repositoryTarget.repoUrl,
+      expectedDeliverables: ["reports/fix.md"],
+      customAgentId: f.engineer.id,
+      profileVersion: 1,
+      commandId: `employee-goal:${created.goal.goalId}:r${created.goal.revision}`,
+      executionTarget: { kind: "repository", ...repositoryTarget },
+    });
+    expect(queuedInput.task).toContain(`Repository target, exactly: ${repositoryTarget.repoUrl} (base branch ${repositoryTarget.baseBranch})`);
+    const frozenInput = {
+      repoUrl: queuedInput.repoUrl ?? "",
+      task: queuedInput.task,
+      baseBranch: queuedInput.executionTarget.baseBranch,
+      publishPullRequest: false,
+      executionTarget: queuedInput.executionTarget,
+      expectedDeliverables: queuedInput.expectedDeliverables,
+      customAgentId: queuedInput.customAgentId,
+      customAgentVersion: queuedInput.profileVersion,
+    };
+    const frozenHash = runInputHash(frozenInput);
+    expect(frozenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(runInputHash({ ...frozenInput, baseBranch: "release" })).not.toBe(frozenHash);
+    expect(runInputHash({ ...frozenInput, executionTarget: { ...queuedInput.executionTarget, repoUrl: "https://github.com/acme/other" } })).not.toBe(frozenHash);
+    expect(runInputHash({ ...frozenInput, expectedDeliverables: ["reports/other.md"] })).not.toBe(frozenHash);
+
+    const replay = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }), f.env);
+    expect(replay?.status).toBe(200);
+    expect((await json<EmployeeGoalDetail & { deduped: boolean }>(must(replay))).deduped).toBe(true);
+    expect(runQueue.queue).toHaveBeenCalledTimes(2);
+    expect((runQueue.queue.mock.calls[1]?.[2] as { commandId: string }).commandId).toBe(queuedInput.commandId);
+  });
+
+  it("projects repository diff, changed files, test evidence, and review state across reloads", async () => {
+    const f = await fixture();
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", repositoryInput(f.engineer.id)), f.env)));
+    await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
+    let reviewStatus: "pending_review" | "approved" = "pending_review";
+    routing.getAgentByName.mockResolvedValue({
+      fetch: vi.fn(async (url: string) => url.includes("/api/approvals")
+        ? Response.json({ approvals: [], decided: [{ approvalId: "approval-1", status: "approved" }] })
+        : Response.json({
+            run: {
+              runId: "agent-tool:approval-1",
+              status: "completed",
+              summary: "Fixed and verified.",
+              diff: "diff --git a/reports/fix.md b/reports/fix.md\n+fix",
+              changedFiles: ["reports/fix.md"],
+              testEvidence: { command: "pnpm test", exitCode: 0, outputTail: "1 passed" },
+              deliverables: [{
+                path: "reports/fix.md", mediaType: "text/markdown", bytes: 20, sha256: "c".repeat(64),
+                review: { status: reviewStatus },
+              }],
+            },
+          })),
+    });
+    const firstRead = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env)));
+    expect(firstRead.goal.state).toBe("awaiting_review");
+    expect(firstRead.execution).toMatchObject({
+      state: "awaiting_review",
+      diff: "diff --git a/reports/fix.md b/reports/fix.md\n+fix",
+      changedFiles: ["reports/fix.md"],
+      testEvidence: { command: "pnpm test", exitCode: 0, outputTail: "1 passed" },
+    });
+    expect(firstRead.execution?.deliverables?.[0]?.review?.status).toBe("pending_review");
+    expect(firstRead.links).toHaveLength(2);
+
+    reviewStatus = "approved";
+    const reloaded = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env)));
+    expect(reloaded.goal.state).toBe("completed");
+    expect(reloaded.execution?.state).toBe("completed");
+    expect(reloaded.links).toEqual(firstRead.links);
+    expect(reloaded.planVersions.map((version) => version.version)).toEqual([1]);
+  });
+
+  it("returns a rejected repository approval to planning and requires a fresh approval for altered scope", async () => {
+    const f = await fixture();
+    runQueue.queue
+      .mockImplementationOnce(async () => Response.json({ ok: true, approvalId: "approval-1" }))
+      .mockImplementationOnce(async () => Response.json({ ok: true, approvalId: "approval-2" }));
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", repositoryInput(f.engineer.id)), f.env)));
+    await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
+    routing.getAgentByName.mockResolvedValue({
+      fetch: vi.fn(async (url: string) => url.includes("/api/approvals")
+        ? Response.json({ approvals: [], decided: [{ approvalId: "approval-1", status: "rejected" }] })
+        : Response.json({ error: "Run not found." }, { status: 404 })),
+    });
+    const rejected = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env)));
+    expect(rejected.goal.state).toBe("planning");
+    expect(rejected.execution?.state).toBe("approval_rejected");
+
+    const edited = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request(`/${created.goal.goalId}/plan`, "POST", {
+      expectedRevision: rejected.goal.revision,
+      plan: repositoryPlan("Fix the approved issue on the release branch", {
+        repository: { repoUrl: repositoryTarget.repoUrl, baseBranch: "release" },
+      }),
+    }), f.env)));
+    expect(edited.goal.currentPlanVersion).toBe(2);
+    const second = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: edited.goal.revision,
+    }), f.env);
+    expect(second?.status).toBe(200);
+    const secondBody = await json<EmployeeGoalDetail & { approvalId: string }>(must(second));
+    expect(secondBody.approvalId).toBe("approval-2");
+    expect(secondBody.links).toHaveLength(4);
+    expect(secondBody.links.at(-2)).toEqual(expect.objectContaining({ kind: "approval", approvalId: "approval-2" }));
+    const secondQueue = runQueue.queue.mock.calls[1]?.[2] as { commandId: string; executionTarget: { baseBranch: string } };
+    expect(secondQueue.executionTarget.baseBranch).toBe("release");
+    expect(secondQueue.commandId).toBe(`employee-goal:${created.goal.goalId}:r${edited.goal.revision}`);
+    expect(secondQueue.commandId).not.toBe(`employee-goal:${created.goal.goalId}:r${created.goal.revision}`);
+  });
+
+  it("cancels a repository goal before execution and then refuses execution", async () => {
+    const f = await fixture();
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", repositoryInput(f.engineer.id)), f.env)));
+    const cancelled = await handleEmployeeGoals(request(`/${created.goal.goalId}/cancel`, "POST", {
+      expectedRevision: created.goal.revision,
+      reason: "Repository work no longer needed.",
+    }), f.env);
+    expect(cancelled?.status).toBe(200);
+    expect((await json<EmployeeGoalDetail>(must(cancelled))).goal.state).toBe("cancelled");
+    const execute = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }), f.env);
+    expect(execute?.status).toBe(409);
+    expect(runQueue.queue).not.toHaveBeenCalled();
+  });
+
+  it("denies personal repository goals across owners and keeps supplied-events closed", async () => {
+    const f = await fixture();
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", repositoryInput(f.engineer.id)), f.env)));
+    auth.userId = bob;
+    expect((await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env))?.status).toBe(404);
+    expect((await handleEmployeeGoals(request("", "GET"), f.env))?.status).toBe(200);
+    const list = await json<{ goals: unknown[] }>(must(await handleEmployeeGoals(request("", "GET"), f.env)));
+    expect(list.goals).toEqual([]);
+    expect((await handleEmployeeGoals(request(`/${created.goal.goalId}/plan`, "POST", {
+      expectedRevision: created.goal.revision,
+      plan: repositoryPlan("Bob cannot edit"),
+    }), f.env))?.status).toBe(404);
+    expect((await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }), f.env))?.status).toBe(404);
+    expect((await handleEmployeeGoals(request(`/${created.goal.goalId}/cancel`, "POST", {
+      expectedRevision: created.goal.revision,
+    }), f.env))?.status).toBe(404);
+    expect(runQueue.queue).not.toHaveBeenCalled();
+
+    auth.userId = alice;
+    const operations = await createCustomAgent(f.env, "self-hosted", "operator", {
+      name: "Operator", instructions: "Write operations runbooks.", roleTemplateId: "operations",
+    });
+    const supplied = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(operations.id, {
+      deliverableContract: { kind: "workspace-files", requiredPaths: ["operations/runbook.md"] },
+      plan: { summary: "Triage supplied events", executionLaneKind: "supplied-events", tasks: [], requiredResources: [], questions: [] },
+    })), f.env)));
+    const closed = await handleEmployeeGoals(request(`/${supplied.goal.goalId}/execute`, "POST", {
+      expectedRevision: supplied.goal.revision,
+    }), f.env);
+    expect(closed?.status).toBe(409);
     expect(runQueue.queue).not.toHaveBeenCalled();
   });
 

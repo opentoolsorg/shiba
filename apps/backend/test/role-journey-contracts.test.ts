@@ -7,7 +7,7 @@ import {
 } from "../src/role-journey-contracts.js";
 
 function plan(lane: EmployeeGoalPlan["executionLaneKind"], requiredResources: EmployeeGoalPlan["requiredResources"] = []): EmployeeGoalPlan {
-  return { summary: "Plan", executionLaneKind: lane, tasks: [], requiredResources, questions: [] };
+  return { summary: "Plan", executionLaneKind: lane, ...(lane === "repository" ? { repository: { repoUrl: "https://github.com/acme/app", baseBranch: "main" } } : {}), tasks: [], requiredResources, questions: [] };
 }
 function config(roleTemplateId: CustomAgentConfig["roleTemplateId"]): CustomAgentConfig {
   return { name: "Employee", instructions: "Do the work.", roleTemplateId };
@@ -48,6 +48,19 @@ describe("server-owned role journey contracts", () => {
     }));
     expect(result.state).toBe("blocked");
     expect(result.reasons).toEqual([expect.objectContaining({ code: "required_resource_missing", capabilityId: "repo" })]);
+  });
+
+  it("requires an exact valid repository target before the repository lane is ready", () => {
+    const missing = evaluateEmployeeGoalReadiness(evidence({
+      plan: { ...plan("repository"), repository: undefined },
+    }));
+    expect(missing.state).toBe("blocked");
+    expect(missing.reasons.map((reason) => reason.code)).toContain("repository_target_missing");
+    const invalid = evaluateEmployeeGoalReadiness(evidence({
+      plan: { ...plan("repository"), repository: { repoUrl: "https://example.com/acme/app", baseBranch: "main" } },
+    }));
+    expect(invalid.state).toBe("blocked");
+    expect(invalid.reasons.map((reason) => reason.code)).toContain("repository_target_invalid");
   });
 
   it("keeps marketing and research artifact-workspace lanes honest about required durable outputs", () => {
