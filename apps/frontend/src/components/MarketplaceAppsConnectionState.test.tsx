@@ -36,7 +36,7 @@ function mockFetch(connections: unknown[]) {
     }
     if (url.includes("/connections") && url.includes("/disconnect")) {
       const conn = (connections[0] ?? {}) as Record<string, unknown>;
-      return Response.json({ ok: true, workspaceId: "ws_1", connection: { ...conn, state: "revoking" } });
+      return Response.json({ ok: true, workspaceId: "ws_1", connection: { ...conn, state: "revoked" } });
     }
     if (url.includes("/api/workspace-integrations") && url.endsWith("/connect") && method === "POST") {
       const conn = (connections[0] ?? {}) as Record<string, unknown>;
@@ -109,7 +109,9 @@ describe("marketplace connection state honesty", () => {
   });
 
   it("workspace Resume setup disconnects the interrupted row before fresh consent", async () => {
-    vi.stubGlobal("open", vi.fn(() => ({ closed: false, close: vi.fn(), opener: null, location: { replace: vi.fn() } })));
+    const popupHandle = { closed: false, close: vi.fn(), opener: null, location: { replace: vi.fn() } };
+    const openMock = vi.fn(() => popupHandle);
+    vi.stubGlobal("open", openMock);
     mockFetch([{
       id: "conn-1",
       scope: "workspace",
@@ -132,6 +134,8 @@ describe("marketplace connection state honesty", () => {
       const disconnects = capturedRequests.filter((r) => r.url.includes("/disconnect") && r.method === "POST");
       expect(disconnects.length).toBe(1);
       expect((disconnects[0]?.body as { expectedVersion?: number } | undefined)?.expectedVersion).toBe(3);
+      // The popup is opened synchronously in the click gesture — before the disconnect round-trip completes.
+      expect(openMock).toHaveBeenCalled();
     });
     await waitFor(() => {
       const consents = capturedRequests.filter((r) => r.url.includes("/connect") && !r.url.includes("/connections") && !r.url.includes("/disconnect") && r.method === "POST");
@@ -140,6 +144,43 @@ describe("marketplace connection state honesty", () => {
       const consentAt = capturedRequests.findIndex((r) => r.url.includes("/connect") && !r.url.includes("/connections") && !r.url.includes("/disconnect"));
       expect(consentAt).toBeGreaterThan(disconnectAt);
     });
+  });
+
+  it("revoking (not yet revoked) aborts recovery, closes the popup, and never consents", async () => {
+    const popupHandle = { closed: false, close: vi.fn(), opener: null, location: { replace: vi.fn() } };
+    vi.stubGlobal("open", vi.fn(() => popupHandle));
+    mockFetch([{
+      id: "conn-1",
+      scope: "workspace",
+      workspaceId: "ws_1",
+      providerKey: "slack",
+      state: "pending",
+      upstreamReady: false,
+      version: 3,
+      generation: 1,
+      identityLabel: null,
+      authorizationFingerprint: null,
+      health: "unknown",
+      grantCount: 0,
+    }]);
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const method = init?.method ?? "GET";
+      try {
+        capturedRequests.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      } catch { /* non-json */ }
+      if (url.includes("catalog")) return Response.json({ items: [{ id: "slack", providerKey: "slack", name: "Slack", description: "Messaging", connectable: true, isConnected: false, source: "composio" }], hasMore: false, total: 1 });
+      if (url.includes("/disconnect")) return Response.json({ ok: true, workspaceId: "ws_1", connection: { id: "conn-1", scope: "workspace", workspaceId: "ws_1", providerKey: "slack", state: "revoking", upstreamReady: false, version: 4, generation: 1, identityLabel: null, authorizationFingerprint: null, health: "unknown", grantCount: 0 } });
+      if (url.includes("/connections")) return Response.json({ ok: true, workspaceId: "ws_1", canManage: true, connections: [{ id: "conn-1", scope: "workspace", workspaceId: "ws_1", providerKey: "slack", state: "pending", upstreamReady: false, version: 3, generation: 1, identityLabel: null, authorizationFingerprint: null, health: "unknown", grantCount: 0 }] });
+      return Response.json({ ok: true });
+    }));
+    render(<MarketplaceApps actorId="user-1" workspaceId="ws_1" workspaceRole="owner" />);
+    await waitFor(() => expect(screen.queryByText("Loading the app catalog…")).toBeNull());
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.click(screen.getByRole("button", { name: "Resume setup" }));
+    await waitFor(() => expect(popupHandle.close).toHaveBeenCalled());
+    const consents = capturedRequests.filter((r) => r.url.endsWith("/connect") && r.method === "POST");
+    expect(consents.length).toBe(0);
   });
 
   it("personal recovery uses the reconnect lane with replaceUnavailable", async () => {

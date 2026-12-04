@@ -272,16 +272,19 @@ export function MarketplaceApps({
   // because the backend refuses fresh consent over a non-revoked row.
   const recoverConnect = (item: IntegrationProviderCatalogItem, connection: MarketplaceConnectedApp) => {
     if (workspaceId) {
-      if (typeof connection.version !== "number") {
+      if (typeof connection.version !== "number" || typeof connection.generation !== "number") {
         setCatalogError("This account state cannot be recovered safely. Refresh before continuing.");
+        return;
+      }
+      // The popup must open synchronously inside the click gesture: real browsers
+      // block window.open once the stack unwinds into an await continuation.
+      const popup = window.open("about:blank", "_blank", "width=520,height=720");
+      if (!popup) {
+        setCatalogError("Allow a new sign-in window for Shiba, then try again.");
         return;
       }
       void (async () => {
         try {
-          if (typeof connection.generation !== "number") {
-            setCatalogError("This account state cannot be recovered safely. Refresh before continuing.");
-            return;
-          }
           const disconnected = await disconnectWorkspaceApp(
             workspaceId,
             {
@@ -292,13 +295,16 @@ export function MarketplaceApps({
             } as Parameters<typeof disconnectWorkspaceApp>[1],
             controller.current.signal,
           );
-          if (disconnected.connection.state !== "revoking" && disconnected.connection.state !== "revoked") {
-            setCatalogError("The account did not reach a replaceable state. Refresh before trying again.");
+          // Backend uniqueness only excludes fully revoked rows; revoking is not replaceable.
+          if (disconnected.connection.state !== "revoked") {
+            popup.close();
+            setCatalogError("The account is still disconnecting. Refresh in a moment, then try again.");
             return;
           }
           setRevision((value) => value + 1);
-          void workspaceOAuth.beginConnect(item);
+          void workspaceOAuth.beginConnect(item, { popup });
         } catch (cause) {
+          popup.close();
           setCatalogError(cause instanceof Error ? cause.message : "Disconnect failed. Refresh and try again.");
         }
       })();
