@@ -130,7 +130,7 @@ describe("owned OpenConnector accounts through normal HTTP paths", () => {
         name: "Browse catalog",
       }),
     );
-    const dialog = await screen.findByRole("dialog", { name: "Browse integration catalog" });
+    const dialog = await screen.findByRole("dialog", { name: "Browse catalog" });
     fireEvent.click(await within(dialog).findByRole("button", { name: "Connect" }));
     expect(open).toHaveBeenCalledWith("about:blank", "_blank", "width=520,height=720");
     expect(tab.opener).toBeNull();
@@ -155,7 +155,7 @@ describe("owned OpenConnector accounts through normal HTTP paths", () => {
     vi.spyOn(window, "open").mockReturnValue(null);
     render(<WorkspaceConnectorsPanel actorId="alice" bindingInputs={bindingInputs} />);
     fireEvent.click(within(screen.getByRole("region", { name: "Your app accounts" })).getByRole("button", { name: "Browse catalog" }));
-    const dialog = await screen.findByRole("dialog", { name: "Browse integration catalog" });
+    const dialog = await screen.findByRole("dialog", { name: "Browse catalog" });
     fireEvent.click(await within(dialog).findByRole("button", { name: "Connect" }));
     expect(await within(dialog).findByRole("alert")).toHaveProperty("textContent", "Popup blocked. Allow popups for Shiba, then try connecting again.");
   });
@@ -245,7 +245,7 @@ describe("owned OpenConnector accounts through normal HTTP paths", () => {
     await screen.findByText(/hubspot disconnected/);
     if (entrypoint === "browse") {
       fireEvent.click(within(screen.getByRole("region", { name: "Your app accounts" })).getByRole("button", { name: "Browse catalog" }));
-      const dialog = await screen.findByRole("dialog", { name: "Browse integration catalog" });
+      const dialog = await screen.findByRole("dialog", { name: "Browse catalog" });
       fireEvent.click(await within(dialog).findByRole("button", { name: "Connect" }));
     } else {
       fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "HubSpot" } });

@@ -17,6 +17,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { SegmentedControlItem, SegmentedControlRoot, SegmentedControlSelection } from "./ui/Tabs";
 import type { ExtensionSkillRecord, ExtensionSkillScope, ExtensionSkillView } from "@shiba/shared";
 import {
   ExtensionSkillRequestError,
@@ -29,6 +30,7 @@ import {
   updateExtensionSkill,
 } from "../extension-skills";
 import { EmptyState, type Scope } from "./ui/ContextPanel";
+import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/Dialog";
 
 const VIEWS: Array<{ id: ExtensionSkillView; label: string }> = [
   { id: "personal", label: "Personal" },
@@ -243,28 +245,24 @@ export function ExtensionSkillsView({
       </header>
 
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#e4e4e7] px-4 py-2.5 dark:border-zinc-800">
-        <div role="tablist" aria-label="Skill scope" className="flex flex-wrap items-center gap-0.5 rounded-md bg-[#f4f4f5] p-0.5 dark:bg-zinc-800/80">
+        <SegmentedControlRoot
+          aria-label="Skill scope"
+          value={view}
+          onValueChange={(next) => {
+            if (!next) return;
+            setView(next as ExtensionSkillView);
+            setNotice(null);
+            setMutationError(null);
+          }}
+          className="flex-wrap rounded-md bg-[#f4f4f5] dark:bg-zinc-800/80"
+        >
+          <SegmentedControlSelection />
           {VIEWS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={view === item.id}
-              className={`flex min-h-11 items-center rounded px-3 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
-                view === item.id
-                  ? "bg-white text-[#0a0a0a] shadow-sm dark:bg-zinc-900 dark:text-zinc-100"
-                  : "text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-200"
-              }`}
-              onClick={() => {
-                setView(item.id);
-                setNotice(null);
-                setMutationError(null);
-              }}
-            >
+            <SegmentedControlItem key={item.id} value={item.id} className="rounded px-3 text-xs font-medium data-[checked]:bg-white data-[checked]:shadow-sm dark:data-[checked]:bg-zinc-900">
               {item.label}
-            </button>
+            </SegmentedControlItem>
           ))}
-        </div>
+        </SegmentedControlRoot>
 
         <div className="relative ml-auto flex min-w-0 flex-[1_1_12rem] items-center sm:grow-0">
           <Search className="pointer-events-none absolute left-2.5 size-3.5 text-[#71717a] dark:text-zinc-400" />
@@ -469,10 +467,7 @@ function SkillDialog({
   const [deleting, setDeleting] = useState(false);
   const [saved, setSaved] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
-  const nameRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLElement>(null);
   const closeTimerRef = useRef<number | undefined>(undefined);
-  const closeRef = useRef(onClose); closeRef.current = onClose;
   const archived = skill?.archivedAt !== undefined;
   const scope = archived ? skill?.archivedFromScope ?? skill?.scope ?? "personal" : skill?.scope ?? "personal";
   const canEdit = !skill || skill.permissions?.canEdit !== false;
@@ -483,30 +478,6 @@ function SkillDialog({
 
   useEffect(() => () => {
     if (closeTimerRef.current !== undefined) window.clearTimeout(closeTimerRef.current);
-  }, []);
-
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    if (nameRef.current?.disabled) dialogRef.current?.querySelector<HTMLElement>("button:not([disabled])")?.focus();
-    else { nameRef.current?.focus(); nameRef.current?.select(); }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.stopPropagation(); closeRef.current(); return; }
-      if (event.key !== "Tab") return;
-      const root = dialogRef.current;
-      if (!root) return;
-      const items = Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
-        .filter((element) => !element.hidden && element.getAttribute("aria-hidden") !== "true");
-      const first = items[0], last = items[items.length - 1];
-      if (!first || !last) { event.preventDefault(); root.focus(); return; }
-      if (!root.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
-      else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      if (opener?.isConnected && opener !== document.body && opener !== document.documentElement) opener.focus();
-    };
   }, []);
 
   const update = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
@@ -550,43 +521,30 @@ function SkillDialog({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4 backdrop-blur-[1px]"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <section
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="extension-skill-dialog-title"
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col rounded-xl border border-[#e4e4e7] bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <header className="flex shrink-0 items-center justify-between border-b border-[#e4e4e7] px-5 py-3.5 dark:border-zinc-800">
+    <Dialog defaultOpen onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogBackdrop className="bg-black/40 backdrop-blur-[1px]" />
+      <DialogContent initialFocus='input[aria-label="Name"]' className="max-w-xl rounded-xl border-[#e4e4e7] bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+        <DialogHeader className="shrink-0 border-[#e4e4e7] px-5 py-3.5 dark:border-zinc-800">
           <div className="flex items-center gap-2.5">
             <div className="flex size-7 items-center justify-center rounded-md bg-[#f4f4f5] text-[#71717a] dark:bg-zinc-800 dark:text-zinc-300">
               <Pencil className="size-3.5" />
             </div>
             <div>
-              <h3 id="extension-skill-dialog-title" className="text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">
+              <DialogTitle className="text-sm text-[#0a0a0a] dark:text-zinc-100">
                 {!canEdit ? "View Skill" : state.mode === "edit" ? "Edit Skill" : "New Skill"}
-              </h3>
-              <p className="text-[11px] text-[#71717a] dark:text-zinc-400">
+              </DialogTitle>
+              <DialogDescription className="text-[11px] text-[#71717a] dark:text-zinc-400">
                 Instructions your agents can use.
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button
-            type="button"
+          <DialogClose
             aria-label="Close"
             className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-            onClick={onClose}
           >
             <X className="size-4" />
-          </button>
-        </header>
+          </DialogClose>
+        </DialogHeader>
 
         {skill ? (
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#e4e4e7] px-5 py-2.5 bg-[#fafafa] dark:border-zinc-800 dark:bg-zinc-900/60">
@@ -632,11 +590,10 @@ function SkillDialog({
           </div>
         ) : null}
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <DialogBody className="flex-1 space-y-4 px-5 py-4">
           <label className="block space-y-1">
             <span className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">Name</span>
             <input
-              ref={nameRef}
               aria-label="Name"
               disabled={!canEdit}
               value={values.name}
@@ -702,9 +659,9 @@ function SkillDialog({
               <span className="text-xs text-[#71717a]">{values.enabled ? "Enabled" : "Disabled"}</span>
             )}
           </div>
-        </div>
+        </DialogBody>
 
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#e4e4e7] px-5 py-3 dark:border-zinc-800">
+        <DialogFooter className="shrink-0 flex-wrap justify-between border-[#e4e4e7] px-5 py-3 dark:border-zinc-800">
           <div>
             {skill && canDelete ? (
               <button
@@ -721,13 +678,9 @@ function SkillDialog({
 
           <div className="flex items-center gap-2">
             {error ? <span role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</span> : null}
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex min-h-11 items-center rounded-md border border-[#e4e4e7] px-3 text-xs font-medium text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-            >
+            <DialogClose className="inline-flex min-h-11 items-center rounded-md border border-[#e4e4e7] px-3 text-xs font-medium text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
               Cancel
-            </button>
+            </DialogClose>
             {canEdit ? (
               <button
                 type="button"
@@ -741,8 +694,8 @@ function SkillDialog({
               </button>
             ) : null}
           </div>
-        </footer>
-      </section>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

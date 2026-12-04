@@ -10,6 +10,7 @@ import { RunDeliverables } from "./RunDeliverables";
 import { RunLivePanel } from "./RunLivePanel";
 import { type RunStage, RunStageRail, runStages } from "./RunStageRail";
 import { WorkDetailModal } from "./WorkDetailModal";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { budgetHoldPeriodLabel, isBudgetHeldRun, runVisibilityLabel } from "./run-visibility";
 import { DecidedApprovalRow, StoredApprovalCard } from "./WorkspacePanel";
 import type { WorkTask } from "./WorkView";
@@ -285,44 +286,14 @@ export function WorkPeek(props: WorkPeekProps) {
           <X className="size-4" aria-hidden="true" />
         </button>
       </header>
-      <div
-        role="tablist"
-        aria-label="Work inspector sections"
-        className="flex shrink-0 overflow-x-auto border-b border-[var(--border-1)]"
-      >
-        {TABS.map((item, index) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            id={`${id}-${item.id}`}
-            aria-controls={`${id}-panel`}
-            aria-selected={tab === item.id}
-            tabIndex={tab === item.id ? 0 : -1}
-            className={`${control} flex-1 border-0 border-b-2 ${tab === item.id ? "border-b-[var(--primary)] font-semibold" : "border-b-transparent"}`}
-            onClick={() => onTabChange(item.id)}
-            onKeyDown={(event) => {
-              const next =
-                event.key === "Home"
-                  ? 0
-                  : event.key === "End"
-                    ? TABS.length - 1
-                    : event.key === "ArrowRight"
-                      ? (index + 1) % TABS.length
-                      : event.key === "ArrowLeft"
-                        ? (index + TABS.length - 1) % TABS.length
-                        : -1;
-              const target = TABS[next];
-              if (!target) return;
-              event.preventDefault();
-              onTabChange(target.id);
-              document.getElementById(`${id}-${target.id}`)?.focus();
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <Tabs className="flex min-h-0 flex-1 flex-col" value={tab} onValueChange={(next) => { if (next) onTabChange(next as WorkPeekTab); }}>
+        <TabsList aria-label="Work inspector sections" className="shrink-0 overflow-x-auto">
+          {TABS.map((item) => (
+            <TabsTab key={item.id} value={item.id} className={`${control} flex-1 border-0 border-b-2 data-[selected]:border-b-[var(--primary)] data-[selected]:font-semibold`}>
+              {item.label}
+            </TabsTab>
+          ))}
+        </TabsList>
       {run && isBudgetHeldRun(run) ? (
         <div role="status" className="shrink-0 border-b border-[var(--border-1)] px-4 py-3 text-xs">
           Execution is paused because continuing would exceed the {budgetHoldPeriodLabel(run)}. Budget override
@@ -334,16 +305,16 @@ export function WorkPeek(props: WorkPeekProps) {
           {props.notice}
         </div>
       ) : null}
-      <section
-        role="tabpanel"
-        id={`${id}-panel`}
-        aria-labelledby={`${id}-${tab}`}
+      <TabsPanel
+        key={tab}
+        value={tab}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: WAI-ARIA tabs make the panel focusable so keyboard users can read and scroll its content.
         tabIndex={0}
         className="min-h-0 flex-1 overflow-auto overscroll-contain p-4 text-sm text-[var(--fg)]"
       >
         {content}
-      </section>
+      </TabsPanel>
+      </Tabs>
       {onOpenFull ? (
         <footer className="shrink-0 border-t border-[var(--border-1)] p-3">
           <button type="button" className={control} onClick={onOpenFull}>

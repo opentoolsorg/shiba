@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AGENT_TEMPLATES } from "@shiba/shared";
 import { TemplateDetailDialog } from "./TemplateDetailDialog";
 
@@ -51,22 +51,22 @@ describe("TemplateDetailDialog", () => {
     expect(screen.getByRole("status").textContent).toBe("Coding Coworker pack copied.");
   });
 
-  it("focuses inside on open, closes on Escape, traps Tab, and returns focus to the opener", () => {
+  it("focuses inside on open, closes on Escape, traps Tab, and returns focus to the opener", async () => {
     const handlers = props();
     const opener = document.createElement("button");
     document.body.append(opener);
     opener.focus();
     const { unmount } = render(<TemplateDetailDialog template={coding} {...handlers} />);
     const close = screen.getByRole("button", { name: "Close" });
-    expect(document.activeElement).toBe(close);
-    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Copy pack" }));
-    fireEvent.keyDown(window, { key: "Tab" });
-    expect(document.activeElement).toBe(close);
-    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(close));
+    fireEvent.keyDown(document.activeElement ?? close, { key: "Tab", shiftKey: true });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Copy pack" })));
+    fireEvent.keyDown(document.activeElement ?? close, { key: "Tab" });
+    await waitFor(() => expect(document.activeElement).toBe(close));
+    fireEvent.keyDown(document.activeElement ?? close, { key: "Escape" });
     expect(handlers.onClose).toHaveBeenCalledOnce();
     unmount();
-    expect(document.activeElement).toBe(opener);
+    await waitFor(() => expect(document.activeElement).toBe(opener));
     opener.remove();
   });
 });

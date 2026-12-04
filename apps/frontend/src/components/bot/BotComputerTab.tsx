@@ -1,5 +1,6 @@
 import type { RunStatus } from "@shiba/shared";
 import { BotSectionState, botRunsScopeNote, type BotRunsScope } from "./BotPanel";
+import { TabsPanel } from "../ui/Tabs";
 
 export interface BotPairedComputer {
   machineId: string;
@@ -76,7 +77,7 @@ export function BotComputerTab({
   const cloudSandbox = runtime?.sandboxProvider ?? configuredSandbox;
   const waiting = pendingApprovals;
   return (
-    <div role="tabpanel" id="agent-panel-computer" aria-labelledby="agent-tab-computer" className="flex flex-col gap-4 pt-2">
+    <TabsPanel value="computer" id="agent-panel-computer" className="flex flex-col gap-4 pt-2">
       <section aria-labelledby="bot-computer-where" className="flex flex-col gap-2">
         <h3 id="bot-computer-where" className="text-xs font-medium text-[var(--muted-foreground-2)]">Where this employee runs</h3>
         <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
@@ -191,6 +192,6 @@ export function BotComputerTab({
           </div>
         ) : null}
       </section>
-    </div>
+    </TabsPanel>
   );
 }

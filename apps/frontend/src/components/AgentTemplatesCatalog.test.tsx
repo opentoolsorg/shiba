@@ -275,7 +275,7 @@ describe("AgentTemplatesCatalog", () => {
     expect(dialog.getByText("repository work")).toBeTruthy();
     expect(dialog.getByText("Not included: credentials, network access, or external permissions")).toBeTruthy();
     expect(screen.getByRole("dialog").textContent).not.toMatch(/verified|rating|installs|downloads/i);
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(opener);
   });

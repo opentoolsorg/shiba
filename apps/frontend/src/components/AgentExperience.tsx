@@ -446,8 +446,7 @@ export function AgentDetailsPanel({
         </button>
       </div>
 
-      <BotTabList active={activeTab} onChange={setActiveTab} />
-
+      <BotTabList active={activeTab} onChange={setActiveTab}>
       <div className="flex-1 overflow-y-auto pt-2">
         {activeTab === "details" ? (
           <BotDetailsTab
@@ -499,6 +498,7 @@ export function AgentDetailsPanel({
         )}
         {activeTab !== "details" ? <div className="pt-2"><BotNotice notice={libraryNotice ?? saveNotice} /></div> : null}
       </div>
+      </BotTabList>
 
       {agent ? (
         <button type="button" className={`${QUIET_BUTTON} mt-3 w-full justify-start px-2 text-xs`} onClick={onEdit}>All employees</button>

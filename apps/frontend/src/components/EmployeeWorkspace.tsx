@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type JSX, type KeyboardEvent } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { departmentForRoleTemplate } from "@shiba/shared";
 import { employeeRole, employeeRoleLabel } from "../employee-templates";
 import { AgentAvatar } from "./AgentAvatar";
@@ -7,6 +7,7 @@ import type { CustomAgentWire } from "./CustomAgentsView";
 import type { TeamWorkItem } from "../team-work-items";
 import type { RetainedRun } from "../types";
 import { formatTimeAgo, statusLabel } from "../ui-helpers";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 
 export interface EmployeeWorkspaceProps {
   employee: CustomAgentWire;
@@ -56,7 +57,6 @@ function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
 
 export function EmployeeWorkspace({ employee, employees = [], actorId, workspaceId, onOpenConversation, onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, sharedTasks = [], runs = [] }: EmployeeWorkspaceProps): JSX.Element {
   const [tab, setTab] = useState<TabId>("conversation");
-  const baseId = useId();
   const { config } = employee;
   const role = employeeRole(employee.slug, config.roleTemplateId);
   const department = config.department ?? departmentForRoleTemplate(config.roleTemplateId);
@@ -80,16 +80,6 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
         ? "unavailable; no access implied"
         : `${policy.tools.length} granted, ungranted tools require approval`;
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    const next = TABS[(TABS.findIndex(([id]) => id === tab) + step + TABS.length) % TABS.length]?.[0];
-    if (!next) return;
-    setTab(next);
-    document.getElementById(`${baseId}-tab-${next}`)?.focus();
-  };
-
   return <section aria-label={`${config.name} workspace`} className="flex flex-col gap-5 p-4 lg:p-8">
     <header className="flex items-center gap-4">
       <AgentAvatar id={employee.slug} name={config.name} mascotPreset={config.mascotPreset} look={config.look} avatar={config.avatar} role={role} size={56} decorative />
@@ -100,11 +90,11 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
         <p className={`mt-1 text-xs ${MUTED}`}>acts as: {actorId ?? "the invoking member"} · tools: {toolAuthority}</p>
       </div>
     </header>
-    <div role="tablist" aria-label={`${config.name} workspace sections`} onKeyDown={onKeyDown} className="-mx-1 flex gap-1 overflow-x-auto border-b border-[var(--border-1)] px-1">
-      {TABS.map(([id, label]) => <button key={id} type="button" role="tab" id={`${baseId}-tab-${id}`} aria-selected={tab === id} aria-controls={`${baseId}-panel`} tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}
-        className={`min-h-11 shrink-0 border-b-2 px-3 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${tab === id ? "border-[var(--accent-border)] text-[var(--fg)]" : `border-transparent ${MUTED}`}`}>{label}</button>)}
-    </div>
-    <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${tab}`} className="flex flex-col gap-3 text-sm">
+    <Tabs value={tab} onValueChange={(next) => { if (next) setTab(next as TabId); }}>
+    <TabsList aria-label={`${config.name} workspace sections`} className="-mx-1 gap-1 overflow-x-auto px-1">
+      {TABS.map(([id, label]) => <TabsTab key={id} value={id} className="min-h-11 shrink-0 px-3 text-xs font-medium">{label}</TabsTab>)}
+    </TabsList>
+    <TabsPanel key={tab} value={tab} className="flex flex-col gap-3 text-sm">
       {tab === "conversation" ? <>
         <p className={MUTED}>Each task starts in a dedicated thread and needs your approval of the exact task before anything runs.</p>
         {onOpenConversation ? <div><button type="button" className={PRIMARY} onClick={() => onOpenConversation(employee.id)}>Open conversation</button></div> : <p className={`text-xs ${MUTED}`}>Conversations are not available from here.</p>}
@@ -147,6 +137,7 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
         <p className={`text-xs ${MUTED}`}>Outputs and handoffs are listed in the Outputs page.</p>
         {onOpenOutputs ? <div><button type="button" className={ACTION} onClick={() => onOpenOutputs(employee.id)}>Open outputs</button></div> : null}
       </> : null}
-    </div>
+    </TabsPanel>
+    </Tabs>
   </section>;
 }

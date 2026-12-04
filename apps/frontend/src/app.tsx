@@ -3665,6 +3665,7 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (document.querySelector('[data-slot="dialog-content"], [data-slot="alert-dialog-content"]')) return;
         setShowClearModal(false);
         setShowShortcutsModal(false);
         setShowOnboardingModal(false);

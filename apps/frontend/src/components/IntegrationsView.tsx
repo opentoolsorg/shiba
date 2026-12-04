@@ -15,6 +15,7 @@ import { useSavedSkills } from "../saved";
 import type { AppNavView } from "./AppNavRail";
 import { CapabilityCatalog, type CapabilityCatalogItem } from "./CapabilityCatalog";
 import { CapabilityMarketplaceCatalog } from "./CapabilityMarketplaceCatalog";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { GmailConnection } from "./GmailConnection";
 import { IntegrationsSetupCard } from "./IntegrationsSetupCard";
 import { LoadErrorState } from "./LoadErrorState";
@@ -806,25 +807,6 @@ function PersonalIntegrationsView({
             </button>
           </div> : null}
         </div> : null}
-        {activeTab !== "marketplace" ? <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--border-1)] bg-[var(--panel)] px-4 lg:px-8" role="tablist" aria-label="Integration category">
-          {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['connectors', 'Connectors'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => selectTab(id)} className={`min-h-11 shrink-0 border-b-2 px-3 text-xs font-semibold transition-colors ${activeTab === id ? "border-[var(--accent-border)] text-[var(--text-link)]" : "border-transparent text-[var(--muted-foreground-2)] hover:text-[var(--fg)]"}`}>
-              {label}
-            </button>
-          ))}
-        </div> : null}
-        {activeTab === "connectors" && !showCapabilityCatalog && showSetupDetails ? (
-          <section aria-labelledby="connection-management-heading" className="mx-4 mt-4 shrink-0 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)] lg:mx-8">
-            <h3 id="connection-management-heading" className="text-sm font-semibold text-[var(--fg)]">Connection management</h3>
-            <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">Connection status, account scope, and employee permissions are separate. Connecting an app does not grant any employee access.</p>
-            {onOpenSettings && onNavigate ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => onOpenSettings("connected-apps")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--button-hover)]">Review app setup</button>
-                <button type="button" onClick={() => onNavigate("employee-tools")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--button-hover)]">Review employee permissions</button>
-              </div>
-            ) : null}
-          </section>
-        ) : null}
         {activeTab === "marketplace" ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <CapabilityMarketplaceCatalog
@@ -837,7 +819,29 @@ function PersonalIntegrationsView({
               onImportPlugin={() => selectTab("plugins")}
             />
           </div>
-        ) : activeTab === "templates" ? (
+        ) : null}
+        {activeTab !== "marketplace" ? <Tabs className="flex min-h-0 flex-1 flex-col" value={activeTab} onValueChange={(next) => { if (next) selectTab(next as typeof activeTab); }}>
+          <TabsList aria-label="Integration category" className="shrink-0 gap-1 overflow-x-auto bg-[var(--panel)] px-4 lg:px-8">
+            {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['connectors', 'Connectors'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
+              <TabsTab key={id} value={id} className="min-h-11 shrink-0 px-3 text-xs font-semibold data-[selected]:text-[var(--text-link)]">
+                {label}
+              </TabsTab>
+            ))}
+          </TabsList>
+          <TabsPanel key={activeTab} value={activeTab} className="flex min-h-0 flex-1 flex-col">
+        {activeTab === "connectors" && !showCapabilityCatalog && showSetupDetails ? (
+          <section aria-labelledby="connection-management-heading" className="mx-4 mt-4 shrink-0 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)] lg:mx-8">
+            <h3 id="connection-management-heading" className="text-sm font-semibold text-[var(--fg)]">Connection management</h3>
+            <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">Connection status, account scope, and employee permissions are separate. Connecting an app does not grant any employee access.</p>
+            {onOpenSettings && onNavigate ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => onOpenSettings("connected-apps")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--button-hover)]">Review app setup</button>
+                <button type="button" onClick={() => onNavigate("employee-tools")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--button-hover)]">Review employee permissions</button>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+        {activeTab === "templates" ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
             <div className="mx-auto max-w-6xl">
               <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
@@ -1100,6 +1104,8 @@ function PersonalIntegrationsView({
           </div>
         </>
       )}
+          </TabsPanel>
+        </Tabs> : null}
       </div>
     </MainCard>
   );

@@ -26,6 +26,7 @@ import { PresenceStack, typingSummary, presenceChipsFor } from "./collab/Presenc
 import { MentionMenu, useMentionAutocomplete } from "./collab/MentionAutocomplete";
 import { RoomRail } from "./collab/RoomRail";
 import { ThreadPane } from "./collab/ThreadPane";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { PersonalExecutionSetup } from "./PersonalExecutionSetup";
 import { TeamModelSessions } from "./TeamModelSessions";
 import { SharedComputerSessions } from "./SharedComputerSessions";
@@ -1833,56 +1834,15 @@ function ScopedCollaborationView({
                   </div>
 
                   <aside aria-label="Conversation details" className="min-w-0 bg-[var(--paper)]">
-                    <div
-                      role="tablist"
-                      aria-label="Conversation detail views"
-                      className="flex overflow-x-auto border-b border-[var(--line)]"
-                      onKeyDown={(event) => {
-                        const currentIndex = DETAIL_TABS.findIndex((tab) => tab.id === detailTab);
-                        const nextIndex =
-                          event.key === "ArrowRight"
-                            ? (currentIndex + 1) % DETAIL_TABS.length
-                            : event.key === "ArrowLeft"
-                              ? (currentIndex + DETAIL_TABS.length - 1) % DETAIL_TABS.length
-                              : event.key === "Home"
-                                ? 0
-                                : event.key === "End"
-                                  ? DETAIL_TABS.length - 1
-                                  : -1;
-                        if (nextIndex < 0) return;
-                        event.preventDefault();
-                        const next = DETAIL_TABS[nextIndex];
-                        if (!next) return;
-                        setDetailTab(next.id);
-                        event.currentTarget
-                          .querySelector<HTMLButtonElement>(`[data-tab="${next.id}"]`)
-                          ?.focus();
-                      }}
-                    >
-                      {DETAIL_TABS.map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          id={`collaboration-tab-${tab.id}`}
-                          data-tab={tab.id}
-                          aria-selected={detailTab === tab.id}
-                          aria-controls={`collaboration-panel-${tab.id}`}
-                          tabIndex={detailTab === tab.id ? 0 : -1}
-                          onClick={() => setDetailTab(tab.id)}
-                          className={`min-h-11 shrink-0 border-b-2 px-3 font-mono text-[10px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)] ${detailTab === tab.id ? "border-[var(--navy)] text-[var(--ink)]" : "border-transparent text-[var(--ink-2)]"}`}
-                        >
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
-                    <section
-                      role="tabpanel"
-                      id="collaboration-panel-members"
-                      aria-labelledby="collaboration-tab-members"
-                      hidden={detailTab !== "members"}
-                      className="p-3"
-                    >
+                    <Tabs value={detailTab} onValueChange={(next) => { if (next) setDetailTab(next as DetailTab); }}>
+                      <TabsList aria-label="Conversation detail views" className="overflow-x-auto border-[var(--line)]">
+                        {DETAIL_TABS.map((tab) => (
+                          <TabsTab key={tab.id} value={tab.id} className="min-h-11 shrink-0 px-3 font-mono text-[10px] data-[selected]:border-[var(--navy)] data-[selected]:text-[var(--ink)]">
+                            {tab.label}
+                          </TabsTab>
+                        ))}
+                      </TabsList>
+                    <TabsPanel value="members" id="collaboration-panel-members" keepMounted className="p-3">
                       <h3 className="mb-2 text-xs font-semibold">Members</h3>
                       <ul className="flex flex-col gap-1 text-xs">
                         {members.map((member) => (
@@ -2017,15 +1977,9 @@ function ScopedCollaborationView({
                           </button>
                         </div>
                       )}
-                    </section>
+                    </TabsPanel>
 
-                    <section
-                      role="tabpanel"
-                      id="collaboration-panel-context"
-                      aria-labelledby="collaboration-tab-context"
-                      hidden={detailTab !== "context"}
-                      className="p-3"
-                    >
+                    <TabsPanel value="context" id="collaboration-panel-context" keepMounted className="p-3">
                       <h3 className="mb-2 text-xs font-semibold">Shared room notes</h3>
                       <p className="mb-2 text-[10px] text-[var(--ink-2)]">
                         Notes are visible to this room’s members. Select up to eight for the next
@@ -2132,15 +2086,9 @@ function ScopedCollaborationView({
                           Share note with room
                         </button>
                       </form>
-                    </section>
+                    </TabsPanel>
 
-                    <section
-                      role="tabpanel"
-                      id="collaboration-panel-slack"
-                      aria-labelledby="collaboration-tab-slack"
-                      hidden={detailTab !== "slack"}
-                      className="p-3"
-                    >
+                    <TabsPanel value="slack" id="collaboration-panel-slack" keepMounted className="p-3">
                       <h3 className="mb-2 text-xs font-semibold">Slack thread continuity</h3>
                       <p className="mb-2 text-[10px] text-[var(--ink-2)]">
                         Only Slack threads allowed by the configured owner and audience policy
@@ -2250,15 +2198,9 @@ function ScopedCollaborationView({
                           ))}
                         </ul>
                       )}
-                    </section>
+                    </TabsPanel>
 
-                    <section
-                      role="tabpanel"
-                      id="collaboration-panel-work"
-                      aria-labelledby="collaboration-tab-work"
-                      hidden={detailTab !== "work"}
-                      className="p-3"
-                    >
+                    <TabsPanel value="work" id="collaboration-panel-work" keepMounted className="p-3">
                       <h3 className="mb-2 text-xs font-semibold">Handoffs</h3>
                       {workspaceId && <div className="mb-3">
                         <label className="block text-xs">Account for this room task<select
@@ -2530,14 +2472,8 @@ function ScopedCollaborationView({
                           <li className="text-[10px] text-[var(--ink-2)]">No handoffs yet.</li>
                         )}
                       </ul>
-                    </section>
-                    <section
-                      role="tabpanel"
-                      id="collaboration-panel-execution"
-                      aria-labelledby="collaboration-tab-execution"
-                      hidden={detailTab !== "execution"}
-                      className="p-3"
-                    >
+                    </TabsPanel>
+                    <TabsPanel value="execution" id="collaboration-panel-execution" keepMounted className="p-3">
                       <h3 className="mb-2 text-xs font-semibold">Shared execution</h3>
                       <p className="mb-3 text-xs text-[var(--ink-2)]">
                         Read-only activity from approved room tasks. Computer control and private
@@ -2572,7 +2508,8 @@ function ScopedCollaborationView({
                           Request employee work to create an approval and share its results here.
                         </p>
                       )}
-                    </section>
+                    </TabsPanel>
+                    </Tabs>
                   </aside>
                 </div>
               </>
