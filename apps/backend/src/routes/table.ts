@@ -940,6 +940,7 @@ export const ROUTES: readonly RouteEntry[] = [
   ),
   route("memoryResponse", "model", "*", "^/api/memory/", "session", handlers.memoryResponse),
   route("filesResponse", "model", "*", "^/api/files", "session", handlers.filesResponse),
+  route("libraryResponse", "model", "*", "^/api/library(?:/.*)?$", "session", handlers.libraryResponse),
   route("notesResponse", "model", "*", "^/api/notes", "session", handlers.notesResponse),
   route(
     "knowledgeResponse",

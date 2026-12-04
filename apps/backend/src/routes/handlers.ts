@@ -26,6 +26,7 @@ import { handleEmployeeGoals } from "../employee-goals-routes.js";
 import { handleEmployeeTools } from "../employee-tool-routes.js";
 import { handleFileAppPreview } from "../files/file-app-preview.js";
 import { handleFiles } from "../files/files-routes.js";
+import { handleLibrary } from "../library-routes.js";
 import { handleFounderReads } from "../founder/reads/index.js";
 import { handleGitHubWebhook } from "../github-webhook-routes.js";
 import { handleGmail } from "../gmail-routes.js";
@@ -627,6 +628,10 @@ export const handlers = {
   async filesResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleFiles(request, env);
+  },
+  async libraryResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleLibrary(request, env);
   },
   async fileAppPreviewResponse({ request, env, url }: RequestContext): Promise<Response> {
     return handleFileAppPreview(request, env, url.pathname.split("/")[3] ?? "");

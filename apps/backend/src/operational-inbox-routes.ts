@@ -45,7 +45,7 @@ async function jsonSource(response: Response | null): Promise<{ body: Record<str
   }
 }
 
-async function orchestratorNames(env: Env, userId: string, orgId: string): Promise<{ names: string[]; truncated: boolean; failed: boolean }> {
+export async function orchestratorNames(env: Env, userId: string, orgId: string): Promise<{ names: string[]; truncated: boolean; failed: boolean }> {
   // `scope.orgId` is the orchestrator workspace key used by the approvals
   // fan-out (`team:<workspace>` in a team); do not strip the prefix here.
   const sharedName = orchestratorNameFor(env, { workspaceId: orgId });

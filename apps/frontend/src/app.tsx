@@ -99,6 +99,7 @@ import { InboxTab } from "./components/InboxTab";
 import { InsightsPanel } from "./components/InsightsPanel";
 import { IntegrationsView } from "./components/IntegrationsView";
 import { FilesView } from "./components/knowledge/FilesView";
+import { LibraryView } from "./components/knowledge/LibraryView";
 import { NotesEditor } from "./components/knowledge/NotesEditor";
 import { OutputsView } from "./components/knowledge/OutputsView";
 import { ProjectsView } from "./components/knowledge/ProjectsView";
@@ -6803,6 +6804,11 @@ export function App(): React.JSX.Element {
                 scope={scope}
                 onCountsChange={handleMemoryCountsChange}
                 onNavigate={openView}
+              />
+            ) : mainView === "library" ? (
+              <LibraryView
+                key={teamWorkspaceId || "personal"}
+                workspaceId={teamWorkspaceId || null}
               />
             ) : mainView === "files" ? (
               <FilesView
