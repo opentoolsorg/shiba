@@ -409,7 +409,7 @@ describe("app Work and Threads routing", () => {
     const insights = within(screen.getByRole("navigation", { name: "Insights navigation" }));
     // Pull requests left navigation; it is still reachable by link.
     await act(async () => {
-      window.history.pushState(null, "", "/diff/");
+      window.history.pushState(null, "", "/work/?tab=diff");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     const diffRun = await screen.findByRole("combobox", { name: "Select run for diff inspection" });
