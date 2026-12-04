@@ -73,7 +73,7 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
           {queue.items.map((item) => <span key={item.id}>{item.text}</span>)}
         </div>
       ) : null}
-      <textarea aria-label="Task draft" value={value} disabled={busy} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
+      <textarea aria-label="Task draft" value={value} disabled={busy && !streaming} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           if (streaming) { enqueue(); return; }

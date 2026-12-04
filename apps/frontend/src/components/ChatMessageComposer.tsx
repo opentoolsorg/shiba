@@ -192,6 +192,7 @@ export function ChatMessageComposer({
           id="chat-message"
           aria-label={`Message ${agentName}`}
           value={value}
+          disabled={busy && !streaming}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
