@@ -5541,6 +5541,7 @@ export function App(): React.JSX.Element {
                     }}
                     // The approvals queue is personal-only; team workspaces would land on a notice.
                     onOpenApprovals={teamWorkspaceId ? undefined : () => setMainView("approvals")}
+                    onOpenInbox={() => openView("operations")}
                     onOpenChief={
                       teamWorkspaceId
                         ? undefined
