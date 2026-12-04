@@ -28,6 +28,7 @@ export const LEGACY_DASHBOARD_ROUTE_TARGETS = {
   agents: "/settings/?tab=agents",
   inbox: "/settings/?tab=inbox",
   integrations: "/settings/?tab=integrations",
+  marketplace: "/settings/?tab=marketplace",
   remote: "/settings/?tab=remote",
   dashboard: "/home/",
   "chief-of-staff": "/home/?tab=chief-of-staff",
