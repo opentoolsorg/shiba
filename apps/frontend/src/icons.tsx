@@ -80,6 +80,7 @@ import {
   Image02Icon,
   InboxIcon,
   KanbanIcon,
+  Layers01Icon,
   Key01Icon,
   KeyRoundIcon,
   LaptopIcon,
@@ -223,6 +224,7 @@ export const Images = defineIcon("Images", Image02Icon);
 export const Italic = defineIcon("Italic", TextItalicIcon);
 export const KeyRound = defineIcon("KeyRound", KeyRoundIcon);
 export const Laptop = defineIcon("Laptop", LaptopIcon);
+export const Layers = defineIcon("Layers", Layers01Icon);
 export const LayoutGrid = defineIcon("LayoutGrid", LayoutGridIcon);
 export const Link2 = defineIcon("Link2", Link02Icon);
 export const List = defineIcon("List", LeftToRightListDashIcon);
