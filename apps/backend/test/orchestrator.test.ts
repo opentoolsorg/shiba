@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkOrchestrator, delegateInputSchema } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
-import { HARNESS_IDS, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, runInputHash, storedApprovalInputHash } from "@shiba/shared";
+import { HARNESS_IDS, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, newRunOutputArchivePolicy, runInputHash, storedApprovalInputHash } from "@shiba/shared";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { createCustomAgent, updateCustomAgent } from "../src/custom-agents-store.js";
 import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
@@ -267,6 +267,35 @@ describe("local run cleanup", () => {
     expect(leakedContainers().some((leak) => leak.sandboxId === run.sandboxId)).toBe(false);
     expect(instance.state.leakedContainers?.unknown).toBeDefined();
     expect(instance.state.leakedContainers?.["real-cloud"]).toBeUndefined();
+  });
+});
+
+describe("output archive capacity release", () => {
+  it("destroys a failed run's sandbox without waiting for a slow archive capacity release", async () => {
+    const instance = agent();
+    const held: Promise<unknown>[] = [];
+    const db = customAgentD1();
+    const owner = "owner@example.test", runId = "agent-tool:approval-slow-release", id = "f".repeat(64);
+    db.sqlite.prepare(`INSERT INTO run_output_archive_reservations
+      (id,owner_id,owner_account_id,session_id,run_id,sandbox_id,job_id,digest,contract_json,max_bytes,expires_at,state,created_at)
+      VALUES(?,?,?,'default',?,'slow-release-sandbox',?,?,'{}',8388608,?,'reserved',?)`)
+      .run(id, owner, "native-owner", runId, "a".repeat(64), "b".repeat(64), Date.now() + 60_000, Date.now());
+    let finishRoom!: () => void;
+    const releaseRoom = vi.fn(() => new Promise<void>((resolve) => { finishRoom = resolve; }));
+    Object.assign(instance, { name: owner, ctx: { waitUntil: (promise: Promise<unknown>) => held.push(promise) } });
+    Object.assign(instance.env, { AGENT_AUDIT: db.database, ConversationRoom: { getByName: () => ({ releaseRunOutputArchive: releaseRoom }) } });
+    const run: DelegatedRun = { ...createRun({ runId, sandboxId: "slow-release-sandbox", repoUrl: "https://github.com/o/r",
+      task: "fix", baseBranch: "main", publishPullRequest: false, now: Date.now() }), status: "error",
+      outputArchive: newRunOutputArchivePolicy(Date.now(), "native-owner") };
+    instance.setState({ runs: [run] });
+
+    await (instance as unknown as { releaseSandboxForRun(run: DelegatedRun): Promise<void> }).releaseSandboxForRun(run);
+
+    expect(mocks.destroy).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(releaseRoom).toHaveBeenCalledWith({ ownerId: owner, sessionId: "default", runId }, [id]));
+    finishRoom();
+    await Promise.all(held);
+    expect(db.sqlite.prepare("SELECT released_at FROM run_output_archive_reservations WHERE id=?").get(id)).toEqual({ released_at: expect.any(Number) });
   });
 });
 
