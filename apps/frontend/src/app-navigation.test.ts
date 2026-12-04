@@ -3,30 +3,34 @@ import {
   APP_AREAS,
   APP_NAV_ITEMS,
   areaForView,
+  areaShortcutTarget,
+  isAppNavView,
+  navigationLabel,
   pathForMemoryView,
   pathForView,
   readNavigationView,
 } from "./app-navigation";
 
 describe("deployed navigation contracts", () => {
-  it("assigns every current destination to exactly one of six areas", () => {
+  it("assigns every current destination to exactly one of seven areas", () => {
     expect(APP_AREAS.map((area) => area.label)).toEqual([
-      "Home",
-      "Chat",
+      "Employees",
+      "Chats",
       "Work",
-      "Team",
-      "Knowledge",
+      "Files",
+      "Extensions",
+      "Automations",
       "Settings",
     ]);
-    expect(APP_NAV_ITEMS).toHaveLength(6);
+    expect(APP_NAV_ITEMS).toHaveLength(7);
     const destinations = APP_AREAS.flatMap((area) => area.views);
     expect(new Set(destinations).size).toBe(destinations.length);
     for (const item of APP_NAV_ITEMS) expect(destinations).toContain(item.id);
-    expect(APP_AREAS).toHaveLength(6);
+    expect(APP_AREAS).toHaveLength(7);
   });
   it.each(APP_NAV_ITEMS)("round trips the primary $id flat route", ({ id }) => {
-    expect(pathForView(id)).toBe(`/${id}/`);
-    expect(readNavigationView(pathForView(id), "")).toBe(id);
+    const [path, query = ""] = pathForView(id).split("?");
+    expect(readNavigationView(path ?? "", query)).toBe(id);
     expect(areaForView(id).views).toContain(id);
   });
   it.each(["/app", "/app/", "/"])("preserves legacy query links at %s", (path) => {
@@ -43,7 +47,7 @@ describe("deployed navigation contracts", () => {
     expect(pathForMemoryView("facts")).toBe("/memory/");
   });
   it("keeps aliases, hosted space links, and path precedence", () => {
-    expect(readNavigationView("/", "")).toBe("home");
+    expect(readNavigationView("/", "")).toBe("custom-agents");
     expect(readNavigationView("/home/", "")).toBe("home");
     expect(readNavigationView("/dashboard/", "")).toBe("home");
     expect(readNavigationView("/run-registry/", "")).toBe("analytics");
@@ -53,6 +57,33 @@ describe("deployed navigation contracts", () => {
     expect(readNavigationView("/skills/", "?tab=providers")).toBe("skills");
     expect(readNavigationView("/app/", "?tab=unknown&view=providers")).toBe("providers");
     expect(readNavigationView("/missing/", "?tab=unknown")).toBeNull();
+  });
+  it("only places routable views in areas and names each one", () => {
+    for (const view of APP_AREAS.flatMap((area) => area.views)) {
+      expect(isAppNavView(view)).toBe(true);
+      expect(navigationLabel(view)).not.toBe(view);
+    }
+  });
+  it("maps Alt+1..7 to Employees, Chats, Work, Files, Extensions, Automations, Settings", () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map(areaShortcutTarget)).toEqual([
+      "custom-agents",
+      "threads",
+      "work",
+      "files",
+      "integrations",
+      "automations",
+      "settings",
+    ]);
+    expect(areaShortcutTarget(8)).toBeNull();
+  });
+  it("places Home inside Work but hides it from navigation, and keeps normalized targets resolvable", () => {
+    expect(areaForView("home").id).toBe("work");
+    expect(APP_AREAS.flatMap((area) => area.views)).not.toContain("home");
+    expect(areaForView("dashboard").id).toBe("work");
+    expect(areaForView("chief-of-staff").id).toBe("agents");
+    expect(areaForView("approvals").id).toBe("work");
+    expect(areaForView("memory").id).toBe("settings");
+    expect(areaForView("inbox").id).toBe("extensions");
   });
   it("emits canonical container URLs for retired flat surfaces", () => {
     expect(pathForView("operations")).toBe("/home/?tab=operations");

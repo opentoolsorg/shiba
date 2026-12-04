@@ -104,7 +104,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
         <DialogHeader className="px-4 py-3">
           <div className="min-w-0">
             <DialogTitle className="text-balance text-[15px] leading-tight">Edit avatar</DialogTitle>
-            <DialogDescription className="mt-1 text-pretty text-[11px] leading-snug [overflow-wrap:anywhere]">Choose how {name || "this bot"} looks everywhere it appears.</DialogDescription>
+            <DialogDescription className="mt-1 text-pretty text-[11px] leading-snug [overflow-wrap:anywhere]">Choose how {name || "this employee"} looks everywhere it appears.</DialogDescription>
           </div>
           <DialogClose className={QUIET} disabled={busy}>Cancel</DialogClose>
         </DialogHeader>
@@ -112,11 +112,11 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
         <DialogBody className="flex flex-col gap-4 px-4 py-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div className="size-16 shrink-0">
-              <AgentMascot look={preview} expression={preview.eyes} label={`${name || "Bot"} avatar preview`} />
+              <AgentMascot look={preview} expression={preview.eyes} label={`${name || "Employee"} avatar preview`} />
             </div>
             <div className="min-w-0 flex-1">
               <span className="inline-flex max-w-full items-center px-3 py-1.5 text-xs font-semibold" style={{ background: pill.background, color: pill.color }}>
-                <span className="truncate">{name || "Untitled bot"}</span>
+                <span className="truncate">{name || "Untitled employee"}</span>
               </span>
               <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
                 {variantChoice ? ACC_LABEL[avatarVariant(variantChoice.variant)?.acc ?? "none"] ?? "Mark" : "Uploaded portrait"}
@@ -191,7 +191,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
           {tab === "upload" ? (
             <div id={`${base}-upload`} role="tabpanel" aria-label="Upload" className="border border-dashed border-[var(--border-1)] px-3 py-4 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
               <p className="font-medium text-[var(--fg)]">Uploaded portraits are not available yet.</p>
-              <p className="mt-1">A portrait has to be re-encoded and checked before a bot can wear it, and that service is not switched on in this workspace. Use a shape and shell instead — they render everywhere without a network request.</p>
+              <p className="mt-1">A portrait has to be re-encoded and checked before an employee can wear it, and that service is not switched on in this workspace. Use a shape and shell instead — they render everywhere without a network request.</p>
             </div>
           ) : null}
 

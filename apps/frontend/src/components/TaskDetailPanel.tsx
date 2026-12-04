@@ -256,7 +256,7 @@ export function TaskDetailPanel({
               onChange={(event) => onChange({ ownerId: event.target.value || undefined })}
               className={fieldClass}
             >
-              <option value="">Assign a person or agent</option>
+              <option value="">Assign a person or employee</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}

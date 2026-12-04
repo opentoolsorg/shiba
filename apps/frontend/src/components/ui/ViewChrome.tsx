@@ -1,16 +1,66 @@
 import type { ReactNode } from "react";
-import { ChevronDown, CircleDashed } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleDashed, PanelLeft } from "lucide-react";
+import { Tooltip } from "../Tooltip";
 
-/** Shared chrome for the activity, analytics, and MCP views. */
-export function ViewHeader({ section, view, count, children, leading }: { section: string; view: string; count?: string; children?: ReactNode; leading?: ReactNode }) {
+/** Sidebar toggle shared by every view header. Only shown at lg+, where the side panel exists. */
+export function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
   return (
-    <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-[var(--border-1)] bg-[var(--chrome)] px-6 py-3">
-      <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-[var(--muted-foreground-2)]">
-        {leading}<span>Personal</span><span aria-hidden="true">&gt;</span><span>{section}</span><span aria-hidden="true">&gt;</span>
-        <h2 className="font-sans text-sm font-medium text-[var(--fg)]">{view}</h2>
-        {count ? <span className="rounded-full bg-[var(--section)] px-2 py-0.5 text-xs tabular-nums">{count}</span> : null}
+    <Tooltip content={label} shortcut="⌘B" side="bottom">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={label}
+        aria-expanded={!collapsed}
+        className="hidden size-7 shrink-0 items-center justify-center rounded-md text-[var(--icon-muted,#71717a)] transition-colors hover:bg-[var(--secondary,rgba(0,0,0,0.05))] hover:text-[var(--fg,#0a0a0a)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 lg:flex"
+      >
+        <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
+      </button>
+    </Tooltip>
+  );
+}
+
+/** Breadcrumb trail, `Workspace > Area > Item`; the last crumb is the current page. */
+export function Breadcrumbs({ crumbs, count, heading = false }: { crumbs: readonly string[]; count?: string; heading?: boolean }) {
+  return (
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
+      <ol className="flex min-w-0 items-center gap-1.5">
+        {crumbs.map((crumb, idx) => {
+          const isLast = idx === crumbs.length - 1;
+          const Crumb = heading && isLast ? "h1" : "span";
+          return (
+            <li key={`${crumb}-${idx}`} className="flex min-w-0 items-center gap-1.5">
+              {idx > 0 ? <ChevronRight className="size-3.5 shrink-0 text-[var(--muted-foreground-3,#a5a69b)]" strokeWidth={1.5} aria-hidden="true" /> : null}
+              <Crumb
+                className={isLast ? "max-w-[12rem] truncate text-[14px] font-medium text-[var(--fg,#0a0a0a)] sm:max-w-[20rem]" : "truncate text-[14px] text-[var(--muted-foreground-2,#71717a)]"}
+                title={crumb}
+                aria-current={isLast ? "page" : undefined}
+              >
+                {crumb}
+              </Crumb>
+            </li>
+          );
+        })}
+      </ol>
+      {count ? <span className="ml-1 shrink-0 text-[12px] font-normal text-[var(--muted-foreground-3,#a5a69b)]">{count}</span> : null}
+    </nav>
+  );
+}
+
+/**
+ * The one header every area uses: a 48px row aligned with the side-panel header.
+ * Left: sidebar toggle and a `Workspace > Area > Item` breadcrumb. Right: the view's actions.
+ */
+export function ViewHeader({ workspace = "Personal", section, view, count, children, leading, sidebarCollapsed = false, onToggleSidebar }: { workspace?: string; section: string; view?: string; count?: string; children?: ReactNode; leading?: ReactNode; sidebarCollapsed?: boolean; onToggleSidebar?: () => void }) {
+  const crumbs = view && view !== section ? [workspace, section, view] : [workspace, section];
+  return (
+    <header className="flex min-h-12 shrink-0 select-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--border-1)] bg-[var(--chrome)] px-4 py-1">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {onToggleSidebar ? <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} /> : null}
+        {leading}
+        <Breadcrumbs crumbs={crumbs} count={count} />
       </div>
-      {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
+      {children ? <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div> : null}
     </header>
   );
 }

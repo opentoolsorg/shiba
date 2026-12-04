@@ -30,7 +30,8 @@ import {
   type WebThread,
 } from "./agent-threads";
 import {
-  APP_AREAS,
+  areaForView,
+  areaShortcutTarget,
   APP_NAV_DESTINATIONS,
   isAppNavView,
   isKnowledgeWikiPath,
@@ -87,6 +88,7 @@ import {
 import { DashboardView } from "./components/DashboardView";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
+import { FilesPanel } from "./components/FilesPanel";
 import {
   type FirstRunProgressSnapshot,
   type FirstRunStepId,
@@ -132,6 +134,7 @@ import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
 import { Tooltip } from "./components/Tooltip";
 import { UiBlockQuestions } from "./components/UiBlockQuestions";
 import { MainCard, type Scope } from "./components/ui/ContextPanel";
+import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { WorkView, type WorkViewMode } from "./components/WorkView";
@@ -493,7 +496,7 @@ function toolRunInput(run: ToolRunRecord): Record<string, unknown> {
 }
 
 type MainView = AppNavView;
-const DEFAULT_VIEW: MainView = "home";
+const DEFAULT_VIEW: MainView = "custom-agents";
 /**
  * A bare /settings/ lands on Overview; an explicit ?section= deep-link keeps its section.
  * normalizeSettingsSection validates the requested section against the settings nav.
@@ -501,6 +504,17 @@ const DEFAULT_VIEW: MainView = "home";
 function settingsSectionFromSearch(search: string): string {
   return normalizeSettingsSection(new URLSearchParams(search).get("section") || "overview");
 }
+/** Views that carry no header of their own; the app renders the shared view header above them. */
+const AREA_HEADER_VIEWS: readonly MainView[] = [
+  "files",
+  "notes",
+  "projects",
+  "outputs",
+  "team",
+  "remote",
+  "employee-tools",
+  "chief-of-staff",
+];
 /** Views that work inside a team workspace; every other view is personal-only. */
 const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "home",
@@ -519,6 +533,15 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "projects",
   "settings",
 ];
+
+/** A bare /, /app or /app/ lands on the default employee's conversation, not the roster. */
+function isBareLanding(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    ["/", "/app", "/app/"].includes(window.location.pathname) &&
+    viewFromUrl() === "custom-agents"
+  );
+}
 
 // Room/run links retain precedence over a view selector, including legacy /app links.
 function viewFromUrl(): AppNavView | null {
@@ -601,6 +624,7 @@ export function App(): React.JSX.Element {
     }
   }, []);
   const [mainView, setMainView] = useState<MainView>(() => {
+    if (isBareLanding()) return "threads";
     const view = viewFromUrl();
     return view ?? DEFAULT_VIEW;
   });
@@ -653,7 +677,9 @@ export function App(): React.JSX.Element {
   // or its thread did not answer. Both are their own states — the surface shows
   // the bot and one Start action, and the previous bot's thread chrome, composer
   // and draft stay off screen.
-  const [botPage, setBotPage] = useState<"chat" | "pending" | "empty" | "unavailable">("chat");
+  const [botPage, setBotPage] = useState<"chat" | "pending" | "empty" | "unavailable">(() =>
+    isBareLanding() ? "pending" : "chat",
+  );
   /** Why this bot page has no conversation, when the reason is more specific than "no thread". */
   const [botPageMessage, setBotPageMessage] = useState<string | null>(null);
   // Every selection takes a ticket; an answer that arrives after a newer
@@ -676,6 +702,7 @@ export function App(): React.JSX.Element {
   };
   const [projectContextId, setProjectContextId] = useState("");
   const [initialEmployeeId, setInitialEmployeeId] = useState<string | null>(null);
+  const [newAgentRequest, setNewAgentRequest] = useState(0);
   const [toolPolicyIntent, setToolPolicyIntent] = useState<{
     scope: string;
     employeeId: string;
@@ -769,7 +796,10 @@ export function App(): React.JSX.Element {
     if (view !== "threads") clearRoomIntentRef.current();
     setShowFirstRun(false);
     setAnalyticsRunId(null);
-    if (view === "custom-agents") setWorkspaceEmployee(null);
+    if (view === "custom-agents") {
+      employeesLandingPending.current = false;
+      setWorkspaceEmployee(null);
+    }
     if (view === "settings")
       previousViewRef.current =
         currentNavigation.current.view === "settings"
@@ -780,6 +810,25 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (mainView !== "custom-agents") setWorkspaceEmployee(null);
   }, [mainView]);
+  // The Employees area opens the default employee's conversation; the roster stays at its own view.
+  const employeesLandingRef = useRef<() => void>(() => {});
+  const employeesLandingPending = useRef<boolean | null>(null);
+  if (employeesLandingPending.current === null) employeesLandingPending.current = isBareLanding();
+  // The newest thread is only adopted if the thread list arrives within this window; after it the
+  // empty conversation stays, so the page never jumps late.
+  const [employeesLandingWaitOver, setEmployeesLandingWaitOver] = useState(false);
+  useEffect(() => {
+    if (!employeesLandingPending.current) return;
+    const timer = window.setTimeout(() => setEmployeesLandingWaitOver(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const openArea = useCallback(
+    (view: AppNavView) => {
+      if (view === "custom-agents") employeesLandingRef.current();
+      else openView(view);
+    },
+    [openView],
+  );
   const closeSettings = useCallback(() => {
     setMainView((view) => (view === "settings" ? previousViewRef.current : view));
   }, []);
@@ -1257,7 +1306,8 @@ export function App(): React.JSX.Element {
           ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM)
           : null,
       );
-      setMainView(nextView);
+      if (isBareLanding()) employeesLandingRef.current();
+      else setMainView(nextView);
       if (view === "analytics") return;
       if (view === "settings")
         setSettingsSection(settingsSectionFromSearch(window.location.search));
@@ -2929,8 +2979,8 @@ export function App(): React.JSX.Element {
       ) {
         setNotice(
           customAgentsLoading
-            ? "Wait for the selected bot to load before sending."
-            : "The selected bot is unavailable. Choose an available bot before sending.",
+            ? "Wait for the selected employee to load before sending."
+            : "The selected employee is unavailable. Choose an available employee before sending.",
         );
         return;
       }
@@ -2982,7 +3032,7 @@ export function App(): React.JSX.Element {
             localComputersError ??
               (localComputersLoading
                 ? "Wait for paired computers to be checked before sending."
-                : "Choose an online paired computer that supports this bot before sending."),
+                : "Choose an online paired computer that supports this employee before sending."),
           );
           return;
         }
@@ -3120,7 +3170,7 @@ export function App(): React.JSX.Element {
               ? "Queued — approve the run card to execute on this computer."
               : executionTargetKind === "artifact-workspace"
                 ? "Draft queued — review and approve the run card before the cloud sandbox starts."
-                : "Bot task queued — review and approve the run card to launch it.",
+                : "Employee task queued — review and approve the run card to launch it.",
           );
           refreshRuns();
           if (
@@ -3642,11 +3692,11 @@ export function App(): React.JSX.Element {
         return;
       }
       if (isEditableTarget(e.target)) return;
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-6]$/.test(e.code)) {
-        const target = APP_AREAS[Number(e.code.slice(5)) - 1]?.defaultView;
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-7]$/.test(e.code)) {
+        const target = areaShortcutTarget(Number(e.code.slice(5)));
         if (target) {
           e.preventDefault();
-          openView(target);
+          openArea(target);
         }
         return;
       }
@@ -3728,6 +3778,7 @@ export function App(): React.JSX.Element {
     toggleTheme,
     closeSettings,
     openView,
+    openArea,
     commandMenuOpen,
     nudgePopupVisible,
     showShortcutsModal,
@@ -3926,7 +3977,7 @@ export function App(): React.JSX.Element {
     const botNames = new Map(customAgentRecords.map((record) => [record.id, record.config.name]));
     const botOf = (session: WebThread) => {
       const id = threadAgentId(session);
-      return id ? { id, name: botNames.get(id) ?? "Unavailable bot" } : undefined;
+      return id ? { id, name: botNames.get(id) ?? "Unavailable employee" } : undefined;
     };
     const items: SessionItem[] = webSessions.map((session) => ({
       id: session.id,
@@ -4046,7 +4097,7 @@ export function App(): React.JSX.Element {
                 // The page keeps the bot it was opened from; only the thread it
                 // pointed at is gone, so the panel explains that and offers Start.
                 setBotPageMessage(
-                  "That thread was removed from this workspace. Start a new one with this bot.",
+                  "That thread was removed from this workspace. Start a new one with this employee.",
                 );
               } else {
                 setNotice("That session no longer exists — it was removed from the list.");
@@ -4332,6 +4383,45 @@ export function App(): React.JSX.Element {
     },
     [handleSelectSession, openView, teamWorkspaceId, visibleWebSessions],
   );
+  // Employees landing: the default employee's newest thread (or its empty conversation).
+  // Shared workspaces and signed-out sessions keep the roster, which has no private threads.
+  const employeesLandingEligible =
+    signedIn && privateDataEnabled && sessionRegistryOwner === orchestratorName && !teamWorkspaceId;
+  employeesLandingRef.current = () => {
+    if (employeesLandingEligible) openBotPanel(undefined);
+    else openView("custom-agents");
+  };
+  useEffect(() => {
+    if (!employeesLandingPending.current) return;
+    if (mainView !== "threads" || botPage === "chat") {
+      employeesLandingPending.current = false;
+      return;
+    }
+    if (teamWorkspaceId || identityIssue !== null) {
+      employeesLandingPending.current = false;
+      openView("custom-agents");
+      return;
+    }
+    if (!employeesLandingEligible) return;
+    if (!threadsLoading) {
+      employeesLandingPending.current = false;
+      if (!employeesLandingWaitOver) openBotPanel(undefined);
+      else setBotPage("empty");
+    } else if (employeesLandingWaitOver) {
+      employeesLandingPending.current = false;
+      setBotPage("empty");
+    }
+  }, [
+    botPage,
+    employeesLandingEligible,
+    employeesLandingWaitOver,
+    identityIssue,
+    mainView,
+    openBotPanel,
+    openView,
+    teamWorkspaceId,
+    threadsLoading,
+  ]);
   const setupEmployee = async (template: EmployeeTemplate) => {
     const setupScope = activeSurfaceScopeRef.current;
     const profile = await createEmployeeAgent(template, teamWorkspaceId || undefined);
@@ -4360,7 +4450,7 @@ export function App(): React.JSX.Element {
       const employee = customAgentRecordsRef.current.find((profile) => profile.id === employeeId);
       if (!employee)
         throw new Error(
-          "This bot is no longer in this workspace. Reload to see the current directory.",
+          "This employee is no longer in this workspace. Reload to see the current directory.",
         );
       applyCustomAgentRecord(
         await saveBotDeliverables(employee, deliverables, teamWorkspaceId || undefined),
@@ -4376,7 +4466,7 @@ export function App(): React.JSX.Element {
       const employee = customAgentRecordsRef.current.find((profile) => profile.id === employeeId);
       if (!employee)
         throw new Error(
-          "This bot is no longer in this workspace. Reload to see the current directory.",
+          "This employee is no longer in this workspace. Reload to see the current directory.",
         );
       applyCustomAgentRecord(await saveBotConfig(employee, edit, teamWorkspaceId || undefined));
     },
@@ -4623,6 +4713,8 @@ export function App(): React.JSX.Element {
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
   let destinationPanel: React.ReactNode = null;
+  // The rail highlights the area whose side panel is showing, so the two never disagree.
+  let employeesPanelShown = false;
   if (personalOnlyNotice) {
     destinationPanel = null;
   } else if (
@@ -4632,6 +4724,7 @@ export function App(): React.JSX.Element {
     mainView === "tasks" ||
     (mainView === "threads" && !teamWorkspaceId && privateData)
   ) {
+    employeesPanelShown = true;
     destinationPanel = (
       <AgentsPanel
         {...panelProps}
@@ -4700,7 +4793,12 @@ export function App(): React.JSX.Element {
         }
         onSearchAll={mainView === "threads" ? () => setCommandMenuOpen(true) : undefined}
         newThreadDisabledReason={taskCreationBlocker ?? undefined}
-        onNewAgent={mainView === "custom-agents" ? undefined : () => openView("custom-agents")}
+        onOpenRoster={() => openView("custom-agents")}
+        rosterActive={mainView === "custom-agents"}
+        onNewAgent={() => {
+          setNewAgentRequest((request) => request + 1);
+          openView("custom-agents");
+        }}
       />
     );
   } else if (mainView === "collaboration" || mainView === "threads") {
@@ -4721,7 +4819,7 @@ export function App(): React.JSX.Element {
         onSearchClick={() => setCommandMenuOpen(true)}
       />
     );
-  } else if (["integrations", "skills", "agents", "providers", "spaces"].includes(mainView)) {
+  } else if (["integrations", "skills", "agents", "spaces"].includes(mainView)) {
     destinationPanel = (
       <ExtensionsPanel
         {...panelProps}
@@ -4730,6 +4828,30 @@ export function App(): React.JSX.Element {
           if (isNavId(id)) openView(id);
         }}
         onSearchClick={() => setCommandMenuOpen(true)}
+      />
+    );
+  } else if (["files", "notes", "projects", "outputs"].includes(mainView)) {
+    destinationPanel = (
+      <FilesPanel
+        {...panelProps}
+        active={mainView}
+        onSelect={(id) => {
+          if (isNavId(id)) openView(id);
+        }}
+      />
+    );
+  } else if (mainView === "providers") {
+    // Providers is a Settings view: show the Settings panel; picking another section opens Settings there.
+    destinationPanel = (
+      <SettingsPanel
+        {...panelProps}
+        active="providers"
+        onSelect={(section) => {
+          if (section === "providers") return;
+          setSettingsSection(section);
+          openView("settings");
+        }}
+        onBack={() => openView(DEFAULT_VIEW)}
       />
     );
   } else if (mainView === "inbox") {
@@ -4879,6 +5001,7 @@ export function App(): React.JSX.Element {
       },
     });
   };
+  const railActiveView: AppNavView = employeesPanelShown ? "custom-agents" : mainView;
   return (
     <AppShell
       activeView={mainView}
@@ -4912,8 +5035,9 @@ export function App(): React.JSX.Element {
         }}
         collapsed={mainView === "work" ? workPanelCollapsed : sessionsCollapsed}
         sidebarPanelId={mainView === "work" ? "work-panel" : "app-context-panel"}
-        activeView={mainView}
-        onNavigate={openView}
+        activeView={railActiveView}
+        onNavigate={openArea}
+        onOpenRoster={() => openView("custom-agents")}
         pendingApprovalCount={
           teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
         }
@@ -4974,10 +5098,14 @@ export function App(): React.JSX.Element {
                 />
               }
               variant="sheet"
-              activeView={mainView}
+              onOpenRoster={() => {
+                openView("custom-agents");
+                setMobileNavOpen(false);
+              }}
+              activeView={railActiveView}
               onNavigate={(view) => {
                 if (view === "settings") mobileNavWasOpen.current = false;
-                openView(view);
+                openArea(view);
                 setMobileNavOpen(false);
               }}
               pendingApprovalCount={
@@ -5172,6 +5300,15 @@ export function App(): React.JSX.Element {
 
         <div className="shiba-app-content flex-1 flex min-w-0 min-h-0">
           <MainCard className="!rounded-none !border-0 !bg-transparent !shadow-none">
+            {AREA_HEADER_VIEWS.includes(mainView) ? (
+              <ViewHeader
+                workspace={teamWorkspace?.name ?? "Personal"}
+                section={areaForView(mainView).label}
+                view={navigationLabel(mainView)}
+                sidebarCollapsed={sessionsCollapsed}
+                onToggleSidebar={toggleSessionsCollapsed}
+              />
+            ) : null}
             {inboxMounted && privateDataEnabled ? (
               <div
                 className="flex flex-1 flex-col h-full min-h-0 overflow-hidden"
@@ -5517,6 +5654,7 @@ export function App(): React.JSX.Element {
                     }}
                     // The approvals queue is personal-only; team workspaces would land on a notice.
                     onOpenApprovals={teamWorkspaceId ? undefined : () => setMainView("approvals")}
+                    onOpenInbox={() => openView("operations")}
                     onOpenChief={
                       teamWorkspaceId
                         ? undefined
@@ -5916,6 +6054,14 @@ export function App(): React.JSX.Element {
                   aria-busy={busy}
                 >
                   {botPage !== "chat" ? (
+                    <>
+                    <ViewHeader
+                      workspace={teamWorkspace?.name ?? "Personal"}
+                      section="Employees"
+                      view={chatAgent.name}
+                      sidebarCollapsed={sessionsCollapsed}
+                      onToggleSidebar={toggleSessionsCollapsed}
+                    />
                     <BotThreadlessState
                       name={chatAgent.name}
                       slug={activeEmployee?.slug}
@@ -5929,6 +6075,7 @@ export function App(): React.JSX.Element {
                       message={botPageMessage ?? undefined}
                       onStart={() => void startSidebarAgentThread(activeEmployee)}
                     />
+                    </>
                   ) : (
                     <>
                       <AgentChatHeader
@@ -5979,6 +6126,8 @@ export function App(): React.JSX.Element {
                             : undefined
                         }
                         workspaceLabel={teamWorkspace?.name ?? "Personal"}
+                        sidebarCollapsed={sessionsCollapsed}
+                        onToggleSidebar={toggleSessionsCollapsed}
                         threadAccessory={
                           <>
                             {sessionApiAvailable &&
@@ -6006,9 +6155,6 @@ export function App(): React.JSX.Element {
                           </>
                         }
                         actions={[
-                          ...(sessionsCollapsed
-                            ? [{ label: "Show sidebar", onSelect: toggleSessionsCollapsed }]
-                            : []),
                           {
                             label: "Start shared conversation",
                             onSelect: () => {
@@ -6018,7 +6164,7 @@ export function App(): React.JSX.Element {
                               openView("team");
                             },
                           },
-                          { label: "Edit agent", onSelect: () => openView("custom-agents") },
+                          { label: "Edit employee", onSelect: () => openView("custom-agents") },
                         ]}
                       />
                       {showEmployeeOnboarding ? (
@@ -7089,6 +7235,8 @@ export function App(): React.JSX.Element {
                   <CustomAgentsView
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
                     onOpenWorkspace={setWorkspaceEmployee}
+                    sidebarCollapsed={sessionsCollapsed}
+                    onToggleSidebar={toggleSessionsCollapsed}
                     workspaceId={teamWorkspaceId || undefined}
                     actorId={orchestratorName ?? undefined}
                     draftScope={
@@ -7103,6 +7251,7 @@ export function App(): React.JSX.Element {
                     onInitialTemplateApplied={() => setInitialEmployeeTemplateId(null)}
                     initialAgentId={initialEmployeeId}
                     onInitialAgentApplied={() => setInitialEmployeeId(null)}
+                    newAgentRequest={newAgentRequest}
                     connections={modelConnections}
                     modelSuggestions={
                       agentsDirectory.state.kind === "data"
@@ -7183,7 +7332,11 @@ export function App(): React.JSX.Element {
                 }
               />
             ) : mainView === "agents" ? (
-              <AgentsView />
+              <AgentsView
+                workspace={teamWorkspace?.name ?? "Personal"}
+                sidebarCollapsed={sessionsCollapsed}
+                onToggleSidebar={toggleSessionsCollapsed}
+              />
             ) : mainView === "integrations" ? (
               <IntegrationsView
                 onNavigate={openView}
@@ -7197,6 +7350,8 @@ export function App(): React.JSX.Element {
                 allowPersonalScope={!restrictedTeamMember}
                 onPersonalScope={() => teamDirectory.selectWorkspace("")}
                 onChooseWorkspace={() => openView("team")}
+                sidebarCollapsed={sessionsCollapsed}
+                onToggleSidebar={toggleSessionsCollapsed}
               />
             ) : mainView === "remote" ? (
               <RemoteAccessView />
@@ -7213,6 +7368,8 @@ export function App(): React.JSX.Element {
                 section={settingsSection}
                 onSectionChange={setSettingsSection}
                 onBack={closeSettings}
+                sidebarCollapsed={sessionsCollapsed}
+                onToggleSidebar={toggleSessionsCollapsed}
                 onNavigate={openView}
                 onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
                 scope={scope}

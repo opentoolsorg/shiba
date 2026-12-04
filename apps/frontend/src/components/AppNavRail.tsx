@@ -2,15 +2,17 @@ import { useEffect, useId, useRef, useState, type JSX, type ComponentPropsWithRe
 import {
   FileText,
   HelpCircle,
-  Home,
+  Blocks,
+  Bot,
   ListChecks,
-  MessagesSquare,
+  MessageSquare,
   Moon,
+  MoreHorizontal,
   PanelLeft,
   Search,
   Settings,
   Sun,
-  Users,
+  Zap,
   X,
 } from "lucide-react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
@@ -25,6 +27,8 @@ import { Dialog, DialogContent } from "./ui/Dialog";
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "./ui/Menu";
 import {
   APP_AREAS,
+  MORE_MENU_AREAS,
+  PRIMARY_RAIL_AREAS,
   areaForView,
   pathForView,
   navigationLabel,
@@ -63,6 +67,8 @@ export interface AppNavRailProps {
   onNewAgentThread?: (agent?: CustomAgentWire) => void;
   /** Opens one bot's page and panel; falls back to the sheet's own navigation. */
   onOpenAgent?: (agentId?: string) => void;
+  /** Opens the roster page of every employee (the sheet's "new employee" action). */
+  onOpenRoster?: () => void;
   workspaceSwitcher?: React.ReactNode;
   workspaces?: TeamWorkspaceSummary[];
   selectedWorkspaceId?: string;
@@ -103,11 +109,12 @@ export function navStatusDotClass(status: string, live?: boolean): string {
 }
 
 const AREA_ICONS = {
-  home: Home,
+  agents: Bot,
+  chat: MessageSquare,
   work: ListChecks,
-  chat: MessagesSquare,
-  team: Users,
-  knowledge: FileText,
+  files: FileText,
+  extensions: Blocks,
+  automations: Zap,
   settings: Settings,
 };
 
@@ -146,6 +153,7 @@ export function AppNavRail({
   agentThreads = [],
   onNewAgentThread,
   onOpenAgent,
+  onOpenRoster,
 }: AppNavRailProps): JSX.Element {
   const [threadQuery, setThreadQuery] = useState("");
   const navigationRef = useRef<HTMLElement>(null);
@@ -159,6 +167,9 @@ export function AppNavRail({
   const identity = workspaceLabel(accountEmail);
   const activeArea = areaForView(activeView);
   const sheet = variant === "sheet";
+  // The drawer has no More menu, so it lists every area with its views.
+  const railAreas = sheet ? APP_AREAS : APP_AREAS.filter((area) => PRIMARY_RAIL_AREAS.includes(area.id));
+  const moreAreas = APP_AREAS.filter((area) => MORE_MENU_AREAS.includes(area.id));
   function go(view: AppNavView) {
     onNavigate(view);
     if (sheet) onClose?.();
@@ -248,7 +259,7 @@ export function AppNavRail({
           sheet ? "min-h-0 flex-1 overflow-y-auto" : "w-full min-h-0 flex-1 overflow-y-auto"
         }
       >
-        {APP_AREAS.map((area) => {
+        {railAreas.map((area) => {
           const Icon = AREA_ICONS[area.id];
           return (
             <div key={area.id} className={sheet ? "pb-2" : "flex justify-center"}>
@@ -289,6 +300,42 @@ export function AppNavRail({
             </div>
           );
         })}
+        {sheet ? null : (
+          <div className="flex justify-center">
+            <Menu>
+              <MenuTrigger
+                aria-label="More"
+                aria-current={moreAreas.some((area) => area.id === activeArea.id) ? "page" : undefined}
+                className="shiba-app-rail-button shiba-area-button"
+              >
+                <MoreHorizontal className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span className="shiba-app-rail-label">More</span>
+              </MenuTrigger>
+              <MenuContent side="right" align="start" className="w-48">
+                <MenuGroup>
+                  <MenuGroupLabel className="sr-only">More areas</MenuGroupLabel>
+                  {moreAreas.map((area) => {
+                    const Icon = AREA_ICONS[area.id];
+                    const current = area.id === activeArea.id;
+                    return (
+                      <MenuItem
+                        key={area.id}
+                        value={area.id}
+                        aria-current={current ? "page" : undefined}
+                        data-active={current ? "" : undefined}
+                        className="text-[13px] data-[active]:bg-[var(--secondary)] data-[active]:font-medium"
+                        onSelect={() => go(area.defaultView)}
+                      >
+                        <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                        {area.label}
+                      </MenuItem>
+                    );
+                  })}
+                </MenuGroup>
+              </MenuContent>
+            </Menu>
+          </div>
+        )}
         {sheet && onNewAgentThread ? (
           <AgentSidebar
             agents={customAgentRecords}
@@ -302,7 +349,12 @@ export function AppNavRail({
               onNewAgentThread(agent);
               onClose?.();
             }}
-            onManage={() => go("custom-agents")}
+            onManage={() => {
+              if (onOpenRoster) {
+                onOpenRoster();
+                onClose?.();
+              } else go("custom-agents");
+            }}
             onOpenAgent={onOpenAgent ? (agent) => { onOpenAgent(agent?.id); onClose?.(); } : undefined}
           />
         ) : null}

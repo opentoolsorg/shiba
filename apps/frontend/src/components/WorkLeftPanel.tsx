@@ -1,6 +1,6 @@
 import { AppAreaNavigation } from "../layouts/AppShell";
 import { type JSX, useState } from "react";
-import { ChevronRight, Clock, LayoutGrid, List, Network, Search } from "lucide-react";
+import { ChevronRight, Clock, Inbox, LayoutGrid, List, Network, Search } from "lucide-react";
 import { WorkStatusIcon, workListGroup } from "./WorkListView";
 import type { WorkHeaderViewMode } from "./WorkHeader";
 
@@ -26,6 +26,8 @@ export interface WorkLeftPanelProps {
   selectedId?: string | null;
   onOpenTask: (id: string) => void;
   onSearch?: () => void;
+  /** Stalled or orphaned work that is not a task; one row in Needs you when there is any. */
+  inbox?: { count: number; onOpen: () => void };
   className?: string;
 }
 
@@ -55,6 +57,7 @@ export function WorkLeftPanel({
   selectedId,
   onOpenTask,
   onSearch,
+  inbox,
   className = "",
 }: WorkLeftPanelProps): JSX.Element {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -109,6 +112,8 @@ export function WorkLeftPanel({
       <div className="flex min-h-0 flex-col gap-1">
         {SECTIONS.map((section) => {
           const rows = lists[section.id];
+          const inboxRow = section.id === "needsYou" && inbox && inbox.count > 0 ? inbox : undefined;
+          const total = rows.length + (inboxRow?.count ?? 0);
           const open = !collapsed.has(section.id);
           const listId = `work-left-${section.id}`;
           return (
@@ -122,10 +127,11 @@ export function WorkLeftPanel({
               >
                 <ChevronRight aria-hidden="true" className={`size-3.5 motion-safe:transition-transform ${open ? "rotate-90" : ""}`} />
                 <span>{section.label}</span>
+                {total > 0 ? <span className="ml-auto tabular-nums text-[11px] text-[var(--muted-foreground-3)]" data-count>{total}</span> : null}
               </button>
               {open ? (
                 <div id={listId}>
-                  {rows.length === 0 ? (
+                  {total === 0 ? (
                     <p className="px-2.5 py-1.5 text-[12px] text-[var(--muted-foreground-3)]">{section.empty}</p>
                   ) : (
                     <ul className="flex flex-col gap-0.5">
@@ -143,6 +149,15 @@ export function WorkLeftPanel({
                           </button>
                         </li>
                       ))}
+                      {inboxRow ? (
+                        <li>
+                          <button type="button" onClick={inboxRow.onOpen} className={`shiba-nav-item ${focusRing}`}>
+                            <Inbox className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span className="min-w-0 flex-1 truncate">Inbox</span>
+                            <span className="tabular-nums text-[11px] text-[var(--muted-foreground-3)]">{inboxRow.count}</span>
+                          </button>
+                        </li>
+                      ) : null}
                     </ul>
                   )}
                 </div>

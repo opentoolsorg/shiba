@@ -124,7 +124,7 @@ export function WorkOrganizationView({
           <h2 className="break-words font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--fg)] sm:text-3xl">
             {workspaceLabel}
           </h2>
-          <p className={`mt-1.5 text-sm ${MUTED}`}>Workspace agents and member chiefs of staff.</p>
+          <p className={`mt-1.5 text-sm ${MUTED}`}>Workspace employees and member chiefs of staff.</p>
           <div className="flex flex-wrap justify-center gap-x-3">
             {onOpenApprovals ? <button type="button" onClick={onOpenApprovals} className={approvalsLinkClass}>Review human decisions</button> : null}
             {onOpenOutputs ? <button type="button" onClick={onOpenOutputs} className={approvalsLinkClass}>Outputs &amp; handoffs</button> : null}
@@ -192,7 +192,7 @@ export function WorkOrganizationView({
               id="organization-agents-heading"
               className={`text-[11px] font-semibold uppercase tracking-wider ${MUTED}`}
             >
-              Workspace agents{employees.length > 0 ? ` (${employees.length})` : ""}
+              Workspace employees{employees.length > 0 ? ` (${employees.length})` : ""}
             </h4>
             {onHireEmployee && employees.length > 0 ? <button type="button" onClick={onHireEmployee} className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-[var(--border-2)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Hire employee</button> : null}
           </div>
@@ -202,7 +202,7 @@ export function WorkOrganizationView({
               className="flex w-full max-w-md flex-col items-center gap-2 rounded-[var(--radius-card)] border border-dashed border-[var(--border-2)] p-8 text-center"
             >
               <Users className={`size-5 ${MUTED}`} aria-hidden="true" />
-              <p className="text-sm font-semibold text-[var(--fg)]">No workspace agents yet</p>
+              <p className="text-sm font-semibold text-[var(--fg)]">No workspace employees yet</p>
               <p className={`max-w-xs text-xs leading-relaxed ${MUTED}`}>
                 Agents you add to this workspace are listed here.
               </p>
@@ -210,13 +210,13 @@ export function WorkOrganizationView({
             </div>
           ) : (
             <ul
-              aria-label="Workspace agents"
+              aria-label="Workspace employees"
               className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
             >
               {[...roleGroups].map(([roleLabel, agents]) => (
                 <li key={roleLabel} className="col-span-full">
                   <h5 className={`mb-2 text-[11px] font-semibold uppercase tracking-wider ${MUTED}`}>{roleLabel} ({agents.length})</h5>
-                  <ul aria-label={`${roleLabel} agents`} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <ul aria-label={`${roleLabel} employees`} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {agents.map((employee) => {
                       const name = getEmployeeName(employee);
                       const taskCount = employee.openTaskCount ?? employee.openTasks;

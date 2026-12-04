@@ -9,12 +9,12 @@ const agent = { id: "coding-coworker", name: "Agni" };
 const participants = [{ id: "me", name: "You" }, { id: "coding-coworker", name: "Agni" }];
 
 describe("AgentChatHeader", () => {
-  it("renders the Workspace > Agents > agent breadcrumb with the current page marked", () => {
+  it("renders the Workspace > Employees > agent breadcrumb with the current page marked", () => {
     const onOpenAgents = vi.fn();
     render(<AgentChatHeader agent={agent} participants={participants} panelOpen={false} onTogglePanel={vi.fn()} onOpenAgents={onOpenAgents} />);
     const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
     expect(crumbs.getByText("Workspace")).toBeTruthy();
-    fireEvent.click(crumbs.getByRole("button", { name: "Agents" }));
+    fireEvent.click(crumbs.getByRole("button", { name: "Employees" }));
     expect(onOpenAgents).toHaveBeenCalledOnce();
     expect(crumbs.getByText("Agni").closest("li")?.getAttribute("aria-current")).toBe("page");
   });

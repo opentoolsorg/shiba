@@ -1,5 +1,5 @@
 import { useMemo, useState, type JSX } from "react";
-import { AppWindow, Plug, Radio, Search, Server, Sparkles, X } from "lucide-react";
+import { AppWindow, Inbox, Plug, Search, Server, Sparkles, X } from "lucide-react";
 import {
   ContextPanel,
   PanelIconButton,
@@ -38,28 +38,28 @@ const EXTENSION_NAV_ITEMS: ExtensionNavItem[] = [
   },
   {
     id: "agents",
-    label: "MCPs",
+    label: "MCP",
     icon: Server,
     match: (active) => active === "agents" || active === "mcp" || active === "mcps",
   },
   {
-    id: "providers",
-    label: "Providers",
-    icon: Radio,
-    match: (active) => active === "providers",
-  },
-  {
     id: "spaces",
-    label: "Apps",
+    label: "Spaces",
     icon: AppWindow,
     match: (active) => active === "spaces" || active === "apps",
+  },
+  {
+    id: "inbox",
+    label: "Mailbox",
+    icon: Inbox,
+    match: (active) => active === "inbox",
   },
 ];
 
 /**
  * ExtensionsPanel — secondary contextual panel for More > Extensions hub.
  * Provides scope switch (Personal | Workspace), search, and navigation between:
- * Connectors, Skills, MCPs, Providers, and Apps.
+ * Connectors, Skills, MCP, Spaces, and Mailbox.
  */
 export function ExtensionsPanel({
   scope,
@@ -103,6 +103,7 @@ export function ExtensionsPanel({
         </PanelIconButton>
       }
       className={className}
+      showAreaNavigation={false}
     >
       <div className="flex flex-col gap-1 pt-1" data-testid="extensions-panel-nav">
         {showSearch ? (

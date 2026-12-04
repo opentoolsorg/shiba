@@ -57,13 +57,38 @@ describe("WorkLeftPanel", () => {
 
   it("collapses and expands a section", () => {
     setup({ needsYou: [{ id: "r", title: "Approve deploy", status: "needs-approval" }] });
-    const toggle = screen.getByRole("button", { name: "Needs you" });
+    const toggle = screen.getByRole("button", { name: /Needs you/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("button", { name: "Approve deploy" })).toBeNull();
     fireEvent.click(toggle);
     expect(screen.getByRole("button", { name: "Approve deploy" })).toBeTruthy();
+  });
+
+  it("lists pending approvals first in Needs you with a count and opens the approval", () => {
+    const props = setup({ needsYou: [{ id: "approval:a1", title: "Approve tool: shell", status: "needs-approval" }] });
+    const section = screen.getByRole("region", { name: "Needs you" });
+    expect(within(section).getByRole("button", { name: /Needs you/ }).textContent).toContain("1");
+    fireEvent.click(within(section).getByRole("button", { name: "Approve tool: shell" }));
+    expect(props.onOpenTask).toHaveBeenCalledWith("approval:a1");
+  });
+
+  it("shows one Inbox row with its count in Needs you, after the approvals, and opens it", () => {
+    const onOpen = vi.fn();
+    setup({ needsYou: [{ id: "approval:a1", title: "Approve deploy", status: "needs-approval" }], inbox: { count: 3, onOpen } });
+    const section = screen.getByRole("region", { name: "Needs you" });
+    const rows = within(section).getAllByRole("listitem").map((item) => item.textContent);
+    expect(rows).toEqual(["Approve deploy", "Inbox3"]);
+    expect(within(section).getByRole("button", { name: /Needs you/ }).textContent).toContain("4");
+    fireEvent.click(within(section).getByRole("button", { name: /Inbox/ }));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it("keeps Nothing needs you when the inbox is empty", () => {
+    setup({ inbox: { count: 0, onOpen: vi.fn() } });
+    expect(screen.getByText("Nothing needs you")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Inbox/ })).toBeNull();
   });
 
   it("offers search only when a handler is given", () => {
