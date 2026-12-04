@@ -24,7 +24,7 @@ dashboard / channel / automation / API / MCP
 
 The implementation labels are still legacy:
 
-- `WorkOrchestrator` is the live Work Orchestrator implementation (renamed from `CodingOrchestrator`).
+- `WorkOrchestrator` is the live Work Orchestrator implementation.
 - `OpenCodeAgent` is the live Run Execution Agent implementation for sandbox
   execution.
 - Harness names describe execution CLIs or transports. They do not own product

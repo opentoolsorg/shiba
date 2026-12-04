@@ -37,12 +37,11 @@ Use product-role names in architecture and implementation names only where the c
 | **Harness** | `opencode`, `claude-code`, `codex`, ACP lanes, etc. | A pluggable coding CLI/transport inside the repository execution lane, not the center of the product and not required for ordinary employee chat. |
 | **Local Machine Host** | `scripts/shiba-local-daemon.mjs` plus `LocalDispatch` | Outbound-only execution host for operator-approved local machines. It authenticates machine enrollment with an Ed25519 device key and short-lived signed credentials; it is an execution lane, not an approval authority. An optional Docker executor can confine non-personal API-key harness commands without changing the approval or mailbox control plane. |
 
-`WorkOrchestrator` was renamed from `CodingOrchestrator` by the data-preserving
-`v20` Durable Object migration; `/agents/coding-orchestrator/` remains a routed
-alias of `/agents/work-orchestrator/`. `OpenCodeAgent` is still a historical
-implementation name. Product architecture uses the role names above. See
+`OpenCodeAgent` is a historical implementation name (see
+[Why a run needs `OpenCodeAgent`](#why-a-run-needs-opencodeagent)). Product
+architecture uses the role names above. See
 [Renaming a Durable Object class](docs/DEPLOY.md#renaming-a-durable-object-class)
-before renaming any other binding.
+before renaming any binding.
 
 The work orchestrator now exposes its run/approval control slice through
 `agents/orchestrator-operations.ts`. Each operation declares its authority
@@ -125,7 +124,7 @@ and mirrored in `alchemy.run.ts`; `pnpm check:deploy` fails when they drift.
 
 | Handler | Carries |
 | --- | --- |
-| `fetch` | Dashboard assets, REST `/api/*`, agent WebSockets under `/agents/work-orchestrator/` (alias `/agents/coding-orchestrator/`), the stateless `/mcp` gateway, and signed channel webhooks (Slack, Teams, Discord, Telegram, GitHub, Linear, Sentry, Stripe). |
+| `fetch` | Dashboard assets, REST `/api/*`, agent WebSockets under `/agents/work-orchestrator/`, the stateless `/mcp` gateway, and signed channel webhooks (Slack, Teams, Discord, Telegram, GitHub, Linear, Sentry, Stripe). |
 | `queue` | Four queues, each with a dead-letter queue and a retry cap. `shiba-jobs` is consumed by `consumeScheduledJobs`; ingest, webhooks and email go through `dispatchQueueBatch`. |
 | `scheduled` | One `*/5 * * * *` cron (off on PR previews) that runs `runScheduledJobs`. |
 | `email` | Inbound mail for employees with an enabled address, routed by `EmailDirectory`. |

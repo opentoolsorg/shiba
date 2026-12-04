@@ -6,9 +6,9 @@ claim that the target state exists.
 
 ## Audit
 
-Shiba already has more employee infrastructure than the former `CodingOrchestrator`
-name suggested. The migration should move ownership and boundaries, not rebuild
-every subsystem.
+Shiba already has more employee infrastructure than a coding-only
+orchestrator name would suggest. The migration should move ownership and
+boundaries, not rebuild every subsystem.
 
 | Area | Current state | Migration problem |
 |---|---|---|
