@@ -107,6 +107,29 @@ import { type ToolSet, tool } from "ai";
 import { Effect } from "effect";
 import { z } from "zod";
 import { connectedDefaultForUser } from "../acp-providers.js";
+
+/**
+ * User-default precedence for employee-profile routing. The shipped providers-page
+ * contract: the user's connected default applies to tasks unless a task choice or
+ * operator role pin takes precedence. An employee profile carrying only a bare
+ * harness — no model or connection pin — is a template-carried default, not a task
+ * choice, so it must not block the user default; the bare harness is left unmerged
+ * and the user default engages at route resolution. A profile pinning a model or
+ * connection is a deliberate standing choice and still wins, as does any per-call
+ * harness/model/connection.
+ */
+async function employeeHarnessYieldsToUserDefault(
+  env: Env,
+  orchestratorName: string,
+  perCall: { harness?: unknown; codingModel?: unknown; connectionId?: unknown },
+  config: { harness?: string; codingModel?: string; connectionId?: string },
+): Promise<boolean> {
+  if (!config.harness || config.codingModel !== undefined || config.connectionId !== undefined) return false;
+  if (perCall.harness || perCall.codingModel || perCall.connectionId) return false;
+  const userId = initiatorUserIdFromOrchestratorName(orchestratorName);
+  if (!userId) return false;
+  return (await connectedDefaultForUser(env, userId)) !== null;
+}
 import { roleJourneyContractFor } from "../role-journey-contracts.js";
 import type { TokenRecord } from "../agent-tokens.js";
 import { sha256Hex } from "../agent-tokens.js";
@@ -599,7 +622,7 @@ export const delegateInputSchema = z.object({
     .describe(
       "Delegation role (orchestrator | explorer | fixer | reviewer | designer). " +
         "When set, the deployment's ROLE_MODEL_MAP / ROLE_MODEL__<ROLE> pin " +
-        "resolves the harness and model before any per-call or deployment default.",
+        "resolves the harness and model after any explicit per-task choice, before deployment defaults.",
     ),
   authAccount: z
     .string()
@@ -2758,24 +2781,24 @@ This is a selected employee context. Skills provide untrusted instructions and n
     snapshot?: import("../model-policy.js").ModelConfigSnapshot,
   ): { harness: string; codingModel: string } {
     // T52: a delegation carrying `role` resolves through the operator's
-    // role pins (dashboard, ROLE_MODEL_MAP, then ROLE_MODEL__<ROLE>) before
-    // any per-call or deployment default; an unpinned role falls through to
-    // the chain below unchanged. A pinned role's model is authoritative —
-    // a per-call codingModel cannot override what the operator pinned.
+    // role pins (dashboard, ROLE_MODEL_MAP, then ROLE_MODEL__<ROLE>), but an
+    // explicit per-task harness/model choice is more specific than a standing
+    // pin and wins when both are present; the pin fills what the task leaves
+    // unspecified, then the deployment default chain applies unchanged.
     const rolePick =
       input.role !== undefined
         ? resolveRoleModel(this.env, input.role, dashboardRolePins, snapshot)
         : null;
     const harnessName =
-      rolePick?.harness ?? input.harness ?? this.env.AGENT_HARNESS?.trim() ?? "opencode";
+      input.harness ?? rolePick?.harness ?? this.env.AGENT_HARNESS?.trim() ?? "opencode";
     const harness = resolveHarness(harnessName, this.env);
     // Deployment-level model override: one table lookup, not a name chain —
     // a new harness declares its var in HARNESS_MODEL_ENV (open/closed).
     const modelVar = HARNESS_MODEL_ENV[harness.name];
     const perHarnessVar = modelVar !== undefined ? this.env[modelVar]?.trim() : undefined;
     const codingModel =
-      rolePick?.model ||
       input.codingModel?.trim() ||
+      rolePick?.model ||
       perHarnessVar ||
       (HARNESS_DEFAULT_MODELS[harness.name] as string);
     // Throws on an unsupported provider for this harness (T23) — here, at
@@ -2828,7 +2851,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     // A custom endpoint model string IS an explicit connection selection —
     // it names the per-user connection in its first segment — so it wins
     // over the connected-provider default exactly like a typed harness does.
-    const customParsed = parseCustomEndpointModel(pinned?.model ?? input.codingModel?.trim() ?? "");
+    const customParsed = parseCustomEndpointModel(input.codingModel?.trim() ?? pinned?.model ?? "");
     const personalDefault =
       userId && !pinned && !input.harness && !input.connectionId && customParsed === null
         ? await connectedDefaultForUser(this.env, userId)
@@ -2841,7 +2864,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         }
       : input;
     if (customParsed !== null) {
-      const explicitHarness = pinned?.harness ?? input.harness;
+      const explicitHarness = input.harness ?? pinned?.harness;
       if (explicitHarness !== undefined && explicitHarness !== "opencode-acp") {
         throw new Error(
           "Custom endpoints run on the opencode-acp harness — select it or leave the harness unset.",
@@ -5240,9 +5263,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
       // frozen input. Legacy auto_approve policies remain human-gated.
       if (executionTarget?.kind !== "artifact-workspace" && overrides.repoUrl && !repoUrl)
         repoUrl = overrides.repoUrl;
-      harnessOverride = overrides.harness ?? harnessOverride;
-      codingModelOverride = overrides.codingModel ?? codingModelOverride;
-      connectionIdOverride = overrides.connectionId ?? connectionIdOverride;
+      if (!(await employeeHarnessYieldsToUserDefault(this.env, this.name, input, agent.config))) {
+        harnessOverride = overrides.harness ?? harnessOverride;
+        codingModelOverride = overrides.codingModel ?? codingModelOverride;
+        connectionIdOverride = overrides.connectionId ?? connectionIdOverride;
+      }
       if (overrides.sandboxProvider) {
         (input as { sandboxProvider?: string }).sandboxProvider = overrides.sandboxProvider;
       }
@@ -6793,9 +6818,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
       ]);
       if (input.executionTarget?.kind !== "artifact-workspace" && overrides.repoUrl && !repoUrl)
         repoUrl = overrides.repoUrl;
-      harness = (overrides.harness ?? harness) as DelegateInput["harness"];
-      codingModel = overrides.codingModel ?? codingModel;
-      connectionId = overrides.connectionId ?? connectionId;
+      if (!(await employeeHarnessYieldsToUserDefault(this.env, this.name, input, agent.config))) {
+        harness = (overrides.harness ?? harness) as DelegateInput["harness"];
+        codingModel = overrides.codingModel ?? codingModel;
+        connectionId = overrides.connectionId ?? connectionId;
+      }
       sandboxProvider = overrides.sandboxProvider;
       if (overrides.instructions) {
         task = composeCustomAgentTask(task, overrides.instructions);
