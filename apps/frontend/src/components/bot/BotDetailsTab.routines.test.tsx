@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EmployeeRuntimeRoutine } from "@shiba/shared";
 import { BotDetailsTab } from "./BotDetailsTab";
+import { Tabs } from "../ui/Tabs";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -13,6 +14,7 @@ const baseRoutine: EmployeeRuntimeRoutine = {
 
 function renderDetails() {
   render(
+    <Tabs value="details">
     <BotDetailsTab
       editing
       modelEdit={null}
@@ -30,7 +32,8 @@ function renderDetails() {
       workspaceId={`ws_${"a".repeat(24)}`}
       conversationId="thread-1"
       openInstructionsSignal={0}
-    />,
+    />
+    </Tabs>,
   );
 }
 

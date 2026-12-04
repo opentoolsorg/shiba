@@ -14,10 +14,15 @@ const mocks = vi.hoisted(() => ({
   suspension: null as Promise<void> | null,
   agent: { identified: true, readyState: 1, connectionError: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), reconnect: vi.fn() },
   chat: { messages: [] as unknown[], status: "ready", isStreaming: false, isRecovering: false, setMessages: vi.fn(), sendMessage: vi.fn(), clearHistory: vi.fn(), stop: vi.fn(), regenerate: vi.fn() },
-  tools: { runsById: {} },
+  agentName: undefined as string | undefined,
+  tools: { runsById: {} as Record<string, unknown>, resetLocalState: vi.fn() },
+  onToolEvents: null as (() => void) | null,
   router: { history: { replace: (path: string) => window.history.replaceState(null, "", path), push: (path: string) => window.history.pushState(null, "", path) } },
 }));
-vi.mock("agents/react", () => ({ useAgent: () => { if (mocks.suspension) throw mocks.suspension; return mocks.agent; }, useAgentToolEvents: () => mocks.tools }));
+vi.mock("agents/react", () => ({
+  useAgent: (options?: { name?: string }) => { if (mocks.suspension) throw mocks.suspension; mocks.agentName = options?.name; return mocks.agent; },
+  useAgentToolEvents: () => { mocks.onToolEvents?.(); return mocks.tools; },
+}));
 vi.mock("@cloudflare/ai-chat/react", () => ({ useAgentChat: () => mocks.chat }));
 vi.mock("./conversation-room-realtime", () => ({
   useConversationRoomRealtime: () => ({
@@ -359,7 +364,7 @@ describe("app Work and Threads routing", () => {
       expect(mocks.chat.sendMessage).toHaveBeenLastCalledWith(expect.objectContaining({
         text: "Open the public site.", metadata: expect.objectContaining({ shibaMode: "chat", shibaChatTools: ["browser"] }),
       }));
-      fireEvent.click(screen.getByRole("tab", { name: "Work" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Work" }));
       expect(screen.queryByRole("heading", { name: "Browser", hidden: true })).toBeNull();
     } finally {
       mocks.chat.sendMessage.mockClear();
@@ -2747,6 +2752,48 @@ describe("bot run outputs across a thread switch", () => {
     expect(screen.queryByRole("link", { name: "Download reports/first.md" })).toBeNull();
 
     await act(async () => { release?.(); await held; });
+  });
+
+  it("reads a live tool run's review only under the thread whose socket reported it", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);
+    mocks.chat.messages = [];
+    // Only the first thread's socket reports this run, but the hook keeps reported runs
+    // after the socket changes, as agents/react does.
+    const liveRun = { runId: "agent-tool:live-a", toolCallId: "call-a", status: "completed", inputPreview: { task: "Write the brief" } };
+    mocks.onToolEvents = () => {
+      if (mocks.agentName === threadA.agentName && !mocks.tools.runsById[liveRun.runId]) {
+        mocks.tools.runsById = { ...mocks.tools.runsById, [liveRun.runId]: liveRun };
+      }
+    };
+    mocks.tools.resetLocalState.mockImplementation(() => { mocks.tools.runsById = {}; });
+    const reviewReads: URL[] = [];
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const parsed = new URL(String(url), "http://localhost");
+      if (parsed.pathname === "/api/whoami") return Response.json({ agent: "test-operator", auth: "access" });
+      if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [research] });
+      if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [threadA, threadB], defaultSessionId: "default" });
+      if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
+      if (parsed.pathname.endsWith("/pr/review")) { reviewReads.push(parsed); return Response.json({ round: null }); }
+      if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
+      return originalFetch(url, options);
+    }));
+    try {
+      render(<App />);
+      await waitFor(() => expect(reviewReads.some((read) => read.searchParams.get("session") === THREAD_A)).toBe(true));
+
+      fireEvent.click(await screen.findByRole("button", { name: /Second brief/ }));
+      await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
+      await act(async () => { await Promise.resolve(); });
+
+      const liveReads = reviewReads.filter((read) => read.pathname === `/api/v1/threads/${encodeURIComponent(liveRun.runId)}/pr/review`);
+      expect(liveReads.map((read) => read.searchParams.get("session"))).toEqual(liveReads.map(() => THREAD_A));
+    } finally {
+      mocks.onToolEvents = null;
+      mocks.tools.runsById = {};
+      mocks.tools.resetLocalState.mockReset();
+    }
   });
 });
 

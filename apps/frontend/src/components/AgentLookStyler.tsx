@@ -1,5 +1,6 @@
 import type { JSX, ReactNode } from "react";
 import { Shuffle } from "lucide-react";
+import { RadioControl, RadioGroupRoot } from "./ui/Controls";
 import {
   AGENT_MASCOT_ACCS,
   AGENT_MASCOT_EYES,
@@ -134,36 +135,32 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Color</span>
-            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Shell color">
-              {AGENT_MASCOT_FURS.map((shell, index) => (
-                <button
+            <RadioGroupRoot
+              aria-label="Shell color"
+              value={preview.color}
+              onValueChange={(next) => { if (next) pick({ color: next }); }}
+              onKeyDown={(event) => {
+                // ui-sdk radio groups only rove on arrows; keep Home/End for the color row.
+                if (event.key !== "Home" && event.key !== "End") return;
+                const next = event.key === "Home" ? 0 : AGENT_MASCOT_FURS.length - 1;
+                event.preventDefault();
+                pick({ color: AGENT_MASCOT_FURS[next]!.hex });
+                event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+              }}
+              className="gap-1.5"
+            >
+              {AGENT_MASCOT_FURS.map((shell) => (
+                <RadioControl
                   key={shell.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={preview.color === shell.hex}
-                  tabIndex={index === Math.max(0, AGENT_MASCOT_FURS.findIndex((option) => option.hex === preview.color)) ? 0 : -1}
-                  onKeyDown={(event) => {
-                    let next: number;
-                    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % AGENT_MASCOT_FURS.length;
-                    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index - 1 + AGENT_MASCOT_FURS.length) % AGENT_MASCOT_FURS.length;
-                    else if (event.key === "Home") next = 0;
-                    else if (event.key === "End") next = AGENT_MASCOT_FURS.length - 1;
-                    else return;
-                    event.preventDefault();
-                    pick({ color: AGENT_MASCOT_FURS[next]!.hex });
-                    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
-                  }}
+                  value={shell.hex}
                   aria-label={shell.label}
                   title={shell.label}
-                  onClick={() => pick({ color: shell.hex })}
-                  className={`inline-flex size-11 cursor-pointer items-center justify-center rounded border focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${
-                    custom && preview.color === shell.hex ? "border-[var(--accent-border)]" : "border-[var(--border-1)]"
-                  }`}
+                  className={`size-11 rounded border ${custom && preview.color === shell.hex ? "border-[var(--accent-border)]" : "border-[var(--border-1)]"}`}
                 >
                   <span className="size-6 rounded-sm border border-black/10" style={{ background: shell.hex }} />
-                </button>
+                </RadioControl>
               ))}
-            </div>
+            </RadioGroupRoot>
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">Expression</span>

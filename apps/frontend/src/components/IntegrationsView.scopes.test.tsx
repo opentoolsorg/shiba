@@ -73,9 +73,9 @@ describe("IntegrationsView scopes", () => {
     const skillsTab = await screen.findByRole("tab", { name: "Skills" });
     skillsTab.click();
     await waitFor(() => {
-      expect(screen.getByRole("tab", { name: "Personal" })).toBeTruthy();
-      expect(screen.getByRole("tab", { name: "Workspace" })).toBeTruthy();
-      expect(screen.getByRole("tab", { name: "Archived" })).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "Personal" })).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "Workspace" })).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "Archived" })).toBeTruthy();
     });
   });
 });
