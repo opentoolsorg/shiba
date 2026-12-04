@@ -65,6 +65,57 @@ describe("assessRepositoryRunEvidence", () => {
     expect(result.status).not.toBe("rejected");
   });
 
+  it("rejects traversal escapes like marketing/../src/secret.ts as out of scope", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      testEvidence: { command: "pnpm test", exitCode: 0, outputTail: "ok" },
+      changedFiles: ["marketing/../src/secret.ts"],
+      declaredScope: ["marketing/brief.md"],
+    });
+    expect(result.status).toBe("rejected");
+    expect(result.reasons.join(" ")).toContain("outside the declared deliverable scope");
+  });
+
+  it("rejects absolute paths as out of scope", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      testEvidence: { command: "pnpm test", exitCode: 0, outputTail: "ok" },
+      changedFiles: ["/etc/passwd", "marketing/../../etc/passwd"],
+      declaredScope: ["marketing/brief.md"],
+    });
+    expect(result.status).toBe("rejected");
+  });
+
+  it("treats dot-segment-only normalization honestly: marketing/./brief.md stays in scope", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      testEvidence: { command: "pnpm test", exitCode: 0, outputTail: "ok" },
+      changedFiles: ["marketing/./brief.md"],
+      declaredScope: ["marketing/brief.md"],
+    });
+    expect(result.status).toBe("verified");
+  });
+
+  it("reports unverified — never verified — when completion is claimed but no changed-file list was retained", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      testEvidence: { command: "pnpm test", exitCode: 0, outputTail: "9 passed" },
+      declaredScope: ["src/index.ts"],
+    });
+    expect(result.status).toBe("unverified");
+    expect(result.reasons.join(" ")).toContain("changed-file list");
+  });
+
+  it("reports unverified when no deliverable scope was declared even with passing tests", () => {
+    const result = assessRepositoryRunEvidence({
+      completionClaimed: true,
+      testEvidence: { command: "pnpm test", exitCode: 0, outputTail: "ok" },
+      changedFiles: ["src/index.ts"],
+      declaredScope: [],
+    });
+    expect(result.status).toBe("unverified");
+  });
+
   it("verifies honest completion evidence", () => {
     const result = assessRepositoryRunEvidence({
       completionClaimed: true,

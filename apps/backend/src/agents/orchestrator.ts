@@ -107,6 +107,7 @@ import { type ToolSet, tool } from "ai";
 import { Effect } from "effect";
 import { z } from "zod";
 import { connectedDefaultForUser } from "../acp-providers.js";
+import { roleJourneyContractFor } from "../role-journey-contracts.js";
 import type { TokenRecord } from "../agent-tokens.js";
 import { sha256Hex } from "../agent-tokens.js";
 import { approvalResolveForbidden } from "../approval-resolve-auth.js";
@@ -3410,6 +3411,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(reserved.expectedDeliverables !== undefined
           ? { expectedDeliverables: reserved.expectedDeliverables }
           : {}),
+        ...(reserved.verifierKind !== undefined
+          ? { verifierKind: reserved.verifierKind as CodingTaskInput["verifierKind"] }
+          : {}),
         ...(reserved.outputArchive !== undefined
           ? { outputArchive: { ...reserved.outputArchive } }
           : {}),
@@ -5204,6 +5208,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
         employeeToolPolicyVersion = agent.version;
       }
       const overrides = overridesFromCustomAgent(agent);
+      // Role-keyed verifier resolution is server-side at intake: the pinned
+      // employee profile's role template decides which deliverable validator
+      // the frozen input carries. Client input never sets this field.
+      const roleContract = roleJourneyContractFor(agent.config.roleTemplateId);
+      if (roleContract) {
+        (input as { verifierKind?: string }).verifierKind = roleContract.verifierKind;
+      }
       customAgentVersion = overrides.customAgentVersion;
       const ephemeralWorkspace =
         executionTarget?.kind === "artifact-workspace" && executionTarget.workspaceId !== undefined;
@@ -5639,6 +5650,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(personalExecution ? { personalExecution } : {}),
         ...(testCommand !== undefined ? { testCommand } : {}),
         ...(expectedDeliverables !== undefined ? { expectedDeliverables } : {}),
+        ...(typeof (input as { verifierKind?: unknown }).verifierKind === "string"
+          ? { verifierKind: (input as { verifierKind: string }).verifierKind }
+          : {}),
         ...(archiveAccountId
           ? { outputArchive: newRunOutputArchivePolicy(Date.now(), archiveAccountId) }
           : {}),

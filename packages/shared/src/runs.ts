@@ -100,6 +100,8 @@ export interface DelegatedRun extends OnboardingRunFields {
   diff?: string;
   changedFiles?: string[];
   testEvidence?: RunTestEvidence;
+  /** Server-resolved role-keyed deliverable verifier, frozen with the approved input. */
+  verifierKind?: string;
   /** Published PR, kept apart from `summary` where a long diff would truncate it away. */
   pullUrl?: string;
   /** Absolute URL serving the stored preview PNG on this Worker (T33); null when capture failed. */

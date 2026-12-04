@@ -8,7 +8,8 @@ import type { RunTestEvidence } from "@shiba/shared";
  * research and repository have real validators; marketing and operations
  * verifier kinds remain declared-but-unimplemented.
  */
-export type VerifierKind = "repository_evidence" | "marketing_claim_ledger" | "research_source_ledger" | "operations_receipt_review";
+export const VERIFIER_KINDS = ["repository_evidence", "marketing_claim_ledger", "research_source_ledger", "operations_receipt_review"] as const;
+export type VerifierKind = (typeof VERIFIER_KINDS)[number];
 
 export interface RepositoryEvidenceInput {
   /** True when the run claims completion; dishonest evidence is judged against that claim. */
@@ -24,36 +25,44 @@ export interface RepositoryVerification {
   reasons: string[];
 }
 
+/** Normalize a workspace-relative path; returns null for traversal, absolute or otherwise unsafe paths. */
+function normalizeWorkspacePath(path: string): string | null {
+  if (path.includes("\\") || path.startsWith("/") || /^[A-Za-z]:/.test(path)) return null;
+  const segments = path.split("/").filter((segment) => segment !== "" && segment !== ".");
+  if (segments.length === 0 || segments.some((segment) => segment === "..")) return null;
+  return segments.join("/");
+}
+
 function withinDeclaredScope(changedFile: string, declaredScope: readonly string[]): boolean {
+  const file = normalizeWorkspacePath(changedFile);
+  if (file === null) return false;
   for (const declared of declaredScope) {
-    if (changedFile === declared) return true;
+    const scope = normalizeWorkspacePath(declared);
+    if (scope === null) continue;
+    if (file === scope) return true;
     // A declared deliverable's parent directories form the allowed scope:
     // marketing/brief.md permits changes under marketing/ but nowhere else.
-    const segments = declared.split("/").slice(0, -1);
+    const segments = scope.split("/").slice(0, -1);
     for (let depth = segments.length; depth >= 1; depth -= 1) {
       const prefix = segments.slice(0, depth).join("/") + "/";
-      if (changedFile.startsWith(prefix)) return true;
+      if (file.startsWith(prefix)) return true;
     }
   }
   return false;
 }
 
-/**
- * Structural honesty assessment of a repository lane run's retained evidence.
- * Never fabricates a pass: absent evidence is unverified, not verified.
- * Rejection means the evidence itself contradicts the completion claim or the
- * declared scope — dishonest regardless of interpretation.
- */
 export function assessRepositoryRunEvidence(input: RepositoryEvidenceInput): RepositoryVerification {
   const reasons: string[] = [];
   let rejected = false;
 
   const scope = input.declaredScope ?? [];
-  if (input.changedFiles && scope.length > 0) {
-    const outOfScope = input.changedFiles.filter((file) => !withinDeclaredScope(file, scope));
-    if (outOfScope.length > 0) {
-      rejected = true;
-      reasons.push(`Changed files outside the declared deliverable scope: ${outOfScope.slice(0, 5).join(", ")}${outOfScope.length > 5 ? ` (+${outOfScope.length - 5} more)` : ""}.`);
+  if (input.changedFiles && input.changedFiles.length > 0) {
+    if (scope.length > 0) {
+      const outOfScope = input.changedFiles.filter((file) => !withinDeclaredScope(file, scope));
+      if (outOfScope.length > 0) {
+        rejected = true;
+        reasons.push(`Changed files outside the declared deliverable scope: ${outOfScope.slice(0, 5).join(", ")}${outOfScope.length > 5 ? ` (+${outOfScope.length - 5} more)` : ""}.`);
+      }
     }
   }
 
@@ -75,8 +84,14 @@ export function assessRepositoryRunEvidence(input: RepositoryEvidenceInput): Rep
   }
 
   if (rejected) return { status: "rejected", reasons };
-  if (input.completionClaimed && input.testEvidence.exitCode === 0) {
-    return { status: "verified", reasons: [`Test command \`${input.testEvidence.command}\` passed and changed files stayed within the declared scope.`] };
+  if (!input.completionClaimed) {
+    return { status: "unverified", reasons: [...reasons, "The run does not claim completion."] };
   }
-  return { status: "unverified", reasons: reasons.length ? reasons : ["Evidence is consistent but the run does not claim completion."] };
+  if (!input.changedFiles || input.changedFiles.length === 0) {
+    return { status: "unverified", reasons: [...reasons, "No changed-file list was retained, so deliverable scope cannot be confirmed."] };
+  }
+  if (scope.length === 0) {
+    return { status: "unverified", reasons: [...reasons, "No deliverable scope was declared, so the changed files cannot be confirmed in scope."] };
+  }
+  return { status: "verified", reasons: [`Test command \`${input.testEvidence.command}\` passed and ${input.changedFiles.length} changed file(s) stayed within the declared scope.`] };
 }

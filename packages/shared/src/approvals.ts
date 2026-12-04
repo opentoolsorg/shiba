@@ -134,6 +134,8 @@ export interface PendingApproval extends OnboardingRunFields {
   testCommand?: string[];
   /** Exact workspace outputs required by this approval. */
   expectedDeliverables?: string[];
+  /** Server-resolved role-keyed verifier, frozen and hashed with the input. */
+  verifierKind?: string;
   /**
    * Run-fork lineage frozen with the rest of the approved input: the
    * parent runId + the checkpoint ref the fork resumes from. The approval
@@ -235,6 +237,8 @@ export interface CreateApprovalInput extends OnboardingRunFields {
   testCommand?: string[];
   /** Exact workspace outputs required by this approval. */
   expectedDeliverables?: string[];
+  /** Server-resolved role-keyed verifier, frozen and hashed with the input. */
+  verifierKind?: string;
   forkedFrom?: ForkLineage;
   subagentBudget?: number;
   parentRunId?: string;
@@ -302,6 +306,7 @@ export function createPendingApproval(
       ...(input.personalExecution !== undefined ? { personalExecution: structuredClone(input.personalExecution) } : {}),
       ...(input.testCommand !== undefined ? { testCommand: input.testCommand } : {}),
       ...(input.expectedDeliverables !== undefined ? { expectedDeliverables: [...input.expectedDeliverables] } : {}),
+      ...(input.verifierKind !== undefined ? { verifierKind: input.verifierKind } : {}),
       ...(input.forkedFrom !== undefined ? { forkedFrom: input.forkedFrom } : {}),
       ...(input.subagentBudget !== undefined ? { subagentBudget: input.subagentBudget } : {}),
       ...(input.parentRunId !== undefined ? { parentRunId: input.parentRunId } : {}),
@@ -499,6 +504,8 @@ export interface RunInputFields extends OnboardingRunFields {
   testCommand?: string[];
   /** Exact workspace outputs required by this approval. */
   expectedDeliverables?: string[];
+  /** Server-resolved role-keyed verifier, frozen and hashed with the input. */
+  verifierKind?: string;
   /** Run-fork lineage — part of what the human approved. */
   forkedFrom?: ForkLineage;
   /** Phase 2b: subagent spawns the root approval may cover without a new card. */
@@ -634,6 +641,7 @@ export function runInputHash(input: RunInputFields): string {
     ...(input.personalExecution !== undefined ? { personalExecution: input.personalExecution as unknown as JsonValue } : {}),
     ...(tc !== undefined && tc.length > 0 ? { testCommand: tc } : {}),
     ...(input.expectedDeliverables !== undefined ? { expectedDeliverables: input.expectedDeliverables } : {}),
+    ...(input.verifierKind !== undefined ? { verifierKind: input.verifierKind } : {}),
     ...(input.forkedFrom !== undefined
       ? { forkedFrom: input.forkedFrom as unknown as JsonValue }
       : {}),
