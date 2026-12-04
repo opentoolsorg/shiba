@@ -53,16 +53,25 @@ describe("model route card", () => {
 });
 
 describe("slack and tool setup cards", () => {
-  it("shows three Slack steps and the docs link without an alert", () => {
+  it("speaks plainly in the three Slack steps and keeps operator names inside a disclosure", () => {
     render(<SlackSetupCard />);
-    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText("Connect your Slack workspace")).toBeTruthy();
+    const steps = screen.getAllByRole("listitem").map((item) => item.textContent ?? "");
+    expect(steps).toHaveLength(3);
+    expect(steps.join(" ")).not.toContain("SLACK_SIGNING_SECRET");
+    expect(steps.join(" ")).not.toContain("SLACK_BOT_TOKEN");
+    for (const secretName of ["SLACK_SIGNING_SECRET", "SLACK_BOT_TOKEN"]) {
+      expect(screen.getByText(secretName).closest("details")).not.toBeNull();
+    }
     expect(screen.getByRole("link", { name: "Slack setup guide" }).getAttribute("href")).toBe("/docs/slack-setup/");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("marks a tool missing its key as Needs setup with the env name", () => {
+  it("marks a tool missing its key as Needs setup without making the env name primary copy", () => {
     render(<ToolSetupList tools={[{ id: "web_search", label: "Web search", ready: false, env: "WEB_SEARCH_API_KEY" }, { id: "browser", label: "Browser", ready: true, env: "BROWSER" }]} />);
-    expect(screen.getByText("Needs setup · WEB_SEARCH_API_KEY")).toBeTruthy();
+    expect(screen.getByText("Needs setup")).toBeTruthy();
+    expect(screen.queryByText("Needs setup · WEB_SEARCH_API_KEY")).toBeNull();
+    expect(screen.getByText("WEB_SEARCH_API_KEY").closest("details")).not.toBeNull();
     expect(screen.getByText("Ready")).toBeTruthy();
   });
 });

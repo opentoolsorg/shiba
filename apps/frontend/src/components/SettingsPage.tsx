@@ -6,13 +6,16 @@ import {
   type JSX,
 } from "react";
 import {
+  Activity,
   ArrowLeft,
+  BarChart3,
   Box,
   Building2,
   ChevronRight,
   Cpu,
   Download,
   GitBranch,
+  Inbox,
   Key,
   Webhook,
   Laptop,
@@ -63,38 +66,15 @@ export interface SettingsNavGroup {
 
 export const SETTINGS_PAGE_NAV_GROUPS: SettingsNavGroup[] = [
   {
-    heading: "Start here",
+    heading: "Settings",
     items: [
       { id: "overview", label: "Overview", blurb: "Settings categories & approval boundary", icon: LayoutGrid },
-    ],
-  },
-  {
-    heading: "Your account",
-    items: [
-      { id: "providers", label: "Providers", blurb: SETTINGS_SECTION_LABELS.providers.blurb, icon: Cpu },
-      { id: "account", label: "Account", blurb: SETTINGS_SECTION_LABELS.account.blurb, icon: User },
-      { id: "api-keys", label: "API keys", blurb: SETTINGS_SECTION_LABELS["api-keys"].blurb, icon: Key },
-      { id: "webhooks", label: "Webhooks", blurb: SETTINGS_SECTION_LABELS.webhooks.blurb, icon: Webhook },
-      { id: "appearance", label: "Appearance", blurb: SETTINGS_SECTION_LABELS.appearance.blurb, icon: Palette },
-      { id: "connected-apps", label: "Connected apps", blurb: SETTINGS_SECTION_LABELS["connected-apps"].blurb, icon: ShieldCheck },
-    ],
-  },
-  {
-    heading: "Workspace",
-    items: [
-      { id: "team", label: "Team", blurb: "Members, invitations & roles", icon: Users },
-      { id: "groups", label: "Groups", blurb: "Authorization groups & grants", icon: Users },
-      { id: "sharing", label: "Sharing", blurb: "Public links & guest policy", icon: ShieldCheck },
-      { id: "archived", label: "Archived", blurb: "Archived skills, tasks & agents", icon: Box },
-      { id: "admin", label: "Admin", blurb: "Operator console (deployment admin)", icon: ShieldCheck },
-      { id: "workspace-facts", label: "Workspace facts", blurb: SETTINGS_SECTION_LABELS["workspace-facts"].blurb, icon: ShieldCheck },
-      { id: "remote", label: "Remote access", blurb: "Connected computers & daemon", icon: Laptop },
-      { id: "models", label: "Models", blurb: SETTINGS_SECTION_LABELS.models.blurb, icon: Cpu },
-      { id: "sandbox", label: "Sandbox", blurb: SETTINGS_SECTION_LABELS.sandbox.blurb, icon: Box },
       { id: "repositories", label: "Repositories", blurb: SETTINGS_SECTION_LABELS.repositories.blurb, icon: GitBranch },
       { id: "environments", label: "Environments", blurb: SETTINGS_SECTION_LABELS.environments.blurb, icon: Server },
       { id: "slack", label: "Slack", blurb: SETTINGS_SECTION_LABELS.slack.blurb, icon: Webhook },
       { id: "slack-import", label: "Slack import", blurb: SETTINGS_SECTION_LABELS["slack-import"].blurb, icon: Download },
+      { id: "models", label: "Models", blurb: SETTINGS_SECTION_LABELS.models.blurb, icon: Cpu },
+      { id: "sandbox", label: "Sandbox", blurb: SETTINGS_SECTION_LABELS.sandbox.blurb, icon: Box },
     ],
   },
   {
@@ -111,6 +91,45 @@ export const SETTINGS_PAGE_NAV_GROUPS: SettingsNavGroup[] = [
       { id: "deployment", label: "Deployment", blurb: SETTINGS_SECTION_LABELS.deployment.blurb, icon: ShieldCheck },
     ],
   },
+  {
+    heading: "Account & access",
+    items: [
+      { id: "account", label: "Account", blurb: SETTINGS_SECTION_LABELS.account.blurb, icon: User },
+      { id: "api-keys", label: "API keys", blurb: SETTINGS_SECTION_LABELS["api-keys"].blurb, icon: Key },
+      { id: "webhooks", label: "Webhooks", blurb: SETTINGS_SECTION_LABELS.webhooks.blurb, icon: Webhook },
+      { id: "connected-apps", label: "Connected apps", blurb: SETTINGS_SECTION_LABELS["connected-apps"].blurb, icon: Plug },
+      { id: "appearance", label: "Appearance", blurb: SETTINGS_SECTION_LABELS.appearance.blurb, icon: Palette },
+    ],
+  },
+  {
+    heading: "Workspace administration",
+    items: [
+      { id: "team", label: "Team", blurb: "Members, invitations & roles", icon: Users },
+      { id: "groups", label: "Groups", blurb: "Authorization groups & grants", icon: Users },
+      { id: "sharing", label: "Sharing", blurb: "Public links & guest policy", icon: ShieldCheck },
+      { id: "archived", label: "Archived", blurb: "Archived skills, tasks & agents", icon: Box },
+      { id: "workspace-facts", label: "Workspace facts", blurb: SETTINGS_SECTION_LABELS["workspace-facts"].blurb, icon: ShieldCheck },
+      { id: "admin", label: "Admin", blurb: "Operator console (deployment admin)", icon: ShieldCheck },
+    ],
+  },
+];
+
+type SettingsDirectoryItem = {
+  view: AppNavView;
+  label: string;
+  blurb: string;
+  icon: SettingsNavGroup["items"][number]["icon"];
+};
+
+export const SETTINGS_DIRECTORY_ITEMS: SettingsDirectoryItem[] = [
+  { view: "settings", label: "General", blurb: "Settings home", icon: LayoutGrid },
+  { view: "integrations", label: "Integrations", blurb: "Connected apps and channels", icon: Plug },
+  { view: "inbox", label: "Mailbox", blurb: "Mailboxes and messages", icon: Inbox },
+  { view: "activity", label: "Activity", blurb: "Workspace activity", icon: Activity },
+  { view: "analytics", label: "Analytics", blurb: "Usage and run insights", icon: BarChart3 },
+  { view: "providers", label: "Providers", blurb: "AI accounts and model access", icon: Cpu },
+  { view: "agents", label: "MCP", blurb: "Clients, gateway and agent tokens", icon: Server },
+  { view: "remote", label: "Remote Access", blurb: "Paired computers and daemon", icon: Laptop },
 ];
 
 export interface SettingsPanelProps {
@@ -119,6 +138,7 @@ export interface SettingsPanelProps {
   onSelect?: (section: string) => void;
   onSelectSection?: (section: string) => void;
   onBack?: () => void;
+  onNavigate?: (view: AppNavView) => void;
   scope?: Scope;
   onScopeChange?: (scope: Scope) => void;
   className?: string;
@@ -135,6 +155,7 @@ export function SettingsPanel({
   onSelect,
   onSelectSection,
   onBack,
+  onNavigate,
   scope,
   onScopeChange,
   className = "",
@@ -164,12 +185,44 @@ export function SettingsPanel({
     })).filter((group) => group.items.length > 0);
   }, [q]);
 
+  const filteredDirectoryItems = useMemo(() => {
+    if (!q) return SETTINGS_DIRECTORY_ITEMS;
+    return SETTINGS_DIRECTORY_ITEMS.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.blurb.toLowerCase().includes(q) ||
+        item.view.toLowerCase().includes(q),
+    );
+  }, [q]);
+
+  const directoryNavigation = (
+    <nav aria-label="Settings directory" className="shrink-0 px-3 pt-2">
+      <PanelGroup label="Settings directory">
+        {filteredDirectoryItems.map((item) => (
+          <PanelNavItem
+            key={item.view}
+            icon={item.icon}
+            label={item.label}
+            active={item.view === "settings"}
+            disabled={item.view !== "settings" && !onNavigate}
+            onClick={() => {
+              if (item.view === "settings") handleSelect("overview");
+              else onNavigate?.(item.view);
+            }}
+          />
+        ))}
+      </PanelGroup>
+    </nav>
+  );
+
   return (
     <ContextPanel
       title="Settings"
       scope={scope}
       onScopeChange={onScopeChange}
       className={className}
+      showAreaNavigation={false}
+      beforeTitle={directoryNavigation}
     >
       {/* Back to app navigation */}
       <div className="shrink-0 mb-2 pt-1">
@@ -177,7 +230,7 @@ export function SettingsPanel({
           type="button"
           onClick={onBack}
           aria-label="Back to app"
-          className="flex items-center gap-2 text-xs font-medium text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 py-1.5 px-2.5 rounded-lg hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 transition-colors w-full"
+          className="flex items-center gap-2 text-xs font-medium text-[var(--muted-foreground-2)] hover:text-[var(--fg)] py-1.5 px-2.5 rounded-lg hover:bg-[var(--secondary-hover)] transition-colors w-full"
         >
           <ArrowLeft className="size-3.5" strokeWidth={2} aria-hidden="true" />
           <span>Back to app</span>
@@ -187,7 +240,7 @@ export function SettingsPanel({
       {/* Search box filtering section names */}
       <div className="relative shrink-0 mb-3 px-1">
         <Search
-          className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[#71717a] dark:text-zinc-500 pointer-events-none"
+          className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--muted-foreground-2)] pointer-events-none"
           aria-hidden="true"
         />
         <input
@@ -196,14 +249,14 @@ export function SettingsPanel({
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search settings…"
           aria-label="Search settings"
-          className="w-full h-8 pl-8 pr-2.5 text-xs rounded-lg border border-[#e4e4e7] dark:border-zinc-800 bg-[#f4f4f5]/60 dark:bg-zinc-900 text-[#0a0a0a] dark:text-zinc-100 placeholder-[#71717a] dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+          className="w-full h-8 pl-8 pr-2.5 text-xs rounded-lg border border-[var(--input-border)] bg-[var(--input-background)] text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
         />
       </div>
 
       {/* Grouped section items */}
       <div className="flex-1 flex flex-col gap-3 overflow-y-auto">
         {filteredGroups.length === 0 ? (
-          <p className="text-xs text-[#71717a] dark:text-zinc-500 py-4 text-center">
+          <p className="text-xs text-[var(--muted-foreground-2)] py-4 text-center">
             No settings matching &ldquo;{searchQuery}&rdquo;
           </p>
         ) : (
@@ -252,15 +305,44 @@ export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
   className?: string;
 }
 
-const SETTINGS_PAGE_SECTION_IDS: readonly string[] = SETTINGS_PAGE_NAV_GROUPS.flatMap((group) => group.items.map((item) => item.id));
+const SETTINGS_PAGE_SECTION_IDS: readonly SettingsPageSectionId[] = [
+  "overview",
+  "providers",
+  "account",
+  "api-keys",
+  "webhooks",
+  "appearance",
+  "connected-apps",
+  "team",
+  "remote",
+  "groups",
+  "sharing",
+  "archived",
+  "admin",
+  "workspace-facts",
+  "models",
+  "sandbox",
+  "repositories",
+  "environments",
+  "slack",
+  "slack-import",
+  "automations",
+  "mailbox",
+  "notifications",
+  "deployment",
+];
 
 /** Experimental flags now live in Deployment; the retired id keeps resolving for old deep links. */
 const canonicalSection = (id: string): string => (id === "experimental" ? "deployment" : id);
 
+function isSettingsPageSectionId(id: string): id is SettingsPageSectionId {
+  return (SETTINGS_PAGE_SECTION_IDS as readonly string[]).includes(id);
+}
+
 /** Returns `id` when it names a known settings section, otherwise "account". */
 export function normalizeSettingsSection(id: string | null | undefined): string {
   const section = id ? canonicalSection(id) : id;
-  return section && SETTINGS_PAGE_SECTION_IDS.includes(section) ? section : "account";
+  return section && isSettingsPageSectionId(section) ? section : "account";
 }
 
 function getSectionLabel(id: string): string {
@@ -286,11 +368,11 @@ function PersonalWorkspaceNotice({
   return (
     <section aria-label="Personal workspace setting" className={className}>
       <h2 className="text-base font-medium">Open this setting in your personal workspace</h2>
-      <p className="mt-2 text-[#71717a] dark:text-zinc-400">{message}</p>
+      <p className="mt-2 text-[var(--muted-foreground-2)]">{message}</p>
       {onOpenPersonalWorkspace ? <button
         type="button"
         onClick={onOpenPersonalWorkspace}
-        className="mt-4 min-h-11 rounded-lg border border-[#e4e4e7] px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] dark:border-zinc-800"
+        className="mt-4 min-h-11 rounded-lg border border-[var(--border-1)] px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
       >
         Switch to personal workspace
       </button> : null}
@@ -561,16 +643,16 @@ export function SettingsPage({
   const mainCardContent = (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {/* 48px standard header row */}
-      <header className="h-12 min-h-[48px] w-full px-5 flex items-center justify-between border-b border-[#e4e4e7] dark:border-zinc-800 shrink-0 bg-white dark:bg-[#121214] select-none">
+      <header className="h-12 min-h-[48px] w-full px-5 flex items-center justify-between border-b border-[var(--border-1)] shrink-0 bg-[var(--background)] select-none">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs min-w-0">
-          <span className="text-[#71717a] dark:text-zinc-400">Settings</span>
+          <span className="text-[var(--muted-foreground-2)]">Settings</span>
           <ChevronRight
-            className="size-3.5 text-[#71717a] dark:text-zinc-500 shrink-0"
+            className="size-3.5 text-[var(--muted-foreground-2)] shrink-0"
             strokeWidth={1.5}
             aria-hidden="true"
           />
           <span
-            className="font-semibold text-[#0a0a0a] dark:text-zinc-100 truncate"
+            className="font-semibold text-[var(--fg)] truncate"
             aria-current="page"
           >
             {currentLabel}
@@ -581,7 +663,7 @@ export function SettingsPage({
           <button
             type="button"
             onClick={onBack}
-            className="h-7 px-2.5 rounded-lg border border-[#e4e4e7] dark:border-zinc-800 text-xs font-medium text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 transition-colors"
+            className="h-7 px-2.5 rounded-lg border border-[var(--border-1)] text-xs font-medium text-[var(--muted-foreground-2)] hover:text-[var(--fg)] hover:bg-[var(--secondary-hover)] transition-colors"
           >
             Back to app
           </button>
@@ -589,14 +671,14 @@ export function SettingsPage({
       </header>
 
       {/* Compact section switcher: phones and a collapsed context panel */}
-      <div className={`shrink-0 border-b border-[#e4e4e7] px-4 py-2 dark:border-zinc-800 ${showSectionSwitcher ? "" : "lg:hidden"}`}>
-        <label className="flex items-center gap-2 text-xs text-[#71717a] dark:text-zinc-400">
+      <div className={`shrink-0 border-b border-[var(--border-1)] px-4 py-2 ${showSectionSwitcher ? "" : "lg:hidden"}`}>
+        <label className="flex items-center gap-2 text-xs text-[var(--muted-foreground-2)]">
           <span className="shrink-0">Section</span>
           <select
             aria-label="Settings section"
-            value={SETTINGS_PAGE_SECTION_IDS.includes(activeSection) ? activeSection : "overview"}
+            value={isSettingsPageSectionId(activeSection) ? activeSection : "overview"}
             onChange={(event) => handleSectionChange(event.target.value)}
-            className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#e4e4e7] bg-white px-2 text-sm text-[#0a0a0a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--input-background)] px-2 text-sm text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
           >
             {SETTINGS_PAGE_NAV_GROUPS.map((group) => (
               <optgroup key={group.heading} label={group.heading}>
@@ -625,7 +707,7 @@ export function SettingsPage({
           <PersonalWorkspaceNotice
             message={`${currentLabel} applies to your account or this deployment, not to the selected team.`}
             onOpenPersonalWorkspace={onOpenPersonalWorkspace}
-            className="m-6 max-w-xl text-sm text-[#0a0a0a] dark:text-zinc-100"
+            className="m-6 max-w-xl text-sm text-[var(--fg)]"
           />
         ) : activeSection === "team" ? (
           <TeamWorkspaceView

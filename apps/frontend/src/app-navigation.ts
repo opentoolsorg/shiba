@@ -35,7 +35,8 @@ export type AppNavView =
   | "employee-tools"
   | "chief-of-staff"
   | "remote"
-  | "settings";
+  | "settings"
+  | "marketplace";
 
 export interface AppNavItem {
   id: AppNavView;
@@ -80,6 +81,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "projects", label: "Projects", description: "Group files and notes" },
   { id: "outputs", label: "Outputs", description: "Run deliverables and generated media" },
   { id: "integrations", label: "Integrations", description: "Providers, Channels & Platform Services" },
+  { id: "marketplace", label: "Marketplace", description: "Apps, agents, skills and extension types" },
   { id: "remote", label: "Remote Access", description: "Paired Local Computers & Daemon Fleet" },
 ];
 
@@ -105,7 +107,7 @@ export const APP_AREAS: readonly {
     id: "settings",
     label: "Settings",
     defaultView: "settings",
-    views: ["settings", "integrations", "inbox", "activity", "analytics", "providers", "agents", "remote"],
+    views: ["settings", "marketplace", "integrations", "inbox", "activity", "analytics", "providers", "agents", "remote"],
   },
 ];
 export function areaForView(view: AppNavView) {

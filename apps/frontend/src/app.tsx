@@ -90,6 +90,7 @@ import { DiffView } from "./components/DiffView";
 import { EmployeeToolPolicyView } from "./components/EmployeeToolPolicyView";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
+import { MarketplaceView } from "./components/MarketplaceView";
 import {
   type FirstRunProgressSnapshot,
   type FirstRunStepId,
@@ -511,6 +512,7 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "skills",
   "providers",
   "integrations",
+  "marketplace",
   "files",
   "notes",
   "projects",
@@ -3895,6 +3897,7 @@ export function App(): React.JSX.Element {
       mainView === "threads" ||
       mainView === "work" ||
       mainView === "custom-agents" ||
+      mainView === "marketplace" ||
       mainView === "chief-of-staff"
     )
       refreshCustomAgents();
@@ -4611,7 +4614,7 @@ export function App(): React.JSX.Element {
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
   let destinationPanel: React.ReactNode = null;
-  if (personalOnlyNotice) {
+  if (personalOnlyNotice || mainView === "marketplace") {
     destinationPanel = null;
   } else if (
     mainView === "custom-agents" ||
@@ -4770,6 +4773,7 @@ export function App(): React.JSX.Element {
         active={settingsSection}
         onSelect={setSettingsSection}
         onBack={closeSettings}
+        onNavigate={openView}
       />
     );
   }
@@ -7199,6 +7203,15 @@ export function App(): React.JSX.Element {
                 allowPersonalScope={!restrictedTeamMember}
                 onPersonalScope={() => teamDirectory.selectWorkspace("")}
                 onChooseWorkspace={() => openView("team")}
+              />
+            ) : mainView === "marketplace" ? (
+              <MarketplaceView
+                actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                workspaceId={teamWorkspaceId || undefined}
+                workspaceRole={teamWorkspace?.membership.role}
+                onNavigate={(view) => openView(view as never)}
+                onOpenAgents={() => openView("custom-agents")}
+                onOpenSkills={() => openView("skills")}
               />
             ) : mainView === "remote" ? (
               <RemoteAccessView />
