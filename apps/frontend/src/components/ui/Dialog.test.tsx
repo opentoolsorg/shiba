@@ -45,15 +45,15 @@ test("dialog traps focus, closes on Escape, and returns focus", async () => {
   trigger.focus();
   fireEvent.click(trigger);
   const dialog = await screen.findByRole("dialog", { name: "Settings" });
-  expect(dialog).toBeInTheDocument();
+  expect(dialog).toBeTruthy();
   await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
   for (let index = 0; index < 4; index += 1) {
     fireEvent.keyDown(document.activeElement ?? dialog, { key: "Tab" });
     expect(dialog.contains(document.activeElement)).toBe(true);
   }
   fireEvent.keyDown(document.activeElement ?? dialog, { key: "Escape" });
-  expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument();
-  expect(trigger).toHaveFocus();
+  expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
+  expect(document.activeElement).toBe(trigger);
 });
 
 

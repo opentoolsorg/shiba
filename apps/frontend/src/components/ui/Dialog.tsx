@@ -6,6 +6,8 @@ import {
   AlertDialogDescription as SdkAlertDialogDescription,
   AlertDialogTitle as SdkAlertDialogTitle,
   AlertDialogTrigger as SdkAlertDialogTrigger,
+} from "@ui-sdk/react/alert-dialog";
+import {
   Dialog as SdkDialog,
   DialogBackdrop as SdkDialogBackdrop,
   DialogClose as SdkDialogClose,
