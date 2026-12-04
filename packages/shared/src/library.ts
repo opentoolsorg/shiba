@@ -30,6 +30,7 @@ export const librarySourceSchema = z.object({
   agentName: z.string().optional(),
   workflowId: z.string().optional(),
   workflowName: z.string().optional(),
+  agentDeleted: z.boolean().optional(),
 });
 export type LibrarySource = z.infer<typeof librarySourceSchema>;
 
@@ -60,6 +61,7 @@ export const libraryCountsSchema = z.object({
   recent: z.number().int().nonnegative(),
   notInFolder: z.number().int().nonnegative(),
   deleted: z.number().int().nonnegative(),
+  deletedAgents: z.number().int().nonnegative(),
   types: z.record(libraryFileTypeSchema, z.number().int().nonnegative()),
 });
 export type LibraryCounts = z.infer<typeof libraryCountsSchema>;
