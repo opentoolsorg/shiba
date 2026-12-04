@@ -44,6 +44,9 @@ export interface DashboardRunProvenance {
   fromSharedStore?: true;
 }
 
+export const VERIFIER_KINDS = ["repository_evidence", "marketing_claim_ledger", "research_source_ledger", "operations_receipt_review"] as const;
+export type VerifierKind = (typeof VERIFIER_KINDS)[number];
+
 export interface RunTestEvidence {
   command: string;
   exitCode: number;
@@ -101,7 +104,7 @@ export interface DelegatedRun extends OnboardingRunFields {
   changedFiles?: string[];
   testEvidence?: RunTestEvidence;
   /** Server-resolved role-keyed deliverable verifier, frozen with the approved input. */
-  verifierKind?: string;
+  verifierKind?: VerifierKind;
   /** Published PR, kept apart from `summary` where a long diff would truncate it away. */
   pullUrl?: string;
   /** Absolute URL serving the stored preview PNG on this Worker (T33); null when capture failed. */

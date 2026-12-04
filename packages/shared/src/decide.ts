@@ -84,7 +84,7 @@ export interface QueuedRunInput extends OnboardingRunFields {
   /** Exact workspace outputs required by this approval. */
   expectedDeliverables?: string[];
   /** Server-resolved role-keyed deliverable verifier — part of the approval-hashed input. */
-  verifierKind?: string;
+  verifierKind?: import("./runs.js").VerifierKind;
   /** Run-fork lineage — part of the approval-hashed input. */
   forkedFrom?: ForkLineage;
   /** Phase 2b subagent lineage — part of the approval-hashed input. */

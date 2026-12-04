@@ -89,7 +89,7 @@ export function createRun(args: OnboardingRunFields & {
   /** Exact workspace outputs required by this approval. */
   expectedDeliverables?: string[];
   /** Server-resolved role-keyed deliverable verifier, frozen with the approved input. */
-  verifierKind?: string;
+  verifierKind?: import("@shiba/shared").VerifierKind;
   /** Run-fork lineage — hashed into the approved input like every field. */
   forkedFrom?: ForkLineage;
   parentRunId?: string;

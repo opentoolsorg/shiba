@@ -5219,7 +5219,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       // the frozen input carries. Client input never sets this field.
       const roleContract = roleJourneyContractFor(agent.config.roleTemplateId);
       if (roleContract) {
-        (input as { verifierKind?: string }).verifierKind = roleContract.verifierKind;
+        (input as { verifierKind?: import("@shiba/shared").VerifierKind }).verifierKind = roleContract.verifierKind;
       }
       customAgentVersion = overrides.customAgentVersion;
       const ephemeralWorkspace =
@@ -5657,7 +5657,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(testCommand !== undefined ? { testCommand } : {}),
         ...(expectedDeliverables !== undefined ? { expectedDeliverables } : {}),
         ...(typeof (input as { verifierKind?: unknown }).verifierKind === "string"
-          ? { verifierKind: (input as { verifierKind: string }).verifierKind }
+          ? { verifierKind: (input as { verifierKind: import("@shiba/shared").VerifierKind }).verifierKind }
           : {}),
         ...(archiveAccountId
           ? { outputArchive: newRunOutputArchivePolicy(Date.now(), archiveAccountId) }
@@ -6759,7 +6759,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     let customAgentVersion: number | undefined;
     let employeeToolPolicyVersion: number | undefined;
     let expectedDeliverables = input.expectedDeliverables;
-    let verifierKind: string | undefined;
+    let verifierKind: import("@shiba/shared").VerifierKind | undefined;
     if (customAgentId) {
       if (!this.env.AGENT_AUDIT) throw new Error("Bot storage is not configured.");
       const { resolveCustomAgentForRun, overridesFromCustomAgent, composeCustomAgentTask } =

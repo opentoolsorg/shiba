@@ -135,7 +135,7 @@ export interface PendingApproval extends OnboardingRunFields {
   /** Exact workspace outputs required by this approval. */
   expectedDeliverables?: string[];
   /** Server-resolved role-keyed verifier, frozen and hashed with the input. */
-  verifierKind?: string;
+  verifierKind?: import("./runs.js").VerifierKind;
   /**
    * Run-fork lineage frozen with the rest of the approved input: the
    * parent runId + the checkpoint ref the fork resumes from. The approval
@@ -238,7 +238,7 @@ export interface CreateApprovalInput extends OnboardingRunFields {
   /** Exact workspace outputs required by this approval. */
   expectedDeliverables?: string[];
   /** Server-resolved role-keyed verifier, frozen and hashed with the input. */
-  verifierKind?: string;
+  verifierKind?: import("./runs.js").VerifierKind;
   forkedFrom?: ForkLineage;
   subagentBudget?: number;
   parentRunId?: string;
@@ -505,7 +505,7 @@ export interface RunInputFields extends OnboardingRunFields {
   /** Exact workspace outputs required by this approval. */
   expectedDeliverables?: string[];
   /** Server-resolved role-keyed verifier, frozen and hashed with the input. */
-  verifierKind?: string;
+  verifierKind?: import("./runs.js").VerifierKind;
   /** Run-fork lineage — part of what the human approved. */
   forkedFrom?: ForkLineage;
   /** Phase 2b: subagent spawns the root approval may cover without a new card. */

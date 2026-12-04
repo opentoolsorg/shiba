@@ -8,8 +8,7 @@ import type { RunTestEvidence } from "@shiba/shared";
  * research and repository have real validators; marketing and operations
  * verifier kinds remain declared-but-unimplemented.
  */
-export const VERIFIER_KINDS = ["repository_evidence", "marketing_claim_ledger", "research_source_ledger", "operations_receipt_review"] as const;
-export type VerifierKind = (typeof VERIFIER_KINDS)[number];
+export { VERIFIER_KINDS, type VerifierKind } from "@shiba/shared";
 
 export interface RepositoryEvidenceInput {
   /** True when the run claims completion; dishonest evidence is judged against that claim. */
