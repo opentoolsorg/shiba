@@ -138,7 +138,7 @@ try {
   stage = "thread";
   await directory();
   const sessionResponse = page.waitForResponse((response) => response.url().endsWith("/api/sessions") && response.request().method() === "POST");
-  await page.getByRole("button", { name: `Launch bot ${name}`, exact: true }).click();
+  await page.getByRole("button", { name: `Launch employee ${name}`, exact: true }).click();
   const sessionCreated = await sessionResponse;
   assert.equal(sessionCreated.status(), 201, await sessionCreated.text());
   const { session } = await sessionCreated.json();
@@ -287,12 +287,12 @@ try {
   stage = "archive";
   await directory();
   const archiveResponse = page.waitForResponse((response) => response.url().endsWith(`/api/custom-agents/${agentId}/archive`) && response.request().method() === "POST");
-  await page.getByRole("button", { name: `Archive bot ${name}`, exact: true }).click();
+  await page.getByRole("button", { name: `Archive employee ${name}`, exact: true }).click();
   assert.equal((await archiveResponse).status(), 200);
-  await page.getByRole("button", { name: `Launch bot ${name}`, exact: true }).waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: `Launch employee ${name}`, exact: true }).waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "Archived employees", exact: true }).click();
-  await page.getByRole("button", { name: `Restore bot ${name}`, exact: true }).waitFor();
-  assert.equal(await card().getByRole("button", { name: `Launch bot ${name}`, exact: true }).count(), 0);
+  await page.getByRole("button", { name: `Restore employee ${name}`, exact: true }).waitFor();
+  assert.equal(await card().getByRole("button", { name: `Launch employee ${name}`, exact: true }).count(), 0);
   const forbiddenSession = await page.request.post(new URL("/api/sessions", base).href, { headers: { origin: base.origin }, data: { name: "must not exist", metadata: { customAgentId: agentId } } });
   assert([404, 409].includes(forbiddenSession.status()), `Archived profile admitted a new thread: ${forbiddenSession.status()}`);
   const forbiddenRun = await page.request.post(new URL(`/api/runs?session=${sessionId}`, base).href, { headers: { origin: base.origin }, data: { task: "must not execute", customAgentId: agentId } });
@@ -306,10 +306,10 @@ try {
   stage = "restore";
   await directory(true);
   const restoreResponse = page.waitForResponse((response) => response.url().endsWith(`/api/custom-agents/${agentId}/restore`) && response.request().method() === "POST");
-  await page.getByRole("button", { name: `Restore bot ${name}`, exact: true }).click();
+  await page.getByRole("button", { name: `Restore employee ${name}`, exact: true }).click();
   assert.equal((await restoreResponse).status(), 200);
   await page.getByRole("button", { name: "Active employees", exact: true }).click();
-  await page.getByRole("button", { name: `Launch bot ${name}`, exact: true }).waitFor();
+  await page.getByRole("button", { name: `Launch employee ${name}`, exact: true }).waitFor();
   const restored = await json(`/api/custom-agents/${agentId}`);
   assert.equal(restored.agent.version, 3);
   assert.equal(restored.agent.config.instructions, instructions(3));
