@@ -4,6 +4,23 @@ import { useState } from "react";
 import { afterEach, expect, test } from "vitest";
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./Dialog";
 
+function ExternalOpenExample() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>External opener</button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogBackdrop />
+        <DialogContent>
+          <DialogTitle>External settings</DialogTitle>
+          <DialogDescription>Controlled from outside.</DialogDescription>
+          <DialogClose>Done</DialogClose>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function Example() {
   const [open, setOpen] = useState(false);
   return (
@@ -37,4 +54,16 @@ test("dialog traps focus, closes on Escape, and returns focus", async () => {
   fireEvent.keyDown(document.activeElement ?? dialog, { key: "Escape" });
   expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
+});
+
+
+test("controlled dialog returns focus without an in-tree trigger", async () => {
+  render(<ExternalOpenExample />);
+  const trigger = screen.getByRole("button", { name: "External opener" });
+  trigger.focus();
+  fireEvent.click(trigger);
+  const dialog = await screen.findByRole("dialog", { name: "External settings" });
+  fireEvent.keyDown(document.activeElement ?? dialog, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "External settings" })).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
 });

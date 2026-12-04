@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { OnboardingStatus, OnboardingStepStatus } from "@shiba/shared";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OnboardingNudgePopup } from "./OnboardingNudgePopup";
 
@@ -28,24 +28,24 @@ describe("OnboardingNudgePopup", () => {
     render(<OnboardingNudgePopup open status={status} onResume={() => {}} onDismiss={onDismiss} />);
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(onDismiss).toHaveBeenCalledOnce();
-    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(onDismiss).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps keyboard focus inside and restores it on close", () => {
+  it("keeps keyboard focus inside and restores it on close", async () => {
     const trigger = document.createElement("button");
     document.body.append(trigger);
     trigger.focus();
     const view = render(<OnboardingNudgePopup open status={status} onResume={() => {}} onDismiss={() => {}} />);
     const notNow = screen.getByRole("button", { name: "Not now" });
     const resume = screen.getByRole("button", { name: "Continue setup" });
-    expect(document.activeElement).toBe(notNow);
-    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(resume);
-    fireEvent.keyDown(document, { key: "Tab" });
-    expect(document.activeElement).toBe(notNow);
+    await waitFor(() => expect(document.activeElement).toBe(notNow));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab", shiftKey: true });
+    await waitFor(() => expect(document.activeElement).toBe(resume));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab" });
+    await waitFor(() => expect(document.activeElement).toBe(notNow));
     view.rerender(<OnboardingNudgePopup open={false} status={status} onResume={() => {}} onDismiss={() => {}} />);
-    expect(document.activeElement).toBe(trigger);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
     trigger.remove();
   });
 

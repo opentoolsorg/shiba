@@ -23,13 +23,13 @@ function cx(...values: Array<string | undefined | false>): string {
 
 type Styled<T> = Omit<T, "className"> & { className?: string };
 type BackdropProps = Styled<ComponentProps<typeof SdkDialogBackdrop>>;
-type ContentProps = Styled<ComponentProps<typeof SdkDialogContent>>;
+type ContentProps = Styled<ComponentProps<typeof SdkDialogContent>> & { position?: "center" | "none" };
 type TitleProps = Styled<ComponentProps<typeof SdkDialogTitle>>;
 type DescriptionProps = Styled<ComponentProps<typeof SdkDialogDescription>>;
 type CloseProps = Styled<ComponentProps<typeof SdkDialogClose>>;
 type TriggerProps = Styled<ComponentProps<typeof SdkDialogTrigger>>;
 type AlertBackdropProps = Styled<ComponentProps<typeof SdkAlertDialogBackdrop>>;
-type AlertContentProps = Styled<ComponentProps<typeof SdkAlertDialogContent>>;
+type AlertContentProps = Styled<ComponentProps<typeof SdkAlertDialogContent>> & { position?: "center" | "none" };
 type AlertTitleProps = Styled<ComponentProps<typeof SdkAlertDialogTitle>>;
 type AlertDescriptionProps = Styled<ComponentProps<typeof SdkAlertDialogDescription>>;
 type AlertCloseProps = Styled<ComponentProps<typeof SdkAlertDialogClose>>;
@@ -41,8 +41,9 @@ export const AlertDialog = SdkAlertDialog;
 const backdropClass =
   "fixed inset-0 z-50 bg-black/40 backdrop-blur-xs transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
 
-const contentClass =
-  "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-overlay)] border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] shadow-[var(--sh-overlay)] outline-none transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
+const contentVisualClass =
+  "flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg flex-col overflow-hidden rounded-[var(--radius-overlay)] border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] shadow-[var(--sh-overlay)] outline-none transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
+const contentCenterClass = "fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2";
 
 export function DialogTrigger({ className, ...props }: TriggerProps): JSX.Element {
   return <SdkDialogTrigger className={cx("focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]", className)} {...props} />;
@@ -52,8 +53,8 @@ export function DialogBackdrop({ className, ...props }: BackdropProps): JSX.Elem
   return <SdkDialogBackdrop className={cx(backdropClass, className)} {...props} />;
 }
 
-export function DialogContent({ className, ...props }: ContentProps): JSX.Element | null {
-  return <SdkDialogContent className={cx(contentClass, className)} {...props} />;
+export function DialogContent({ className, position = "center", ...props }: ContentProps): JSX.Element | null {
+  return <SdkDialogContent className={cx(position === "center" && contentCenterClass, contentVisualClass, className)} {...props} />;
 }
 
 export function DialogTitle({ className, ...props }: TitleProps): JSX.Element {
@@ -88,8 +89,8 @@ export function AlertDialogBackdrop({ className, ...props }: AlertBackdropProps)
   return <SdkAlertDialogBackdrop className={cx(backdropClass, className)} {...props} />;
 }
 
-export function AlertDialogContent({ className, ...props }: AlertContentProps): JSX.Element | null {
-  return <SdkAlertDialogContent className={cx(contentClass, className)} {...props} />;
+export function AlertDialogContent({ className, position = "center", ...props }: AlertContentProps): JSX.Element | null {
+  return <SdkAlertDialogContent className={cx(position === "center" && contentCenterClass, contentVisualClass, className)} {...props} />;
 }
 
 export function AlertDialogTitle({ className, ...props }: AlertTitleProps): JSX.Element {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { toast } from "sonner";
-import { Laptop, Plus, RefreshCw, X } from "lucide-react";
+import { Laptop, Plus, RefreshCw } from "lucide-react";
 import {
   formatDesktopConnectionLabel,
   formatDesktopHarnessSummary,
@@ -11,6 +11,7 @@ import {
 } from "@shiba/shared";
 import { LoadErrorState } from "./LoadErrorState";
 import { createLatest, shouldShowConnect, useDesktopStatus } from "../desktop-status";
+import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogIconClose, DialogTitle } from "./ui/Dialog";
 
 const POLL_MS = 10_000;
 
@@ -45,14 +46,7 @@ function PairingModal({ pairing, onClose }: { pairing: PairingTokenResponse; onC
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.clearInterval(tick);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.clearInterval(tick);
   }, [onClose]);
   const remaining = pairing.expiresAt - now;
   const expired = remaining <= 0;
@@ -65,28 +59,17 @@ function PairingModal({ pairing, onClose }: { pairing: PairingTokenResponse; onC
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pairing-heading"
-        className="w-full max-w-xl rounded-xl border border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-[#121214] shadow-xl p-5 flex flex-col gap-4"
-      >
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogBackdrop />
+      <DialogContent className="max-w-xl gap-4 rounded-xl border-[#e4e4e7] bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-[#121214]">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h3 id="pairing-heading" className="text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">Add computer</h3>
-            <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-0.5">
+            <DialogTitle className="text-[#0a0a0a] dark:text-zinc-100">Add computer</DialogTitle>
+            <DialogDescription className="mt-0.5 text-[#71717a] dark:text-zinc-400">
               Run this on the machine you want to pair. The token works once; the daemon then connects outbound only.
-            </p>
+            </DialogDescription>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="size-7 rounded-md flex items-center justify-center text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 transition-colors"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
+          <DialogIconClose className="size-7 min-h-7 rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100" />
         </div>
         <pre className="text-[11px] font-mono bg-[#f4f4f5] dark:bg-zinc-900 border border-[#e4e4e7] dark:border-zinc-800 rounded-lg p-3 whitespace-pre-wrap break-all text-[#0a0a0a] dark:text-zinc-100 select-all">
           {pairing.connectCommand}
@@ -105,8 +88,8 @@ function PairingModal({ pairing, onClose }: { pairing: PairingTokenResponse; onC
             Copy command
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
