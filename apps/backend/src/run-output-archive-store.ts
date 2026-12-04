@@ -6,7 +6,7 @@ import { archiveReservationDigest, type ArchiveReservation } from "./run-output-
 interface ArchiveRow { [key: string]: string | number | null;
   id: string; job_id: string; reservation_json: string; reservation_digest: string; expires_at: number;
   state: string; epoch: string | null; source_digest: string | null; acknowledged_through: number; source_sequence: number;
-  event_count: number; byte_count: number; chain_digest: string; reason: string | null; exit_code: number | null;
+  event_count: number; byte_count: number; chain_digest: string; reason: string | null; exit_code: number | null; released_at: number | null;
 }
 export class RunOutputArchiveStore {
   constructor(private readonly sql: SqlStorage) {
@@ -19,6 +19,8 @@ export class RunOutputArchiveStore {
       archive_id TEXT NOT NULL,ordinal INTEGER NOT NULL,event_id TEXT NOT NULL,room_sequence INTEGER NOT NULL,
       source_sequence INTEGER NOT NULL,body TEXT NOT NULL,created_at INTEGER NOT NULL,chain_digest TEXT NOT NULL,
       PRIMARY KEY(archive_id,ordinal),UNIQUE(archive_id,event_id))`);
+    const columns = sql.exec<{ name: string }>("PRAGMA table_info(room_output_archives)").toArray().map((row) => row.name);
+    if (!columns.includes("released_at")) sql.exec("ALTER TABLE room_output_archives ADD COLUMN released_at INTEGER");
   }
   private prune(now: number) {
     this.sql.exec("DELETE FROM room_output_archive_events WHERE archive_id IN (SELECT id FROM room_output_archives WHERE expires_at<=?)", now);
@@ -46,7 +48,7 @@ export class RunOutputArchiveStore {
       if (existing.id !== reservation.id || existing.reservation_digest !== archiveReservationDigest(reservation)) throw new Error("Output archive identity changed.");
       return;
     }
-    const counts = this.sql.exec<{ count: number; bytes: number }>("SELECT count(*) AS count,coalesce(sum(8388608),0) AS bytes FROM room_output_archives WHERE expires_at>?", now).toArray()[0]!;
+    const counts = this.sql.exec<{ count: number; bytes: number }>("SELECT count(*) AS count,coalesce(sum(8388608),0) AS bytes FROM room_output_archives WHERE expires_at>? AND released_at IS NULL", now).toArray()[0]!;
     if (counts.count >= reservation.policy.roomMaxArchives || counts.bytes + reservation.policy.maxBytes > reservation.policy.roomMaxBytes) throw new Error("Room output archive reservation is full.");
     // Reserve bounded metadata overhead as well as canonical UTF-8 payload.
     const body = JSON.stringify(reservation), bytes = new TextEncoder().encode(body).length + 2_048;
@@ -56,6 +58,17 @@ export class RunOutputArchiveStore {
   }
   freeze(id: string, reason: string): void {
     this.sql.exec("UPDATE room_output_archives SET state='incomplete',reason=? WHERE id=? AND state IN ('admitted','active')", reason, id);
+  }
+  /**
+   * A terminal non-success run stops counting toward room capacity. Its archived events stay readable until the
+   * original lease expires; an unfinished archive is frozen so nothing more can be appended. Scoped to the exact
+   * reservation id and its run, never a completed archive; repeating it is a no-op.
+   */
+  release(id: string, runId: string, now = Date.now()): void {
+    this.sql.exec(`UPDATE room_output_archives SET released_at=?,
+      reason=CASE WHEN state IN ('admitted','active') THEN 'run_ended_without_success_tail_unknown' ELSE reason END,
+      state=CASE WHEN state IN ('admitted','active') THEN 'incomplete' ELSE state END
+      WHERE id=? AND json_extract(reservation_json,'$.runId')=? AND state<>'complete' AND released_at IS NULL`, now, id, runId);
   }
   /** Called inside the SAME transaction as display events, receipts and source ACK. */
   append(auth: ArchiveAuthorization, proof: ArchiveSourceProof, frames: RunRoomFrame[], sourceSequence: number, acknowledgedThrough: number): void {

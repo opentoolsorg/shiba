@@ -22,6 +22,7 @@ export type AppNavView =
   | "inbox"
   | "memory"
   | "files"
+  | "library"
   | "notes"
   | "projects"
   | "outputs"
@@ -75,6 +76,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "agents", label: "MCP", description: "Client configuration, gateway & agent tokens" },
   { id: "inbox", label: "Mailbox", description: "Cloudflare Email Routing & Send" },
   { id: "files", label: "Files", description: "Folders, uploads and document previews" },
+  { id: "library", label: "Library", description: "Files, attachments, deliverables and generated outputs" },
   { id: "notes", label: "Notes", description: "Markdown notes with slash commands" },
   { id: "projects", label: "Projects", description: "Group files and notes" },
   { id: "outputs", label: "Outputs", description: "Run deliverables and generated media" },
@@ -100,7 +102,7 @@ export const APP_AREAS: readonly {
   { id: "chat", label: "Chat", defaultView: "threads", views: ["threads", "collaboration"] },
   { id: "work", label: "Work", defaultView: "work", views: ["work", "tasks", "diff", "swarm", "automations", "outputs"] },
   { id: "team", label: "Team", defaultView: "custom-agents", views: ["custom-agents", "employee-tools", "team"] },
-  { id: "knowledge", label: "Knowledge", defaultView: "memory", views: ["memory", "skills", "spaces", "files", "notes", "projects"] },
+  { id: "knowledge", label: "Knowledge", defaultView: "memory", views: ["memory", "skills", "spaces", "files", "library", "notes", "projects"] },
   {
     id: "settings",
     label: "Settings",

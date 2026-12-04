@@ -40,7 +40,10 @@ export async function openAppView(page, view) {
   // under Settings and Pull requests under Work (see APP_AREAS in app-navigation.ts).
   const area = { Integrations: "Settings", Approvals: "Home", "Pull requests": "Work" }[view];
   await rail.getByRole("button", { name: area, exact: true }).click();
-  await page.getByRole("navigation", { name: `${area} destinations`, exact: true }).filter({ visible: true }).first()
+  // Settings renders its own directory instead of the shared area
+  // destinations (SettingsPage: showAreaNavigation={false}).
+  const destinations = area === "Settings" ? "Settings directory" : `${area} destinations`;
+  await page.getByRole("navigation", { name: destinations, exact: true }).filter({ visible: true }).first()
     .getByRole("button", { name: view, exact: true }).click();
 }
 

@@ -25,10 +25,13 @@ function rowToRecord(row: Record<string, unknown>): CustomAgentRecord | null {
 export async function listCustomAgents(
   env: AuditEnv,
   orgId: string,
-  options?: { archived?: boolean },
+  options?: { archived?: boolean; deleted?: boolean },
 ): Promise<CustomAgentRecord[]> {
+  const filter = options?.deleted
+    ? "deleted_at IS NOT NULL"
+    : `deleted_at IS NULL AND archived_at IS ${options?.archived ? "NOT " : ""}NULL`;
   const result = await env.AGENT_AUDIT.prepare(
-    `SELECT * FROM org_custom_agents WHERE org_id = ? AND deleted_at IS NULL AND archived_at IS ${options?.archived ? "NOT " : ""}NULL ORDER BY updated_at DESC`,
+    `SELECT * FROM org_custom_agents WHERE org_id = ? AND ${filter} ORDER BY updated_at DESC`,
   )
     .bind(orgId)
     .all();
