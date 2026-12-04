@@ -140,6 +140,15 @@ export async function main(args = process.argv.slice(2)) {
       if (operation !== "plan") assert.deepEqual(yield* Effect.promise(() => proveExistingTargets(resources, api)), proof, "Remote preview changed during preflight; refusing apply");
       if (operation === "deploy") assert.equal(yield* Effect.promise(() => inspectAssets(resolve(root, "app-public"))), assetFingerprint, "Build assets changed during preflight");
     }
+    if (!preview) {
+      // Live and dogfood always exist already. A plan that would create their Worker or
+      // container app means this machine has no Alchemy state for the stage, and applying
+      // it would deploy over production from an empty view; refuse instead.
+      const fresh = Object.values(snapshot.native.resources)
+        .filter((n) => n.action === "create" && ["Cloudflare.Worker", "Cloudflare.Container"].includes(n.resource.Type))
+        .map((n) => n.resource.FQN);
+      if (fresh.length) throw new Error(`Refusing to ${operation} ${stage}: no Alchemy state here, so ${fresh.join(", ")} would be created instead of updated. Use the remote state store (ALCHEMY_STATE_BACKEND=cloudflare) or the machine that holds the state.`);
+    }
     if (operation === "plan") { console.log(JSON.stringify(snapshot.summary)); return; }
     const result = yield* Alchemist.Stack.apply(snapshot);
     if (preview && operation === "deploy") {
