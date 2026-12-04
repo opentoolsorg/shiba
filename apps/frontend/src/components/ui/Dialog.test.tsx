@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test } from "vitest";
-import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./Dialog";
+import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger, Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./Dialog";
 
 function ExternalOpenExample() {
   const [open, setOpen] = useState(false);
@@ -66,4 +66,20 @@ test("controlled dialog returns focus without an in-tree trigger", async () => {
   fireEvent.keyDown(document.activeElement ?? dialog, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "External settings" })).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(trigger));
+});
+
+test("alert dialog wrapper exposes the destructive confirmation parts", async () => {
+  render(
+    <AlertDialog>
+      <AlertDialogTrigger>Delete item</AlertDialogTrigger>
+      <AlertDialogBackdrop />
+      <AlertDialogContent>
+        <AlertDialogTitle>Delete item?</AlertDialogTitle>
+        <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
+        <AlertDialogClose>Cancel</AlertDialogClose>
+      </AlertDialogContent>
+    </AlertDialog>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Delete item" }));
+  expect(await screen.findByRole("alertdialog", { name: "Delete item?" })).toBeTruthy();
 });
