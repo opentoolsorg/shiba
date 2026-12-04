@@ -75,7 +75,7 @@ export function PanelGroup({ label, emptyText, action, defaultOpen = true, child
     <section aria-label={label} className="mt-4 flex flex-col first:mt-1">
       <div className="flex items-center justify-between px-1">
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-          className="flex w-fit items-center gap-1.5 min-h-9 rounded py-1 text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--muted-foreground-3)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
+          className="flex w-fit items-center gap-1.5 min-h-9 rounded py-1 text-[12px] font-medium text-[var(--muted-foreground-2)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
           {label}
           <ChevronDown className={`size-3 transition-transform duration-150 ${open ? "" : "-rotate-90"}`} strokeWidth={2} aria-hidden="true" />
         </button>

@@ -13,7 +13,7 @@ describe("ConversationModeSwitch", () => {
     expect(screen.getByRole("tab", { name: "Work" }).getAttribute("aria-selected")).toBe("false");
     fireEvent.click(screen.getByRole("tab", { name: "Work" }));
     expect(onChange).toHaveBeenCalledWith("work");
-    expect(screen.getByText("CONVERSATION · NO TASK TOOLS")).toBeTruthy();
+    expect(screen.getByText("Conversation, no task tools")).toBeTruthy();
   });
 
   it("keeps human review visible in Work mode and can return to Chat", () => {

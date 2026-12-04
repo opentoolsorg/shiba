@@ -58,7 +58,7 @@ describe("ChatMessageComposer", () => {
     expect(onSubmit).not.toHaveBeenCalled();
     expect(onChange).not.toHaveBeenCalled();
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Review the release plan");
-    expect(screen.getByText(/Execution requires human approval/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Review as work" }).title).toContain("Execution requires human approval");
     for (const state of [{ value: "" }, { value: "Draft", busy: true }, { value: "Draft", streaming: true }]) {
       view.rerender(<ChatMessageComposer {...props} {...state} />);
       expect((screen.getByRole("button", { name: "Review as work" }) as HTMLButtonElement).disabled).toBe(true);
@@ -77,7 +77,7 @@ describe("ChatMessageComposer", () => {
     render(<ChatMessageComposer value="Draft" onChange={vi.fn()} onSubmit={vi.fn()} onStop={onStop} onRetry={vi.fn()} busy={true} streaming={true} failed={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Stop response" }));
     expect(onStop).toHaveBeenCalledOnce();
-    expect(screen.getByRole("status").textContent).toContain("SHIBA IS RESPONDING");
+    expect(screen.getByRole("status").textContent).toContain("Shiba is responding");
   });
 
   it("retries the existing failed turn without resubmitting its user message", () => {

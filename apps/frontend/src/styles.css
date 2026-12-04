@@ -1008,9 +1008,9 @@ select:focus-visible,
 .shiba-app-rail-label { font-size: 10px; font-weight: 500; line-height: 1.2; }
 .shiba-app-rail-badge { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 5px; background: var(--warning-subtle); color: var(--warning-fg); font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .shiba-destination-panel { width: var(--shiba-context-w); min-width: var(--shiba-context-w); background: var(--sidebar-surface); border-right: 1px solid var(--border-1); border-radius: 0; }
-.shiba-app-rail { background: var(--sidebar-surface); border-right: 1px solid var(--border-1); }
+.shiba-app-rail { background: transparent; }
 .shiba-content-card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.shiba-app-shell { --shiba-context-w: 216px; --shiba-shell-gap: 0; }
+.shiba-app-shell { --shiba-context-w: 232px; --shiba-shell-gap: 8px; }
 .shiba-app-shell .shiba-context-panel { background: var(--sidebar-surface); box-shadow: none; }
 .shiba-app-shell .shiba-nav-item { min-height: 40px; }
 .shiba-app-shell .shiba-context-panel > div:first-child { min-height: 32px; }
@@ -1113,7 +1113,7 @@ select:focus-visible,
 .shiba-area-button .shiba-app-rail-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .shiba-shell-icon { display: inline-flex; min-width: 40px; min-height: 40px; align-items: center; justify-content: center; flex-shrink: 0; color: var(--muted-foreground-2); }
 .shiba-area-link { display: flex; width: 100%; min-height: 32px; align-items: center; gap: 9px; padding: 0 10px; border-radius: 6px; text-align: left; font-size: 13px; color: var(--muted-foreground-2); }
-.shiba-area-disclosure { display: flex; width: 100%; min-height: 28px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border-radius: 6px; font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground-3); }
+.shiba-area-disclosure { display: flex; text-align: left; width: 100%; min-height: 32px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--muted-foreground-2); }
 .shiba-area-heading { display: flex; position: relative; width: 100%; min-height: 44px; align-items: center; gap: 10px; padding: 8px; font-size: 13px; font-weight: 600; }
 .shiba-area-navigation { flex-shrink: 0; padding: 0 0 12px; }
 .shiba-area-navigation .shiba-area-link { width: calc(100% - 16px); margin-inline: 8px; }
@@ -1231,3 +1231,15 @@ select:focus-visible,
 .note-writing-surface blockquote { border-left: 3px solid var(--border-1); padding-left: 1em; }
 .note-writing-surface pre { background: var(--panel); border-radius: 12px; padding: 1em; overflow-x: auto; }
 .note-writing-surface .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted-light); }
+
+/* Overlay-style frame: grey chrome, 8px gutter, rounded outlined side and main panels. */
+@media (min-width: 1024px) {
+  .shiba-app-shell { gap: 8px; padding: 8px 8px 8px 0; }
+  .shiba-app-shell .shiba-destination-panel,
+  .shiba-app-shell .shiba-context-panel { border: 1px solid var(--border-1); border-radius: 12px; background: var(--sidebar-surface); box-shadow: none; }
+  .shiba-shell-main[data-frame="panel"] { overflow: hidden; border: 1px solid var(--border-1); border-radius: 12px; background: var(--card); }
+  .shiba-app-shell .shiba-work-shell { gap: 8px; }
+}
+/* Sidebar section labels read as sentence case, not uppercase mono. */
+.shiba-context-panel .shiba-label { font-family: inherit; font-size: 12px; letter-spacing: 0; text-transform: none; }
+.shiba-destination-panel section > div > button { text-transform: none; letter-spacing: 0; font-size: 12px; }

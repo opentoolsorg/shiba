@@ -334,7 +334,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
 
   const q = filterQuery.trim().toLowerCase();
   const filteredTasks = tasks.filter((t) => !q || `${t.title} ${t.repo} ${t.stateLabel}`.toLowerCase().includes(q));
-  const openCount = tasks.filter((t) => t.group === "needs-approval" || t.group === "queued" || t.group === "running" || t.group === "pr-open" || t.group === "attention").length;
+  const openCount = tasks.filter((task) => personalListGroup(task) !== "done").length;
   const selectedTask = tasks.find((task) => task.id === props.selection.task && (!props.selection.taskKind || task.kind === props.selection.taskKind));
   // A decided approval leaves the pending queue, but its receipt stays
   // addressable — resolved only from the authorized decided list, never guessed.
@@ -452,7 +452,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
             <span className="min-w-0 flex-1 text-[13px] text-[var(--fg)] [overflow-wrap:anywhere]">{task.title}</span>
             <span className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
               {task.routine ? <span title={`Routine: ${task.routine.name}`} className="rounded border border-[var(--border-1)] px-2 py-0.5 text-[11px]">Routine · {routineCadence(task.routine.schedule, task.routine.timezone)}</span> : null}
-              {task.repo ? <span className="min-w-0 font-mono text-xs text-[var(--muted-foreground-2)] [overflow-wrap:anywhere]">{task.repo}</span> : null}
+              {task.repo ? <span className="min-w-0 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">{task.repo}</span> : null}
               <span className="rounded-full bg-[var(--section)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground-1)]">{task.stateLabel}</span>
             </span>
           </button>
@@ -562,7 +562,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
                 const grouped = filteredTasks.filter((t) => personalListGroup(t) === group.id);
                 return (
                   <section key={group.id} aria-label={`${group.label} - ${grouped.length}`}>
-                    <ViewGroup title={group.label} count={grouped.length}>
+                    <ViewGroup title={group.label} count={grouped.length} icon={<WorkStatusIcon group={group.id} className="size-3.5" />}>
                       {grouped.length ? (
                         grouped.map(taskRow)
                       ) : (
