@@ -921,6 +921,27 @@ describe("app Work and Threads routing", () => {
     expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
   });
 
+  it("keeps the details panel closed on the Employees landing and the Employees rail", async () => {
+    window.history.replaceState(null, "", "/");
+    render(<App />);
+    await screen.findByText(/What should Shiba work on\?/);
+    expect(screen.queryByRole("complementary", { name: "Employee details" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Work" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Employees" }));
+    await screen.findByText(/What should Shiba work on\?/);
+    expect(screen.queryByRole("complementary", { name: "Employee details" })).toBeNull();
+  });
+
+  it("moves the rail to Chats when Chats is chosen from the Employees landing", async () => {
+    window.history.replaceState(null, "", "/");
+    render(<App />);
+    await screen.findByText(/What should Shiba work on\?/);
+    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page"));
+    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
+  });
+
   it.each(["/work/", "/tasks/"])("does not redirect explicit %s when first-run progress resolves late", async (path) => {
     window.history.replaceState(null, "", path);
     const originalFetch = fetch;
@@ -1820,7 +1841,8 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await screen.findByTestId("private-mailbox");
     fireEvent.click(screen.getByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Private-safe team" }));
+    // The workspace list loads in the background; the open menu lists it once it arrives.
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Private-safe team" }));
     await waitFor(() => expect(screen.queryByTestId("private-mailbox")).toBeNull());
     await act(async () => { window.dispatchEvent(new Event("online")); document.dispatchEvent(new Event("visibilitychange")); });
     expect(mocks.agent.reconnect).not.toHaveBeenCalled();

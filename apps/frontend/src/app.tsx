@@ -794,7 +794,12 @@ export function App(): React.JSX.Element {
       ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM)
       : null,
   );
+  // True while the Chats surface is showing an employee's own page (bare `/`, the Employees rail,
+  // opening one employee). The rail then stays on Employees; any other navigation hands it back
+  // to the area of the view on screen, so Chats is current when Chats was chosen.
+  const [employeePageOpen, setEmployeePageOpen] = useState(isBareLanding);
   const openView = useCallback((view: AppNavView) => {
+    setEmployeePageOpen(false);
     if (view !== "threads") clearRoomIntentRef.current();
     setShowFirstRun(false);
     setAnalyticsRunId(null);
@@ -1309,7 +1314,10 @@ export function App(): React.JSX.Element {
           : null,
       );
       if (isBareLanding()) employeesLandingRef.current();
-      else setMainView(nextView);
+      else {
+        setEmployeePageOpen(false);
+        setMainView(nextView);
+      }
       if (view === "analytics") return;
       if (view === "settings")
         setSettingsSection(settingsSectionFromSearch(window.location.search));
@@ -4343,9 +4351,11 @@ export function App(): React.JSX.Element {
   };
   // One bot, one page: select it, open its panel, and land on its newest thread
   // when it has one. A click never creates a thread, and a shared room keeps its
-  // own surface instead of borrowing this private panel.
+  // own surface instead of borrowing this private panel. Choosing one employee opens
+  // its details; the Employees landing (bare `/`, the rail) passes showDetails: false
+  // so the details panel stays closed by default.
   const openBotPanel = useCallback(
-    (agentId?: string) => {
+    (agentId?: string, { showDetails = true }: { showDetails?: boolean } = {}) => {
       if (teamWorkspaceId) {
         openView("custom-agents");
         return;
@@ -4362,7 +4372,8 @@ export function App(): React.JSX.Element {
       // land on the bot page that is opening now.
       sessionSelectionSeq.current += 1;
       setCustomAgentId(profile?.id ?? "");
-      setAgentDetailsOpen(true);
+      setEmployeePageOpen(true);
+      if (showDetails) setAgentDetailsOpen(true);
       setMainView("threads");
       if (latest) {
         // Nothing from the previous bot stays actionable while its session opens:
@@ -4390,7 +4401,7 @@ export function App(): React.JSX.Element {
   const employeesLandingEligible =
     signedIn && privateDataEnabled && sessionRegistryOwner === orchestratorName && !teamWorkspaceId;
   employeesLandingRef.current = () => {
-    if (employeesLandingEligible) openBotPanel(undefined);
+    if (employeesLandingEligible) openBotPanel(undefined, { showDetails: false });
     else openView("custom-agents");
   };
   useEffect(() => {
@@ -4407,7 +4418,7 @@ export function App(): React.JSX.Element {
     if (!employeesLandingEligible) return;
     if (!threadsLoading) {
       employeesLandingPending.current = false;
-      if (!employeesLandingWaitOver) openBotPanel(undefined);
+      if (!employeesLandingWaitOver) openBotPanel(undefined, { showDetails: false });
       else setBotPage("empty");
     } else if (employeesLandingWaitOver) {
       employeesLandingPending.current = false;
@@ -4715,8 +4726,6 @@ export function App(): React.JSX.Element {
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
   let destinationPanel: React.ReactNode = null;
-  // The rail highlights the area whose side panel is showing, so the two never disagree.
-  let employeesPanelShown = false;
   if (personalOnlyNotice || mainView === "marketplace") {
     destinationPanel = null;
   } else if (
@@ -4726,7 +4735,6 @@ export function App(): React.JSX.Element {
     mainView === "tasks" ||
     (mainView === "threads" && !teamWorkspaceId && privateData)
   ) {
-    employeesPanelShown = true;
     destinationPanel = (
       <AgentsPanel
         {...panelProps}
@@ -5004,7 +5012,8 @@ export function App(): React.JSX.Element {
       },
     });
   };
-  const railActiveView: AppNavView = employeesPanelShown ? "custom-agents" : mainView;
+  const railActiveView: AppNavView =
+    mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
   return (
     <AppShell
       activeView={mainView}

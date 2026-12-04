@@ -20,7 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {chromium} from 'playwright';
 import {launchLifecycleTarget} from './lifecycle-target.mjs';
-import {openAppView,openEmployeeThread,selectRepositoryTask} from './composer-target.mjs';
+import {openAppView,openEmployeeThread,openPullRequests,selectRepositoryTask} from './composer-target.mjs';
 import {fixtureAuthRequest} from './run-employee-ci.mjs';
 const exec=promisify(execFile);
 const origin=process.env.VERIFY_LOCAL_WORKER_URL??'http://localhost:8794';
@@ -117,8 +117,8 @@ await page.getByRole('combobox',{name:'Filter by type'}).selectOption('mcp');
 await page.getByRole('combobox',{name:'Filter by status'}).selectOption('available');
 await page.screenshot({path:artifactDir+'/capability-catalog.png',fullPage:true});
 passed('Browse the authenticated registry-backed catalog, inspect required scope, search/filter MCP tools, and withhold unsupported actions');
-await openAppView(page, "Agents");
-await page.getByRole('button',{name:'Create bot',exact:true}).waitFor();
+await openAppView(page, "Roster");
+await page.getByRole('button',{name:'Create employee',exact:true}).waitFor();
 if(marketing){
   await page.getByText('Use a role template',{exact:true}).click();
   await page.getByRole('button',{name:'Marketing',exact:true}).click();
@@ -137,7 +137,7 @@ await page.getByLabel('Harness',{exact:true}).fill(config.harness);
 await page.getByLabel('Coding model',{exact:true}).fill(config.codingModel);
 await page.getByRole('combobox',{name:/^Model connection/}).selectOption('');
 await page.getByLabel('Default repository',{exact:true}).fill(repoUrl);
-const [created,sessionCreated]=await Promise.all([page.waitForResponse(response=>new URL(response.url()).pathname==='/api/custom-agents'&&response.request().method()==='POST'),page.waitForResponse(response=>new URL(response.url()).pathname==='/api/sessions'&&response.request().method()==='POST'),page.getByRole('button',{name:'Create bot',exact:true}).click()]);assert.equal(created.status(),201,await created.text());assert.equal(sessionCreated.status(),201,await sessionCreated.text());const profile=(await created.json()).agent;
+const [created,sessionCreated]=await Promise.all([page.waitForResponse(response=>new URL(response.url()).pathname==='/api/custom-agents'&&response.request().method()==='POST'),page.waitForResponse(response=>new URL(response.url()).pathname==='/api/sessions'&&response.request().method()==='POST'),page.getByRole('button',{name:'Create employee',exact:true}).click()]);assert.equal(created.status(),201,await created.text());assert.equal(sessionCreated.status(),201,await sessionCreated.text());const profile=(await created.json()).agent;
 assert.equal(profile.config.harness,config.harness);assert.equal(profile.version,1);
 if(marketing){
   assert.deepEqual(profile.config.expectedDeliverables,marketingFiles.map(file=>file.path));
@@ -145,7 +145,7 @@ if(marketing){
   assert.deepEqual(persisted.config.expectedDeliverables,profile.config.expectedDeliverables);
   assert.equal(persisted.config.instructions,config.instructions,'Editing the template must preserve its instructions and required paths');
 }
-passed('Create bot through the real directory UI');
+passed('Create employee through the real directory UI');
 await page.screenshot({path:artifactDir+'/bot-created.png',fullPage:true});
 const session=(await sessionCreated.json()).session;assert.equal(session.metadata.customAgentId,profile.id);
 const sessionQuery='?session='+encodeURIComponent(session.id);
@@ -272,7 +272,7 @@ if(marketing){
 }
 const [reviewResponse]=await Promise.all([
   page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/threads/'+encodeURIComponent(completed.runId)+'/pr/review'&&response.request().method()==='GET'),
-  openAppView(page, "Pull requests"),
+  openPullRequests(page),
 ]);
 assert.equal(reviewResponse.status(),200,'Named-session review must resolve the completed run');
 assert.equal(new URL(reviewResponse.url()).searchParams.get('session'),session.id,'Review request must retain the owning session');

@@ -27,7 +27,7 @@ let fixtureAgentId;
 let fixtureSessionId;
 async function openAgentsDirectory() {
   await page.goto(new URL("/app/", base).href);
-  await openAppView(page, "Agents");
+  await openAppView(page, "Roster");
 }
 async function assertThreadProfile(profileName, choiceText = profileName) {
   const composer = await selectRepositoryTask(page);
@@ -43,7 +43,7 @@ async function assertThreadProfile(profileName, choiceText = profileName) {
 }
 try {
   await openAgentsDirectory();
-  await page.getByRole("button", { name: "Create bot", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Create employee", exact: true }).waitFor();
   await page.getByText("Advanced settings", { exact: true }).click();
   await page.getByLabel("Slug", { exact: true }).fill(`browser-auditor-${stamp}`);
   await page.getByLabel("Name", { exact: true }).fill(name);
@@ -51,7 +51,7 @@ try {
   await page.getByLabel("Default repository", { exact: true }).fill("https://github.com/opentoolsorg/shiba");
   const createdResponse = page.waitForResponse((response) => response.url().endsWith("/api/custom-agents") && response.request().method() === "POST");
   const sessionResponse = page.waitForResponse((response) => response.url().endsWith("/api/sessions") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Create bot", exact: true }).click();
+  await page.getByRole("button", { name: "Create employee", exact: true }).click();
   const [created, sessionCreated] = await Promise.all([createdResponse, sessionResponse]);
   assert.equal(created.status(), 201);
   const { agent } = await created.json();
