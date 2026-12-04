@@ -33,10 +33,10 @@ async function assertThreadProfile(profileName, choiceText = profileName) {
   const composer = await selectRepositoryTask(page);
   await composer.getByRole("button", { name: "Thread configuration", exact: true }).click();
   const config = composer.getByRole("menu", { name: "Thread configuration", exact: true });
-  const choice = config.getByRole("menuitemradio").filter({ hasText: choiceText });
+  const choice = config.getByRole("menuitemradio", { name: choiceText, exact: true });
   // Thread selection waits for its authenticated resume request. Attachment of
   // the menu alone does not mean that asynchronous selection has completed.
-  await config.getByRole("menuitemradio", { checked: true }).filter({ hasText: choiceText }).waitFor({ state: "visible" });
+  await config.getByRole("menuitemradio", { name: choiceText, exact: true, checked: true }).waitFor({ state: "visible" });
   assert.equal(await choice.getAttribute("aria-checked"), "true", `Thread configuration did not select ${choiceText}`);
   await choice.press("Escape");
   await config.waitFor({ state: "hidden" });
@@ -116,7 +116,7 @@ try {
     const selection = assertThreadProfile(name).then(() => null, (error) => error);
     const menu = page.getByRole("menu", { name: "Thread configuration", exact: true });
     await menu.waitFor({ state: "visible" });
-    assert.equal(await menu.getByRole("menuitemradio").filter({ hasText: name }).getAttribute("aria-checked"), "false", "Pending resume must not pretend the new profile is selected.");
+    assert.equal(await menu.getByRole("menuitemradio", { name, exact: true }).getAttribute("aria-checked"), "false", "Pending resume must not pretend the new profile is selected.");
     releaseResume();
     const failure = await selection;
     if (failure) throw failure;
