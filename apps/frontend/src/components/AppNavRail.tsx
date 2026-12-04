@@ -191,7 +191,7 @@ export function AppNavRail({
     <NavigationContainer
       sheet={sheet}
       onSheetClose={onClose}
-      ref={navigationRef}
+      containerRef={(node) => { navigationRef.current = node; }}
       id={navigationId}
       aria-label={sheet ? "Workspace navigation" : "Primary Left Rail"}
       className={
@@ -515,13 +515,15 @@ export function AppNavRail({
 function NavigationContainer({
   sheet,
   onSheetClose,
+  containerRef,
   ...props
-}: ComponentPropsWithRef<"aside"> & { sheet: boolean; onSheetClose?: () => void }) {
-  if (!sheet) return <aside {...props} />;
+}: Omit<ComponentPropsWithRef<"aside">, "ref"> & { sheet: boolean; onSheetClose?: () => void; containerRef?: (node: HTMLElement | null) => void }) {
+  if (!sheet) return <aside ref={containerRef} {...props} />;
   return (
     <Dialog defaultOpen modal="trap-focus" onOpenChange={(next) => { if (!next) onSheetClose?.(); }}>
       <DialogContent
         position="none"
+        ref={containerRef}
         {...props}
         className="shiba-navigation-sheet fixed inset-y-0 left-0 z-50 h-dvh max-h-none w-[min(340px,calc(100vw-1rem))] max-w-none rounded-none border-y-0 border-l-0 shadow-none"
       />
