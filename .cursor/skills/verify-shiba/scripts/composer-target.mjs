@@ -70,6 +70,14 @@ export async function openAppView(page, view) {
   await target.click();
 }
 
+/** Pull requests left navigation but stays routable: open the Work diff surface by URL, keeping the session. */
+export async function openPullRequests(page) {
+  const url = new URL(page.url());
+  url.pathname = "/work/";
+  url.searchParams.set("tab", "diff");
+  await page.goto(url.toString());
+}
+
 export async function openEmployeeThread(page, employeeName, threadName) {
   const panel = page.getByRole("complementary", { name: "Employees", exact: true });
   const expand = panel.getByRole("button", { name: `Expand ${employeeName} threads`, exact: true });
