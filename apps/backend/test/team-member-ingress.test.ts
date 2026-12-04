@@ -307,6 +307,26 @@ describe("full Worker ingress for restricted native team members", () => {
     expect(routing.getAgentByName).not.toHaveBeenCalled();
   });
 
+  it("lets an invited member load the read-only Library list", async () => {
+    const f = fixture(),
+      m = await member(f);
+    const headers = { cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId };
+    const list = await worker.fetch(request("/api/library", "GET", undefined, headers), f.env);
+    expect(list.status).toBe(200);
+    expect(await list.json()).not.toMatchObject({ code: "deployment_operator_required" });
+  });
+
+  it("never lets an invited member read Library attachment bytes", async () => {
+    const f = fixture(),
+      m = await member(f);
+    const headers = { cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId };
+    routing.getAgentByName.mockClear();
+    const bytes = await worker.fetch(request("/api/library/run-attachments/run-1/0", "GET", undefined, headers), f.env);
+    expect(bytes.status).toBe(403);
+    expect(await bytes.json()).toMatchObject({ code: "deployment_operator_required" });
+    expect(routing.getAgentByName).not.toHaveBeenCalled();
+  });
+
   it("denies global approvals before any owner or shared-default orchestrator lookup", async () => {
     const f = fixture(),
       m = await member(f);

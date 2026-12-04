@@ -238,6 +238,7 @@ const EmployeeToolPolicyView = lazyView(() => import("./components/EmployeeToolP
 const DiffView = lazyView(() => import("./components/DiffView").then((m) => ({ default: m.DiffView })));
 const IntegrationsView = lazyView(() => import("./components/IntegrationsView").then((m) => ({ default: m.IntegrationsView })));
 const FilesView = lazyView(() => import("./components/knowledge/FilesView").then((m) => ({ default: m.FilesView })));
+const LibraryView = lazyView(() => import("./components/knowledge/LibraryView").then((m) => ({ default: m.LibraryView })));
 const NotesEditor = lazyView(() => import("./components/knowledge/NotesEditor").then((m) => ({ default: m.NotesEditor })));
 const OutputsView = lazyView(() => import("./components/knowledge/OutputsView").then((m) => ({ default: m.OutputsView })));
 const ProjectsView = lazyView(() => import("./components/knowledge/ProjectsView").then((m) => ({ default: m.ProjectsView })));
@@ -531,6 +532,7 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "integrations",
   "marketplace",
   "files",
+  "library",
   "notes",
   "projects",
   "settings",
@@ -5067,7 +5069,7 @@ export function App(): React.JSX.Element {
         onSelectSession={handleSelectSession}
         onNewTask={handleNewTask}
         onOpenSearch={() => setCommandMenuOpen(true)}
-        onToggleCollapse={toggleActiveSidebar}
+        onToggleCollapse={mainView === "library" ? undefined : toggleActiveSidebar}
         threadsLoading={threadsLoading}
         customAgentRecords={customAgentRecords}
         agentThreads={visibleWebSessions}
@@ -5181,7 +5183,7 @@ export function App(): React.JSX.Element {
         </div>
       ) : null}
 
-      {mainView !== "work" && !sessionsCollapsed ? (
+      {mainView !== "work" && mainView !== "library" && !sessionsCollapsed ? (
         <div id="app-context-panel" className="hidden min-h-0 lg:flex">
           {destinationPanel ?? <AppAreaSidebar />}
         </div>
@@ -6972,6 +6974,18 @@ export function App(): React.JSX.Element {
                 scope={scope}
                 onCountsChange={handleMemoryCountsChange}
                 onNavigate={openView}
+              />
+            ) : mainView === "library" ? (
+              <LibraryView
+                key={teamWorkspaceId || "personal"}
+                workspaceId={teamWorkspaceId || null}
+                agents={signedIn && workspaceAuthorityReady && !teamDirectory.error ? customAgentRecords : []}
+                newThreadDisabledReason={taskCreationBlocker ?? undefined}
+                onNewThread={(agentId) => {
+                  void startSidebarAgentThread(
+                    customAgentRecords.find((profile) => profile.id === agentId),
+                  );
+                }}
               />
             ) : mainView === "files" ? (
               <FilesView
