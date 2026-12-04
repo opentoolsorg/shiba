@@ -91,6 +91,8 @@ const codingTaskInputSchema = z.object({
    */
   testCommand: testCommandSchema.optional(),
   expectedDeliverables: expectedDeliverablesSchema.optional(),
+  /** Role-keyed deliverable verifier resolved server-side at intake from the pinned employee profile. */
+  verifierKind: z.enum(["repository_evidence", "marketing_claim_ledger", "research_source_ledger", "operations_receipt_review"]).optional(),
   executionTarget: executionTargetSchema.optional(),
   /**
    * Run-fork lineage: `refs/shiba/checkpoints/<parentSandboxId>/<seq>` in

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { ONBOARDING_DISMISSED_KEY } from './components/AgentExperience';
 
-const mocks=vi.hoisted(()=>({agent:{identified:true,readyState:1,connectionError:null,addEventListener:vi.fn(),removeEventListener:vi.fn(),reconnect:vi.fn()},chat:{messages:[],status:'ready',isStreaming:false,setMessages:vi.fn(),sendMessage:vi.fn(),clearHistory:vi.fn()},router:{history:{replace:(path:string)=>window.history.replaceState(null,'',path),push:(path:string)=>window.history.pushState(null,'',path)}}}));
-vi.mock('agents/react',()=>({useAgent:()=>mocks.agent,useAgentToolEvents:()=>({runsById:{}})}));
+const mocks=vi.hoisted(()=>({tools:{runsById:{},resetLocalState:vi.fn()},agent:{identified:true,readyState:1,connectionError:null,addEventListener:vi.fn(),removeEventListener:vi.fn(),reconnect:vi.fn()},chat:{messages:[],status:'ready',isStreaming:false,setMessages:vi.fn(),sendMessage:vi.fn(),clearHistory:vi.fn()},router:{history:{replace:(path:string)=>window.history.replaceState(null,'',path),push:(path:string)=>window.history.pushState(null,'',path)}}}));
+vi.mock('agents/react',()=>({useAgent:()=>mocks.agent,useAgentToolEvents:()=>mocks.tools}));
 vi.mock('@cloudflare/ai-chat/react',()=>({useAgentChat:()=>mocks.chat}));
 vi.mock('./conversation-room-realtime',()=>({useConversationRoomRealtime:()=>({viewerId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',status:'offline',viewers:[],remoteStream:null,startStream:()=>'',finishStream:vi.fn()})}));
 vi.mock('@tanstack/react-router',()=>({useRouter:()=>mocks.router}));

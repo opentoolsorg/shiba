@@ -31,6 +31,7 @@ import {
   type EmployeeGoalScope,
 } from "./employee-goals-store.js";
 import { computeEmployeeGoalReadiness } from "./role-journey-contracts.js";
+import { assessRepositoryRunEvidence } from "./role-verifiers.js";
 import { queueCollaborationRun } from "./runs-routes.js";
 
 const PREFIX = "/api/employee-goals";
@@ -185,6 +186,16 @@ async function readExecutionProjection(env: Env, auth: GoalRequestAuth, detail: 
       ...(run?.changedFiles ? { changedFiles: run.changedFiles } : {}),
       ...(run?.testEvidence ? { testEvidence: run.testEvidence } : {}),
       ...(run?.deliverables ? { deliverables: run.deliverables } : {}),
+      ...(run && detail.currentPlan?.plan?.executionLaneKind === "repository"
+        ? {
+            verification: assessRepositoryRunEvidence({
+              completionClaimed: run.status === "completed",
+              changedFiles: run.changedFiles,
+              testEvidence: run.testEvidence,
+              declaredScope: detail.goal.deliverableContract?.requiredPaths ?? [],
+            }),
+          }
+        : {}),
     };
   } catch {
     return { approvalId: approval, runId, state: "unavailable" };

@@ -20,6 +20,7 @@ import { ApiKeysSettingsPanel } from "./settings/ApiKeys";
 import { WebhooksSettingsPanel } from "./settings/Webhooks";
 import { ToneChip } from "./ToneChip";
 import { useTheme } from "./ThemeProvider";
+import { RadioControl, RadioDot, RadioGroupRoot } from "./ui/Controls";
 import { useSavedRepos, saveRepo, removeRepo } from "../saved";
 import { NotificationPrefsSection } from "./settings/NotificationPrefsSection";
 import { SlackImportSection } from "./settings/SlackImportSection";
@@ -707,9 +708,10 @@ function AppearanceSection(): JSX.Element {
   const { theme, resolvedTheme, setTheme } = useTheme();
   return (
     <Card>
-      <div
-        role="radiogroup"
+      <RadioGroupRoot
         aria-label="Theme"
+        value={theme ?? "system"}
+        onValueChange={(next) => { if (next) setTheme(next as "dark" | "light" | "system"); }}
         className="grid grid-cols-1 gap-2 px-4 py-4 lg:grid-cols-3"
       >
         {THEME_OPTIONS.map((option) => {
@@ -725,30 +727,20 @@ function AppearanceSection(): JSX.Element {
                   : "border-[var(--border-1)] bg-[var(--bg)] hover:border-[var(--border-2)] hover:bg-[var(--panel)]")
               }
             >
-              <input
-                type="radio"
-                name="dashboard-theme"
-                value={option.id}
-                checked={active}
-                onChange={() => setTheme(option.id)}
-                className="sr-only"
-              />
               <span className="flex w-full items-center justify-between">
                 <span aria-hidden="true" className="text-base text-[var(--fg)]">
                   {option.glyph}
                 </span>
-                {active ? (
-                  <span aria-hidden="true" className="text-xs font-bold text-[var(--text-link)]">
-                    ✓
-                  </span>
-                ) : null}
+                <RadioControl value={option.id} aria-label={option.label} className="size-5 min-h-5 min-w-5 rounded-full border border-[var(--border-1)] bg-[var(--card)]">
+                  <RadioDot />
+                </RadioControl>
               </span>
               <span className="text-xs font-semibold text-[var(--fg)]">{option.label}</span>
               <span className="text-[11px] leading-snug text-[var(--muted-foreground-2)]">{option.hint}</span>
             </label>
           );
         })}
-      </div>
+      </RadioGroupRoot>
       <div className="border-t border-[var(--border-1)] px-4 py-2.5 font-mono text-[11px] text-[var(--muted-foreground-2)]">
         Active: {theme ?? "system"}
         {theme === "system" && resolvedTheme ? ` (resolved: ${resolvedTheme})` : ""} — keyboard:

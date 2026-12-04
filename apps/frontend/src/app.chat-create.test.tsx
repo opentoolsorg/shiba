@@ -8,7 +8,7 @@ import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 const mocks = vi.hoisted(() => ({
   agent: { identified: true, readyState: 1, addEventListener: vi.fn(), removeEventListener: vi.fn(), reconnect: vi.fn() },
   chat: { messages: [], status: "ready", setMessages: vi.fn(), sendMessage: vi.fn() },
-  tools: { runsById: {} },
+  tools: { runsById: {}, resetLocalState: vi.fn() },
   router: { history: { replace: (path: string) => window.history.replaceState(null, "", path), push: (path: string) => window.history.pushState(null, "", path) } },
 }));
 vi.mock("agents/react", () => ({ useAgent: () => mocks.agent, useAgentToolEvents: () => mocks.tools }));

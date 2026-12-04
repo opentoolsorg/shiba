@@ -26,6 +26,7 @@ import { PresenceStack, typingSummary, presenceChipsFor } from "./collab/Presenc
 import { MentionMenu, useMentionAutocomplete } from "./collab/MentionAutocomplete";
 import { RoomRail } from "./collab/RoomRail";
 import { ThreadPane } from "./collab/ThreadPane";
+import { ToolbarControlButton, ToolbarRoot } from "./ui/Controls";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { PersonalExecutionSetup } from "./PersonalExecutionSetup";
 import { TeamModelSessions } from "./TeamModelSessions";
@@ -1646,44 +1647,39 @@ function ScopedCollaborationView({
                               Open thread
                             </button>
                           ) : null}
-                          <div
-                            role="toolbar"
+                          <ToolbarRoot
                             aria-label="Message actions"
-                            className="mt-2 flex flex-wrap gap-1 border-t border-[var(--line)] pt-2"
+                            className="mt-2 flex-wrap gap-1 border-t border-[var(--line)] pt-2"
                           >
-                            <button
-                              type="button"
+                            <ToolbarControlButton
                               disabled={busy}
                               onClick={() => reactToMessage(item.messageId)}
                               className="min-h-11 px-2 text-[11px] underline disabled:opacity-50"
                             >
                               React
-                            </button>
-                            <button
-                              type="button"
+                            </ToolbarControlButton>
+                            <ToolbarControlButton
                               disabled={busy}
                               onClick={() => pinMessage(item.messageId)}
                               className="min-h-11 px-2 text-[11px] underline disabled:opacity-50"
                             >
                               Pin
-                            </button>
-                            <button
-                              type="button"
+                            </ToolbarControlButton>
+                            <ToolbarControlButton
                               disabled={busy}
                               onClick={() => saveMessage(item.messageId)}
                               className="min-h-11 px-2 text-[11px] underline disabled:opacity-50"
                             >
                               Save
-                            </button>
-                            <button
-                              type="button"
+                            </ToolbarControlButton>
+                            <ToolbarControlButton
                               disabled={busy}
                               onClick={() => followMessageThread(item.messageId)}
                               className="min-h-11 px-2 text-[11px] underline disabled:opacity-50"
                             >
                               Follow thread
-                            </button>
-                          </div>
+                            </ToolbarControlButton>
+                          </ToolbarRoot>
                           <label className="mt-2 flex min-h-11 items-center gap-2 text-[11px] text-[var(--ink-2)]">
                             <input
                               type="checkbox"
