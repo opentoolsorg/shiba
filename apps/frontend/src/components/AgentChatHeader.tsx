@@ -4,6 +4,7 @@ import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from
 import type { EmployeeRole } from "../employee-templates";
 import { AgentAvatar } from "./AgentAvatar";
 import { SideQuestion } from "./SideQuestion";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "./ui/Menu";
 
 export type AgentChatParticipant = { id: string; name: string };
 export type AgentChatMenuAction = { label: string; onSelect: () => void; destructive?: boolean };
@@ -11,7 +12,7 @@ export type AgentChatMenuAction = { label: string; onSelect: () => void; destruc
 const iconButton = "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 sm:min-w-9 touch:min-h-11 touch:min-w-11";
 const popover = "absolute right-4 top-full z-20 mt-1 w-56 max-w-[calc(100%-2rem)] rounded-xl border border-[var(--border-1)] bg-[var(--popover)] p-1.5 text-sm text-[var(--fg)] shadow-overlay sm:right-6 xl:right-0 xl:max-w-none";
 
-type OpenMenu = "actions" | "participants" | null;
+type OpenMenu = "participants" | null;
 
 export function AgentChatHeader({
   agent,
@@ -108,20 +109,18 @@ export function AgentChatHeader({
         {onOpenTaskDetails ? <button type="button" onClick={onOpenTaskDetails} className={iconButton}>Task details</button> : null}
         {sideQuestion ? <SideQuestion key={`${sideQuestion.employeeId}:${sideQuestion.threadId}`} {...sideQuestion} /> : null}
         {actions.length ? (
-          <div className="xl:relative">
-            <button type="button" className={iconButton} aria-label="Conversation actions" aria-haspopup="menu" aria-expanded={open === "actions"} aria-controls={`${id}-actions`} onClick={() => toggle("actions")}>
+          <Menu>
+            <MenuTrigger className={iconButton} aria-label="Conversation actions">
               <MoreHorizontal aria-hidden="true" className="size-4" />
-            </button>
-            {open === "actions" ? (
-              <div id={`${id}-actions`} role="menu" aria-label="Conversation actions" className={popover}>
-                {actions.map((action) => (
-                  <button key={action.label} type="button" role="menuitem" onClick={() => { setOpen(null); action.onSelect(); }} className={`flex min-h-11 w-full items-center rounded-lg px-2.5 py-2 text-left hover:bg-[var(--secondary)] focus-visible:bg-[var(--secondary)] focus-visible:outline-none sm:min-h-0 touch:min-h-11 ${action.destructive ? "text-[var(--destructive)]" : ""}`}>
-                    {action.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+            </MenuTrigger>
+            <MenuContent align="end" aria-label="Conversation actions" className="w-56">
+              {actions.map((action) => (
+                <MenuItem key={action.label} value={action.label} onSelect={action.onSelect} className={action.destructive ? "text-[var(--destructive)]" : undefined}>
+                  {action.label}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
         ) : null}
         <div className="xl:relative">
           <button type="button" className={`${iconButton} border border-[var(--border-1)]`} aria-label={`${count} ${count === 1 ? "participant" : "participants"}`} aria-expanded={open === "participants"} aria-controls={`${id}-participants`} onClick={() => toggle("participants")}>

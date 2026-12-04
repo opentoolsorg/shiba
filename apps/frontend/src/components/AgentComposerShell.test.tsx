@@ -36,7 +36,7 @@ describe("AgentComposerShell", () => {
       onChange={vi.fn()} onSubmit={onSubmit} onStop={vi.fn()} onRetry={vi.fn()}
       busy={false} streaming={false} failed={false} computerRunId="approved-run" />);
     fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
-    fireEvent.click(within(screen.getByRole("group", { name: "Create for this message" })).getByRole("menuitemradio", { name: "Report" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Add to message" })).getByRole("menuitemradio", { name: "Report" }));
     const checkbox = screen.getByRole("checkbox", { name: /use this run’s cloud computer/i });
     fireEvent.click(checkbox);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send message" })); });
