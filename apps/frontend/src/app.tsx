@@ -30,7 +30,7 @@ import {
   type WebThread,
 } from "./agent-threads";
 import {
-  APP_AREAS,
+  areaShortcutTarget,
   APP_NAV_DESTINATIONS,
   isAppNavView,
   isKnowledgeWikiPath,
@@ -3641,8 +3641,8 @@ export function App(): React.JSX.Element {
         return;
       }
       if (isEditableTarget(e.target)) return;
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-6]$/.test(e.code)) {
-        const target = APP_AREAS[Number(e.code.slice(5)) - 1]?.defaultView;
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-7]$/.test(e.code)) {
+        const target = areaShortcutTarget(Number(e.code.slice(5)));
         if (target) {
           e.preventDefault();
           openView(target);

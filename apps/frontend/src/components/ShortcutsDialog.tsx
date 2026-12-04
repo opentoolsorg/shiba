@@ -42,7 +42,7 @@ export const KEYBOARD_SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     group: "Navigation",
     items: [
-      { id: "rail", label: "Go to Work, Agents, Chats, Extensions, Mailbox, Memory, Settings", keys: "⌥1–7" },
+      { id: "rail", label: "Go to Agents, Chats, Work, Files, Extensions, Automations, Settings", keys: "⌥1–7" },
       { id: "sidebar", label: "Toggle sidebar", keys: "⌘B" },
       { id: "sessions-panel", label: "Collapse or expand the side panel", keys: "[" },
       { id: "new", label: "New thread", keys: "⌘⇧O" },

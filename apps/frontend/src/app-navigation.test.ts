@@ -3,6 +3,7 @@ import {
   APP_AREAS,
   APP_NAV_ITEMS,
   areaForView,
+  areaShortcutTarget,
   isAppNavView,
   navigationLabel,
   pathForMemoryView,
@@ -62,6 +63,18 @@ describe("deployed navigation contracts", () => {
       expect(isAppNavView(view)).toBe(true);
       expect(navigationLabel(view)).not.toBe(view);
     }
+  });
+  it("maps Alt+1..7 to Agents, Chats, Work, Files, Extensions, Automations, Settings", () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map(areaShortcutTarget)).toEqual([
+      "custom-agents",
+      "threads",
+      "work",
+      "files",
+      "integrations",
+      "automations",
+      "settings",
+    ]);
+    expect(areaShortcutTarget(8)).toBeNull();
   });
   it("places Home inside Work but hides it from navigation, and keeps normalized targets resolvable", () => {
     expect(areaForView("home").id).toBe("work");
