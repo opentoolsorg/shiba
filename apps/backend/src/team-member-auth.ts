@@ -55,6 +55,7 @@ const workspaceApi = [
   /^\/api\/governance(?:\/|$)/,
   /^\/api\/share(?:\/|$)/,
   /^\/api\/(?:files|notes|projects)(?:\/|$)/,
+  /^\/api\/library$/,
 ];
 
 /**

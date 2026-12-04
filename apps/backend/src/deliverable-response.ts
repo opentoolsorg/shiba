@@ -26,7 +26,7 @@ export function deliverableResponse(path: string, body: ArrayBuffer, options: De
   let payload: ArrayBuffer | Uint8Array = body;
   if (isHtml && inline && options.print) payload = new TextEncoder().encode(new TextDecoder().decode(body) + PRINT_SCRIPT);
   const headers = new Headers(extra);
-  headers.set("content-type", deliverableMediaType(path)!);
+  headers.set("content-type", deliverableMediaType(path) ?? "application/octet-stream");
   headers.set("content-disposition", `${inline ? "inline" : "attachment"}; filename="${path.split("/").pop()!}"`);
   headers.set("content-length", String(payload.byteLength));
   headers.set("x-content-type-options", "nosniff");
