@@ -179,13 +179,14 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   if (attachmentMatch) {
     if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
     if (teamScope) return json({ error: "Attachment not found. Use its shared room." }, 404);
+    let runId: string;
+    try { runId = decodeURIComponent(attachmentMatch[1]!); } catch { return json({ error: "Attachment not found." }, 404); }
     const target = await resolveRunStoreTarget(request, env, url, auth.userId);
     if ("error" in target) return target.error;
     const stub = await getAgentByName(env.WorkOrchestrator, target.agentName);
     const stateResponse = await stub.fetch(new Request("https://internal/internal/operational-state"));
     if (!stateResponse.ok) return json({ error: "Attachment not found." }, 404);
     const state = await stateResponse.json().catch(() => ({})) as { runs?: RunRecord[] };
-    const runId = decodeURIComponent(attachmentMatch[1]!);
     const index = Number(attachmentMatch[2]);
     const run = state.runs?.find((item) => item.runId === runId);
     const attachment = run?.attachments?.[index];

@@ -241,6 +241,20 @@ describe("library deleted rows, agent roster, and workflows", () => {
   });
 });
 
+describe("library attachment route input", () => {
+  it("returns 404 for a malformed percent-encoded run id without touching the orchestrator or R2", async () => {
+    const { env } = fixture();
+    env.WorkOrchestrator = {} as never;
+    const get = vi.fn();
+    env.ATTACHMENTS = { get } as never;
+    const response = await handleLibrary(request("alice", "personal", "/api/library/run-attachments/%E0%A4%A/0"), env);
+    expect(response?.status).toBe(404);
+    expect(await response!.json()).toEqual({ error: "Attachment not found." });
+    expect(get).not.toHaveBeenCalled();
+    expect(internal.fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("library team and shared-store scope", () => {
   const hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
   const bundle = (now: number) => ({ path: "out.zip", mediaType: "application/zip", bytes: 9, sha256: "c".repeat(64), downloadUrl: "/api/artifacts/signed", expiresAt: now + 60_000 });

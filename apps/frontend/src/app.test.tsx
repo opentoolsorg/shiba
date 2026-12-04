@@ -1543,7 +1543,8 @@ describe("app Work and Threads routing", () => {
       if (requested === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
       if (requested === "/api/library") {
         const headers = new Headers((options?.headers as HeadersInit | undefined) ?? undefined);
-        return Response.json({ generatedAt: 1, counts: { all: 1, recent: 1, notInFolder: 0, deleted: 0, deletedAgents: 0, types: { images: 0, documents: 1, code: 0, spreadsheets: 0, "audio-video": 0, other: 0 } }, agents: [], workflows: [], items: [{ id: "knowledge-file:1", type: "documents", title: "TEAM-BRIEF.md", mime: "text/markdown", createdAt: 1, description: "Knowledge file not in a folder", source: { kind: "knowledge-file", label: "Knowledge file" } }], deletedItems: [], truncated: false, incomplete: false, ...(headers.get("X-Shiba-Workspace") === id ? {} : { error: "missing workspace" }) });
+        if (headers.get("X-Shiba-Workspace") !== id) return Response.json({ error: "Select an active team workspace to use this feature." }, { status: 403 });
+        return Response.json({ generatedAt: 1, counts: { all: 1, recent: 1, notInFolder: 0, deleted: 0, deletedAgents: 0, types: { images: 0, documents: 1, code: 0, spreadsheets: 0, "audio-video": 0, other: 0 } }, agents: [], workflows: [], items: [{ id: "knowledge-file:1", type: "documents", title: "TEAM-BRIEF.md", mime: "text/markdown", createdAt: 1, description: "Knowledge file not in a folder", source: { kind: "knowledge-file", label: "Knowledge file" } }], deletedItems: [], truncated: false, incomplete: false });
       }
       return originalFetch(url, options);
     }));
