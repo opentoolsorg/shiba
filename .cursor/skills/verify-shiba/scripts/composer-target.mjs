@@ -1,9 +1,11 @@
 /** Select the existing repository mode before exercising coding controls. */
 export async function selectRepositoryTask(page) {
-  const work = page.getByRole("tablist", { name: "Conversation mode", exact: true })
-    .getByRole("tab", { name: "Work", exact: true });
+  const startThread = page.getByRole("button", { name: /^Start a thread with / });
+  if (await startThread.isVisible()) await startThread.click();
+  const work = page.getByRole("radiogroup", { name: "Conversation mode", exact: true })
+    .getByRole("radio", { name: "Work", exact: true });
   await work.waitFor({ state: "visible" });
-  if (await work.getAttribute("aria-selected") !== "true") await work.click();
+  if (await work.getAttribute("aria-checked") !== "true") await work.click();
   const skip = page.getByRole("button", { name: "Skip for now", exact: true });
   if (await skip.isVisible()) await skip.click();
   const composer = page.getByTestId("task-composer");
@@ -28,51 +30,58 @@ export async function openAppView(page, view) {
       (dialog) => dialog.getByRole("button", { name: "Not now", exact: true }).click());
   }
   const rail = page.getByRole("navigation", { name: "Workspace areas", exact: true }).filter({ visible: true }).first();
-  if (["Agents", "Chats", "Work"].includes(view)) {
-    const area = { Agents: "Employees", Chats: "Chats", Work: "Work" }[view];
+  if (["Agents", "Roster", "Chats", "Work"].includes(view)) {
+    const area = { Agents: "Employees", Roster: "Employees", Chats: "Chats", Work: "Work" }[view];
     await rail.getByRole("button", { name: area, exact: true }).click();
+    if (view === "Agents" || view === "Roster") {
+      // The Employees rail opens the default employee conversation; the roster
+      // is the explicit destination in the contextual panel.
+      await page.getByRole("button", { name: "All employees", exact: true }).filter({ visible: true }).first().click();
+    }
     return;
   }
-  if (view === "Roster") {
-    // The Employees rail opens the default employee's chat; the roster (and its create form) is
-    // "All employees" in the Employees side panel.
-    await rail.getByRole("button", { name: "Employees", exact: true }).click();
-    await page.getByRole("button", { name: "All employees", exact: true }).filter({ visible: true }).first().click();
-    await page.getByRole("heading", { name: "Your employee roster", exact: true }).waitFor();
-    return;
+  if (!["Integrations", "Approvals", "Pull requests"].includes(view)) {
+    throw new Error(`Unsupported fixture destination: ${view}`);
   }
+  // Navigation groups moved Integrations under Extensions and approvals under Work.
+  const area = { Integrations: "Extensions", Approvals: "Work", "Pull requests": "Work" }[view];
   if (view === "Integrations") {
-    // Integrations is the Extensions area's default view; Extensions lives in the rail's More menu.
-    await rail.getByRole("button", { name: "More", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Extensions", exact: true }).click();
+    await page.goto(new URL("/integrations/", page.url()).href);
+    await page.getByRole("button", { name: "Browse capability catalog", exact: true }).waitFor({ state: "visible" });
     return;
   }
-  if (view !== "Approvals") throw new Error(`Unsupported fixture destination: ${view}`);
-  // Approvals sits under Work, in the area directory, which starts collapsed.
-  await rail.getByRole("button", { name: "Work", exact: true }).click();
-  const destinations = page.getByRole("navigation", { name: "Work destinations", exact: true }).filter({ visible: true }).first();
-  const directory = destinations.getByRole("button", { name: "Work directory", exact: true });
-  if (await directory.getAttribute("aria-expanded") !== "true") await directory.click();
-  await destinations.getByRole("button", { name: "Approvals", exact: true }).click();
-}
-
-/** Pull requests left navigation but stays routable: open the Work diff surface by URL, keeping the session. */
-export async function openPullRequests(page) {
-  const url = new URL(page.url());
-  url.pathname = "/work/";
-  url.searchParams.set("tab", "diff");
-  await page.goto(url.toString());
+  if (view === "Pull requests") {
+    await page.goto(new URL("/diff/", page.url()).href);
+    await page.getByRole("combobox", { name: "Select run for diff inspection", exact: true }).waitFor({ state: "visible" });
+    return;
+  }
+  if (["Files", "Extensions", "Automations"].includes(area)) {
+    await rail.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: area, exact: true }).click();
+  } else {
+    await rail.getByRole("button", { name: area, exact: true }).click();
+  }
+  const destinations = page.getByRole("navigation", { name: `${area} destinations`, exact: true }).filter({ visible: true }).first();
+  await destinations.waitFor({ state: "visible" });
+  const target = destinations.getByRole("button", { name: view, exact: true });
+  if (!await target.isVisible()) {
+    await destinations.getByRole("button", { name: `${area} directory`, exact: true }).click();
+  }
+  await target.click();
 }
 
 export async function openEmployeeThread(page, employeeName, threadName) {
   const panel = page.getByRole("complementary", { name: "Employees", exact: true });
-  // The default employee's card toggles with "Expand/Collapse <name> threads"; other employees'
-  // rows open the employee on click and expand only through the "Show <name> threads" chevron.
-  const toggle = panel.getByRole("button", { name: `Expand ${employeeName} threads`, exact: true })
-    .or(panel.getByRole("button", { name: `Collapse ${employeeName} threads`, exact: true }))
-    .or(panel.getByRole("button", { name: `Show ${employeeName} threads`, exact: true }));
-  await toggle.waitFor({ state: "visible" });
-  if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
-  await panel.getByRole("group", { name: `${employeeName} threads`, exact: true })
-    .getByRole("button").filter({ has: page.getByText(threadName, { exact: true }) }).first().click();
+  const expand = panel.getByRole("button", { name: `Expand ${employeeName} threads`, exact: true });
+  const show = panel.getByRole("button", { name: `Show ${employeeName} threads`, exact: true });
+  const collapse = panel.getByRole("button", { name: `Collapse ${employeeName} threads`, exact: true });
+  await expand.or(show).or(collapse).waitFor({ state: "visible" });
+  if (await expand.isVisible()) await expand.click();
+  else if (await show.isVisible() && await show.getAttribute("aria-expanded") !== "true") await show.click();
+  const group = panel.getByRole("group", { name: `${employeeName} threads`, exact: true });
+  await group.waitFor({ state: "visible" });
+  const exact = group.getByRole("button").filter({ has: page.getByText(threadName, { exact: true }) });
+  // Fixture employees own one thread; use it when the refreshed title differs.
+  if (await exact.count()) await exact.first().click();
+  else await group.getByRole("button").first().click();
 }
