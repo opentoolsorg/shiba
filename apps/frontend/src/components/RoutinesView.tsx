@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { routineCadence, routineCron, routineInfo, WEEKDAYS, type RoutinePreset, type RoutineRecord, type RoutineSource, type RoutineTestRun } from "../routines";
 import { WorkDetailModal } from "./WorkDetailModal";
 import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
@@ -124,6 +124,11 @@ export function RoutinesList({ routines, error, onChanged }: { routines: Routine
   const [mutationError, setMutationError] = useState("");
   const [testRunNotice, setTestRunNotice] = useState("");
   const [revealed, setRevealed] = useState<{ id: string; secret: string } | null>(null);
+  const switchRefs = useRef(new Map<string, HTMLElement>());
+  const setSwitchRef = (id: string) => (node: HTMLElement | null) => {
+    if (node) switchRefs.current.set(id, node);
+    else switchRefs.current.delete(id);
+  };
   const changeSecret = async (id: string, method: "POST" | "DELETE") => {
     setBusy(id); setMutationError(""); setRevealed(null);
     try {
@@ -152,7 +157,12 @@ export function RoutinesList({ routines, error, onChanged }: { routines: Routine
       if (!response.ok) throw new Error("Could not change routine.");
       onChanged();
     } catch (cause) { setMutationError(cause instanceof Error ? cause.message : "Could not change routine."); }
-    finally { setBusy(""); }
+    finally {
+      setBusy("");
+      window.requestAnimationFrame(() => {
+        if (document.activeElement === document.body) switchRefs.current.get(routine.id)?.focus();
+      });
+    }
   };
   return <section aria-label="Routines" className="min-h-0 overflow-y-auto p-4">
     {error || mutationError ? <p role="alert">{error || mutationError}</p> : null}
@@ -177,7 +187,7 @@ export function RoutinesList({ routines, error, onChanged }: { routines: Routine
         <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={control} disabled={busy === `test-${record.id}`} onClick={() => void startTestRun(record)}>Start test run</button>
         <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--fg)]">
-          <SwitchControl aria-label={`Enable ${routine.name}`} checked={record.enabled} disabled={busy === record.id} onCheckedChange={() => void toggle(record)}><SwitchControlThumb /></SwitchControl>
+          <SwitchControl ref={setSwitchRef(record.id)} aria-label={`Enable ${routine.name}`} checked={record.enabled} disabled={busy === record.id} onCheckedChange={() => void toggle(record)}><SwitchControlThumb /></SwitchControl>
           <span>{record.enabled ? "On" : "Off"}</span>
         </label>
         </div>
