@@ -2,10 +2,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { AppNavRail, workspaceLabel, navStatusDotClass } from "./AppNavRail";
-import { APP_AREAS, APP_NAV_ITEMS, navigationLabel, areaForView } from "../app-navigation";
+import { APP_AREAS, APP_NAV_ITEMS, MORE_MENU_AREAS, PRIMARY_RAIL_AREAS, navigationLabel, areaForView } from "../app-navigation";
 import { AppShell } from "../layouts/AppShell";
 import { ContextPanel } from "./ui/ContextPanel";
 import { WorkLeftPanel } from "./WorkLeftPanel";
@@ -35,11 +35,16 @@ describe("six-area desktop shell", () => {
       </AppShell>,
     );
     const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(rail).getAllByRole("button")).toHaveLength(7);
+    expect(within(rail).getAllByRole("button")).toHaveLength(4);
     const area = areaForView(id);
+    // Settings has no rail icon (it is opened from the account menu), so nothing is current there.
+    const owner = PRIMARY_RAIL_AREAS.includes(area.id) ? area.label : MORE_MENU_AREAS.includes(area.id) ? "More" : null;
     expect(
-      within(rail).getByRole("button", { name: area.label }).getAttribute("aria-current"),
-    ).toBe("page");
+      within(rail)
+        .getAllByRole("button")
+        .filter((button) => button.getAttribute("aria-current") === "page")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(owner ? [owner] : []);
     const destinations = screen.getByRole("navigation", { name: `${area.label} destinations` });
     // A one-view area (Automations) has no directory to expand; the rail icon is its only entry.
     if (area.views.length === 1) return;
@@ -82,10 +87,43 @@ describe("six-area desktop shell", () => {
     const onNavigate = vi.fn();
     render(<AppNavRail activeView="approvals" onNavigate={onNavigate} pendingApprovalCount={3} />);
     expect(screen.getByLabelText("3 pending approvals").textContent).toBe("3");
-    for (const area of APP_AREAS) {
+    for (const area of APP_AREAS.filter((item) => PRIMARY_RAIL_AREAS.includes(item.id))) {
       fireEvent.click(screen.getByRole("button", { name: area.label }));
       expect(onNavigate).toHaveBeenLastCalledWith(area.defaultView);
     }
+  });
+  it("opens More with Files, Extensions and Automations, marks the active one and navigates", async () => {
+    const onNavigate = vi.fn();
+    render(<AppNavRail activeView="skills" onNavigate={onNavigate} />);
+    const more = screen.getByRole("button", { name: "More" });
+    expect(more.getAttribute("aria-current")).toBe("page");
+    more.focus();
+    await act(async () => {
+      fireEvent.keyDown(more, { key: "ArrowDown" });
+    });
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Files", "Extensions", "Automations"]);
+    expect(screen.getByRole("menuitem", { name: "Extensions" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("menuitem", { name: "Files" }).getAttribute("aria-current")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Files" }));
+    });
+    expect(onNavigate).toHaveBeenLastCalledWith("files");
+  });
+  it("keeps Settings out of the rail and reachable from the account menu", async () => {
+    const onNavigate = vi.fn();
+    render(<AppNavRail activeView="work" onNavigate={onNavigate} accountEmail="ada@example.com" />);
+    const rail = screen.getByRole("navigation", { name: "Workspace areas" });
+    expect(within(rail).queryByRole("button", { name: "Settings" })).toBeNull();
+    const account = screen.getByRole("button", { name: "ada@example.com · workspace" });
+    account.focus();
+    await act(async () => {
+      fireEvent.keyDown(account, { key: "ArrowDown" });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Settings" }));
+    });
+    expect(onNavigate).toHaveBeenLastCalledWith("settings");
   });
   it("shows the pending-approvals badge on the Work icon, not on Home or another area", () => {
     render(<AppNavRail activeView="approvals" onNavigate={vi.fn()} pendingApprovalCount={3} />);
@@ -97,7 +135,7 @@ describe("six-area desktop shell", () => {
   it("lists Agents, Chats and Work first, in that order", () => {
     render(<AppNavRail activeView="work" onNavigate={vi.fn()} />);
     const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(rail).getAllByRole("button").map((button) => button.getAttribute("aria-label")).slice(0, 3)).toEqual(["Agents", "Chats", "Work"]);
+    expect(within(rail).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Agents", "Chats", "Work", "More"]);
   });
   it("preserves collapse focus across shortcuts without stealing main-stage focus", () => {
     function Navigation() {

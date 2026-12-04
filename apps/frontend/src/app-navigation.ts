@@ -120,6 +120,10 @@ export const APP_AREAS: readonly AppAreaDefinition[] = AREA_DEFINITIONS.map((are
   ...area,
   views: area.views.filter((view) => !NAV_HIDDEN_VIEWS.has(view)),
 }));
+/** Areas that get their own rail icon; the other areas the rail offers live in its More menu. */
+export const PRIMARY_RAIL_AREAS: readonly AppArea[] = ["agents", "chat", "work"];
+export const MORE_MENU_AREAS: readonly AppArea[] = ["files", "extensions", "automations"];
+
 /** Alt+1..7 jump targets. Explicit so the shortcut order never drifts with APP_AREAS. */
 export const AREA_SHORTCUT_ORDER: readonly AppArea[] = [
   "agents",
