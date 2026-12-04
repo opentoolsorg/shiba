@@ -12,7 +12,7 @@ vi.mock("@cloudflare/think", () => ({ Think: class { getTools() { return {}; } }
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 vi.mock("../src/agents/specialists/tools.js", () => ({ createSpecialistTools: () => ({}) }));
 vi.mock("../src/ports/connector/registry.js", () => ({ getIntegrationProvider: () => ({
-  id: "connector", listConnections: async () => { await provider.list?.(); return [{ id: "connection:owner", providerKey: "github", executionReady: true }]; },
+  id: "composio", listConnections: async () => { await provider.list?.(); return [{ id: "connection:owner", providerKey: "github", executionReady: true }]; },
   searchActions: provider.search, executeTool: provider.execute,
 }) }));
 
@@ -54,7 +54,7 @@ async function fixture(normal = false, capability = "mcp:shiba:run_status") {
     ...(capability.startsWith("mcp:shiba:integrations.") ? {
       resourceConnectionsByCapability: { [capability]: { github: "connection:owner" } },
       resourceAccountsByCapability: { [capability]: { github: "account:owner" } },
-      resourcePolicyVersionsByCapability: { [capability]: { github: "integrations:openconnector" } },
+      resourcePolicyVersionsByCapability: { [capability]: { github: "integrations:composio" } },
     } : {}),
   });
   const goal = await preparedGoal(env, owner, employee.id, employee.version, false, "Release on Friday.");
