@@ -1,25 +1,37 @@
 /** Harness registry (PLAN.md T22). Selection is by name, default OpenCode. */
+
+import { customEndpointWireModel } from "@shiba/shared";
+import { flag } from "../config/flags.js";
+import type { Env } from "../env.js";
+import type { CodingTaskInput } from "../opencode-input.js";
+import { modelCredentialKeyConfigured } from "../subscription-credentials.js";
+import { userProviderOAuthReady } from "../user-provider-oauth-store.js";
 import { AcpHarness, type AcpHarnessName, type AcpLane, type NonAcpHarnessName } from "./acp.js";
 import { AcpRegistryHarness, acpRegistryEnabled } from "./acp-registry.js";
 import { antigravityHarness } from "./antigravity.js";
 import { antigravitySubscriptionHarness } from "./antigravity-subscription.js";
 import { claudeCodeHarness } from "./claude-code.js";
-import { claudeSubscriptionHarness } from "./claude-subscription.js";
 import { claudeLoginHarness } from "./claude-login.js";
+import { claudeSubscriptionHarness } from "./claude-subscription.js";
 import { codexHarness } from "./codex.js";
-import { codexSubscriptionHarness } from "./codex-subscription.js";
 import { CODEX_DEVICE_AUTH_HOSTS, usesCodexDeviceAuth } from "./codex-device-auth.js";
-import type { CodingTaskInput } from "../opencode-input.js";
+import { codexSubscriptionHarness } from "./codex-subscription.js";
 import { cursorHarness } from "./cursor.js";
 import { cursorSubscriptionHarness } from "./cursor-subscription.js";
 import { grokHarness } from "./grok.js";
+import {
+  buildOpencodeConfig,
+  customEndpointEgressOverrides,
+  OPENCODE_PROVIDERS,
+  opencodeHarness,
+} from "./opencode.js";
 import { piHarness } from "./pi.js";
-import { buildOpencodeConfig, OPENCODE_PROVIDERS, opencodeHarness } from "./opencode.js";
-import type { Env } from "../env.js";
-import { flag } from "../config/flags.js";
-import { modelCredentialKeyConfigured } from "../subscription-credentials.js";
-import { userProviderOAuthReady } from "../user-provider-oauth-store.js";
-import { GIT_EGRESS_HOSTS, type AgentHarness, type AgentHarnessName, type RuntimeName } from "./types.js";
+import {
+  type AgentHarness,
+  type AgentHarnessName,
+  GIT_EGRESS_HOSTS,
+  type RuntimeName,
+} from "./types.js";
 
 /**
  * ACP registry agents (PLAN-V2-NEXT): every ACP-capable CLI the image ships
@@ -60,10 +72,13 @@ export const ACP_LANES = {
     spec: {
       label: "OpenCode ACP",
       spawn: ["opencode", "acp"],
-      providers: OPENCODE_PROVIDERS,
+      providers: [...OPENCODE_PROVIDERS, "custom"],
       // OpenCode's ACP modelId grammar is `provider/model[/variant]` — the
       // default strip would drop the provider segment it resolves against.
-      modelId: (model) => model,
+      // Custom endpoint models shed their connection-id segment too: it is
+      // Shiba's routing vocabulary, never the provider's model id.
+      modelId: (model) => customEndpointWireModel(model),
+      egressOverrides: (input) => customEndpointEgressOverrides(input),
       // `opencode acp` reads the same opencode.json the run lane writes
       // (enabled_providers, dummy apiKey, autoupdate off) via OPENCODE_CONFIG.
       extraConfig: (input, sandboxId) => [
@@ -87,7 +102,9 @@ export const ACP_LANES = {
  * them. The loop (vs Object.fromEntries) keeps the union-keyed record
  * honest under strict TS.
  */
-function deriveAcpRows<T>(pick: (name: AcpHarnessName, lane: AcpLane) => T): Record<AcpHarnessName, T> {
+function deriveAcpRows<T>(
+  pick: (name: AcpHarnessName, lane: AcpLane) => T,
+): Record<AcpHarnessName, T> {
   const rows = {} as Record<AcpHarnessName, T>;
   for (const [name, lane] of Object.entries(ACP_LANES) as [AcpHarnessName, AcpLane][]) {
     rows[name] = pick(name, lane);
@@ -124,29 +141,34 @@ const REGISTRY = {
 export const HARNESSES: Record<string, AgentHarness> = REGISTRY;
 
 /** The env surface the subscription gates read. */
-type HarnessGateEnv = {
-  SHIBA_CLAUDE_SUBSCRIPTION?: string;
-  SHIBA_CODEX_SUBSCRIPTION?: string;
-  SHIBA_ANTIGRAVITY_SUBSCRIPTION?: string;
-  SHIBA_CURSOR_SUBSCRIPTION?: string;
-  MODEL_CREDENTIAL_KEY?: string;
-  CLAUDE_SUBSCRIPTION_TOKEN?: string;
-  CODEX_SUBSCRIPTION_AUTH_JSON?: string;
-  CURSOR_SUBSCRIPTION_TOKEN?: string;
-  ACP_REGISTRY_ALLOWLIST?: string;
-  ACP_REGISTRY_JSON?: string;
-} | undefined;
+type HarnessGateEnv =
+  | {
+      SHIBA_CLAUDE_SUBSCRIPTION?: string;
+      SHIBA_CODEX_SUBSCRIPTION?: string;
+      SHIBA_ANTIGRAVITY_SUBSCRIPTION?: string;
+      SHIBA_CURSOR_SUBSCRIPTION?: string;
+      MODEL_CREDENTIAL_KEY?: string;
+      CLAUDE_SUBSCRIPTION_TOKEN?: string;
+      CODEX_SUBSCRIPTION_AUTH_JSON?: string;
+      CURSOR_SUBSCRIPTION_TOKEN?: string;
+      ACP_REGISTRY_ALLOWLIST?: string;
+      ACP_REGISTRY_JSON?: string;
+    }
+  | undefined;
 
 /** Personal subscription lanes are available with storage unless explicitly disabled. */
 const HARNESS_GATES: Partial<Record<AgentHarnessName, (env: HarnessGateEnv) => boolean>> = {
   "claude-subscription": (env) =>
     flag(env, "SHIBA_CLAUDE_SUBSCRIPTION") === "1" &&
     (modelCredentialKeyConfigured(env as Env) || Boolean(env?.CLAUDE_SUBSCRIPTION_TOKEN)),
-  "codex-subscription": (env) => flag(env, "SHIBA_CODEX_SUBSCRIPTION") !== "0" &&
+  "codex-subscription": (env) =>
+    flag(env, "SHIBA_CODEX_SUBSCRIPTION") !== "0" &&
     (flag(env, "SHIBA_CODEX_SUBSCRIPTION") === "1" || modelCredentialKeyConfigured(env as Env)),
-  "antigravity-subscription": (env) => flag(env, "SHIBA_ANTIGRAVITY_SUBSCRIPTION") !== "0" &&
+  "antigravity-subscription": (env) =>
+    flag(env, "SHIBA_ANTIGRAVITY_SUBSCRIPTION") !== "0" &&
     (flag(env, "SHIBA_ANTIGRAVITY_SUBSCRIPTION") === "1" || userProviderOAuthReady(env as Env)),
-  "cursor-subscription": (env) => flag(env, "SHIBA_CURSOR_SUBSCRIPTION") !== "0" &&
+  "cursor-subscription": (env) =>
+    flag(env, "SHIBA_CURSOR_SUBSCRIPTION") !== "0" &&
     (flag(env, "SHIBA_CURSOR_SUBSCRIPTION") === "1" || userProviderOAuthReady(env as Env)),
   // Registry agents are arbitrary binaries — the lane stays dark until an
   // operator pins a snapshot (ACP_REGISTRY_JSON) AND names allowed ids.
@@ -160,7 +182,10 @@ function harnessEnabled(harness: AgentHarness, env: HarnessGateEnv): boolean {
 
 function subscriptionFlagName(name: AgentHarnessName): string {
   if (name === "acp") return "ACP_REGISTRY_ALLOWLIST";
-  const provider = name.replace(/-subscription$/, "").replace(/-/g, "_").toUpperCase();
+  const provider = name
+    .replace(/-subscription$/, "")
+    .replace(/-/g, "_")
+    .toUpperCase();
   return `SHIBA_${provider}_SUBSCRIPTION`;
 }
 
@@ -213,7 +238,11 @@ export function harnessRunsOn(harness: AgentHarness, runtime: RuntimeName): bool
  * registered for catalog/type surfaces but declare no runtimes.
  */
 export const SANDBOX_HARNESS_NAMES: readonly AgentHarnessName[] = Object.values(HARNESSES)
-  .filter((harness) => harnessRunsOn(harness, "sandbox") && HARNESS_GATES[harness.name as AgentHarnessName] === undefined)
+  .filter(
+    (harness) =>
+      harnessRunsOn(harness, "sandbox") &&
+      HARNESS_GATES[harness.name as AgentHarnessName] === undefined,
+  )
   .map((harness) => harness.name);
 
 /** Sandbox harnesses for this deployment — the always-on list plus any gated harness the flag enabled. */
@@ -228,7 +257,11 @@ export function sandboxHarnessNames(env: HarnessGateEnv): readonly AgentHarnessN
  * deploy default, then OpenCode. Invalid names throw here — before approval —
  * so a bad harness never surfaces as an exec error inside the container.
  */
-export function resolveRunHarness(input: string | undefined, envDefault: string | undefined, env?: HarnessGateEnv): AgentHarness {
+export function resolveRunHarness(
+  input: string | undefined,
+  envDefault: string | undefined,
+  env?: HarnessGateEnv,
+): AgentHarness {
   return resolveHarness(input !== undefined && input.trim() !== "" ? input : envDefault, env);
 }
 
@@ -236,14 +269,26 @@ export function resolveRunHarness(input: string | undefined, envDefault: string 
  * Hosts a run may reach: the SELECTED harness's provider host plus git.
  * Never the union across harnesses — deny-by-default stays deny-by-default.
  */
-export function allowedHostsFor(harness: AgentHarness, model: string, input?: Pick<CodingTaskInput, "codexAuthMode" | "executionTarget">): string[] {
+export function allowedHostsFor(
+  harness: AgentHarness,
+  model: string,
+  input?: Pick<CodingTaskInput, "codexAuthMode" | "executionTarget" | "route">,
+): string[] {
   const providerHosts =
     harness.name === "codex-subscription" && input && usesCodexDeviceAuth(input)
       ? [...CODEX_DEVICE_AUTH_HOSTS]
       : harness.egressHosts(model);
-  return input?.executionTarget?.kind === "artifact-workspace"
-    ? [...providerHosts]
-    : [...providerHosts, ...GIT_EGRESS_HOSTS];
+  const hosts =
+    input?.executionTarget?.kind === "artifact-workspace"
+      ? [...providerHosts]
+      : [...providerHosts, ...GIT_EGRESS_HOSTS];
+  // A frozen custom endpoint route adds exactly its pinned host — the pin is
+  // the queue-time server resolution, never the user-controlled model text.
+  const customHost = input?.route?.customEndpoint?.host;
+  if (customHost !== undefined && !hosts.includes(customHost)) {
+    hosts.push(customHost);
+  }
+  return hosts;
 }
 
 export type { AgentHarness };

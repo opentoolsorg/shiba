@@ -24,16 +24,16 @@
  */
 import type { CodingTaskInput, CodingTaskResult } from "../opencode-input.js";
 import { DUMMY_PROVIDER_KEY } from "../provider-gateway.js";
-import { sanitizedEventText, type HarnessTextSanitizer } from "./event-sanitizer.js";
+import { type HarnessTextSanitizer, sanitizedEventText } from "./event-sanitizer.js";
 import {
-  assertSupportedModel,
-  PROVIDER_HOSTS,
-  PROVIDER_KEY_ENV,
   type AgentHarness,
   type AgentHarnessName,
-  type HarnessConfigFile,
+  assertSupportedModel,
   type HarnessCapabilities,
+  type HarnessConfigFile,
   type HarnessEvent,
+  PROVIDER_HOSTS,
+  PROVIDER_KEY_ENV,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
@@ -97,6 +97,14 @@ export interface AcpHarnessSpec {
    * as env() — `configPath` is the first emitted file's path.
    */
   readonly extraEnv?: (input: CodingTaskInput, configPath: string | null) => Record<string, string>;
+  /**
+   * Per-run outbound-handler overrides (custom endpoint lanes pin their
+   * frozen host through the customEndpoint handler). Mirrors the optional
+   * AgentHarness method; absent lanes declare no swaps.
+   */
+  readonly egressOverrides?: (
+    input: CodingTaskInput,
+  ) => { host: string; handler: string; params?: Record<string, string> }[];
 }
 
 export class AcpEventError extends Error {
@@ -122,7 +130,11 @@ export function acpDriverPath(sandboxId: string): string {
 }
 
 /** Parse one NDJSON line the shared driver printed. */
-export function parseAcpDriverEvent(line: string, agent: string, sanitize?: HarnessTextSanitizer): HarnessEvent | null {
+export function parseAcpDriverEvent(
+  line: string,
+  agent: string,
+  sanitize?: HarnessTextSanitizer,
+): HarnessEvent | null {
   const trimmed = line.trim();
   if (!trimmed) return null;
   let event: unknown;
@@ -156,6 +168,11 @@ export class AcpHarness implements AgentHarness {
 
   egressHosts(model: string): string[] {
     const provider = assertSupportedModel(this.name, this.spec.providers, model);
+    // Custom endpoints carry no static host: the frozen route pin's host is
+    // added per run by allowedHostsFor — never derived from the model text.
+    if (provider === "custom") {
+      return [...(this.spec.extraEgress ?? [])];
+    }
     const hosts = [PROVIDER_HOSTS[provider] as string, ...(this.spec.extraEgress ?? [])];
     if (provider === "opencode-go") {
       hosts.push("api.deepseek.com");
@@ -193,6 +210,10 @@ export class AcpHarness implements AgentHarness {
 
   buildArgv(input: CodingTaskInput, _workdir: string): string[] {
     return ["node", acpDriverPath(input.sandboxId)];
+  }
+
+  egressOverrides(input: CodingTaskInput) {
+    return this.spec.egressOverrides?.(input) ?? [];
   }
 
   parseEvent(line: string, sanitize?: HarnessTextSanitizer): HarnessEvent | null {

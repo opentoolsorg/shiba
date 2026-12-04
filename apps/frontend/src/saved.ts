@@ -26,6 +26,10 @@ export interface SavedSkill {
 }
 
 export interface LegacySavedSkill { id: string; name: string; repoUrl?: string; notes?: string; }
+export function activeSkillPin(skill: Pick<SavedSkill, "id" | "version" | "activeVersion">): { skillId: string; version: number } {
+  return { skillId: skill.id, version: skill.activeVersion ?? skill.version };
+}
+
 export interface SavedSkillsSnapshot {
   skills: SavedSkill[];
   loading: boolean;

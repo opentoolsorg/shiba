@@ -55,7 +55,7 @@ async function exercise(change = "valid") {
 
 describe("separate mock publication decision", () => {
   it("approves only the exact pending action after completed coding and before publication", async () => {
-    expect(await exercise()).toMatchObject({ code: 0, decisions: [{ threadKey: "default", approvalId: "pr-publish:agent-tool:a1", approved: true }] });
+    expect(await exercise()).toMatchObject({ code: 0, decisions: [{ threadKey: "default", approvalId: "pr-publish:agent-tool:a1", approved: true, expectedInputHash: "f702a3a2c9c2c586b3f37f2efc456d44a1ad205c3b0c00c14fb32c0af9007c56" }] });
   });
   it.each(["live", "containers", "standin"])("refuses %s mode before reading or deciding any action", async (mode) => {
     expect(await exercise(mode)).toEqual({ code: 1, reads: 0, decisions: [] });

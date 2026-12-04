@@ -27,6 +27,33 @@ export function isReasoningEffort(value: unknown): value is ReasoningEffort {
 }
 
 /**
+ * The frozen custom-endpoint pin of an approved route: the endpoint's base
+ * URL and host as resolved server-side at queue time. Egress and the harness
+ * config read these — never the user-controlled model text.
+ */
+export interface CustomEndpointRoutePin {
+  connectionId: string;
+  baseURL: string;
+  host: string;
+  /** Endpoint label frozen with the route so the approval names the selected connection. */
+  label?: string;
+  /** Exact normalized path prefix egress enforces (`/` means origin-wide). */
+  pathPrefix?: string;
+}
+
+export function isCustomEndpointRoutePin(value: unknown): value is CustomEndpointRoutePin {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const pin = value as Record<string, unknown>;
+  return (
+    typeof pin.connectionId === "string" &&
+    typeof pin.baseURL === "string" &&
+    typeof pin.host === "string" &&
+    (pin.label === undefined || typeof pin.label === "string") &&
+    (pin.pathPrefix === undefined || typeof pin.pathPrefix === "string")
+  );
+}
+
+/**
  * The frozen, approval-gated route for one coding run. `connectionId` null
  * = the deployment's implicit gateway/secret default for the resolved
  * provider.
@@ -39,6 +66,11 @@ export interface ApprovedRoute {
   policyVersion: number;
   /** Absent = the harness/model default. Hashed with the route like every other field. */
   reasoningEffort?: ReasoningEffort;
+  /**
+   * Present only for `custom/<connectionId>/<model>` routes: the endpoint
+   * pin frozen at queue time. Hashed with the route like every other field.
+   */
+  customEndpoint?: CustomEndpointRoutePin;
 }
 
 export function isApprovedRoute(value: unknown): value is ApprovedRoute {
@@ -50,13 +82,20 @@ export function isApprovedRoute(value: unknown): value is ApprovedRoute {
     typeof route.modelId === "string" &&
     typeof route.harness === "string" &&
     typeof route.policyVersion === "number" &&
-    (route.reasoningEffort === undefined || isReasoningEffort(route.reasoningEffort))
+    (route.reasoningEffort === undefined || isReasoningEffort(route.reasoningEffort)) &&
+    (route.customEndpoint === undefined || isCustomEndpointRoutePin(route.customEndpoint))
   );
 }
 
 /** Human-readable route summary for approval cards and run receipts. */
 export function describeRoute(route: ApprovedRoute, connectionName?: string | null): string {
-  const via = connectionName ?? route.connectionId ?? "deployment default";
   const effort = route.reasoningEffort !== undefined ? ` · effort ${route.reasoningEffort}` : "";
+  if (route.customEndpoint !== undefined) {
+    const pin = route.customEndpoint;
+    const path = pin.pathPrefix && pin.pathPrefix !== "" ? pin.pathPrefix : "/";
+    const label = connectionName ?? pin.label ?? pin.connectionId;
+    return `${route.harness} · ${route.modelId}${effort} · via ${label} · endpoint ${pin.baseURL} · host ${pin.host} · path ${path}`;
+  }
+  const via = connectionName ?? route.connectionId ?? "deployment default";
   return `${route.harness} · ${route.modelId}${effort} · via ${via}`;
 }

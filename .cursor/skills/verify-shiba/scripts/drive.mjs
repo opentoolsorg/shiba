@@ -117,6 +117,7 @@ try {
     }
     const queued = await queueRes.json();
     result.approvalId = queued.approvalId;
+    result.approvalInputHash = queued.approvalInputHash;
     if (queued.approvalId) result.codingRunId = runIdForApproval(queued.approvalId);
     result.queuedViaRunsApi = true;
     await page.goto(`${url}?tab=approvals`, { waitUntil: "domcontentloaded" });
@@ -168,6 +169,7 @@ try {
             threadKey: "default",
             approvalId: result.approvalId,
             approved: true,
+            expectedInputHash: result.approvalInputHash,
           },
         });
         result.approveViaApi = true;

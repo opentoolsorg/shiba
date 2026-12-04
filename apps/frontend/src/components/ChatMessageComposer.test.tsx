@@ -95,6 +95,11 @@ describe("ChatMessageComposer", () => {
     expect(screen.getByRole("button", { name: "Mention" })).toBeTruthy();
   });
 
+  it("locks the textbox while busy outside streaming, when there is no queued-follow-up path", () => {
+    render(<ChatMessageComposer value="Draft" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={true} streaming={false} failed={false} />);
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
+  });
+
   it("keeps the textbox editable while a response is streaming", () => {
     render(<ChatMessageComposer value="Draft" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={true} streaming={true} failed={false} />);
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type JSX } from "react";
 import type { FounderEvidenceOptions, FounderEvidenceInput, FounderEvidenceReceipt, FounderEvidencePreview, FounderEvidenceRecord, FounderEvidenceSummary } from "@shiba/shared";
 import { FounderEvidenceClient } from "../founder-evidence-client";
 import { ReportSlackDisclosure } from "./ReportSlackDisclosure";
+import { MarkdownPreview } from "./TaskDetailSections";
 
 const BUTTON = "min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]";
 const FIELD = "mt-1 min-h-11 min-w-0 w-full border border-[var(--input-line)] bg-[var(--paper)] px-3 py-2 text-xs";
@@ -152,7 +153,7 @@ function FounderEvidenceReportsContent({ workspaceId, libraryId, name, onClose }
     </>}
     {content && <div className="mt-4 min-w-0 border-t border-[var(--line)] pt-3"><h5 className="font-semibold">{record ? "Private saved evidence" : "Review exact evidence preview"}</h5><p className="mt-2">Expires {new Date(content.expiresAt).toISOString()}</p><p className="mt-2 break-all font-mono">Report hash {content.reportHash}</p>
       <div className="mt-3 flex flex-wrap gap-2"><button type="button" className={BUTTON} aria-pressed={format === "markdown"} onClick={() => setFormat("markdown")}>Markdown</button><button type="button" className={BUTTON} aria-pressed={format === "json"} onClick={() => setFormat("json")}>JSON</button></div>
-      <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words" data-testid="evidence-content">{format === "markdown" ? content.markdown : content.json}</pre>
+      <div className="mt-3 max-h-96 overflow-auto break-words" data-testid="evidence-content">{format === "markdown" ? <MarkdownPreview source={content.markdown} allowMailto={false} /> : <pre className="whitespace-pre-wrap">{content.json}</pre>}</div>
       {preview && <><label className="mt-3 flex min-h-11 gap-2"><input type="checkbox" checked={reviewed} disabled={busy || needsRefresh || preview.expiresAt <= Date.now()} onChange={(event) => setReviewed(event.target.checked)} />I reviewed these exact stored excerpts, source hashes, limitations and expiry. Save this report privately.</label><button type="button" className={BUTTON} disabled={busy || needsRefresh || !reviewed || !preview.canCreate || preview.expiresAt <= Date.now()} onClick={create}>Create reviewed private report</button></>}
       {record && <div className="mt-3 flex flex-wrap gap-2"><button type="button" className={BUTTON} disabled={busy || needsRefresh || !record.canRead || record.expiresAt <= Date.now()} onClick={() => transfer("copy")}>Copy verified report</button><button type="button" className={BUTTON} disabled={busy || needsRefresh || !record.canRead || record.expiresAt <= Date.now()} onClick={() => transfer("download")}>Download verified report</button>{record.canRevoke && <button type="button" className={BUTTON} disabled={busy} onClick={() => revoke(record)}>Revoke private report</button>}</div>}
       {record && <button type="button" className={`${BUTTON} mt-3`} disabled={busy || needsRefresh || !record.canRead || record.expiresAt <= Date.now()} onClick={() => setSharing(true)}>Review separate Slack disclosure</button>}

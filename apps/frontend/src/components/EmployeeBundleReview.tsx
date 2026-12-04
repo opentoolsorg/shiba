@@ -76,7 +76,7 @@ export function EmployeeBundleReview({ recipe, onClose, onImported, workspaceId,
 export function EmployeeBundleExport({ employeeId, expectedVersion, onClose, workspaceId }: {
   employeeId: string; expectedVersion: number; onClose: () => void; workspaceId?: string;
 }): JSX.Element {
-  const [skills, setSkills] = useState<Array<{ id: string; version: number; name: string }>>([]);
+  const [skills, setSkills] = useState<Array<{ id: string; version: number; activeVersion?: number; name: string }>>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [output, setOutput] = useState("");
   const [message, setMessage] = useState("");
@@ -87,7 +87,7 @@ export function EmployeeBundleExport({ employeeId, expectedVersion, onClose, wor
     void fetch("/api/skills?limit=50", { headers: teamWorkspaceHeaders(workspaceId) }).then(async (response) => {
       if (!response.ok) throw new Error("Could not load readable active skill versions.");
       const value = await response.json() as { skills?: Array<{ id: string; version: number; activeVersion?: number; status: string; name: string }> };
-      if (current) setSkills((value.skills ?? []).filter((item) => item.status === "active" && item.version === item.activeVersion));
+      if (current) setSkills((value.skills ?? []).filter((item) => item.status === "active" && typeof item.activeVersion === "number"));
     }).catch((error: unknown) => { if (current) setMessage(error instanceof Error ? error.message : "Skills unavailable."); });
     return () => { current = false; };
   }, [workspaceId, employeeId]);
@@ -95,7 +95,7 @@ export function EmployeeBundleExport({ employeeId, expectedVersion, onClose, wor
     setBusy(true); setMessage(""); setOutput("");
     try {
       const value = await post<{ recipe: unknown }>("export", { employeeId, expectedVersion,
-        skillPins: skills.filter((skill) => selected.includes(skill.id)).map((skill) => ({ skillId: skill.id, version: skill.version })) }, workspaceId);
+        skillPins: skills.filter((skill) => selected.includes(skill.id)).map((skill) => ({ skillId: skill.id, version: skill.activeVersion ?? skill.version })) }, workspaceId);
       setOutput(JSON.stringify(validateEmployeeBundle(value.recipe), null, 2));
     } catch (error) { setMessage(error instanceof Error ? error.message : "Export unavailable."); }
     finally { setBusy(false); }
@@ -103,7 +103,7 @@ export function EmployeeBundleExport({ employeeId, expectedVersion, onClose, wor
   return <section aria-label="Export employee bundle" className="mt-4 border border-[var(--border-1)] p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Export owned bot recipe</h3><button type="button" className={button} onClick={onClose}>Close export</button></div>
     <p className="mt-2 text-xs">Choose up to five currently active readable skill versions from the first 50 results. Only bots with recorded personal ownership can be exported. Review prose for private information before sharing.</p>
-    {skills.map((skill) => <label key={skill.id} className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={selected.includes(skill.id)} disabled={busy || (!selected.includes(skill.id) && selected.length >= 5)} onChange={(event) => { setOutput(""); setSelected((old) => event.target.checked ? [...old, skill.id] : old.filter((id) => id !== skill.id)); }}/>{skill.name} · v{skill.version}</label>)}
+    {skills.map((skill) => <label key={skill.id} className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={selected.includes(skill.id)} disabled={busy || (!selected.includes(skill.id) && selected.length >= 5)} onChange={(event) => { setOutput(""); setSelected((old) => event.target.checked ? [...old, skill.id] : old.filter((id) => id !== skill.id)); }}/>{skill.name} · v{skill.activeVersion ?? skill.version}</label>)}
     <button type="button" className={`${button} mt-2`} disabled={busy} onClick={() => void exportRecipe()}>{busy ? "Exporting…" : "Prepare bundle JSON"}</button>
     {message ? <p role="status" className="mt-2 text-xs">{message}</p> : null}
     {output ? <><textarea aria-label="Exported employee bundle JSON" readOnly value={output} rows={10} className="mt-3 w-full border border-[var(--border-1)] bg-[var(--bg)] p-2 font-mono text-xs"/><button type="button" className={button} onClick={() => { void navigator.clipboard.writeText(output).then(() => setMessage("Bundle JSON copied."), () => setMessage("Clipboard unavailable. Select and copy the JSON.")); }}>Copy bundle JSON</button></> : null}

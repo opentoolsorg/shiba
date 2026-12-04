@@ -1,21 +1,25 @@
-import { userOAuthStatus, userProviderOAuthReady } from "./user-provider-oauth-store.js";
-import { readUserProviderSecret, type UserSecretKind } from "./user-provider-keys.js";
+import { type ExecutionTarget, verifyStandinEnabled } from "@shiba/shared";
+import { assertHarnessAuthorized } from "./auth/index.js";
+import { revalidateCustomEndpointRoute } from "./custom-endpoints.js";
 /**
  * Fail-closed checks before a run is queued or an approval card is minted.
  * Surfaces the same credential gaps the setup doctor reports — never after
  * human approval inside a container.
  */
 import type { Env } from "./env.js";
-import { assertHarnessAuthorized } from "./auth/index.js";
 import { agentCliCatalog } from "./harness/catalog.js";
 import { resolveHarness } from "./harness/index.js";
+import {
+  HOSTED_PROVIDER_KILL_SWITCH_MESSAGE,
+  isHostedProviderAccessStopped,
+} from "./hosted-provider-kill-switch.js";
 import type { ApprovedRoute } from "./model-connections.js";
 import { validateConnectionModel } from "./model-connections.js";
 import type { ModelConfigSnapshot } from "./model-policy.js";
 import type { CodingTaskInput } from "./opencode-input.js";
-import { verifyStandinEnabled, type ExecutionTarget } from "@shiba/shared";
 import { assertSandboxRunPreflight, DEFAULT_CODING_RUN_FEATURES } from "./sandbox/preflight.js";
-import { HOSTED_PROVIDER_KILL_SWITCH_MESSAGE, isHostedProviderAccessStopped } from "./hosted-provider-kill-switch.js";
+import { readUserProviderSecret, type UserSecretKind } from "./user-provider-keys.js";
+import { userOAuthStatus, userProviderOAuthReady } from "./user-provider-oauth-store.js";
 
 export interface RunPreflightInput {
   harness: string;
@@ -34,7 +38,10 @@ export interface RunPreflightInput {
 
 function minimalCodingInput(params: RunPreflightInput): CodingTaskInput {
   return {
-    repoUrl: params.executionTarget?.kind === "artifact-workspace" ? "" : params.repoUrl ?? "https://github.com/example/repo",
+    repoUrl:
+      params.executionTarget?.kind === "artifact-workspace"
+        ? ""
+        : (params.repoUrl ?? "https://github.com/example/repo"),
     task: "preflight",
     baseBranch: "main",
     publishPullRequest: params.publishPullRequest ?? false,
@@ -59,10 +66,20 @@ export async function assertModelRunPreflight(
 ): Promise<void> {
   const harness = resolveHarness(params.harness, env);
 
-  if (params.route.connectionId !== null) {
+  if (params.route.customEndpoint !== undefined) {
+    // Custom endpoints never join the ModelConfig catalog: the pin frozen
+    // into the route is the connection. Existence, ownership, and the key
+    // are rechecked against the per-user store — fail closed when any moved.
+    const problem = await revalidateCustomEndpointRoute(env, params.initiatorUserId, params.route);
+    if (problem !== null) {
+      throw new Error(problem);
+    }
+  } else if (params.route.connectionId !== null) {
     const connection = snapshot.connections.find((c) => c.id === params.route.connectionId);
     if (!connection) {
-      throw new Error("The selected model connection no longer exists — pick another in the composer or Settings.");
+      throw new Error(
+        "The selected model connection no longer exists — pick another in the composer or Settings.",
+      );
     }
     if (connection.status !== "ready") {
       throw new Error(
@@ -78,7 +95,9 @@ export async function assertModelRunPreflight(
 
   const catalog = agentCliCatalog(env).find((entry) => entry.id === harness.name);
   if (catalog?.credential.kind === "worker-secret" && catalog.credential.configured === false) {
-    const hint = catalog.credential.setupHint ?? `Set the ${catalog.credential.label} secret on this deployment.`;
+    const hint =
+      catalog.credential.setupHint ??
+      `Set the ${catalog.credential.label} secret on this deployment.`;
     throw new Error(
       `Harness ${JSON.stringify(harness.name)} is missing ${catalog.credential.label}. ${hint}`,
     );
@@ -86,27 +105,56 @@ export async function assertModelRunPreflight(
 
   const localDaemon = params.runtime === "local";
   const personalKinds: Record<string, UserSecretKind> = {
-    openai: "openai-api", anthropic: "anthropic-api", google: "google", xai: "xai",
-    openrouter: "openrouter", groq: "groq", "github-copilot": "copilot", opencode: "opencode",
-    "kimi-code": "kimi", meta: "meta",
-    deepseek: "deepseek", zai: "zai", minimax: "minimax", qwen: "qwen", mistral: "mistral",
+    openai: "openai-api",
+    anthropic: "anthropic-api",
+    google: "google",
+    xai: "xai",
+    openrouter: "openrouter",
+    groq: "groq",
+    "github-copilot": "copilot",
+    opencode: "opencode",
+    "kimi-code": "kimi",
+    meta: "meta",
+    deepseek: "deepseek",
+    zai: "zai",
+    minimax: "minimax",
+    qwen: "qwen",
+    mistral: "mistral",
   };
   const keyKind = personalKinds[params.codingModel.split("/")[0]!];
-  const personalKey = params.initiatorUserId && keyKind
-    ? await readUserProviderSecret(env, params.initiatorUserId, keyKind) : null;
-  const personalOAuth = params.initiatorUserId && keyKind === "xai" && userProviderOAuthReady(env)
-    ? (await userOAuthStatus(env, params.initiatorUserId, "xai")).connected : false;
-  if (params.initiatorUserId && keyKind && !personalKey && !personalOAuth &&
-    params.route.connectionId === null && !localDaemon && !verifyStandinEnabled(env)) {
+  const personalKey =
+    params.initiatorUserId && keyKind
+      ? await readUserProviderSecret(env, params.initiatorUserId, keyKind)
+      : null;
+  const personalOAuth =
+    params.initiatorUserId && keyKind === "xai" && userProviderOAuthReady(env)
+      ? (await userOAuthStatus(env, params.initiatorUserId, "xai")).connected
+      : false;
+  if (
+    params.initiatorUserId &&
+    keyKind &&
+    !personalKey &&
+    !personalOAuth &&
+    params.route.connectionId === null &&
+    !localDaemon &&
+    !verifyStandinEnabled(env)
+  ) {
     throw new Error("Connect this provider in Settings → Providers before starting this task.");
   }
-  const hostedGateway = !localDaemon && (params.route.connectionId !== null ||
-    (catalog?.credential.kind === "ai-gateway-byok" && !personalKey && !personalOAuth));
+  const customEndpoint = params.route.customEndpoint !== undefined;
+  const hostedGateway =
+    !localDaemon &&
+    !customEndpoint &&
+    (params.route.connectionId !== null ||
+      (catalog?.credential.kind === "ai-gateway-byok" && !personalKey && !personalOAuth));
   if (hostedGateway && isHostedProviderAccessStopped(env)) {
-    throw new Error(`${HOSTED_PROVIDER_KILL_SWITCH_MESSAGE} Connect your own provider in Settings → Providers, or ask an admin to clear SHIBA_HOSTED_PROVIDER_KILL_SWITCH.`);
+    throw new Error(
+      `${HOSTED_PROVIDER_KILL_SWITCH_MESSAGE} Connect your own provider in Settings → Providers, or ask an admin to clear SHIBA_HOSTED_PROVIDER_KILL_SWITCH.`,
+    );
   }
   if (
     catalog?.credential.kind === "ai-gateway-byok" &&
+    !customEndpoint &&
     !env.AI_GATEWAY_TOKEN?.trim() &&
     !verifyStandinEnabled(env) &&
     !localDaemon &&
