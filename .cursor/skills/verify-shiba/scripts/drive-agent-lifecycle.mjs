@@ -237,7 +237,7 @@ try {
   await openAppView(page, "Approvals");
   const approvalCard = page.locator("div").filter({ has: page.getByRole("button", { name: "Approve", exact: true }) }).filter({ hasText: task }).last();
   await approvalCard.getByRole("button", { name: "Approve", exact: true }).waitFor();
-  await approvalCard.getByText("Bot profile v2", { exact: true }).waitFor();
+  await approvalCard.getByText("Employee profile v2", { exact: true }).waitFor();
   await page.screenshot({ path: resolve(output, "pending-approval.png"), fullPage: true });
   const approvalResponse = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/approvals" && response.request().method() === "POST");
   await approvalCard.getByRole("button", { name: "Approve", exact: true }).click();
@@ -265,7 +265,7 @@ try {
   await page.goto(new URL("/app/", base).href);
   await openAppView(page, "Chats");
   await openEmployeeThread(page, name, session.name);
-  await page.getByTestId("run-agent-version").filter({ hasText: "Bot profile v2" }).first().waitFor();
+  await page.getByTestId("run-agent-version").filter({ hasText: "Employee profile v2" }).first().waitFor();
   const reviewRead = await reviewReadPromise;
   assert.equal(new URL(reviewRead.url()).searchParams.get("session"), sessionId);
   assert.equal(reviewRead.status(), 200, "Named conversation review must resolve its own run");

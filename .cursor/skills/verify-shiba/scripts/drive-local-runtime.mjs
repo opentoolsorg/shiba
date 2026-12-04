@@ -189,7 +189,7 @@ async function queue(task){
 async function approveInUi(pointer){
   await openAppView(page, "Approvals");
   const card=page.locator('div').filter({has:page.getByRole('button',{name:'Approve',exact:true})}).filter({hasText:pointer.task}).last();
-  await card.getByText('Bot profile v1',{exact:true}).waitFor();
+  await card.getByText('Employee profile v1',{exact:true}).waitFor();
   if(marketing){
     const frozen=card.getByRole('list',{name:'Frozen required deliverables',exact:true});
     for(const file of marketingFiles)await frozen.getByText(file.path,{exact:true}).waitFor();
@@ -214,7 +214,7 @@ if(marketing){
   assert.deepEqual(completed.expectedDeliverables,marketingFiles.map(file=>file.path));
   for(const file of marketingFiles)assert.equal(await readFile(path.join(work,file.path),'utf8'),file.content,'Native daemon workspace contains the approved marketing file');
 }
-await reopenThread();await page.getByTestId('run-agent-version').filter({hasText:'Bot profile v1'}).first().waitFor();await page.screenshot({path:artifactDir+'/completed-local-bot.png',fullPage:true});passed('Completed bot run and version render in the real conversation UI');
+await reopenThread();await page.getByTestId('run-agent-version').filter({hasText:'Employee profile v1'}).first().waitFor();await page.screenshot({path:artifactDir+'/completed-local-bot.png',fullPage:true});passed('Completed bot run and version render in the real conversation UI');
 let deliverableEvidence;
 if(marketing){
   // Recreate page state before reading retained results: these links must survive a refresh.
