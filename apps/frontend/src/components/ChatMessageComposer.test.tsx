@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatMessageComposer } from "./ChatMessageComposer";
 
@@ -187,5 +187,24 @@ describe("ChatMessageComposer", () => {
     };
     render(<ChatMessageComposer value="" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={false} streaming={false} failed={false} queue={queue} />);
     expect(screen.getByRole("group", { name: "Queued messages" }).textContent).toContain("Paused until you send a message");
+  });
+
+  it("picks a Create output from the keyboard and clears it when the active one is chosen again", async () => {
+    const onCreateChange = vi.fn();
+    const props = { value: "", onChange: vi.fn(), onSubmit: vi.fn(), onStop: vi.fn(), onRetry: vi.fn(), busy: false, streaming: false, failed: false, onCreateChange };
+    const view = render(<ChatMessageComposer {...props} />);
+    const choose = async (name: string) => {
+      const trigger = screen.getByRole("button", { name: "Add to message" });
+      trigger.focus();
+      await act(async () => { fireEvent.keyDown(trigger, { key: "ArrowDown" }); });
+      await act(async () => { screen.getByRole("menuitemradio", { name }).focus(); });
+      await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: "Enter" }); });
+    };
+    await choose("Report");
+    expect(onCreateChange).toHaveBeenLastCalledWith("report");
+    expect(screen.queryByRole("menu")).toBeNull();
+    view.rerender(<ChatMessageComposer {...props} createChoice="report" />);
+    await choose("Report");
+    expect(onCreateChange).toHaveBeenLastCalledWith(undefined);
   });
 });

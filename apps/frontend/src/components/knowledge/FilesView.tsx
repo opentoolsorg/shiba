@@ -9,6 +9,8 @@ import { LoadErrorState } from "../LoadErrorState";
 import { FileAppPreview } from "./FileAppPreview";
 import { MarkdownPreview } from "../TaskDetailSections";
 import { queueNewNoteIntent } from "./new-note-intent";
+import { Popover, PopoverContent, PopoverTitle } from "@ui-sdk/react/popover";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/Menu";
 
 type FolderRow = { id: string; name: string; parent_id?: string | null };
 
@@ -165,8 +167,6 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   const inputRef = useRef<HTMLInputElement>(null);
   const folderUploadRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadingRef = useRef(false);
   const fileRequest = useRef(0);
   const folderRequest = useRef(0);
@@ -174,15 +174,13 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   const [busy, setBusy] = useState(false);
   const [layout, setLayout] = useState<"list" | "cards">("list");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createAnchor, setCreateAnchor] = useState<HTMLElement | null>(null);
   const [folderFormOpen, setFolderFormOpen] = useState(false);
   const [fileFormOpen, setFileFormOpen] = useState(false);
-  const [uploadOpen, setUploadOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
-  const [moveMenuFor, setMoveMenuFor] = useState<string | null>(null);
   const [selectedFileId, setSelectedFileId] = useState<string | null>(() =>
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("file"),
   );
@@ -242,10 +240,8 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   function openFolder(id: string) {
     setFolderId(id);
-    setCreateOpen(false);
     setFolderFormOpen(false);
     setFileFormOpen(false);
-    setUploadOpen(false);
     exitSelectMode();
     closeFile();
   }
@@ -332,12 +328,6 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   }, [searchOpen]);
 
   useEffect(() => {
-    if (!createOpen) return;
-    if (fileFormOpen) fileInputRef.current?.focus();
-    else if (folderFormOpen) folderInputRef.current?.focus();
-  }, [createOpen, fileFormOpen, folderFormOpen]);
-
-  useEffect(() => {
     if (!files.some((file) => file.ingestion.state === "pending" || file.ingestion.state === "processing")) return;
     const timer = setInterval(() => { void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load.")); }, 3000);
     return () => clearInterval(timer);
@@ -421,7 +411,6 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Folder create failed.");
       setFolderName("");
-      setCreateOpen(false);
       setFolderFormOpen(false);
       await loadFolders();
     } catch (err: unknown) {
@@ -450,7 +439,6 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       const body = await response.json().catch(() => ({})) as { file?: KnowledgeFile; error?: string };
       if (!response.ok || !body.file) throw new Error(body.error ?? "File create failed.");
       setFileName("");
-      setCreateOpen(false);
       setFileFormOpen(false);
       await load();
       openFile(body.file);
@@ -545,7 +533,6 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       });
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(result.error ?? (method === "DELETE" ? "File could not be deleted." : "File could not be moved."));
-      setMoveMenuFor(null);
       if (method === "DELETE" && selectedFileId === file.id) closeFile();
       await load();
       return true;
@@ -651,7 +638,6 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   function exitSelectMode() {
     setSelectMode(false);
     setSelectedIds(new Set());
-    setMoveMenuFor(null);
   }
 
   async function deleteSelectedFiles() {
@@ -690,24 +676,15 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   }
 
   function moveControls(file: KnowledgeFile) {
-    return <div className="relative shrink-0">
-      <button type="button" aria-label={`Move ${file.name}`} title="Move file" disabled={busy} onClick={(event) => {
-        event.stopPropagation();
-        setMoveMenuFor((current) => current === file.id ? null : file.id);
-      }} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+    return <Menu>
+      <MenuTrigger aria-label={`Move ${file.name}`} title="Move file" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
         <FolderInput size={13} />
-      </button>
-      {moveMenuFor === file.id ? <div role="menu" aria-label={`Move ${file.name} to folder`} className="absolute right-0 top-full z-30 mt-1 w-44 rounded-lg border border-[var(--border-1)] bg-[var(--card)] py-1 shadow-lg">
-        <button type="button" role="menuitem" className="block w-full px-2.5 py-1.5 text-left text-xs hover:bg-[var(--card-hover)]" onClick={(event) => {
-          event.stopPropagation();
-          void mutateFile(file, "PATCH", { folderId: null });
-        }}>All files</button>
-        {folders.map((folder) => <button key={folder.id} type="button" role="menuitem" className="block w-full truncate px-2.5 py-1.5 text-left text-xs hover:bg-[var(--card-hover)]" onClick={(event) => {
-          event.stopPropagation();
-          void mutateFile(file, "PATCH", { folderId: folder.id });
-        }}>{folderPathLabel(folder, folders)}</button>)}
-      </div> : null}
-    </div>;
+      </MenuTrigger>
+      <MenuContent align="end" onClick={(event) => event.stopPropagation()} aria-label={`Move ${file.name} to folder`} className="w-44 text-xs">
+        <MenuItem value="all-files" onSelect={() => void mutateFile(file, "PATCH", { folderId: null })}>All files</MenuItem>
+        {folders.map((folder) => <MenuItem key={folder.id} value={folder.id} onSelect={() => void mutateFile(file, "PATCH", { folderId: folder.id })}><span className="truncate">{folderPathLabel(folder, folders)}</span></MenuItem>)}
+      </MenuContent>
+    </Menu>;
   }
 
   function deleteControl(file: KnowledgeFile) {
@@ -1030,51 +1007,47 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             <button type="button" title="List" aria-label="List layout" aria-pressed={layout === "list"} onClick={() => setLayout("list")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "list" ? "bg-[var(--card)] text-[var(--fg)] shadow-xs" : "text-[var(--muted-light)] hover:text-[var(--fg)]"}`}><List size={14} /></button>
             <button type="button" title="Cards" aria-label="Cards layout" aria-pressed={layout === "cards"} onClick={() => setLayout("cards")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "cards" ? "bg-[var(--card)] text-[var(--fg)] shadow-xs" : "text-[var(--muted-light)] hover:text-[var(--fg)]"}`}><LayoutGrid size={14} /></button>
           </div>
-          <div className="relative">
-            <button type="button" title="Create" aria-label="Create folder" aria-expanded={createOpen} aria-haspopup="menu" disabled={showArchived} onClick={() => {
-                setCreateOpen((open) => !open);
-                setFolderFormOpen(false);
-                setFileFormOpen(false);
-                setUploadOpen(false);
-              }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+          <Menu>
+            <MenuTrigger ref={setCreateAnchor} title="Create" aria-label="Create folder" disabled={showArchived} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
               <Plus size={15} />
-            </button>
-            {createOpen ? <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-40 rounded-lg border border-[var(--border-1)] bg-[var(--card)] py-1 shadow-lg">
-              {!folderFormOpen && !fileFormOpen ? <>
-                <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => {
-                  setCreateOpen(false);
-                  setFolderFormOpen(false);
-                  setFileFormOpen(false);
-                  if (onNavigate) queueNewNoteIntent(scope);
-                  onNavigate?.("notes");
-                }}>
-                  <BookOpen size={13} /> New Note
-                </button>
-                <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => setFileFormOpen(true)}>
-                  <FileText size={13} /> New File
-                </button>
-                <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => setFolderFormOpen(true)}>
-                  <FolderPlus size={13} /> New Folder
-                </button>
-              </> : fileFormOpen ? <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
+            </MenuTrigger>
+            <MenuContent align="end" finalFocus={() => fileFormOpen || folderFormOpen ? null : createAnchor} className="w-40 text-xs">
+              <MenuItem value="note" className="gap-2" onSelect={() => {
+                if (onNavigate) queueNewNoteIntent(scope);
+                onNavigate?.("notes");
+              }}>
+                <BookOpen size={13} /> New Note
+              </MenuItem>
+              <MenuItem value="file" className="gap-2" onSelect={() => setFileFormOpen(true)}>
+                <FileText size={13} /> New File
+              </MenuItem>
+              <MenuItem value="folder" className="gap-2" onSelect={() => setFolderFormOpen(true)}>
+                <FolderPlus size={13} /> New Folder
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+          <Popover open={fileFormOpen || folderFormOpen} onOpenChange={(open) => { if (!open) { setFileFormOpen(false); setFolderFormOpen(false); } }}>
+            <PopoverContent anchor={createAnchor} align="end" sideOffset={8} initialFocus="[data-autofocus]" className="z-50 w-52 rounded-xl border border-[var(--border-1)] bg-[var(--popover)] p-2 text-xs text-[var(--fg)] shadow-overlay">
+              <PopoverTitle className="sr-only">{fileFormOpen ? "New file" : "New folder"}</PopoverTitle>
+              {fileFormOpen ? <form className="flex items-center gap-1" onSubmit={(e) => {
                 e.preventDefault();
                 void createTextFile();
               }}>
-                <input ref={fileInputRef} aria-label="New file name" className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={fileName} onChange={(e) => setFileName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setCreateOpen(false); }} placeholder="filename.md" />
+                <input data-autofocus aria-label="New file name" className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="filename.md" />
                 <button type="submit" aria-label="Create named file" title="Create file" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" disabled={busy}>
                   <FileText size={13} />
                 </button>
-              </form> : <form className="flex items-center gap-1 px-2 py-1.5" onSubmit={(e) => {
+              </form> : <form className="flex items-center gap-1" onSubmit={(e) => {
                 e.preventDefault();
                 void createFolder();
               }}>
-                <input ref={folderInputRef} aria-label="New folder name" className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={folderName} onChange={(e) => setFolderName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setCreateOpen(false); }} placeholder="Folder name" />
+                <input data-autofocus aria-label="New folder name" className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="Folder name" />
                 <button type="submit" aria-label="Create named folder" title="Create folder" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" disabled={busy}>
                   <FolderPlus size={13} />
                 </button>
               </form>}
-            </div> : null}
-          </div>
+            </PopoverContent>
+          </Popover>
           <input ref={inputRef} type="file" multiple hidden aria-label="Upload files" disabled={busy} onChange={(e) => {
             if (e.currentTarget.files) void uploadFiles(e.currentTarget.files);
             e.currentTarget.value = "";
@@ -1083,30 +1056,19 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             if (e.currentTarget.files) void uploadFiles(e.currentTarget.files);
             e.currentTarget.value = "";
           }} />
-          <div className="relative">
-            <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" aria-label="Upload" title="Upload" aria-expanded={uploadOpen} aria-haspopup="menu" disabled={busy || showArchived} onClick={() => {
-              setUploadOpen((open) => !open);
-              setCreateOpen(false);
-              setFolderFormOpen(false);
-              setFileFormOpen(false);
-            }}>
+          <Menu>
+            <MenuTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" aria-label="Upload" title="Upload" disabled={busy || showArchived}>
               <Upload size={15} />
-            </button>
-            {uploadOpen ? <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-44 rounded-lg border border-[var(--border-1)] bg-[var(--card)] py-1 shadow-lg">
-              <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => {
-                setUploadOpen(false);
-                inputRef.current?.click();
-              }}>
+            </MenuTrigger>
+            <MenuContent align="end" className="w-44 text-xs">
+              <MenuItem value="file" className="gap-2" onSelect={() => inputRef.current?.click()}>
                 <FileText size={13} /> Upload File
-              </button>
-              <button type="button" role="menuitem" className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={() => {
-                setUploadOpen(false);
-                folderUploadRef.current?.click();
-              }}>
+              </MenuItem>
+              <MenuItem value="folder" className="gap-2" onSelect={() => folderUploadRef.current?.click()}>
                 <FolderPlus size={13} /> Upload Folder
-              </button>
-            </div> : null}
-          </div>
+              </MenuItem>
+            </MenuContent>
+          </Menu>
         </div>
       </header>
 
