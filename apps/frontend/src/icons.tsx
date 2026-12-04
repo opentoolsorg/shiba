@@ -114,7 +114,6 @@ import {
   PlugIcon,
   PlusSignIcon,
   Presentation01Icon,
-  RadioIcon,
   RefreshCwIcon,
   RobotIcon,
   RotateCcwIcon,
@@ -252,7 +251,6 @@ export const Pin = defineIcon("Pin", LicensePinIcon);
 export const Plug = defineIcon("Plug", PlugIcon);
 export const Plus = defineIcon("Plus", PlusSignIcon);
 export const Presentation = defineIcon("Presentation", Presentation01Icon);
-export const Radio = defineIcon("Radio", RadioIcon);
 export const RefreshCw = defineIcon("RefreshCw", RefreshCwIcon);
 export const Search = defineIcon("Search", Search01Icon);
 export const Server = defineIcon("Server", ServerIcon);

@@ -4,14 +4,14 @@ import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from
 import type { EmployeeRole } from "../employee-templates";
 import { AgentAvatar } from "./AgentAvatar";
 import { SideQuestion } from "./SideQuestion";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "./ui/Menu";
+import { SidebarToggle } from "./ui/ViewChrome";
 
 export type AgentChatParticipant = { id: string; name: string };
 export type AgentChatMenuAction = { label: string; onSelect: () => void; destructive?: boolean };
 
 const iconButton = "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 sm:min-w-9 touch:min-h-11 touch:min-w-11";
 const popover = "absolute right-4 top-full z-20 mt-1 w-56 max-w-[calc(100%-2rem)] rounded-xl border border-[var(--border-1)] bg-[var(--popover)] p-1.5 text-sm text-[var(--fg)] shadow-overlay sm:right-6 xl:right-0 xl:max-w-none";
-
-type OpenMenu = "actions" | "participants" | null;
 
 export function AgentChatHeader({
   agent,
@@ -25,6 +25,8 @@ export function AgentChatHeader({
   onOpenTaskDetails,
   thread,
   threadAccessory,
+  sidebarCollapsed = false,
+  onToggleSidebar,
 }: {
   agent: { id: string; name: string; role?: EmployeeRole; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice };
   participants: readonly AgentChatParticipant[];
@@ -38,20 +40,22 @@ export function AgentChatHeader({
   /** The open thread, so a reloaded or linked conversation says which one it is. */
   thread?: { name: string; state?: "idle" | "working" | "waiting" };
   threadAccessory?: ReactNode;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
 }): JSX.Element {
-  const [open, setOpen] = useState<OpenMenu>(null);
+  const [participantsOpen, setParticipantsOpen] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const id = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!participantsOpen) return;
     const closeOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(null);
+      if (!rootRef.current?.contains(event.target as Node)) setParticipantsOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      rootRef.current?.querySelector<HTMLButtonElement>(`[aria-controls="${id}-${open}"]`)?.focus();
-      setOpen(null);
+      rootRef.current?.querySelector<HTMLButtonElement>(`[aria-controls="${id}-participants"]`)?.focus();
+      setParticipantsOpen(false);
     };
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
@@ -59,21 +63,22 @@ export function AgentChatHeader({
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [open, id]);
+  }, [participantsOpen, id]);
 
-  const toggle = (menu: Exclude<OpenMenu, null>) => setOpen((current) => (current === menu ? null : menu));
   const count = participants.length;
 
   return (
-    <header ref={rootRef} className="relative flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[var(--border-1)] bg-[var(--chrome)] px-4 py-2 sm:flex-nowrap sm:px-6">
-      <nav aria-label="Breadcrumb" className={`min-w-0 ${thread ? "max-sm:w-full" : "flex-1"}`}>
+    <header ref={rootRef} className="relative flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[var(--border-1)] bg-[var(--chrome)] px-4 py-1 sm:flex-nowrap">
+      <div className={`flex min-w-0 items-center gap-2.5 ${thread ? "max-sm:w-full" : "flex-1"}`}>
+      {onToggleSidebar ? <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} /> : null}
+      <nav aria-label="Breadcrumb" className="min-w-0">
         <ol className="flex min-w-0 items-center gap-1.5 text-sm text-[var(--muted-foreground-2)]">
           <li className="hidden shrink-0 sm:block">{workspaceLabel}</li>
           <li aria-hidden="true" className="hidden sm:block"><ChevronRight className="size-3.5" /></li>
           <li className="shrink-0">
             {onOpenAgents ? (
-              <button type="button" onClick={onOpenAgents} className="rounded hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Agents</button>
-            ) : "Agents"}
+              <button type="button" onClick={onOpenAgents} className="rounded hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Employees</button>
+            ) : "Employees"}
           </li>
           <li aria-hidden="true" className="shrink-0"><ChevronRight className="size-3.5" /></li>
           {thread ? (
@@ -103,32 +108,31 @@ export function AgentChatHeader({
           )}
         </ol>
       </nav>
+      </div>
       <div className="flex shrink-0 items-center gap-1">
         {threadAccessory}
         {onOpenTaskDetails ? <button type="button" onClick={onOpenTaskDetails} className={iconButton}>Task details</button> : null}
         {sideQuestion ? <SideQuestion key={`${sideQuestion.employeeId}:${sideQuestion.threadId}`} {...sideQuestion} /> : null}
         {actions.length ? (
-          <div className="xl:relative">
-            <button type="button" className={iconButton} aria-label="Conversation actions" aria-haspopup="menu" aria-expanded={open === "actions"} aria-controls={`${id}-actions`} onClick={() => toggle("actions")}>
+          <Menu onOpenChange={(open) => { if (open) setParticipantsOpen(false); }}>
+            <MenuTrigger aria-label="Conversation actions" className={iconButton}>
               <MoreHorizontal aria-hidden="true" className="size-4" />
-            </button>
-            {open === "actions" ? (
-              <div id={`${id}-actions`} role="menu" aria-label="Conversation actions" className={popover}>
-                {actions.map((action) => (
-                  <button key={action.label} type="button" role="menuitem" onClick={() => { setOpen(null); action.onSelect(); }} className={`flex min-h-11 w-full items-center rounded-lg px-2.5 py-2 text-left hover:bg-[var(--secondary)] focus-visible:bg-[var(--secondary)] focus-visible:outline-none sm:min-h-0 touch:min-h-11 ${action.destructive ? "text-[var(--destructive)]" : ""}`}>
-                    {action.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+            </MenuTrigger>
+            <MenuContent align="end" className="w-56 max-w-[calc(100vw-2rem)]">
+              {actions.map((action) => (
+                <MenuItem key={action.label} value={action.label} destructive={action.destructive} onSelect={action.onSelect}>
+                  {action.label}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
         ) : null}
         <div className="xl:relative">
-          <button type="button" className={`${iconButton} border border-[var(--border-1)]`} aria-label={`${count} ${count === 1 ? "participant" : "participants"}`} aria-expanded={open === "participants"} aria-controls={`${id}-participants`} onClick={() => toggle("participants")}>
+          <button type="button" className={`${iconButton} border border-[var(--border-1)]`} aria-label={`${count} ${count === 1 ? "participant" : "participants"}`} aria-expanded={participantsOpen} aria-controls={`${id}-participants`} onClick={() => setParticipantsOpen((current) => !current)}>
             <Users aria-hidden="true" className="size-4" />
             <span className="tabular-nums text-xs">{count}</span>
           </button>
-          {open === "participants" ? (
+          {participantsOpen ? (
             <div id={`${id}-participants`} role="dialog" aria-label="Participants" className={`${popover} p-3`}>
               <p className="font-medium">Participants</p>
               <ul className="mt-2 space-y-2">

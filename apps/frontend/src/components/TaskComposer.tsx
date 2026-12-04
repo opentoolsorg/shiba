@@ -17,6 +17,7 @@ import {
   Bot,
   Check,
   ChevronDown,
+  ChevronRight,
   Cloud,
   Container,
   Cpu,
@@ -39,6 +40,7 @@ import {
   X,
 } from "lucide-react";
 import { Tooltip } from "./Tooltip";
+import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "./ui/Menu";
 import { AgentAvatar } from "./AgentAvatar";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "../repository-input";
 import { formatBytes } from "../ui-helpers";
@@ -315,6 +317,7 @@ const pillClass =
 const pillLabelClass = "truncate font-medium";
 const menuRowClass =
   "w-full min-h-11 flex items-center gap-2.5 px-3 py-1.5 text-left text-xs text-[var(--fg)] hover:bg-[var(--secondary-hover)] transition-colors cursor-pointer";
+const sdkRowClass = "text-xs";
 const menuIconClass = "size-3.5 text-[var(--icon-muted)] shrink-0";
 const menuCheckClass = "size-3.5 text-[var(--text-link)] shrink-0";
 const sectionLabelClass =
@@ -410,7 +413,6 @@ export function TaskComposer({
   const hero = variant === "hero";
 
   const [open, setOpen] = useState<PopoverKind>(null);
-  const [menuView, setMenuView] = useState<"root" | "skills" | "projects">("root");
   const [mentionFilter, setMentionFilter] = useState("");
   const [mentionIndex, setMentionIndex] = useState(0);
   const [repoFilter, setRepoFilter] = useState("");
@@ -545,7 +547,6 @@ export function TaskComposer({
       setOpen((current) => {
         const next = current === kind ? null : kind;
         if (next !== null) {
-          if (next !== "menu") setMenuView("root");
           if (next === "mention") {
             setMentionFilter("");
             setMentionIndex(0);
@@ -569,9 +570,12 @@ export function TaskComposer({
   );
   const close = useCallback(() => {
     setOpen(null);
-    setMenuView("root");
     setMentionFilter("");
   }, []);
+  const menuOpenChange = (kind: "menu" | "target" | "effort") => (next: boolean) => {
+    if (next) setOpen((current) => (current === kind ? current : kind));
+    else setOpen((current) => (current === kind ? null : current));
+  };
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -805,10 +809,10 @@ export function TaskComposer({
       <form data-testid="task-composer" aria-label="Connected app task composer" onSubmit={handleSubmit}
         className="w-full max-w-[640px] rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-4 flex flex-col gap-3">
         {workTargetPicker}
-        <p className="text-xs text-[var(--muted-foreground-2)]">Use this bot’s granted app tools or a linked first-task brief; no repository required. Sends and coding runs still need separate approval.</p>
+        <p className="text-xs text-[var(--muted-foreground-2)]">Use this employee’s granted app tools or a linked first-task brief; no repository required. Sends and coding runs still need separate approval.</p>
         <textarea ref={textareaRef} aria-label="Task description" value={task}
           onChange={(event) => onTaskChange(event.target.value)} onKeyDown={handleKeyDown}
-          placeholder="Describe the outcome using the app resources granted to this bot"
+          placeholder="Describe the outcome using the app resources granted to this employee"
           className="min-h-24 w-full resize-y bg-transparent text-sm text-[var(--fg)] focus:outline-none" />
         {blockedReason || appToolsWorkIssue ? <p role="status" className="text-xs text-[var(--warning-fg)]">{blockedReason ?? appToolsWorkIssue}</p> : null}
         <div className="flex items-center justify-between gap-3">
@@ -827,41 +831,35 @@ export function TaskComposer({
       <div className="flex flex-wrap items-center gap-1.5">
         {workTargetPicker}
         {!onAppToolsWorkChange && onExecutionTargetKindChange ? (
-          <div className="relative">
+          <Menu open={open === "target"} onOpenChange={menuOpenChange("target")}>
             <Tooltip content="Choose where this task produces its work" side="top">
-              <button
-                type="button"
+              <MenuTrigger
                 id={idFor("target-button")}
-                aria-haspopup="menu"
-                aria-expanded={open === "target"}
                 aria-label={`Work in: ${executionTargetKind === "repository" ? "Repository" : "Artifact workspace"}`}
-                onClick={() => toggle("target")}
                 className={`${pillClass} bg-[var(--secondary)] hover:bg-[var(--secondary-hover)] font-sans text-[var(--fg)]`}
               >
                 {executionTargetKind === "repository" ? <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0 text-[var(--icon-muted)]" /> : <FileText aria-hidden="true" className="size-3.5 shrink-0 text-[var(--icon-muted)]" />}
                 <span className={pillLabelClass}>{executionTargetKind === "repository" ? "Repository" : "Artifact workspace"}</span>
                 {chevron}
-              </button>
+              </MenuTrigger>
             </Tooltip>
-            <Popover kind="target" open={open === "target"} onClose={close} labelledBy={idFor("target-button")} className="left-0 w-72">
-              <div className="py-1">
-                <button type="button" role="menuitemradio" aria-checked={executionTargetKind === "repository"} className={menuRowClass} onClick={() => { onExecutionTargetKindChange("repository"); setOpen(null); }}>
+            <MenuContent side="top" align="start" className="w-72">
+              <MenuRadioGroup value={executionTargetKind} onValueChange={(kind) => onExecutionTargetKindChange(kind === "artifact-workspace" ? "artifact-workspace" : "repository")}>
+                <MenuRadioItem value="repository" closeOnSelect className={sdkRowClass}>
                   <FolderGit2 aria-hidden="true" className={menuIconClass} />
                   <span className="flex-1 min-w-0"><span className="block font-medium">Repository</span><span className="block text-[10px] text-[var(--muted-foreground-2)]">Work in an approved GitHub repository</span></span>
-                  {executionTargetKind === "repository" ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
-                </button>
-                <button type="button" role="menuitemradio" aria-checked={executionTargetKind === "artifact-workspace"} className={menuRowClass} onClick={() => { onExecutionTargetKindChange("artifact-workspace"); setOpen(null); }}>
+                </MenuRadioItem>
+                <MenuRadioItem value="artifact-workspace" closeOnSelect className={sdkRowClass}>
                   <FileText aria-hidden="true" className={menuIconClass} />
                   <span className="flex-1 min-w-0"><span className="block font-medium">Artifact workspace</span><span className="block text-[10px] text-[var(--muted-foreground-2)]">Create reviewable files without a repository</span></span>
-                  {executionTargetKind === "artifact-workspace" ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
-                </button>
-                <div className={`${menuRowClass} cursor-not-allowed opacity-60`} aria-disabled="true">
-                  <Lock aria-hidden="true" className={menuIconClass} />
-                  <span className="flex-1 min-w-0"><span className="block font-medium">Connected app</span><span className="block text-[10px] text-[var(--muted-foreground-2)]">Unavailable — no permissioned write adapter</span></span>
-                </div>
-              </div>
-            </Popover>
-          </div>
+                </MenuRadioItem>
+              </MenuRadioGroup>
+              <MenuItem value="connected-app" disabled className={sdkRowClass}>
+                <Lock aria-hidden="true" className={menuIconClass} />
+                <span className="flex-1 min-w-0"><span className="block font-medium">Connected app</span><span className="block text-[10px] text-[var(--muted-foreground-2)]">Unavailable — no permissioned write adapter</span></span>
+              </MenuItem>
+            </MenuContent>
+          </Menu>
         ) : null}
       </div>
       <p className="text-xs text-[var(--muted-foreground-2)]">
@@ -1192,7 +1190,7 @@ export function TaskComposer({
         value={task}
         onChange={(event) => onTaskChange(event.target.value)}
         onKeyDown={handleKeyDown}
-placeholder={executionTargetKind === "artifact-workspace" ? "Describe the document or files to draft" : selectedCustomAgent?.expectedDeliverables?.length ? "Describe the outcome and facts this bot should use" : "What do you want to get done? Share the goal, context, and output you need."}
+placeholder={executionTargetKind === "artifact-workspace" ? "Describe the document or files to draft" : selectedCustomAgent?.expectedDeliverables?.length ? "Describe the outcome and facts this employee should use" : "What do you want to get done? Share the goal, context, and output you need."}
         rows={1}
         className={`w-full resize-none bg-transparent text-base lg:text-sm text-[var(--fg)] placeholder-[var(--muted-foreground-2)] focus:outline-none overflow-y-auto leading-relaxed ${
           hero ? "min-h-[96px] max-h-64" : "min-h-[72px] max-h-48"
@@ -1234,7 +1232,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
       {/* Selected skills removable chips */}
       {customAgentId && !selectedCustomAgent ? (
         <p role="status" className="text-[10px] text-[var(--warning-fg)] font-mono">
-          {customAgentsLoading ? "Loading bot…" : "Bot unavailable. Choose an available bot before sending."}
+          {customAgentsLoading ? "Loading employee…" : "Employee unavailable. Choose an available employee before sending."}
         </p>
       ) : null}
 
@@ -1291,46 +1289,26 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
       <div className="flex items-center gap-1.5 flex-wrap pt-1">
         {/* + button (add context / tools) */}
         <div className="relative">
-          <Tooltip content="Add to message: attach/repos/skills" side="top">
-            <button
-              type="button"
-              id={idFor("menu-button")}
-              aria-haspopup="menu"
-              aria-expanded={open === "menu"}
-              aria-label="Add to message"
-              onClick={() => toggle("menu")}
-              className="inline-flex items-center justify-center size-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] border border-[var(--border-1)] rounded-[var(--radius-button)] transition-colors cursor-pointer"
-            >
-              <Plus aria-hidden="true" className="size-4" />
-            </button>
-          </Tooltip>
-          <Popover
-            kind="menu"
-            open={open === "menu"}
-            onClose={close}
-            labelledBy={idFor("menu-button")}
-            className="left-0 w-64"
-          >
-            {menuView === "root" ? (
-              <div className="py-1">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={menuRowClass}
-                  onClick={() => toggle("repo")}
-                >
-                  <FolderGit2 aria-hidden="true" className={menuIconClass} />
-                  <span className="flex-1">Repositories</span>
-                  <span className="font-mono text-[10px] text-[var(--muted-foreground-2)] truncate max-w-[110px]">
-                    {repoSlug || "none"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={menuRowClass}
-                  onClick={() => setMenuView("skills")}
-                >
+          <Menu open={open === "menu"} onOpenChange={menuOpenChange("menu")}>
+            <Tooltip content="Add to message: attach/repos/skills" side="top">
+              <MenuTrigger
+                id={idFor("menu-button")}
+                aria-label="Add to message"
+                className="inline-flex items-center justify-center size-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] border border-[var(--border-1)] rounded-[var(--radius-button)] transition-colors cursor-pointer"
+              >
+                <Plus aria-hidden="true" className="size-4" />
+              </MenuTrigger>
+            </Tooltip>
+            <MenuContent side="top" align="start" finalFocus={open === "repo" || open === "env" ? "none" : "trigger"} className="w-64">
+              <MenuItem value="repositories" className={sdkRowClass} onSelect={() => toggle("repo")}>
+                <FolderGit2 aria-hidden="true" className={menuIconClass} />
+                <span className="flex-1">Repositories</span>
+                <span className="font-mono text-[10px] text-[var(--muted-foreground-2)] truncate max-w-[110px]">
+                  {repoSlug || "none"}
+                </span>
+              </MenuItem>
+              <MenuSub>
+                <MenuSubTrigger className={sdkRowClass}>
                   <Sparkles aria-hidden="true" className={menuIconClass} />
                   <span className="flex-1">Skills</span>
                   {selectedSkillIds.length > 0 ? (
@@ -1338,81 +1316,47 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                       {selectedSkillIds.length}
                     </span>
                   ) : null}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={menuRowClass}
-                  onClick={() => { envReturnFocus.current = "menu-button"; setOpen("env"); }}
-                >
-                  <Lock aria-hidden="true" className={menuIconClass} />
-                  <span className="flex-1">Environment variables</span>
-                  {namedEnvCount > 0 ? (
-                    <span className="font-mono text-[10px] text-[var(--text-link)] font-semibold">
-                      {namedEnvCount}
-                    </span>
-                  ) : null}
-                </button>
-                <div className="my-1 border-t border-[var(--border-1)]" aria-hidden="true" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={menuRowClass}
-                  onClick={() => {
-                    setOpen(null);
-                    onClear();
-                  }}
-                  disabled={clearing || busy}
-                >
-                  <Eraser aria-hidden="true" className={menuIconClass} />
-                  <span className="flex-1">
-                    {clearing ? "Clearing…" : "Clear conversation"}
-                  </span>
-                </button>
-              </div>
-            ) : (
-              <div className="py-1.5">
-                <button type="button" className={menuRowClass} onClick={() => setMenuView("root")}>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="size-3.5 text-[var(--icon-muted)] rotate-90"
-                  />
-                  <span className="flex-1 font-medium">Skills</span>
-                </button>
-                <div className="my-1 border-t border-[var(--border-1)]" aria-hidden="true" />
-                {skills.length === 0 ? (
-                  <p className="px-3.5 py-3 text-[11px] text-[var(--muted-foreground-2)]">
-                    No saved skills — add them in the Skills view.
-                  </p>
-                ) : (
-                  skills.map((skill) => {
-                    const active = selectedSkillIds.includes(skill.id);
-                    return (
-                      <button
+                  <ChevronRight aria-hidden="true" className="size-3.5 text-[var(--icon-muted)]" />
+                </MenuSubTrigger>
+                <MenuSubContent className="w-64">
+                  {skills.length === 0 ? (
+                    <p className="px-3.5 py-3 text-[11px] text-[var(--muted-foreground-2)]">
+                      No saved skills — add them in the Skills view.
+                    </p>
+                  ) : (
+                    skills.map((skill) => (
+                      <MenuCheckboxItem
                         key={skill.id}
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={active}
-                        className={menuRowClass}
-                        onClick={() => onToggleSkill?.(skill.id)}
+                        value={skill.id}
+                        checked={selectedSkillIds.includes(skill.id)}
+                        onCheckedChange={() => onToggleSkill?.(skill.id)}
+                        className={sdkRowClass}
                       >
-                        <span
-                          aria-hidden="true"
-                          className={`size-3.5 border flex items-center justify-center shrink-0 rounded-[var(--radius-inner)] ${
-                            active ? "bg-[var(--primary)] border-[var(--accent-border)]" : "border-[var(--border-2)]"
-                          }`}
-                        >
-                          {active ? <Check className="size-2.5 text-[var(--primary-text)]" /> : null}
-                        </span>
                         <span className="flex-1 truncate">{skill.name}</span>
                         <span className="font-mono text-[10px] text-[var(--muted-foreground-2)]">v{skill.activeVersion ?? skill.version}</span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </Popover>
+                      </MenuCheckboxItem>
+                    ))
+                  )}
+                </MenuSubContent>
+              </MenuSub>
+              <MenuItem value="environment" className={sdkRowClass} onSelect={() => { envReturnFocus.current = "menu-button"; setOpen("env"); }}>
+                <Lock aria-hidden="true" className={menuIconClass} />
+                <span className="flex-1">Environment variables</span>
+                {namedEnvCount > 0 ? (
+                  <span className="font-mono text-[10px] text-[var(--text-link)] font-semibold">
+                    {namedEnvCount}
+                  </span>
+                ) : null}
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem value="clear" className={sdkRowClass} disabled={clearing || busy} onSelect={onClear}>
+                <Eraser aria-hidden="true" className={menuIconClass} />
+                <span className="flex-1">
+                  {clearing ? "Clearing…" : "Clear conversation"}
+                </span>
+              </MenuItem>
+            </MenuContent>
+          </Menu>
           <Popover
             kind="env"
             open={open === "env"}
@@ -1608,7 +1552,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
 
               {onCustomAgentChange ? (
                 <div className="border-t border-[var(--border-1)] pt-2 flex flex-col gap-1.5">
-                  <span className="text-xs text-[var(--muted-foreground-1)]">Bot</span>
+                  <span className="text-xs text-[var(--muted-foreground-1)]">Employee</span>
                   <button
                     type="button"
                     role="menuitemradio"
@@ -1836,7 +1780,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
 
         {/* Effort Chip (Gauge icon + Effort label + Chevron) */}
         {supportedEfforts && supportedEfforts.length > 0 ? (
-          <div className="relative">
+          <Menu open={open === "effort"} onOpenChange={menuOpenChange("effort")}>
             <Tooltip
               content={
                 selectedEffort
@@ -1845,13 +1789,9 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
               }
               side="top"
             >
-              <button
-                type="button"
+              <MenuTrigger
                 id={idFor("effort-button")}
-                aria-haspopup="menu"
-                aria-expanded={open === "effort"}
                 aria-label={`Reasoning effort: ${selectedEffort || "default"}`}
-                onClick={() => toggle("effort")}
                 className={`${pillClass} border border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--fg)]`}
               >
                 <Gauge aria-hidden="true" className="size-3.5 text-[var(--icon-muted)] shrink-0" />
@@ -1859,52 +1799,21 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                   {selectedEffort ? formatEffort(selectedEffort) : "Effort"}
                 </span>
                 {chevron}
-              </button>
+              </MenuTrigger>
             </Tooltip>
-            <Popover
-              kind="effort"
-              open={open === "effort"}
-              onClose={close}
-              labelledBy={idFor("effort-button")}
-              className="left-0 w-44"
-            >
-              <div className="py-1">
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={selectedEffort === ""}
-                  className={menuRowClass}
-                  onClick={() => {
-                    routing.onReasoningEffortChange("");
-                    setOpen(null);
-                  }}
-                >
+            <MenuContent side="top" align="start" className="w-44">
+              <MenuRadioGroup value={selectedEffort} onValueChange={(level) => routing.onReasoningEffortChange(supportedEfforts.find((option) => option === level) ?? "")}>
+                <MenuRadioItem value="" closeOnSelect className={sdkRowClass}>
                   <span className="flex-1 truncate text-left">Default</span>
-                  {selectedEffort === "" ? (
-                    <Check aria-hidden="true" className={menuCheckClass} />
-                  ) : null}
-                </button>
+                </MenuRadioItem>
                 {supportedEfforts.map((level) => (
-                  <button
-                    key={level}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={level === selectedEffort}
-                    className={menuRowClass}
-                    onClick={() => {
-                      routing.onReasoningEffortChange(level);
-                      setOpen(null);
-                    }}
-                  >
+                  <MenuRadioItem key={level} value={level} closeOnSelect className={sdkRowClass}>
                     <span className="flex-1 truncate text-left">{formatEffort(level)}</span>
-                    {level === selectedEffort ? (
-                      <Check aria-hidden="true" className={menuCheckClass} />
-                    ) : null}
-                  </button>
+                  </MenuRadioItem>
                 ))}
-              </div>
-            </Popover>
-          </div>
+              </MenuRadioGroup>
+            </MenuContent>
+          </Menu>
         ) : null}
 
         <div className="flex-1 min-w-0 flex flex-col items-end justify-center gap-0.5">

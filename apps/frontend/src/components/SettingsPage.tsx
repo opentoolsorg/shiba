@@ -11,7 +11,6 @@ import {
   BarChart3,
   Box,
   Building2,
-  ChevronRight,
   Cpu,
   Download,
   GitBranch,
@@ -51,6 +50,7 @@ import { GroupsSettings } from "./settings/Groups";
 import { SharingSettings } from "./settings/Sharing";
 import { ArchivedSettings } from "./settings/Archived";
 import { AdminSettings } from "./settings/Admin";
+import { ViewHeader } from "./ui/ViewChrome";
 
 export type SettingsPageSectionId = SettingsSectionId | "overview" | "team" | "remote" | "groups" | "sharing" | "archived" | "admin";
 
@@ -107,7 +107,7 @@ export const SETTINGS_PAGE_NAV_GROUPS: SettingsNavGroup[] = [
       { id: "team", label: "Team", blurb: "Members, invitations & roles", icon: Users },
       { id: "groups", label: "Groups", blurb: "Authorization groups & grants", icon: Users },
       { id: "sharing", label: "Sharing", blurb: "Public links & guest policy", icon: ShieldCheck },
-      { id: "archived", label: "Archived", blurb: "Archived skills, tasks & agents", icon: Box },
+      { id: "archived", label: "Archived", blurb: "Archived skills, tasks & employees", icon: Box },
       { id: "workspace-facts", label: "Workspace facts", blurb: SETTINGS_SECTION_LABELS["workspace-facts"].blurb, icon: ShieldCheck },
       { id: "admin", label: "Admin", blurb: "Operator console (deployment admin)", icon: ShieldCheck },
     ],
@@ -287,6 +287,8 @@ export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
   initialSection?: string;
   onSectionChange?: (section: string) => void;
   onBack?: () => void;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
   onNavigate?: (view: AppNavView) => void;
   onOpenSessions?: () => void;
   onFocusRestore?: () => void;
@@ -496,7 +498,7 @@ function SettingsOverview({
               {
                 id: "skills",
                 title: "Templates & skills",
-                description: "Reusable agent templates and saved skills available to employees.",
+                description: "Reusable employee templates and saved skills available to employees.",
                 icon: Sparkles,
                 actions: [...view("Open agents", "custom-agents"), ...view("Open skills", "skills")],
               },
@@ -605,6 +607,8 @@ export function SettingsPage({
   initialSection = "overview",
   onSectionChange,
   onBack,
+  sidebarCollapsed,
+  onToggleSidebar,
   onNavigate,
   onSignOut,
   scope,
@@ -642,23 +646,7 @@ export function SettingsPage({
   const currentLabel = getSectionLabel(activeSection);
   const mainCardContent = (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      {/* 48px standard header row */}
-      <header className="h-12 min-h-[48px] w-full px-5 flex items-center justify-between border-b border-[var(--border-1)] shrink-0 bg-[var(--background)] select-none">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs min-w-0">
-          <span className="text-[var(--muted-foreground-2)]">Settings</span>
-          <ChevronRight
-            className="size-3.5 text-[var(--muted-foreground-2)] shrink-0"
-            strokeWidth={1.5}
-            aria-hidden="true"
-          />
-          <span
-            className="font-semibold text-[var(--fg)] truncate"
-            aria-current="page"
-          >
-            {currentLabel}
-          </span>
-        </nav>
-
+      <ViewHeader workspace={workspaceId ? "Workspace" : "Personal"} section="Settings" view={currentLabel} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
         {onBack ? (
           <button
             type="button"
@@ -668,7 +656,7 @@ export function SettingsPage({
             Back to app
           </button>
         ) : null}
-      </header>
+      </ViewHeader>
 
       {/* Compact section switcher: phones and a collapsed context panel */}
       <div className={`shrink-0 border-b border-[var(--border-1)] px-4 py-2 ${showSectionSwitcher ? "" : "lg:hidden"}`}>

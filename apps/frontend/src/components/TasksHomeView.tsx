@@ -481,8 +481,8 @@ export function TasksHomeView({
             <button
               type="button"
               onClick={onToggleAgents}
-              aria-label={agentsOpen ? "Hide agents sidebar" : "Show agents sidebar"}
-              title={agentsOpen ? "Hide agents sidebar" : "Show agents sidebar"}
+              aria-label={agentsOpen ? "Hide employees sidebar" : "Show employees sidebar"}
+              title={agentsOpen ? "Hide employees sidebar" : "Show employees sidebar"}
               className="inline-flex size-7 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--secondary)] hover:text-[var(--fg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
             >
               <PanelLeft className="size-4" aria-hidden="true" />
@@ -536,13 +536,13 @@ export function TasksHomeView({
             className="block min-h-16 w-full resize-y border-0 bg-transparent px-4 pb-2 pt-4 text-[15px] leading-6 text-[var(--fg)] outline-none placeholder:text-[var(--muted-foreground-3)] focus:ring-0 sm:px-5"
           />
           <div className="flex flex-wrap items-center gap-1.5 px-3 pb-3 pt-1 sm:px-4">
-            <label htmlFor="tasks-home-agent" className="sr-only">Choose an agent</label>
+            <label htmlFor="tasks-home-agent" className="sr-only">Choose an employee</label>
             <div className="flex min-w-0 items-center gap-1 rounded-full bg-[var(--panel)] p-1">
               <AgentAvatar id={selectedAgentId || "shiba"} name={selectedAgent?.name || "Shiba"} mascotPreset={selectedAgent?.mascotPreset} look={selectedAgent?.look} role={selectedAgent?.role} size={24} decorative />
               <div className="relative flex min-w-0 items-center">
                 <select
                   id="tasks-home-agent"
-                  aria-label="Choose an agent"
+                  aria-label="Choose an employee"
                   value={selectedAgentId}
                   onChange={(event) => onAgentChange(event.target.value)}
                   disabled={agentsLoading}
@@ -624,7 +624,7 @@ export function TasksHomeView({
 
         <div role="group" className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Task queues">
           <TaskQueue title="Needs you" items={buckets.needsYou} emptyText="Nothing waiting for review." onOpenRun={onOpenRun} onOpenApproval={onOpenApproval} />
-          <TaskQueue title="Working" items={buckets.working} emptyText="No agents currently running." onOpenRun={onOpenRun} onOpenApproval={onOpenApproval} />
+          <TaskQueue title="Working" items={buckets.working} emptyText="No employees currently running." onOpenRun={onOpenRun} onOpenApproval={onOpenApproval} />
           <TaskQueue title="Waiting" items={buckets.waiting} emptyText="No tasks in queue." onOpenRun={onOpenRun} onOpenApproval={onOpenApproval} />
           <TaskQueue title="Recently answered" items={buckets.recentlyAnswered} emptyText="No completed runs yet." onOpenRun={onOpenRun} onOpenApproval={onOpenApproval} />
         </div>

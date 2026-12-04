@@ -528,14 +528,14 @@ describe("TaskComposer", () => {
 
   it("shows an unavailable saved bot and prevents a silent fallback to the standard agent", () => {
     renderComposer("docked", { customAgentId: "deleted-bot", repoUrl: "https://github.com/example/a", task: "Fix login" });
-    expect(screen.getByRole("status").textContent).toContain("Bot unavailable");
+    expect(screen.getByRole("status").textContent).toContain("Employee unavailable");
     expect(screen.getByRole("button", { name: "Send task" }).hasAttribute("disabled")).toBe(true);
   });
 
-  it("distinguishes a loading bot from a deleted bot", () => {
+  it("distinguishes a loading employee from a deleted bot", () => {
     renderComposer("docked", { customAgentId: "pending-bot", customAgentsLoading: true });
-    expect(screen.getByRole("status").textContent).toContain("Loading bot");
-    expect(screen.queryByText(/Bot unavailable/)).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("Loading employee");
+    expect(screen.queryByText(/Employee unavailable/)).toBeNull();
   });
 
   describe("attachments", () => {

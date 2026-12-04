@@ -230,14 +230,14 @@ export function SessionsSidebar({
   ] as const;
 
   const agentsSection = agents.length > 0 ? (
-    <section aria-label="Agents" className="flex flex-col">
+    <section aria-label="Employees" className="flex flex-col">
       <button
         type="button"
         onClick={() => toggleGroup("agents")}
         aria-expanded={openGroups.agents}
         className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted-foreground-1)] hover:text-[var(--fg)] py-0.5 select-none transition-colors w-fit focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] rounded"
       >
-        <span>Agents</span>
+        <span>Employees</span>
         <ChevronDown
           className={`size-3 text-[var(--muted-foreground-2)] transition-transform duration-150 ${openGroups.agents ? "" : "-rotate-90"}`}
           strokeWidth={2}

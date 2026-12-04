@@ -33,7 +33,7 @@ describe("StoredApprovalCard", () => {
     const required = screen.getByRole("list", { name: "Frozen required deliverables" });
     expect(within(required).getByText("marketing/brief.md")).toBeTruthy();
     expect(within(required).getByText("marketing/campaign.md")).toBeTruthy();
-    expect(screen.getByText("Bot profile v2")).toBeTruthy();
+    expect(screen.getByText("Employee profile v2")).toBeTruthy();
     expect(JSON.parse(container.querySelector("pre")!.textContent!).expectedDeliverables).toEqual(frozen.expectedDeliverables);
     expect(onDecide).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));

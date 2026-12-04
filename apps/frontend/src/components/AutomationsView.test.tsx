@@ -136,7 +136,7 @@ describe("AutomationsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm and create" }));
     expect(screen.getByRole("status").textContent).toContain("Enter a GitHub repository URL first.");
     fireEvent.change(screen.getByRole("textbox", { name: "Repository URL" }), { target: { value: "https://github.com/acme/app" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Bot for new automations" }), { target: { value: "bot-1" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Employee for new automations" }), { target: { value: "bot-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm and create" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/automations", expect.objectContaining({ method: "POST", body: expect.any(String) })));
     const call = fetchMock.mock.calls.find((entry) => entry[1]?.method === "POST");
@@ -154,7 +154,7 @@ describe("AutomationsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use recipe" }));
     const review = screen.getByRole("region", { name: "Review recipe" });
     expect(review.textContent).toContain("Trigger: 0 3 * * *");
-    expect(review.textContent).toContain("Repository: https://github.com/acme/app · Bot: No bot");
+    expect(review.textContent).toContain("Repository: https://github.com/acme/app · Employee: No employee");
     expect(review.textContent).toContain("Run the repository's linter.");
     expect(review.textContent).toContain("Runs wait for your approval before execution.");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));

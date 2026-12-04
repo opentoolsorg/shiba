@@ -42,10 +42,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const create = () => waitFor(() => {
-  const picker = screen.getByRole("combobox", { name: "Create for this message" });
-  expect(picker).toHaveProperty("disabled", false);
-  return picker;
+  const trigger = screen.getByRole("button", { name: "Add to message" });
+  expect(trigger).toHaveProperty("disabled", false);
+  return trigger;
 });
+const menu = () => {
+  if (!screen.queryByRole("menu", { name: "Add to message" })) fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
+  return within(screen.getByRole("menu", { name: "Add to message" }));
+};
+const choose = (name: string) => fireEvent.click(menu().getByRole("menuitemradio", { name }));
+const activeCreate = () => screen.queryByRole("button", { name: /^Turn off Create / })?.getAttribute("aria-label") ?? "";
 const edit = (text: string) => fireEvent.change(screen.getByRole("textbox", { name: "Message Shiba" }), { target: { value: text } });
 const send = async (text: string) => {
   edit(text);
@@ -57,71 +63,77 @@ const send = async (text: string) => {
 
 it("sends exactly one Create choice, leaves it out by default, and keeps lookup choices independent", async () => {
   render(<App />);
-  const picker = await create();
+  await create();
   const metadata = { shibaMode: "chat", shibaRoomViewerId: "viewer" };
   expect(await send("Just chatting")).toEqual({ text: "Just chatting", metadata });
-  expect(within(picker).getAllByRole("option").map((option) => option.textContent)).toEqual(["Create: None", "Image", "Video", "Report", "Page"]);
-  const lookups = within(screen.getByRole("group", { name: "Tools for this message" }));
-  fireEvent.click(lookups.getByRole("button", { name: "Web" }));
-  fireEvent.click(lookups.getByRole("button", { name: "Knowledge" }));
+  await waitFor(() => expect(within(menu().getByRole("group", { name: "Create one output, this message only" })).getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Image", "Video", "Report", "Page"]));
+  fireEvent.click(menu().getByRole("menuitemcheckbox", { name: "Web" }));
+  fireEvent.click(menu().getByRole("menuitemcheckbox", { name: "Knowledge" }));
   const withLookups = { ...metadata, shibaChatTools: ["web_search", "knowledge_search"] };
   for (const choice of ["image", "video", "report", "page"]) {
-    fireEvent.change(picker, { target: { value: choice } });
+    choose(choice.charAt(0).toUpperCase() + choice.slice(1));
+    expect(activeCreate()).toBe(`Turn off Create ${choice}`);
     expect(await send("Make this")).toEqual({ text: "Make this", metadata: { ...withLookups, shibaChatCreate: choice } });
-    await waitFor(() => expect(picker).toHaveProperty("value", ""));
+    await waitFor(() => expect(activeCreate()).toBe(""));
   }
   expect(await send("Continue")).toEqual({ text: "Continue", metadata: withLookups });
-  fireEvent.change(picker, { target: { value: "page" } });
-  fireEvent.change(picker, { target: { value: "" } });
+  choose("Page");
+  choose("Page");
+  expect(activeCreate()).toBe("");
   expect(await send("Changed my mind")).toEqual({ text: "Changed my mind", metadata: withLookups });
 });
 
 it("drops the unsent grant when clearing a draft or reviewing it as Work", async () => {
   render(<App />);
-  const picker = await create();
+  await create();
   edit("First draft");
-  fireEvent.change(picker, { target: { value: "report" } });
+  choose("Report");
+  expect(activeCreate()).toBe("Turn off Create report");
   edit("");
-  expect(picker).toHaveProperty("value", "");
-  fireEvent.change(picker, { target: { value: "report" } });
+  expect(activeCreate()).toBe("");
+  choose("Report");
   fireEvent.click(await screen.findByRole("button", { name: "Discuss the agenda" }));
-  expect(picker).toHaveProperty("value", "");
+  expect(activeCreate()).toBe("");
   edit("Next draft");
-  fireEvent.change(picker, { target: { value: "image" } });
+  choose("Image");
+  expect(activeCreate()).toBe("Turn off Create image");
   fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
-  expect(screen.queryByRole("combobox", { name: "Create for this message" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Turn off Create / })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Create one output, this message only" })).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: "Chat" }));
-  expect(await create()).toHaveProperty("value", "");
+  await create();
+  expect(activeCreate()).toBe("");
   expect(mocks.chat.sendMessage).not.toHaveBeenCalled();
   expect((await send("Next draft")).metadata).not.toHaveProperty("shibaChatCreate");
 });
 
 it("keeps the choice with a rejected draft and consumes it on the successful retry", async () => {
   render(<App />);
-  const picker = await create();
+  await create();
   const draft = "Make a report";
   edit(draft);
-  fireEvent.change(picker, { target: { value: "report" } });
+  choose("Report");
   let reject!: (error: Error) => void;
   mocks.chat.sendMessage.mockImplementationOnce(() => new Promise((_resolve, failure) => { reject = failure; }));
   fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
-  await waitFor(() => expect(picker).toHaveProperty("disabled", true));
+  await waitFor(() => expect(menu().getByRole("menuitemradio", { name: "Report" }).getAttribute("aria-disabled")).toBe("true"));
   await act(async () => reject(new Error("Disconnected")));
   expect(screen.getByRole("textbox", { name: "Message Shiba" })).toHaveProperty("value", draft);
-  expect(picker).toHaveProperty("value", "report");
+  expect(activeCreate()).toBe("Turn off Create report");
   expect(mocks.chat.sendMessage.mock.lastCall?.[0].metadata.shibaChatCreate).toBe("report");
   expect((await send(draft)).metadata.shibaChatCreate).toBe("report");
-  await waitFor(() => expect(picker).toHaveProperty("value", ""));
+  await waitFor(() => expect(activeCreate()).toBe(""));
 });
 
 it("does not take an unsent Create choice into another conversation", async () => {
   render(<App />);
-  const picker = await create();
+  await create();
   edit("Keep this draft");
-  fireEvent.change(picker, { target: { value: "video" } });
+  choose("Video");
   fireEvent.click(await screen.findByRole("button", { name: /Another conversation/ }));
   await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(thread.id));
-  expect(await create()).toHaveProperty("value", "");
+  await create();
+  expect(activeCreate()).toBe("");
   expect((await send("Different conversation")).metadata).not.toHaveProperty("shibaChatCreate");
 });
 
@@ -138,7 +150,7 @@ it("hands off an unsent Video draft to the remembered thread and opts in only wh
 
   window.history.pushState(null, "", href);
   render(<App />);
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "Create for this message" })).toHaveProperty("value", "video"));
+  await waitFor(() => expect(activeCreate()).toBe("Turn off Create video"));
   expect(new URLSearchParams(window.location.search).get("session")).toBe(thread.id);
   expect(new URLSearchParams(window.location.search).has("create")).toBe(false);
   expect(new URLSearchParams(window.location.search).has("prompt")).toBe(false);
@@ -149,6 +161,6 @@ it("hands off an unsent Video draft to the remembered thread and opts in only wh
 
   const text = "Create a 9:16 video of a paper boat";
   expect(await send(text)).toEqual({ text, metadata: { shibaMode: "chat", shibaRoomViewerId: "viewer", shibaChatCreate: "video" } });
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "Create for this message" })).toHaveProperty("value", ""));
+  await waitFor(() => expect(activeCreate()).toBe(""));
   expect((await send("Continue")).metadata).not.toHaveProperty("shibaChatCreate");
 });

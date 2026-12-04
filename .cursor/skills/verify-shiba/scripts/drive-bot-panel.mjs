@@ -65,11 +65,11 @@ async function seedOtherUserFile(page) {
 }
 
 const { context, page } = await asUser(USER);
-const panel = () => page.getByRole("complementary", { name: "Agent details" });
+const panel = () => page.getByRole("complementary", { name: "Employee details" });
 const drawer = () => page.locator("#agent-details");
 const openTeamAgents = async () => {
   const rail = page.getByRole("navigation", { name: "Workspace areas", exact: true });
-  await rail.getByRole("button", { name: "Team", exact: true }).click();
+  await rail.getByRole("button", { name: "Employees", exact: true }).click();
   await page.waitForTimeout(600);
 };
 
@@ -77,7 +77,7 @@ const openTeamAgents = async () => {
 async function waitForBotRow(name, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const row = page.locator('aside[aria-label="Agents"]').getByRole("button", { name: new RegExp(name) }).first();
+    const row = page.locator('aside[aria-label="Employees"]').getByRole("button", { name: new RegExp(name) }).first();
     if (await row.isVisible().catch(() => false)) return row;
     await page.waitForTimeout(300);
   }
@@ -151,7 +151,7 @@ try {
   await page.getByRole("button", { name: /^Instructions/ }).click();
   await instructionsField.fill("Write briefs from linked evidence only. Cite every claim.");
   await page.getByRole("button", { name: "Save instructions" }).click();
-  await page.getByText("Instructions saved for this bot.").waitFor();
+  await page.getByText("Instructions saved for this employee.").waitFor();
   await page.reload();
   await page.waitForTimeout(2500);
   await clickBot("Research bot");

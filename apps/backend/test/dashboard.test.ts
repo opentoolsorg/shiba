@@ -110,14 +110,16 @@ describe("dashboard rendering", () => {
     expect(markup).toContain("Connect your tools");
   });
 
-  it("shows useful home empty states when no task has started", () => {
+  it("lands bare / on Employees, not the retired Home overview", () => {
     const markup = renderApp();
 
-    expect(markup).toContain("Nothing waiting on you.");
-    expect(markup).toContain("No employees yet.");
-    expect(markup).toContain("No runs yet");
-    expect(markup).toContain('aria-label="New task"');
-    expect(markup).toContain('aria-label="Chat"');
+    expect(markup).toContain('aria-label="Employees" aria-current="page"');
+    expect(markup).not.toContain("Nothing waiting on you.");
+    // The roster shows a loading skeleton, not a false empty state, until employees arrive.
+    expect(markup).toContain('aria-label="Loading employees"');
+    expect(markup).not.toContain("No employees yet.");
+    expect(markup).toContain('aria-label="Create employee"');
+    expect(markup).toContain('aria-label="Chats"');
   });
 
   it("shows the task composer when Threads has a saved Work mode preference", () => {
@@ -234,9 +236,11 @@ describe("dashboard rendering", () => {
 
   it("renders the desktop navigation rail without the retired Architecture view", () => {
     const markup = renderApp();
-    expect(markup).toContain('aria-label="Work"');
-    expect(markup).toContain('aria-label="Chat"');
-    for (const area of ["Team", "Knowledge", "Settings"]) expect(markup).toContain(`aria-label="${area}"`);
+    // Employees, Chats and Work are rail icons; Files, Extensions and Automations sit behind More,
+    // and Settings moved to the account menu.
+    for (const area of ["Employees", "Chats", "Work", "More"]) expect(markup).toContain(`aria-label="${area}"`);
+    for (const area of ["Files", "Extensions", "Automations", "Settings", "Home", "Team", "Knowledge"])
+      expect(markup).not.toContain(`aria-label="${area}"`);
     expect(markup).not.toContain("Architecture");
     // Deduped surfaces stay deep-link reachable but are out of the nav.
     expect(markup).not.toContain("Missions &amp; Standing Goals");
@@ -333,7 +337,8 @@ describe("dashboard rendering", () => {
     expect(markup).toContain('aria-label="Collapse sidebar"');
     expect(markup).toContain('aria-expanded="true"');
     expect(markup).toContain('aria-label="Search tasks"');
-    expect(markup).toContain('aria-label="Chat"');
+    expect(markup).toContain('aria-label="Work" aria-current="page"');
+    expect(markup).toContain('aria-label="Chats"');
   });
 
   it("renders Tooltip component wrapping trigger elements", () => {

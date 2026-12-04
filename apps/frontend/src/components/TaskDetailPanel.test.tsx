@@ -57,7 +57,7 @@ describe("TaskDetailPanel", () => {
     ).toBe("Todo");
     expect(
       (screen.getByLabelText("Owner") as HTMLSelectElement).selectedOptions[0]?.textContent,
-    ).toBe("Assign a person or agent");
+    ).toBe("Assign a person or employee");
     expect(
       (screen.getByLabelText("Reviewer") as HTMLSelectElement).selectedOptions[0]?.textContent,
     ).toBe("None");

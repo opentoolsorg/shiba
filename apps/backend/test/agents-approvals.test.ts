@@ -129,7 +129,7 @@ describe("SessionsSidebar agents group", () => {
     onOpenSetup: noop,
   };
 
-  it("renders an Agents group with principal, connection state, and scope summary", () => {
+  it("renders an Employees group with principal, connection state, and scope summary", () => {
     const markup = renderToStaticMarkup(
       React.createElement(SessionsSidebar, {
         ...sidebarProps,
@@ -149,17 +149,17 @@ describe("SessionsSidebar agents group", () => {
         ],
       }),
     );
-    expect(markup).toContain('aria-label="Agents"');
+    expect(markup).toContain('aria-label="Employees"');
     expect(markup).toContain("ci-bot");
     expect(markup).toContain("old-bot");
     expect(markup).toContain("email:read, memory:write");
-    // Agents follow the session groups.
+    // Employees follow the session groups.
     expect(markup.indexOf('aria-label="Recent"')).toBeLessThan(
-      markup.indexOf('aria-label="Agents"'),
+      markup.indexOf('aria-label="Employees"'),
     );
   });
 
-  it("omits the Agents group when no principals are registered", () => {
+  it("omits the Employees group when no principals are registered", () => {
     const markup = renderToStaticMarkup(
       React.createElement(SessionsSidebar, {
         ...sidebarProps,
@@ -169,10 +169,10 @@ describe("SessionsSidebar agents group", () => {
         setupDone: null,
       }),
     );
-    expect(markup).not.toContain('aria-label="Agents"');
+    expect(markup).not.toContain('aria-label="Employees"');
   });
 
-  it("still renders the Agents group when the session list is empty", () => {
+  it("still renders the Employees group when the session list is empty", () => {
     const markup = renderToStaticMarkup(
       React.createElement(SessionsSidebar, {
         ...sidebarProps,
@@ -184,7 +184,7 @@ describe("SessionsSidebar agents group", () => {
       }),
     );
     expect(markup).toContain("No recent tasks");
-    expect(markup).toContain('aria-label="Agents"');
+    expect(markup).toContain('aria-label="Employees"');
     expect(markup).toContain("ci-bot");
   });
 });
