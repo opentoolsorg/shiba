@@ -98,7 +98,7 @@ try {
   await page.screenshot({ path: resolve(output, "renamed-thread.png"), fullPage: true });
 
   await page.reload();
-  await openAppView(page, "Agents");
+  await openAppView(page, "Roster");
   await page.getByRole("list", { name: `${name} threads`, exact: true }).getByRole("button").filter({ hasText: renamed }).click();
   await assertThreadProfile(name);
   await page.getByRole("button", { name: "Rename thread", exact: true }).waitFor();

@@ -66,10 +66,13 @@ export async function openPullRequests(page) {
 
 export async function openEmployeeThread(page, employeeName, threadName) {
   const panel = page.getByRole("complementary", { name: "Employees", exact: true });
-  const expand = panel.getByRole("button", { name: `Expand ${employeeName} threads`, exact: true });
-  const collapse = panel.getByRole("button", { name: `Collapse ${employeeName} threads`, exact: true });
-  await expand.or(collapse).waitFor({ state: "visible" });
-  if (await expand.isVisible()) await expand.click();
+  // The default employee's card toggles with "Expand/Collapse <name> threads"; other employees'
+  // rows open the employee on click and expand only through the "Show <name> threads" chevron.
+  const toggle = panel.getByRole("button", { name: `Expand ${employeeName} threads`, exact: true })
+    .or(panel.getByRole("button", { name: `Collapse ${employeeName} threads`, exact: true }))
+    .or(panel.getByRole("button", { name: `Show ${employeeName} threads`, exact: true }));
+  await toggle.waitFor({ state: "visible" });
+  if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
   await panel.getByRole("group", { name: `${employeeName} threads`, exact: true })
     .getByRole("button").filter({ has: page.getByText(threadName, { exact: true }) }).first().click();
 }
