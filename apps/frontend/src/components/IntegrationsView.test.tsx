@@ -218,6 +218,9 @@ describe("IntegrationsView native catalog", () => {
     expect(within(row).getByText("Update")).toBeTruthy();
     expect(within(row).getByRole("button", { name: "Save update draft for Review evidence" })).toBeTruthy();
     fireEvent.click(within(row).getByText("Review evidence"));
+    expect(screen.getByText("Save the skill update draft")).toBeTruthy();
+    expect(screen.getByText("Save the newer version as a pending draft.")).toBeTruthy();
+    expect(screen.getByText("Keep the current active version pinned and executable.")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Save update draft" }));
     await screen.findByText(/Skill update saved as a pending draft/);
     await waitFor(() => expect(within(row).queryByText("Update")).toBeNull());

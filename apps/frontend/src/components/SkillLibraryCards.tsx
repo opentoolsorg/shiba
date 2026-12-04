@@ -134,7 +134,7 @@ function LibraryCard({
               <>
                 <span className="text-[9px] text-[var(--warning-fg)]">Update available</span>
                 <button type="button" disabled={busy} onClick={() => void onInstall(skill.slug)} className="min-h-11 rounded border border-[var(--accent-border)]/30 px-2 text-[10px] text-[var(--text-link)] disabled:opacity-50">
-                  Review update
+                  Save update draft
                 </button>
               </>
             ) : null}

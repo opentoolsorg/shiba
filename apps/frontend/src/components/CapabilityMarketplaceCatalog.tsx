@@ -162,10 +162,12 @@ function detailFor(entry: MarketplaceEntry): { title: string; steps: string[]; a
     caution: "Package code, hooks, installers, secrets and stdio servers never run.",
   };
   if (entry.id.startsWith("skill-")) return {
-    title: entry.status === "Review update" ? "Review the pending skill update" : entry.added ? "Manage this skill" : "Install this skill",
+    title: entry.status === "Review update" ? "Review the pending skill update" : entry.status === "Update" ? "Save the skill update draft" : entry.added ? "Manage this skill" : "Install this skill",
     steps: entry.status === "Review update"
       ? ["Keep the active version pinned for current work.", "Read the exact pending instructions in Skills.", "Mark the new version reviewed.", "Activate it only when the replacement is approved."]
-      : ["Install it as a draft.", "Read the exact instructions.", "Mark the version reviewed.", "Activate it, then attach it to a task before approval."],
+      : entry.status === "Update"
+        ? ["Save the newer version as a pending draft.", "Keep the current active version pinned and executable.", "Read the exact pending instructions in Skills.", "Review and activate the replacement only when approved."]
+        : ["Install it as a draft.", "Read the exact instructions.", "Mark the version reviewed.", "Activate it, then attach it to a task before approval."],
     action: entry.status === "Update" ? "Save update draft" : entry.added ? "Open Skills" : "Install draft",
     caution: "A skill guides work. It does not connect accounts, install tools, or approve actions.",
   };
