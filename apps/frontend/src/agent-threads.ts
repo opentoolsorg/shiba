@@ -23,7 +23,7 @@ export async function createAgentThread(agent: CustomAgentWire): Promise<WebThre
     error?: string;
   };
   if (!response.ok) {
-    throw new Error(body.error ?? `Could not create a bot thread (${response.status}).`);
+    throw new Error(body.error ?? `Could not create an employee thread (${response.status}).`);
   }
   const session = body.session;
   if (
