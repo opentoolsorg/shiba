@@ -20,6 +20,7 @@ export const LEGACY_DASHBOARD_ROUTE_TARGETS = {
   skills: "/memory/?tab=skills",
   spaces: "/memory/?tab=spaces",
   files: "/memory/?tab=files",
+  library: "/memory/?tab=library",
   notes: "/memory/?tab=notes",
   projects: "/memory/?tab=projects",
   activity: "/settings/?tab=activity",

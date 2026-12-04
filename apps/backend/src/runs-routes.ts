@@ -101,7 +101,7 @@ export async function resolveRunStoreTarget(
 
 type RunSummary = { runId: string; createdAt?: number } & DashboardRunProvenance;
 
-function isTeamScopedRecord(value: unknown): boolean {
+export function isTeamScopedRecord(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
   return (typeof row.orgId === "string" && row.orgId.startsWith("team:")) ||

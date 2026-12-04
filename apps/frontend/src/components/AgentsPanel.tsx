@@ -1,5 +1,6 @@
 import { CheckSquare, ChevronRight, Command, MessageSquare, Network, PanelRight, Pin, Plus, Search, Sliders, X } from "lucide-react";
 import { type JSX, useId, useState } from "react";
+import { readPinned, writePinned } from "../agent-pins";
 import type { WebThread } from "../agent-threads";
 import { threadAgentId } from "../agent-threads";
 import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel } from "../employee-templates";
@@ -11,25 +12,6 @@ import type { SessionItem } from "./SessionsSidebar";
 import { ContextPanel, PanelGroup, PanelIconButton, PanelNavItem, type Scope } from "./ui/ContextPanel";
 
 const DEFAULT_AGENT_ID = "shiba";
-const PINNED_KEY = "shiba.agents.pinned";
-
-function readPinned(): string[] {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(PINNED_KEY) ?? "[]");
-    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function writePinned(ids: string[]): void {
-  try {
-    localStorage.setItem(PINNED_KEY, JSON.stringify(ids));
-  } catch {
-    // Pins are a per-viewer convenience; storage may be unavailable.
-  }
-}
-
 export interface AgentsPanelProps {
   scope: Scope;
   onScopeChange: (scope: Scope) => void;

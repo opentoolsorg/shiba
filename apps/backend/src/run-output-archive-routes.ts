@@ -9,15 +9,23 @@ const BASE = "/api/run-output-archives";
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: {
   "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
 } });
+/** Live reservation owned by the native owner (alias `r`). Binds, in order: owner email, owner account id, now. */
+export const ownedLiveArchiveSql = `r.owner_id=? AND r.owner_account_id=? AND r.state='reserved' AND r.expires_at>? AND ${archiveNativeSql}`;
+export type NativeArchiveOwner = { ownerId: string; accountId: string; sessionId: string };
+/** Archives are reachable only from a private, verified, unexpired native bootstrap session; any other caller has none. */
+export async function resolveNativeArchiveOwner(request: Request, env: Env): Promise<NativeArchiveOwner | null> {
+  if (request.headers.has("authorization") || request.headers.has("X-Shiba-Workspace")) return null;
+  const actor = await resolveBetterAuthSessionAccount(request, env, redactSecrets);
+  if (!actor?.emailVerified || actor.policy.kind !== "bootstrap" || !actor.sessionId || !actor.sessionExpiresAt || actor.sessionExpiresAt <= Date.now()) return null;
+  return { ownerId: actor.policy.email, accountId: actor.policy.accountId, sessionId: actor.sessionId };
+}
 export async function handleRunOutputArchives(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return null;
   try {
-    if (request.headers.has("authorization") || request.headers.has("X-Shiba-Workspace")) return json({ error: "Private native owner session required." }, 403);
-    const actor = await resolveBetterAuthSessionAccount(request, env, redactSecrets);
-    if (!actor?.emailVerified || actor.policy.kind !== "bootstrap" || !actor.sessionId || !actor.sessionExpiresAt || actor.sessionExpiresAt <= Date.now()) return json({ error: "Private native owner session required." }, 403);
-    const ownerId = actor.policy.email, accountId = actor.policy.accountId;
-    const sessionId = actor.sessionId;
+    const owner = await resolveNativeArchiveOwner(request, env);
+    if (!owner) return json({ error: "Private native owner session required." }, 403);
+    const { ownerId, accountId, sessionId } = owner;
     const currentSession = async () => {
       const now = await resolveBetterAuthSessionAccount(request, env, redactSecrets);
       if (!now?.emailVerified || now.policy.kind !== "bootstrap" || now.policy.accountId !== accountId || now.policy.email !== ownerId ||
@@ -37,15 +45,14 @@ export async function handleRunOutputArchives(request: Request, env: Env): Promi
     };
     if (url.pathname === BASE && request.method === "GET") {
       const rows = await env.AGENT_AUDIT.prepare(`SELECT r.id,r.session_id,r.run_id,r.job_id,r.expires_at,r.state FROM run_output_archive_reservations r
-        WHERE r.owner_id=? AND r.owner_account_id=? AND r.state='reserved' AND r.expires_at>? AND ${archiveNativeSql} ORDER BY r.created_at DESC LIMIT 4`)
+        WHERE ${ownedLiveArchiveSql} ORDER BY r.created_at DESC LIMIT 4`)
         .bind(ownerId, accountId, Date.now()).all<{ id: string; session_id: string; run_id: string; job_id: string; expires_at: number; state: string }>();
       await currentSession(); const currentIds = await finalNativeProof();
       return json({ ok: true, actorId: ownerId, ownerAccountId: accountId, archives: rows.results.filter((row) => currentIds.has(row.id) && row.expires_at > Date.now()).map((row) => ({ id: row.id, sessionId: row.session_id, runId: row.run_id, jobId: row.job_id, expiresAt: row.expires_at })) });
     }
     const match = /^\/([a-f0-9]{64})(\/revoke)?$/.exec(url.pathname.slice(BASE.length));
     if (!match) return json({ error: "Output archive not found." }, 404);
-    const stored = await env.AGENT_AUDIT.prepare(`SELECT r.contract_json FROM run_output_archive_reservations r WHERE r.id=? AND r.owner_id=?
-      AND r.owner_account_id=? AND r.state='reserved' AND r.expires_at>? AND ${archiveNativeSql}`)
+    const stored = await env.AGENT_AUDIT.prepare(`SELECT r.contract_json FROM run_output_archive_reservations r WHERE r.id=? AND ${ownedLiveArchiveSql}`)
       .bind(match[1], ownerId, accountId, Date.now()).first<{ contract_json: string }>();
     if (!stored) return json({ error: "Output archive not found." }, 404);
     const reservation = JSON.parse(stored.contract_json) as ArchiveReservation; validateArchiveReservation(reservation);
@@ -53,8 +60,7 @@ export async function handleRunOutputArchives(request: Request, env: Env): Promi
     if (match[2] && request.method === "POST") {
       const blocked = requireSameOriginBrowserMutation(request); if (blocked) return blocked;
       await currentSession();
-      const result = await env.AGENT_AUDIT.prepare(`UPDATE run_output_archive_reservations AS r SET state='revoked' WHERE r.id=?
-        AND r.owner_id=? AND r.owner_account_id=? AND r.state='reserved' AND r.expires_at>? AND ${archiveNativeSql} RETURNING id`)
+      const result = await env.AGENT_AUDIT.prepare(`UPDATE run_output_archive_reservations AS r SET state='revoked' WHERE r.id=? AND ${ownedLiveArchiveSql} RETURNING id`)
         .bind(reservation.id, ownerId, accountId, Date.now()).first<{ id: string }>();
       if (!result) throw new Error("Archive authority changed.");
       await finalNativeProof();
