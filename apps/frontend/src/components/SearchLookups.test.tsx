@@ -65,11 +65,11 @@ describe("ChatMessageComposer lookups", () => {
   it("disables an unconfigured lookup with the reason, and every lookup while streaming", () => {
     const view = render(<ChatMessageComposer {...props} streaming={false} lookups={chatLookupOptions(setup, [])} onToggleLookup={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
-    const knowledge = openTools().getByRole("menuitemcheckbox", { name: "Knowledge" }) as HTMLButtonElement;
-    expect(knowledge.disabled).toBe(true);
+    const knowledge = openTools().getByRole("menuitemcheckbox", { name: "Knowledge" });
+    expect(knowledge.getAttribute("aria-disabled")).toBe("true");
     expect(knowledge.title).toContain("MEMORY_VECTORS");
     view.rerender(<ChatMessageComposer {...props} streaming lookups={chatLookupOptions(setup, [])} onToggleLookup={vi.fn()} />);
-    expect((openTools().getByRole("menuitemcheckbox", { name: "Web" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(openTools().getByRole("menuitemcheckbox", { name: "Web" }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("describes the toggle as staying on, not as a one-message choice", () => {
