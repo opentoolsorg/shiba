@@ -313,19 +313,24 @@ export async function createEmployeeGoal(
 export async function listEmployeeGoals(
   env: AuditEnv,
   scope: EmployeeGoalScope,
-  options: { leadEmployeeId?: string; limit?: number } = {},
+  options: { leadEmployeeId?: string; ownerUserId?: string; limit?: number } = {},
 ): Promise<EmployeeGoal[]> {
   const db = requireStore(env);
   const limit = Math.max(1, Math.min(200, Math.floor(options.limit ?? 200)));
-  const rows = options.leadEmployeeId
-    ? await db.prepare(
-      `SELECT * FROM employee_goals WHERE tenant_id=? AND org_id=? AND workspace_id=? AND lead_employee_id=?
-       ORDER BY updated_at DESC, goal_id LIMIT ?`,
-    ).bind(COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), options.leadEmployeeId, limit).all<GoalRow>()
-    : await db.prepare(
-      `SELECT * FROM employee_goals WHERE tenant_id=? AND org_id=? AND workspace_id=?
-       ORDER BY updated_at DESC, goal_id LIMIT ?`,
-    ).bind(COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), limit).all<GoalRow>();
+  const where = [`tenant_id=?`, `org_id=?`, `workspace_id=?`];
+  const bindings: unknown[] = [COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope)];
+  if (options.leadEmployeeId) {
+    where.push(`lead_employee_id=?`);
+    bindings.push(options.leadEmployeeId);
+  }
+  if (scope.workspaceId === null && options.ownerUserId) {
+    where.push(`owner_user_id=?`);
+    bindings.push(options.ownerUserId);
+  }
+  const rows = await db.prepare(
+    `SELECT * FROM employee_goals WHERE ${where.join(" AND ")}
+     ORDER BY updated_at DESC, goal_id LIMIT ?`,
+  ).bind(...bindings, limit).all<GoalRow>();
   return (rows.results ?? []).map((row) => goalFromRow(row, scope.orgId)).filter((goal): goal is EmployeeGoal => goal !== null);
 }
 

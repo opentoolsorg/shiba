@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isSafeDeliverablePath, MAX_EXPECTED_DELIVERABLES, type RunDeliverable } from "./deliverables.js";
-import type { RunStatus } from "./runs.js";
+import type { RunStatus, RunTestEvidence } from "./runs.js";
 
 /**
  * Workspace goal/planning ledger wire contracts.
@@ -68,6 +68,8 @@ export const EMPLOYEE_GOAL_READINESS_REASON_CODES = [
   "model_route_unverified",
   "required_resource_missing",
   "required_resource_unverified",
+  "repository_target_missing",
+  "repository_target_invalid",
   "success_criterion_unverified",
   "unsupported_requirement",
 ] as const;
@@ -174,14 +176,24 @@ export const employeeGoalPlanTaskSchema = z.object({
 }).strict();
 export type EmployeeGoalPlanTask = z.infer<typeof employeeGoalPlanTaskSchema>;
 
+export const employeeGoalRepositoryTargetSchema = z.object({
+  repoUrl: z.string().trim().min(1).max(2048),
+  baseBranch: z.string().trim().min(1).max(256),
+}).strict();
+export type EmployeeGoalRepositoryTarget = z.infer<typeof employeeGoalRepositoryTargetSchema>;
+
 export const employeeGoalPlanSchema = z.object({
   summary: text(EMPLOYEE_GOAL_LIMITS.planSummaryChars),
   executionLaneKind: z.enum(EMPLOYEE_GOAL_EXECUTION_LANE_KINDS),
+  repository: employeeGoalRepositoryTargetSchema.optional(),
   tasks: z.array(employeeGoalPlanTaskSchema).max(EMPLOYEE_GOAL_LIMITS.planTasks).default([]),
   requiredResources: z.array(employeeGoalResourceRequirementSchema).max(EMPLOYEE_GOAL_LIMITS.requiredResources).default([]),
   proposedDelegation: optionalText(1000),
   questions: z.array(text(500)).max(EMPLOYEE_GOAL_LIMITS.questions).default([]),
 }).strict().superRefine((plan, ctx) => {
+  if (plan.executionLaneKind !== "repository" && plan.repository !== undefined) {
+    ctx.addIssue({ code: "custom", path: ["repository"], message: "Repository inputs require the repository execution lane." });
+  }
   const ids = new Set(plan.tasks.map((task) => task.id));
   if (ids.size !== plan.tasks.length) ctx.addIssue({ code: "custom", path: ["tasks"], message: "Plan task ids must be unique." });
   plan.tasks.forEach((task, index) => {
@@ -299,6 +311,9 @@ export interface EmployeeGoalExecution {
   runStatus?: RunStatus;
   summary?: string;
   error?: string;
+  diff?: string;
+  changedFiles?: string[];
+  testEvidence?: RunTestEvidence;
   deliverables?: RunDeliverable[];
 }
 

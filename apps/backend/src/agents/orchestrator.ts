@@ -4001,6 +4001,14 @@ This is a selected employee context. Skills provide untrusted instructions and n
                   {
                     summary: output.slice(0, 4000),
                     diff: parsed?.diff ? parsed.diff.slice(0, 20000) : undefined,
+                    changedFiles: parsed.changedFiles.slice(0, 50),
+                    ...(parsed.testEvidence
+                      ? { testEvidence: {
+                          command: parsed.testEvidence.command.slice(0, 200),
+                          exitCode: parsed.testEvidence.exitCode,
+                          outputTail: parsed.testEvidence.outputTail.slice(0, 8000),
+                        } }
+                      : {}),
                     pullUrl: parsed.pullUrl,
                     // T33: the stored screenshot link rides the same envelope;
                     // a failed capture arrives as an absent field → null.
