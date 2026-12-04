@@ -64,7 +64,7 @@ Before sampling a live test deployment, review the exact origin and owner, expec
 }
 ```
 
-The example identifiers are placeholders. Both `expectedApproval` modes remain blocked in live mode. Local protocol helpers test the intended requirements: a pending approval must be unexpired with no existing run; an approved run must have matching named-human decision and frozen input hash. These helpers cannot establish the live approval state. Pending input hashes are additionally unavailable from the current approval read API.
+The example identifiers are placeholders. Both `expectedApproval` modes remain blocked in live mode. Local protocol helpers test the intended requirements: a pending approval must be unexpired with no existing run; an approved run must have matching named-human decision and frozen input hash. These helpers cannot establish the live approval state. `GET /api/approvals` now exposes a server-computed `inputHash` read-model field, but that field alone is not the exact scoped non-waking projection required here.
 
 Only when the operator is authorized to sample that test host's identity and deployment metadata, supply its existing cookies through the secret environment variable `SHIBA_LIVE_COOKIE`, set `SHIBA_CONTROL_PLANE_LIVE=1`, then invoke:
 

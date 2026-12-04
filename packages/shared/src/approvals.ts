@@ -206,6 +206,15 @@ export interface PendingApproval extends OnboardingRunFields {
   execution?: ApprovalExecution;
 }
 
+/**
+ * Read projection for `GET /api/approvals`. `inputHash` is server-computed
+ * from the frozen approval record at read time; it is read-model evidence for
+ * a hash-bound decision, never stored input or authority by itself.
+ */
+export interface ApprovalReadProjection extends PendingApproval {
+  inputHash?: string;
+}
+
 /** What the email executor did with an approved payload. */
 export interface ApprovalExecution {
   status: "executing" | "executed" | "failed" | "unknown";

@@ -330,7 +330,7 @@ try {
   if (approvalId) {
     const record = await pending().catch(() => null);
     if (record) {
-      const rejected = await page.request.post(new URL("/api/approvals", base).href, { headers: { origin: base.origin }, data: { approvalId, threadKey: record.threadKey, approved: false } });
+      const rejected = await page.request.post(new URL("/api/approvals", base).href, { headers: { origin: base.origin }, data: { approvalId, threadKey: record.threadKey, approved: false, ...(record.inputHash ? { expectedInputHash: record.inputHash } : {}) } });
       report.cleanup.push({ kind: "pending-approval", status: rejected.status() });
     }
   }

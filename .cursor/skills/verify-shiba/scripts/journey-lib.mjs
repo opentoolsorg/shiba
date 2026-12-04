@@ -123,14 +123,14 @@ export async function approveMockPublication(port, runId) {
         candidate.repoUrl !== run.repoUrl || candidate.baseBranch !== run.baseBranch ||
         candidate.payload.repoUrl !== run.repoUrl || candidate.payload.sandboxId !== run.sandboxId ||
         candidate.payload.baseBranch !== run.baseBranch || !/^[a-f0-9]{40}$/.test(candidate.payload.baseRevision ?? "") ||
-        !/^[a-f0-9]{64}$/.test(candidate.payload.sha256 ?? "") || !candidate.threadKey) {
+        !/^[a-f0-9]{64}$/.test(candidate.payload.sha256 ?? "") || !/^[a-f0-9]{64}$/.test(candidate.inputHash ?? "") || !candidate.threadKey) {
       throw new Error("Publication fixture approval does not match the completed run and captured revision.");
     }
     return candidate;
   });
   const decision = await fetchJson(`http://127.0.0.1:${port}/api/approvals`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ threadKey: approval.threadKey, approvalId: approval.approvalId, approved: true }),
+    body: JSON.stringify({ threadKey: approval.threadKey, approvalId: approval.approvalId, approved: true, expectedInputHash: approval.inputHash }),
   });
   if (!decision.ok || decision.body?.result !== "approved") throw new Error(`Publication fixture decision failed: ${decision.status}`);
   return { approvalId: approval.approvalId, kind: approval.kind, runId, sha256: approval.payload.sha256, source: "fixture owner API" };

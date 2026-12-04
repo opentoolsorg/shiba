@@ -117,6 +117,7 @@ try {
     }
     const queued = await queueRes.json();
     result.approvalId = queued.approvalId;
+    result.approvalInputHash = queued.approvalInputHash;
     if (queued.approvalId) result.codingRunId = runIdForApproval(queued.approvalId);
     result.queuedViaRunsApi = true;
     await page.goto(`${url}?tab=approvals`, { waitUntil: "domcontentloaded" });
@@ -163,11 +164,15 @@ try {
         .last();
       let approveRes;
       if (process.env.VERIFY_USE_RUNS_API === "1" && result.approvalId) {
+        if (!/^[a-f0-9]{64}$/.test(result.approvalInputHash ?? "")) {
+          throw new Error("The queued approval did not return its frozen input hash.");
+        }
         approveRes = await page.request.post(`http://127.0.0.1:${port}/api/approvals`, {
           data: {
             threadKey: "default",
             approvalId: result.approvalId,
             approved: true,
+            expectedInputHash: result.approvalInputHash,
           },
         });
         result.approveViaApi = true;

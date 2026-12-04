@@ -3,7 +3,7 @@ import { connectedDefaultForUser } from "../acp-providers.js";
 import { continuationDecision, type ContinuationState } from "./plan-continuation.js";
 import { answerSideQuestion, sideQuestionSchema } from "../side-question.js";
 import { CHAT_SUGGESTION_LIMIT, CHAT_SUGGESTION_WINDOW_MS, chatSuggestionOwner, isSameOriginRequest, suggestChatPrompts } from "../chat-suggestions.js";
-import { APPROVAL_STALE_HASH_REFUSAL, approvalExpiryAt, exactPayloadApprovalInputHash, isExactPayloadApprovalKind, isTerminalStatus, storedApprovalInputHash, storedApprovalRequester, usageBudgetPolicySchema, type UsageBudgetPolicy } from "@shiba/shared";
+import { APPROVAL_STALE_HASH_REFUSAL, approvalExpiryAt, exactPayloadApprovalInputHash, isExactPayloadApprovalKind, isTerminalStatus, storedApprovalInputHash, storedApprovalRequester, usageBudgetPolicySchema, type UsageBudgetPolicy, type ApprovalReadProjection } from "@shiba/shared";
 import { meterSandboxRun } from "../sandbox-metering.js";
 import { resolveInstanceType } from "../instance-type.js";
 import { canStart as usageBudgetCanStart, evaluateUsageBudget, runOverLimit, type BudgetMeter } from "../usage-budget.js";
@@ -7209,9 +7209,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
     this.sweepStaleDrafts(expiredSends.length > 0);
     // Agent principals see only records they queued; operator surfaces
     // (no principal header) keep the full listing.
-    const visible = (
+    const visible: ApprovalReadProjection[] = (
       agentPrincipal === null ? pruned : pruned.filter((approval) => approval.queuedBy === agentPrincipal)
-    ).map(withoutSealedEnv);
+    ).map((approval) => {
+      const projection = withoutSealedEnv(approval) as ApprovalReadProjection;
+      const inputHash = storedApprovalInputHash(projection);
+      return inputHash === null ? projection : { ...projection, inputHash };
+    });
     return Response.json({
       approvals: visible.filter((approval) => approval.status === "pending"),
       // Decided records leave the pending arm but stay listed — the

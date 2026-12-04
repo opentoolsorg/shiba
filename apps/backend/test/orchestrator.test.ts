@@ -1443,6 +1443,32 @@ describe("orchestrator run routes", () => {
     const calls = mocks.execute.mock.calls as unknown as [[string, { toolCallId: string }]];
     expect(parseAgentToolInput([{ role: "user", text: calls[0]![0]! }])).toMatchObject({ task: "second", baseBranch: "develop", publishPullRequest: true });
   });
+
+  it("lists server-computed input hashes for run and exact-payload approvals", async () => {
+    const instance = agent();
+    const queued = await instance.onRequest(new Request("https://internal/api/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repoUrl: "https://github.com/o/r", task: "hash read model" }),
+    }));
+    const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
+    const publication = createPendingApproval([], {
+      threadKey: "default",
+      approvalId: "pr-publish:hash-read-model",
+      repoUrl: "https://github.com/o/r",
+      task: "publish",
+      kind: "pr_publish",
+      payload: { sha256: "b".repeat(64) },
+      createdAt: Date.now(),
+    })[0]!;
+    instance.setState({ ...instance.state, pendingApprovals: [...(instance.state.pendingApprovals ?? []), publication] });
+
+    const listed = await instance.onRequest(new Request("https://internal/api/approvals"));
+    expect(listed.status).toBe(200);
+    const body = await listed.json() as { approvals: Array<{ approvalId: string; inputHash?: string }> };
+    expect(body.approvals.find((approval) => approval.approvalId === approvalId)?.inputHash).toBe(approvalInputHash);
+    expect(body.approvals.find((approval) => approval.approvalId === publication.approvalId)?.inputHash).toBe(storedApprovalInputHash(publication as never));
+  });
 });
 
 describe("approval handoff recovery", () => {
