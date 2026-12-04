@@ -20,7 +20,7 @@ function semanticFields(container: HTMLElement): string[][] {
 
 describe("approval card semantic parity", () => {
   it("renders one payload with identical fields in Home and the room review", async () => {
-    const createdAt = Date.UTC(2026, 11, 3, 12, 0, 0);
+    const createdAt = Date.now() - 60_000;
     const stored: StoredApproval = {
       threadKey: "requester@example.com",
       approvalId: "approval-1",
