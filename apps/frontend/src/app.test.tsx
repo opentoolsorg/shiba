@@ -119,6 +119,15 @@ async function openSidebarThread(thread: RegExp, employee: string) {
   fireEvent.click(await screen.findByRole("button", { name: thread }));
 }
 
+/** Settings is not a rail icon; it is the account menu's Settings item. */
+async function openSettingsFromAccountMenu() {
+  const rail = screen.getByRole("complementary", { name: "Primary Left Rail" });
+  const account = within(rail).getByRole("button", { name: /· workspace$|^Workspace profile$/ });
+  account.focus();
+  await act(async () => { fireEvent.keyDown(account, { key: "ArrowDown" }); });
+  await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Settings" })); });
+}
+
 describe("legacy shell URL preservation", () => {
   it("keeps callback query values and fragments while normalizing a legacy Settings link", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
@@ -141,10 +150,9 @@ describe("app employee onboarding", () => {
     render(<App />);
 
     await screen.findByRole("heading", { name: "Workspace access could not be verified" });
-    const settingsButton = screen.getByRole("button", { name: "Settings" });
-    fireEvent.click(settingsButton);
+    await openSettingsFromAccountMenu();
 
-    await waitFor(() => expect(settingsButton.getAttribute("aria-current")).toBe("page"));
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/"));
     await waitFor(() => {
       const params = new URLSearchParams(window.location.search);
       expect(params.has("workspace")).toBe(false);
@@ -1295,7 +1303,7 @@ describe("app Work and Threads routing", () => {
 
     render(<App />);
     await screen.findByRole("heading", { name: "Room A" });
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await openSettingsFromAccountMenu();
     await waitFor(() => expect(window.location.pathname).toBe("/settings/"));
     expect(window.location.search).toMatch(/^\?section=/);
     await act(async () => { window.history.pushState(null, "", "/threads/?tab=collaboration"); window.dispatchEvent(new PopStateEvent("popstate")); });
@@ -1386,7 +1394,7 @@ describe("app Work and Threads routing", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "Back to app" }))[0]!);
     await screen.findByRole("heading", { name: "Your employee roster" });
     expect(window.location.pathname).toBe("/custom-agents/");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await openSettingsFromAccountMenu();
     await screen.findAllByRole("button", { name: "Back to app" });
     expect(window.location.pathname).toBe("/settings/");
     expect(window.location.search).toContain("section=");
@@ -1799,7 +1807,7 @@ describe("personal provider task selection", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Review as work" }));
     await waitFor(() => expect(screen.getByTestId("selected-harness").textContent).toBe("codex-subscription"));
     fireEvent.click(screen.getByRole("button", { name: "Choose Claude API" }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await openSettingsFromAccountMenu();
     fireEvent.click((await screen.findAllByRole("button", { name: "Back to app" }))[0]!);
     await waitFor(() => expect(screen.getByTestId("selected-harness").textContent).toBe("claude-code"));
   });
