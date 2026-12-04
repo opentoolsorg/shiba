@@ -1,6 +1,14 @@
 name: Deploy worker (alchemy)
 
 on:
+  # Every merge to main ships the web app + API to production. Docs- and
+  # marketing-only changes are published by deploy.yml (Pages) instead.
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "apps/web/**"
+      - "**/*.md"
   workflow_dispatch:
     inputs:
       stage:
@@ -52,6 +60,9 @@ jobs:
           # plans (Workers, D1, KV, R2, Vectorize, containers, secrets) or
           # the plan phase 401s — a deploy-only-scoped token can't diff.
           ACCESS_EMAILS: ${{ secrets.ACCESS_EMAILS }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          BETTER_AUTH_OWNER_EMAIL: ${{ secrets.BETTER_AUTH_OWNER_EMAIL }}
+          COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
           WORKERS_SUBDOMAIN: ${{ secrets.WORKERS_SUBDOMAIN }}
           SLACK_SIGNING_SECRET: ${{ secrets.SLACK_SIGNING_SECRET }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -70,4 +81,6 @@ jobs:
           WORKER_HOSTNAME: ${{ inputs.stage == 'dogfood' && format('shiba-ai-coworker-dogfood.{0}.workers.dev', secrets.WORKERS_SUBDOMAIN) || 'app.tryshiba.dev' }}
           OPEN_CONNECTOR_WORKER: ${{ vars.OPEN_CONNECTOR_WORKER || '' }}
           BETTER_AUTH_URL: ${{ inputs.stage == 'dogfood' && format('https://shiba-ai-coworker-dogfood.{0}.workers.dev', secrets.WORKERS_SUBDOMAIN) || 'https://app.tryshiba.dev' }}
-        run: node scripts/deploy.mjs --stage="$ALCHEMY_STAGE"
+        run: |
+          node scripts/check-live-worker-secrets.mjs
+          node scripts/deploy.mjs --stage="$ALCHEMY_STAGE"
