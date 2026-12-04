@@ -9,9 +9,9 @@ import {
 } from "@shiba/shared";
 
 describe("parseIntegrationsProviderId", () => {
-  it("uses openconnector as the sole provider", async () => {
+  it("supports composio, legacy openconnector, and none provider ids", async () => {
     const { parseIntegrationsProviderId, integrationsProviderIdSchema } = await import("@shiba/shared");
-    expect(integrationsProviderIdSchema.options).toEqual(["openconnector", "composio"]);
+    expect(integrationsProviderIdSchema.options).toEqual(["openconnector", "composio", "none"]);
     expect(parseIntegrationsProviderId(undefined)).toBe("composio");
     expect(parseIntegrationsProviderId(" OPENCONNECTOR ")).toBe("openconnector");
     expect(parseIntegrationsProviderId("unknown")).toBe("composio");

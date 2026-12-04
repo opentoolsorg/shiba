@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { integrationDomainSchema, integrationKindSchema, integrationPrioritySchema } from "./integration-catalog.js";
 
-export const integrationsProviderIdSchema = z.enum(["openconnector", "composio"]);
+export const integrationsProviderIdSchema = z.enum(["openconnector", "composio", "none"]);
 export type IntegrationsProviderId = z.infer<typeof integrationsProviderIdSchema>;
 
 export const integrationProviderHealthStatusSchema = z.enum([
@@ -35,7 +35,7 @@ export const integrationProviderCatalogItemSchema = z.object({
   docsUrl: z.string().url().optional(),
   isConnected: z.boolean(),
   connectionId: z.string().nullable().optional(),
-  source: z.enum(["static", "native", "openconnector", "composio"]),
+  source: z.enum(["static", "native", "openconnector", "composio", "none"]),
   connectable: z.boolean(),
   /** Verified provider OAuth application setup, independently of account consent. */
   setupState: integrationProviderSetupStateSchema.optional(),
@@ -116,7 +116,7 @@ export type IntegrationProviderExecuteRequest = z.infer<typeof integrationProvid
 
 export const integrationProviderExecuteResponseSchema = z.object({
   ok: z.boolean(),
-  status: z.enum(["completed", "failed"]),
+  status: z.enum(["completed", "failed", "cancelled"]),
   output: z.unknown().optional(),
   error: z.string().optional(),
   code: z.string().optional(),
@@ -132,5 +132,6 @@ export const integrationProviderSessionResponseSchema = z.object({
 export type IntegrationProviderSessionResponse = z.infer<typeof integrationProviderSessionResponseSchema>;
 
 export function parseIntegrationsProviderId(raw: string | undefined): IntegrationsProviderId {
-  return raw?.trim().toLowerCase() === "openconnector" ? "openconnector" : "composio";
+  const normalized = raw?.trim().toLowerCase();
+  return normalized === "openconnector" || normalized === "none" ? normalized : "composio";
 }

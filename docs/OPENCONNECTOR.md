@@ -1,11 +1,12 @@
 # OpenConnector sibling Worker
 
-Shiba's sole `openconnector` integrations provider calls a separately deployed
+Shiba's legacy `openconnector` integrations provider calls a separately deployed
 [open-connector](https://github.com/oomol-lab/open-connector) Worker on the same
 Cloudflare account. A private `OPEN_CONNECTOR` service binding takes precedence
-over the `OPEN_CONNECTOR_URL` HTTP fallback. `CONNECTOR_PROVIDER` defaults to
-`openconnector`; set it to `none` to disable connector access even when the
-binding and credentials are present. The legacy
+over the `OPEN_CONNECTOR_URL` HTTP fallback. Set `CONNECTOR_PROVIDER=openconnector`
+to choose this path explicitly. For migration safety only, an unset selector also
+chooses it when OpenConnector configuration is already present; otherwise an unset
+selector chooses Composio. Set `CONNECTOR_PROVIDER=none` to disable connector access. The legacy
 integrations `/session` route returns HTTP 503 with an `unsupported` error;
 connect through the provider connection flow instead. Direct
 `POST /api/integrations/provider/execute` returns HTTP 403 with
@@ -139,7 +140,7 @@ Shiba deployment, with backend secrets also present in its deploy environment:
 
 ```sh
 export OPEN_CONNECTOR_WORKER=shiba-openconnector
-# CONNECTOR_PROVIDER defaults to openconnector; no override is needed.
+export CONNECTOR_PROVIDER=openconnector
 # Optional public HTTPS origin for HTTP fallback (binding wins when present):
 # export OPEN_CONNECTOR_URL=https://connect.example.com
 pnpm deploy:alchemy
@@ -148,7 +149,7 @@ pnpm deploy:alchemy
 Alchemy adds the service binding only when `OPEN_CONNECTOR_WORKER` is set. For the
 Wrangler rollback path, uncomment the `services` example in
 `apps/backend/wrangler.jsonc` and set its service name to the deployed sibling.
-The default `vars.CONNECTOR_PROVIDER` is already `openconnector`. Add `OPEN_CONNECTOR_URL`
+Set `vars.CONNECTOR_PROVIDER` to `"openconnector"` for this legacy path. Add `OPEN_CONNECTOR_URL`
 to `vars` only when using HTTP fallback; then use the usual backend deploy.
 Without the binding, the adapter requires that URL. Setting an HTTP URL does not
 remove the need for administrator and runtime authentication.

@@ -2,16 +2,18 @@
 import { integrationProviderConnectionsResponseSchema, type IntegrationsProviderId } from "@shiba/shared";
 export type ExtensionView = "personal" | "workspace" | "archived";
 export type ExtensionScope = Exclude<ExtensionView, "archived">;
+type WorkspaceConnectorProvider = Exclude<IntegrationsProviderId, "none">;
+
 export interface WorkspaceConnector {
   id: string;
   providerKey: string;
-  provider: "openconnector";
+  provider: WorkspaceConnectorProvider;
   scope: ExtensionScope;
   identityLabel?: string | null;
   archivedAt?: number;
 }
 
-export interface OpenConnectorConnection {
+export interface ConnectorConnection {
   id: string;
   provider: IntegrationsProviderId;
   providerKey: string;
@@ -28,14 +30,14 @@ const DEFAULT_CONNECTOR_FIXTURES: WorkspaceConnector[] = [
   {
     id: "conn-slack",
     providerKey: "slack",
-    provider: "openconnector",
+    provider: "composio",
     scope: "workspace",
     identityLabel: "Workspace Slack (#engineering)",
   },
   {
     id: "conn-linear",
     providerKey: "linear",
-    provider: "openconnector",
+    provider: "composio",
     scope: "personal",
     identityLabel: "Personal Linear Account",
   },
@@ -155,7 +157,7 @@ export const extensionsApi = {
   }): Promise<{ connector: WorkspaceConnector }> {
     return requestJson<{ connector: WorkspaceConnector }>(
       connectorsBase,
-      { method: "POST", body: JSON.stringify({ ...input, provider: "openconnector" }) },
+      { method: "POST", body: JSON.stringify(input) },
       () => {
         const store = getConnectorsStore();
         const existing = store.find(
@@ -172,7 +174,7 @@ export const extensionsApi = {
         const connector: WorkspaceConnector = {
           id: `conn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           providerKey: input.providerKey,
-          provider: "openconnector",
+          provider: "composio",
           scope: input.scope,
           identityLabel: input.identityLabel ?? `${input.providerKey} account`,
         };
@@ -235,7 +237,7 @@ export const extensionsApi = {
     );
   },
 
-  async disconnectOpenConnector(providerKey: string): Promise<{ ok: true }> {
+  async disconnectConnector(providerKey: string): Promise<{ ok: true }> {
     const res = await fetch("/api/integrations/provider/disconnect", {
       method: "POST",
       credentials: "same-origin",
@@ -249,20 +251,17 @@ export const extensionsApi = {
     return { ok: true };
   },
 
-  async listOpenConnectorConnections(): Promise<{ connections: OpenConnectorConnection[] }> {
+  async listConnectorConnections(): Promise<{ connections: ConnectorConnection[] }> {
     const response = await fetch("/api/integrations/provider/connections", {
       credentials: "same-origin",
       cache: "no-store",
     });
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
-      const code = body && typeof body === "object" && "code" in body ? body.code : undefined;
       throw new Error(
-        response.status === 503 && code === "openconnector_not_bound"
-          ? "The connector provider is not set up on this deployment. Ask the operator to configure it."
-          : response.status === 503
-            ? "The connector provider is unavailable. Ask the operator to check its configuration."
-            : `App accounts unavailable (${response.status}).`,
+        response.status === 503
+          ? "The connector provider is unavailable or not configured. Ask the operator to check its configuration."
+          : `App accounts unavailable (${response.status}).`,
       );
     }
     if (forceStubMode) {

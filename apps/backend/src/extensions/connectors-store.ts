@@ -1,12 +1,14 @@
-import type { ExtensionScope, ExtensionView, IntegrationProviderConnection } from "@shiba/shared";
+import type { ExtensionScope, ExtensionView, IntegrationProviderConnection, IntegrationsProviderId } from "@shiba/shared";
 import { randomHex } from "../mailbox-store.js";
 import type { Env } from "../env.js";
 import { DASHBOARD_ORG_ID } from "../org-request-auth.js";
 import { getIntegrationProvider } from "../ports/connector/registry.js";
 
+type WorkspaceConnectorProvider = Exclude<IntegrationsProviderId, "none">;
+
 export interface WorkspaceConnectorRecord {
   id: string;
-  provider: "openconnector";
+  provider: WorkspaceConnectorProvider;
   providerKey: string;
   connectedAccountId: string;
   scope: ExtensionScope;
@@ -44,7 +46,7 @@ function rowFromDb(raw: Record<string, unknown>): ConnectorRow | null {
     id: raw.id,
     workspaceId: raw.workspace_id,
     userId: raw.user_id,
-    provider: "openconnector",
+    provider: raw.provider === "composio" ? "composio" : "openconnector",
     providerKey: raw.provider_key,
     connectedAccountId: raw.connected_account_id,
     scope,
@@ -62,7 +64,7 @@ function publicRecord(row: ConnectorRow, viewerUserId: string): WorkspaceConnect
   const archived = row.archivedAt !== undefined;
   return {
     id: row.id,
-    provider: "openconnector",
+    provider: row.provider,
     providerKey: row.providerKey,
     ...(row.userId === viewerUserId ? { connectedAccountId: row.connectedAccountId } : {}),
     scope: archived ? row.archivedFromScope ?? row.scope : row.scope,
@@ -147,16 +149,16 @@ export async function upsertPersonalConnectorFromProvider(
   connection: IntegrationProviderConnection,
   now = Date.now(),
 ): Promise<string | null> {
-  if (!env.AGENT_AUDIT || connection.executionReady === false) return null;
+  if (!env.AGENT_AUDIT || connection.executionReady === false || connection.provider === "none") return null;
   const existing = await env.AGENT_AUDIT.prepare(
     `SELECT id FROM workspace_connectors
      WHERE workspace_id = ? AND user_id = ? AND connected_account_id = ? AND archived_at IS NULL`,
   ).bind(workspaceId, userId, connection.id).first<{ id: string }>();
   if (existing?.id) {
     await env.AGENT_AUDIT.prepare(
-      `UPDATE workspace_connectors SET identity_label = ?, updated_at = ?, provider_key = ?
+      `UPDATE workspace_connectors SET identity_label = ?, updated_at = ?, provider_key = ?, provider = ?
        WHERE id = ? AND workspace_id = ? AND user_id = ?`,
-    ).bind(connection.identityLabel ?? null, now, connection.providerKey, existing.id, workspaceId, userId).run();
+    ).bind(connection.identityLabel ?? null, now, connection.providerKey, connection.provider, existing.id, workspaceId, userId).run();
     return existing.id;
   }
   const id = `wcon_${randomHex(12)}`;
@@ -164,8 +166,8 @@ export async function upsertPersonalConnectorFromProvider(
     `INSERT INTO workspace_connectors
       (id, workspace_id, user_id, provider, provider_key, connected_account_id, scope,
        identity_label, created_at, updated_at)
-     VALUES (?, ?, ?, 'openconnector', ?, ?, 'personal', ?, ?, ?)`,
-  ).bind(id, workspaceId, userId, connection.providerKey, connection.id, connection.identityLabel ?? null, now, now).run();
+     VALUES (?, ?, ?, ?, ?, ?, 'personal', ?, ?, ?)`,
+  ).bind(id, workspaceId, userId, connection.provider, connection.providerKey, connection.id, connection.identityLabel ?? null, now, now).run();
   return id;
 }
 
@@ -302,13 +304,15 @@ export async function promoteConnectorToWorkspaceScope(
     ).bind(input.workspaceAppConnectionId, now, row.id, workspaceId, userId).run();
     return result.meta?.changes === 1 ? { ok: true } : { ok: false, reason: "forbidden" };
   }
+  const provider = getIntegrationProvider(env).id;
+  if (provider === "none") throw new Error("connector_provider_unavailable");
   const id = `wcon_${randomHex(12)}`;
   await env.AGENT_AUDIT.prepare(
     `INSERT INTO workspace_connectors
       (id, workspace_id, user_id, provider, provider_key, connected_account_id, scope,
        workspace_app_connection_id, created_at, updated_at)
-     VALUES (?, ?, ?, 'openconnector', ?, ?, 'workspace', ?, ?, ?)`,
-  ).bind(id, workspaceId, userId, input.providerKey, input.connectedAccountId, input.workspaceAppConnectionId, now, now).run();
+     VALUES (?, ?, ?, ?, ?, ?, 'workspace', ?, ?, ?)`,
+  ).bind(id, workspaceId, userId, provider, input.providerKey, input.connectedAccountId, input.workspaceAppConnectionId, now, now).run();
   return { ok: true };
 }
 

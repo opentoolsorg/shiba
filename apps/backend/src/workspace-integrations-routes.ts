@@ -4,7 +4,7 @@ import type { Env } from "./env.js";
 import { resolveOrgForApiRequest } from "./org-request-auth.js";
 import { rejectCrossOriginMutation } from "./dashboard-mutation.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
-import { isOpenConnectorSetupError, openConnectorGate, parseReadiness } from "./integrations-provider-routes.js";
+import { isConnectorSetupError, connectorProviderGate, parseReadiness } from "./integrations-provider-routes.js";
 import { mergeFeaturedWithLive, parseIntegrationCollection, setupRequiredCatalog } from "@shiba/shared";
 import {
   WorkspaceIntegrationError, assertWorkspaceMemberCurrent, connectionDto, createWorkspaceConnection,
@@ -104,12 +104,12 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
     let result: Awaited<ReturnType<typeof provider.listCatalog>>;
     try { result = await provider.listCatalog({ userId: member.userId, workspaceId: member.workspaceId, ...(readiness ? { readiness } : {}), ...(collection ? { services: collection.serviceIds } : {}),
       query: (url.searchParams.get("query") ?? "").slice(0, 200), limit: Math.max(1, Math.min(50, Number(url.searchParams.get("limit")) || 20)), cursor: url.searchParams.get("cursor") ?? undefined });
-    } catch (error) { if (isOpenConnectorSetupError(error)) return setup(url.searchParams.get("query") ?? ""); throw error; }
+    } catch (error) { if (isConnectorSetupError(error)) return setup(url.searchParams.get("query") ?? ""); throw error; }
     await assertWorkspaceMemberCurrent(env, member, true);
     return json({ ok: true, workspaceId: member.workspaceId, provider: provider.id, configured: true, featured: mergeFeaturedWithLive(result.items), ...result });
   }
   if (suffix === "/connect" && request.method === "POST") {
-    const setupRequired = openConnectorGate(getIntegrationProvider(env));
+    const setupRequired = connectorProviderGate(getIntegrationProvider(env));
     if (setupRequired) return setupRequired;
     const input = await parse(request, connect), result = await createWorkspaceConnection(env, member, input.providerKey, url.origin);
     return json({ ok: true, workspaceId: member.workspaceId, connection: await connectionDto(env, result.row), pendingId: result.pendingId,

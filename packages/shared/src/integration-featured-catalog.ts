@@ -9,7 +9,7 @@ type FeaturedSeed = {
   category: string;
   description: string;
   authKind: FeaturedIntegrationAuthKind;
-  /** Service id in OpenConnector; live provider rows are matched on it. */
+  /** Legacy OpenConnector service id used only for migration matching. */
   openConnectorProviderId: string;
   composioProviderId?: string;
   scopesSummary: string;
@@ -48,11 +48,17 @@ export function integrationSetupGuide(provider: IntegrationsProviderId = "compos
           "Configure the app auth in Composio, then connect the account from Shiba.",
           "Reload this page.",
         ]
-      : [
-          "Deploy the OpenConnector worker, or set OPEN_CONNECTOR_URL to an existing one.",
-          "Add its admin and runtime tokens as secrets (OPEN_CONNECTOR_ADMIN_TOKEN, OPEN_CONNECTOR_RUNTIME_TOKEN).",
-          "Reload this page.",
-        ],
+      : provider === "none"
+        ? [
+            "Connector integrations are disabled on this deployment.",
+            "Ask the operator to enable Composio or the explicit legacy OpenConnector adapter.",
+            "Reload this page after the deployment is updated.",
+          ]
+        : [
+            "Deploy the legacy OpenConnector worker explicitly, or set OPEN_CONNECTOR_URL to an existing one.",
+            "Add its admin and runtime tokens as secrets (OPEN_CONNECTOR_ADMIN_TOKEN, OPEN_CONNECTOR_RUNTIME_TOKEN).",
+            "Reload this page.",
+          ],
     docsUrl: "/docs/integrations-setup/",
   } as const;
 }
@@ -94,12 +100,12 @@ function baseItem(entry: FeaturedIntegration): FeaturedCatalogItem {
 export function featuredSetupItems(query?: string, serviceIds?: readonly string[]): FeaturedCatalogItem[] {
   const needle = query?.trim().toLowerCase();
   return FEATURED_INTEGRATIONS
-    .filter((entry) => !serviceIds || serviceIds.includes(entry.openConnectorProviderId))
+    .filter((entry) => !serviceIds || serviceIds.includes(entry.openConnectorProviderId) || Boolean(entry.composioProviderId && serviceIds.includes(entry.composioProviderId)))
     .filter((entry) => !needle || `${entry.name} ${entry.id} ${entry.category}`.toLowerCase().includes(needle))
     .map((entry) => ({ ...baseItem(entry), reason: "setup_required" as const }));
 }
 
-/** Merge live provider rows into the featured list by OpenConnector provider id. */
+/** Merge live provider rows into the featured list by the selected provider id. */
 export function mergeFeaturedWithLive(live: readonly IntegrationProviderCatalogItem[]): FeaturedCatalogItem[] {
   const byKey = new Map(live.map((item) => [item.providerKey, item]));
   return FEATURED_INTEGRATIONS.map((entry) => {

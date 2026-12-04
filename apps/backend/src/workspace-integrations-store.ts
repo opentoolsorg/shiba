@@ -93,7 +93,7 @@ export async function createWorkspaceConnection(env: Env, member: WorkspaceNativ
   catch (error) { if (error instanceof WorkspaceIntegrationError) throw error; throw new WorkspaceIntegrationError("workspace_connection_conflict"); }
   let consent: Awaited<ReturnType<typeof provider.beginConnect>>;
   try { consent = await provider.beginConnect({ userId: member.userId, workspaceId: member.workspaceId, providerKey, callbackOrigin: origin }); }
-  catch { consent = { ok: false, provider: "openconnector" }; }
+  catch { consent = { ok: false, provider: provider.id }; }
   await assertWorkspaceMemberCurrent(env, member, true);
   if (!consent.ok || !consent.redirectUrl || !consent.authorizationFingerprint) {
     requireChanged(await updateGuarded(env, "workspace_app_connections", { state: "unknown", version: 2, updated_at: Date.now() },

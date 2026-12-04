@@ -327,8 +327,8 @@ type EmployeeToolCaller = (toolName: string, args: Record<string, unknown>, opti
 type CallOptions = { toolCallId: string; abortSignal?: AbortSignal };
 
 const INTEGRATION_TRANSPORT = new Set<string>(["integrations.search_actions", "integrations.execute"]);
-const OPENCONNECTOR_SEARCH_TOOLKITS = 4;
-const OPENCONNECTOR_ACTION_NAME = /^[a-z0-9_-]{1,100}\.[A-Za-z0-9_.-]{1,200}$/;
+const CONNECTOR_SEARCH_TOOLKITS = 4;
+const CONNECTOR_ACTION_NAME = /^[a-z0-9_-]{1,100}\.[A-Za-z0-9_.-]{1,200}$/;
 
 function integrationActionsFrom(body: unknown): IntegrationAction[] {
   const result = (body as { result?: { structuredContent?: { actions?: unknown } } } | null)?.result;
@@ -374,7 +374,7 @@ export function employeeToolCatalogSources(
   const executeToolkits = new Set(context.allowed.includes(executeId) ? context.resources[executeId] ?? [] : []);
   const canSearchApps = context.allowed.includes(capabilityId("integrations.search_actions"));
   const appEntry = (action: IntegrationAction): ToolCatalogEntry => ({
-    name: action.id, source: "openconnector", summary: action.description ?? action.name,
+    name: action.id, source: "connector", summary: action.description ?? action.name,
     // A provider "read" label is advisory; integrations.execute always takes the exact-payload approval path.
     effect: "approval_required",
     keywords: `${action.service} ${action.name}`,
@@ -384,7 +384,7 @@ export function employeeToolCatalogSources(
     const body = await callTool("integrations.search_actions", { toolkitSlug, ...(query ? { query: query.slice(0, 200) } : {}), limit }, options);
     return integrationActionsFrom(body).filter((action) => action.service === toolkitSlug && executeToolkits.has(toolkitSlug));
   };
-  const toolkitOf = (name: string) => OPENCONNECTOR_ACTION_NAME.test(name) ? name.slice(0, name.indexOf(".")) : undefined;
+  const toolkitOf = (name: string) => CONNECTOR_ACTION_NAME.test(name) ? name.slice(0, name.indexOf(".")) : undefined;
   return [
     {
       id: "builtin",
@@ -399,14 +399,14 @@ export function employeeToolCatalogSources(
       describe: async (names) => external.filter((entry) => names.includes(entry.name)),
     },
     {
-      id: "openconnector",
+      id: "connector",
       owns: (name) => !builtinNames.some((builtinName) => builtinName === name) && executeToolkits.has(toolkitOf(name) ?? ""),
       search: async (terms, limit) => {
         if (!canSearchApps) return [];
         const toolkits = searchToolkits.filter((slug) => executeToolkits.has(slug));
         const named = toolkits.filter((slug) => terms.some((term) => slug.toLowerCase() === term || slug.toLowerCase().includes(term)));
         const query = terms.filter((term) => !named.some((slug) => slug.toLowerCase() === term)).join(" ");
-        const targets = (named.length ? named : toolkits).slice(0, OPENCONNECTOR_SEARCH_TOOLKITS);
+        const targets = (named.length ? named : toolkits).slice(0, CONNECTOR_SEARCH_TOOLKITS);
         const found = await Promise.all(targets.map((slug) => searchApp(slug, query, limit).catch(() => [])));
         return found.flat().map(appEntry);
       },
@@ -491,7 +491,7 @@ function createLazyCatalogTools(
         const current = await catalogFor(options);
         const source = current?.catalog.sourceFor(name);
         if (!source) throw new Error("Employee tool is unavailable under the current policy.");
-        if (source.id !== "openconnector") return callTool(name, args, options, readRequestId);
+        if (source.id !== "connector") return callTool(name, args, options, readRequestId);
         const toolkitSlug = name.slice(0, name.indexOf("."));
         return callTool("integrations.execute", { toolkitSlug, toolSlug: name, arguments: args }, options, readRequestId);
       },

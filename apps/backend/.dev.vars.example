@@ -190,7 +190,7 @@
 # LOCAL_ADAPTER_TOKEN=
 # PAIRING_SECRET=
 
-# New local/self-hosted integrations use Composio. If unset, legacy deployments keep the OpenConnector fallback.
+# New local/self-hosted integrations use Composio. If unset, legacy OpenConnector configuration preserves the legacy fallback; otherwise Composio is selected.
 # CONNECTOR_PROVIDER=composio
 # COMPOSIO_API_KEY=
 # Legacy OpenConnector: set CONNECTOR_PROVIDER=openconnector and the values below.

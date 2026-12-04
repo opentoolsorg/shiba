@@ -25,8 +25,11 @@ import type {
 const toolkitSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
+  // v3.1 list rows may declare auth_schemes; single-toolkit detail rows use
+  // composio_managed_auth_schemes plus auth_config_details[].mode instead.
   auth_schemes: z.array(z.string()).default([]),
   composio_managed_auth_schemes: z.array(z.string()).default([]),
+  auth_config_details: z.array(z.object({ mode: z.string() }).loose()).default([]),
   meta: z.object({
     description: z.string().optional(),
     logo: z.string().url().optional(),
@@ -126,8 +129,8 @@ function authTypes(authSchemes: readonly string[]): ("oauth2" | "api_key")[] {
   return result;
 }
 
-function toolkitAuthTypes(row: Pick<z.infer<typeof toolkitSchema>, "auth_schemes" | "composio_managed_auth_schemes">): ("oauth2" | "api_key")[] {
-  return authTypes([...row.auth_schemes, ...row.composio_managed_auth_schemes]);
+function toolkitAuthTypes(row: Pick<z.infer<typeof toolkitSchema>, "auth_schemes" | "composio_managed_auth_schemes" | "auth_config_details">): ("oauth2" | "api_key")[] {
+  return authTypes([...row.auth_schemes, ...row.composio_managed_auth_schemes, ...row.auth_config_details.map((detail) => detail.mode)]);
 }
 
 export class ComposioConnectorError extends ConnectorProviderError {
@@ -335,6 +338,7 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     await Promise.all(rows.map(async (row) => {
       const result = this.parse(deleteConnectedAccountSchema, await this.request(`/connected_accounts/${encodeURIComponent(row.id)}?revoke_on_delete=true`, { method: "DELETE" }));
       if (!result.success) throw new ComposioConnectorError("Composio did not confirm connected-account revocation.");
+      if (result.revoke_job_id) throw new ComposioConnectorError("Composio account deletion started, but upstream credential revocation is still in progress.", 503, "revocation_pending");
     }));
   }
 
@@ -397,7 +401,7 @@ export class ComposioConnectorProvider implements ConnectorProvider {
       const cancelled = context.signal?.aborted === true || (error instanceof ComposioConnectorError && error.code === "cancelled");
       return {
         ok: false,
-        status: "failed",
+        status: cancelled ? "cancelled" as const : "failed" as const,
         ...(cancelled ? { code: "cancelled" as const, error: "Composio action cancelled." } : { error: error instanceof ComposioConnectorError || error instanceof IntegrationActionInputPolicyError ? error.message : "Composio action failed." }),
       };
     }

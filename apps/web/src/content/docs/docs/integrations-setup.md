@@ -12,7 +12,7 @@ Set these on the Shiba backend worker:
 | Name | Kind | Purpose |
 | --- | --- | --- |
 | `COMPOSIO_API_KEY` | secret | Lets Shiba read Composio toolkit metadata, create owned Connect Links, and execute approved actions. |
-| `CONNECTOR_PROVIDER` | variable | Set explicitly to `composio` for new deployments. If unset, existing deployments keep the legacy OpenConnector fallback; set `none` to disable integrations or `openconnector` to select the legacy adapter explicitly. |
+| `CONNECTOR_PROVIDER` | variable | Set explicitly to `composio` for new deployments. If unset, deployments with existing OpenConnector configuration keep the legacy fallback; otherwise unset selects Composio. Set `openconnector` explicitly for the legacy adapter or `none` to disable integrations. |
 | `COMPOSIO_API_BASE_URL` | variable | Optional test/self-host override. Production uses the pinned Composio API origin. |
 
 Steps:

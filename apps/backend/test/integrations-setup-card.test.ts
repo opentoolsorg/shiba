@@ -20,7 +20,7 @@ const configured = {
   OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime",
 };
 
-describe("integrations setup card (OpenConnector unbound)", () => {
+describe("integrations setup card (unconfigured connector provider)", () => {
   beforeEach(() => resetIntegrationProviderCacheForTests());
   const unbound = {} as Env;
 
@@ -28,7 +28,7 @@ describe("integrations setup card (OpenConnector unbound)", () => {
     const response = await handleIntegrationProviderRoutes(get("catalog"), unbound);
     expect(response?.status).toBe(200);
     const body = await response!.json() as { configured: boolean; setup: typeof INTEGRATION_SETUP_GUIDE; items: Array<{ id: string; available: boolean; reason: string }> };
-    expect(body).toMatchObject({ ok: true, provider: "openconnector", configured: false });
+    expect(body).toMatchObject({ ok: true, provider: "composio", configured: false });
     expect(body.setup.steps).toHaveLength(3);
     expect(body.items.map((item) => item.id)).toEqual(expect.arrayContaining(REQUIRED));
     for (const item of body.items) expect(item).toMatchObject({ available: false, reason: "setup_required" });

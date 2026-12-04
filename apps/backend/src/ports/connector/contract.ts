@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectorProvider } from "./provider.js";
+import { ConnectorProviderError } from "./errors.js";
 
 export interface ConnectorContractFixture {
   provider: ConnectorProvider;
@@ -76,7 +77,13 @@ export function connectorProviderContract(name: string, factory: ConnectorContra
         expect(calls).toEqual([]);
         return;
       }
-      await result;
+      try {
+        await result;
+      } catch (error) {
+        // A provider may truthfully report that upstream token revocation is
+        // asynchronous after account deletion. That is not delete-complete.
+        if (!(error instanceof ConnectorProviderError && error.code === "revocation_pending")) throw error;
+      }
       const deleteCall = calls.find((call) => call.method === "DELETE");
       expect(deleteCall).toBeTruthy();
       if (fixture.expectedDelete) expect({ path: deleteCall?.path, body: deleteCall?.body }).toEqual(fixture.expectedDelete);

@@ -49,7 +49,7 @@ const composioEnv = {
 } as Env;
 const aliceComposioUser = "u_d6044b5742bbad56229b41f1bfe630c4";
 const composioToolkit = { slug: "github", name: "GitHub", auth_schemes: ["OAUTH2"], composio_managed_auth_schemes: ["OAUTH2"], meta: { description: "GitHub" } };
-const composioToolkitDetail = { slug: "github", name: "GitHub", composio_managed_auth_schemes: ["OAUTH2"], meta: { description: "GitHub" } };
+const composioToolkitDetail = { slug: "github", name: "GitHub", composio_managed_auth_schemes: ["OAUTH2"], auth_config_details: [{ mode: "OAUTH2" }], meta: { description: "GitHub" } };
 const composioAccount = { id: "ca_alice", toolkit: { slug: "github" }, auth_config: { id: "ac_github", auth_scheme: "OAUTH2" }, status: "ACTIVE", data: { displayName: "Alice" } };
 
 function composioContractFactory(configured: boolean): ConnectorContractFactory {
@@ -124,7 +124,7 @@ describe("Composio connector identity contract", () => {
     const controller = new AbortController();
     controller.abort();
     const result = await provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.get_current_user", arguments: {}, approvedConnectionId: "unused", signal: controller.signal });
-    expect(result).toMatchObject({ ok: false, status: "failed", code: "cancelled", error: "Composio action cancelled." });
+    expect(result).toMatchObject({ ok: false, status: "cancelled", code: "cancelled", error: "Composio action cancelled." });
   });
 });
 
@@ -140,8 +140,9 @@ describe("connector registry", () => {
     expect(createConnectorProvider(composioEnv).adapterId).toBe("composio");
   });
 
-  it("preserves the legacy unswitched OpenConnector fallback", () => {
-    expect(createConnectorProvider({ COMPOSIO_API_KEY: "fixture-composio" } as Env).adapterId).toBe("openconnector");
+  it("preserves the unswitched fallback only when legacy OpenConnector configuration exists", () => {
+    expect(createConnectorProvider({ OPEN_CONNECTOR_URL: "https://connector.example", COMPOSIO_API_KEY: "fixture-composio" } as Env).adapterId).toBe("openconnector");
+    expect(createConnectorProvider({ COMPOSIO_API_KEY: "fixture-composio" } as Env).adapterId).toBe("composio");
   });
 
   it("selects the explicit none adapter even with an OpenConnector binding", () => {

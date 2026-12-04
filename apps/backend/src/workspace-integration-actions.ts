@@ -212,7 +212,10 @@ export async function executeWorkspaceAction(env: Env, member: WorkspaceNativeMe
         } catch (error) { preflightFailed = true; throw error; }
       } });
     if (output.ok) { status = "completed"; result = safeResult(output.output); errorCode = null; }
+    else if (output.status === "cancelled" || output.code === "cancelled") { status = "unknown"; errorCode = "workspace_action_cancelled_outcome_unknown"; }
     else if (preflightFailed) { status = "failed"; errorCode = "workspace_action_authority_changed"; }
+    else if (/could not reach|request failed|timed out/i.test(output.error ?? "")) { status = "unknown"; errorCode = "workspace_action_outcome_unknown"; }
+    else { status = "failed"; errorCode = output.code ?? "workspace_action_provider_failed"; }
   } finally {
     const encoded = JSON.stringify(result);
     requireChanged(await updateGuarded(env, "workspace_app_approvals", { status, result_json: encoded.length <= 32_768 ? encoded : JSON.stringify({ truncated: true }), error_code: errorCode, updated_at: Date.now() },

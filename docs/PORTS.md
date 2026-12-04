@@ -58,11 +58,13 @@ names remain `listCatalog`, `searchActions`, `listConnections`, `beginConnect`,
 `disconnect` and `executeTool` to preserve callers and response shapes.
 
 `registry.ts` creates adapters from an environment and accepts a provider
-instance for dependency injection. `CONNECTOR_PROVIDER=composio` is the default
-deployment configuration, `openconnector` remains the legacy self-hosted
+instance for dependency injection. `CONNECTOR_PROVIDER=composio` is the deployment
+configuration, `openconnector` remains the legacy self-hosted
 migration path, and `none` disables the port. Adapter selection is reported by
-`adapterId`; public wire responses use `provider: "composio"` or
-`"openconnector"` so clients can render setup instructions truthfully.
+`adapterId`; public wire responses use `provider: "composio"`,
+`"openconnector"`, or `"none"` so clients can render setup instructions truthfully.
+An unset selector preserves legacy OpenConnector only when OpenConnector
+configuration is already present; otherwise it selects Composio.
 
 The Composio adapter supports OAuth Connect Links. All Composio HTTP access
 stays inside `adapters/connector/composio/`; the rest of the Worker sees only
@@ -78,7 +80,7 @@ custom-credential accounts remain operator-managed and cannot acquire execution
 authority through this OAuth path.
 
 `ConnectorProviderError` distinguishes `not_configured`, `auth_expired`,
-`forbidden`, `rate_limited` and `unavailable`. Missing configuration must produce
+`forbidden`, `rate_limited`, `unavailable`, `cancelled`, and `revocation_pending`. Missing configuration must produce
 a setup state. Catalog and connections reads return HTTP 200 with
 `configured:false` when setup is absent. Provider failures never include upstream
 response bodies or credentials.

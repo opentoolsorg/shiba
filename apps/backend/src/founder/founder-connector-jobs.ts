@@ -59,7 +59,7 @@ export function founderConnectionAllowed(libraryId: string, providerKey: string)
   const entry = getFounderSkillLibraryEntry(libraryId);
   return Boolean(entry && entry.integrationCatalogIds.some((id) => {
     const catalog = INTEGRATION_CATALOG.find((candidate) => candidate.id === id);
-    return (catalog?.openConnectorServiceIds ?? [id]).includes(providerKey);
+    return (catalog?.openConnectorServiceIds ?? [id]).includes(providerKey) || Boolean(catalog?.composioServiceIds?.includes(providerKey));
   }));
 }
 function scope(member: WorkspaceNativeMember, libraryId: string) { return { ok: true as const, workspaceId: member.workspaceId, libraryId, actorId: member.userId }; }

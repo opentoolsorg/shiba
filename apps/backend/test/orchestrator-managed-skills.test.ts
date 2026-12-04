@@ -12,7 +12,7 @@ vi.mock("@cloudflare/think", () => ({ Think: class { getTools() { return {}; } }
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 vi.mock("../src/agents/specialists/tools.js", () => ({ createSpecialistTools: () => ({}) }));
 vi.mock("../src/ports/connector/registry.js", () => ({ getIntegrationProvider: () => ({
-  id: "openconnector", listConnections: async () => { await provider.list?.(); return [{ id: "connection:owner", providerKey: "github", executionReady: true }]; },
+  id: "connector", listConnections: async () => { await provider.list?.(); return [{ id: "connection:owner", providerKey: "github", executionReady: true }]; },
   searchActions: provider.search, executeTool: provider.execute,
 }) }));
 

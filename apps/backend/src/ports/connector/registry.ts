@@ -16,9 +16,14 @@ export function createConnectorProvider(env: Env, dependencies: ConnectorDepende
   const selected = env.CONNECTOR_PROVIDER?.trim().toLowerCase();
   if (selected === "composio") return new ComposioConnectorProvider({ env, fetchImpl: dependencies.fetchImpl });
   if (selected && selected !== "openconnector") return new NoneConnectorProvider();
-  // Existing self-hosted deployments may have an OpenConnector binding but no selector.
-  // New deployment config selects Composio explicitly; do not silently break the legacy path.
-  return new OpenConnectorIntegrationProvider({ env, fetchImpl: dependencies.fetchImpl });
+  if (selected === "openconnector") return new OpenConnectorIntegrationProvider({ env, fetchImpl: dependencies.fetchImpl });
+  // Migration-safe legacy fallback: only existing deployments with actual
+  // OpenConnector configuration keep the unswitched legacy adapter. Every
+  // other unset selector means Composio, matching new deployment config.
+  if (env.OPEN_CONNECTOR || env.OPEN_CONNECTOR_URL || env.OPEN_CONNECTOR_ADMIN_TOKEN || env.OPEN_CONNECTOR_RUNTIME_TOKEN) {
+    return new OpenConnectorIntegrationProvider({ env, fetchImpl: dependencies.fetchImpl });
+  }
+  return new ComposioConnectorProvider({ env, fetchImpl: dependencies.fetchImpl });
 }
 
 // Only a context key is shared. Each environment owns its injected provider.

@@ -11,10 +11,7 @@ export function integrationProviderReadError(status: number, body: unknown, fall
     return "Sign in to Shiba with a verified user session to load private app accounts and the provider catalog. If this is a local or gateway-only session, the operator must configure user authentication first.";
   }
   if (status === 503) {
-    if (body && typeof body === "object" && "code" in body && body.code === "openconnector_not_bound") {
-      return "The connector provider is not set up on this deployment. Ask the operator to configure the selected provider, then redeploy.";
-    }
-    return "The connector provider is unavailable. Ask the operator to check provider reachability and credentials, then retry. Reference entries do not confirm provider availability.";
+    return "The connector provider is unavailable or not configured. Ask the operator to check provider reachability and credentials, then retry. Reference entries do not confirm provider availability.";
   }
   return body && typeof body === "object" && "error" in body && typeof body.error === "string"
     ? body.error
