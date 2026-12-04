@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from "react";
 import type { RecordedSkillDraft, RunStatus } from "@shiba/shared";
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from "./ui/Dialog";
 
 function route(runId: string, sessionId?: string): string {
   const base = `/api/runs/${encodeURIComponent(runId)}/skill-draft`;
@@ -35,10 +36,7 @@ export function SaveRunSkill({ runId, status, sessionId }: {
   const [instructions, setInstructions] = useState("");
   const [message, setMessage] = useState("");
   const [savedSkillId, setSavedSkillId] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLElement | null>(null);
-  const previouslyFocusedRef = useRef<Element | null>(null);
   const saveGenerationRef = useRef(0);
-  const openRef = useRef(false);
 
   // A different run must never inherit this run's compiled draft or edits.
   useEffect(() => {
@@ -52,30 +50,6 @@ export function SaveRunSkill({ runId, status, sessionId }: {
     setMessage("");
     setSavedSkillId(null);
   }, [runId, sessionId]);
-
-  // Modal keyboard behavior: focus the dialog on open, close on Escape while no
-  // save is pending, and restore focus when it closes.
-  useEffect(() => {
-    if (!open) return;
-    openRef.current = true;
-    previouslyFocusedRef.current = document.activeElement;
-    const dialog = dialogRef.current;
-    const focusTarget = dialog?.querySelector<HTMLElement>("button, input, textarea, [tabindex]") ?? dialog;
-    focusTarget?.focus?.();
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !saving) {
-        event.stopPropagation();
-        close();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown, true);
-      openRef.current = false;
-      const previous = previouslyFocusedRef.current;
-      if (previous instanceof HTMLElement) previous.focus?.();
-    };
-  }, [open]);
 
   if (status !== "completed") return null;
 
@@ -152,24 +126,17 @@ export function SaveRunSkill({ runId, status, sessionId }: {
       <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
         Compile retained tool and browser steps into a reviewed template. It does not grant execution approval.
       </p>
-      {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="presentation">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="save-run-skill-title"
-            ref={(node) => { dialogRef.current = node; }}
-            tabIndex={-1}
-            className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto border border-[var(--border-1)] bg-[var(--bg)] p-4 text-[var(--fg)] shadow-overlay"
-          >
+      <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }} dismissible={!saving} closeOnOutsidePress={false}>
+        <DialogBackdrop />
+        <DialogContent className="max-w-3xl overflow-y-auto rounded-none bg-[var(--bg)] p-4 shadow-overlay">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 id="save-run-skill-title" className="text-sm font-semibold">Save run as skill</h3>
-                <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
+                <DialogTitle>Save run as skill</DialogTitle>
+                <DialogDescription className="mt-1">
                   Review the compiled draft before saving. Credentials and user-specific values are placeholders, never reusable grants.
-                </p>
+                </DialogDescription>
               </div>
-              <button type="button" className="min-h-11 px-3 text-xs underline" onClick={close}>Close</button>
+              <DialogClose className="min-h-11 px-3 text-xs underline">Close</DialogClose>
             </div>
             {draft ? (
               <div className="mt-4 grid gap-4">
@@ -230,9 +197,8 @@ export function SaveRunSkill({ runId, status, sessionId }: {
                 Drafts require human review and activation. Replaying one still queues a run for approval.
               </p>
             </div>
-          </section>
-        </div>
-      ) : null}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
