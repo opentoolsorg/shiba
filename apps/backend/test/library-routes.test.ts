@@ -117,7 +117,7 @@ describe("GET /api/library", () => {
     const { env } = fixture();
     const hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     const keys: string[] = [];
-    env.CodingOrchestrator = {} as never;
+    env.WorkOrchestrator = {} as never;
     env.ATTACHMENTS = {
       get: async (key: string) => {
         keys.push(key);
@@ -153,7 +153,7 @@ describe("library team and shared-store scope", () => {
 
   it("fences team-scoped records out of personal aggregation and attachment bytes", async () => {
     const { env } = fixture();
-    env.CodingOrchestrator = {} as never;
+    env.WorkOrchestrator = {} as never;
     let bytesRead = 0;
     env.ATTACHMENTS = { get: async () => { bytesRead += 1; return { size: 3, arrayBuffer: async () => new TextEncoder().encode("abc").buffer as ArrayBuffer }; } } as never;
     const teamRun = { ...artifactRun(), runId: "run-team", orgId: "team:ws" };
@@ -175,7 +175,7 @@ describe("library team and shared-store scope", () => {
     const { env, sqlite } = fixture();
     sqlite.exec("CREATE TABLE IF NOT EXISTS run_output_archive_reservations (id TEXT PRIMARY KEY, run_id TEXT, session_id TEXT, owner_id TEXT, state TEXT, created_at INTEGER, expires_at INTEGER)");
     sqlite.prepare("INSERT INTO run_output_archive_reservations VALUES ('arc1','run-mine','default','alice','reserved',1,?)").run(Date.now() + 60_000);
-    env.CodingOrchestrator = {} as never;
+    env.WorkOrchestrator = {} as never;
     const now = Date.now();
     internal.fetch.mockImplementation(async (_name: string, req: Request) => {
       if (new URL(req.url).pathname !== "/internal/operational-state") return Response.json({}, { status: 404 });
@@ -194,7 +194,7 @@ describe("library team and shared-store scope", () => {
 
   it("never returns byte capabilities to a non-approver team member from the unscoped default store", async () => {
     const { env } = fixture();
-    env.CodingOrchestrator = {} as never;
+    env.WorkOrchestrator = {} as never;
     const now = Date.now();
     internal.fetch.mockImplementation(async () => Response.json({ runs: [{ ...artifactRun(now), artifactBundle: bundle(now) }], processes: [] }));
     const body = await (await handleLibrary(request("alice", "team"), env))!.json() as Body;
@@ -206,7 +206,7 @@ describe("library team and shared-store scope", () => {
 
   it("lists shared-store entries for personal approvers without byte links, keeping own-store links", async () => {
     const { env } = fixture();
-    env.CodingOrchestrator = {} as never;
+    env.WorkOrchestrator = {} as never;
     env.DASHBOARD_APPROVERS = "alice";
     const now = Date.now();
     internal.fetch.mockImplementation(async (name: string, req: Request) => {

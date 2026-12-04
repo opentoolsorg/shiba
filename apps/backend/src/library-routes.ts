@@ -43,7 +43,7 @@ function sessionForAgent(name: string, owner: string, sharedName: string, teamSc
 async function readRunStates(env: Env, names: string[], owner: string, sharedName: string, teamScope: boolean, orgId: string) {
   const states = await Promise.all(names.map(async (name) => {
     try {
-      const stub = await getAgentByName(env.CodingOrchestrator, name);
+      const stub = await getAgentByName(env.WorkOrchestrator, name);
       const response = await stub.fetch(new Request("https://internal/internal/operational-state"));
       if (!response.ok) return { runs: [] as RunRecord[], failed: true };
       const body = await response.json().catch(() => ({})) as { runs?: RunRecord[] };
@@ -177,7 +177,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
     if (teamScope) return json({ error: "Attachment not found. Use its shared room." }, 404);
     const target = await resolveRunStoreTarget(request, env, url, auth.userId);
     if ("error" in target) return target.error;
-    const stub = await getAgentByName(env.CodingOrchestrator, target.agentName);
+    const stub = await getAgentByName(env.WorkOrchestrator, target.agentName);
     const stateResponse = await stub.fetch(new Request("https://internal/internal/operational-state"));
     if (!stateResponse.ok) return json({ error: "Attachment not found." }, 404);
     const state = await stateResponse.json().catch(() => ({})) as { runs?: RunRecord[] };
