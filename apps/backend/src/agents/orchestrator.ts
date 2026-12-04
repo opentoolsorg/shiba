@@ -664,6 +664,8 @@ export const delegateInputSchema = z.object({
 });
 
 type DelegateInput = z.infer<typeof delegateInputSchema> & {
+  /** Server-resolved only; deliberately absent from the model tool schema. */
+  verifierKind?: "repository_evidence" | "marketing_claim_ledger" | "research_source_ledger" | "operations_receipt_review";
   personalExecution?: PersonalExecutionSnapshot;
   draftTaskId?: string;
   draftTaskVersion?: number;
@@ -4873,6 +4875,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
         );
       intakeOrgId = scope.orgId;
     }
+    // verifierKind is never client-settable: any caller-supplied value is
+    // stripped here; the only writer is server-side resolution from the
+    // pinned employee profile's role template below.
+    delete (input as { verifierKind?: unknown }).verifierKind;
     const kind = typeof input.kind === "string" && input.kind.trim() ? input.kind.trim() : "run";
     if (input.workspaceTarget !== undefined) {
       const parsedTarget = workspaceTargetSchema.safeParse(input.workspaceTarget);
@@ -6753,6 +6759,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     let customAgentVersion: number | undefined;
     let employeeToolPolicyVersion: number | undefined;
     let expectedDeliverables = input.expectedDeliverables;
+    let verifierKind: string | undefined;
     if (customAgentId) {
       if (!this.env.AGENT_AUDIT) throw new Error("Bot storage is not configured.");
       const { resolveCustomAgentForRun, overridesFromCustomAgent, composeCustomAgentTask } =
@@ -6771,6 +6778,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
       const overrides = overridesFromCustomAgent(agent);
       customAgentVersion = overrides.customAgentVersion;
+      const composerRoleContract = roleJourneyContractFor(agent.config.roleTemplateId);
+      if (composerRoleContract) verifierKind = composerRoleContract.verifierKind;
       const ephemeralWorkspace =
         input.executionTarget?.kind === "artifact-workspace" &&
         input.executionTarget.workspaceId !== undefined;
@@ -6902,6 +6911,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : {}),
       runtime: chatFrozenRuntime,
       ...(expectedDeliverables !== undefined ? { expectedDeliverables } : {}),
+      ...(verifierKind !== undefined ? { verifierKind } : {}),
       ...(skillPins !== undefined ? { skillPins } : {}),
       ...(input.role !== undefined ? { role: input.role } : {}),
       ...(intakeOrgId ? { orgId: intakeOrgId } : {}),
@@ -6970,6 +6980,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       ...(record.expectedDeliverables !== undefined
         ? { expectedDeliverables: record.expectedDeliverables }
         : {}),
+      ...(record.verifierKind !== undefined ? { verifierKind: record.verifierKind } : {}),
       ...(record.skillPins !== undefined
         ? { skillPins: record.skillPins.map((pin) => ({ ...pin })) }
         : {}),
@@ -8213,6 +8224,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
             ...(run.testCommand?.length ? { testCommand: run.testCommand } : {}),
             ...(run.expectedDeliverables !== undefined
               ? { expectedDeliverables: run.expectedDeliverables }
+              : {}),
+            ...(run.verifierKind !== undefined
+              ? { verifierKind: run.verifierKind as DelegateInput["verifierKind"] }
               : {}),
             ...(record?.role !== undefined ? { role: record.role } : {}),
           },
