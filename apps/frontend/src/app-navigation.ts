@@ -88,12 +88,16 @@ const APP_NAV_TARGET_IDS = new Set<string>([
 ]);
 
 export type AppArea = "home" | "work" | "chat" | "team" | "knowledge" | "settings";
-export const APP_AREAS: readonly {
+interface AppAreaDefinition {
   id: AppArea;
   label: string;
   defaultView: AppNavView;
   views: readonly AppNavView[];
-}[] = [
+}
+// Still routable (old links, a task's diff tab), but Shiba is AI employees, not a coding-agent
+// console, so coding-run pull requests are not a navigation destination.
+const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff"]);
+const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
   { id: "home", label: "Home", defaultView: "home", views: ["home", "operations", "approvals"] },
   { id: "chat", label: "Chat", defaultView: "threads", views: ["threads", "collaboration"] },
   { id: "work", label: "Work", defaultView: "work", views: ["work", "tasks", "diff", "swarm", "automations", "outputs"] },
@@ -106,9 +110,14 @@ export const APP_AREAS: readonly {
     views: ["settings", "integrations", "inbox", "activity", "analytics", "providers", "agents", "remote"],
   },
 ];
+/** Areas as navigation shows them: hidden views are left out of every destination list. */
+export const APP_AREAS: readonly AppAreaDefinition[] = AREA_DEFINITIONS.map((area) => ({
+  ...area,
+  views: area.views.filter((view) => !NAV_HIDDEN_VIEWS.has(view)),
+}));
 export function areaForView(view: AppNavView) {
   const normalized = view === "dashboard" || view === "chief-of-staff" ? "home" : view;
-  const area = APP_AREAS.find((item) => item.views.includes(normalized));
+  const area = APP_AREAS[AREA_DEFINITIONS.findIndex((item) => item.views.includes(normalized))];
   if (!area) throw new Error(`Unmapped dashboard view: ${view}`);
   return area;
 }
