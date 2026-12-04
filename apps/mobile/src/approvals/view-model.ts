@@ -1,4 +1,4 @@
-import { describeRoute, isApprovedRoute } from "@shiba/shared";
+import { describeRoute, isApprovedRoute, storedApprovalInputHash, type PendingApproval } from "@shiba/shared";
 import type { ApprovalItem } from "@shiba/sdk";
 
 export type ApprovalSummary = {
@@ -13,6 +13,8 @@ export type ApprovalSummary = {
   frozenJson: string;
   canDecide: boolean;
   decisionBlockReason: string | null;
+  /** Frozen input hash the backend requires on decide (409 without it), computed like the dashboard does. */
+  expectedInputHash: string | null;
 };
 
 function text(value: unknown): string | null {
@@ -168,5 +170,14 @@ export function approvalSummary(item: ApprovalItem): ApprovalSummary {
     frozenJson: JSON.stringify(frozen, null, 2),
     canDecide: threadKey !== null && !hasSealedEnv && decisionBlockReason === null,
     decisionBlockReason,
+    expectedInputHash: knownKind ? approvalInputHash(item) : null,
   };
+}
+
+function approvalInputHash(item: ApprovalItem): string | null {
+  try {
+    return storedApprovalInputHash(item as unknown as PendingApproval);
+  } catch {
+    return null;
+  }
 }

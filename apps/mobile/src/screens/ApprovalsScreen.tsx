@@ -70,6 +70,7 @@ export function ApprovalsScreen(input: {
       await approvals.decide(approval.approvalId, {
         threadKey: approval.threadKey,
         approved,
+        ...(approval.expectedInputHash ? { expectedInputHash: approval.expectedInputHash } : {}),
       });
       approvals.refresh();
     } catch (cause) {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   credentialsNeedRefresh,
   devicePlatformFromOs,
@@ -9,7 +9,12 @@ import {
 } from "../src/device/credentials";
 
 describe("mobile device credentials", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("normalizes deployment origins and requires HTTPS outside loopback development", () => {
+    vi.stubGlobal("__DEV__", true);
     expect(normalizeBaseUrl(" shiba.example.com/ ")).toBe("https://shiba.example.com");
     expect(normalizeBaseUrl("https://shiba.example.com")).toBe("https://shiba.example.com");
     expect(normalizeBaseUrl("http://localhost:8788")).toBe("http://localhost:8788");
@@ -17,6 +22,12 @@ describe("mobile device credentials", () => {
     expect(() => normalizeBaseUrl("http://shiba.example.com")).toThrow(/HTTPS/);
     expect(() => normalizeBaseUrl("https://user:pass@shiba.example.com")).toThrow(/credentials/);
     expect(() => normalizeBaseUrl("https://shiba.example.com/api/v1")).toThrow(/without a path/);
+  });
+
+  it("rejects loopback and emulator-host HTTP in release builds", () => {
+    vi.stubGlobal("__DEV__", false);
+    expect(() => normalizeBaseUrl("http://10.0.2.2:8788")).toThrow(/HTTPS/);
+    expect(() => normalizeBaseUrl("http://localhost:8788")).toThrow(/HTTPS/);
   });
 
   it("parses raw codes and the canonical shiba pairing deep link", () => {

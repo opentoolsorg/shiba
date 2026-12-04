@@ -1,4 +1,5 @@
 import type { ApprovalItem } from "@shiba/sdk";
+import { storedApprovalInputHash, type PendingApproval } from "@shiba/shared";
 import { describe, expect, it } from "vitest";
 import { approvalSummary } from "../src/approvals/view-model";
 
@@ -28,6 +29,19 @@ describe("approval summaries", () => {
     expect(summary.frozenJson).toContain('"DATABASE_URL"');
     expect(summary.frozenJson).not.toContain("do-not-render-sealed-env");
     expect(summary.frozenJson).not.toContain("envSealed");
+  });
+
+  it("carries the stored frozen input hash the backend requires on decide", () => {
+    const item = {
+      approvalId: "apv_hash",
+      threadKey: "thread-1",
+      kind: "email_send",
+      task: "Send invoice reply",
+      payload: { to_addr: "person@example.com", subject: "Invoice", body_text: "Exact body" },
+    } as ApprovalItem;
+    const expected = storedApprovalInputHash(item as unknown as PendingApproval);
+    expect(expected).toMatch(/^[a-f0-9]{64}$/);
+    expect(approvalSummary(item).expectedInputHash).toBe(expected);
   });
 
   it("renders the exact frozen email payload required for informed approval", () => {

@@ -23,7 +23,15 @@ export type DeviceTokenResponse =
   | z.infer<typeof devicePairingRedeemResponseSchema>
   | z.infer<typeof deviceRefreshResponseSchema>;
 
+declare const __DEV__: boolean | undefined;
+
+function isDevBuild(): boolean {
+  return typeof __DEV__ !== "undefined" && __DEV__ === true;
+}
+
+/** Plain HTTP is a development-only escape hatch: 10.0.2.2 is a LAN address on a real device. */
 function loopbackHttpAllowed(url: URL): boolean {
+  if (!isDevBuild()) return false;
   const host = url.hostname.toLowerCase();
   return (
     host === "localhost" ||
