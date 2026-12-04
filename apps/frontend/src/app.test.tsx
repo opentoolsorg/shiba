@@ -51,7 +51,7 @@ vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({ task, onTaskChang
   <button type="submit" disabled={isSubmitting}>Queue fixture task</button>
 </form> }));
 vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
-  value, onChange, onPrepareWork, onSubmit, onStop, lookups, onToggleLookup, streaming, queue,
+  value, onChange, onPrepareWork, onSubmit, onStop, lookups, onToggleLookup, streaming, queue, busy,
 }: ComponentProps<typeof import("./components/ChatMessageComposer").ChatMessageComposer>) => {
   // Mirrors the real composer's streaming-time contract so app-level wiring
   // (enqueue, drain, pause) is exercised here; the component's own rendering
@@ -73,7 +73,7 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
           {queue.items.map((item) => <span key={item.id}>{item.text}</span>)}
         </div>
       ) : null}
-      <textarea aria-label="Task draft" value={value} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
+      <textarea aria-label="Task draft" value={value} disabled={busy} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           if (streaming) { enqueue(); return; }
@@ -438,7 +438,10 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    fireEvent.change(await screen.findByRole("textbox", { name: "Task draft" }), { target: { value: payload.task } });
+    await screen.findByRole("textbox", { name: "Task draft" });
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: payload.task } });
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe(payload.task));
     fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
     fireEvent.click(screen.getByRole("button", { name: "Use automatic workspace" }));
     fireEvent.click(screen.getByRole("button", { name: "Queue fixture task" }));
