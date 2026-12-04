@@ -973,7 +973,7 @@ export function AutomationsView({
                 {
                   name: "GitHub webhooks",
                   description:
-                    "Receive repository events. Configure GITHUB_WEBHOOK_SECRET for HMAC-SHA256 signature verification.",
+                    "Receive repository events. Signed webhook verification is configured in deployment settings.",
                   endpoints: [["Webhook", "/api/github/webhook"]],
                 },
                 {
