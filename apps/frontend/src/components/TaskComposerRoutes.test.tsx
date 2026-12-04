@@ -24,6 +24,23 @@ it("offers Codex API and ChatGPT routes separately without changing a selected r
   expect(input.onSubmit).not.toHaveBeenCalled();
 });
 
+it("offers the Shiba agent as a cloud harness and selects it on click", () => {
+  const input = props();
+  render(<TaskComposer {...input} />);
+  fireEvent.click(screen.getByRole("button", { name: "Thread configuration" }));
+  const builtin = screen.getByRole("menuitemradio", { name: /Shiba agent/ });
+  expect(builtin.textContent).toContain("any API-key model, no CLI");
+  fireEvent.click(builtin);
+  expect(input.onHarnessChange).toHaveBeenCalledWith("builtin");
+});
+
+it("does not offer the Shiba agent on a paired local computer", () => {
+  render(<TaskComposer {...props({ runTarget: "local", localRunAvailable: true })} />);
+  fireEvent.click(screen.getByRole("button", { name: "Thread configuration" }));
+  expect(screen.getByRole("menuitemradio", { name: /OpenCode/ })).toBeTruthy();
+  expect(screen.queryByRole("menuitemradio", { name: /Shiba agent/ })).toBeNull();
+});
+
 it("shows the actual task selection and scope instead of an organization default account", () => {
   render(<TaskComposer {...props({ harness: "codex-subscription", routing: { ...props().routing, codingModel: "openai/example", connectionId: "plan", connections: [{ id: "plan", label: "My plan", status: "ready", service: "openai-subscription" }] } })} />);
   const route = screen.getByLabelText("Selected execution route");

@@ -61,6 +61,7 @@ const HARNESS_MODEL_ENV: Partial<Record<AgentHarnessName, keyof Env>> = {
   pi: "PI_MODEL",
   "antigravity-subscription": "ANTIGRAVITY_SUBSCRIPTION_MODEL",
   "cursor-subscription": "CURSOR_SUBSCRIPTION_MODEL",
+  builtin: "BUILTIN_MODEL",
 };
 
 const ROLE_MODEL_VARS: Record<AgentRole, keyof Env> = {
