@@ -1,7 +1,8 @@
 import { AppWindow, LockKeyhole, X } from "lucide-react";
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { LoadErrorState } from "../LoadErrorState";
+import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogHeader, DialogTitle } from "../ui/Dialog";
 
 const cell = z.union([z.string().max(500), z.number(), z.boolean(), z.null()]);
 const snapshot = z
@@ -33,29 +34,13 @@ type PreviewState =
 
 function PreviewDialog({
   fileId,
-  opener,
   onClose,
 }: {
   fileId: string;
-  opener: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const heading = useId();
   const [request, setRequest] = useState(() => ({ fileId }));
   const [state, setState] = useState<PreviewState>({ kind: "loading" });
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    const trigger = opener.current;
-    element.showModal();
-    element.querySelector("button")?.focus();
-    return () => {
-      element.close();
-      if (trigger?.isConnected) trigger.focus();
-    };
-  }, [opener]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,31 +77,18 @@ function PreviewDialog({
   }, [request]);
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={heading}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.key === "Escape") {
-          event.preventDefault();
-          onClose();
-        }
-      }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-5xl overflow-hidden border border-[var(--line)] bg-[var(--card)] p-0 text-[var(--fg)] backdrop:bg-[var(--overlay)] open:flex open:flex-col"
-    >
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2">
-        <h2 id={heading} className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+    <Dialog defaultOpen onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
+      <DialogBackdrop />
+      <DialogContent className="max-w-5xl overflow-hidden rounded-none border-[var(--line)] p-0">
+      <DialogHeader className="shrink-0 items-center border-[var(--line)] px-4 py-2">
+        <DialogTitle className="flex min-w-0 items-center gap-2 text-sm">
           <AppWindow size={16} aria-hidden="true" /> App preview
-        </h2>
-        <button type="button" className={action} onClick={onClose}>
+        </DialogTitle>
+        <DialogClose className={action}>
           <X size={14} aria-hidden="true" /> Close
-        </button>
-      </header>
-      <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto p-4 text-sm sm:p-5">
+        </DialogClose>
+      </DialogHeader>
+      <DialogBody className="min-w-0 space-y-4 p-4 text-sm sm:p-5">
         <p className="flex items-center gap-2 text-xs text-[var(--ink-2)]">
           <LockKeyhole size={14} aria-hidden="true" /> Private · Read-only. Nothing is saved.
         </p>
@@ -213,18 +185,17 @@ function PreviewDialog({
             )}
           </section>
         )}
-      </div>
-    </dialog>
+      </DialogBody>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export function FileAppPreview({ fileId, fileName }: { fileId: string; fileName: string }) {
   const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
   return (
     <>
       <button
-        ref={opener}
         type="button"
         className={action}
         aria-label={`Preview app: ${fileName}`}
@@ -237,7 +208,6 @@ export function FileAppPreview({ fileId, fileName }: { fileId: string; fileName:
         <PreviewDialog
           key={fileId}
           fileId={fileId}
-          opener={opener}
           onClose={() => setOpen(false)}
         />
       )}

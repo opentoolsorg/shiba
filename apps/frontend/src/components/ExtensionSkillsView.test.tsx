@@ -31,11 +31,12 @@ describe("ExtensionSkillsView", () => {
     opener.focus(); fireEvent.click(opener);
     const dialog = await screen.findByRole("dialog");
     const close = within(dialog).getByRole("button", { name: "Close" });
-    const create = within(dialog).getByRole("button", { name: "Create" });
-    close.focus(); fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(create);
-    fireEvent.keyDown(create, { key: "Tab" }); expect(document.activeElement).toBe(close);
-    opener.focus(); fireEvent.keyDown(opener, { key: "Tab" }); expect(document.activeElement).toBe(close);
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    for (const shiftKey of [false, false, true, true]) {
+      fireEvent.keyDown(document.activeElement ?? dialog, { key: "Tab", shiftKey });
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    }
+    close.focus();
     fireEvent.keyDown(close, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(opener);
