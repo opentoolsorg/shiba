@@ -34,7 +34,7 @@ async function fixture(options:{slack?:boolean}={}) {
   let afterMetadata:(()=>void)|undefined;let metadataBody:string|undefined;
   const fetcher=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{expect(new URL(String(input)).pathname).toBe("/api/connections");expect(init?.method??"GET").toBe("GET");const snapshot=metadataBody??JSON.stringify(accounts);afterMetadata?.();afterMetadata=undefined;return new Response(snapshot,{headers:{"content-type":"application/json"}});});
   const env={AGENT_AUDIT:db.database,OPEN_CONNECTOR:{fetch:fetcher},OPEN_CONNECTOR_ADMIN_TOKEN:"fixture-admin"} as unknown as Env;
-  for(const name of ["AI","CodingOrchestrator","Sandbox",...(options.slack?[]:["SLACK_BOT_TOKEN"]),"AI_GATEWAY_TOKEN"])Object.defineProperty(env,name,{get(){throw new Error(`Evidence must not access ${name}`);}});
+  for(const name of ["AI","WorkOrchestrator","Sandbox",...(options.slack?[]:["SLACK_BOT_TOKEN"]),"AI_GATEWAY_TOKEN"])Object.defineProperty(env,name,{get(){throw new Error(`Evidence must not access ${name}`);}});
   const workspace=await createTeamWorkspace(env,OWNER,{name:"Evidence workspace"});
   for(const [email,role]of[[ADMIN,"admin"],[MEMBER,"member"]]as const){const invitation=await createTeamWorkspaceInvitation(env,workspace.workspaceId,OWNER,{email,role});await acceptTeamWorkspaceInvitation(env,email,invitation.token);}
   const native=async(email:string)=>({...await getTeamWorkspaceMembership(env,workspace.workspaceId,email),accountId:session.accounts[email]} as WorkspaceNativeMember);

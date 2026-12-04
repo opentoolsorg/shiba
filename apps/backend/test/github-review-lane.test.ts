@@ -59,7 +59,7 @@ function makeDo(env: Partial<Env> = {}) {
     },
   } as unknown as DurableObjectState;
   const fullEnv = {
-    CodingOrchestrator: {},
+    WorkOrchestrator: {},
     AUTOMATIONS_ENABLED: "true",
     AI: {},
     ORCHESTRATOR_MODEL: "@cf/test/model",

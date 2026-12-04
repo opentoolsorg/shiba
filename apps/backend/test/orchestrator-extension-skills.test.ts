@@ -8,7 +8,7 @@ vi.mock("@cloudflare/think", () => ({ Think: class { getTools() { return {}; } }
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 vi.mock("../src/agents/specialists/tools.js", () => ({ createSpecialistTools: () => ({}) }));
 
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { createCustomAgent, updateCustomAgent } from "../src/custom-agents-store.js";
 import { createExtensionSkill, updateExtensionSkill } from "../src/extension-skills-store.js";
 import { createWebSession } from "../src/web-sessions.js";
@@ -16,12 +16,12 @@ import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const owner = "owner@example.test";
 function host(env: Env, name: string, metadata: Record<string, unknown>) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as object, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
     env, name, state: { runs: [] }, messages: [{ role: "user", id: "turn", metadata }],
     approvedRunDelegate: () => ({}), employeeDraftStore: () => ({}),
     employeeOnboardingBinding: async () => undefined,
     setState(state: unknown) { Object.assign(this, { state }); },
-  }) as unknown as CodingOrchestrator;
+  }) as unknown as WorkOrchestrator;
 }
 function execute(tools: ToolSet, name: string, input: unknown) {
   return (tools[name]!.execute as (value: unknown, options: unknown) => Promise<unknown>)(input, { toolCallId: "skill-read", messages: [] });
@@ -30,7 +30,7 @@ beforeEach(() => { sessions.rows = []; });
 
 describe("employee extension skill runtime", () => {
   it("uses real owned app-session scope without grants, and rechecks session and enablement on every call", async () => {
-    const env = { AGENT_AUDIT: customAgentD1().database, CodingOrchestrator: {} } as unknown as Env;
+    const env = { AGENT_AUDIT: customAgentD1().database, WorkOrchestrator: {} } as unknown as Env;
     Object.defineProperty(env, "Sandbox", { get: () => { throw new Error("Skills must never create a sandbox"); } });
     const employee = await createCustomAgent(env, "self-hosted", owner, { name: "Writer", instructions: "Write drafts", harness: "opencode", toolScopes: [] });
     const session = createWebSession(owner, { metadata: { customAgentId: employee.id } });

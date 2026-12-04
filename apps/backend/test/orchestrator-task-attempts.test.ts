@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { createRun } from "../src/runs.js";
 import { AGENT_PRINCIPAL_HEADER, runInputHash, storedApprovalInputHash } from "@shiba/shared";
@@ -17,7 +17,7 @@ vi.mock("agents/agent-tools", () => ({ agentTool: () => ({ execute: mocks.execut
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 
 function host(state: OrchestratorState = { runs: [] }, name = "task-owner") {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name,
     env: { ...productionEnvStubs(), Sandbox: {}, DASHBOARD_APPROVERS: "reviewer@example.test" },
     state,

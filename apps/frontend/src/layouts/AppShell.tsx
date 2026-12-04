@@ -13,6 +13,7 @@ const AREA_VIEW_ICONS: Partial<Record<AppNavView, typeof FileText>> = {
   "chief-of-staff": UserCheck,
   "employee-tools": Blocks,
   providers: Plug,
+  marketplace: Plug,
   skills: Sparkles,
   agents: Server,
   team: Users,

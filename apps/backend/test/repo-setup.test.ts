@@ -5,7 +5,7 @@
 import { repositorySnapshotFixture } from "./repository-snapshot-fixture.js";
 import { describe, expect, it, vi } from "vitest";
 import { LOCAL_RUNTIME_FLAG, runInputHash } from "@shiba/shared";
-import { CodingOrchestrator, delegateInputSchema } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, delegateInputSchema } from "../src/agents/orchestrator.js";
 import { opencodeHarness } from "../src/harness/opencode.js";
 import type { CodingTaskInput } from "../src/opencode-input.js";
 import { parseRepoSetup, SETUP_FILE } from "../src/repo-setup.js";
@@ -221,12 +221,12 @@ it("binds the opt-in into the approval hash", () => {
 
 describe("/api/runs intake", () => {
   function makeOrchestrator(env: Record<string, unknown> = {}) {
-    const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+    const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
       env: { ...productionEnvStubs(), ...env },
       name: "default",
       state: { runs: [] },
       setState(next: unknown) {
-        setStateLikeProduction(this as unknown as CodingOrchestrator, next as Parameters<CodingOrchestrator["setState"]>[0]);
+        setStateLikeProduction(this as unknown as WorkOrchestrator, next as Parameters<WorkOrchestrator["setState"]>[0]);
       },
     });
     return instance as unknown as {

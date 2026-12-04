@@ -1,5 +1,5 @@
 /**
- * Den orchestrator state (Phase 2b). One CodingOrchestrator DO per
+ * Den orchestrator state (Phase 2b). One WorkOrchestrator DO per
  * `den:{userId}:{slug}` — Shiba's long-lived pack coordinator (not a new DO class).
  */
 import type { RunStatus } from "./runs.js";

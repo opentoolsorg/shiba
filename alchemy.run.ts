@@ -50,7 +50,7 @@ import { Effect, Redacted } from "effect";
 import * as Alchemy from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { deploymentConfig } from "./deploy-config.js";
-import type { CodingOrchestrator } from "./apps/backend/src/agents/orchestrator.js";
+import type { WorkOrchestrator } from "./apps/backend/src/agents/orchestrator.js";
 import type { OpenCodeAgent } from "./apps/backend/src/agents/opencode-agent.js";
 import type { Mailbox } from "./apps/backend/src/mailbox-do.js";
 import type { EmailDirectory } from "./apps/backend/src/email-directory-do.js";
@@ -272,9 +272,13 @@ export const Worker = Cloudflare.Worker("Worker", {
     // Workers Browser Rendering (T33) — wrangler `browser.binding`.
     BROWSER: Cloudflare.Browser("BROWSER"),
 
-    CodingOrchestrator: Cloudflare.DurableObject<CodingOrchestrator>(
+    // The logical id stays "CodingOrchestrator" on purpose. Alchemy matches
+    // Durable Object classes by logical id: the same id with a new className
+    // ships a data-preserving `renamed_classes` migration, while a new id
+    // would ship delete + create and wipe every run, approval and room.
+    WorkOrchestrator: Cloudflare.DurableObject<WorkOrchestrator>(
       "CodingOrchestrator",
-      { className: "CodingOrchestrator" },
+      { className: "WorkOrchestrator" },
     ),
     OpenCodeAgent: Cloudflare.DurableObject<OpenCodeAgent>(
       "OpenCodeAgent",

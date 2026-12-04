@@ -1,7 +1,7 @@
 /**
  * One Slack thread is one orchestrator conversation.
  *
- * Naming the CodingOrchestrator DO after the thread (`slack:{team}:{channel}:{thread_ts}`)
+ * Naming the WorkOrchestrator DO after the thread (`slack:{team}:{channel}:{thread_ts}`)
  * gives each thread its own history, approval state, and run registry for free.
  * Approval gating, run registry, concurrency limits, and cancellation all work
  * unchanged — orchestrator.ts was written against a name, not "default".
@@ -71,7 +71,7 @@ function requireId(label: string, value: string): string {
 }
 
 /**
- * Build the CodingOrchestrator DO name for a Slack thread:
+ * Build the WorkOrchestrator DO name for a Slack thread:
  * `slack:{teamId}:{channelId}:{threadTs}`.
  */
 export function buildSlackThreadName(teamId: string, channelId: string, threadTs: string): string {
@@ -213,12 +213,12 @@ export function missingGithubTokenWarning(env: { GITHUB_TOKEN?: string }): strin
 }
 
 type ByName = (
-  namespace: Env["CodingOrchestrator"],
+  namespace: Env["WorkOrchestrator"],
   name: string,
 ) => Promise<unknown>;
 
 /**
- * Resolve the CodingOrchestrator stub for a Slack thread. `byName` is
+ * Resolve the WorkOrchestrator stub for a Slack thread. `byName` is
  * injectable so tests can pass a fake; production passes nothing and uses
  * the Agents SDK router.
  */
@@ -228,5 +228,5 @@ export async function getSlackThreadStub<Stub>(
   byName: ByName = getAgentByName as unknown as ByName,
 ): Promise<Stub> {
   const name = buildSlackThreadName(ids.teamId, ids.channelId, ids.threadTs);
-  return (await byName(env.CodingOrchestrator, name)) as Stub;
+  return (await byName(env.WorkOrchestrator, name)) as Stub;
 }

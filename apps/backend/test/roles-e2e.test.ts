@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { harnessModelEnv, RETIRED_MODELS, resolveRoleModel } from "../src/agents/roles.js";
 import { HARNESS_DEFAULT_MODELS, resolveHarness } from "../src/harness/index.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
@@ -83,14 +83,14 @@ function env(overrides: Partial<Env> = {}): Env {
 }
 
 function agent(overrides: Partial<Env> = {}) {
-  return Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  return Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: env(overrides),
     state: { runs: [] } as OrchestratorState,
     setState(state: OrchestratorState) { setStateLikeProduction(this, state); },
   });
 }
 
-function queue(instance: CodingOrchestrator, body: Record<string, unknown>) {
+function queue(instance: WorkOrchestrator, body: Record<string, unknown>) {
   return instance.onRequest(
     new Request("https://internal/api/runs", {
       method: "POST",

@@ -75,7 +75,7 @@ async function fixture() {
         activeKeyId: "v1",
         keys: { v1: "11".repeat(32) },
       }),
-      CodingOrchestrator: {},
+      WorkOrchestrator: {},
       SLACK_BOT_TOKEN: "legacy-never-used",
       INTERNAL_SIGNING_KEY: "fixture-signing-only-012345678901234567",
     } as unknown as Env,

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runInputHash, storedApprovalInputHash, type CustomAgentRecord } from "@shiba/shared";
 import type { Env } from "../src/env.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { formatAgentResult, parseAgentToolInput } from "../src/opencode-input.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
@@ -33,7 +33,7 @@ function fixture(storage = true) {
     first: async () => null,
   };
   const env = { ...productionEnvStubs(), DASHBOARD_APPROVERS: "human", Sandbox: {}, ...(storage ? { AGENT_AUDIT: { prepare: () => statement } } : {}) } as unknown as Env;
-  const instance: CodingOrchestrator = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance: WorkOrchestrator = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env,
     name: "default", messages: [],
     state: { runs: [] } as OrchestratorState,

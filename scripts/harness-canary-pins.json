@@ -35,6 +35,7 @@
     "acp": "agent and version depend on the allowlisted registry snapshot",
     "claude-login": "not sandbox runnable",
     "cursor": "not sandbox runnable",
-    "antigravity": "not sandbox runnable"
+    "antigravity": "not sandbox runnable",
+    "builtin": "no vendor CLI: Shiba's own agent script ships with the backend"
   }
 }

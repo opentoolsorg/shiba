@@ -787,7 +787,7 @@ function repoPullUrl(output: string, repoUrl: string): string | undefined {
     : undefined;
 }
 
-export class CodingOrchestrator extends Think<Env, OrchestratorState> {
+export class WorkOrchestrator extends Think<Env, OrchestratorState> {
   override sql<T = Record<string, string | number | boolean | null>>(
     strings: TemplateStringsArray,
     ...values: (string | number | boolean | null)[]
@@ -1648,7 +1648,7 @@ export class CodingOrchestrator extends Think<Env, OrchestratorState> {
   /** Reserves on the owner's base session unless this instance already is it. */
   private async reserveChatSuggestionForOwner(owner: string): Promise<boolean> {
     if (owner === this.name) return this.reserveChatSuggestion();
-    const stub = await getAgentByName(this.env.CodingOrchestrator, owner);
+    const stub = await getAgentByName(this.env.WorkOrchestrator, owner);
     const response = await stub.fetch("https://internal/internal/chat-suggestion-quota", {
       method: "POST",
     });
@@ -11133,7 +11133,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
     if (
       url.pathname ===
-      `/agents/coding-orchestrator/${encodeURIComponent(this.name)}/chat-suggestions`
+      `/agents/work-orchestrator/${encodeURIComponent(this.name)}/chat-suggestions`
     ) {
       if (request.method !== "POST")
         return Response.json(

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator, delegateInputSchema } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, delegateInputSchema } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { HARNESS_IDS, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, runInputHash, storedApprovalInputHash } from "@shiba/shared";
@@ -65,7 +65,7 @@ vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 setSandboxHandleResolver(() => ({ destroy: mocks.destroy }));
 
 function agent() {
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: {}, GITHUB_TOKEN: "test-token", DASHBOARD_APPROVERS: "reviewer@example.test" }, state: { runs: [] } as OrchestratorState,
     name: "default", messages: [],
     setState(state: OrchestratorState) { setStateLikeProduction(this, state); },
@@ -810,14 +810,14 @@ describe("orchestrator run routes", () => {
 
   describe("pre-start failure fence", () => {
     const input = { repoUrl: "https://github.com/o/r", task: "fix", baseBranch: "main", publishPullRequest: true };
-    const spies = (instance: CodingOrchestrator) => {
+    const spies = (instance: WorkOrchestrator) => {
       const host = instance as unknown as { postToThread: (text: string) => void; dispatchSessionDistill: (run: DelegatedRun) => void };
       return {
         post: vi.spyOn(host, "postToThread").mockImplementation(() => {}),
         distill: vi.spyOn(host, "dispatchSessionDistill").mockImplementation(() => {}),
       };
     };
-    const delegateOf = (instance: CodingOrchestrator) => instance.getTools()["delegate_coding_task"] as {
+    const delegateOf = (instance: WorkOrchestrator) => instance.getTools()["delegate_coding_task"] as {
       execute: (input: unknown, options?: unknown) => Promise<unknown>;
     };
 
@@ -2098,7 +2098,7 @@ describe("run reliability", () => {
     };
     await delegate.execute(INPUT, { toolCallId: "sched" });
     expect(mocks.schedule).toHaveBeenCalledWith(Math.ceil(RUN_DEADLINE_MS / 1000) + 60, "reclaimRuns");
-    const callback = mocks.schedule.mock.calls[0]![1] as keyof CodingOrchestrator;
+    const callback = mocks.schedule.mock.calls[0]![1] as keyof WorkOrchestrator;
     expect(typeof instance[callback]).toBe("function");
   });
 
@@ -2199,7 +2199,7 @@ describe("run reliability", () => {
 });
 
 describe("complete skill prompt approval boundary", () => {
-  const queue = (instance: CodingOrchestrator, task: string, count: number) => sendWorkerRequest(instance, new Request("https://internal/api/runs", {
+  const queue = (instance: WorkOrchestrator, task: string, count: number) => sendWorkerRequest(instance, new Request("https://internal/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Shiba-Intake": "dashboard" },
     body: JSON.stringify({
@@ -2276,7 +2276,7 @@ describe("chat approval gate", () => {
     needsApproval: (input: unknown, options: { toolCallId: string }) => Promise<boolean>;
     execute: (input: unknown, options?: unknown) => Promise<unknown>;
   };
-  const delegateOf = (instance: CodingOrchestrator) =>
+  const delegateOf = (instance: WorkOrchestrator) =>
     instance.getTools()["delegate_coding_task"] as unknown as DelegateTool;
 
   it.each([
@@ -2439,7 +2439,7 @@ describe("bounded child approval queue", () => {
     return { instance, parent };
   }
 
-  function requestChild(instance: CodingOrchestrator, body: Record<string, unknown> = {}) {
+  function requestChild(instance: WorkOrchestrator, body: Record<string, unknown> = {}) {
     return instance.onRequest(new Request("https://internal/api/runs/r1/subagents", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ task: "Implement the exact child goal", sandboxMode: "fresh", ...body }),

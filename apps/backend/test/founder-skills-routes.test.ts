@@ -20,7 +20,7 @@ const bundleRequest = (action: string, body: unknown) => new Request(`https://sh
 function fixture() {
   const db = customAgentD1();
   const env = { AGENT_AUDIT: db.database } as Env;
-  for (const name of ["CodingOrchestrator", "Sandbox", "GITHUB_TOKEN", "OPENCONNECTOR_ADMIN_KEY", "SLACK_BOT_TOKEN"])
+  for (const name of ["WorkOrchestrator", "Sandbox", "GITHUB_TOKEN", "OPENCONNECTOR_ADMIN_KEY", "SLACK_BOT_TOKEN"])
     Object.defineProperty(env, name, { get: () => { throw new Error(`Setup must not access ${name}`); } });
   return { ...db, env };
 }

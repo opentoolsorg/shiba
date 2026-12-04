@@ -155,7 +155,7 @@ async function fixture() {
     OPEN_CONNECTOR_READ_RUNTIME_TOKEN: `oct_${"r".repeat(43)}`,
     INTERNAL_SIGNING_KEY: "fixture-internal-signing-key-must-be-at-least-32",
   } as unknown as Env;
-  for (const name of ["AI", "CodingOrchestrator", "Sandbox", "AI_GATEWAY_TOKEN"])
+  for (const name of ["AI", "WorkOrchestrator", "Sandbox", "AI_GATEWAY_TOKEN"])
     Object.defineProperty(env, name, {
       get() {
         throw new Error(`Automatic reads must not access ${name}`);

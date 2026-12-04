@@ -7,7 +7,7 @@ vi.mock("agents/agent-tools", () => ({ agentTool: vi.fn() }));
 vi.mock("ai", () => ({ tool: vi.fn() }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 
-import { CodingOrchestrator } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { formatAgentResult, parseAgentResult, type CodingTaskResult } from "../src/opencode-input.js";
 import { setSandboxHandleResolver } from "../src/sandbox/lifecycle.js";
 import { approveDirect } from "./seeding.js";
@@ -48,11 +48,11 @@ function errorResult(): CodingTaskResult {
 }
 
 function makeOrchestrator(): any {
-  const instance: any = Object.create(CodingOrchestrator.prototype);
+  const instance: any = Object.create(WorkOrchestrator.prototype);
   instance.state = { runs: [] };
   instance.env = productionEnvStubs();
   instance.setState = (s: unknown) => {
-    setStateLikeProduction(instance, s as Parameters<CodingOrchestrator["setState"]>[0]);
+    setStateLikeProduction(instance, s as Parameters<WorkOrchestrator["setState"]>[0]);
   };
   return instance;
 }

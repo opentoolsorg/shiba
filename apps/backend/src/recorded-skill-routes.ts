@@ -137,7 +137,7 @@ export async function handleRecordedSkillDraft(request: Request, env: Env): Prom
 
   const lookup = new Request(new URL(`/api/runs/${encodeURIComponent(runId)}`, url), { method: "GET" });
   await signInternalRequest(lookup, env);
-  const orchestrator = await getAgentByName(env.CodingOrchestrator, resolved.agentName);
+  const orchestrator = await getAgentByName(env.WorkOrchestrator, resolved.agentName);
   const found = await orchestrator.fetch(lookup);
   if (!found.ok) return jsonError("run_not_found", 404);
   const payload = await found.json().catch(() => null) as { run?: DelegatedRun } | null;

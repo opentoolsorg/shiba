@@ -89,6 +89,7 @@ import { DashboardView } from "./components/DashboardView";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 import { FilesPanel } from "./components/FilesPanel";
+import { MarketplaceView } from "./components/MarketplaceView";
 import {
   type FirstRunProgressSnapshot,
   type FirstRunStepId,
@@ -259,7 +260,7 @@ function rememberNudgeFlag(owner: string, flag: "banner-dismissed" | "popup-show
   }
 }
 
-const ORCHESTRATOR_AGENT = "coding-orchestrator";
+const ORCHESTRATOR_AGENT = "work-orchestrator";
 
 // Guard for single-key shortcuts: never fire while the user is typing.
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -528,6 +529,7 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "skills",
   "providers",
   "integrations",
+  "marketplace",
   "files",
   "notes",
   "projects",
@@ -3957,6 +3959,7 @@ export function App(): React.JSX.Element {
       mainView === "threads" ||
       mainView === "work" ||
       mainView === "custom-agents" ||
+      mainView === "marketplace" ||
       mainView === "chief-of-staff"
     )
       refreshCustomAgents();
@@ -4714,7 +4717,7 @@ export function App(): React.JSX.Element {
   let destinationPanel: React.ReactNode = null;
   // The rail highlights the area whose side panel is showing, so the two never disagree.
   let employeesPanelShown = false;
-  if (personalOnlyNotice) {
+  if (personalOnlyNotice || mainView === "marketplace") {
     destinationPanel = null;
   } else if (
     mainView === "custom-agents" ||
@@ -4903,6 +4906,7 @@ export function App(): React.JSX.Element {
         active={settingsSection}
         onSelect={setSettingsSection}
         onBack={closeSettings}
+        onNavigate={openView}
       />
     );
   }
@@ -7351,6 +7355,15 @@ export function App(): React.JSX.Element {
                 onChooseWorkspace={() => openView("team")}
                 sidebarCollapsed={sessionsCollapsed}
                 onToggleSidebar={toggleSessionsCollapsed}
+              />
+            ) : mainView === "marketplace" ? (
+              <MarketplaceView
+                actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                workspaceId={teamWorkspaceId || undefined}
+                workspaceRole={teamWorkspace?.membership.role}
+                onNavigate={(view) => openView(view as never)}
+                onOpenAgents={() => openView("custom-agents")}
+                onOpenSkills={() => openView("skills")}
               />
             ) : mainView === "remote" ? (
               <RemoteAccessView />

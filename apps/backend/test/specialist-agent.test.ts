@@ -10,7 +10,7 @@ vi.mock("workers-ai-provider", () => ({ createWorkersAI: mocks.factory }));
 
 const ENV = { INTERNAL_SIGNING_KEY: "test-key-minimum-32-characters-long-enough", AI: {}, ORCHESTRATOR_MODEL: "test-model" };
 const MOCK_ENV = { INTERNAL_SIGNING_KEY: ENV.INTERNAL_SIGNING_KEY, SHIBA_VERIFY_STANDIN: "1", GITHUB_API_BASE: "http://127.0.0.1:8799" };
-const PARENT = [{ className: "CodingOrchestrator", name: "owner" }];
+const PARENT = [{ className: "WorkOrchestrator", name: "owner" }];
 const observation = { agent: "explorer", status: "completed", summary: "Found a.", report: "a.ts declares a.", findings: [] };
 
 beforeEach(() => {
@@ -186,7 +186,7 @@ describe("read-only child turn", () => {
       failure === "expired" ? Date.now() - SPECIALIST_TIMEOUT_MS - 1 : Date.now());
     if (failure === "forged") dispatch.input = { ...specialistInput("explorer"), goal: "Changed after signing" };
     const parentPath = failure === "nested" ? [...PARENT, { className: "ExplorerAgent", name: "child" }]
-      : failure === "wrong-parent" ? [{ className: "CodingOrchestrator", name: "someone-else" }] : PARENT;
+      : failure === "wrong-parent" ? [{ className: "WorkOrchestrator", name: "someone-else" }] : PARENT;
     const agent = agentWith(ExplorerAgent.prototype, "explorer", [{ id: "input", role: "user", parts: [{ type: "text", text: JSON.stringify(dispatch) }] }], MOCK_ENV, parentPath);
     const response = await agent.onChatMessage(vi.fn());
     const stream = await response.text();

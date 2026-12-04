@@ -78,7 +78,7 @@ async function fixture(withSelectedSource = false, teamWorkspace = false) {
     }) };
   });
   const env = {
-    AGENT_AUDIT: database, CodingOrchestrator: {}, INTERNAL_SIGNING_KEY: "fixture-worker-only-internal-key",
+    AGENT_AUDIT: database, WorkOrchestrator: {}, INTERNAL_SIGNING_KEY: "fixture-worker-only-internal-key",
     ATTACHMENTS: { get, put: async (key: string, value: string) => {
       objects.set(key, new TextEncoder().encode(value)); return { key };
     } },

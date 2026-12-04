@@ -9,14 +9,14 @@ vi.mock("@cloudflare/sandbox", () => ({
 const routed = vi.hoisted(() => ({ requests: [] as Request[] }));
 vi.mock("agents/routing", () => ({
   getAgentByName: async () => ({ fetch: async (request: Request | string) => {
-    if (request instanceof Request && new URL(request.url).pathname === "/agents/coding-orchestrator/default") {
+    if (request instanceof Request && new URL(request.url).pathname === "/agents/work-orchestrator/default") {
       routed.requests.push(request);
       return new Response("ok");
     }
     return new Response("{}", { status: 404 });
   } }),
   routeAgentRequest: async (request: Request) => {
-    if (new URL(request.url).pathname !== "/agents/coding-orchestrator/default") return null;
+    if (new URL(request.url).pathname !== "/agents/work-orchestrator/default") return null;
     routed.requests.push(request);
     return new Response("ok");
   },
@@ -259,7 +259,7 @@ describe("/mcp route auth", () => {
     const { env } = makeEnv();
     routed.requests.length = 0;
     const response = await worker.fetch(
-      new Request("http://localhost/agents/coding-orchestrator/default", {
+      new Request("http://localhost/agents/work-orchestrator/default", {
         headers: { [MCP_PRINCIPAL_HEADER]: "forged" },
       }),
       env,

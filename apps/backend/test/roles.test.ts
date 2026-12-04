@@ -4,7 +4,7 @@ import type { Env } from "../src/env.js";
 import { describeRoleModels, RETIRED_MODELS, resolveRoleModel } from "../src/agents/roles.js";
 import { AGENT_ROLES, storedApprovalInputHash } from "@shiba/shared";
 import { resolveHarness } from "../src/harness/index.js";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { parseAgentToolInput, formatAgentToolInput, type CodingTaskInput } from "../src/opencode-input.js";
 import { approveDirect } from "./seeding.js";
@@ -32,7 +32,7 @@ function env(overrides: Partial<Env> = {}): Env {
 }
 
 function agent(overrides: Partial<Env> = {}) {
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     name: "default", messages: [],
     env: env(overrides), state: { runs: [] } as OrchestratorState,
     setState(state: OrchestratorState) { setStateLikeProduction(this, state); },

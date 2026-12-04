@@ -438,9 +438,9 @@ export class ConversationRoom extends DurableObject<Env> {
   }
 
   private async readCollaborationRunEvidence(executorAgentName: string, approvalId: string, runId: string | null): Promise<CollaborationRunEvidence> {
-    if (!this.env.CodingOrchestrator) return {};
+    if (!this.env.WorkOrchestrator) return {};
     try {
-      const owner = await getAgentByName(this.env.CodingOrchestrator, executorAgentName);
+      const owner = await getAgentByName(this.env.WorkOrchestrator, executorAgentName);
       const [approvalResponse, runResponse] = await Promise.all([
         owner.fetch("https://internal/api/approvals"),
         runId ? owner.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`) : Promise.resolve(null),

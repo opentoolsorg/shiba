@@ -24,7 +24,7 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "CodingOrchestrator", "class_name": "CodingOrchestrator" },
+      { "name": "WorkOrchestrator", "class_name": "WorkOrchestrator" },
       { "name": "OpenCodeAgent", "class_name": "OpenCodeAgent" },
       { "name": "Sandbox", "class_name": "Sandbox" },
     ],
@@ -39,6 +39,6 @@
     },
   ],
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["CodingOrchestrator", "OpenCodeAgent", "Sandbox"] },
+    { "tag": "v1", "new_sqlite_classes": ["WorkOrchestrator", "OpenCodeAgent", "Sandbox"] },
   ],
 }

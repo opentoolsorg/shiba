@@ -1,5 +1,5 @@
 /**
- * Chat-lane wire shapes: one conversation is one CodingOrchestrator
+ * Chat-lane wire shapes: one conversation is one WorkOrchestrator
  * conversation named `{platform}:{id}` — Telegram group, Discord channel,
  * or a dashboard web session. Only the naming/parse helpers live here;
  * the bot-API plumbing stays in the backend.

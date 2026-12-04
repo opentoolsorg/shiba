@@ -2,7 +2,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CodingOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
+import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { runInputHash, type PendingApproval } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
@@ -24,7 +24,7 @@ function fixture() {
   db.sqlite.exec(readFileSync(new URL("../migrations/0022_run_output_archives.sql", import.meta.url), "utf8"));
   db.sqlite.prepare(`INSERT INTO "user"(id,email,emailVerified,name,createdAt,updatedAt) VALUES(?,?,1,'Fixture',1,1)`).run("native-owner", OWNER); db.sqlite.prepare("INSERT INTO shiba_auth_account_policy(account_id,email,kind) VALUES(?,?,'bootstrap')").run("native-owner", OWNER);
   const namespace = vi.fn(() => { throw new Error("No sandbox before explicit human approval"); });
-  const instance = Object.assign(Object.create(CodingOrchestrator.prototype) as CodingOrchestrator, {
+  const instance = Object.assign(Object.create(WorkOrchestrator.prototype) as WorkOrchestrator, {
     env: { ...productionEnvStubs(), Sandbox: { get: namespace, idFromName: namespace }, AGENT_AUDIT: db.database } as unknown as Env,
     name: OWNER, messages: [], state: { runs: [] } as OrchestratorState,
     setState(next: OrchestratorState) { setStateLikeProduction(this, next); },

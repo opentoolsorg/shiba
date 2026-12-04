@@ -31,7 +31,7 @@ vi.mock("agents/routing", () => ({
 }));
 
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
-vi.mock("../src/agents/orchestrator.js", () => ({ CodingOrchestrator: class {} }));
+vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }));
 
 import { getAgentByName } from "agents/routing";
 import { proxyToSandbox } from "../src/sandbox/proxy.js";
@@ -762,7 +762,7 @@ describe("sandbox sleep tail (T11 — B9)", () => {
 describe("per-user orchestrator isolation", () => {
   function makeEnv() {
     return {
-      CodingOrchestrator: {},
+      WorkOrchestrator: {},
       Sandbox: {},
       ASSETS: { fetch: async () => new Response("assets") },
     } as unknown as Env;
@@ -800,7 +800,7 @@ describe("per-user orchestrator isolation", () => {
 describe("worker authentication gate (T7)", () => {
   function makeAccessEnv(extra: Record<string, unknown> = {}) {
     return {
-      CodingOrchestrator: {},
+      WorkOrchestrator: {},
       Sandbox: {},
       ASSETS: { fetch: async () => new Response("assets") },
       REQUIRE_ACCESS: "1",
@@ -899,7 +899,7 @@ describe("worker authentication gate (T7)", () => {
     const res = await worker.fetch(
       new Request("http://localhost:8788/api/runs"),
       {
-        CodingOrchestrator: {},
+        WorkOrchestrator: {},
         Sandbox: {},
         ASSETS: { fetch: async () => new Response("assets") },
       } as unknown as Env,
@@ -915,7 +915,7 @@ describe("worker authentication gate (T7)", () => {
     const res = await worker.fetch(
       new Request("https://example.com/api/runs"),
       {
-        CodingOrchestrator: {},
+        WorkOrchestrator: {},
         Sandbox: {},
         ASSETS: { fetch: async () => new Response("assets") },
       } as unknown as Env,
@@ -937,7 +937,7 @@ describe("worker authentication gate (T7)", () => {
         headers: { "CF-Access-Authenticated-User-Email": "alice@example.com" },
       }),
       {
-        CodingOrchestrator: {},
+        WorkOrchestrator: {},
         Sandbox: {},
         ASSETS: { fetch: async () => new Response("assets") },
       } as unknown as Env,
@@ -993,7 +993,7 @@ describe("worker authentication gate (T7)", () => {
     const denied = await worker.fetch(new Request("https://example.com/agents/chat"), makeAccessEnv());
     expect(denied.status).toBe(401);
     const headerOnly = await worker.fetch(
-      new Request("https://example.com/agents/coding-orchestrator/alice%40example.com", {
+      new Request("https://example.com/agents/work-orchestrator/alice%40example.com", {
         headers: { "CF-Access-Authenticated-User-Email": "alice@example.com" },
       }),
       makeAccessEnv(),
@@ -1025,16 +1025,16 @@ describe("worker authentication gate (T7)", () => {
       const worker = (await import("../src/index.js")).default;
       const env = { ...makeAccessEnv(), ACCESS_AUD: "routing-aud" };
       const res = await worker.fetch(
-        new Request(`https://example.com/agents/coding-orchestrator/${encodeURIComponent(name).replace("a", "%61")}/ws`, {
+        new Request(`https://example.com/agents/work-orchestrator/${encodeURIComponent(name).replace("a", "%61")}/ws`, {
           headers: { "Cf-Access-Jwt-Assertion": token },
         }), env,
       );
       expect(await res.text()).toBe("agent");
-      expect(getAgentByName).toHaveBeenCalledWith(env.CodingOrchestrator, name);
+      expect(getAgentByName).toHaveBeenCalledWith(env.WorkOrchestrator, name);
       expect(stubFetch).toHaveBeenCalledTimes(name.startsWith("web:") ? 2 : 1);
       const forwarded = stubFetch.mock.calls.at(-1)![0]!;
       expect(new URL(typeof forwarded === "string" ? forwarded : forwarded.url).pathname).toBe(
-        `/agents/coding-orchestrator/${encodeURIComponent(name)}/ws`,
+        `/agents/work-orchestrator/${encodeURIComponent(name)}/ws`,
       );
     },
   );

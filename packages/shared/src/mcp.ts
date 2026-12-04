@@ -23,6 +23,8 @@ export const HARNESS_IDS = [
   "pi",
   "antigravity-subscription",
   "cursor-subscription",
+  // Shiba's own agent loop for API-key providers.
+  "builtin",
   // ACP lanes — every Agent Client Protocol agent the image ships.
   "claude-acp",
   "codex-acp",

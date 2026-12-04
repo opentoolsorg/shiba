@@ -38,7 +38,7 @@ import { storedApprovalInputHash, storedApprovalRequester } from "@shiba/shared"
 
 const env = {
   DASHBOARD_APPROVERS: "operator@example.com",
-  CodingOrchestrator: {},
+  WorkOrchestrator: {},
   Automations: { idFromName: () => "default", get: () => ({ fetch: async () => Response.json({ automations: [] }) }) },
 } as unknown as Env;
 

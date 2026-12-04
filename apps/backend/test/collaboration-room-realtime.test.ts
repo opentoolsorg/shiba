@@ -146,7 +146,7 @@ describe("authenticated shared-room realtime", () => {
     addAgentMember(sqlite);
     addAgentHandoff(sqlite, { approvalId: "approval-presence", runId: "run-presence", executor: "executor-presence" });
     const state = { approvalStatus: "pending", runStatus: undefined as string | undefined };
-    env.CodingOrchestrator = orchestratorEvidence(state) as unknown as Env["CodingOrchestrator"];
+    env.WorkOrchestrator = orchestratorEvidence(state) as unknown as Env["WorkOrchestrator"];
     const owner = await addSocket(scope.userId);
     let now = Date.now();
     vi.spyOn(Date, "now").mockImplementation(() => now);
@@ -169,7 +169,7 @@ describe("authenticated shared-room realtime", () => {
     addAgentMember(sqlite);
     addAgentHandoff(sqlite, { approvalId: "approval-presence", runId: "run-presence", executor: "executor-presence" });
     const state = { approvalStatus: "approved", runStatus: "running" };
-    env.CodingOrchestrator = orchestratorEvidence(state) as unknown as Env["CodingOrchestrator"];
+    env.WorkOrchestrator = orchestratorEvidence(state) as unknown as Env["WorkOrchestrator"];
     const owner = await addSocket(scope.userId);
     let now = Date.now();
     vi.spyOn(Date, "now").mockImplementation(() => now);
