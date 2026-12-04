@@ -66,6 +66,8 @@ export interface AppNavRailProps {
   onNewAgentThread?: (agent?: CustomAgentWire) => void;
   /** Opens one bot's page and panel; falls back to the sheet's own navigation. */
   onOpenAgent?: (agentId?: string) => void;
+  /** Opens the roster page of every employee (the sheet's "new employee" action). */
+  onOpenRoster?: () => void;
   workspaceSwitcher?: React.ReactNode;
   workspaces?: TeamWorkspaceSummary[];
   selectedWorkspaceId?: string;
@@ -150,6 +152,7 @@ export function AppNavRail({
   agentThreads = [],
   onNewAgentThread,
   onOpenAgent,
+  onOpenRoster,
 }: AppNavRailProps): JSX.Element {
   const [threadQuery, setThreadQuery] = useState("");
   const navigationRef = useRef<HTMLElement>(null);
@@ -380,7 +383,12 @@ export function AppNavRail({
               onNewAgentThread(agent);
               onClose?.();
             }}
-            onManage={() => go("custom-agents")}
+            onManage={() => {
+              if (onOpenRoster) {
+                onOpenRoster();
+                onClose?.();
+              } else go("custom-agents");
+            }}
             onOpenAgent={onOpenAgent ? (agent) => { onOpenAgent(agent?.id); onClose?.(); } : undefined}
           />
         ) : null}

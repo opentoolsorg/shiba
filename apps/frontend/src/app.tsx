@@ -771,7 +771,10 @@ export function App(): React.JSX.Element {
     if (view !== "threads") clearRoomIntentRef.current();
     setShowFirstRun(false);
     setAnalyticsRunId(null);
-    if (view === "custom-agents") setWorkspaceEmployee(null);
+    if (view === "custom-agents") {
+      employeesLandingPending.current = false;
+      setWorkspaceEmployee(null);
+    }
     if (view === "settings")
       previousViewRef.current =
         currentNavigation.current.view === "settings"
@@ -782,6 +785,21 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (mainView !== "custom-agents") setWorkspaceEmployee(null);
   }, [mainView]);
+  // The Employees area opens the default employee's conversation; the roster stays at its own view.
+  const employeesLandingRef = useRef<() => void>(() => {});
+  const employeesLandingPending = useRef<boolean | null>(null);
+  if (employeesLandingPending.current === null)
+    employeesLandingPending.current =
+      typeof window !== "undefined" &&
+      ["/", "/app", "/app/"].includes(window.location.pathname) &&
+      viewFromUrl() === "custom-agents";
+  const openArea = useCallback(
+    (view: AppNavView) => {
+      if (view === "custom-agents") employeesLandingRef.current();
+      else openView(view);
+    },
+    [openView],
+  );
   const closeSettings = useCallback(() => {
     setMainView((view) => (view === "settings" ? previousViewRef.current : view));
   }, []);
@@ -3647,7 +3665,7 @@ export function App(): React.JSX.Element {
         const target = areaShortcutTarget(Number(e.code.slice(5)));
         if (target) {
           e.preventDefault();
-          openView(target);
+          openArea(target);
         }
         return;
       }
@@ -3729,6 +3747,7 @@ export function App(): React.JSX.Element {
     toggleTheme,
     closeSettings,
     openView,
+    openArea,
     commandMenuOpen,
     nudgePopupVisible,
     showShortcutsModal,
@@ -4333,6 +4352,29 @@ export function App(): React.JSX.Element {
     },
     [handleSelectSession, openView, teamWorkspaceId, visibleWebSessions],
   );
+  // Employees landing: the default employee's newest thread (or its empty conversation).
+  // Shared workspaces and signed-out sessions keep the roster, which has no private threads.
+  const employeesLandingReady =
+    signedIn &&
+    privateDataEnabled &&
+    sessionRegistryOwner === orchestratorName &&
+    !teamWorkspaceId &&
+    !threadsLoading &&
+    !customAgentsLoading;
+  employeesLandingRef.current = () => {
+    if (employeesLandingReady) openBotPanel(undefined);
+    else openView("custom-agents");
+  };
+  useEffect(() => {
+    if (!employeesLandingPending.current) return;
+    if (mainView !== "custom-agents") {
+      employeesLandingPending.current = false;
+      return;
+    }
+    if (!employeesLandingReady) return;
+    employeesLandingPending.current = false;
+    openBotPanel(undefined);
+  }, [employeesLandingReady, mainView, openBotPanel]);
   const setupEmployee = async (template: EmployeeTemplate) => {
     const setupScope = activeSurfaceScopeRef.current;
     const profile = await createEmployeeAgent(template, teamWorkspaceId || undefined);
@@ -4701,6 +4743,8 @@ export function App(): React.JSX.Element {
         }
         onSearchAll={mainView === "threads" ? () => setCommandMenuOpen(true) : undefined}
         newThreadDisabledReason={taskCreationBlocker ?? undefined}
+        onOpenRoster={() => openView("custom-agents")}
+        rosterActive={mainView === "custom-agents"}
         onNewAgent={() => {
           setNewAgentRequest((request) => request + 1);
           openView("custom-agents");
@@ -4941,7 +4985,8 @@ export function App(): React.JSX.Element {
         collapsed={mainView === "work" ? workPanelCollapsed : sessionsCollapsed}
         sidebarPanelId={mainView === "work" ? "work-panel" : "app-context-panel"}
         activeView={mainView}
-        onNavigate={openView}
+        onNavigate={openArea}
+        onOpenRoster={() => openView("custom-agents")}
         pendingApprovalCount={
           teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
         }
@@ -5002,10 +5047,14 @@ export function App(): React.JSX.Element {
                 />
               }
               variant="sheet"
+              onOpenRoster={() => {
+                openView("custom-agents");
+                setMobileNavOpen(false);
+              }}
               activeView={mainView}
               onNavigate={(view) => {
                 if (view === "settings") mobileNavWasOpen.current = false;
-                openView(view);
+                openArea(view);
                 setMobileNavOpen(false);
               }}
               pendingApprovalCount={

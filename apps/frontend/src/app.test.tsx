@@ -193,7 +193,7 @@ describe("app employee onboarding", () => {
     await act(async () => finish(Response.json({}, { status: 503 })));
     expect((await screen.findByText(/Agent created. Start a new thread from its sidebar row/)).textContent).toContain("503");
     expect(screen.queryByRole("heading", { name: "Set up your AI employees" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Employees" }));
+    fireEvent.click(await screen.findByRole("button", { name: "All employees" }));
     let retry = await screen.findByRole("button", { name: "New thread with Research bot" });
     fireEvent.click(retry);
     fireEvent.click(retry);
@@ -201,8 +201,8 @@ describe("app employee onboarding", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "New chat" }))[0]!);
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(2));
     await act(async () => finish(Response.json({}, { status: 503 })));
-    await screen.findByText(/Could not create a bot thread/);
-    fireEvent.click(screen.getByRole("button", { name: "Employees" }));
+    await screen.findByText(/Could not create an employee thread/);
+    fireEvent.click(await screen.findByRole("button", { name: "All employees" }));
     retry = await screen.findByRole("button", { name: "New thread with Research bot" });
     fireEvent.click(retry);
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(3));
@@ -236,6 +236,53 @@ describe("app employee onboarding", () => {
 });
 
 describe("app Work and Threads routing", () => {
+  it("lands on the default employee's newest thread and keeps the roster one click away", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/");
+    const originalFetch = fetch;
+    const employee = {
+      id: "employee-1",
+      slug: "finance-auditor",
+      version: 1,
+      config: { name: "Finance Auditor", instructions: "Review supplied records.", harness: "opencode", roleTemplateId: "finance" },
+    };
+    const threads = [
+      { id: "thread-old", name: "Older plan", agentName: "web:test-operator:thread-old", updatedAt: 100 },
+      { id: "thread-new", name: "Weekly plan", agentName: "web:test-operator:thread-new", updatedAt: 200 },
+      { id: "thread-budget", name: "Budget review", agentName: "web:test-operator:thread-budget", updatedAt: 300, metadata: { customAgentId: employee.id } },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
+      if (path === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: threads });
+      if (path.endsWith("/resume")) return Response.json({});
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-new/resume", { method: "POST" }));
+    expect(fetch).not.toHaveBeenCalledWith("/api/sessions/thread-budget/resume", expect.anything());
+    expect(screen.queryByRole("heading", { name: "Your employee roster" })).toBeNull();
+
+    fireEvent.click(await screen.findByRole("button", { name: "All employees" }));
+    expect(await screen.findByRole("heading", { name: "Your employee roster" })).toBeTruthy();
+  });
+
+  it("keeps the roster at its own address instead of landing on a conversation", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/custom-agents/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [] });
+      if (path === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Your employee roster" })).toBeTruthy();
+    expect(screen.queryByText(/has no thread yet/)).toBeNull();
+  });
+
   it("shows employee threads in personal Chat despite a legacy collapsed sidebar preference", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     localStorage.setItem("shiba:sidebar-collapsed", "true");

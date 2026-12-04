@@ -1,4 +1,4 @@
-import { CheckSquare, ChevronRight, Command, MessageSquare, Network, Pin, Plus, Search, Sliders, X } from "lucide-react";
+import { CheckSquare, ChevronRight, Command, MessageSquare, Network, Pin, Plus, Search, Sliders, Users, X } from "lucide-react";
 import { type JSX, useId, useState } from "react";
 import type { WebThread } from "../agent-threads";
 import { threadAgentId } from "../agent-threads";
@@ -54,6 +54,9 @@ export interface AgentsPanelProps {
   /** Opens this bot's page with its own panel, instead of leaving for the roster. */
   onOpenAgent?: (id?: string) => void;
   onNewAgent?: () => void;
+  /** Opens the roster page of every employee. */
+  onOpenRoster?: () => void;
+  rosterActive?: boolean;
   ownerName?: string;
   workspaceName?: string;
   /** The bot registry is still loading; rows appear as placeholders rather than an empty Shiba row. */
@@ -98,6 +101,8 @@ export function AgentsPanel({
   onSelectAgent,
   onOpenAgent,
   onNewAgent,
+  onOpenRoster,
+  rosterActive = false,
   ownerName,
   workspaceName,
   loading = false,
@@ -277,6 +282,7 @@ export function AgentsPanel({
             No matching employees
           </p>
         ) : null}
+        {onOpenRoster ? <PanelNavItem icon={Users} label="All employees" active={rosterActive} onClick={onOpenRoster} /> : null}
         <ul className="flex flex-col gap-0.5" aria-label="Employees">
           {rows.map((row) => {
             const isDefault = row.id === DEFAULT_AGENT_ID;
