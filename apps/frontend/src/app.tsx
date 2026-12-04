@@ -493,7 +493,7 @@ function toolRunInput(run: ToolRunRecord): Record<string, unknown> {
 }
 
 type MainView = AppNavView;
-const DEFAULT_VIEW: MainView = "home";
+const DEFAULT_VIEW: MainView = "custom-agents";
 /**
  * A bare /settings/ lands on Overview; an explicit ?section= deep-link keeps its section.
  * normalizeSettingsSection validates the requested section against the settings nav.

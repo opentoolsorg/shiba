@@ -2,15 +2,16 @@ import { useEffect, useId, useRef, useState, type JSX, type ComponentPropsWithRe
 import {
   FileText,
   HelpCircle,
-  Home,
+  Blocks,
+  Bot,
   ListChecks,
-  MessagesSquare,
+  MessageSquare,
   Moon,
   PanelLeft,
   Search,
   Settings,
   Sun,
-  Users,
+  Zap,
   X,
 } from "lucide-react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
@@ -102,11 +103,12 @@ export function navStatusDotClass(status: string, live?: boolean): string {
 }
 
 const AREA_ICONS = {
-  home: Home,
+  agents: Bot,
+  chat: MessageSquare,
   work: ListChecks,
-  chat: MessagesSquare,
-  team: Users,
-  knowledge: FileText,
+  files: FileText,
+  extensions: Blocks,
+  automations: Zap,
   settings: Settings,
 };
 

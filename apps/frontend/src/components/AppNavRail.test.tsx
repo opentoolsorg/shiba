@@ -35,12 +35,14 @@ describe("six-area desktop shell", () => {
       </AppShell>,
     );
     const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(rail).getAllByRole("button")).toHaveLength(6);
+    expect(within(rail).getAllByRole("button")).toHaveLength(7);
     const area = areaForView(id);
     expect(
       within(rail).getByRole("button", { name: area.label }).getAttribute("aria-current"),
     ).toBe("page");
     const destinations = screen.getByRole("navigation", { name: `${area.label} destinations` });
+    // A one-view area (Automations) has no directory to expand; the rail icon is its only entry.
+    if (area.views.length === 1) return;
     const directory = within(destinations).queryByRole("button", { name: `${area.label} directory` });
     if (directory) {
       expect(directory.getAttribute("aria-expanded")).toBe("false");
