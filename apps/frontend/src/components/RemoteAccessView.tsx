@@ -47,7 +47,7 @@ function PairingModal({ pairing, onClose }: { pairing: PairingTokenResponse; onC
   useEffect(() => {
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(tick);
-  }, [onClose]);
+  }, []);
   const remaining = pairing.expiresAt - now;
   const expired = remaining <= 0;
 

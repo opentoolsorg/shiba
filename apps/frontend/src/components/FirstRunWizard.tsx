@@ -50,7 +50,7 @@ function WizardShell({
   return (
     <Dialog open onOpenChange={(next) => { if (!next && !busy) void onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop className="bg-[var(--overlay)]" />
-      <DialogContent aria-label="Welcome setup">
+      <DialogContent>
         <DialogHeader>
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -61,7 +61,6 @@ function WizardShell({
               <DialogDescription className="mt-0.5">{current.blurb}</DialogDescription>
             </div>
             <DialogClose
-              action={() => onClose()}
               disabled={busy}
               aria-label="Close setup"
               className="size-8 min-h-8 shrink-0 rounded-[var(--radius-button)] text-[var(--muted-foreground-2)] hover:bg-[var(--border-1)] hover:text-[var(--text)]"

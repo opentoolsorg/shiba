@@ -108,7 +108,7 @@ export function AgentChatHeader({
           </Menu>
         ) : null}
         <div className="xl:relative">
-          <Dialog open={participantsOpen} onOpenChange={setParticipantsOpen} modal={false}>
+          <Dialog open={participantsOpen} onOpenChange={setParticipantsOpen} modal={false} closeOnOutsidePress>
           <DialogTrigger className={`${iconButton} border border-[var(--border-1)]`} aria-label={`${count} ${count === 1 ? "participant" : "participants"}`}>
             <Users aria-hidden="true" className="size-4" />
             <span className="tabular-nums text-xs">{count}</span>

@@ -140,7 +140,7 @@ function ScopedBrowseCatalog({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop />
-      <DialogContent initialFocus='input[type="search"]' aria-label="Browse integration catalog" className="max-w-2xl rounded-[var(--radius-button)] bg-[var(--panel)] shadow-[var(--sh-card)]">
+      <DialogContent initialFocus='input[type="search"]' className="max-w-2xl rounded-[var(--radius-button)] bg-[var(--panel)] shadow-[var(--sh-card)]">
         <DialogHeader className="items-center px-4 py-3">
           <div>
             <DialogTitle>Browse catalog</DialogTitle>
