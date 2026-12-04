@@ -6,6 +6,7 @@ import { RoleCapabilityFilter } from "./RoleCapabilityFilter";
 import { integrationRecommendedForRole, type CapabilityRoleFilter } from "../role-capability-recommendations";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { integrationProviderReadError } from "../integration-oauth";
+import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/Dialog";
 
 const READINESS_OPTIONS: readonly [IntegrationProviderSetupState | "all", string][] = [
   ["all", "All services"],
@@ -60,30 +61,12 @@ function ScopedBrowseCatalog({
   const [collection, setCollection] = useState<IntegrationCollectionId | "all">("all");
   const [totals, setTotals] = useState<{ total: number; oauthCapable: number } | null>(null);
   const controller = useRef<AbortController | null>(null), epoch = useRef(0), mounted = useRef(true), visible = useRef(open);
-  const dialog = useRef<HTMLDivElement>(null), close = useRef(onClose), accessLost = useRef(onAccessLost); close.current = onClose; accessLost.current = onAccessLost;
+  const accessLost = useRef(onAccessLost); accessLost.current = onAccessLost;
   visible.current = open;
   const scopeCheck = useRef(isCurrent); scopeCheck.current = isCurrent;
   const active = useCallback(() => mounted.current && scopeCheck.current() && visible.current, []);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; epoch.current++; controller.current?.abort(); }; }, []);
   useEffect(() => { if (open) setRole(roleFilter); }, [open, roleFilter]);
-  useEffect(() => {
-    if (!open) return;
-    const opener = document.activeElement as HTMLElement | null;
-    dialog.current?.querySelector<HTMLElement>('input[type="search"]')?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.stopPropagation(); close.current(); return; }
-      if (event.key !== "Tab" || !dialog.current) return;
-      const root = dialog.current;
-      const items = Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((item) => !item.hidden);
-      const first = items[0], last = items[items.length - 1];
-      if (!first || !last) return;
-      if (!root.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
-      else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    window.addEventListener("keydown", key, true);
-    return () => { window.removeEventListener("keydown", key, true); if (opener?.isConnected && opener !== document.body) opener.focus(); };
-  }, [open]);
   const visibleItems = useMemo(() => {
     const query = search.trim().toLowerCase();
     return items.filter((item) => integrationRecommendedForRole(role, undefined, item) &&
@@ -155,27 +138,18 @@ function ScopedBrowseCatalog({
   if (!open) return null;
 
   return (
-    <div
-      ref={dialog}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Browse integration catalog"
-    >
-      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] shadow-[var(--sh-card)]">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-3">
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
+      <DialogBackdrop />
+      <DialogContent initialFocus='input[type="search"]' aria-label="Browse integration catalog" className="max-w-2xl rounded-[var(--radius-button)] bg-[var(--panel)] shadow-[var(--sh-card)]">
+        <DialogHeader className="items-center px-4 py-3">
           <div>
-            <h3 className="text-sm font-semibold text-[var(--fg)]">Browse catalog</h3>
-            <p className="text-xs text-[var(--muted-foreground-2)]">Search the configured provider. A listing is not an installed app or an employee permission.</p>
+            <DialogTitle>Browse catalog</DialogTitle>
+            <DialogDescription>Search the configured provider. A listing is not an installed app or an employee permission.</DialogDescription>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 py-1 text-xs font-semibold hover:bg-[var(--card-hover)]"
-          >
+          <DialogClose className="rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 py-1 text-xs font-semibold hover:bg-[var(--card-hover)]">
             Close
-          </button>
-        </div>
+          </DialogClose>
+        </DialogHeader>
         <div className="border-b border-[var(--border-1)] px-4 py-3">
           <input
             type="search"
@@ -213,7 +187,7 @@ function ScopedBrowseCatalog({
             <button type="button" disabled={loading} onClick={() => void loadPage({ reset: true, query: search, nextCursor: null })} className="mt-2 min-h-11 border border-[var(--border-1)] px-3 text-xs disabled:opacity-50">Retry catalog</button>
           </div> : null}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <DialogBody className="px-0 py-0">
           {visibleItems.length === 0 && !loading && !error && actorId !== null ? (
             <p className="px-4 py-8 text-center text-sm text-[var(--muted-foreground-2)]">No connectors match on this page. {hasMore ? "Load more to search additional provider entries." : "Try another role or search."}</p>
           ) : (
@@ -258,8 +232,8 @@ function ScopedBrowseCatalog({
               );
             })
           )}
-        </div>
-        <div className="flex justify-between gap-2 border-t border-[var(--border-1)] px-4 py-3">
+        </DialogBody>
+        <DialogFooter className="justify-between px-4 py-3">
           <span className="text-[11px] text-[var(--muted-foreground-2)]">{loading ? "Loading…" : error ? "Provider catalog not loaded" : `${visibleItems.length} shown · ${items.length} loaded`}</span>
           {hasMore ? (
             <button
@@ -271,8 +245,8 @@ function ScopedBrowseCatalog({
               Show more
             </button>
           ) : null}
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
