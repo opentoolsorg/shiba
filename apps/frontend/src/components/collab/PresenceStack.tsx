@@ -49,14 +49,14 @@ export function PresenceStack({ viewers, selfViewerId }: { viewers: Collaboratio
         <li
           key={viewer.viewerId}
           title={`${name(viewer.label)}${viewer.viewerId === selfViewerId ? " (you)" : ""} · ${viewer.status}`}
-          className="relative grid size-6 place-items-center rounded-full border border-[var(--paper)] bg-[var(--panel-2)] text-[10px] font-semibold text-[var(--ink-2)]"
+          className="relative grid size-6 place-items-center rounded-full border border-[var(--paper)] bg-[var(--panel-2)] text-[12px] font-semibold text-[var(--ink-2)]"
         >
           <span aria-hidden="true">{initial(viewer.label)}</span>
           <span className="sr-only">{name(viewer.label)}, {viewer.status}{viewer.typing ? ", typing" : ""}</span>
           <span aria-hidden="true" className={`absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-[var(--paper)] ${viewer.status === "online" || viewer.status === "working" ? "bg-[var(--success)]" : viewer.status === "waiting-on-approval" ? "bg-[var(--warning-fg)]" : "bg-[var(--ink-2)]"}`} />
         </li>
       ))}
-      {extra > 0 ? <li className="grid size-6 place-items-center rounded-full border border-[var(--paper)] bg-[var(--panel-2)] text-[10px] text-[var(--ink-2)]">+{extra}</li> : null}
+      {extra > 0 ? <li className="grid size-6 place-items-center rounded-full border border-[var(--paper)] bg-[var(--panel-2)] text-[12px] text-[var(--ink-2)]">+{extra}</li> : null}
     </ul>
   );
 }

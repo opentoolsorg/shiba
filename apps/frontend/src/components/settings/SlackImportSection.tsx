@@ -146,7 +146,7 @@ export function SlackImportSection(): JSX.Element {
           <button
             type="submit"
             disabled={busy || !roomId || !slackTeamId.trim() || !slackChannelId.trim()}
-            className="self-start border border-[var(--accent-border)]/30 bg-[var(--primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-link)] disabled:opacity-50"
+            className="self-start border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-[var(--primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-link)] disabled:opacity-50"
           >
             {busy ? "Starting…" : "Start Slack import"}
           </button>
@@ -165,7 +165,7 @@ export function SlackImportSection(): JSX.Element {
                 type="button"
                 disabled={busy}
                 onClick={() => void cancelJob()}
-                className="border border-[var(--border-1)] px-2 py-1 text-[11px]"
+                className="border border-[var(--border-1)] px-2 py-1 text-[12px]"
               >
                 Cancel import
               </button>

@@ -457,8 +457,8 @@ export function DashboardView({
                           </span>
                         </span>
                         <span className="shiba-overview-run-meta">
-                          <span className={`rounded border px-2 py-0.5 text-[10px] font-medium ${statusChipClass(task.status)}`}>{statusLabel(task.status)}</span>
-                          <span className="text-[11px] text-[var(--muted-foreground-2)]">{formatTimeAgo(task.updatedAt)}</span>
+                          <span className={`rounded border px-2 py-0.5 text-[12px] font-medium ${statusChipClass(task.status)}`}>{statusLabel(task.status)}</span>
+                          <span className="text-[12px] text-[var(--muted-foreground-2)]">{formatTimeAgo(task.updatedAt)}</span>
                         </span>
                       </button>
                     </li>
@@ -531,11 +531,11 @@ export function DashboardView({
                         </span>
                         <span className="shiba-overview-run-meta">
                           <span
-                            className={`rounded border px-2 py-0.5 text-[10px] font-medium ${statusChipClass(run.status)}`}
+                            className={`rounded border px-2 py-0.5 text-[12px] font-medium ${statusChipClass(run.status)}`}
                           >
                             {statusLabel(run.status)}
                           </span>
-                          <span className="text-[11px] text-[var(--muted-foreground-2)]">
+                          <span className="text-[12px] text-[var(--muted-foreground-2)]">
                             {formatTimeAgo(run.updatedAt || run.createdAt)}
                           </span>
                         </span>
@@ -642,9 +642,9 @@ export function DashboardView({
                           <AgentAvatar id={employee.id} name={employee.name} size={30} status={status} mascotPreset={employee.config?.mascotPreset} look={employee.config?.look} avatar={employee.config ? null : undefined} />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium">{employee.name}</span>
-                            <span className="block truncate text-[11px] text-[var(--muted-foreground-2)]">{employee.role}</span>
+                            <span className="block truncate text-[12px] text-[var(--muted-foreground-2)]">{employee.role}</span>
                           </span>
-                          <span className="text-right text-[11px] text-[var(--muted-foreground-2)]">
+                          <span className="text-right text-[12px] text-[var(--muted-foreground-2)]">
                             {working ? `${working} working` : needsViewer ? `${needsViewer} review` : `${assigned.length} open`}
                           </span>
                         </button>

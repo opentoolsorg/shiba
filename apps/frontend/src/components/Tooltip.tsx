@@ -277,7 +277,7 @@ export function Tooltip({
           >
             <span className="truncate">{content}</span>
             {shortcut ? (
-              <kbd className="font-mono text-[10px] font-medium text-[var(--muted-foreground-2)] bg-[var(--secondary)] border border-[var(--border-1)] px-1.5 py-0.5 rounded-[var(--radius-kbd)] leading-none">
+              <kbd className="font-mono text-[12px] font-medium text-[var(--muted-foreground-2)] bg-[var(--secondary)] border border-[var(--border-1)] px-1.5 py-0.5 rounded-[var(--radius-kbd)] leading-none">
                 {shortcut}
               </kbd>
             ) : null}

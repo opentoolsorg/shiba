@@ -1,34 +1,23 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import JournalArticle from '../../layouts/JournalArticle.astro';
-import { getPublishedPosts, renderPost, type JournalPost } from '../../lib/journal';
+import { getPublishedPosts, relatedPosts, renderPost, type JournalPost } from '../../lib/journal';
 
 export const getStaticPaths = (async () => {
 	const posts = await getPublishedPosts();
-	// `posts` is newest-first, so the element after this one is the older post
-	// and the element before it is the newer one.
-	return posts.map((post, index) => ({
+	return posts.map((post) => ({
 		params: { id: post.id },
-		props: {
-			post,
-			older: posts[index + 1]
-				? { path: `/blog/${posts[index + 1]!.id}/`, title: posts[index + 1]!.data.title }
-				: null,
-			newer: posts[index - 1]
-				? { path: `/blog/${posts[index - 1]!.id}/`, title: posts[index - 1]!.data.title }
-				: null,
-		},
+		props: { post, related: relatedPosts(post, posts) },
 	}));
 }) satisfies GetStaticPaths;
 
 interface Props {
 	post: JournalPost;
-	older: { path: string; title: string } | null;
-	newer: { path: string; title: string } | null;
+	related: JournalPost[];
 }
 
-const { post: entry, older, newer } = Astro.props;
+const { post: entry, related } = Astro.props;
 const post = await renderPost(entry);
 ---
 
-<JournalArticle post={post} prev={older} next={newer} />
+<JournalArticle post={post} related={related} />

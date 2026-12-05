@@ -30,6 +30,8 @@ export interface ApprovalsViewProps {
   /** Poll the live session only when this page is active. */
   liveHarness?: boolean;
   scope?: Scope;
+  /** The approval queue has not answered yet; shows a structural skeleton instead of the empty state. */
+  storedApprovalsLoading?: boolean;
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
   className?: string;
@@ -58,6 +60,7 @@ export function ApprovalsView({
   onOpenRunEvidence,
   liveHarness = false,
   scope = "personal",
+  storedApprovalsLoading = false,
   sidebarCollapsed = false,
   onToggleSidebar,
   className = "",
@@ -120,7 +123,7 @@ export function ApprovalsView({
               </li>
               <li className="flex items-center gap-1.5 min-w-0">
                 <ChevronRight className="hidden size-3.5 shrink-0 text-[var(--muted-foreground-2)]  sm:block" strokeWidth={1.5} aria-hidden="true" />
-                <h1 className="text-[14px] font-medium text-[var(--fg)] " aria-current="page">
+                <h1 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--fg)]" aria-current="page">
                   Approvals
                 </h1>
               </li>
@@ -184,7 +187,7 @@ export function ApprovalsView({
             <details open className="group">
               <summary className="min-h-11 cursor-pointer rounded-lg px-2 text-sm text-[var(--fg)]  focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
                 <h2 id="pending-approvals-heading" className="inline-flex items-center gap-2 py-1 font-medium text-sm">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-amber-500" />
+                  <span aria-hidden="true" className="size-2 rounded-full bg-[var(--warning)]" />
                   Needs approval
                   <span className="text-xs text-[var(--muted-foreground-2)] font-mono">
                     {totalPending}
@@ -193,10 +196,23 @@ export function ApprovalsView({
               </summary>
 
               <div className="pt-3">
-                {pendingApprovals.length + storedApprovals.length === 0 && storedApprovalsError !== null ? null : pendingApprovals.length + storedApprovals.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center gap-2 py-16 text-center text-[var(--muted-foreground-2)] ">
-                    <CheckCheck aria-hidden="true" className="size-6 text-[var(--muted-foreground-2)] " />
-                    <p className="text-sm">Nothing needs you</p>
+                {pendingApprovals.length + storedApprovals.length === 0 && storedApprovalsError !== null ? null : storedApprovalsLoading && pendingApprovals.length + storedApprovals.length === 0 ? (
+                  <div role="status" aria-busy="true" className="flex flex-col gap-4 px-2 py-6">
+                    <span className="sr-only">Loading approvals…</span>
+                    {[0, 1].map((row) => (
+                      <div key={row} className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4" aria-hidden="true">
+                        <div className="skeleton h-4 w-1/3" />
+                        <div className="skeleton h-3 w-4/5" />
+                        <div className="skeleton h-3 w-2/3" />
+                      </div>
+                    ))}
+                  </div>
+                ) : pendingApprovals.length + storedApprovals.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+                    <span className="grid size-11 place-items-center rounded-full bg-[var(--panel)]">
+                      <CheckCheck aria-hidden="true" className="size-5 text-[var(--success-fg)]" />
+                    </span>
+                    <p className="text-[13px] font-medium text-[var(--fg)]">Nothing needs you</p>
                   </div>
                 ) : visiblePending.length + visibleStored.length === 0 ? (
                   <p className="py-12 text-center text-sm text-[var(--muted-foreground-2)] ">

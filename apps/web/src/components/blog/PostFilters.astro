@@ -1,0 +1,28 @@
+---
+import type { BlogCategory } from '../../lib/blog-listing';
+import { CATEGORY_TAB_LABEL } from '../../lib/blog-listing';
+
+interface Props {
+	/** Categories to offer. Categories with a single post are left out by the caller. */
+	categories: readonly BlogCategory[];
+	/** The active category, or null on the full list. */
+	current: BlogCategory | null;
+}
+
+const { categories, current } = Astro.props;
+---
+
+<nav class="post-filters" aria-label="Filter posts by category">
+	<ul>
+		<li>
+			<a href="/blog/" aria-current={current === null ? 'page' : undefined}>All</a>
+		</li>
+		{categories.map((c) => (
+			<li>
+				<a href={`/blog/category/${c}/`} aria-current={current === c ? 'page' : undefined}>
+					{CATEGORY_TAB_LABEL[c]}
+				</a>
+			</li>
+		))}
+	</ul>
+</nav>

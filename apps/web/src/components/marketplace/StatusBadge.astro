@@ -1,0 +1,32 @@
+---
+import type { MarketplaceStatus } from '../../lib/marketplace';
+
+interface Props {
+	status: MarketplaceStatus;
+}
+
+const { status } = Astro.props;
+---
+<span class="mp-status" data-status={status.toLowerCase()}>
+	<span class="mp-status-dot" aria-hidden="true"></span>{status}
+</span>
+
+<style>
+	.mp-status {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		gap: 6px;
+		min-height: 24px;
+		padding: 0 9px;
+		border-radius: var(--radius-full);
+		background: var(--surface-muted);
+		color: var(--foreground);
+		font: 500 12px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+		white-space: nowrap;
+	}
+	.mp-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+	[data-status='available'] .mp-status-dot { background: var(--success); }
+	[data-status='preview'] .mp-status-dot { background: var(--warning); }
+	[data-status='planned'] { color: var(--muted); }
+</style>

@@ -107,7 +107,7 @@ function StatusChip({ tone, children }: { tone: "ready" | "waiting" | "failed"; 
       : tone === "failed"
         ? "border-[var(--destructive)] text-[var(--destructive)]"
         : "border-[color-mix(in_oklch,var(--warning-fg)_35%,transparent)] text-[var(--warning-fg)]";
-  return <span className={`shrink-0 rounded-[var(--radius-button)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] ${toneClass}`}>{children}</span>;
+  return <span className={`shrink-0 rounded-[var(--radius-button)] border px-2 py-0.5 font-mono text-[12px] font-semibold ${toneClass}`}>{children}</span>;
 }
 
 function Stage({
@@ -238,11 +238,11 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
       </div>
       {workspace.workspaces.length ? (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--muted-foreground-2)]">Shared workspaces</legend>
+          <legend className="mb-2 font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Shared workspaces</legend>
           {workspace.workspaces.map((item) => (
             <button key={item.id} type="button" disabled={busy} onClick={() => workspace.onSelect(item.id)} className={`${BUTTON} flex items-center justify-between gap-3 text-left`}>
               <span className="min-w-0 truncate">{item.name}</span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--muted-foreground-2)]">
+              <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
                 {workspace.selectedId === item.id ? "selected" : item.role ?? "member"}
               </span>
             </button>
@@ -340,20 +340,20 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
       ) : null}
       {activeEmployees.length ? (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--muted-foreground-2)]">Your employees</legend>
+          <legend className="mb-2 font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Your employees</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {activeEmployees.map((employee) => (
               <button key={employee.id} type="button" disabled={busy} onClick={() => void selectEmployee(employee)} className={`${BUTTON} flex items-center gap-3 text-left`}>
                 <span className="size-7 shrink-0"><AgentMascot look={resolveAgentLook({ id: employee.id, look: employee.look })} /></span>
                 <span className="min-w-0 flex-1 truncate">{employee.name}</span>
-                <span className="font-mono text-[10px] text-[var(--muted-foreground-2)]">v{employee.version}</span>
+                <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">v{employee.version}</span>
               </button>
             ))}
           </div>
         </fieldset>
       ) : null}
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--muted-foreground-2)]">{activeEmployees.length ? "Or start from a role" : "Start from a role"}</legend>
+        <legend className="mb-2 font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">{activeEmployees.length ? "Or start from a role" : "Start from a role"}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {EMPLOYEE_TEMPLATES.map((template) => (
             <button key={template.id} type="button" disabled={busy} onClick={() => props.onCreateEmployee(template.id)} className={`${BUTTON} text-left`}>
@@ -383,9 +383,9 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
         </div>
       ) : approval ? (
         <div className={CARD}>
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--warning-fg)]">Needs your decision</p>
+          <p className="font-mono text-[12px] font-semibold text-[var(--warning-fg)]">Needs your decision</p>
           <p className="mt-1 break-words text-sm text-[var(--fg)]">{approval.task ?? approval.tool ?? "Queued work"}</p>
-          {approval.repoUrl ? <p className="mt-1 break-all font-mono text-[11px] text-[var(--muted-foreground-2)]">{approval.repoUrl}</p> : null}
+          {approval.repoUrl ? <p className="mt-1 break-all font-mono text-[12px] text-[var(--muted-foreground-2)]">{approval.repoUrl}</p> : null}
           <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">Approving opens the same review you get in the approval queue: the exact route, the evidence, and branch handling when the repository conflicts. Choosing not to approve here leaves the queue untouched.</p>
           <button type="button" onClick={() => props.onReviewApproval(approval)} className={`${PRIMARY} mt-3`}>Review and approve this run</button>
         </div>
@@ -420,11 +420,11 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
       {run ? (
         <div className={CARD}>
           <dl className="grid gap-3 text-sm text-[var(--fg)]">
-            <div><dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--muted-foreground-2)]">Status</dt><dd className="mt-1">{run.status}</dd></div>
-            {run.summary ? <div><dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--muted-foreground-2)]">Summary</dt><dd className="mt-1 whitespace-pre-wrap break-words">{run.summary}</dd></div> : null}
-            {run.error ? <div><dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--muted-foreground-2)]">Error</dt><dd className="mt-1 whitespace-pre-wrap break-words text-[var(--destructive)]">{run.error}</dd></div> : null}
+            <div><dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Status</dt><dd className="mt-1">{run.status}</dd></div>
+            {run.summary ? <div><dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Summary</dt><dd className="mt-1 whitespace-pre-wrap break-words">{run.summary}</dd></div> : null}
+            {run.error ? <div><dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Error</dt><dd className="mt-1 whitespace-pre-wrap break-words text-[var(--destructive)]">{run.error}</dd></div> : null}
             <div>
-              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--muted-foreground-2)]">Deliverables</dt>
+              <dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Deliverables</dt>
               <dd className="mt-1">
                 {run.deliverables?.length ? (
                   <ul className="flex flex-col gap-1">
@@ -470,7 +470,7 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
           <div className="size-10 shrink-0"><AgentMascot look={resolveAgentLook({ id: "shiba-guide" })} label="Shiba guide" /></div>
           <div className="min-w-0 flex-1">
             <h1 id="journey-title" className="text-base font-semibold leading-tight text-[var(--fg)]">From first launch to your first result</h1>
-            <p role="status" id={statusId} className="mt-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-link)]">
+            <p role="status" id={statusId} className="mt-1 font-mono text-[12px] font-semibold text-[var(--text-link)]">
               {status.complete ? "Setup complete" : `Step ${stageIndex} of ${status.steps.length} · ${stage.label}`}
             </p>
           </div>
@@ -505,7 +505,7 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
               >
                 <span
                   aria-hidden="true"
-                  className={`grid size-5 shrink-0 place-items-center rounded-full border text-[10px] font-semibold ${
+                  className={`grid size-5 shrink-0 place-items-center rounded-full border text-[12px] font-semibold ${
                     step.state === "done"
                       ? "border-[var(--success)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
                       : current

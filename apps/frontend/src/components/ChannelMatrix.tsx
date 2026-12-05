@@ -177,7 +177,7 @@ function CapabilityCellView({ cell }: { cell: ChannelCapabilityCell }): JSX.Elem
   return (
     <div className="flex flex-col gap-1">
       <ToneChip tone={CAPABILITY_TONE[cell.state]} label={cell.label} />
-      <span className="text-[11px] leading-snug text-[var(--muted-foreground-2)]">{cell.detail}</span>
+      <span className="text-[12px] leading-snug text-[var(--muted-foreground-2)]">{cell.detail}</span>
     </div>
   );
 }
@@ -210,7 +210,7 @@ export function ChannelMatrix({
                 <th
                   key={heading}
                   scope="col"
-                  className="px-3 py-2 text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]"
+                  className="px-3 py-2 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]"
                 >
                   {heading}
                 </th>
@@ -227,16 +227,16 @@ export function ChannelMatrix({
                     <div className="flex flex-col gap-1">
                       <span className="text-[13px] font-semibold text-[var(--fg)]">{entry.name}</span>
                       <ToneChip tone={implementation.tone} label={implementation.label} />
-                      <span className="max-w-[220px] text-[11px] leading-snug text-[var(--muted-foreground-2)]">{entry.implementationNote}</span>
+                      <span className="max-w-[220px] text-[12px] leading-snug text-[var(--muted-foreground-2)]">{entry.implementationNote}</span>
                     </div>
                   </th>
                   <td className="max-w-[190px] px-3 py-3">
                     {connection ? (
                       <div className="flex flex-col gap-1">
                         <ToneChip tone={connection.tone} label={connection.label} />
-                        <span className="text-[11px] leading-snug text-[var(--muted-foreground-2)]">{connection.detail}</span>
+                        <span className="text-[12px] leading-snug text-[var(--muted-foreground-2)]">{connection.detail}</span>
                       </div>
-                    ) : <span className="text-[11px] text-[var(--muted-foreground-2)]">—</span>}
+                    ) : <span className="text-[12px] text-[var(--muted-foreground-2)]">—</span>}
                   </td>
                   <td className="max-w-[200px] px-3 py-3"><CapabilityCellView cell={entry.approvals} /></td>
                   <td className="max-w-[200px] px-3 py-3"><CapabilityCellView cell={entry.publication} /></td>
@@ -247,7 +247,7 @@ export function ChannelMatrix({
                       href={entry.setupHref}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-11 items-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[var(--accent-border)]/40 hover:bg-[var(--accent)]/5 sm:min-h-8"
+                      className="inline-flex min-h-11 items-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:min-h-8"
                     >
                       {entry.setupLabel} ↗
                     </a>

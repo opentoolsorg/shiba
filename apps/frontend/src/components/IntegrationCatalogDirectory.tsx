@@ -193,7 +193,7 @@ function IntegrationSection({
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h3 className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+        <h3 className="text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
           {title}
         </h3>
         <p className="text-xs text-[var(--muted-foreground-2)]">{hint}</p>
@@ -224,25 +224,25 @@ function IntegrationSection({
                       <ToneChip tone={row.providerItem ? row.providerItem.isConnected ? "ok" : "neutral" : phaseChip.tone} label={row.providerItem ? catalogReadinessLabel(row.providerItem) : phaseChip.label} />
                       {entry ? (
                         <>
-                          <span className="rounded border border-[var(--border-1)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">
+                          <span className="rounded border border-[var(--border-1)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--muted-foreground-2)]">
                             {DOMAIN_LABELS[entry.domain]}
                           </span>
-                          <span className="font-mono text-[10px] text-[var(--muted-foreground-2)]">
+                          <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
                             {kindLabel(entry.kind)}
                           </span>
                           {entry.priority === "P0" ? (
-                            <span className="font-mono text-[10px] text-[var(--text-link)]">Recommended</span>
+                            <span className="font-mono text-[12px] text-[var(--text-link)]">Recommended</span>
                           ) : null}
                         </>
                       ) : null}
                     </div>
                     <p className="mt-2 break-words text-xs leading-relaxed text-[var(--muted-foreground-2)]">{row.description}</p>
-                    <p className="mt-2 text-[10px] font-mono uppercase tracking-wide text-[var(--muted-foreground-2)]">{row.providerItem ? "Provider listing" : entry?.status === "live" ? "Implemented product path" : "Reference integration"}</p>
+                    <p className="mt-2 text-[12px] font-mono text-[var(--muted-foreground-2)]">{row.providerItem ? "Provider listing" : entry?.status === "live" ? "Implemented product path" : "Reference integration"}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-1)] pt-3">
                 {row.providerItem?.connectable && !row.providerItem.isConnected && onConnect ? <button type="button" disabled={Boolean(connectingKey)} onClick={() => { if (row.providerItem) onConnect(row.providerItem); }} className="min-h-11 border border-[var(--border-1)] px-3 text-xs text-[var(--text-link)] disabled:opacity-50">{connectingKey === row.providerItem.providerKey ? "Connecting…" : "Connect app"}</button> : null}
-                {row.providerItem && !row.providerItem.connectable && !row.providerItem.isConnected ? <span className="self-center text-[10px] text-[var(--muted-foreground-2)]">{row.providerItem.setupState === "needs_configuration" ? "OAuth app setup required" : row.providerItem.setupState === "unverified" ? "Sign-in readiness unverified" : "Operator credential setup required"}</span> : null}
+                {row.providerItem && !row.providerItem.connectable && !row.providerItem.isConnected ? <span className="self-center text-[12px] text-[var(--muted-foreground-2)]">{row.providerItem.setupState === "needs_configuration" ? "OAuth app setup required" : row.providerItem.setupState === "unverified" ? "Sign-in readiness unverified" : "Operator credential setup required"}</span> : null}
                 {entry && CURATED_MCP_VENDORS.some((vendor) => vendor.catalogId === entry.id) ? <a href={`/settings/?tab=integrations&integration=mcp#mcp-preset-${entry.id}`} className="inline-flex min-h-11 items-center border border-[var(--border-1)] px-3 text-xs text-[var(--text-link)]">Configure MCP</a> : null}
                 {row.docsUrl ? (
                   <a
@@ -250,7 +250,7 @@ function IntegrationSection({
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => entry && onOpenDocs?.(entry)}
-                    className="inline-flex min-h-11 shrink-0 items-center self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[var(--accent-border)]/40 hover:bg-[var(--accent)]/5 sm:self-center"
+                    className="inline-flex min-h-11 shrink-0 items-center self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
                   >
                     Docs ↗
                   </a>
@@ -480,7 +480,7 @@ function ScopedIntegrationCatalogDirectory({
             onClick={() => setRecommendedOnly((value) => !value)}
             className={`rounded-[var(--radius-button)] border px-3 py-1.5 text-xs font-semibold ${
               recommendedOnly
-                ? "border-[var(--accent-border)] bg-[var(--accent)]/10 text-[var(--text-link)]"
+                ? "border-[var(--accent-border)] bg-[color-mix(in_oklch,var(--accent)_10%,transparent)] text-[var(--text-link)]"
                 : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)]"
             }`}
           >
@@ -513,7 +513,7 @@ function ScopedIntegrationCatalogDirectory({
           ) : null}
         </div>
         {catalogLoading && <p role="status" className="text-xs text-[var(--muted-foreground-2)]">Searching the provider catalog…</p>}
-        <p className="text-[11px] text-[var(--muted-foreground-2)]">
+        <p className="text-[12px] text-[var(--muted-foreground-2)]">
           {connectedRows.length} matching configured or linked · {availableRows.length} matching entries need setup · {INTEGRATION_CATALOG.length} reference catalog entries ({INTEGRATION_CATALOG.filter((entry) => entry.status === "live").length} implemented product paths). {providerItems.length} provider listings loaded; {providerItems.filter((item) => item.connectable).length} report verified OAuth app setup.
           {" "}Recommendations do not install apps or grant employee access. Configuration, authentication, health and employee grants are separate steps.
         </p>

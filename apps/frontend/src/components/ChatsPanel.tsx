@@ -160,7 +160,7 @@ export function ChatsPanel({
           <div className="relative">
             <Search
               aria-hidden="true"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-[#71717a] dark:text-zinc-400 pointer-events-none"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-[var(--muted-foreground-1)] pointer-events-none"
               strokeWidth={1.75}
             />
             <input
@@ -171,14 +171,14 @@ export function ChatsPanel({
               aria-label="Search chats"
               // biome-ignore lint/a11y/noAutofocus: field is revealed by an explicit user action
               autoFocus
-              className="w-full h-7 bg-[#f4f4f5] dark:bg-zinc-800/60 rounded-md pl-7 pr-6 text-[12px] text-[#0a0a0a] dark:text-zinc-100 placeholder:text-[#a1a1aa] focus:outline-none focus:ring-1 focus:ring-zinc-400"
+              className="w-full h-7 bg-[var(--panel)] rounded-md pl-7 pr-6 text-[12px] text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 text-xs"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--muted-foreground-1)] hover:text-[var(--fg)] text-xs"
               >
                 <X className="size-3" strokeWidth={2} />
               </button>
@@ -210,8 +210,8 @@ export function ChatsPanel({
                 aria-current={isSelected ? "page" : undefined}
                 className={`group w-full text-left rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 transition-colors ${
                   isSelected
-                    ? "bg-[#e4e4e7] dark:bg-zinc-800 text-[#0a0a0a] dark:text-zinc-100 font-medium"
-                    : "hover:bg-[#f4f4f5] dark:hover:bg-zinc-800/60 text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100"
+                    ? "bg-[var(--border-1)] text-[var(--fg)] font-medium"
+                    : "hover:bg-[var(--panel)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
                 }`}
               >
                 <span
@@ -223,7 +223,7 @@ export function ChatsPanel({
                     {session.title || "Untitled session"}
                   </span>
                   {session.agent ? (
-                    <span className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-tight opacity-80">
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[12px] leading-tight opacity-80">
                       <AgentAvatar id={session.agent.id} name={session.agent.name} size={14} decorative />
                       <span className="truncate">{session.agent.name}</span>
                     </span>
@@ -237,7 +237,7 @@ export function ChatsPanel({
 
       {/* Scope: Workspace */}
       {scope === "workspace" && !showWorkspaceGroups ? (
-        <p className="px-2.5 py-2 text-[12px] text-[#71717a] dark:text-zinc-400">
+        <p className="px-2.5 py-2 text-[12px] text-[var(--muted-foreground-1)]">
           Team chats and shared work open in the main view.
         </p>
       ) : null}
@@ -266,11 +266,11 @@ export function ChatsPanel({
                   aria-current={isSelected ? "page" : undefined}
                   className={`group w-full text-left rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 transition-colors ${
                     isSelected
-                      ? "bg-[#e4e4e7] dark:bg-zinc-800 text-[#0a0a0a] dark:text-zinc-100 font-medium"
-                      : "hover:bg-[#f4f4f5] dark:hover:bg-zinc-800/60 text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100"
+                      ? "bg-[var(--border-1)] text-[var(--fg)] font-medium"
+                      : "hover:bg-[var(--panel)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
                   }`}
                 >
-                  <MessageSquare className="size-3.5 shrink-0 text-[#71717a] dark:text-zinc-400" />
+                  <MessageSquare className="size-3.5 shrink-0 text-[var(--muted-foreground-1)]" />
                   <span className="min-w-0 flex-1 truncate text-[13px] leading-tight">
                     {room.title}
                   </span>
@@ -309,16 +309,16 @@ export function ChatsPanel({
                   aria-current={isSelected ? "page" : undefined}
                   className={`group w-full text-left rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 transition-colors ${
                     isSelected
-                      ? "bg-[#e4e4e7] dark:bg-zinc-800 text-[#0a0a0a] dark:text-zinc-100 font-medium"
-                      : "hover:bg-[#f4f4f5] dark:hover:bg-zinc-800/60 text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100"
+                      ? "bg-[var(--border-1)] text-[var(--fg)] font-medium"
+                      : "hover:bg-[var(--panel)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
                   }`}
                 >
-                  <Hash className="size-3.5 shrink-0 text-[#71717a] dark:text-zinc-400" />
+                  <Hash className="size-3.5 shrink-0 text-[var(--muted-foreground-1)]" />
                   <span className="min-w-0 flex-1 truncate text-[13px] leading-tight">
                     {channel.title}
                   </span>
                   {channel.memberCount !== undefined && channel.memberCount > 1 ? (
-                    <span className="text-[11px] font-mono text-[#a1a1aa] dark:text-zinc-500 shrink-0">
+                    <span className="text-[12px] font-mono text-[var(--muted-foreground-3)] shrink-0">
                       {channel.memberCount}
                     </span>
                   ) : null}
@@ -341,17 +341,17 @@ export function ChatsPanel({
                     aria-current={isSelected ? "page" : undefined}
                     className={`group w-full text-left rounded-lg px-2.5 py-1.5 flex items-start gap-2.5 transition-colors ${
                       isSelected
-                        ? "bg-[#e4e4e7] dark:bg-zinc-800 text-[#0a0a0a] dark:text-zinc-100 font-medium"
-                        : "hover:bg-[#f4f4f5] dark:hover:bg-zinc-800/60 text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100"
+                        ? "bg-[var(--border-1)] text-[var(--fg)] font-medium"
+                        : "hover:bg-[var(--panel)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
                     }`}
                   >
-                    <Bell className="size-3.5 shrink-0 mt-0.5 text-[#71717a] dark:text-zinc-400" />
+                    <Bell className="size-3.5 shrink-0 mt-0.5 text-[var(--muted-foreground-1)]" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] leading-tight text-[#0a0a0a] dark:text-zinc-200">
+                      <p className="truncate text-[13px] leading-tight text-[var(--fg)]">
                         {activity.title}
                       </p>
                       {activity.description ? (
-                        <p className="truncate text-[11px] text-[#71717a] dark:text-zinc-400 mt-0.5">
+                        <p className="truncate text-[12px] text-[var(--muted-foreground-1)] mt-0.5">
                           {activity.description}
                         </p>
                       ) : null}
@@ -360,7 +360,7 @@ export function ChatsPanel({
                 );
               })
             ) : (
-              <div className="flex items-center gap-2 px-1 py-1.5 text-[12px] text-[#71717a] dark:text-zinc-500">
+              <div className="flex items-center gap-2 px-1 py-1.5 text-[12px] text-[var(--muted-foreground-1)]">
                 <Bell className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>No activity yet.</span>
               </div>

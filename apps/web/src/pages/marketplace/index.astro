@@ -1,0 +1,554 @@
+---
+import '../../styles/landing.css';
+import { Search01Icon } from '@hugeicons/core-free-icons';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import MarketplaceCard from '../../components/marketplace/MarketplaceCard.astro';
+import MarketplaceIcon from '../../components/marketplace/MarketplaceIcon.astro';
+import StatusBadge from '../../components/marketplace/StatusBadge.astro';
+import { renderIconSvg } from '../../lib/icon-svg';
+import {
+	STATUS_ORDER,
+	TYPE_LABEL,
+	TYPE_ORDER,
+	TYPE_PLURAL,
+	byName,
+	categoriesByCount,
+	categoryLabel,
+	formatBuildDate,
+	itemsInCategory,
+	loadMarketplace,
+	type MarketplaceItem,
+} from '../../lib/marketplace';
+
+const catalog = loadMarketplace();
+const { items, featured } = catalog;
+const total = items.length;
+const types = TYPE_ORDER.map((type) => ({ type, label: TYPE_PLURAL[type], count: items.filter((i) => i.type === type).length })).filter((t) => t.count > 0);
+const statuses = STATUS_ORDER.map((status) => ({ status, count: items.filter((i) => i.status === status).length })).filter((s) => s.count > 0);
+const categories = categoriesByCount(catalog);
+const VISIBLE_CATEGORIES = 8;
+const hiddenCategoryCount = Math.max(0, categories.length - VISIBLE_CATEGORIES);
+const statusRank = (item: MarketplaceItem) => STATUS_ORDER.indexOf(item.status);
+const shelves = categories.map((category) => ({
+	...category,
+	preview: itemsInCategory(catalog, category.slug)
+		.slice()
+		.sort((a, b) => statusRank(a) - statusRank(b) || byName(a, b))
+		.slice(0, 4),
+}));
+const labelsFor = (item: MarketplaceItem) => item.categories.map((slug) => categoryLabel(catalog, slug));
+const builtOn = formatBuildDate(catalog.builtOn);
+const searchIcon = renderIconSvg(Search01Icon);
+const description = `Browse ${total} Shiba employee templates, skills, integrations, MCP presets and browser extensions, each with its real status and exact setup steps.`;
+---
+<MarketingPage
+	title="Marketplace: employee templates, skills, integrations and MCP | Shiba"
+	description={description}
+	path="/marketplace/"
+	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Marketplace', path: '/marketplace/' }]}
+	schema={{
+		'@context': 'https://schema.org',
+		'@type': 'CollectionPage',
+		name: 'Shiba marketplace',
+		url: 'https://tryshiba.dev/marketplace/',
+		description,
+		numberOfItems: total,
+	}}
+>
+	<div class="landing mp">
+		<section class="lp-shell mp-hero" aria-labelledby="mp-title">
+			<h1 id="mp-title">Marketplace</h1>
+			<p class="mp-sub">Templates, skills, connections and tools for your AI employees. Each listing says what it is, how far along it is and how to set it up.</p>
+			<p class="mp-meta">
+				<span class="tabular">{total} listings</span>
+				<span aria-hidden="true">·</span>
+				<span>Built from the repository on <time datetime={catalog.builtOn}>{builtOn}</time></span>
+			</p>
+		</section>
+
+		<section class="lp-shell mp-featured" aria-labelledby="mp-featured-title">
+			<h2 id="mp-featured-title" class="mp-section-title">Featured</h2>
+			<ul class="mp-featured-grid">
+				{featured.map((item) => (
+					<li class="mp-feature">
+						<div class="mp-feature-head">
+							<MarketplaceIcon item={item} size="lg" />
+							<div class="mp-feature-title">
+								<h3><a class="mp-feature-link" href={`/marketplace/${item.slug}/`}>{item.name}</a></h3>
+								<p>{TYPE_LABEL[item.type]} · {categoryLabel(catalog, item.categories[0]!)}</p>
+							</div>
+						</div>
+						<p class="mp-feature-desc">{item.description}</p>
+						<div class="mp-feature-foot">
+							<StatusBadge status={item.status} />
+							{item.install.primary && (
+								<a
+									class="lp-btn lp-btn-primary mp-feature-action"
+									href={item.install.primary.href}
+									target={item.install.primary.external ? '_blank' : undefined}
+									rel={item.install.primary.external ? 'noopener noreferrer' : undefined}
+									aria-label={`${item.install.primary.label} for ${item.name}${item.install.primary.external ? ' (opens in a new tab)' : ''}`}
+								>
+									{item.install.primary.label}
+									{item.install.primary.external && <span aria-hidden="true">↗</span>}
+								</a>
+							)}
+						</div>
+					</li>
+				))}
+			</ul>
+		</section>
+
+		<section class="lp-shell mp-browse" aria-labelledby="mp-browse-title">
+			<h2 id="mp-browse-title" class="sr-only">Browse listings</h2>
+			<script is:inline>
+				(function () {
+					var p = new URLSearchParams(location.search);
+					var active = ['q', 'type', 'category', 'status'].some(function (k) { return p.get(k); }) || (p.get('sort') && p.get('sort') !== 'name');
+					if (active) document.documentElement.setAttribute('data-mp-filtered', '');
+				})();
+			</script>
+
+			<div class="mp-filters" role="search" aria-label="Filter listings" data-mp-filters>
+				<div class="mp-filter-top">
+					<label class="mp-search">
+						<span class="sr-only">Search listings</span>
+						<span class="mp-search-icon" set:html={searchIcon} />
+						<input id="mp-q" type="search" name="q" placeholder="Search templates, skills, tools…" autocomplete="off" spellcheck="false" />
+					</label>
+					<label class="mp-sort">
+						<span>Sort</span>
+						<select id="mp-sort" name="sort">
+							<option value="name">Name A–Z</option>
+							<option value="type">Type</option>
+						</select>
+					</label>
+				</div>
+
+				<div class="mp-tabs" role="group" aria-label="Type">
+					<button type="button" class="mp-tab" data-filter="type" data-value="" aria-pressed="true">All <span class="mp-count tabular">{total}</span></button>
+					{types.map((t) => (
+						<button type="button" class="mp-tab" data-filter="type" data-value={t.type} aria-pressed="false">{t.label} <span class="mp-count tabular">{t.count}</span></button>
+					))}
+				</div>
+
+				<div class="mp-filter-rows">
+					<div class="mp-filter-row">
+						<span class="mp-filter-label" id="mp-cat-label">Category</span>
+						<div class="mp-chips" role="group" aria-labelledby="mp-cat-label" id="mp-cats">
+							<button type="button" class="mp-chip-btn" data-filter="category" data-value="" aria-pressed="true">All</button>
+							{categories.map((c, index) => (
+								<button type="button" class="mp-chip-btn" data-filter="category" data-value={c.slug} aria-pressed="false" data-overflow={index >= VISIBLE_CATEGORIES ? '' : undefined} hidden={index >= VISIBLE_CATEGORIES}>
+									{c.label} <span class="mp-count tabular">{c.count}</span>
+								</button>
+							))}
+							{hiddenCategoryCount > 0 && (
+								<button type="button" class="mp-more" id="mp-more" aria-expanded="false" aria-controls="mp-cats" data-more={`Show ${hiddenCategoryCount} more`}>Show {hiddenCategoryCount} more</button>
+							)}
+						</div>
+					</div>
+					<div class="mp-filter-row">
+						<span class="mp-filter-label" id="mp-status-label">Status</span>
+						<div class="mp-chips" role="group" aria-labelledby="mp-status-label">
+							<button type="button" class="mp-chip-btn" data-filter="status" data-value="" aria-pressed="true">Any</button>
+							{statuses.map((s) => (
+								<button type="button" class="mp-chip-btn" data-filter="status" data-value={s.status.toLowerCase()} aria-pressed="false">
+									{s.status} <span class="mp-count tabular">{s.count}</span>
+								</button>
+							))}
+						</div>
+					</div>
+				</div>
+
+				<div class="mp-resultbar">
+					<p id="mp-count" class="mp-result-count tabular" role="status" aria-live="polite">{total} results</p>
+					<button type="button" class="mp-clear" data-mp-clear hidden>Clear filters</button>
+				</div>
+			</div>
+
+			<div class="mp-shelves" data-mp-shelves>
+				{shelves.map((shelf) => (
+					<section class="mp-shelf" aria-labelledby={`shelf-${shelf.slug}`}>
+						<div class="mp-shelf-head">
+							<h2 id={`shelf-${shelf.slug}`}>{shelf.label}</h2>
+							<span class="mp-shelf-count tabular">{shelf.count} {shelf.count === 1 ? 'item' : 'items'}</span>
+							<a class="mp-viewall" href={`/marketplace/category/${shelf.slug}/`}>View all<span class="sr-only"> {shelf.label} listings</span> <span aria-hidden="true">→</span></a>
+						</div>
+						<ul class="mp-grid">
+							{shelf.preview.map((item) => (
+								<MarketplaceCard item={item} categoryLabel={categoryLabel(catalog, item.categories[0]!)} />
+							))}
+						</ul>
+					</section>
+				))}
+			</div>
+
+			<div class="mp-results" data-mp-results>
+				<h2 class="mp-results-title">All listings</h2>
+				<ul class="mp-grid" id="mp-grid">
+					{items.map((item) => (
+						<MarketplaceCard item={item} categoryLabel={categoryLabel(catalog, item.categories[0]!)} categoryLabels={labelsFor(item)} filterable />
+					))}
+				</ul>
+				<div class="mp-empty" data-mp-empty hidden>
+					<h3>No listings match</h3>
+					<p>Try a shorter search, or clear the filters to see all {total} listings.</p>
+					<button type="button" class="lp-btn lp-btn-secondary" data-mp-clear>Clear filters</button>
+				</div>
+			</div>
+		</section>
+
+		<section class="lp-shell mp-honesty" aria-labelledby="mp-honesty-title">
+			<h2 id="mp-honesty-title">What the statuses mean</h2>
+			<dl>
+				<div><dt><StatusBadge status="Available" /></dt><dd>Ships in the open-source code with a documented setup path. Still confirm it in your own installation.</dd></div>
+				<div><dt><StatusBadge status="Preview" /></dt><dd>Ships in the code, but the docs call it unverified or partial. Expect to test it yourself.</dd></div>
+				<div><dt><StatusBadge status="Planned" /></dt><dd>On the planned list only. Not available and not a delivery commitment.</dd></div>
+			</dl>
+			<p>A listing never connects an account, grants a tool or approves a run. <a href="/docs/product-status/">Read the product status</a>.</p>
+		</section>
+	</div>
+</MarketingPage>
+
+<script>
+	type FilterKey = 'type' | 'category' | 'status';
+	interface State { q: string; type: string; category: string; status: string; sort: string }
+
+	const root = document.documentElement;
+	const grid = document.getElementById('mp-grid');
+	const input = document.getElementById('mp-q') as HTMLInputElement | null;
+	const sort = document.getElementById('mp-sort') as HTMLSelectElement | null;
+	const count = document.getElementById('mp-count');
+	const empty = document.querySelector<HTMLElement>('[data-mp-empty]');
+	const clearButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-mp-clear]'));
+	const filterButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-filter]'));
+	const more = document.getElementById('mp-more') as HTMLButtonElement | null;
+	const items = Array.from(document.querySelectorAll<HTMLElement>('[data-mp-item]'));
+	const total = items.length;
+
+	const allowed: Record<FilterKey, Set<string>> = { type: new Set(), category: new Set(), status: new Set() };
+	for (const button of filterButtons) {
+		const key = button.dataset.filter as FilterKey;
+		if (button.dataset.value) allowed[key].add(button.dataset.value);
+	}
+
+	const readState = (): State => {
+		const params = new URLSearchParams(location.search);
+		const pick = (key: FilterKey) => {
+			const value = params.get(key) ?? '';
+			return allowed[key].has(value) ? value : '';
+		};
+		return {
+			q: (params.get('q') ?? '').slice(0, 120),
+			type: pick('type'),
+			category: pick('category'),
+			status: pick('status'),
+			sort: params.get('sort') === 'type' ? 'type' : 'name',
+		};
+	};
+
+	let state = readState();
+	let expanded = false;
+
+	const isFiltered = (s: State) => Boolean(s.q.trim() || s.type || s.category || s.status || s.sort !== 'name');
+
+	const syncUrl = () => {
+		const params = new URLSearchParams();
+		if (state.q.trim()) params.set('q', state.q.trim());
+		if (state.type) params.set('type', state.type);
+		if (state.category) params.set('category', state.category);
+		if (state.status) params.set('status', state.status);
+		if (state.sort !== 'name') params.set('sort', state.sort);
+		const query = params.toString();
+		history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
+	};
+
+	const syncMore = () => {
+		if (!more) return;
+		for (const button of filterButtons) {
+			if (!button.hasAttribute('data-overflow')) continue;
+			button.hidden = !expanded && button.dataset.value !== state.category;
+		}
+		more.setAttribute('aria-expanded', String(expanded));
+		more.textContent = expanded ? 'Show fewer' : (more.dataset.more ?? 'Show more');
+	};
+
+	const apply = () => {
+		const terms = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+		let shown = 0;
+		for (const item of items) {
+			const d = item.dataset;
+			const match =
+				(!state.type || d.type === state.type) &&
+				(!state.category || (d.categories ?? '').split(' ').includes(state.category)) &&
+				(!state.status || d.status === state.status) &&
+				terms.every((term) => (d.search ?? '').includes(term));
+			item.hidden = !match;
+			if (match) shown += 1;
+		}
+		const sorted = items.slice().sort((a, b) => {
+			if (state.sort === 'type') {
+				const rank = Number(a.dataset.typeRank) - Number(b.dataset.typeRank);
+				if (rank !== 0) return rank;
+			}
+			return (a.dataset.name ?? '').localeCompare(b.dataset.name ?? '', 'en');
+		});
+		grid?.append(...sorted);
+
+		const filtered = isFiltered(state);
+		root.toggleAttribute('data-mp-filtered', filtered);
+		if (count) count.textContent = `${filtered ? shown : total} ${(filtered ? shown : total) === 1 ? 'result' : 'results'}`;
+		if (empty) empty.hidden = shown > 0;
+		for (const button of clearButtons) {
+			if (button.closest('[data-mp-empty]')) continue;
+			button.hidden = !filtered;
+		}
+		for (const button of filterButtons) {
+			const key = button.dataset.filter as FilterKey;
+			button.setAttribute('aria-pressed', String(state[key] === (button.dataset.value ?? '')));
+		}
+		if (input && input.value !== state.q) input.value = state.q;
+		if (sort) sort.value = state.sort;
+		syncMore();
+	};
+
+	let searchTimer: number | undefined;
+	input?.addEventListener('input', () => {
+		window.clearTimeout(searchTimer);
+		searchTimer = window.setTimeout(() => {
+			state = { ...state, q: input.value };
+			apply();
+			syncUrl();
+		}, 120);
+	});
+	sort?.addEventListener('change', () => {
+		state = { ...state, sort: sort.value === 'type' ? 'type' : 'name' };
+		apply();
+		syncUrl();
+	});
+	for (const button of filterButtons) {
+		button.addEventListener('click', () => {
+			const key = button.dataset.filter as FilterKey;
+			const value = button.dataset.value ?? '';
+			state = { ...state, [key]: state[key] === value ? '' : value };
+			apply();
+			syncUrl();
+		});
+	}
+	for (const button of clearButtons) {
+		button.addEventListener('click', () => {
+			state = { q: '', type: '', category: '', status: '', sort: 'name' };
+			apply();
+			syncUrl();
+			input?.focus();
+		});
+	}
+	more?.addEventListener('click', () => {
+		expanded = !expanded;
+		syncMore();
+	});
+	window.addEventListener('popstate', () => {
+		state = readState();
+		apply();
+	});
+
+	apply();
+</script>
+
+<style>
+	.mp { padding-bottom: 24px; }
+	.mp-hero { padding-top: 72px; padding-bottom: 40px; }
+	.mp-hero h1 {
+		max-width: none;
+		margin: 0;
+		color: var(--foreground);
+		font: 600 clamp(44px, 5.6vw, 64px)/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+		letter-spacing: -0.04em;
+	}
+	.mp-sub { max-width: 60ch; margin: 16px 0 0; color: var(--muted); font-size: 18px; line-height: 28px; text-wrap: pretty; }
+	.mp-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 16px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+	.mp-meta .tabular { color: var(--foreground); font-weight: 500; }
+
+	.mp-section-title { margin: 0 0 16px; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
+	.mp-featured { padding-bottom: 48px; }
+	.mp-featured-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+	.mp-feature {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-width: 0;
+		padding: 24px;
+		border-radius: 20px;
+		background: var(--surface-elevated);
+		box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent), var(--lp-elev);
+		transition: box-shadow 150ms var(--ease-out);
+	}
+	.mp-feature-head { display: flex; align-items: center; gap: 16px; min-width: 0; }
+	.mp-feature-title { min-width: 0; }
+	.mp-feature-title h3 { margin: 0; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
+	.mp-feature-title p { margin: 2px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+	.mp-feature-link { color: inherit; text-decoration: none; }
+	.mp-feature-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+	.mp-feature-link:focus-visible { outline: none; }
+	.mp-feature:has(.mp-feature-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.mp-feature-desc { margin: 0; color: var(--muted); font-size: 15px; line-height: 24px; text-wrap: pretty; }
+	.mp-feature-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; }
+	.mp-feature-action { position: relative; z-index: 1; }
+	:global(html[data-theme='dark']) .mp-feature { box-shadow: 0 0 0 1px color-mix(in srgb, #fff 8%, transparent), var(--lp-elev); }
+	@media (hover: hover) and (pointer: fine) {
+		.mp-feature:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), var(--lp-elev-hover); }
+	}
+
+	/* Filters */
+	.mp-browse { padding-bottom: 48px; }
+	.mp-filters {
+		display: grid;
+		gap: 16px;
+		margin-bottom: 32px;
+		padding: 16px;
+		border-radius: 20px;
+		background: var(--surface-muted);
+	}
+	.mp-filter-top { display: flex; flex-wrap: wrap; gap: 8px; }
+	.mp-search {
+		position: relative;
+		display: flex;
+		flex: 1 1 320px;
+		align-items: center;
+		min-width: 0;
+	}
+	.mp-search-icon { position: absolute; left: 14px; display: inline-flex; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+	.mp-search-icon :global(svg) { width: 18px; height: 18px; stroke-width: 1.5; }
+	.mp-search input {
+		width: 100%;
+		min-height: 44px;
+		padding: 0 14px 0 42px;
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		background: var(--surface-elevated);
+		color: var(--foreground);
+		font: 400 15px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+	}
+	.mp-search input::placeholder { color: var(--muted); }
+	.mp-sort { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+	.mp-sort select {
+		min-height: 44px;
+		padding: 0 36px 0 12px;
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		background: var(--surface-elevated) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+		color: var(--foreground);
+		font: 500 14px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+		appearance: none;
+		cursor: pointer;
+	}
+
+	.mp-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 4px; border-radius: 14px; background: var(--surface-elevated); box-shadow: inset 0 0 0 1px var(--border); scrollbar-width: none; }
+	.mp-tabs::-webkit-scrollbar { display: none; }
+	.mp-tab {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		gap: 8px;
+		min-height: 40px;
+		padding: 0 14px;
+		border: 0;
+		border-radius: 10px;
+		background: transparent;
+		color: var(--muted);
+		font: 500 14px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+	}
+	.mp-tab[aria-pressed='true'] { background: var(--foreground); color: var(--background); }
+	.mp-count { color: inherit; opacity: 0.6; font-size: 12px; font-weight: 500; }
+
+	.mp-filter-rows { display: grid; gap: 12px; }
+	.mp-filter-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: start; gap: 8px; }
+	.mp-filter-label { padding-top: 10px; color: var(--muted); font-size: 13px; font-weight: 500; }
+	.mp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+	.mp-chip-btn, .mp-more {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 36px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: var(--radius-full);
+		background: var(--surface-elevated);
+		box-shadow: inset 0 0 0 1px var(--border);
+		color: var(--foreground);
+		font: 500 13px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+	}
+	.mp-chip-btn { position: relative; }
+	/* 44px touch target around a 36px pill. */
+	.mp-chip-btn::before, .mp-more::before { content: ''; position: absolute; inset: -4px 0; }
+	.mp-more { position: relative; background: transparent; box-shadow: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+	.mp-chip-btn[aria-pressed='true'] { background: var(--foreground); box-shadow: none; color: var(--background); }
+	.mp-chip-btn[hidden] { display: none; }
+	@media (hover: hover) and (pointer: fine) {
+		.mp-tab:not([aria-pressed='true']):hover { background: var(--surface-muted); color: var(--foreground); }
+		.mp-chip-btn:not([aria-pressed='true']):hover { box-shadow: inset 0 0 0 1px var(--muted-light, var(--muted)); }
+	}
+	.mp-tab:focus-visible, .mp-chip-btn:focus-visible, .mp-more:focus-visible, .mp-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.mp-resultbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding-top: 12px; border-top: 1px solid var(--border); }
+	.mp-result-count { margin: 0; color: var(--foreground); font-size: 14px; font-weight: 500; }
+	.mp-clear { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--accent); font: 500 14px/1 var(--font-sans, 'Geist', system-ui, sans-serif); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+	/* Views: shelves by default, one flat grid once anything is filtered. Without JS the flat grid is the whole catalog. */
+	:global(html:not(.nav-js)) .mp-filters, :global(html:not(.nav-js)) .mp-shelves { display: none; }
+	:global(html.nav-js:not([data-mp-filtered])) .mp-results { display: none; }
+	:global(html[data-mp-filtered]) .mp-shelves, :global(html[data-mp-filtered]) .mp-featured { display: none; }
+	:global(html.nav-js) .mp-results-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+	.mp-shelves { display: grid; gap: 48px; }
+	.mp-shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 16px; }
+	.mp-shelf-head h2 { margin: 0; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
+	.mp-shelf-count { color: var(--muted); font-size: 14px; }
+	.mp-viewall { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-left: auto; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: none; }
+	.mp-viewall:hover { text-decoration: underline; text-underline-offset: 3px; }
+	.mp-results-title { margin: 0 0 16px; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); }
+	.mp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+	.mp-grid :global(li[hidden]) { display: none; }
+
+	.mp-empty { display: grid; justify-items: center; gap: 8px; padding: 56px 24px; border-radius: 20px; background: var(--surface-muted); text-align: center; }
+	.mp-empty h3 { margin: 0; font-size: 18px; }
+	.mp-empty p { max-width: 44ch; margin: 0 0 8px; color: var(--muted); }
+
+	.mp-honesty { padding-block: 48px 24px; }
+	.mp-honesty h2 { margin: 0 0 16px; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
+	.mp-honesty dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; }
+	.mp-honesty dl div { display: grid; align-content: start; gap: 8px; padding: 16px; border-radius: 16px; background: var(--surface-muted); }
+	.mp-honesty dt { margin: 0; }
+	.mp-honesty dd { margin: 0; color: var(--muted); font-size: 14px; line-height: 20px; text-wrap: pretty; }
+	.mp-honesty > p { margin: 16px 0 0; color: var(--muted); font-size: 14px; }
+	.mp-honesty a { color: var(--accent); text-underline-offset: 3px; }
+
+	@media (max-width: 1100px) { .mp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+	@media (max-width: 860px) {
+		.mp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.mp-featured-grid { grid-template-columns: 1fr; }
+		.mp-honesty dl { grid-template-columns: 1fr; }
+	}
+	@media (max-width: 600px) {
+		.mp-hero { padding-top: 48px; padding-bottom: 32px; }
+		.mp-sub { font-size: 16px; line-height: 24px; }
+		.mp-meta { flex-direction: column; }
+		.mp-meta > [aria-hidden='true'] { display: none; }
+		.mp-grid { grid-template-columns: 1fr; }
+		.mp-feature { padding: 20px; }
+		.mp-filters { padding: 12px; margin-inline: -4px; }
+		.mp-filter-row { grid-template-columns: 1fr; gap: 4px; }
+		.mp-filter-label { padding-top: 0; }
+		.mp-sort { flex: 1; justify-content: space-between; }
+		.mp-sort select { flex: 1; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.mp-tab, .mp-chip-btn, .mp-feature { transition: none; }
+	}
+</style>

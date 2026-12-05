@@ -14,15 +14,15 @@ import {
 import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
 
 const BUTTON_PRIMARY =
-  "h-9 px-3.5 rounded-lg bg-[#0a0a0a] dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-[#27272a] dark:hover:bg-zinc-200 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
+  "h-9 px-3.5 rounded-lg bg-[var(--fg)] text-[var(--bg)] hover:bg-[#27272a] dark:hover:bg-zinc-200 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
 const BUTTON_SECONDARY =
-  "h-9 px-3 rounded-lg border border-[#e4e4e7] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium text-[#0a0a0a] dark:text-zinc-100 hover:bg-[#f4f4f5] dark:hover:bg-zinc-700/50 transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
+  "h-9 px-3 rounded-lg border border-[var(--border-1)] bg-[var(--card)] text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
 const BUTTON_DANGER =
   "h-9 px-3 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50/60 dark:bg-red-950/20 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-100/70 dark:hover:bg-red-900/40 transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
 const FIELD =
-  "h-9 min-w-0 rounded-lg border border-[#e4e4e7] dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 text-xs text-[#0a0a0a] dark:text-zinc-100 placeholder-[#71717a] focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-500 disabled:opacity-50";
+  "h-9 min-w-0 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs text-[var(--fg)] placeholder-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)] disabled:opacity-50";
 const PANEL =
-  "min-w-0 rounded-xl border border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-xs";
+  "min-w-0 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-xs";
 
 export interface TeamWorkspaceViewProps {
   actorId: string | null;
@@ -376,10 +376,10 @@ function TeamWorkspaceSurface({
   return (
     <section
       aria-label="Team workspace settings"
-      className="flex h-full min-w-0 flex-col overflow-y-auto bg-[#fafafa] dark:bg-[#0c0c0e] text-[#0a0a0a] dark:text-zinc-100"
+      className="flex h-full min-w-0 flex-col overflow-y-auto bg-[var(--surface-subtle)] text-[var(--fg)]"
     >
       {/* Workspace header */}
-      <header className="border-b border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-[#121214] px-6 py-5 shrink-0">
+      <header className="border-b border-[var(--border-1)] bg-[var(--card)] px-6 py-5 shrink-0">
         <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-zinc-100 to-zinc-200 dark:from-zinc-800 dark:to-zinc-900 border border-[#e4e4e7] dark:border-zinc-700 text-[#0a0a0a] dark:text-zinc-100 font-semibold text-base shadow-2xs">
@@ -387,16 +387,16 @@ function TeamWorkspaceSurface({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold tracking-tight text-[#0a0a0a] dark:text-zinc-100 truncate">
+                <h2 className="text-lg font-semibold tracking-tight text-[var(--fg)] truncate">
                   {workspace?.name ?? "Your team workspace"}
                 </h2>
                 {workspace?.membership.role ? (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#f4f4f5] dark:bg-zinc-800 text-[#0a0a0a] dark:text-zinc-200 capitalize border border-[#e4e4e7] dark:border-zinc-700">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-[var(--panel)] text-[var(--fg)] capitalize border border-[var(--border-1)]">
                     {workspace.membership.role}
                   </span>
                 ) : null}
               </div>
-              <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-[var(--muted-foreground-1)] mt-0.5">
                 Workspace · {workspace?.members ? `${workspace.members.length} member${workspace.members.length === 1 ? "" : "s"}` : "Multiplayer"}
               </p>
             </div>
@@ -420,7 +420,7 @@ function TeamWorkspaceSurface({
 
         {/* Workspace tabs */}
         {workspace ? (
-          <div role="group" aria-label="Workspace sections" className="mx-auto flex w-full max-w-4xl items-center gap-1 overflow-x-auto border-t border-[#e4e4e7] dark:border-zinc-800 mt-5 pt-3 -mb-2">
+          <div role="group" aria-label="Workspace sections" className="mx-auto flex w-full max-w-4xl items-center gap-1 overflow-x-auto border-t border-[var(--border-1)] mt-5 pt-3 -mb-2">
             {(
               [
                 { id: "people", label: "People", count: workspace.members.length },
@@ -436,13 +436,13 @@ function TeamWorkspaceSurface({
                 onClick={() => setActiveTab(tab.id as TeamWorkspaceTab)}
                 className={`min-h-11 shrink-0 px-3 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${
                   activeTab === tab.id
-                    ? "bg-[#e4e4e7] text-[#0a0a0a] dark:bg-zinc-800 dark:text-zinc-100"
-                    : "text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-100"
+                    ? "bg-[var(--border-1)] text-[var(--fg)]"
+                    : "text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)]"
                 }`}
               >
                 <span>{tab.label}</span>
                 {"count" in tab && tab.count !== undefined ? (
-                  <span className="text-[11px] text-[#71717a] dark:text-zinc-500 font-mono">({tab.count})</span>
+                  <span className="text-[12px] text-[var(--muted-foreground-1)] font-mono">({tab.count})</span>
                 ) : null}
               </button>
             ))}
@@ -462,7 +462,7 @@ function TeamWorkspaceSurface({
         {notice ? (
           <p
             role="status"
-            className="rounded-xl border border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 text-xs text-[#0a0a0a] dark:text-zinc-200 shadow-xs"
+            className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-3.5 text-xs text-[var(--fg)] shadow-xs"
           >
             {notice}
           </p>
@@ -470,8 +470,8 @@ function TeamWorkspaceSurface({
 
         {invitationToken && acceptedToken !== invitationToken ? (
           <div className={PANEL}>
-            <h3 className="text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">Join a workspace</h3>
-            <p className="mt-1 text-xs text-[#71717a] dark:text-zinc-400">
+            <h3 className="text-sm font-semibold text-[var(--fg)]">Join a workspace</h3>
+            <p className="mt-1 text-xs text-[var(--muted-foreground-1)]">
               This invitation is bound to one exact email address. Acceptance uses your current
               verified account{actorId ? ` (${actorId})` : ""}. Expired, revoked, mismatched or
               already used links cannot grant access.
@@ -494,17 +494,17 @@ function TeamWorkspaceSurface({
 
         {!actorId ? (
           <div className={PANEL}>
-            <p className="text-xs text-[#71717a] dark:text-zinc-400">Sign in to manage or join a workspace.</p>
+            <p className="text-xs text-[var(--muted-foreground-1)]">Sign in to manage or join a workspace.</p>
           </div>
         ) : !workspaceId ? (
           <form className={PANEL} onSubmit={createWorkspace}>
-            <h3 className="text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">Create a team workspace</h3>
-            <p className="mt-1 text-xs text-[#71717a] dark:text-zinc-400">
+            <h3 className="text-sm font-semibold text-[var(--fg)]">Create a team workspace</h3>
+            <p className="mt-1 text-xs text-[var(--muted-foreground-1)]">
               Your personal workspace remains separate. A new workspace starts with you as its owner
               and no shared private memory or app credentials.
             </p>
             <div className="mt-4 flex flex-wrap items-end gap-2.5">
-              <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">
+              <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-[var(--fg)]">
                 Workspace name
                 <input
                   className={FIELD}
@@ -522,14 +522,14 @@ function TeamWorkspaceSurface({
           </form>
         ) : loading ? (
           <div className={PANEL}>
-            <p role="status" className="text-xs text-[#71717a] dark:text-zinc-400">
+            <p role="status" className="text-xs text-[var(--muted-foreground-1)]">
               Checking workspace membership…
             </p>
           </div>
         ) : !workspace ? (
           <div className={PANEL}>
-            <h3 className="text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">Workspace unavailable</h3>
-            <p className="mt-1 text-xs text-[#71717a] dark:text-zinc-400">
+            <h3 className="text-sm font-semibold text-[var(--fg)]">Workspace unavailable</h3>
+            <p className="mt-1 text-xs text-[var(--muted-foreground-1)]">
               Your access may have changed. Choose another workspace or return to your personal
               workspace.
             </p>
@@ -572,20 +572,20 @@ function TeamWorkspaceSurface({
             </section>
             {/* General Settings Tab (Workspace name & info) */}
             <div className={`${PANEL} ${activeTab === "settings" ? "block" : "hidden"}`}>
-              <div className="flex flex-wrap justify-between gap-2 border-b border-[#e4e4e7] dark:border-zinc-800 pb-3">
+              <div className="flex flex-wrap justify-between gap-2 border-b border-[var(--border-1)] pb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">Workspace details</h3>
-                  <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-0.5">
+                  <h3 className="text-sm font-semibold text-[var(--fg)]">Workspace details</h3>
+                  <p className="text-xs text-[var(--muted-foreground-1)] mt-0.5">
                     Workspace identification and settings
                   </p>
                 </div>
-                <span className="text-xs font-mono text-[#71717a] dark:text-zinc-400">
+                <span className="text-xs font-mono text-[var(--muted-foreground-1)]">
                   Your role: {workspace.membership.role}
                 </span>
               </div>
               {manager ? (
                 <form onSubmit={renameWorkspace} className="mt-4 flex flex-wrap items-end gap-2.5">
-                  <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">
+                  <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-[var(--fg)]">
                     Workspace name
                     <input
                       className={FIELD}
@@ -607,7 +607,7 @@ function TeamWorkspaceSurface({
                   </button>
                 </form>
               ) : (
-                <p className="mt-3 text-xs text-[#71717a] dark:text-zinc-400">
+                <p className="mt-3 text-xs text-[var(--muted-foreground-1)]">
                   Owners and admins manage workspace settings. Room access and execution approvals
                   remain separate.
                 </p>
@@ -619,22 +619,22 @@ function TeamWorkspaceSurface({
 
             {/* People Tab (Members list) */}
             <div className={`${PANEL} ${activeTab === "people" ? "block" : "hidden"}`}>
-              <div className="flex items-center justify-between border-b border-[#e4e4e7] dark:border-zinc-800 pb-3">
+              <div className="flex items-center justify-between border-b border-[var(--border-1)] pb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">People</h3>
-                  <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-0.5">
+                  <h3 className="text-sm font-semibold text-[var(--fg)]">People</h3>
+                  <p className="text-xs text-[var(--muted-foreground-1)] mt-0.5">
                     Team members with access to this workspace
                   </p>
                 </div>
-                <span className="text-xs font-mono text-[#71717a] dark:text-zinc-400">
+                <span className="text-xs font-mono text-[var(--muted-foreground-1)]">
                   {workspace.members.length} member{workspace.members.length === 1 ? "" : "s"}
                 </span>
               </div>
-              <p className="mt-2 text-xs text-[#71717a] dark:text-zinc-400">
+              <p className="mt-2 text-xs text-[var(--muted-foreground-1)]">
                 Workspace membership does not automatically share private memory, app connections,
                 or chat history. A workspace must retain at least one owner.
               </p>
-              <ul className="mt-4 divide-y divide-[#e4e4e7]/60 dark:divide-zinc-800/60 border border-[#e4e4e7] dark:border-zinc-800 rounded-lg overflow-hidden">
+              <ul className="mt-4 divide-y divide-[#e4e4e7]/60 dark:divide-zinc-800/60 border border-[var(--border-1)] rounded-lg overflow-hidden">
                 {workspace.members.map((member) => {
                   const lastOwner = member.role === "owner" && owners < 2;
                   const canManage =
@@ -644,14 +644,14 @@ function TeamWorkspaceSurface({
                   return (
                     <li
                       key={member.userId}
-                      className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-3 bg-white dark:bg-zinc-900"
+                      className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-3 bg-[var(--card)]"
                     >
                       <div className="min-w-0">
-                        <p className="break-all text-xs font-medium text-[#0a0a0a] dark:text-zinc-100">
+                        <p className="break-all text-xs font-medium text-[var(--fg)]">
                           {member.userId}
                           {canLeave ? " (you)" : ""}
                         </p>
-                        <p className="mt-0.5 font-mono text-[11px] text-[#71717a] dark:text-zinc-400 capitalize">
+                        <p className="mt-0.5 font-mono text-[12px] text-[var(--muted-foreground-1)] capitalize">
                           {member.role}
                           {lastOwner ? " · last owner" : ""}
                         </p>
@@ -694,16 +694,16 @@ function TeamWorkspaceSurface({
             {/* Invitations Tab (Invite teammate + pending list) */}
             {manager ? (
               <div className={`${PANEL} ${activeTab === "invitations" ? "block" : "hidden"}`}>
-                <div className="border-b border-[#e4e4e7] dark:border-zinc-800 pb-3">
-                  <h3 className="text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">Invite a teammate</h3>
-                  <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-0.5">
+                <div className="border-b border-[var(--border-1)] pb-3">
+                  <h3 className="text-sm font-semibold text-[var(--fg)]">Invite a teammate</h3>
+                  <p className="text-xs text-[var(--muted-foreground-1)] mt-0.5">
                     Create a link for one exact email address. It expires after 24 hours. Share it
                     yourself; Shiba sends no invitation email.
                   </p>
                 </div>
                 <div className="mt-4">
-                  <h4 className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-100">What happens after you create a link?</h4>
-                  <ol className="mt-1.5 list-decimal space-y-0.5 pl-4 text-xs text-[#71717a] dark:text-zinc-400">
+                  <h4 className="text-xs font-medium text-[var(--fg)]">What happens after you create a link?</h4>
+                  <ol className="mt-1.5 list-decimal space-y-0.5 pl-4 text-xs text-[var(--muted-foreground-1)]">
                     <li>Copy the invitation while it is visible in this session.</li>
                     <li>Share it with the exact invited address.</li>
                     <li>The recipient signs in and verifies that email.</li>
@@ -711,7 +711,7 @@ function TeamWorkspaceSurface({
                   </ol>
                 </div>
                 <form onSubmit={invite} className="mt-4 grid items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-                  <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">
+                  <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-[var(--fg)]">
                     Teammate email
                     <input
                       type="email"
@@ -724,7 +724,7 @@ function TeamWorkspaceSurface({
                       required
                     />
                   </label>
-                  <label className="flex flex-col gap-1.5 text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">
+                  <label className="flex flex-col gap-1.5 text-xs font-medium text-[var(--fg)]">
                     Invitation role
                     <select
                       className={FIELD}
@@ -744,11 +744,11 @@ function TeamWorkspaceSurface({
                 </form>
 
                 {createdLink ? (
-                  <div className="mt-4 rounded-lg border border-[#e4e4e7] dark:border-zinc-800 bg-[#f4f4f5]/60 dark:bg-zinc-800/40 p-4">
-                    <p className="break-all text-xs font-medium text-[#0a0a0a] dark:text-zinc-100">
+                  <div className="mt-4 rounded-lg border border-[var(--border-1)] bg-[var(--panel)] p-4">
+                    <p className="break-all text-xs font-medium text-[var(--fg)]">
                       Invitation for {createdLink.email}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#71717a] dark:text-zinc-400">
+                    <p className="mt-1 text-[12px] text-[var(--muted-foreground-1)]">
                       Copy now. This link is shown only in this session and disappears when you
                       change workspace.
                     </p>
@@ -769,20 +769,20 @@ function TeamWorkspaceSurface({
                   </div>
                 ) : null}
 
-                <div className="mt-5 pt-4 border-t border-[#e4e4e7] dark:border-zinc-800">
-                  <h4 className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-100 mb-2">Pending invitations</h4>
+                <div className="mt-5 pt-4 border-t border-[var(--border-1)]">
+                  <h4 className="text-xs font-medium text-[var(--fg)] mb-2">Pending invitations</h4>
                   {workspace.invitations && workspace.invitations.length > 0 ? (
-                    <ul className="divide-y divide-[#e4e4e7]/60 dark:divide-zinc-800/60 border border-[#e4e4e7] dark:border-zinc-800 rounded-lg overflow-hidden">
+                    <ul className="divide-y divide-[#e4e4e7]/60 dark:divide-zinc-800/60 border border-[var(--border-1)] rounded-lg overflow-hidden">
                       {workspace.invitations.map((invitation) => (
                         <li
                           key={invitation.invitationId}
-                          className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-3 bg-white dark:bg-zinc-900"
+                          className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-3 bg-[var(--card)]"
                         >
                           <div className="min-w-0">
-                            <p className="break-all text-xs font-medium text-[#0a0a0a] dark:text-zinc-100">
+                            <p className="break-all text-xs font-medium text-[var(--fg)]">
                               {invitation.email}
                             </p>
-                            <p className="mt-0.5 font-mono text-[11px] text-[#71717a] dark:text-zinc-400 capitalize">
+                            <p className="mt-0.5 font-mono text-[12px] text-[var(--muted-foreground-1)] capitalize">
                               {invitation.role} · {invitation.status}
                             </p>
                           </div>
@@ -801,7 +801,7 @@ function TeamWorkspaceSurface({
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-xs text-[#71717a] dark:text-zinc-500 py-2">No pending invitations.</p>
+                    <p className="text-xs text-[var(--muted-foreground-1)] py-2">No pending invitations.</p>
                   )}
                 </div>
               </div>
@@ -809,49 +809,49 @@ function TeamWorkspaceSurface({
 
             {/* Roles & Permissions Tab */}
             <div className={`${PANEL} ${activeTab === "roles" ? "block" : "hidden"}`}>
-              <div className="border-b border-[#e4e4e7] dark:border-zinc-800 pb-3">
-                <h3 className="text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">Roles & permissions</h3>
-                <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-0.5">
+              <div className="border-b border-[var(--border-1)] pb-3">
+                <h3 className="text-sm font-semibold text-[var(--fg)]">Roles & permissions</h3>
+                <p className="text-xs text-[var(--muted-foreground-1)] mt-0.5">
                   Built-in roles and access levels in Shiba workspaces
                 </p>
               </div>
               <div className="mt-4 space-y-3">
-                <div className="rounded-lg border border-[#e4e4e7] dark:border-zinc-800 p-3.5 bg-white dark:bg-zinc-900">
+                <div className="rounded-lg border border-[var(--border-1)] p-3.5 bg-[var(--card)]">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
                       Owner
                     </span>
-                    <span className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">Full workspace control</span>
+                    <span className="text-xs font-medium text-[var(--fg)]">Full workspace control</span>
                   </div>
-                  <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-1">
+                  <p className="text-xs text-[var(--muted-foreground-1)] mt-1">
                     Can rename workspace, invite any role, modify or remove admins and members, and delete/transfer ownership. Workspaces must have at least one owner.
                   </p>
                 </div>
-                <div className="rounded-lg border border-[#e4e4e7] dark:border-zinc-800 p-3.5 bg-white dark:bg-zinc-900">
+                <div className="rounded-lg border border-[var(--border-1)] p-3.5 bg-[var(--card)]">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
                       Admin
                     </span>
-                    <span className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">Team manager</span>
+                    <span className="text-xs font-medium text-[var(--fg)]">Team manager</span>
                   </div>
-                  <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-1">
+                  <p className="text-xs text-[var(--muted-foreground-1)] mt-1">
                     Can invite members, change member roles, and remove members. Cannot modify owner accounts or rename the workspace.
                   </p>
                 </div>
-                <div className="rounded-lg border border-[#e4e4e7] dark:border-zinc-800 p-3.5 bg-white dark:bg-zinc-900">
+                <div className="rounded-lg border border-[var(--border-1)] p-3.5 bg-[var(--card)]">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--panel)] text-[var(--fg)]">
                       Member
                     </span>
-                    <span className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">Standard collaborator</span>
+                    <span className="text-xs font-medium text-[var(--fg)]">Standard collaborator</span>
                   </div>
-                  <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-1">
+                  <p className="text-xs text-[var(--muted-foreground-1)] mt-1">
                     Can participate in team chats, view shared work, and leave the workspace. Cannot invite new users or edit roles.
                   </p>
                 </div>
-                <div className="rounded-lg border border-[#e4e4e7] dark:border-zinc-800 p-3.5 bg-white dark:bg-zinc-900">
-                  <h4 className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">Tool access is a separate decision</h4>
-                  <p className="text-xs text-[#71717a] dark:text-zinc-400 mt-1">
+                <div className="rounded-lg border border-[var(--border-1)] p-3.5 bg-[var(--card)]">
+                  <h4 className="text-xs font-medium text-[var(--fg)]">Tool access is a separate decision</h4>
+                  <p className="text-xs text-[var(--muted-foreground-1)] mt-1">
                     Employee tool grants and exact-payload approvals are not inherited from a teammate’s role. Review each agent’s bounded capabilities explicitly.
                   </p>
                   {onOpenToolPolicy ? (

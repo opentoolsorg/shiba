@@ -102,7 +102,7 @@ describe("WorkListView", () => {
     renderList({ selectedId: "b" });
     const row = screen.getByText("Ship build").closest("button");
     expect(row?.getAttribute("aria-current")).toBe("true");
-    expect(row?.closest("li")?.className).toContain("bg-zinc-100");
+    expect(row?.closest("li")?.className).toContain("bg-[var(--panel)]");
   });
 
   it("shows review, room, and due-date metadata in compact rows", () => {

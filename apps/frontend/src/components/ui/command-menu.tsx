@@ -95,7 +95,7 @@ export function CommandMenu({
             >
               <span>{item.label}</span>
               {item.hint ? (
-                <span className="font-mono text-[10px] text-[var(--muted-foreground-2)]">
+                <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
                   {item.hint}
                 </span>
               ) : null}

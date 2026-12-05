@@ -151,6 +151,15 @@ than silently dropped.
 - Tools use configured service bindings. Unsupported actions fail explicitly;
   a model may not simulate success by inventing a file, message ID, citation or
   remote action receipt.
+- Model routing precedence is fixed and visible at approval time: an operator
+  role pin wins first (it is authoritative, so a per-call choice cannot override
+  it), then an explicit per-task harness/model/connection choice, then the
+  signed-in user's connected provider default, then a deliberate
+  model or connection pinned on the employee profile, then the deployment
+  default. A bare harness carried by an employee template is not a task choice
+  and never blocks the user's connected default. Resolution happens server-side
+  before the approval freezes; the frozen card names the exact harness and
+  model the run will use.
 
 ### Durable deliverables and verification
 
@@ -183,8 +192,20 @@ input, and threaded to every deliverable-capture call site; runs without a
 role-matched employee keep the legacy path trigger unchanged. The repository lane's retained evidence is assessed structurally —
 completion is rejected when test evidence failed or changed files escaped the
 declared deliverable scope, and absent evidence reports unverified rather than
-passing. Marketing and operations verifier kinds remain declared but
-unimplemented, and semantic correctness of content is still human review.
+passing. The marketing lane validates a typed claims
+ledger (`marketing/claims.json`): every claim must name the supplied facts supporting it, citations
+must close in both directions against the brief and campaign copy, and both documents must carry
+their canonical sections. Operations remains declared-but-unimplemented, and semantic correctness
+of content — whether the cited facts actually support the claims — is still human review.
+Ledger validation keys on canonical workspace-relative names regardless of the
+ephemeral lane's `out/` capture prefix (before that normalization, the registry
+validators never fired in the artifact-workspace lane — the only lane these
+roles use — so the verification was dead in production until fixed). The role
+contract's required deliverables are server-owned: intake unions them into the
+frozen approval for any role-tagged employee, so employees saved before a
+ledger contract existed still owe the enforced set — their frozen input changes
+accordingly, which is the intended strengthening, not a hash-continuity break
+for already-frozen approvals.
 
 Run failures are written for operators, not engineers: when a run ends in
 error or unknown, the reducer projects the failure at the single write seam

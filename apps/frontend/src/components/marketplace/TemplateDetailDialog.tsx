@@ -31,7 +31,7 @@ export function TemplateDetailDialog({ template, busy, message, onHire, onCopy, 
         <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-1)] p-2">{template.instructions}</pre>
         <h4 className={heading}>Requested capabilities</h4>
         <ul className="mt-1 list-disc space-y-0.5 pl-5">{capabilities.map((item) => <li key={item}>{item}</li>)}</ul>
-        <h4 className={heading}>Skills and plugins <span className="ml-1 rounded-md border border-[var(--border-1)] px-1.5 py-0.5 text-[11px] font-normal text-[var(--muted-foreground-2)]">Recommended, not installed</span></h4>
+        <h4 className={heading}>Skills and plugins <span className="ml-1 rounded-md border border-[var(--border-1)] px-1.5 py-0.5 text-[12px] font-normal text-[var(--muted-foreground-2)]">Recommended, not installed</span></h4>
         {recommended.length ? <ul className="mt-1 list-disc space-y-0.5 pl-5 capitalize">{recommended.map((name) => <li key={name}>{name}</li>)}</ul> : <p className="mt-1 text-[var(--muted-foreground-2)]">None recommended for this template.</p>}
         <p className="mt-4 rounded-lg border border-[var(--border-1)] p-2 text-[var(--muted-foreground-2)]">Not included: credentials, network access, or external permissions</p>
       </DialogBody>

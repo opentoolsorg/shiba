@@ -33,7 +33,7 @@ export function ConversationRoomPresence({
     <div
       role="status"
       aria-live="polite"
-      className={`flex min-h-8 flex-wrap items-center gap-2 border-b border-[#e4e4e7] dark:border-zinc-800 px-3 py-1.5 text-[11px] text-[#71717a] dark:text-zinc-400 select-none bg-white/50 dark:bg-zinc-900/50 backdrop-blur-sm ${className}`.trim()}
+      className={`flex min-h-8 flex-wrap items-center gap-2 border-b border-[var(--border-1)] px-3 py-1.5 text-[12px] text-[var(--muted-foreground-1)] select-none bg-[var(--card)] ${className}`.trim()}
     >
       <span
         aria-hidden="true"
@@ -51,7 +51,7 @@ export function ConversationRoomPresence({
       {status === "connected" && viewers.some((viewer) => viewer.label) ? (
         <ul aria-label="Room viewers" className="flex min-w-0 flex-wrap gap-x-2">
           {viewers.map((viewer) => (
-            <li key={viewer.viewerId} className="max-w-48 truncate text-[11px]">
+            <li key={viewer.viewerId} className="max-w-48 truncate text-[12px]">
               {viewer.label || "Viewer"}
               {viewer.viewerId === viewerId ? " (this tab)" : " (another tab)"}
             </li>
@@ -80,12 +80,12 @@ export function RemoteAgentStream({
       aria-label="Live agent response from another viewer"
       aria-live="polite"
       role="status"
-      className="mb-4 rounded-xl border border-[var(--primary,#2563eb)]/35 bg-white dark:bg-zinc-900 px-4 py-3 shadow-sm"
+      className="mb-4 rounded-xl border border-[color-mix(in_oklch,var(--primary)_35%,transparent)] bg-[var(--card)] px-4 py-3 shadow-sm"
     >
-      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--primary,#2563eb)] dark:text-blue-400">
+      <p className="mb-1 text-[12px] font-semibold text-[var(--primary,#2563eb)] dark:text-blue-400">
         Shiba is replying · live
       </p>
-      <p className="whitespace-pre-wrap break-words text-sm text-[#0a0a0a] dark:text-zinc-100">
+      <p className="whitespace-pre-wrap break-words text-sm text-[var(--fg)]">
         {stream.text || "Thinking…"}
       </p>
     </section>

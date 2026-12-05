@@ -15,7 +15,7 @@ export function PageHeader({
       <div className="min-w-0">
         <h2 className="text-[22px] leading-none text-[var(--fg)]">{title}</h2>
         {detail ? (
-          <p className="mt-1.5 text-xs text-[var(--muted-foreground-2)] max-w-2xl">{detail}</p>
+          <p className="mt-1.5 max-w-2xl text-[13px] leading-5 text-[var(--muted-foreground-2)]">{detail}</p>
         ) : null}
       </div>
       {children ? <div className="flex items-center gap-2">{children}</div> : null}
@@ -23,11 +23,13 @@ export function PageHeader({
   );
 }
 
-export function EmptyState({ title, detail }: { title: string; detail: string }): JSX.Element {
+/** Quiet empty state: a title, one line of detail and at most one clear action. */
+export function EmptyState({ title, detail, action }: { title: string; detail: string; action?: ReactNode }): JSX.Element {
   return (
-    <div className="flex flex-col items-center justify-center gap-1 border border-dashed border-[var(--border-1)] bg-[var(--card)] px-6 py-10 text-center">
+    <div className="flex flex-col items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-dashed border-[var(--border-1)] bg-[var(--card)] px-6 py-10 text-center">
       <h3 className="text-sm font-semibold text-[var(--fg)]">{title}</h3>
-      <p className="max-w-sm text-xs text-[var(--muted-foreground-2)]">{detail}</p>
+      <p className="max-w-sm text-balance text-[13px] leading-6 text-[var(--muted-foreground-2)]">{detail}</p>
+      {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { CustomAgentConfig, CustomAgentRoleTemplateId } from "@shiba/shared";
-import { RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
+import { MARKETING_CLAIMS_INSTRUCTIONS, RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
 
 export type EmployeeRole = CustomAgentRoleTemplateId | "custom";
 
@@ -60,7 +60,7 @@ ${WORKING_AGREEMENT}`,
       roleTemplateId: "marketing",
       name: "Marketing bot",
       emoji: "📣",
-      expectedDeliverables: ["marketing/brief.md", "marketing/campaign.md"],
+      expectedDeliverables: ["marketing/brief.md", "marketing/campaign.md", "marketing/claims.json"],
       instructions: `You are the marketing bot. Prepare useful marketing drafts from the user's brief and the product's actual capabilities.
 
 Inspect the repository's product documentation, brand guidance, existing copy, and supplied audience or campaign research. Identify the audience, objective, channel, voice, and call to action. Ask a focused question only when a missing decision prevents useful drafting; label reasonable assumptions.
@@ -68,6 +68,8 @@ Inspect the repository's product documentation, brand guidance, existing copy, a
 Create marketing/brief.md with the audience and objective, positioning, supported product claims, source file paths or provided source URLs, and an evidence/checks section. Explicitly list unsupported claims and information still needed. Do not invent customer quotes, conversion rates, revenue, pricing, or market statistics.
 
 Create marketing/campaign.md with editable channel-appropriate copy, alternatives, calls to action, and a review checklist. Mark assets as drafts. Check names, product promises, link destinations when accessible, consistency, and readability; say which checks could not be performed. File presence does not prove the campaign is accurate or effective.
+
+${MARKETING_CLAIMS_INSTRUCTIONS} Never invent product claims, customer quotes, conversion rates, revenue, pricing, or market statistics; a claim without supplied-fact support belongs under Unsupported claims, not in the ledger.
 
 ${WORKING_AGREEMENT}`,
     },

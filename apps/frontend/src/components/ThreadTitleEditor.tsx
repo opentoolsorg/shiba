@@ -81,7 +81,7 @@ export function ThreadTitleEditor({
         aria-label="Rename thread"
         aria-expanded={editing}
         onClick={() => { setDraft(name); setError(null); setEditing((open) => !open); }}
-        className="min-h-11 rounded-lg px-2 py-1 text-[11px] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11"
+        className="min-h-11 rounded-lg px-2 py-1 text-[12px] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11"
       >
         Rename
       </button>
@@ -102,10 +102,12 @@ export function ThreadTitleEditor({
               maxLength={100}
               disabled={busy}
               onChange={(event) => setDraft(event.target.value)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "thread-title-error" : undefined}
               className="w-full rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
             />
           </label>
-          {error ? <p role="alert" className="mt-2 text-xs text-[var(--destructive)]">{error}</p> : null}
+          {error ? <p id="thread-title-error" role="alert" className="mt-2 text-xs text-[var(--destructive)]">{error}</p> : null}
           <div className="mt-3 flex justify-end gap-2 text-xs">
             <button type="button" disabled={busy} onClick={() => setEditing(false)}>Cancel</button>
             <button type="submit" disabled={busy || !draft.trim()} className="rounded-[var(--radius-button)] bg-[var(--primary)] px-2 py-1 text-[var(--primary-text)] disabled:opacity-50">

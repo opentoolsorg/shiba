@@ -29,7 +29,7 @@ export function WorkspaceSwitcher({
     <div className="min-w-0 border-b border-[var(--line)] p-3 text-[var(--ink)]">
       <label
         htmlFor={selectorId}
-        className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-[var(--ink-2)]"
+        className="mb-1 block font-mono text-[12px] text-[var(--ink-2)]"
       >
         Switch workspace
       </label>
@@ -64,7 +64,7 @@ export function WorkspaceSwitcher({
           Checking memberships…
         </p>
       )}
-      <p className="mt-1 text-[11px] leading-4 text-[var(--ink-2)]">Changes apply across the app.</p>
+      <p className="mt-1 text-[12px] leading-4 text-[var(--ink-2)]">Changes apply across the app.</p>
     </div>
   );
 }
@@ -83,7 +83,7 @@ export function WorkspaceMenuList({
 }): JSX.Element {
   return (
     <MenuGroup className="border-b border-[var(--border-1)] p-1.5">
-      <MenuGroupLabel className="text-[10px] font-semibold uppercase tracking-widest text-[var(--muted-foreground-3)]">Workspaces</MenuGroupLabel>
+      <MenuGroupLabel className="text-[12px] font-semibold text-[var(--muted-foreground-3)]">Workspaces</MenuGroupLabel>
       <MenuRadioGroup value={selectedWorkspaceId} onValueChange={(workspaceId) => onSelect(workspaceId)}>
         <MenuRadioItem value="" closeOnSelect className="text-[13px]">
           <span className="flex-1 truncate">Personal workspace</span>

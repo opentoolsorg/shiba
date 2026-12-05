@@ -42,7 +42,7 @@ import {
 } from "./ui/ContextPanel";
 
 const GHOST_BUTTON =
-  "text-[12px] bg-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-[#e4e4e7] dark:border-zinc-800 text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 font-medium py-1.5 px-3 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "text-[12px] bg-transparent hover:bg-[var(--panel)] border border-[var(--border-1)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] font-medium py-1.5 px-3 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const ACCENT_BUTTON =
   "text-[12px] bg-[var(--inverse)] hover:bg-[var(--inverse-hover)] text-[var(--inverse-text)] font-medium py-1.5 px-3 rounded-lg transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const SECONDARY_BUTTON =
@@ -67,7 +67,7 @@ function emailChipClass(status: string): string {
     case "deleted":
       return "text-rose-700 border-rose-300 bg-rose-50 dark:text-rose-400 dark:border-rose-900 dark:bg-rose-950/60";
     default:
-      return "text-[#71717a] border-[#e4e4e7] bg-white dark:text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900";
+      return "text-[var(--muted-foreground-1)] border-[var(--border-1)] bg-[var(--card)]";
   }
 }
 
@@ -166,23 +166,23 @@ function EditableDraftCard({ draft, actionBusy, onSend, onSaved, onOpenApprovals
     <div className="flex items-start justify-between gap-3 mb-2">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted-foreground-2)]">To:</span>
+          <span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">To:</span>
           <span className="font-mono text-[12px] text-[var(--fg)] font-medium truncate">{draft.to_addr}</span>
-          {draft.mailbox ? <span className="text-[10px] font-mono text-[var(--muted-foreground-2)] bg-[var(--input)] border border-[var(--border-1)] rounded px-1.5">via {draft.mailbox}</span> : null}
+          {draft.mailbox ? <span className="text-[12px] font-mono text-[var(--muted-foreground-2)] bg-[var(--input)] border border-[var(--border-1)] rounded px-1.5">via {draft.mailbox}</span> : null}
         </div>
         {editing ? <div className="mt-2 space-y-2">
-          <label className="block text-[11px] font-medium text-[var(--muted-foreground-2)]">To<input className="mt-1 w-full rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-2 py-1.5 text-[13px] text-[var(--fg)]" type="email" value={toAddr} onChange={(event) => setToAddr(event.target.value)} /></label>
-          <label className="block text-[11px] font-medium text-[var(--muted-foreground-2)]">Subject<input className="mt-1 w-full rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-2 py-1.5 text-[13px] text-[var(--fg)]" value={subject} maxLength={500} onChange={(event) => setSubject(event.target.value)} /></label>
+          <label className="block text-[12px] font-medium text-[var(--muted-foreground-2)]">To<input className="mt-1 w-full rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-2 py-1.5 text-[13px] text-[var(--fg)]" type="email" value={toAddr} onChange={(event) => setToAddr(event.target.value)} /></label>
+          <label className="block text-[12px] font-medium text-[var(--muted-foreground-2)]">Subject<input className="mt-1 w-full rounded-lg border border-[var(--border-1)] bg-[var(--input)] px-2 py-1.5 text-[13px] text-[var(--fg)]" value={subject} maxLength={500} onChange={(event) => setSubject(event.target.value)} /></label>
         </div>
           : <h4 className="text-[13px] font-semibold text-[var(--fg)] mt-0.5 truncate">{draft.subject}</h4>}
       </div>
-      <span className={`text-[10px] font-mono uppercase font-bold tracking-wider border rounded-md px-2 py-0.5 shrink-0 ${draftChipClass(draft.status)}`}>{draft.status === "queued" ? "Queued for Approval" : draft.status}</span>
+      <span className={`text-[12px] font-mono font-bold border rounded-md px-2 py-0.5 shrink-0 ${draftChipClass(draft.status)}`}>{draft.status === "queued" ? "Queued for Approval" : draft.status}</span>
     </div>
-    {editing ? <label className="mb-3 block text-[11px] font-medium text-[var(--muted-foreground-2)]">Body<textarea className="mt-1 min-h-32 w-full rounded-lg border border-[var(--border-1)] bg-[var(--input)] p-3 font-mono text-[12px] text-[var(--fg)]" value={body} maxLength={16_384} onChange={(event) => setBody(event.target.value)} /></label>
+    {editing ? <label className="mb-3 block text-[12px] font-medium text-[var(--muted-foreground-2)]">Body<textarea className="mt-1 min-h-32 w-full rounded-lg border border-[var(--border-1)] bg-[var(--input)] p-3 font-mono text-[12px] text-[var(--fg)]" value={body} maxLength={16_384} onChange={(event) => setBody(event.target.value)} /></label>
       : <p className="text-[12px] text-[var(--fg)] font-mono whitespace-pre-wrap bg-[var(--input)] border border-[var(--border-1)] rounded-lg p-3 mb-3 max-h-36 overflow-auto">{draft.body_text}</p>}
     {error ? <p role="alert" className="mb-2 text-[12px] text-[var(--destructive-fg)]">{error}</p> : null}
     <div className="flex items-center justify-between gap-3 flex-wrap">
-      <span className="text-[11px] text-[var(--muted-foreground-2)] font-mono">Last edited {formatTimeAgo(draft.updated_at)}</span>
+      <span className="text-[12px] text-[var(--muted-foreground-2)] font-mono">Last edited {formatTimeAgo(draft.updated_at)}</span>
       {draft.status === "draft" ? <div className="flex flex-wrap items-center gap-2">
         {editing ? <>
           <button type="button" className={ACCENT_BUTTON} disabled={saving || !toAddr.trim() || !subject.trim() || !body.trim()} onClick={() => void save()}>{saving ? "Saving…" : "Save draft"}</button>
@@ -524,19 +524,19 @@ export function InboxTab({
   return (
     <div className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${className}`.trim()}>
       {/* 48px Header row with breadcrumb */}
-      <header className="h-12 min-h-[48px] w-full px-4 border-b border-[#e4e4e7] dark:border-zinc-800 flex items-center justify-between select-none shrink-0 bg-white dark:bg-zinc-900">
+      <header className="h-12 min-h-[48px] w-full px-4 border-b border-[var(--border-1)] flex items-center justify-between select-none shrink-0 bg-[var(--card)]">
         <div className="flex items-center gap-2 min-w-0">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
             <ol className="flex items-center gap-1.5 min-w-0">
-              <li className="text-[14px] text-[#71717a] dark:text-zinc-400 truncate">{scopeLabel}</li>
-              <ChevronRight className="size-3.5 text-[#a1a1aa] dark:text-zinc-500 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              <li className="text-[14px] text-[#71717a] dark:text-zinc-400 truncate">Mailbox</li>
-              <ChevronRight className="size-3.5 text-[#a1a1aa] dark:text-zinc-500 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              <li className="text-[14px] font-medium text-[#0a0a0a] dark:text-zinc-100 truncate" aria-current="page">
+              <li className="text-[14px] text-[var(--muted-foreground-1)] truncate">{scopeLabel}</li>
+              <ChevronRight className="size-3.5 text-[var(--muted-foreground-3)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <li className="text-[14px] text-[var(--muted-foreground-1)] truncate">Mailbox</li>
+              <ChevronRight className="size-3.5 text-[var(--muted-foreground-3)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <li className="text-[14px] font-medium text-[var(--fg)] truncate" aria-current="page">
                 {folderTitle}
               </li>
             </ol>
-            <span className="text-[12px] text-[#71717a] dark:text-zinc-400 select-none shrink-0 font-normal ml-2">
+            <span className="text-[12px] text-[var(--muted-foreground-1)] select-none shrink-0 font-normal ml-2">
               {countLabel}
             </span>
           </nav>
@@ -560,7 +560,7 @@ export function InboxTab({
                 aria-label="Search mail"
                 // biome-ignore lint/a11y/noAutofocus: field is revealed by an explicit user action
                 autoFocus
-                className="h-8 w-48 sm:w-64 rounded-md border border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-zinc-800 px-2.5 text-[12px] text-[#0a0a0a] dark:text-zinc-100 placeholder:text-[#71717a] dark:placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-400 touch:min-h-11"
+                className="h-8 w-48 sm:w-64 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-[12px] text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)] touch:min-h-11"
               />
               <button type="submit" disabled={searching} className={ACCENT_BUTTON}>
                 Search
@@ -572,7 +572,7 @@ export function InboxTab({
                   setSearch("");
                   void loadMail();
                 }}
-                className="size-8 flex items-center justify-center text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                className="size-8 flex items-center justify-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                 aria-label="Close search"
               >
                 <X className="size-4" strokeWidth={1.75} />
@@ -583,7 +583,7 @@ export function InboxTab({
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search mail"
-              className="size-8 rounded-md flex items-center justify-center text-[#71717a] hover:text-[#0a0a0a] hover:bg-[#f4f4f5] dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800 transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="size-8 rounded-md flex items-center justify-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--panel)] transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             >
               <Search className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -595,7 +595,7 @@ export function InboxTab({
             disabled={loading}
             aria-label="Refresh mailbox"
             title="Refresh mailbox"
-            className="size-8 rounded-md flex items-center justify-center text-[#71717a] hover:text-[#0a0a0a] hover:bg-[#f4f4f5] dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800 transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="size-8 rounded-md flex items-center justify-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--panel)] transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
           >
             <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -606,7 +606,7 @@ export function InboxTab({
             aria-expanded={settingsOpen}
             aria-label="Mailbox settings"
             title="Configure mailboxes"
-            className="h-8 px-2.5 rounded-lg border border-[#e4e4e7] dark:border-zinc-800 hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 text-[12px] font-medium text-[#0a0a0a] dark:text-zinc-100 flex items-center gap-1.5 transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="h-8 px-2.5 rounded-lg border border-[var(--border-1)] hover:bg-[var(--panel)] text-[12px] font-medium text-[var(--fg)] flex items-center gap-1.5 transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
           >
             <Settings className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span className="hidden sm:inline">Settings</span>
@@ -671,21 +671,21 @@ export function InboxTab({
         {settingsOpen ? (
           <section
             aria-label="Agent Mailbox Configuration"
-            className="border border-[#e4e4e7] dark:border-zinc-800 rounded-xl bg-[#fafafa] dark:bg-zinc-800/50 p-4 flex flex-col gap-3 shadow-xs"
+            className="border border-[var(--border-1)] rounded-xl bg-[var(--surface-subtle)] p-4 flex flex-col gap-3 shadow-xs"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h4 className="text-[13px] font-semibold text-[#0a0a0a] dark:text-zinc-100">
+                <h4 className="text-[13px] font-semibold text-[var(--fg)]">
                   Mailbox Configuration &amp; Pairing
                 </h4>
-                <p className="text-[12px] text-[#71717a] dark:text-zinc-400 mt-0.5 max-w-xl">
+                <p className="text-[12px] text-[var(--muted-foreground-1)] mt-0.5 max-w-xl">
                   Connect inbound routing addresses to isolated Mailbox Durable Objects. All outbound communications require human verification via the Approvals queue. No provider credentials exist inside execution sandboxes.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(false)}
-                className="size-7 rounded-md flex items-center justify-center text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                className="size-7 rounded-md flex items-center justify-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--panel)] transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                 aria-label="Close settings"
               >
                 <X className="size-4" />
@@ -693,29 +693,29 @@ export function InboxTab({
             </div>
 
             {/* Currently Configured Mailboxes */}
-            <div className="bg-white dark:bg-zinc-900 border border-[#e4e4e7] dark:border-zinc-800 rounded-lg p-3">
-              <h5 className="text-[11px] font-mono uppercase tracking-wider text-[#71717a] dark:text-zinc-400 mb-2">
+            <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-lg p-3">
+              <h5 className="text-[12px] font-mono text-[var(--muted-foreground-1)] mb-2">
                 Active Mailbox Lines
               </h5>
               {mailboxes === null || mailboxes.length === 0 ? (
-                <p className="text-[12px] text-[#71717a] dark:text-zinc-500 italic">No mailboxes registered yet.</p>
+                <p className="text-[12px] text-[var(--muted-foreground-1)] italic">No mailboxes registered yet.</p>
               ) : (
                 <div className="flex flex-col gap-1.5">
                   {mailboxes.map((mb) => (
                     <div
                       key={mb.address}
-                      className="flex items-center justify-between gap-2 text-[12px] bg-[#fafafa] dark:bg-zinc-800 border border-[#e4e4e7] dark:border-zinc-700/60 rounded-md px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2 text-[12px] bg-[var(--surface-subtle)] border border-[var(--border-1)] rounded-md px-2.5 py-1.5"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="size-2 rounded-full bg-emerald-500" />
-                        <span className="font-mono font-medium text-[#0a0a0a] dark:text-zinc-100 truncate">{mb.address}</span>
+                        <span className="font-mono font-medium text-[var(--fg)] truncate">{mb.address}</span>
                         {mb.label ? (
-                          <span className="text-[10px] text-[#71717a] dark:text-zinc-400 bg-white dark:bg-zinc-900 border border-[#e4e4e7] dark:border-zinc-700 rounded px-1.5 py-0.2">
+                          <span className="text-[12px] text-[var(--muted-foreground-1)] bg-[var(--card)] border border-[var(--border-1)] rounded px-1.5 py-0.5">
                             {mb.label}
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-[11px] font-mono text-[#71717a] dark:text-zinc-400 shrink-0">
+                      <span className="text-[12px] font-mono text-[var(--muted-foreground-1)] shrink-0">
                         {mb.agent ? `agent: ${mb.agent}` : "dashboard only"} · registered {formatTimeAgo(mb.created_at)}
                       </span>
                     </div>
@@ -727,10 +727,10 @@ export function InboxTab({
             {/* Two-Step Pairing Form */}
             <div className="border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/20 rounded-lg p-3 flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono uppercase font-bold tracking-wider text-blue-700 dark:text-blue-400">
+                <span className="text-[12px] font-mono font-bold text-blue-700 dark:text-blue-400">
                   {pairingStep === 1 ? "Step 1: Define Mailbox Identity" : "Step 2: Security & Privacy Verification"}
                 </span>
-                <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#71717a] dark:text-zinc-400">
+                <div className="flex items-center gap-1.5 text-[12px] font-mono text-[var(--muted-foreground-1)]">
                   <span className={`size-2 rounded-full ${pairingStep === 1 ? "bg-blue-600 dark:bg-blue-400" : "bg-emerald-500"}`} />
                   <span>Step {pairingStep} of 2</span>
                 </div>
@@ -738,15 +738,15 @@ export function InboxTab({
 
               {pairingStep === 1 ? (
                 <div className="flex flex-col gap-2.5">
-                  <p className="text-[12px] text-[#0a0a0a] dark:text-zinc-200">
+                  <p className="text-[12px] text-[var(--fg)]">
                     Register the address for this mailbox. Incoming mail is stored only after Cloudflare Email Routing is configured to deliver it to this Worker.
                   </p>
-                  <p className="text-[11px] text-[#71717a] dark:text-zinc-400">
+                  <p className="text-[12px] text-[var(--muted-foreground-1)]">
                     Then connect an agent principal and send a test message from another address to confirm it arrives here.
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <label className="text-[11px] font-mono text-[#71717a] dark:text-zinc-400 block mb-1">
+                      <label className="text-[12px] font-mono text-[var(--muted-foreground-1)] block mb-1">
                         Mailbox Address *
                       </label>
                       <input
@@ -756,11 +756,11 @@ export function InboxTab({
                         onChange={(e) => setNewAddress(e.target.value)}
                         placeholder="agent@shiba.dev"
                         aria-label="Mailbox address"
-                        className="w-full text-[12px] font-mono bg-white dark:bg-zinc-900 border border-[#e4e4e7] dark:border-zinc-800 rounded-lg px-2.5 py-1.5 text-[#0a0a0a] dark:text-zinc-100 placeholder:text-[#71717a] focus:outline-none focus:ring-1 focus:ring-zinc-400 touch:min-h-11"
+                        className="w-full text-[12px] font-mono bg-[var(--card)] border border-[var(--border-1)] rounded-lg px-2.5 py-1.5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)] touch:min-h-11"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-mono text-[#71717a] dark:text-zinc-400 block mb-1">
+                      <label className="text-[12px] font-mono text-[var(--muted-foreground-1)] block mb-1">
                         Display label (optional)
                       </label>
                       <input
@@ -769,11 +769,11 @@ export function InboxTab({
                         onChange={(e) => setNewLabel(e.target.value)}
                         placeholder="e.g. Primary Assistant"
                         aria-label="Mailbox label"
-                        className="w-full text-[12px] bg-white dark:bg-zinc-900 border border-[#e4e4e7] dark:border-zinc-800 rounded-lg px-2.5 py-1.5 text-[#0a0a0a] dark:text-zinc-100 placeholder:text-[#71717a] focus:outline-none focus:ring-1 focus:ring-zinc-400 touch:min-h-11"
+                        className="w-full text-[12px] bg-[var(--card)] border border-[var(--border-1)] rounded-lg px-2.5 py-1.5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)] touch:min-h-11"
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="text-[11px] font-mono text-[#71717a] dark:text-zinc-400 block mb-1">
+                      <label className="text-[12px] font-mono text-[var(--muted-foreground-1)] block mb-1">
                         Cloud agent token principal (optional)
                       </label>
                       <input
@@ -783,9 +783,9 @@ export function InboxTab({
                         maxLength={128}
                         placeholder="e.g. claude-code (from mint-token --agent)"
                         aria-label="Cloud agent token principal"
-                        className="w-full text-[12px] font-mono bg-white dark:bg-zinc-900 border border-[#e4e4e7] dark:border-zinc-800 rounded-lg px-2.5 py-1.5 text-[#0a0a0a] dark:text-zinc-100 placeholder:text-[#71717a] focus:outline-none focus:ring-1 focus:ring-zinc-400 touch:min-h-11"
+                        className="w-full text-[12px] font-mono bg-[var(--card)] border border-[var(--border-1)] rounded-lg px-2.5 py-1.5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)] touch:min-h-11"
                       />
-                      <p className="text-[11px] text-[#71717a] dark:text-zinc-500 mt-1">Leave blank for dashboard-only mail. Re-enter an existing address to assign or change its agent.</p>
+                      <p className="text-[12px] text-[var(--muted-foreground-1)] mt-1">Leave blank for dashboard-only mail. Re-enter an existing address to assign or change its agent.</p>
                     </div>
                   </div>
 
@@ -815,14 +815,14 @@ export function InboxTab({
                 </div>
               ) : (
                 <div className="flex flex-col gap-2.5">
-                  <div className="bg-white dark:bg-zinc-900 border border-[#e4e4e7] dark:border-zinc-800 rounded-lg p-3 text-[12px] text-[#0a0a0a] dark:text-zinc-100 flex flex-col gap-1.5">
+                  <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-lg p-3 text-[12px] text-[var(--fg)] flex flex-col gap-1.5">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold">Selected Address:</span>
                       <span className="font-mono text-blue-600 dark:text-blue-400">{newAddress}</span>
-                      {newLabel ? <span className="text-[#71717a] dark:text-zinc-400">({newLabel})</span> : null}
+                      {newLabel ? <span className="text-[var(--muted-foreground-1)]">({newLabel})</span> : null}
                     </div>
                     <div>Cloud agent: <span className="font-mono">{newAgent.trim() || "dashboard only"}</span></div>
-                    <div className="text-[11px] text-[#71717a] dark:text-zinc-400 space-y-1 mt-1 border-t border-[#e4e4e7] dark:border-zinc-800 pt-1.5">
+                    <div className="text-[12px] text-[var(--muted-foreground-1)] space-y-1 mt-1 border-t border-[var(--border-1)] pt-1.5">
                       <p>✓ <strong>Approval-Gated Outbound:</strong> Every draft created by agents requires explicit human sign-off prior to external delivery.</p>
                       <p>✓ <strong>Zero Sandbox Secrets:</strong> Sandboxes cannot access provider credentials or SMTP servers directly.</p>
                       <p>✓ <strong>Isolated Storage:</strong> State is sealed in Cloudflare Durable Objects under sovereign tenancy.</p>
@@ -866,9 +866,9 @@ export function InboxTab({
 
         {/* First mailbox guidance when no mailboxes are registered */}
         {mailboxes !== null && mailboxes.length === 0 ? (
-          <details className="border border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 p-3.5 rounded-xl text-xs text-[#0a0a0a] dark:text-zinc-200">
+          <details className="border border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 p-3.5 rounded-xl text-xs text-[var(--fg)]">
             <summary className="cursor-pointer font-semibold">First mailbox: from setup to a received message</summary>
-            <ol className="mt-2 ml-4 list-decimal space-y-1.5 text-[#71717a] dark:text-zinc-400">
+            <ol className="mt-2 ml-4 list-decimal space-y-1.5 text-[var(--muted-foreground-1)]">
               <li><button type="button" onClick={() => setSettingsOpen(true)} className="text-blue-600 dark:text-blue-400 hover:underline touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Register a mailbox</button> and assign the exact MCP token principal.</li>
               <li><a href="/docs/api/#email-api" className="text-blue-600 dark:text-blue-400 hover:underline">Configure Cloudflare Email Routing</a> for that address to this Worker. Registration does not configure routing.</li>
               <li><a href="/?tab=agents" className="text-blue-600 dark:text-blue-400 hover:underline">Mint and connect an agent token</a> with <code>email:read</code> (and draft/send scopes only if needed).</li>
@@ -879,17 +879,17 @@ export function InboxTab({
 
         {/* Fallback filter switcher if operated standalone (no externalFolder passed) */}
         <div className={`flex flex-wrap items-center gap-2 ${externalFolder === undefined || showFolderSwitcher ? "" : "lg:hidden"}`}>
-        <div role="group" aria-label="Mailbox folders" className={`flex items-center gap-1 bg-[#f4f4f5] dark:bg-zinc-800/80 p-1 rounded-lg w-fit max-w-full overflow-x-auto`}>
+        <div role="group" aria-label="Mailbox folders" className={`flex items-center gap-1 bg-[var(--panel)] p-1 rounded-lg w-fit max-w-full overflow-x-auto`}>
           {(["inbox", "unread", "sent", "drafts", "queued"] as const).map((key) => (
             <button
               key={key}
               type="button"
               onClick={() => setFolder(key)}
               aria-pressed={folder === key}
-              className={`text-[12px] font-medium px-3 py-1 min-h-11 lg:min-h-0 rounded-md transition-all  focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
+              className={`text-[12px] font-medium px-3 py-1 min-h-11 lg:min-h-0 rounded-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
                 folder === key
-                  ? "bg-white text-[#0a0a0a] shadow-xs dark:bg-zinc-900 dark:text-zinc-100"
-                  : "text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100"
+                  ? "bg-[var(--card)] text-[var(--fg)] shadow-xs"
+                  : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
               }`}
             >
               {key.charAt(0).toUpperCase() + key.slice(1)}
@@ -900,7 +900,7 @@ export function InboxTab({
             value={mailbox}
             onChange={(event) => setMailbox(event.target.value)}
             aria-label="Mailbox"
-            className="min-h-11 lg:min-h-0 max-w-full rounded-lg border border-[#e4e4e7] bg-white px-2.5 py-1.5 text-[12px] font-mono text-[#0a0a0a] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="min-h-11 lg:min-h-0 max-w-full rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1.5 text-[12px] font-mono text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
           >
             <option value="">All mailboxes</option>
             {(mailboxes ?? []).map((record) => (
@@ -915,16 +915,16 @@ export function InboxTab({
         {(folder === "drafts" || folder === "queued" || (folder === "inbox" && queuedDraftsCount > 0) || folder === "all") && displayedDrafts.length > 0 ? (
           <section
             aria-label="Drafts requiring human approval"
-            className="border-2 border-amber-400/80 dark:border-amber-600/80 rounded-xl bg-white dark:bg-zinc-900 p-4 shadow-sm flex flex-col gap-3"
+            className="border-2 border-amber-400/80 dark:border-amber-600/80 rounded-xl bg-[var(--card)] p-4 shadow-sm flex flex-col gap-3"
           >
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="size-5 text-amber-600 dark:text-amber-400" />
                 <div>
-                  <h3 className="text-[12px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                  <h3 className="text-[12px] font-bold text-amber-800 dark:text-amber-300">
                     Approval Boundary: Outbound Transmissions
                   </h3>
-                  <p className="text-[12px] text-[#71717a] dark:text-zinc-400">
+                  <p className="text-[12px] text-[var(--muted-foreground-1)]">
                     All outbound emails created by agents must be confirmed by a human operator before delivery.
                   </p>
                 </div>
@@ -969,9 +969,9 @@ export function InboxTab({
         {folder !== "drafts" && folder !== "queued" ? (
           <section aria-label="Inbox messages" className="flex flex-col gap-2">
             {loading ? (
-              <div className="flex flex-col items-center justify-center py-12 border border-dashed border-[#e4e4e7] dark:border-zinc-800 rounded-xl px-4 text-center">
-                <div className="size-6 border-2 border-zinc-400 border-t-zinc-900 dark:border-t-zinc-100 rounded-full animate-spin mb-2" />
-                <p className="text-[#71717a] dark:text-zinc-400 text-xs font-mono">Loading mail…</p>
+              <div className="flex flex-col items-center justify-center py-12 border border-dashed border-[var(--border-1)] rounded-xl px-4 text-center">
+                <div className="size-6 border-2 border-[var(--border-3)] border-t-zinc-900 dark:border-t-zinc-100 rounded-full animate-spin mb-2" />
+                <p className="text-[var(--muted-foreground-1)] text-xs font-mono">Loading mail…</p>
               </div>
             ) : displayedEmails.length === 0 ? (
               search.trim() !== "" ? (
@@ -1036,10 +1036,10 @@ export function InboxTab({
                   return (
                     <li
                       key={email.id}
-                      className={`border rounded-xl bg-white dark:bg-zinc-900 overflow-hidden transition-all shadow-xs ${
+                      className={`border rounded-xl bg-[var(--card)] overflow-hidden transition shadow-xs ${
                         expanded
                           ? "border-blue-500 ring-1 ring-blue-500/20"
-                          : "border-[#e4e4e7] dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+                          : "border-[var(--border-1)] hover:border-[var(--border-3)]"
                       }`}
                     >
                       {/* Collapsed / Row Summary Button */}
@@ -1047,7 +1047,7 @@ export function InboxTab({
                         type="button"
                         onClick={() => void toggleExpanded(email)}
                         aria-expanded={expanded}
-                        className="w-full text-left p-3.5 hover:bg-[#fafafa] dark:hover:bg-zinc-800/50 transition-colors flex flex-col gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                        className="w-full text-left p-3.5 hover:bg-[var(--surface-subtle)] transition-colors flex flex-col gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span
@@ -1058,7 +1058,7 @@ export function InboxTab({
                           />
 
                           <span
-                            className={`text-[10px] font-mono uppercase px-1.5 py-0.2 rounded border shrink-0 ${
+                            className={`text-[12px] font-mono uppercase px-1.5 py-0.5 rounded border shrink-0 ${
                               isInbound
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-900"
                                 : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-400 dark:border-blue-900"
@@ -1069,26 +1069,26 @@ export function InboxTab({
 
                           <span
                             className={`text-[12px] truncate min-w-0 font-mono ${
-                              isUnread ? "text-[#0a0a0a] dark:text-zinc-100 font-bold" : "text-[#71717a] dark:text-zinc-400"
+                              isUnread ? "text-[var(--fg)] font-bold" : "text-[var(--muted-foreground-1)]"
                             }`}
                           >
                             {isInbound ? email.from_addr : `to ${email.to_addr}`}
                           </span>
 
                           {email.mailbox ? (
-                            <span className="text-[10px] font-mono text-[#71717a] dark:text-zinc-400 border border-[#e4e4e7] dark:border-zinc-800 rounded px-1.5 bg-[#fafafa] dark:bg-zinc-800 shrink-0">
+                            <span className="text-[12px] font-mono text-[var(--muted-foreground-1)] border border-[var(--border-1)] rounded px-1.5 bg-[var(--surface-subtle)] shrink-0">
                               {email.mailbox}
                             </span>
                           ) : null}
 
-                          <span className="text-[11px] text-[#71717a] dark:text-zinc-400 font-mono shrink-0 ml-auto">
+                          <span className="text-[12px] text-[var(--muted-foreground-1)] font-mono shrink-0 ml-auto">
                             {formatTimeAgo(email.created_at)}
                           </span>
                         </div>
 
                         <h4
                           className={`text-[13px] truncate pl-4 font-medium ${
-                            isUnread ? "text-[#0a0a0a] dark:text-zinc-100" : "text-[#71717a] dark:text-zinc-400"
+                            isUnread ? "text-[var(--fg)]" : "text-[var(--muted-foreground-1)]"
                           }`}
                         >
                           {email.subject || "(no subject)"}
@@ -1097,34 +1097,34 @@ export function InboxTab({
 
                       {/* Expanded Detail View */}
                       {expanded ? (
-                        <div className="p-4 pt-2 border-t border-[#e4e4e7] dark:border-zinc-800 bg-[#fafafa] dark:bg-zinc-900/60 flex flex-col gap-3">
+                        <div className="p-4 pt-2 border-t border-[var(--border-1)] bg-[var(--surface-subtle)] flex flex-col gap-3">
                           {detailLoading ? (
-                            <div className="py-4 flex items-center justify-center gap-2 text-xs font-mono text-[#71717a] dark:text-zinc-400">
-                              <span className="size-3 border-2 border-zinc-400 border-t-zinc-900 dark:border-t-zinc-100 rounded-full animate-spin" />
+                            <div className="py-4 flex items-center justify-center gap-2 text-xs font-mono text-[var(--muted-foreground-1)]">
+                              <span className="size-3 border-2 border-[var(--border-3)] border-t-zinc-900 dark:border-t-zinc-100 rounded-full animate-spin" />
                               Loading message details…
                             </div>
                           ) : detail !== null ? (
                             <>
                               {/* Metadata Header */}
-                              <div className="bg-white dark:bg-zinc-800/80 border border-[#e4e4e7] dark:border-zinc-700/60 rounded-lg p-3 text-[12px] text-[#0a0a0a] dark:text-zinc-100 flex flex-col gap-1.5 shadow-2xs">
+                              <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-lg p-3 text-[12px] text-[var(--fg)] flex flex-col gap-1.5 shadow-2xs">
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                   <div className="space-y-0.5">
                                     <div className="flex items-center gap-2">
-                                      <span className="text-[10px] font-mono uppercase text-[#71717a] dark:text-zinc-400">From:</span>
+                                      <span className="text-[12px] font-mono uppercase text-[var(--muted-foreground-1)]">From:</span>
                                       <span className="font-mono font-medium">{detail.email?.from_addr || email.from_addr}</span>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                      <span className="text-[10px] font-mono uppercase text-[#71717a] dark:text-zinc-400">To:</span>
+                                      <span className="text-[12px] font-mono uppercase text-[var(--muted-foreground-1)]">To:</span>
                                       <span className="font-mono font-medium">{detail.email?.to_addr || email.to_addr}</span>
                                     </div>
                                   </div>
                                   <div className="flex items-center gap-2">
                                     {email.mailbox ? (
-                                      <span className="text-[10px] font-mono text-[#71717a] dark:text-zinc-400 bg-[#fafafa] dark:bg-zinc-900 border border-[#e4e4e7] dark:border-zinc-800 rounded px-1.5 py-0.5">
+                                      <span className="text-[12px] font-mono text-[var(--muted-foreground-1)] bg-[var(--surface-subtle)] border border-[var(--border-1)] rounded px-1.5 py-0.5">
                                         Mailbox: {email.mailbox}
                                       </span>
                                     ) : null}
-                                    <span className={`text-[10px] font-mono border rounded px-2 py-0.5 ${emailChipClass(detail.email.status)}`}>
+                                    <span className={`text-[12px] font-mono border rounded px-2 py-0.5 ${emailChipClass(detail.email.status)}`}>
                                       {detail.email.status}
                                     </span>
                                   </div>
@@ -1132,8 +1132,8 @@ export function InboxTab({
                               </div>
 
                               {/* Message Body */}
-                              <div className="bg-white dark:bg-zinc-800/80 border border-[#e4e4e7] dark:border-zinc-700/60 rounded-lg p-3.5 shadow-2xs">
-                                <pre className="font-mono text-[12px] text-[#0a0a0a] dark:text-zinc-100 whitespace-pre-wrap break-words leading-relaxed max-h-72 overflow-auto">
+                              <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-lg p-3.5 shadow-2xs">
+                                <pre className="font-mono text-[12px] text-[var(--fg)] whitespace-pre-wrap break-words leading-relaxed max-h-72 overflow-auto">
                                   {detail.email.body_text ?? "(no plain-text body)"}
                                 </pre>
                               </div>
@@ -1141,7 +1141,7 @@ export function InboxTab({
                               {/* Attachments */}
                               {detail.attachments.length > 0 ? (
                                 <div className="flex flex-col gap-1.5">
-                                  <span className="text-[10px] font-mono uppercase text-[#71717a] dark:text-zinc-400">Attachments ({detail.attachments.length})</span>
+                                  <span className="text-[12px] font-mono uppercase text-[var(--muted-foreground-1)]">Attachments ({detail.attachments.length})</span>
                                   <div className="flex flex-wrap gap-2">
                                     {detail.attachments.map((attachment) => (
                                       <a
@@ -1149,12 +1149,12 @@ export function InboxTab({
                                         href={`/api/emails/${encodeURIComponent(detail.email.id)}/attachments/${encodeURIComponent(attachment.part_id)}`}
                                         download={attachment.filename ?? "attachment"}
                                         aria-label={`Download ${attachment.filename ?? attachment.part_id}`}
-                                        className="text-[12px] font-mono text-[#0a0a0a] dark:text-zinc-100 border border-[#e4e4e7] dark:border-zinc-700/60 bg-white dark:bg-zinc-800 rounded-lg px-2.5 py-1.5 flex items-center gap-2 shadow-2xs hover:bg-[#fafafa] dark:hover:bg-zinc-700/50 transition-colors"
+                                        className="text-[12px] font-mono text-[var(--fg)] border border-[var(--border-1)] bg-[var(--card)] rounded-lg px-2.5 py-1.5 flex items-center gap-2 shadow-2xs hover:bg-[var(--surface-subtle)] transition-colors"
                                       >
                                         <span>📎</span>
                                         <span className="font-medium">{attachment.filename ?? attachment.part_id}</span>
                                         {attachment.size !== undefined ? (
-                                          <span className="text-[10px] text-[#71717a] dark:text-zinc-400">({formatBytes(attachment.size)})</span>
+                                          <span className="text-[12px] text-[var(--muted-foreground-1)]">({formatBytes(attachment.size)})</span>
                                         ) : null}
                                       </a>
                                     ))}
@@ -1174,7 +1174,7 @@ export function InboxTab({
                                 <button
                                   type="button"
                                   className={ACCENT_BUTTON}
-                                  onClick={() => setReplyOpen((open) => !open)}
+                                  aria-expanded={replyOpen} onClick={() => setReplyOpen((open) => !open)}
                                 >
                                   {replyOpen ? "Close reply draft" : "Draft reply"}
                                 </button>
@@ -1182,19 +1182,19 @@ export function InboxTab({
 
                               {/* Thread Timeline */}
                               {thread !== null ? (
-                                <div className="border border-[#e4e4e7] dark:border-zinc-700/60 rounded-lg bg-white dark:bg-zinc-800/60 p-3 flex flex-col gap-2 mt-1">
-                                  <h5 className="text-[11px] font-mono uppercase tracking-wider text-[#71717a] dark:text-zinc-400">
+                                <div className="border border-[var(--border-1)] rounded-lg bg-[var(--card)] p-3 flex flex-col gap-2 mt-1">
+                                  <h5 className="text-[12px] font-mono text-[var(--muted-foreground-1)]">
                                     Thread History ({thread.emails.length} messages)
                                   </h5>
                                   <ol className="flex flex-col gap-2 border-l-2 border-blue-400/50 dark:border-blue-700 pl-3 ml-1">
                                     {thread.emails.map((item) => (
                                       <li key={item.id} className="text-[12px] font-mono">
-                                        <div className="flex items-center gap-2 text-[#71717a] dark:text-zinc-400">
-                                          <span className="font-medium text-[#0a0a0a] dark:text-zinc-100">{item.from_addr}</span>
+                                        <div className="flex items-center gap-2 text-[var(--muted-foreground-1)]">
+                                          <span className="font-medium text-[var(--fg)]">{item.from_addr}</span>
                                           <span>·</span>
                                           <span>{formatTimeAgo(item.created_at)}</span>
                                         </div>
-                                        <p className="text-[#0a0a0a] dark:text-zinc-200 text-xs mt-0.5">{item.subject}</p>
+                                        <p className="text-[var(--fg)] text-xs mt-0.5">{item.subject}</p>
                                       </li>
                                     ))}
                                   </ol>
@@ -1208,22 +1208,22 @@ export function InboxTab({
                                     e.preventDefault();
                                     void saveReply();
                                   }}
-                                  className="border-2 border-blue-300 dark:border-blue-800 bg-white dark:bg-zinc-900 rounded-xl p-4 flex flex-col gap-3 shadow-xs"
+                                  className="border-2 border-blue-300 dark:border-blue-800 bg-[var(--card)] rounded-xl p-4 flex flex-col gap-3 shadow-xs"
                                 >
-                                  <div className="flex items-center justify-between gap-2 border-b border-[#e4e4e7] dark:border-zinc-800 pb-2">
+                                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border-1)] pb-2">
                                     <div className="text-[12px] font-mono">
-                                      <span className="text-[#71717a] dark:text-zinc-400">Replying to: </span>
-                                      <span className="font-semibold text-[#0a0a0a] dark:text-zinc-100">{replyAddress(detail.email)}</span>
-                                      <span className="text-[#71717a] dark:text-zinc-400 ml-2">from </span>
+                                      <span className="text-[var(--muted-foreground-1)]">Replying to: </span>
+                                      <span className="font-semibold text-[var(--fg)]">{replyAddress(detail.email)}</span>
+                                      <span className="text-[var(--muted-foreground-1)] ml-2">from </span>
                                       <span className="font-semibold text-blue-600 dark:text-blue-400">{replyMailbox(detail, mailbox) || "(selected mailbox)"}</span>
                                     </div>
-                                    <span className="text-[10px] font-mono text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded px-2 py-0.5">
+                                    <span className="text-[12px] font-mono text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded px-2 py-0.5">
                                       🔒 Approval Gate
                                     </span>
                                   </div>
 
-                                  <div className="text-[11px] text-[#71717a] dark:text-zinc-400">
-                                    Subject: <span className="font-mono text-[#0a0a0a] dark:text-zinc-100">{replySubject(detail.email.subject)}</span>
+                                  <div className="text-[12px] text-[var(--muted-foreground-1)]">
+                                    Subject: <span className="font-mono text-[var(--fg)]">{replySubject(detail.email.subject)}</span>
                                   </div>
 
                                   <textarea
@@ -1232,11 +1232,11 @@ export function InboxTab({
                                     rows={5}
                                     placeholder="Compose reply message here. Saved drafts require human review before dispatch…"
                                     aria-label="Reply message body"
-                                    className="w-full text-xs font-mono bg-[#fafafa] dark:bg-zinc-800 border border-[#e4e4e7] dark:border-zinc-700 rounded-lg p-3 text-[#0a0a0a] dark:text-zinc-100 placeholder:text-[#71717a] focus:outline-none focus:ring-1 focus:ring-zinc-400 touch:min-h-11"
+                                    className="w-full text-xs font-mono bg-[var(--surface-subtle)] border border-[var(--border-1)] rounded-lg p-3 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)] touch:min-h-11"
                                   />
 
                                   <div className="flex items-center justify-between gap-2 pt-1">
-                                    <p className="text-[11px] text-[#71717a] dark:text-zinc-400">
+                                    <p className="text-[12px] text-[var(--muted-foreground-1)]">
                                       Saving stores this in Drafts. You can then submit it to the Approvals queue.
                                     </p>
                                     <div className="flex items-center gap-2">
