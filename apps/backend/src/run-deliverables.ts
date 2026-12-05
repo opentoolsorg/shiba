@@ -329,6 +329,16 @@ function validateResearchCitationClosure(artifacts: readonly { path: string; con
   }
 }
 
+/** Verifier contracts key on canonical workspace-relative names
+ * ("research/sources.json"), while the ephemeral artifact-workspace lane
+ * declares the same files under the out/ capture prefix. Strip exactly one
+ * leading out/ segment so the declared shape cannot decide whether validation
+ * fires; anything else is exact-matched, so unexpected shapes never validate
+ * as ledger files. */
+function canonicalVerifierPath(path: string): string {
+  return path.startsWith("out/") ? path.slice(4) : path;
+}
+
 /** Only the approved paths become artifacts, in the approved order. */
 export async function verifyExpectedDeliverables(
   expected: string[] | undefined,
@@ -383,11 +393,12 @@ export async function verifyExpectedDeliverables(
       }
     }
     const verifier = deliverableVerifierFor(options.verifierKind);
+    const verifierPath = canonicalVerifierPath(path);
     if (verifier?.validateFile) {
-      verifier.validateFile(path, content);
-    } else if (path === "research/sources.json") {
+      verifier.validateFile(verifierPath, content);
+    } else if (verifierPath === "research/sources.json") {
       // Legacy path trigger: research paths validate even when the caller does
-      // not know the verifier kind — behavior unchanged from before the registry.
+      // not know the verifier kind — same canonical-path keying as the registry.
       validateResearchSourceLedger(content);
     }
     const digest = await crypto.subtle.digest("SHA-256", encoded);
@@ -395,12 +406,13 @@ export async function verifyExpectedDeliverables(
     artifacts.push({ path, mediaType: mediaType(path), bytes: encoded.byteLength, sha256, content, ...(encoding ? { encoding } : {}) });
   }
   const verifier = deliverableVerifierFor(options.verifierKind);
+  const canonicalArtifacts = artifacts.map((artifact) => ({ ...artifact, path: canonicalVerifierPath(artifact.path) }));
   if (verifier?.validateCross) {
-    verifier.validateCross(artifacts);
+    verifier.validateCross(canonicalArtifacts);
   } else {
     // Legacy behavior: the closure enforcement ran for any capture carrying both
     // research artifacts, regardless of whether the caller knew the role.
-    validateResearchCitationClosure(artifacts);
+    validateResearchCitationClosure(canonicalArtifacts);
   }
   return artifacts;
 }
