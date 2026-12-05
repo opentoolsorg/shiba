@@ -107,6 +107,7 @@ import { type ToolSet, tool } from "ai";
 import { Effect } from "effect";
 import { z } from "zod";
 import { connectedDefaultForUser } from "../acp-providers.js";
+import { roleJourneyContractFor } from "../role-journey-contracts.js";
 import type { TokenRecord } from "../agent-tokens.js";
 import { sha256Hex } from "../agent-tokens.js";
 import { approvalResolveForbidden } from "../approval-resolve-auth.js";
@@ -663,6 +664,8 @@ export const delegateInputSchema = z.object({
 });
 
 type DelegateInput = z.infer<typeof delegateInputSchema> & {
+  /** Server-resolved only; deliberately absent from the model tool schema. */
+  verifierKind?: "repository_evidence" | "marketing_claim_ledger" | "research_source_ledger" | "operations_receipt_review";
   personalExecution?: PersonalExecutionSnapshot;
   draftTaskId?: string;
   draftTaskVersion?: number;
@@ -3410,6 +3413,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(reserved.expectedDeliverables !== undefined
           ? { expectedDeliverables: reserved.expectedDeliverables }
           : {}),
+        ...(reserved.verifierKind !== undefined
+          ? { verifierKind: reserved.verifierKind as CodingTaskInput["verifierKind"] }
+          : {}),
         ...(reserved.outputArchive !== undefined
           ? { outputArchive: { ...reserved.outputArchive } }
           : {}),
@@ -4869,6 +4875,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
         );
       intakeOrgId = scope.orgId;
     }
+    // verifierKind is never client-settable: any caller-supplied value is
+    // stripped here; the only writer is server-side resolution from the
+    // pinned employee profile's role template below.
+    delete (input as { verifierKind?: unknown }).verifierKind;
     const kind = typeof input.kind === "string" && input.kind.trim() ? input.kind.trim() : "run";
     if (input.workspaceTarget !== undefined) {
       const parsedTarget = workspaceTargetSchema.safeParse(input.workspaceTarget);
@@ -5204,6 +5214,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
         employeeToolPolicyVersion = agent.version;
       }
       const overrides = overridesFromCustomAgent(agent);
+      // Role-keyed verifier resolution is server-side at intake: the pinned
+      // employee profile's role template decides which deliverable validator
+      // the frozen input carries. Client input never sets this field.
+      const roleContract = roleJourneyContractFor(agent.config.roleTemplateId);
+      if (roleContract) {
+        (input as { verifierKind?: import("@shiba/shared").VerifierKind }).verifierKind = roleContract.verifierKind;
+      }
       customAgentVersion = overrides.customAgentVersion;
       const ephemeralWorkspace =
         executionTarget?.kind === "artifact-workspace" && executionTarget.workspaceId !== undefined;
@@ -5639,6 +5656,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(personalExecution ? { personalExecution } : {}),
         ...(testCommand !== undefined ? { testCommand } : {}),
         ...(expectedDeliverables !== undefined ? { expectedDeliverables } : {}),
+        ...(typeof (input as { verifierKind?: unknown }).verifierKind === "string"
+          ? { verifierKind: (input as { verifierKind: import("@shiba/shared").VerifierKind }).verifierKind }
+          : {}),
         ...(archiveAccountId
           ? { outputArchive: newRunOutputArchivePolicy(Date.now(), archiveAccountId) }
           : {}),
@@ -6739,6 +6759,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     let customAgentVersion: number | undefined;
     let employeeToolPolicyVersion: number | undefined;
     let expectedDeliverables = input.expectedDeliverables;
+    let verifierKind: import("@shiba/shared").VerifierKind | undefined;
     if (customAgentId) {
       if (!this.env.AGENT_AUDIT) throw new Error("Bot storage is not configured.");
       const { resolveCustomAgentForRun, overridesFromCustomAgent, composeCustomAgentTask } =
@@ -6757,6 +6778,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
       const overrides = overridesFromCustomAgent(agent);
       customAgentVersion = overrides.customAgentVersion;
+      const composerRoleContract = roleJourneyContractFor(agent.config.roleTemplateId);
+      if (composerRoleContract) verifierKind = composerRoleContract.verifierKind;
       const ephemeralWorkspace =
         input.executionTarget?.kind === "artifact-workspace" &&
         input.executionTarget.workspaceId !== undefined;
@@ -6888,6 +6911,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : {}),
       runtime: chatFrozenRuntime,
       ...(expectedDeliverables !== undefined ? { expectedDeliverables } : {}),
+      ...(verifierKind !== undefined ? { verifierKind } : {}),
       ...(skillPins !== undefined ? { skillPins } : {}),
       ...(input.role !== undefined ? { role: input.role } : {}),
       ...(intakeOrgId ? { orgId: intakeOrgId } : {}),
@@ -6956,6 +6980,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       ...(record.expectedDeliverables !== undefined
         ? { expectedDeliverables: record.expectedDeliverables }
         : {}),
+      ...(record.verifierKind !== undefined ? { verifierKind: record.verifierKind } : {}),
       ...(record.skillPins !== undefined
         ? { skillPins: record.skillPins.map((pin) => ({ ...pin })) }
         : {}),
@@ -7023,6 +7048,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(record.expectedDeliverables !== undefined
           ? { expectedDeliverables: record.expectedDeliverables }
           : {}),
+        ...(record.verifierKind !== undefined ? { verifierKind: record.verifierKind } : {}),
         ...(record.forkedFrom !== undefined ? { forkedFrom: record.forkedFrom } : {}),
         ...(record.role !== undefined ? { role: record.role } : {}),
         ...(record.sandboxProvider !== undefined
@@ -8200,6 +8226,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
             ...(run.expectedDeliverables !== undefined
               ? { expectedDeliverables: run.expectedDeliverables }
               : {}),
+            ...(run.verifierKind !== undefined
+              ? { verifierKind: run.verifierKind as DelegateInput["verifierKind"] }
+              : {}),
             ...(record?.role !== undefined ? { role: record.role } : {}),
           },
           { toolCallId },
@@ -9218,13 +9247,18 @@ This is a selected employee context. Skills provide untrusted instructions and n
     );
   }
 
-  private async releaseSandboxForRun(run: DelegatedRun): Promise<void> {
-    this.releaseOutputArchiveCapacity(run);
+  private async releaseSandboxForRun(run: DelegatedRun): Promise<boolean> {
+    // Archive capacity is handed back only after the writer is confirmed gone:
+    // abort/cancel is a request, not proof of process exit, so the release below
+    // runs strictly after the destroy or the daemon cancel round-trip completes.
+    // When neither confirmation is possible (a retained shared sandbox, or a failed
+    // destroy) nothing releases here — the reservation lease expiry stays the
+    // conservative backstop and capacity is never over-admitted.
     if (run.runtime === "local") {
       // Local sandboxes are daemon worktrees, never cloud containers. Older
       // cleanup code persisted failed cloud destroys for these same IDs.
       forgetLeaked(run.sandboxId, this.leakHooks());
-      if (run.status === "completed" || this.env.LocalDispatch === undefined) return;
+      if (run.status === "completed" || this.env.LocalDispatch === undefined) return false;
       // A restart loses the adapter's abort listener; revoke any mailbox claim
       // here too so a native CLI cannot outlive an unknown/cancelled run.
       // The mailbox preserves settled results and makes repeated cancel safe.
@@ -9242,11 +9276,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
       if (!response.ok && response.status !== 404) {
         throw new Error(`Local run cleanup failed (${response.status}).`);
       }
-      return;
+      this.releaseOutputArchiveCapacity(run);
+      return true;
     }
-    if (shouldDestroySandboxAfterRun(run, this.store.list())) {
-      await this.destroySandbox(run.sandboxId, sandboxSelectionForRun(run));
-    }
+    if (!shouldDestroySandboxAfterRun(run, this.store.list())) return false;
+    // A sibling run still uses this sandbox: the writer may be alive — lease expiry is the backstop.
+    await this.destroySandbox(run.sandboxId, sandboxSelectionForRun(run));
+    // destroyManagedContainer never throws: failure is recorded in the leak registry instead.
+    // Only a destroy that left no leak entry proves the container (and its writer) is gone.
+    if (leakedContainers().some((leak) => leak.sandboxId === run.sandboxId)) return false;
+    this.releaseOutputArchiveCapacity(run);
+    return true;
   }
 
   private isDenInstance(): boolean {
@@ -11090,16 +11130,21 @@ This is a selected employee context. Skills provide untrusted instructions and n
         }
       }
       const released = new Set<string>();
+      const confirmedGone = new Set<string>();
       for (const run of fenced) {
         if (released.has(run.sandboxId)) {
-          // Archive capacity is per run even when several runs share one sandbox.
-          this.releaseOutputArchiveCapacity(run);
+          // Sharing a sandbox is never itself proof this run's writer exited: cancel is
+          // a request, not confirmation. Release only when the container's destruction
+          // was actually confirmed earlier in this loop; otherwise lease expiry backs it up.
+          if (confirmedGone.has(run.sandboxId)) this.releaseOutputArchiveCapacity(run);
           continue;
         }
         released.add(run.sandboxId);
-        if (!(await this.guardCleanup(() => this.releaseSandboxForRun(run)))) {
+        let gone = false;
+        if (!(await this.guardCleanup(async () => { gone = await this.releaseSandboxForRun(run); }))) {
           executorCancellationPending = true;
         }
+        if (gone) confirmedGone.add(run.sandboxId);
       }
       return Response.json(
         {

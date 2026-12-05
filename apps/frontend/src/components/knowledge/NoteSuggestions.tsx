@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/react";
 import type { KnowledgeNote } from "@shiba/shared";
 import { ChevronRight, FileText, Type } from "lucide-react";
+import { ListboxOption, ListboxRoot } from "../ui/Listbox";
 
 const blocks = [
   ["Text", "Plain paragraph", "Basic blocks", ""],
@@ -126,27 +127,27 @@ export function NoteSuggestions({ editor, notes }: { editor: Editor; notes: Know
     <div ref={menuRef} data-testid={trigger.kind === "/" ? "note-slash-menu" : "note-mention-menu"}
       className="fixed z-50 max-h-[340px] w-[300px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-1 text-[13px] shadow-lg"
       style={{ top: trigger.top, left: trigger.left }} onMouseDown={(event) => event.preventDefault()}>
-      {trigger.kind === "/" ? <div role="listbox" aria-label="Insert block">
+      {trigger.kind === "/" ? <ListboxRoot activation="manual" aria-label="Insert block" value={matchingBlocks[index]?.[0] ?? null} onValueChange={() => undefined}>
         {trigger.query && <p className="border-b border-[var(--border-1)] px-2 py-1.5 text-xs text-[var(--muted-foreground-2)]">Filter: {trigger.query}</p>}
         {["Basic blocks", "Table", "Media", "Formatting"].map((group) => {
           const items = matchingBlocks.filter((item) => item[2] === group);
           return items.length ? <div role="group" aria-label={group} key={group}>
             <p className="px-2 pb-1 pt-1.5 text-[11.5px] text-[var(--muted-foreground-2)]">{group}</p>
-            {items.map((item) => <button type="button" role="option" aria-selected={index === matchingBlocks.indexOf(item)} key={item[0]}
+            {items.map((item) => <ListboxOption value={item[0]} aria-selected={index === matchingBlocks.indexOf(item)} key={item[0]}
               className={rowClass(index === matchingBlocks.indexOf(item))} onMouseEnter={() => setIndex(matchingBlocks.indexOf(item))} onClick={() => choose(matchingBlocks.indexOf(item))}>
               <span className="grid size-8 shrink-0 place-items-center rounded-md border border-[var(--border-1)] bg-[var(--card)]"><Type size={16} /></span>
               <span className="min-w-0 flex-1"><span className="block font-medium">{item[0]}</span><span className="block text-[11.5px] text-[var(--muted-foreground-2)]">{item[1]}</span></span>
               <kbd className="text-[12px] text-[var(--muted-light)]">{item[3]}</kbd>
-            </button>)}
+            </ListboxOption>)}
           </div> : null;
         })}
         {!matchingBlocks.length && <p className="px-2 py-2.5 text-[var(--muted-foreground-2)]">No matching blocks</p>}
-      </div> : <>
+      </ListboxRoot> : <>
         {category && <div className="flex gap-2 border-b border-[var(--border-1)] px-2 py-1.5 text-[12px] text-[var(--muted-light)]"><button type="button" onClick={() => setCategory(false)}>All</button><ChevronRight size={12} />Notes<span className="ml-auto">esc to go back</span></div>}
-        <div role="listbox" aria-label="Mention suggestions">
-          {showCategory ? <button type="button" role="option" aria-selected className={rowClass(true)} onClick={() => choose(0)}><FileText size={16} /><span className="flex-1 py-1 font-medium">Notes</span><ChevronRight size={12} /></button> : matchingNotes.map((note, i) => <button type="button" role="option" aria-selected={index === i} key={note.id} className={rowClass(index === i)} onMouseEnter={() => setIndex(i)} onClick={() => choose(i)}><FileText size={14} /><span className="truncate py-1 text-xs font-medium">{note.title}</span></button>)}
+        <ListboxRoot activation="manual" aria-label="Mention suggestions" value={showCategory ? "notes-category" : matchingNotes[index]?.id ?? null} onValueChange={() => undefined}>
+          {showCategory ? <ListboxOption value="notes-category" aria-selected className={rowClass(true)} onClick={() => choose(0)}><FileText size={16} /><span className="flex-1 py-1 font-medium">Notes</span><ChevronRight size={12} /></ListboxOption> : matchingNotes.map((note, i) => <ListboxOption value={note.id} aria-selected={index === i} key={note.id} className={rowClass(index === i)} onMouseEnter={() => setIndex(i)} onClick={() => choose(i)}><FileText size={14} /><span className="truncate py-1 text-xs font-medium">{note.title}</span></ListboxOption>)}
           {!showCategory && !matchingNotes.length && <p className="p-4 text-center text-xs text-[var(--muted-light)]">{trigger.query ? `No results for “${trigger.query}”` : "No notes yet"}</p>}
-        </div>
+        </ListboxRoot>
       </>}
     </div>, document.body,
   );

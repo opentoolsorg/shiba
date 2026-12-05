@@ -573,7 +573,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
             checkCancelled();
           }
           if (result.status === "completed" && input.expectedDeliverables?.length) {
-            const artifacts = await verifyExpectedDeliverables(input.expectedDeliverables, result.files);
+            const artifacts = await verifyExpectedDeliverables(input.expectedDeliverables, result.files, { verifierKind: input.verifierKind });
             const deliverables = await persistRunDeliverables(this.env, input.sandboxId, artifacts);
             result = { ...result, deliverables };
             checkCancelled();

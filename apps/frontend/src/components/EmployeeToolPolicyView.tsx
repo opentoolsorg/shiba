@@ -6,6 +6,7 @@ import { PageHeader, SkeletonLines, StatusNotice } from "./surface";
 import type { AgentPrincipal } from "../types";
 import { EmployeeBrowserProfiles } from "./EmployeeBrowserProfiles";
 import { integrationProviderConnectionsResponseSchema, type IntegrationProviderConnection } from "@shiba/shared";
+import { RadioControl, RadioGroupRoot } from "./ui/Controls";
 
 type Capability = "browser_open" | "browser_read" | "browser_snapshot" | "browser_click" | "browser_type" | "browser_run_steps" | "browser_close" | "gmail_read" | "run_status" | "queue_run" | "send_email" | "knowledge_search" | "knowledge_read" | "integrations.search_actions" | "integrations.execute";
 type Role = "owner" | "admin" | "operator" | "member" | "viewer";
@@ -324,17 +325,16 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
             const level = policy?.levels?.find((item) => item.tool === capability.id);
             if (!level) return null;
             return <div className="mt-3 space-y-2">
-              <div role="radiogroup" aria-label={`Approval level for ${capability.label}`} className="flex flex-wrap items-center gap-2">
+              <RadioGroupRoot aria-label={`Approval level for ${capability.label}`} value={level.level} onValueChange={(next) => { if (next) void changeLevel(capability.id, next as Level); }} className="items-center">
                 <span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Approval</span>
                 {(["ask", "auto", "off"] as Level[]).map((value) => {
                   const allowed = level.allowedLevels.includes(value);
-                  return <button key={value} type="button" role="radio" aria-checked={level.level === value} disabled={busy || !allowed}
+                  return <RadioControl key={value} value={value} disabled={busy || !allowed}
                     title={allowed ? LEVEL_HINTS[value] : "Coding run requests and external writes always need a per-call approval."}
-                    className={`${BUTTON} min-w-14 py-1 ${level.level === value ? "border-[var(--accent-border)] text-[var(--text-link)]" : ""}`}
-                    onClick={() => void changeLevel(capability.id, value)}>{LEVEL_LABELS[value]}</button>;
+                    className={`${BUTTON} min-h-11 min-w-14 rounded-none py-1 data-[checked]:border-[var(--accent-border)] data-[checked]:text-[var(--text-link)]`}>{LEVEL_LABELS[value]}</RadioControl>;
                 })}
                 <span className="text-[12px] text-[var(--muted-foreground-2)]">{LEVEL_HINTS[level.level]}{level.level === level.defaultLevel ? " (default)" : ""}</span>
-              </div>
+              </RadioGroupRoot>
               {level.suggestStanding ? <div className="flex flex-wrap items-center gap-2 border-l-2 border-[var(--accent-border)] pl-3 text-xs text-[var(--fg)]">
                 <span>You approved this {level.recentApprovals} times in the last 14 days. Make it a standing approval?</span>
                 <button type="button" className={`${BUTTON} py-1`} disabled={busy} onClick={() => void changeLevel(capability.id, "auto")}>Switch to Auto</button>

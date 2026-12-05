@@ -268,6 +268,38 @@ describe("mobile navigation", () => {
     expect(onSelectSession).toHaveBeenCalledWith("run-2");
     expect(onClose).toHaveBeenCalledOnce();
   });
+  it("reactivates the already selected thread and closes the sheet", () => {
+    const onSelectSession = vi.fn(),
+      onClose = vi.fn();
+    render(
+      <AppNavRail
+        activeView="settings"
+        onNavigate={vi.fn()}
+        variant="sheet"
+        onClose={onClose}
+        onSelectSession={onSelectSession}
+        selectedSessionId="run-2"
+        sessions={[
+          {
+            id: "run-2",
+            title: "Add audit",
+            repoName: "acme/api",
+            status: "running",
+            updatedAt: 2,
+          },
+        ]}
+      />,
+    );
+    const selected = screen.getByRole("option", { name: /Add audit/ });
+    fireEvent.click(selected);
+    expect(onSelectSession).toHaveBeenCalledWith("run-2");
+    expect(onClose).toHaveBeenCalledOnce();
+    onSelectSession.mockClear();
+    onClose.mockClear();
+    fireEvent.keyDown(selected, { key: "Enter" });
+    expect(onSelectSession).toHaveBeenCalledWith("run-2");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
   it("traps drawer focus and lets the account menu consume Escape first", async () => {
     const onClose = vi.fn();
     render(
