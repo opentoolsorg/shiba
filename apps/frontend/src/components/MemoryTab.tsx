@@ -14,11 +14,11 @@ import { MemoryWikiView } from "./MemoryWikiView";
 import { EmptyState, type Scope } from "./ui/ContextPanel";
 
 const FIELD =
-  "w-full border border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-[#0a0a0a] dark:text-zinc-100 placeholder:text-[#71717a] dark:placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-400 font-sans touch:min-h-11";
+  "w-full border border-[var(--border-1)] bg-[var(--card)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)] font-sans touch:min-h-11";
 const BUTTON =
-  "border border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-zinc-800 px-3 py-1.5 text-xs font-medium text-[#0a0a0a] dark:text-zinc-100 rounded-lg hover:bg-[#f4f4f5] dark:hover:bg-zinc-700 disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--fg)] rounded-lg hover:bg-[var(--panel)] disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const PRIMARY =
-  "bg-[#0a0a0a] dark:bg-zinc-100 text-white dark:text-zinc-900 px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "bg-[var(--fg)] text-[var(--bg)] px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const DANGER =
   "border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/60 disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
@@ -40,7 +40,7 @@ export function sourceChipClass(source: string): string {
     case "email":
       return "text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/50";
     default:
-      return "text-[#71717a] dark:text-zinc-400 border-[#e4e4e7] dark:border-zinc-800 bg-[#fafafa] dark:bg-zinc-800";
+      return "text-[var(--muted-foreground-1)] border-[var(--border-1)] bg-[var(--surface-subtle)]";
   }
 }
 
@@ -359,16 +359,16 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
   return (
     <div className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${className}`.trim()}>
       {/* 48px Header row: Breadcrumb + Actions */}
-      <div className="h-12 border-b border-[#e4e4e7] dark:border-zinc-800 px-4 flex items-center justify-between shrink-0">
+      <div className="h-12 border-b border-[var(--border-1)] px-4 flex items-center justify-between shrink-0">
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-1.5 text-xs font-mono text-[#71717a] dark:text-zinc-400"
+          className="flex items-center gap-1.5 text-xs font-mono text-[var(--muted-foreground-1)]"
         >
           <span>{scopeLabel}</span>
-          <span className="text-[#a1a1aa] dark:text-zinc-600">/</span>
+          <span className="text-[var(--muted-foreground-3)]">/</span>
           <span>Memory</span>
-          <span className="text-[#a1a1aa] dark:text-zinc-600">/</span>
-          <span className="text-[#0a0a0a] dark:text-zinc-100 font-medium">{viewTitle}</span>
+          <span className="text-[var(--muted-foreground-3)]">/</span>
+          <span className="text-[var(--fg)] font-medium">{viewTitle}</span>
         </nav>
 
         <div className="flex items-center gap-1.5">
@@ -376,9 +376,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             type="button"
             onClick={() => setShowSearchInput((prev) => !prev)}
             aria-label="Toggle search input"
-            className="p-1.5 text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100 rounded-md hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            aria-expanded={showSearchInput}
+            className="p-1.5 text-[var(--muted-foreground-1)] hover:text-[var(--fg)] rounded-md hover:bg-[var(--panel)] transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
           >
-            <Search className="size-4" />
+            <Search aria-hidden="true" className="size-4" />
           </button>
           <button
             type="button"
@@ -386,7 +387,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             disabled={loading}
             aria-label="Reload memory"
             title="Reload memory facts and sessions"
-            className="p-1.5 text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100 rounded-md hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 transition-colors disabled:opacity-50 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="p-1.5 text-[var(--muted-foreground-1)] hover:text-[var(--fg)] rounded-md hover:bg-[var(--panel)] transition-colors disabled:opacity-50 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
           >
             <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -397,15 +398,15 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         {/* Controlled views still need section access when their sidebar is hidden. */}
         <nav
           aria-label="Memory sections"
-          className={`${externalView && !sidebarCollapsed ? "lg:hidden " : ""}flex flex-wrap items-center gap-1 bg-[#f4f4f5] dark:bg-zinc-800/80 p-1 rounded-lg border border-[#e4e4e7] dark:border-zinc-800`}
+          className={`${externalView && !sidebarCollapsed ? "lg:hidden " : ""}flex flex-wrap items-center gap-1 bg-[var(--panel)] p-1 rounded-lg border border-[var(--border-1)]`}
         >
           <button
             type="button"
             onClick={() => handleSelectView("facts")}
-            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition-all  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
+            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
               viewMode === "facts"
-                ? "bg-white dark:bg-zinc-900 text-[#0a0a0a] dark:text-zinc-100 shadow-xs font-semibold"
-                : "text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100"
+                ? "bg-[var(--card)] text-[var(--fg)] shadow-xs font-semibold"
+                : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
             }`}
           >
             Banked Facts ({facts.length})
@@ -413,10 +414,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
           <button
             type="button"
             onClick={() => handleSelectView("sessions")}
-            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition-all  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
+            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
               viewMode === "sessions"
-                ? "bg-white dark:bg-zinc-900 text-[#0a0a0a] dark:text-zinc-100 shadow-xs font-semibold"
-                : "text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100"
+                ? "bg-[var(--card)] text-[var(--fg)] shadow-xs font-semibold"
+                : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
             }`}
           >
             Recorded Sessions ({sessions.length})
@@ -424,10 +425,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
           <button
             type="button"
             onClick={() => handleSelectView("wiki")}
-            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition-all  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
+            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
               viewMode === "wiki"
-                ? "bg-white dark:bg-zinc-900 text-[#0a0a0a] dark:text-zinc-100 shadow-xs font-semibold"
-                : "text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100"
+                ? "bg-[var(--card)] text-[var(--fg)] shadow-xs font-semibold"
+                : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
             }`}
           >
             Wiki
@@ -435,10 +436,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
           <button
             type="button"
             onClick={() => handleSelectView("sources")}
-            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition-all  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
+            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
               viewMode === "sources"
-                ? "bg-white dark:bg-zinc-900 text-[#0a0a0a] dark:text-zinc-100 shadow-xs font-semibold"
-                : "text-[#71717a] dark:text-zinc-400 hover:text-[#0a0a0a] dark:hover:text-zinc-100"
+                ? "bg-[var(--card)] text-[var(--fg)] shadow-xs font-semibold"
+                : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
             }`}
           >
             Workspace Memory
@@ -452,12 +453,13 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
               event.preventDefault();
               void runRecall();
             }}
-            className="flex flex-col gap-2.5 border border-[#e4e4e7] dark:border-zinc-800 rounded-xl bg-[#fafafa] dark:bg-zinc-900 p-3 shadow-xs"
+            className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--surface-subtle)] p-3 shadow-xs"
           >
             <div className="flex items-center gap-2">
               <div className="relative flex-1 min-w-0">
                 <input
                   type="search"
+                  aria-label="Search memory"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Recall a fact (e.g. preferences, stack, conventions)…"
@@ -468,7 +470,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                     type="button"
                     onClick={() => setQuery("")}
                     aria-label="Clear input text"
-                    className="absolute inset-y-0 right-0 pr-2 flex items-center text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                    className="absolute inset-y-0 right-0 pr-2 flex items-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                   >
                     <X className="size-3.5" />
                   </button>
@@ -484,7 +486,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                     setQuery("");
                     void load();
                   }}
-                  className="text-xs text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 px-1 font-medium touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                  className="text-xs text-[var(--muted-foreground-1)] hover:text-[var(--fg)] px-1 font-medium touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                 >
                   Clear
                 </button>
@@ -492,10 +494,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             </div>
 
             {viewMode === "facts" || (viewMode === "sessions" && availableAgents.length > 1) ? (
-              <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-[#71717a] dark:text-zinc-400">
+              <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-[var(--muted-foreground-1)]">
                 {viewMode === "facts" ? (
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="uppercase tracking-wider text-[10px] font-mono">Source:</span>
+                    <span className="text-[11px] font-mono">Source:</span>
                     {["all", ...availableSources].map((src) => (
                       <button
                         key={src}
@@ -504,8 +506,8 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                         onClick={() => setSourceFilter(src)}
                         className={`px-2 py-0.5 rounded-md border text-xs font-mono transition-colors  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
                           sourceFilter === src
-                            ? "bg-white dark:bg-zinc-800 text-[#0a0a0a] dark:text-zinc-100 border-[#0a0a0a] dark:border-zinc-400 font-semibold shadow-xs"
-                            : "bg-transparent border-transparent hover:border-[#e4e4e7] dark:hover:border-zinc-700 text-[#71717a] dark:text-zinc-400"
+                            ? "bg-[var(--card)] text-[var(--fg)] border-[#0a0a0a] dark:border-zinc-400 font-semibold shadow-xs"
+                            : "bg-transparent border-transparent hover:border-[var(--border-1)] text-[var(--muted-foreground-1)]"
                         }`}
                       >
                         {src === "all" ? "All" : src.toUpperCase()}
@@ -516,11 +518,11 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
 
                 {availableAgents.length > 1 ? (
                   <div className="flex items-center gap-1.5">
-                    <span className="uppercase tracking-wider text-[10px] font-mono">Employee:</span>
+                    <span className="text-[11px] font-mono">Employee:</span>
                     <select
                       value={agentFilter}
                       onChange={(e) => setAgentFilter(e.target.value)}
-                      className="text-xs font-mono bg-white dark:bg-zinc-800 border border-[#e4e4e7] dark:border-zinc-700 rounded-md px-2 py-0.5 text-[#0a0a0a] dark:text-zinc-100 focus:outline-none touch:min-h-11"
+                      className="text-xs font-mono bg-[var(--card)] border border-[var(--border-1)] rounded-md px-2 py-0.5 text-[var(--fg)] focus:outline-none touch:min-h-11 focus:ring-1 focus:ring-[var(--ring)]"
                     >
                       <option value="all">All employees</option>
                       {availableAgents.map((ag) => (
@@ -605,12 +607,12 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             className="mx-auto flex w-full max-w-3xl flex-col gap-3"
           >
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-semibold uppercase font-mono tracking-wider text-[#71717a] dark:text-zinc-400">
+              <h4 className="text-xs font-semibold font-mono text-[var(--muted-foreground-1)]">
                 {searchActive ? "Recall results" : "Banked Facts"}
               </h4>
               <span
                 aria-live="polite"
-                className="text-xs font-mono text-[#71717a] dark:text-zinc-400"
+                className="text-xs font-mono text-[var(--muted-foreground-1)]"
               >
                 {visibleFacts.length} {visibleFacts.length === 1 ? "fact" : "facts"}
               </span>
@@ -618,7 +620,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
 
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#71717a] dark:text-zinc-400"
+                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--muted-foreground-1)]"
                 aria-hidden="true"
               />
               <input
@@ -634,7 +636,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                   type="button"
                   onClick={() => setFactTextFilter("")}
                   aria-label="Clear fact filter"
-                  className="absolute inset-y-0 right-0 flex w-8 items-center justify-center text-[#71717a] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:text-zinc-100 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                  className="absolute inset-y-0 right-0 flex w-8 items-center justify-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>
@@ -749,25 +751,25 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                         )}
 
                         <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                          <span className="text-[10px] border border-[var(--border-1)] bg-[var(--surface-subtle)] text-[var(--muted-foreground-2)] rounded-full px-2 py-0.5">
+                          <span className="text-[11px] border border-[var(--border-1)] bg-[var(--surface-subtle)] text-[var(--muted-foreground-2)] rounded-full px-2 py-0.5">
                             {fact.source}
                           </span>
 
-                          <span className="text-[10px] text-[var(--muted-foreground-2)] bg-[var(--surface-subtle)] border border-[var(--border-1)] px-2 py-0.5 rounded-full">
+                          <span className="text-[11px] text-[var(--muted-foreground-2)] bg-[var(--surface-subtle)] border border-[var(--border-1)] px-2 py-0.5 rounded-full">
                             @{fact.agent}
                           </span>
 
                           <time
                             dateTime={new Date(fact.created_at).toISOString()}
                             title={new Date(fact.created_at).toLocaleString()}
-                            className="text-[10px] font-mono text-[#71717a] dark:text-zinc-400"
+                            className="text-[11px] font-mono text-[var(--muted-foreground-1)]"
                           >
                             {formatTimeAgo(fact.created_at)}
                           </time>
 
                           {scoreText !== "" ? (
                             <span
-                              className="text-[10px] font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-2 py-0.5 rounded-md font-semibold"
+                              className="text-[11px] font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-2 py-0.5 rounded-md font-semibold"
                               title={`Relevance score: ${scoreText}`}
                             >
                               Score {scoreText}
@@ -837,10 +839,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         {viewMode === "sessions" ? (
           <section aria-label="Recorded Sessions" className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-semibold uppercase font-mono tracking-wider text-[#71717a] dark:text-zinc-400">
+              <h4 className="text-xs font-semibold font-mono text-[var(--muted-foreground-1)]">
                 Recorded Sessions
               </h4>
-              <span className="text-xs font-mono text-[#71717a] dark:text-zinc-400">
+              <span className="text-xs font-mono text-[var(--muted-foreground-1)]">
                 {visibleSessions.length} {visibleSessions.length === 1 ? "session" : "sessions"}
               </span>
             </div>
@@ -871,44 +873,44 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                   return (
                     <li
                       key={session.id}
-                      className={`border rounded-xl bg-white dark:bg-zinc-900 overflow-hidden transition-colors ${
+                      className={`border rounded-xl bg-[var(--card)] overflow-hidden transition-colors ${
                         expanded
                           ? "border-[#0a0a0a] dark:border-zinc-500 shadow-xs"
-                          : "border-[#e4e4e7] dark:border-zinc-800 hover:border-zinc-400"
+                          : "border-[var(--border-1)] hover:border-[var(--border-3)]"
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => setExpandedSession(expanded ? null : session.id)}
                         aria-expanded={expanded}
-                        className="w-full text-left p-3 hover:bg-[#fafafa] dark:hover:bg-zinc-800/50 transition-colors flex items-center gap-2 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                        className="w-full text-left p-3 hover:bg-[var(--surface-subtle)] transition-colors flex items-center gap-2 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                       >
                         <ChevronRight
-                          className={`size-4 text-[#71717a] dark:text-zinc-400 transition-transform shrink-0 ${
+                          className={`size-4 text-[var(--muted-foreground-1)] transition-transform shrink-0 ${
                             expanded ? "rotate-90" : ""
                           }`}
                         />
-                        <span className="text-[10px] font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-1.5 py-0.5 rounded-md font-semibold">
+                        <span className="text-[11px] font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-1.5 py-0.5 rounded-md font-semibold">
                           @{session.agent}
                         </span>
-                        <span className="font-mono text-xs text-[#0a0a0a] dark:text-zinc-100 truncate flex-1">
+                        <span className="font-mono text-xs text-[var(--fg)] truncate flex-1">
                           Session {session.id}
                         </span>
                         <time
                           dateTime={new Date(session.started_at).toISOString()}
                           title={new Date(session.started_at).toLocaleString()}
-                          className="text-[10px] font-mono text-[#71717a] dark:text-zinc-400 shrink-0 ml-auto"
+                          className="text-[11px] font-mono text-[var(--muted-foreground-1)] shrink-0 ml-auto"
                         >
                           {formatTimeAgo(session.started_at)}
                         </time>
                       </button>
                       {expanded ? (
-                        <div className="px-3 pb-3 pt-1 border-t border-[#e4e4e7] dark:border-zinc-800 flex flex-col gap-2">
-                          <div className="flex items-center justify-between text-[10px] font-mono text-[#71717a] dark:text-zinc-400">
+                        <div className="px-3 pb-3 pt-1 border-t border-[var(--border-1)] flex flex-col gap-2">
+                          <div className="flex items-center justify-between text-[11px] font-mono text-[var(--muted-foreground-1)]">
                             <span>Started: {new Date(session.started_at).toLocaleString()}</span>
                             <span>ID: {session.id}</span>
                           </div>
-                          <pre className="font-sans text-xs text-[#0a0a0a] dark:text-zinc-200 bg-[#fafafa] dark:bg-zinc-800/60 p-2.5 rounded-lg border border-[#e4e4e7] dark:border-zinc-800 whitespace-pre-wrap break-words max-h-48 overflow-auto leading-relaxed">
+                          <pre className="font-sans text-xs text-[var(--fg)] bg-[var(--surface-subtle)] p-2.5 rounded-lg border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-48 overflow-auto leading-relaxed">
                             {session.summary}
                           </pre>
                         </div>

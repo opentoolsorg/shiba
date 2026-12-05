@@ -77,7 +77,7 @@ function IntegrationRow({
           href={action.href}
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[var(--accent-border)]/40 hover:bg-[var(--accent)]/5 sm:self-center"
+          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
         >
           {action.label}
         </a>
@@ -85,7 +85,7 @@ function IntegrationRow({
         <button
           type="button"
           onClick={action.onClick}
-          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[var(--accent-border)]/40 hover:bg-[var(--accent)]/5 sm:self-center"
+          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
         >
           {action.label}
         </button>
@@ -105,7 +105,7 @@ function IntegrationGroup({
 }): JSX.Element {
   return (
     <section>
-      <p className="mb-1 text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+      <p className="mb-1 text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
         {title}
       </p>
       <p className="mb-2 text-xs text-[var(--muted-foreground-2)]">{hint}</p>
@@ -850,9 +850,9 @@ function PersonalIntegrationsView({
                 <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {AGENT_TEMPLATES.map((template) => (
                     <article key={template.id} className="flex min-h-44 flex-col rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-4">
-                      <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--muted-foreground-2)]">{template.categories[0]}</span></div>
+                      <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[11px] uppercase text-[var(--muted-foreground-2)]">{template.categories[0]}</span></div>
                       <p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{template.description}</p>
-                      <p className="mt-3 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{template.skills.slice(0, 3).join(" · ") || "Role instructions"}</p>
+                      <p className="mt-3 font-mono text-[11px] text-[var(--muted-foreground-2)]">{template.skills.slice(0, 3).join(" · ") || "Role instructions"}</p>
                       <button type="button" onClick={() => onNavigate?.("custom-agents")} className="mt-auto inline-flex min-h-11 items-center justify-center border border-[var(--primary)] px-3 pt-0 text-xs font-semibold text-[var(--primary)] disabled:opacity-50" disabled={!onNavigate}>Open in Agents</button>
                     </article>
                   ))}
@@ -902,7 +902,7 @@ function PersonalIntegrationsView({
           <McpCoworkerPanel onOpenAgents={() => onNavigate?.("agents")} />
 
           <label className="flex flex-col gap-1">
-            <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+            <span className="text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
               Search integrations
             </span>
             <input

@@ -457,7 +457,7 @@ export function DashboardView({
                           </span>
                         </span>
                         <span className="shiba-overview-run-meta">
-                          <span className={`rounded border px-2 py-0.5 text-[10px] font-medium ${statusChipClass(task.status)}`}>{statusLabel(task.status)}</span>
+                          <span className={`rounded border px-2 py-0.5 text-[11px] font-medium ${statusChipClass(task.status)}`}>{statusLabel(task.status)}</span>
                           <span className="text-[11px] text-[var(--muted-foreground-2)]">{formatTimeAgo(task.updatedAt)}</span>
                         </span>
                       </button>
@@ -531,7 +531,7 @@ export function DashboardView({
                         </span>
                         <span className="shiba-overview-run-meta">
                           <span
-                            className={`rounded border px-2 py-0.5 text-[10px] font-medium ${statusChipClass(run.status)}`}
+                            className={`rounded border px-2 py-0.5 text-[11px] font-medium ${statusChipClass(run.status)}`}
                           >
                             {statusLabel(run.status)}
                           </span>

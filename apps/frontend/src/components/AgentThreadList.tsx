@@ -96,7 +96,7 @@ export function AgentThreadList({
               />
               <ThreadGlyph state={state} done={thread.metadata?.status === "completed"} />
               <span className="min-w-0 flex-1 truncate">{thread.name || "Untitled thread"}</span>
-              <span className={`shrink-0 text-[10px] ${stateText[state]}`}>
+              <span className={`shrink-0 text-[11px] ${stateText[state]}`}>
                 {state !== "idle"
                   ? stateLabel[state]
                   : thread.updatedAt

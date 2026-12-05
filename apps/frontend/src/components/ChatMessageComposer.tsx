@@ -196,7 +196,7 @@ export function ChatMessageComposer({
           placeholder={placeholder}
           rows={1}
           maxLength={8000}
-          className="max-h-40 min-h-12 w-full min-w-0 resize-none bg-transparent px-2 py-2.5 text-sm leading-5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:opacity-60"
+          className="max-h-40 min-h-12 w-full min-w-0 resize-none bg-transparent px-2 py-2.5 text-sm leading-5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:opacity-60 focus:ring-1 focus:ring-[var(--ring)]"
         />
         <div className="flex items-center gap-1 px-0.5 text-[var(--muted-foreground-1)]">
           <Menu>
@@ -334,7 +334,7 @@ export function ChatMessageComposer({
               type="submit"
               disabled={value.trim() === "" || (streaming ? !queue : busy)}
               title={streaming && queue ? "Queue this message to send when the response finishes" : undefined}
-              className="inline-flex size-11 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="inline-flex size-11 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
               aria-label={streaming && queue ? "Queue message" : "Send message"}
             >
               <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />

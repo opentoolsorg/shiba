@@ -198,7 +198,7 @@ export function ExtensionSkillsView({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[#e4e4e7] px-4 select-none dark:border-zinc-800">
+      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] px-4 select-none">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
           <ol className="flex items-center gap-1.5 min-w-0">
             {crumbs.map((crumb, idx) => {
@@ -206,10 +206,10 @@ export function ExtensionSkillsView({
               return (
                 <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
                   {idx > 0 ? (
-                    <ChevronRight className="size-3.5 text-[#71717a] shrink-0 dark:text-zinc-500" strokeWidth={1.5} aria-hidden="true" />
+                    <ChevronRight className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   ) : null}
                   <span
-                    className={isLast ? "truncate text-[14px] font-medium text-[#0a0a0a] dark:text-zinc-100" : "truncate text-[14px] text-[#71717a] dark:text-zinc-400"}
+                    className={isLast ? "truncate text-[14px] font-medium text-[var(--fg)]" : "truncate text-[14px] text-[var(--muted-foreground-1)]"}
                     aria-current={isLast ? "page" : undefined}
                   >
                     {crumb}
@@ -225,7 +225,7 @@ export function ExtensionSkillsView({
             <button
               type="button"
               onClick={onOpenRunSkills}
-              className="inline-flex min-h-11 items-center rounded-md border border-[#e4e4e7] px-2.5 text-xs font-medium text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="inline-flex min-h-11 items-center rounded-md border border-[var(--border-1)] px-2.5 text-xs font-medium text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             >
               Run-attached skills
             </button>
@@ -237,7 +237,7 @@ export function ExtensionSkillsView({
                 setMutationError(null);
                 setDialog({ mode: "create" });
               }}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-[#0a0a0a] px-3 text-xs font-medium text-white shadow-sm hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-sm hover:bg-zinc-800 dark:hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             >
               <Plus className="size-3.5" /> New Skill
             </button>
@@ -245,7 +245,7 @@ export function ExtensionSkillsView({
         </div>
       </header>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#e4e4e7] px-4 py-2.5 dark:border-zinc-800">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-2.5">
         <SegmentedControlRoot
           aria-label="Skill scope"
           value={view}
@@ -255,7 +255,7 @@ export function ExtensionSkillsView({
             setNotice(null);
             setMutationError(null);
           }}
-          className="flex-wrap rounded-md bg-[#f4f4f5] dark:bg-zinc-800/80"
+          className="flex-wrap rounded-md bg-[var(--panel)]"
         >
           <SegmentedControlSelection />
           {VIEWS.map((item) => (
@@ -266,21 +266,21 @@ export function ExtensionSkillsView({
         </SegmentedControlRoot>
 
         <div className="relative ml-auto flex min-w-0 flex-[1_1_12rem] items-center sm:grow-0">
-          <Search className="pointer-events-none absolute left-2.5 size-3.5 text-[#71717a] dark:text-zinc-400" />
+          <Search className="pointer-events-none absolute left-2.5 size-3.5 text-[var(--muted-foreground-1)]" />
           <input
             aria-label="Search skills"
             placeholder="Search skills…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="min-h-11 w-full min-w-0 rounded-md border border-[#e4e4e7] bg-[#f4f4f5] pl-8 pr-2.5 text-xs text-[#0a0a0a] placeholder:text-[#71717a] focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="min-h-11 w-full min-w-0 rounded-md border border-[var(--border-1)] bg-[var(--panel)] pl-8 pr-2.5 text-xs text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--border-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
           />
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-          <aside aria-label="Using skills with employees" className="rounded-lg border border-[#e4e4e7] bg-[#fafafa] p-3.5 text-xs text-[#71717a] dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
-            <p className="font-medium text-[#0a0a0a] dark:text-zinc-100">Skills for your employees</p>
+          <aside aria-label="Using skills with employees" className="rounded-lg border border-[var(--border-1)] bg-[var(--surface-subtle)] p-3.5 text-xs text-[var(--muted-foreground-1)]">
+            <p className="font-medium text-[var(--fg)]">Skills for your employees</p>
             <p className="mt-1">
               Enabled skills can be discovered and read during Work, including connected app tasks. Personal skills stay with your account; Workspace skills are shared with workspace members. Disabled and archived skills are unavailable to agents.
             </p>
@@ -299,7 +299,7 @@ export function ExtensionSkillsView({
           ) : null}
 
           {loading ? (
-            <div role="status" className="flex min-h-52 items-center justify-center text-[#71717a]">
+            <div role="status" className="flex min-h-52 items-center justify-center text-[var(--muted-foreground-1)]">
               <Loader2 className="size-5 animate-spin" />
               <span className="sr-only">Loading skills…</span>
             </div>
@@ -320,7 +320,7 @@ export function ExtensionSkillsView({
                       setMutationError(null);
                       setDialog({ mode: "create" });
                     }}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-[#0a0a0a] px-3 text-xs font-medium text-white shadow-sm hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-sm hover:bg-zinc-800 dark:hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                   >
                     <Plus className="size-3.5" /> New Skill
                   </button>
@@ -378,7 +378,7 @@ function SkillCard({
   const archivedScope = skill.archivedAt !== undefined ? skill.archivedFromScope ?? skill.scope ?? "personal" : skill.scope ?? "personal";
   const scopeLabel = skill.archivedAt !== undefined ? `Archived · ${archivedScope}` : archivedScope === "workspace" ? "Workspace" : "Personal";
   return (
-    <li className="group relative flex min-h-48 flex-col rounded-xl border border-[#e4e4e7] bg-white p-4 shadow-sm transition-all hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700">
+    <li className="group relative flex min-h-48 flex-col rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-sm transition hover:border-[var(--border-3)]">
       <div className="flex min-w-0 items-start gap-3">
         <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
           <Sparkles className="size-4" strokeWidth={1.75} />
@@ -388,23 +388,23 @@ function SkillCard({
           onClick={onEdit}
           className="min-w-0 flex-1 text-left min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
         >
-          <span className="block truncate text-sm font-semibold text-[#0a0a0a] dark:text-zinc-100">{skill.name || "Untitled"}</span>
-          <span className="mt-0.5 line-clamp-2 block text-xs text-[#71717a] dark:text-zinc-400">{skill.description || "No description provided."}</span>
+          <span className="block truncate text-sm font-semibold text-[var(--fg)]">{skill.name || "Untitled"}</span>
+          <span className="mt-0.5 line-clamp-2 block text-xs text-[var(--muted-foreground-1)]">{skill.description || "No description provided."}</span>
         </button>
         <span
           title={skill.enabled ? "Enabled" : "Disabled"}
-          className={`mt-1 size-2 shrink-0 rounded-full ${skill.enabled ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-600"}`}
+          className={`mt-1 size-2 shrink-0 rounded-full ${skill.enabled ? "bg-emerald-500" : "bg-[var(--border-3)]"}`}
         />
       </div>
 
-      <div className="mt-3 flex-1 rounded-md bg-[#f4f4f5] p-2.5 dark:bg-zinc-800/60">
-        <p className="line-clamp-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-[#52525b] dark:text-zinc-400">
+      <div className="mt-3 flex-1 rounded-md bg-[var(--panel)] p-2.5">
+        <p className="line-clamp-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-[var(--muted-foreground-1)]">
           {skill.instructions || "No instructions yet."}
         </p>
       </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-[#e4e4e7] pt-2.5 dark:border-zinc-800">
-        <span className="truncate text-[11px] text-[#71717a] dark:text-zinc-500">
+      <div className="mt-3 flex items-center justify-between border-t border-[var(--border-1)] pt-2.5">
+        <span className="truncate text-[11px] text-[var(--muted-foreground-1)]">
           {scopeLabel}
           {skill.version > 1 ? ` · v${skill.version}` : ""}
         </span>
@@ -416,7 +416,7 @@ function SkillCard({
               title={skill.enabled ? "Disable" : "Enable"}
               disabled={busy}
               onClick={onToggle}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             >
               {skill.enabled ? <ToggleRight className="size-4 text-emerald-600 dark:text-emerald-400" /> : <ToggleLeft className="size-4" />}
             </button>
@@ -426,7 +426,7 @@ function SkillCard({
             aria-label={`${skill.permissions?.canEdit === false ? "View" : "Edit"} ${skill.name}`}
             title={skill.permissions?.canEdit === false ? "View" : "Edit"}
             onClick={onEdit}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
           >
             {skill.permissions?.canEdit === false ? <Eye className="size-3.5" /> : <Pencil className="size-3.5" />}
           </button>
@@ -523,33 +523,33 @@ function SkillDialog({
 
   return (
     <Dialog defaultOpen onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogBackdrop className="bg-black/40 backdrop-blur-[1px]" />
-      <DialogContent initialFocus='input[aria-label="Name"]' className="max-w-xl rounded-xl border-[#e4e4e7] bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
-        <DialogHeader className="shrink-0 border-[#e4e4e7] px-5 py-3.5 dark:border-zinc-800">
+      <DialogBackdrop />
+      <DialogContent initialFocus='input[aria-label="Name"]' className="max-w-xl rounded-xl border-[var(--border-1)] bg-[var(--card)] shadow-xl">
+        <DialogHeader className="shrink-0 border-[var(--border-1)] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-7 items-center justify-center rounded-md bg-[#f4f4f5] text-[#71717a] dark:bg-zinc-800 dark:text-zinc-300">
+            <div className="flex size-7 items-center justify-center rounded-md bg-[var(--panel)] text-[var(--muted-foreground-1)]">
               <Pencil className="size-3.5" />
             </div>
             <div>
-              <DialogTitle className="text-sm text-[#0a0a0a] dark:text-zinc-100">
+              <DialogTitle className="text-sm text-[var(--fg)]">
                 {!canEdit ? "View Skill" : state.mode === "edit" ? "Edit Skill" : "New Skill"}
               </DialogTitle>
-              <DialogDescription className="text-[11px] text-[#71717a] dark:text-zinc-400">
+              <DialogDescription className="text-[11px] text-[var(--muted-foreground-1)]">
                 Instructions your agents can use.
               </DialogDescription>
             </div>
           </div>
           <DialogClose
             aria-label="Close"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
           >
             <X className="size-4" />
           </DialogClose>
         </DialogHeader>
 
         {skill ? (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#e4e4e7] px-5 py-2.5 bg-[#fafafa] dark:border-zinc-800 dark:bg-zinc-900/60">
-            <span className="text-xs text-[#71717a] dark:text-zinc-400">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--border-1)] px-5 py-2.5 bg-[var(--surface-subtle)]">
+            <span className="text-xs text-[var(--muted-foreground-1)]">
               {archived ? "Archived" : scope === "workspace" ? "Shared with the workspace" : "Only you"}
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -560,7 +560,7 @@ function SkillDialog({
                   onClick={() =>
                     void scopeAction(() => onMove(skill, scope === "workspace" ? "personal" : "workspace"))
                   }
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[#e4e4e7] bg-white px-2.5 text-xs text-[#0a0a0a] hover:bg-[#f4f4f5] disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)] hover:bg-[var(--panel)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                 >
                   {scope === "workspace" ? <UserRound className="size-3.5" /> : <Users className="size-3.5" />}
                   {scope === "workspace" ? "Move to Personal" : "Share to Workspace"}
@@ -572,7 +572,7 @@ function SkillDialog({
                       type="button"
                       disabled={actionBusy}
                       onClick={() => void scopeAction(() => onRestore(skill))}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[#e4e4e7] bg-white px-2.5 text-xs text-[#0a0a0a] hover:bg-[#f4f4f5] disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)] hover:bg-[var(--panel)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                     >
                       <RotateCcw className="size-3.5" /> Restore
                     </button>
@@ -582,7 +582,7 @@ function SkillDialog({
                       type="button"
                       disabled={actionBusy}
                       onClick={() => void scopeAction(() => onArchive(skill))}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[#e4e4e7] bg-white px-2.5 text-xs text-[#0a0a0a] hover:bg-[#f4f4f5] disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)] hover:bg-[var(--panel)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                     >
                       <Archive className="size-3.5" /> Archive
                     </button>
@@ -593,33 +593,33 @@ function SkillDialog({
 
         <DialogBody className="flex-1 space-y-4 px-5 py-4">
           <label className="block space-y-1">
-            <span className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">Name</span>
+            <span className="text-xs font-medium text-[var(--fg)]">Name</span>
             <input
               aria-label="Name"
               disabled={!canEdit}
               value={values.name}
               onChange={(e) => update("name", e.target.value)}
               placeholder="My skill"
-              className="min-h-11 w-full rounded-md border border-[#e4e4e7] bg-[#f4f4f5] px-2.5 text-xs text-[#0a0a0a] placeholder:text-[#71717a] focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="min-h-11 w-full rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2.5 text-xs text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--border-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             />
           </label>
 
           <label className="block space-y-1">
-            <span className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">Description</span>
+            <span className="text-xs font-medium text-[var(--fg)]">Description</span>
             <input
               aria-label="Description"
               disabled={!canEdit}
               value={values.description}
               onChange={(e) => update("description", e.target.value)}
               placeholder="What should this skill help with?"
-              className="min-h-11 w-full rounded-md border border-[#e4e4e7] bg-[#f4f4f5] px-2.5 text-xs text-[#0a0a0a] placeholder:text-[#71717a] focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="min-h-11 w-full rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2.5 text-xs text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--border-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             />
           </label>
 
           <label className="block space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">Instructions</span>
-              <span className="text-[11px] text-[#71717a] dark:text-zinc-500">Markdown supported</span>
+              <span className="text-xs font-medium text-[var(--fg)]">Instructions</span>
+              <span className="text-[11px] text-[var(--muted-foreground-1)]">Markdown supported</span>
             </div>
             <textarea
               aria-label="Instructions"
@@ -628,19 +628,19 @@ function SkillDialog({
               value={values.instructions}
               onChange={(e) => update("instructions", e.target.value)}
               placeholder="Markdown is supported."
-              className="w-full resize-y rounded-md border border-[#e4e4e7] bg-[#f4f4f5] p-2.5 font-mono text-xs leading-relaxed text-[#0a0a0a] placeholder:text-[#71717a] focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="w-full resize-y rounded-md border border-[var(--border-1)] bg-[var(--panel)] p-2.5 font-mono text-xs leading-relaxed text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--border-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             />
           </label>
 
-          <div className="flex items-center justify-between rounded-lg border border-[#e4e4e7] p-3 dark:border-zinc-800">
+          <div className="flex items-center justify-between rounded-lg border border-[var(--border-1)] p-3">
             <div>
-              <span className="text-xs font-medium text-[#0a0a0a] dark:text-zinc-200">Active</span>
-              <p className="text-[11px] text-[#71717a] dark:text-zinc-400">
+              <span className="text-xs font-medium text-[var(--fg)]">Active</span>
+              <p className="text-[11px] text-[var(--muted-foreground-1)]">
                 Make this skill available to your agents.
               </p>
             </div>
             {canEdit ? (
-              <label className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-[#71717a] dark:text-zinc-400">
+              <label className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-[var(--muted-foreground-1)]">
                 <SwitchControl
                   aria-label={values.enabled ? "Enabled" : "Disabled"}
                   checked={values.enabled}
@@ -653,12 +653,12 @@ function SkillDialog({
                 <span>{values.enabled ? "Enabled" : "Disabled"}</span>
               </label>
             ) : (
-              <span className="text-xs text-[#71717a]">{values.enabled ? "Enabled" : "Disabled"}</span>
+              <span className="text-xs text-[var(--muted-foreground-1)]">{values.enabled ? "Enabled" : "Disabled"}</span>
             )}
           </div>
         </DialogBody>
 
-        <DialogFooter className="shrink-0 flex-wrap justify-between border-[#e4e4e7] px-5 py-3 dark:border-zinc-800">
+        <DialogFooter className="shrink-0 flex-wrap justify-between border-[var(--border-1)] px-5 py-3">
           <div>
             {skill && canDelete ? (
               <button
@@ -675,7 +675,7 @@ function SkillDialog({
 
           <div className="flex items-center gap-2">
             {error ? <span role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</span> : null}
-            <DialogClose className="inline-flex min-h-11 items-center rounded-md border border-[#e4e4e7] px-3 text-xs font-medium text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#0a0a0a] dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
+            <DialogClose className="inline-flex min-h-11 items-center rounded-md border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
               Cancel
             </DialogClose>
             {canEdit ? (
@@ -684,7 +684,7 @@ function SkillDialog({
                 aria-label={state.mode === "edit" ? "Save" : "Create"}
                 onClick={() => void submit()}
                 disabled={saving}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-[#0a0a0a] px-3 text-xs font-medium text-white shadow-sm hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-sm hover:bg-zinc-800 disabled:opacity-50 dark:hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
               >
                 {saving ? <Loader2 className="size-3.5 animate-spin" /> : saved ? <Check className="size-3.5" /> : null}
                 {saving ? "Saving…" : saved ? "Saved" : state.mode === "edit" ? "Save" : "Create skill"}

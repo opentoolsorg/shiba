@@ -6,9 +6,9 @@ import ThemedScreenshot from '../components/landing/ThemedScreenshot.astro';
 import MarketingPage from '../layouts/MarketingPage.astro';
 
 const repoUrl = 'https://github.com/opentoolsorg/shiba';
-const title = 'Shiba AI employees: Hire AI employees you own. Approve every move.';
+const title = 'Shiba: AI employees you own and approve';
 const description =
-  'The workspace for your AI employees. Hire AI employees you own. Approve every move. Every run leaves a receipt. Shiba is open source and runs on your own servers.';
+  'Open-source AI employees for engineering, marketing, research and operations. Approve each plan before it runs, then review the pull request or files it returns. Runs on infrastructure you control.';
 
 const schema = [
   {
@@ -34,9 +34,9 @@ const schema = [
 ];
 
 const steps = [
-  { n: '01', t: 'Describe the task', d: 'Name the output: a code change, campaign draft, or account brief. Pick the repository or private workspace it works in.' },
-  { n: '02', t: 'Review the proposal', d: 'See the exact files, branch and actions before anything runs. Approve or reject the request.' },
-  { n: '03', t: 'Keep the decision', d: 'Shiba returns a pull request and checks. Publishing and sending stay a separate, human step.' },
+  { t: 'Brief it', d: 'Say what you want back (a code change, a campaign draft, an account brief) and where the work happens: a GitHub repository or a private workspace.' },
+  { t: 'Approve the plan', d: 'Shiba shows the task, the branch or workspace, the model, and the output it will produce. No workspace run starts until you approve it.' },
+  { t: 'Review what comes back', d: 'Code arrives as a pull request with its checks. Drafts arrive as files. Merging, publishing and sending stay with you.' },
 ];
 
 const rows = [
@@ -47,26 +47,43 @@ const rows = [
   { k: 'Cost', a: 'Seats plus usage', b: 'Free software; hosting and model usage are yours' },
 ];
 
-const controls = [
-  { t: 'Approval before execution', d: 'Every proposed run waits for a human decision.' },
-  { t: 'Runs on your servers', d: 'Self-hosted on Cloudflare or any server you run, not ours.' },
-  { t: 'You choose where work happens', d: 'Coding tasks use a GitHub repository. File work can use a private workspace when artifact storage is configured.' },
-  { t: 'Auditable source', d: 'AGPL-3.0. Read exactly what the agent can do.' },
-];
-
-const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?: boolean; img?: boolean }> = [
+const faqs: Array<{ q: string; a: string; link?: { href: string; label: string } }> = [
   {
-    span: 'bento-lead',
-    eyebrow: 'The gate',
-    t: 'Nothing runs until you say so.',
-    d: 'Every proposed run arrives as a reviewable request: the task, the workspace, and the exact actions it wants to take. Approve it or reject it. That decision is always yours.',
-    mock: true,
+    q: 'What is Shiba?',
+    a: 'An open-source workspace for AI employees. You give an employee a task, check its plan, approve it, and review what it returns. It runs in infrastructure you control.',
   },
-  { span: 'bento-half', eyebrow: 'Ownership', t: 'Runs on your servers', d: 'Self-hosted on Cloudflare or anywhere you deploy. Credentials, artifacts, and workspace state stay in your installation.' },
-  { span: 'bento-half', eyebrow: 'Team system', t: 'A workforce, not a chatbot', d: 'Built-in engineering, marketing, research and operations employees. Each is a brief you can inspect and shape.', img: true },
-  { span: 'bento-third', eyebrow: 'Context', t: 'Work in the right place', d: 'Repositories for code. Private workspaces for file deliverables.' },
-  { span: 'bento-third', eyebrow: 'Audit trail', t: 'Evidence, not vibes', d: 'Every run reports what changed, which checks ran, and what still needs your eyes.' },
-  { span: 'bento-third', eyebrow: 'Source', t: 'Open by license', d: 'AGPL-3.0. Read what the agent can do before you trust it, or fork it.' },
+  {
+    q: 'How is it different from a chat assistant?',
+    a: 'A chat assistant answers in the conversation. A Shiba employee works in a repository or a file workspace and returns a pull request, checks, or files, with a record of what it changed. You see and approve the plan before it starts.',
+  },
+  {
+    q: 'What does it cost?',
+    a: 'The software is free under AGPL-3.0-only. You pay your hosting provider and the model providers you connect, and usage depends on the model and the size of the task. Planning can use a little model time before you approve a run.',
+    link: { href: '/pricing/', label: 'See managed and commercial options' },
+  },
+  {
+    q: 'Which models can I use?',
+    a: 'Connect OpenAI or Anthropic API keys through AI Gateway. Self-hosted installations can also sign in with a ChatGPT plan.',
+    link: { href: '/docs/model-auth/', label: 'Model authentication modes' },
+  },
+  {
+    q: 'What happens before I approve?',
+    a: 'Shiba drafts the plan and waits. No workspace run starts and nothing is published until you approve. Opening a pull request for merge or sending a message is a separate decision after that.',
+    link: { href: '/docs/approval-gates/', label: 'How approval gates work' },
+  },
+  {
+    q: 'Where does my data live?',
+    a: 'In your installation. Credentials, artifacts and workspace state stay in the deployment you run. Model requests go to the providers you configure.',
+  },
+  {
+    q: 'Do I need GitHub?',
+    a: 'For coding tasks, yes: each coding run works in one GitHub repository. Briefs, drafts and other file work can use a private workspace once artifact storage is configured.',
+  },
+  {
+    q: 'What is not finished yet?',
+    a: 'Engineering, marketing, research and operations are the core employees. Sales, product, design and QA templates exist, but their full journeys are still being verified. Managed hosting prices are not final.',
+    link: { href: '/docs/product-status/', label: 'Current product status' },
+  },
 ];
 ---
 <MarketingPage title={title} description={description} path="/" schema={schema}>
@@ -74,28 +91,24 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     <section class="hero" aria-labelledby="home-title">
       <div class="lp-shell hero-inner" data-motion="hero">
         <div class="hero-copy">
-          <p class="hero-proof">Open source · AGPL-3.0-only · Self-hosted</p>
           <h1 id="home-title" class="hero-title">
             <span class="hero-title-line">Hire AI employees you own.</span>
             <span class="hero-title-line hero-accent">Approve every move.</span>
           </h1>
           <p class="hero-lead">
-            Every run leaves a receipt. Shiba runs code, design, marketing and operations work on infrastructure you control. Brief the work, review the exact input, and approve or reject it before execution.
+            Shiba gives your team AI employees for engineering, marketing, research and operations. Each one proposes a plan, you approve it, and the work comes back as a pull request or files you can review.
           </p>
-          <div class="hero-connect" aria-label="Supported model providers">
-            <span>Connect</span>
-            <span class="provider-chip"><img src="/assets/harnesses/openai.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />ChatGPT</span>
-            <span class="provider-chip provider-claude"><img src="/assets/harnesses/claude.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />Claude</span>
-            <span>or</span>
-            <span class="provider-chip">AI Gateway</span>
-          </div>
           <div class="hero-actions">
             <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open app</a>
-            <a class="lp-btn lp-btn-secondary" href="/pricing/">Pricing</a>
             <a class="lp-btn lp-btn-secondary" href="/docs/self-hosting/">Self-host Shiba</a>
-            <a class="lp-btn lp-btn-secondary" href={repoUrl} target="_blank" rel="noopener noreferrer">Star on GitHub <span aria-hidden="true">↗</span></a>
           </div>
-          <p class="hero-note">Free to self-host · hosting and model usage cost extra · coding tasks need a GitHub repository</p>
+          <div class="hero-connect" role="group" aria-label="Supported model providers">
+            <span>Works with</span>
+            <span class="provider-chip"><img src="/assets/harnesses/openai.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />ChatGPT</span>
+            <span class="provider-chip provider-claude"><img src="/assets/harnesses/claude.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />Claude</span>
+            <span>or any model through AI Gateway</span>
+          </div>
+          <p class="hero-note">Open source under AGPL-3.0 · <a href={repoUrl} target="_blank" rel="noopener noreferrer">Source on GitHub<span aria-hidden="true"> ↗</span></a></p>
         </div>
       </div>
     </section>
@@ -106,69 +119,15 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
       </div>
     </section>
 
-    <section class="proof-strip" aria-label="Proof of control">
-      <div class="lp-shell proof-inner" data-motion="reveal">
-        <div class="proof-metrics">
-          <article><strong>0</strong><span>sandboxes before approval</span></article>
-          <article><strong>1</strong><span>repository scope per coding run</span></article>
-          <article><strong>4</strong><span>built-in employee templates</span></article>
-          <article><strong>100%</strong><span>source available under AGPL-3.0-only</span></article>
-        </div>
-        <div class="platform-strip" aria-label="Platform and workspace surfaces">
-          <span>Runs on Cloudflare</span>
-          <span>Works in GitHub repositories</span>
-          <span>Responds in Slack, Telegram, Discord, and email</span>
-          <span>Extends through reviewed MCP tools</span>
-        </div>
-      </div>
-    </section>
-
     <EmployeeCast />
 
-    <section id="capabilities" class="lp-section lp-band" aria-labelledby="capabilities-title">
+    <section id="approve" class="lp-section lp-band" aria-labelledby="approve-title">
       <div class="lp-shell">
-        <p class="lp-eyebrow">Capabilities</p>
-        <h2 id="capabilities-title" class="lp-h2 section-title">One loop for every kind of work.</h2>
-        <div class="bento">
-          {bento.map((tile, index) => (
-            <article class={`bento-tile ${tile.span} lp-card-lift`} data-motion="reveal" style={`--lp-i:${index}`}>
-              <p class="bento-eyebrow">{tile.eyebrow}</p>
-              <h3>{tile.t}</h3>
-              <p>{tile.d}</p>
-              {tile.img && (
-                <div class="bento-illustration" aria-hidden="true">
-                  <img class="dithered-light" src="/assets/marketing/robot-crew.png" alt="" width="708" height="240" loading="lazy" decoding="async" />
-                  <img class="dithered-dark" src="/assets/marketing/robot-crew-dark.png" alt="" width="708" height="240" loading="lazy" decoding="async" />
-                </div>
-              )}
-              {tile.mock && (
-                <div class="bento-mock" aria-hidden="true">
-                  <div class="bento-mock-card">
-                    <div class="bento-mock-head">
-                      <span class="bento-mock-avatar"><RobotAvatar character="engineering" size="mark" /></span>
-                      <span><strong>Engineering</strong><small>Approval requested</small></span>
-                      <span class="bento-mock-status">Awaiting review</span>
-                    </div>
-                    <h4>Refine the onboarding flow</h4>
-                    <p class="bento-mock-copy">Proposed changes · nothing has run yet</p>
-                    <div class="bento-mock-actions"><span class="bento-mock-approve">Review plan</span><span class="bento-mock-reject">Not now</span></div>
-                  </div>
-                </div>
-              )}
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-
-    <section id="approve" class="lp-section" aria-labelledby="approve-title">
-      <div class="lp-shell">
-        <p class="lp-eyebrow">The approval gate</p>
-        <h2 id="approve-title" class="lp-h2 section-title">Autonomous,<br />not unsupervised.</h2>
+        <h2 id="approve-title" class="lp-h2 section-title">How a task runs.</h2>
         <ol class="steps">
           {steps.map((s, i) => (
-            <li class="step lp-card-lift" data-motion="reveal" style={`--lp-i:${i}`}>
-              <span class="step-num" aria-hidden="true">{s.n}</span>
+            <li class="step" data-motion="reveal" style={`--lp-i:${i}`}>
+              <span class="step-num" aria-hidden="true">{i + 1}</span>
               <h3>{s.t}</h3>
               <p>{s.d}</p>
             </li>
@@ -177,58 +136,53 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
       </div>
     </section>
 
-    <section id="compare" class="lp-section lp-band" aria-labelledby="compare-title">
+    <section id="compare" class="lp-section" aria-labelledby="compare-title">
       <div class="lp-shell">
-        <p class="lp-eyebrow">Why self-host</p>
-        <h2 id="compare-title" class="lp-h2 section-title compare-title">Your employees shouldn't live<br />in someone else's account.</h2>
+        <h2 id="compare-title" class="lp-h2 section-title compare-title">Run it on your own servers.</h2>
+        <p class="section-lead">Hosted agent platforms keep your employees, credentials and history in their account. Shiba keeps them in yours.</p>
         <div class="cmp" data-motion="reveal" role="table" aria-label="Hosted agent platform compared with Shiba">
           <div class="cmp-row cmp-head" role="row">
             <span class="cmp-cell" role="columnheader"><span class="visually-hidden">Aspect</span></span>
-            <span class="cmp-cell cmp-them" role="columnheader">Hosted agent platform</span>
+            <span class="cmp-cell cmp-them" role="columnheader">Typical hosted platform</span>
             <span class="cmp-cell cmp-us" role="columnheader">Shiba</span>
           </div>
           {rows.map((r) => (
             <div class="cmp-row" role="row">
               <span class="cmp-cell cmp-key" role="rowheader">{r.k}</span>
-              <span class="cmp-cell cmp-them" role="cell" data-label="Hosted agent platform">{r.a}</span>
+              <span class="cmp-cell cmp-them" role="cell" data-label="Typical hosted platform">{r.a}</span>
               <span class="cmp-cell" role="cell" data-label="Shiba">{r.b}</span>
             </div>
           ))}
         </div>
-        <p class="cmp-note">Typical hosted-platform pattern, not a claim about one vendor. Verify any vendor against its own terms.</p>
       </div>
     </section>
 
-    <section id="trust" class="lp-section" aria-labelledby="trust-title">
-      <div class="lp-shell trust" data-motion="reveal">
-        <div>
-          <p class="lp-eyebrow">Trust</p>
-          <h2 id="trust-title" class="lp-h2 trust-title">Capable by design.<br />Never in charge.</h2>
-          <p class="trust-lead">Only controls you can inspect in the source. No badges we haven't earned.</p>
-        </div>
-        <ul class="controls">
-          {controls.map((c) => (
-            <li class="control">
-              <span class="control-check" aria-hidden="true">✓</span>
-              <div>
-                <h3>{c.t}</h3>
-                <p>{c.d}</p>
+    <section id="faq" class="lp-section lp-band" aria-labelledby="faq-title">
+      <div class="lp-shell faq">
+        <h2 id="faq-title" class="lp-h2 faq-title">Questions people ask.</h2>
+        <div class="faq-list">
+          {faqs.map((f) => (
+            <details class="faq-item">
+              <summary>{f.q}</summary>
+              <div class="faq-answer">
+                <p>{f.a}</p>
+                {f.link && <a href={f.link.href}>{f.link.label} <span aria-hidden="true">→</span></a>}
               </div>
-            </li>
+            </details>
           ))}
-        </ul>
+        </div>
+        <p class="faq-more">Still have a question? <a href={`${repoUrl}/issues`} target="_blank" rel="noopener noreferrer">Ask on GitHub<span aria-hidden="true"> ↗</span></a></p>
       </div>
     </section>
 
     <section id="cta" class="cta" aria-labelledby="cta-title">
       <div class="lp-shell cta-inner" data-motion="reveal">
         <span class="cta-logo"><RobotAvatar character="shiba" size="mark" /></span>
-        <h2 id="cta-title" class="cta-title">Give the next task a clear place to start.</h2>
+        <h2 id="cta-title" class="cta-title">Start with one task.</h2>
         <p class="cta-lead">Free to self-host. Your servers, your repository, your approval.</p>
         <div class="cta-actions">
           <a class="lp-btn cta-btn cta-btn-solid" href="https://app.tryshiba.dev/tasks/">Open app</a>
           <a class="lp-btn cta-btn cta-btn-outline" href="/docs/self-hosting/">Self-hosting guide</a>
-          <a class="lp-btn cta-btn cta-btn-outline" href={repoUrl} target="_blank" rel="noopener noreferrer">View on GitHub <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>
@@ -273,17 +227,6 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     min-width: 0;
     text-align: center;
   }
-  .hero-proof {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0;
-    color: var(--lp-ink2);
-    font: 600 10px/1.4 var(--lp-font-mono);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-  .hero-proof::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--lp-accent); }
   .hero-title {
     max-width: 760px;
     margin: 22px 0 18px;
@@ -347,91 +290,13 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   .hero-actions .lp-btn-primary {
     box-shadow: 0 4px 14px color-mix(in srgb, var(--lp-accent) 16%, transparent);
   }
-  .hero-actions .lp-btn:nth-child(3) {
-    border-color: transparent;
-    background: transparent;
-    color: var(--lp-ink2);
-    box-shadow: none;
-  }
-  .hero-team {
-    max-width: 720px;
-    margin: 30px auto 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: center;
-    gap: 18px 22px;
-  }
-  .hero-mate {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 9px;
-    color: var(--lp-ink2);
-    font-size: 12px;
-    text-transform: capitalize;
-  }
-  .hero-mate svg { width: 48px; height: 48px; }
-  .hero-mate:nth-child(4) svg { width: 66px; height: 66px; }
   .hero-note {
     max-width: 640px;
     margin: 14px 0 0;
     color: var(--lp-ink2);
-    font: 500 10px/1.6 var(--lp-font-mono);
+    font: 500 11px/1.6 var(--lp-font-mono);
   }
   /* Proof and platform strip */
-  .proof-strip { padding: 0 0 72px; }
-  .proof-inner {
-    max-width: calc(1180px + 2 * var(--lp-gutter));
-    display: grid;
-    gap: 12px;
-  }
-  .proof-metrics {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .proof-metrics article {
-    min-width: 0;
-    padding: 18px 20px;
-    border: 1px solid var(--lp-line);
-    border-radius: var(--radius-card);
-    background: var(--lp-card);
-    box-shadow: var(--lp-shadow);
-  }
-  .proof-metrics strong {
-    display: block;
-    color: var(--lp-accent);
-    font-size: clamp(28px, 3vw, 42px);
-    font-weight: 600;
-    line-height: 1;
-    letter-spacing: -0.05em;
-  }
-  .proof-metrics span {
-    display: block;
-    margin-top: 8px;
-    color: var(--lp-ink2);
-    font: 500 10px/1.45 var(--lp-font-mono);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  .platform-strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    color: var(--lp-ink2);
-    font: 500 11px/1.5 var(--lp-font-mono);
-  }
-  .platform-strip span {
-    display: inline-flex;
-    align-items: center;
-    min-height: 30px;
-    padding: 4px 11px;
-    border: 1px solid var(--lp-line);
-    border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--lp-card) 86%, var(--lp-panel));
-  }
 
   /* Dashboard */
   .dashboard { padding: 24px 0 84px; }
@@ -444,113 +309,6 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   .section-title { max-width: 720px; margin: 0 0 40px; }
   .compare-title { max-width: 760px; }
 
-  /* Bento capability grid */
-  .bento {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 14px;
-  }
-  .bento-tile {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    padding: 28px;
-    border: 1px solid var(--lp-line);
-    border-radius: 22px;
-    background: var(--lp-card);
-  }
-  .bento-lead {
-    grid-column: span 3;
-    grid-row: span 2;
-    border-color: color-mix(in srgb, var(--lp-accent) 22%, var(--lp-line));
-    background: color-mix(in srgb, var(--lp-accent) 7%, var(--lp-card));
-  }
-  .bento-half { grid-column: span 3; }
-  .bento-third { grid-column: span 2; }
-  .bento-eyebrow {
-    margin: 0 0 14px;
-    color: var(--lp-accent);
-    font: 500 11px/1.5 var(--lp-font-mono);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-  .bento-tile h3 {
-    margin: 0 0 10px;
-    color: var(--lp-ink);
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-    text-wrap: balance;
-  }
-  .bento-lead h3 { font-size: 30px; }
-  .bento-tile > p:not(.bento-eyebrow) {
-    margin: 0;
-    color: var(--lp-ink2);
-    font-size: 14px;
-    line-height: 1.6;
-  }
-  .bento-lead .bento-eyebrow { color: var(--lp-accent); }
-  .bento-mock {
-    margin-top: auto;
-    padding-top: 26px;
-  }
-  .bento-illustration {
-    position: relative;
-    margin-top: auto;
-    padding-top: 18px;
-  }
-  .bento-illustration img {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 12px;
-    image-rendering: pixelated;
-  }
-  .bento-illustration .dithered-dark { display: none; }
-  :root[data-theme='dark'] .bento-illustration .dithered-dark { position: absolute; inset: 18px 0 0; display: block; }
-  :root[data-theme='dark'] .bento-illustration .dithered-light { visibility: hidden; }
-  .bento-mock-card {
-    padding: 16px;
-    border: 1px solid var(--lp-line);
-    border-radius: 14px;
-    background: var(--lp-panel);
-    box-shadow: 0 8px 22px -18px color-mix(in srgb, var(--lp-ink) 28%, transparent);
-  }
-  .bento-mock-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--lp-ink);
-    font: 500 12px/1.35 var(--lp-font-sans);
-  }
-  .bento-mock-avatar {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    flex: 0 0 auto;
-    border-radius: 9px;
-    background: color-mix(in srgb, var(--lp-accent) 9%, var(--lp-card));
-  }
-  .bento-mock-avatar svg { width: 22px; height: 22px; }
-  .bento-mock-head > span:nth-child(2) { display: grid; gap: 2px; }
-  .bento-mock-head strong { font-weight: 600; }
-  .bento-mock-head small { color: var(--lp-ink2); font-size: 10px; }
-  .bento-mock-status { margin-left: auto; color: var(--lp-ink2); font: 500 10px/1.4 var(--lp-font-mono); }
-  .bento-mock-card h4 { margin: 16px 0 4px; color: var(--lp-ink); font-size: 17px; letter-spacing: -.02em; }
-  .bento-mock-copy { margin: 0; color: var(--lp-ink2); font-size: 12px; line-height: 1.5; }
-  .bento-mock-actions { display: flex; gap: 8px; margin-top: 14px; }
-  .bento-mock-actions span {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    padding: 0 12px;
-    border-radius: 9px;
-    font: 600 11px/1 var(--lp-font-sans);
-  }
-  .bento-mock-approve { background: var(--lp-accent); color: var(--lp-onaccent); }
-  .bento-mock-reject { border: 1px solid var(--lp-line); color: var(--lp-ink2); }
 
   /* Approval gate */
   .steps {
@@ -571,8 +329,9 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   .step-num {
     display: block;
     margin-bottom: 20px;
-    color: var(--lp-accent);
-    font: 500 12px/1.4 var(--lp-font-mono);
+    color: var(--lp-ink2);
+    font: 500 13px/1.4 var(--lp-font-mono);
+    font-variant-numeric: tabular-nums;
   }
   .step h3 {
     margin: 0 0 10px;
@@ -581,12 +340,77 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     font-weight: 600;
     letter-spacing: -0.025em;
   }
-  .step p,
-  .control p {
+  .step p {
     margin: 0;
     color: var(--lp-ink2);
     font-size: 15px;
     line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  .section-lead {
+    max-width: 60ch;
+    margin: -24px 0 32px;
+    color: var(--lp-ink2);
+    font-size: 17px;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  /* FAQ: native details/summary, keyboard and screen-reader friendly. */
+  .faq {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: 48px;
+    align-items: start;
+  }
+  .faq-title { margin: 0; }
+  .faq-list { border-top: 1px solid var(--lp-line); }
+  .faq-item { border-bottom: 1px solid var(--lp-line); }
+  .faq-item summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 56px;
+    padding: 14px 0;
+    color: var(--lp-ink);
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    list-style: none;
+  }
+  .faq-item summary::-webkit-details-marker { display: none; }
+  .faq-item summary::after {
+    content: '+';
+    flex: none;
+    color: var(--lp-ink2);
+    font: 400 20px/1 var(--lp-font-mono);
+    transition: rotate 150ms ease-out;
+  }
+  .faq-item[open] summary::after { rotate: 45deg; }
+  .faq-item summary:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; border-radius: 4px; }
+  .faq-answer { padding: 0 0 20px; }
+  .faq-answer p {
+    max-width: 62ch;
+    margin: 0;
+    color: var(--lp-ink2);
+    font-size: 15px;
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+  .faq-answer a,
+  .faq-more a,
+  .hero-note a { color: var(--lp-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--lp-line2); }
+  .faq-answer a { display: inline-block; margin-top: 10px; font-size: 14px; }
+  .faq-more { grid-column: 2; margin: 0; color: var(--lp-ink2); font-size: 15px; }
+  @media (max-width: 820px) {
+    .faq { grid-template-columns: 1fr; gap: 24px; }
+    .faq-more { grid-column: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .faq-item summary::after { transition: none; }
   }
 
   /* Comparison */
@@ -624,51 +448,6 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   }
 
   /* Trust */
-  .trust {
-    display: grid;
-    grid-template-columns: 0.9fr 1.1fr;
-    gap: 64px;
-    align-items: start;
-  }
-  .trust-title { margin: 0 0 20px; }
-  .trust-lead {
-    max-width: 440px;
-    margin: 0;
-    color: var(--lp-ink2);
-    font-size: 17px;
-  }
-  .controls {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border: 1px solid var(--lp-line2);
-    border-radius: 20px;
-    background: var(--lp-raised);
-  }
-  .control {
-    display: flex;
-    gap: 16px;
-    padding: 20px 24px;
-  }
-  .control + .control { border-top: 1px solid var(--lp-line); }
-  .control-check {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
-    background: var(--lp-accent);
-    color: var(--lp-onaccent);
-    font: 600 13px/1 var(--lp-font-mono);
-  }
-  .control h3 {
-    margin: 0 0 2px;
-    color: var(--lp-ink);
-    font-size: 16px;
-    font-weight: 600;
-  }
-  .control p { font-size: 14px; }
 
   /* Closing CTA */
   .cta {
@@ -722,12 +501,7 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
     .hero-connect, .hero-actions { justify-content: center; }
     .hero-note { text-align: center; }
     .dashboard { padding: 20px 0 56px; }
-    .proof-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .bento-lead, .bento-half, .bento-third { grid-column: span 2; grid-row: auto; }
-    .bento-lead h3 { font-size: 26px; }
     .steps { grid-template-columns: 1fr; }
-    .trust { grid-template-columns: 1fr; gap: 32px; }
     .cta { padding: 72px 0; }
     .cta-title { font-size: 40px; }
 
@@ -756,14 +530,11 @@ const bento: Array<{ span: string; eyebrow: string; t: string; d: string; mock?:
   @media (max-width: 480px) {
     .hero { padding-top: 44px; }
     .hero-inner { gap: 22px; }
-    .hero-proof { font-size: 9px; letter-spacing: .1em; }
     .hero-title { font-size: clamp(40px, 10.4vw, 48px); line-height: 1.03; }
     .hero-lead { font-size: 16px; }
     .hero-connect { gap: 6px; font-size: 12px; }
     .provider-chip { min-height: 28px; padding-inline: 9px; font-size: 11px; }
     .hero-actions .lp-btn,
     .cta-actions .lp-btn { width: 100%; }
-    .hero-actions .lp-btn:nth-child(3) { width: auto; }
-    .proof-metrics { grid-template-columns: 1fr; }
   }
 </style>

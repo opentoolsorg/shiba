@@ -12,7 +12,7 @@ export function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onT
         onClick={onToggle}
         aria-label={label}
         aria-expanded={!collapsed}
-        className="hidden size-7 shrink-0 items-center justify-center rounded-md text-[var(--icon-muted,#71717a)] transition-colors hover:bg-[var(--secondary,rgba(0,0,0,0.05))] hover:text-[var(--fg,#0a0a0a)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 lg:flex"
+        className="hidden size-7 shrink-0 items-center justify-center rounded-md text-[var(--icon-muted,#71717a)] transition-colors hover:bg-[var(--secondary,rgba(0,0,0,0.05))] hover:text-[var(--fg,#0a0a0a)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] lg:flex"
       >
         <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
       </button>

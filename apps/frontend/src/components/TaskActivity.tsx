@@ -72,7 +72,7 @@ export function TaskActivity({
     <section aria-labelledby="task-activity-heading" className="flex flex-col">
       <h3
         id="task-activity-heading"
-        className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+        className="mb-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400"
       >
         Activity
       </h3>

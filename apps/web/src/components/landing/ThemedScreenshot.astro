@@ -92,7 +92,7 @@ const surfaces = [
 ---
 
 <figure class:list={['lp-shot', className]} data-preview-root>
-  <div class="lp-shot-frame" aria-label="Interactive example product preview showing an approval-first Shiba workflow; no task starts before approval">
+  <div class="lp-shot-frame" role="group" aria-label="Interactive example product preview showing an approval-first Shiba workflow; no task starts before approval">
     <div class="preview-tabbar" role="tablist" aria-label="Choose a product surface">
       <button class="preview-tab is-active" type="button" role="tab" id="surface-tab-dashboard" aria-controls="surface-panel-dashboard" aria-selected="true" data-surface-tab="dashboard">
         <span class="preview-tab-mark preview-tab-shiba"><RobotAvatar character="shiba" size="mark" /></span><span>Dashboard</span>
@@ -288,7 +288,7 @@ const surfaces = [
   .lp-shot-frame { overflow: hidden; background: var(--lp-card); border: 1px solid var(--lp-line); border-radius: 16px; box-shadow: 0 24px 56px -42px color-mix(in srgb, var(--lp-ink) 35%, transparent); }
   .preview-tabbar { display: flex; gap: 6px; overflow-x: auto; padding: 10px; border-bottom: 1px solid var(--lp-line); background: color-mix(in srgb, var(--lp-card) 82%, var(--lp-paper)); scrollbar-width: none; }
   .preview-tabbar::-webkit-scrollbar { display: none; }
-  .preview-tab { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 7px; min-height: 38px; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--lp-ink2); cursor: pointer; font: 500 12px/1 Geist, system-ui, sans-serif; transition: background .18s ease, border-color .18s ease, color .18s ease; }
+  .preview-tab { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 7px; min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--lp-ink2); cursor: pointer; font: 500 12px/1 Geist, system-ui, sans-serif; transition: background .18s ease, border-color .18s ease, color .18s ease; }
   .preview-tab:hover { background: color-mix(in srgb, var(--lp-accent) 5%, var(--lp-card)); color: var(--lp-ink); }
   .preview-tab:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
   .preview-tab.is-active { border-color: color-mix(in srgb, var(--lp-ink) 12%, transparent); background: var(--lp-paper); color: var(--lp-ink); font-weight: 650; }
@@ -373,7 +373,7 @@ const surfaces = [
   .chat-review-pill { background: var(--chat-accent); color: white; }
   .chat-secondary-pill { border: 1px solid var(--surface-line); color: var(--surface-muted); }
   .chat-progress { display: block; width: min(300px,30vw); height: 5px; margin-top: 7px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--surface-text) 12%, transparent); }
-  .chat-progress i { display: block; width: 68%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--chat-accent), color-mix(in srgb, var(--chat-accent) 62%, white)); animation: chat-progress 1.5s ease-in-out 2.2s infinite alternate; }
+  .chat-progress i { display: block; width: 100%; height: 100%; transform: scaleX(.68); transform-origin: left center; border-radius: inherit; background: linear-gradient(90deg, var(--chat-accent), color-mix(in srgb, var(--chat-accent) 62%, white)); animation: chat-progress 1.5s ease-in-out 2.2s infinite alternate; }
   .chat-result { border-color: color-mix(in srgb, #2fbf71 30%, var(--surface-line)); }
   .chat-result .chat-step-icon { background: color-mix(in srgb, #2fbf71 12%, var(--surface-main)); color: #148f54; }
   .chat-input { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; margin: 0 14px 12px; border: 1px solid var(--surface-line); border-radius: 8px; background: var(--surface-composer); color: var(--surface-muted); font-size: 10px; }
@@ -401,7 +401,7 @@ const surfaces = [
   .surface-teams .chat-connection small { color: #616161; }
   .surface-teams .chat-connection > span::after { border-color: #fff; }
   @keyframes preview-rise { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
-  @keyframes chat-progress { from { width: 28%; } to { width: 84%; } }
+  @keyframes chat-progress { from { transform: scaleX(.28); } to { transform: scaleX(.84); } }
   @media (prefers-reduced-motion: reduce) {
     .is-playing .mock-heading-row, .is-playing .mock-metrics article, .is-playing .mock-request, .is-playing .mock-activity, .is-playing .chat-step, .chat-progress i { animation: none !important; }
     .chat-step { opacity: 1; }

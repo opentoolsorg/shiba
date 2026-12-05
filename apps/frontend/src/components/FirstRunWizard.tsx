@@ -54,7 +54,7 @@ function WizardShell({
         <DialogHeader>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-link)]">
+              <div className="text-[11px] font-mono font-semibold text-[var(--text-link)]">
                 Welcome — {step + 1} of {STEPS.length}
               </div>
               <DialogTitle className="mt-0.5 text-base text-[var(--text)]">{current.title}</DialogTitle>
@@ -142,7 +142,7 @@ function ChannelRow({
   children: React.ReactNode;
 }): JSX.Element {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-[var(--border-1)]/60 py-2.5 last:border-b-0">
+    <div className="flex items-start justify-between gap-3 border-b border-[color-mix(in_oklch,var(--border-1)_60%,transparent)] py-2.5 last:border-b-0">
       <div className="min-w-0">
         <div className="text-[13px] font-medium text-[var(--text)]">{name}</div>
         <div className="mt-0.5 text-[11px] leading-snug text-[var(--muted-foreground-2)]">
@@ -315,7 +315,7 @@ export function FirstRunWizard({
         <>
           <Footer step={step} setStep={changeStep} onFinish={dismiss} activated={progress?.activatedAt !== null && progress?.activatedAt !== undefined} saving={savingProgress} />
           {onOpenChecklist || onOpenEnvironments ? (
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-[var(--border-1)]/60 pt-3">
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-[color-mix(in_oklch,var(--border-1)_60%,transparent)] pt-3">
               {onOpenChecklist ? (
                 <button
                   type="button"
@@ -323,7 +323,7 @@ export function FirstRunWizard({
                   onClick={() => {
                     void dismiss(onOpenChecklist);
                   }}
-                  className="font-mono text-[10px] text-[var(--muted-foreground-2)] hover:text-[var(--text)]"
+                  className="font-mono text-[11px] text-[var(--muted-foreground-2)] hover:text-[var(--text)]"
                 >
                   Operator? Open the deployment checklist →
                 </button>
@@ -336,7 +336,7 @@ export function FirstRunWizard({
                   onClick={() => {
                     void dismiss(onOpenEnvironments);
                   }}
-                  className="font-mono text-[10px] text-[var(--muted-foreground-2)] hover:text-[var(--text)]"
+                  className="font-mono text-[11px] text-[var(--muted-foreground-2)] hover:text-[var(--text)]"
                 >
                   Check environment readiness →
                 </button>
@@ -493,7 +493,7 @@ export function FirstRunWizard({
             return (
               <div
                 key={card.id}
-                className="border-b border-[var(--border-1)]/60 py-3 last:border-b-0"
+                className="border-b border-[color-mix(in_oklch,var(--border-1)_60%,transparent)] py-3 last:border-b-0"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -561,13 +561,13 @@ export function FirstRunWizard({
               {roles.map((row) => (
                 <div
                   key={row.role}
-                  className="border-b border-[var(--border-1)]/60 py-2 last:border-b-0"
+                  className="border-b border-[color-mix(in_oklch,var(--border-1)_60%,transparent)] py-2 last:border-b-0"
                 >
                   <div className="text-[13px] font-medium text-[var(--text)]">{row.role}</div>
-                  <div className="mt-0.5 break-words font-mono text-[10px] text-[var(--muted-foreground-2)]">
+                  <div className="mt-0.5 break-words font-mono text-[11px] text-[var(--muted-foreground-2)]">
                     harness: {row.harness || "Not resolved"}
                   </div>
-                  <div className="break-words font-mono text-[10px] text-[var(--muted-foreground-2)]">
+                  <div className="break-words font-mono text-[11px] text-[var(--muted-foreground-2)]">
                     model: {row.model || "Not resolved"}
                   </div>
                   {row.error ? (
@@ -615,7 +615,7 @@ export function FirstRunWizard({
                 <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
                   {template.description}
                 </p>
-                <p className="mt-2 font-mono text-[10px] text-[var(--muted-foreground-2)]">
+                <p className="mt-2 font-mono text-[11px] text-[var(--muted-foreground-2)]">
                   {template.config.expectedDeliverables?.length
                     ? `${template.config.expectedDeliverables.length} suggested deliverables`
                     : "Flexible code deliverables"}
@@ -626,7 +626,7 @@ export function FirstRunWizard({
                     void dismiss(() => onStartEmployeeSetup?.(template));
                   }}
                   disabled={!onStartEmployeeSetup || savingProgress}
-                  className="mt-3 border border-[var(--accent-border)] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[var(--text-link)] disabled:opacity-50"
+                  className="mt-3 border border-[var(--accent-border)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--text-link)] disabled:opacity-50"
                 >
                   Set up {template.label.toLowerCase()} →
                 </button>

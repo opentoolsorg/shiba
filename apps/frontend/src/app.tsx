@@ -5269,7 +5269,7 @@ export function App(): React.JSX.Element {
                   />
                 </svg>
                 <span className="hidden sm:inline">Search and commands</span>
-                <kbd className="hidden rounded border border-[var(--border-1)] px-1 py-0.5 font-mono text-[10px] text-[var(--muted-foreground-2)] sm:inline">
+                <kbd className="hidden rounded border border-[var(--border-1)] px-1 py-0.5 font-mono text-[11px] text-[var(--muted-foreground-2)] sm:inline">
                   ⌘K
                 </kbd>
               </button>
@@ -7475,7 +7475,7 @@ export function App(): React.JSX.Element {
                   </button>
                   <button
                     type="button"
-                    className="px-4 py-2 rounded-[var(--radius-button)] text-sm font-semibold text-white bg-[var(--destructive)] hover:bg-[var(--destructive)]/90 transition-colors shadow-[var(--sh-card)]"
+                    className="px-4 py-2 rounded-[var(--radius-button)] text-sm font-semibold text-white bg-[var(--destructive)] hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-[var(--sh-card)]"
                     onClick={confirmClearAll}
                   >
                     Yes, Clear History

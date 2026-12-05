@@ -172,7 +172,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                     <span className="flex size-7 items-center justify-center" style={{ background: coat }}>
                       <AgentMascot look={{ shape: variant.shape, color: coat, eyes: variant.eyes, acc: variant.acc }} live={false} />
                     </span>
-                    <span className="text-[9px] text-[var(--muted-foreground-2)]">{ACC_LABEL[variant.acc]}</span>
+                    <span className="text-[11px] text-[var(--muted-foreground-2)]">{ACC_LABEL[variant.acc]}</span>
                   </button>
                 );
               })}

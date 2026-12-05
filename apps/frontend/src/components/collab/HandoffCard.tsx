@@ -64,7 +64,7 @@ export function HandoffCard({
       className="mt-2 flex min-h-11 w-full items-center justify-between gap-3 border border-[var(--line)] px-3 py-2 text-left text-sm"
     >
       <span>{label}</span>
-      <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-2)]">{status}</span>
+      <span className="shrink-0 font-mono text-[11px] text-[var(--ink-2)]">{status}</span>
     </button>
   );
 }

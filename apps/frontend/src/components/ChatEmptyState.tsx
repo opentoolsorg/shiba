@@ -98,10 +98,10 @@ export function ChatEmptyState({
     >
       <div className="flex flex-col items-center max-w-xl w-full">
         {/* Serif greeting */}
-        <h1 className="font-serif text-[34px] sm:text-[40px] font-normal tracking-tight text-[#0a0a0a] dark:text-zinc-100 mb-2">
+        <h1 className="font-serif text-[34px] sm:text-[40px] font-normal tracking-tight text-[var(--fg)] mb-2">
           {greeting}
         </h1>
-        <p className="text-[14px] text-[#71717a] dark:text-zinc-400 mb-6">
+        <p className="text-[14px] text-[var(--muted-foreground-1)] mb-6">
           What would you like to build or solve with Shiba today?
         </p>
 
@@ -133,7 +133,7 @@ export function ChatEmptyState({
                 <button
                   type="button"
                   onClick={onOpenSetup}
-                  className="h-7 px-3 rounded-lg text-[12px] font-medium bg-amber-800 text-white hover:bg-amber-900 dark:bg-amber-500 dark:text-zinc-950 dark:hover:bg-amber-400 transition-colors"
+                  className="h-7 px-3 rounded-lg text-[12px] font-medium bg-amber-800 text-[var(--bg)] hover:bg-amber-900 dark:bg-amber-500 dark:hover:bg-amber-400 transition-colors"
                 >
                   Complete setup
                 </button>
@@ -154,7 +154,7 @@ export function ChatEmptyState({
         {/* Suggestion chips */}
         {suggestions.length > 0 ? (
           <div className="flex flex-col items-center gap-2.5 w-full">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-[#a1a1aa] dark:text-zinc-500">
+            <span className="text-[11px] font-medium text-[var(--muted-foreground-3)]">
               Suggestions
             </span>
             <div
@@ -169,10 +169,10 @@ export function ChatEmptyState({
                     key={item.label}
                     type="button"
                     onClick={() => onPick(item.task)}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#e4e4e7] dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-[#f4f4f5] dark:hover:bg-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-[13px] font-medium text-[#0a0a0a] dark:text-zinc-200 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--panel)] hover:border-[var(--border-3)] text-[13px] font-medium text-[var(--fg)] transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
                   >
                     {Icon ? (
-                      <Icon className="size-3.5 text-[#71717a] dark:text-zinc-400 shrink-0" strokeWidth={1.75} />
+                      <Icon className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.75} />
                     ) : null}
                     <span>{item.label}</span>
                   </button>

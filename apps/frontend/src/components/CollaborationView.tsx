@@ -1417,7 +1417,7 @@ function ScopedCollaborationView({
       <div className="flex min-h-full min-w-0 flex-col gap-3 p-3 sm:p-5">
         <header className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-2)]">
+            <p className="font-mono text-[11px] text-[var(--ink-2)]">
               {workspaceId ? "Workspace" : "Personal"} / team chat
             </p>
             <h1 className="font-serif text-2xl">Team conversations</h1>
@@ -1437,7 +1437,7 @@ function ScopedCollaborationView({
         {error && (
           <p
             role="alert"
-            className="min-h-11 rounded-none border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-sm"
+            className="min-h-11 rounded-none border border-[color-mix(in_oklch,var(--danger)_40%,transparent)] bg-[color-mix(in_oklch,var(--danger)_10%,transparent)] p-3 text-sm"
           >
             {error}
             {retryableError && (
@@ -1452,7 +1452,7 @@ function ScopedCollaborationView({
           </p>
         )}
 
-        <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[220px_minmax(0,1fr)] min-h-[70vh]">
+        <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[220px_minmax(0,1fr)] min-h-[70dvh]">
           <RoomRail
             roomListTab={roomListTab}
             tabUnread={tabUnread}
@@ -1491,7 +1491,7 @@ function ScopedCollaborationView({
               <>
                 <div className="border-b border-[var(--line)] px-4 py-3 flex flex-wrap items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--ink-2)]">
+                    <p className="mb-1 font-mono text-[11px] text-[var(--ink-2)]">
                       Group conversation · {detail.room.visibility}
                     </p>
                     <h2 className="break-words font-serif text-xl">{detail.room.title}</h2>
@@ -1515,13 +1515,13 @@ function ScopedCollaborationView({
                       {copyLinkStatus && <p role="status" className="text-xs text-[var(--ink-2)]">{copyLinkStatus}</p>}
                     </div>}
 
-                    <p className="text-[10px] text-[var(--ink-2)]">
+                    <p className="text-[11px] text-[var(--ink-2)]">
                       {members.length} active members
                     </p>
                     <p
                       role="status"
                       aria-label="Room live connection"
-                      className="text-[10px] text-[var(--ink-2)]"
+                      className="text-[11px] text-[var(--ink-2)]"
                     >
                       {realtime.status === "connected"
                         ? "Live updates connected"
@@ -1541,7 +1541,7 @@ function ScopedCollaborationView({
                       </ul>
                     ) : null}
                     <div className="mt-1"><PresenceStack viewers={realtime.viewers} selfViewerId={realtime.viewerId} /></div>
-                    {typing ? <p role="status" aria-label="Typing" className="mt-1 text-[10px] text-[var(--ink-2)]">{typing}</p> : null}
+                    {typing ? <p role="status" aria-label="Typing" className="mt-1 text-[11px] text-[var(--ink-2)]">{typing}</p> : null}
                   </div>
                   <button
                     type="button"
@@ -1550,7 +1550,7 @@ function ScopedCollaborationView({
                   >
                     Request employee work
                   </button>
-                  <div className="w-full border-t border-[var(--line)] pt-2 font-mono text-[10px] text-[var(--ink-2)]">
+                  <div className="w-full border-t border-[var(--line)] pt-2 font-mono text-[11px] text-[var(--ink-2)]">
                     {selectedMessageIds.length} messages · {selectedMemoryIds.length} notes selected
                     for the next approved task
                   </div>
@@ -1572,7 +1572,7 @@ function ScopedCollaborationView({
                       {realtime.viewers.map((viewer) => {
                         const cursor = viewer.cursor;
                         if (!cursor || viewer.viewerId === realtime.viewerId || viewer.label === detail.currentUserId) return null;
-                        return <div key={viewer.viewerId} data-room-cursor-viewer={viewer.viewerId} className="absolute text-[var(--navy)]" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }}><svg aria-hidden="true" width="16" height="19" viewBox="0 0 16 19" className="block"><path d="M1 1V14L5 10L8 17L11 15L7 9H14Z" fill="currentColor" stroke="var(--paper)" strokeWidth="1" /></svg><span className="ml-3 block max-w-40 truncate border border-[var(--line)] bg-[var(--card)] px-1 py-0.5 font-mono text-[9px]">{viewer.label}</span></div>;
+                        return <div key={viewer.viewerId} data-room-cursor-viewer={viewer.viewerId} className="absolute text-[var(--navy)]" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }}><svg aria-hidden="true" width="16" height="19" viewBox="0 0 16 19" className="block"><path d="M1 1V14L5 10L8 17L11 15L7 9H14Z" fill="currentColor" stroke="var(--paper)" strokeWidth="1" /></svg><span className="ml-3 block max-w-40 truncate border border-[var(--line)] bg-[var(--card)] px-1 py-0.5 font-mono text-[11px]">{viewer.label}</span></div>;
                       })}
                     </div>
                     {messageSource?.roomId === detail.room.roomId && !linkedMessage ? (
@@ -1582,7 +1582,7 @@ function ScopedCollaborationView({
                       {[...detail.messages, ...pendingMessages.filter((item) => item.roomId === activeRoomId && !detail.messages.some((saved) => saved.messageId === item.messageId))].map((item) => (
                         <MessageRow key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId)} agent={item.senderKind === "agent"}>
                           {pendingMessages.some((pending) => pending.messageId === item.messageId) ? <span role="status" className="text-xs text-[var(--ink-2)]">Sending…</span> : null}
-                          <div className="mb-2 flex flex-wrap items-center gap-2 text-[10px] text-[var(--ink-2)]">
+                          <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-2)]">
                             <span className="font-semibold text-[var(--ink)]">
                               {item.sourceSlackUserId
                                 ? `Slack user ${item.sourceSlackUserId}`
@@ -1595,7 +1595,7 @@ function ScopedCollaborationView({
                                         member.actorKind === "human",
                                     )?.displayName ?? item.senderUserId)}
                             </span>
-                            <span className="font-mono uppercase text-[9px]">
+                            <span className="font-mono uppercase text-[11px]">
                               {item.sourceSlackUserId
                                 ? "Slack"
                                 : item.senderKind === "agent"
@@ -1604,7 +1604,7 @@ function ScopedCollaborationView({
                             </span>
                             <time
                               dateTime={new Date(item.createdAt).toISOString()}
-                              className="ml-auto shrink-0 font-mono text-[9px]"
+                              className="ml-auto shrink-0 font-mono text-[11px]"
                             >
                               {new Date(item.createdAt).toLocaleString()}
                             </time>
@@ -1613,7 +1613,7 @@ function ScopedCollaborationView({
                           {(item.attachments ?? []).length > 0 ? (
                             <ul aria-label="Attachments" className="mt-2 space-y-1 border border-[var(--line)] bg-[var(--panel-2)] p-2">
                               {(item.attachments ?? []).map((attachment) => (
-                                <li key={attachment.attachmentId} className="flex flex-wrap items-center gap-2 text-[10px] text-[var(--ink-2)]">
+                                <li key={attachment.attachmentId} className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-2)]">
                                   <span className="font-semibold text-[var(--ink)]">{attachment.fileName}</span>
                                   <span>{Math.ceil(attachment.sizeBytes / 1024)} KiB · {attachment.status}</span>
                                   {attachment.downloadUrl ? <a className="min-h-11 px-1 underline" href={attachment.downloadUrl}>Download</a> : null}
@@ -1641,7 +1641,7 @@ function ScopedCollaborationView({
                           {!item.threadRootId ? (
                             <button
                               type="button"
-                              className="mt-2 min-h-11 px-2 text-[10px] underline"
+                              className="mt-2 min-h-11 px-2 text-[11px] underline"
                               onClick={() => setOpenThreadId(item.messageId)}
                             >
                               Open thread
@@ -1654,33 +1654,33 @@ function ScopedCollaborationView({
                             <ToolbarControlButton
                               disabled={busy}
                               onClick={() => reactToMessage(item.messageId)}
-                              className="min-h-11 px-2 text-[10px] underline disabled:opacity-50"
+                              className="min-h-11 px-2 text-[11px] underline disabled:opacity-50"
                             >
                               React
                             </ToolbarControlButton>
                             <ToolbarControlButton
                               disabled={busy}
                               onClick={() => pinMessage(item.messageId)}
-                              className="min-h-11 px-2 text-[10px] underline disabled:opacity-50"
+                              className="min-h-11 px-2 text-[11px] underline disabled:opacity-50"
                             >
                               Pin
                             </ToolbarControlButton>
                             <ToolbarControlButton
                               disabled={busy}
                               onClick={() => saveMessage(item.messageId)}
-                              className="min-h-11 px-2 text-[10px] underline disabled:opacity-50"
+                              className="min-h-11 px-2 text-[11px] underline disabled:opacity-50"
                             >
                               Save
                             </ToolbarControlButton>
                             <ToolbarControlButton
                               disabled={busy}
                               onClick={() => followMessageThread(item.messageId)}
-                              className="min-h-11 px-2 text-[10px] underline disabled:opacity-50"
+                              className="min-h-11 px-2 text-[11px] underline disabled:opacity-50"
                             >
                               Follow thread
                             </ToolbarControlButton>
                           </ToolbarRoot>
-                          <label className="mt-2 flex min-h-11 items-center gap-2 text-[10px] text-[var(--ink-2)]">
+                          <label className="mt-2 flex min-h-11 items-center gap-2 text-[11px] text-[var(--ink-2)]">
                             <input
                               type="checkbox"
                               aria-label={`Include message in next handoff: ${item.body.slice(0, 80)}`}
@@ -1702,7 +1702,7 @@ function ScopedCollaborationView({
                             Include in next handoff
                           </label>
                           {item.sourceRunId && (
-                            <div className="mt-2 border-t border-[var(--line)] pt-2 text-[10px]">
+                            <div className="mt-2 border-t border-[var(--line)] pt-2 text-[11px]">
                               <p>Completed run: {item.sourceRunId}</p>
                               {item.sourceArtifactRefs?.map((artifact) =>
                                 item.sourceHandoffId ? (
@@ -1743,7 +1743,7 @@ function ScopedCollaborationView({
                             </div>
                           )}
                           {item.sourceSlackEventId && (
-                            <p className="mt-2 border-t border-[var(--line)] pt-2 text-[10px]">
+                            <p className="mt-2 border-t border-[var(--line)] pt-2 text-[11px]">
                               Slack source · workspace {item.sourceSlackTeamId} · channel{" "}
                               {item.sourceSlackChannelId} · thread {item.sourceSlackThreadTs} ·
                               event {item.sourceSlackEventId}
@@ -1763,7 +1763,7 @@ function ScopedCollaborationView({
                                   onClick={() =>
                                     queueSlackDeliveryIntent(item.messageId, link.linkId)
                                   }
-                                  className="mt-2 mr-2 min-h-11 text-[10px] underline disabled:opacity-50"
+                                  className="mt-2 mr-2 min-h-11 text-[11px] underline disabled:opacity-50"
                                 >
                                   {link.outboundConfigured
                                     ? `Create Slack delivery intent for #${link.channelId} (not sent)`
@@ -1823,7 +1823,7 @@ function ScopedCollaborationView({
                       >
                         Send
                       </button>
-                      <p className="w-full text-[10px] text-[var(--ink-2)]">
+                      <p className="w-full text-[11px] text-[var(--ink-2)]">
                         Visible to room members. Sending a message does not start an employee run.
                       </p>
                     </form>
@@ -1833,7 +1833,7 @@ function ScopedCollaborationView({
                     <Tabs value={detailTab} onValueChange={(next) => { if (next) setDetailTab(next as DetailTab); }}>
                       <TabsList aria-label="Conversation detail views" className="overflow-x-auto border-[var(--line)]">
                         {DETAIL_TABS.map((tab) => (
-                          <TabsTab key={tab.id} value={tab.id} className="min-h-11 shrink-0 px-3 font-mono text-[10px] data-[selected]:border-[var(--navy)] data-[selected]:text-[var(--ink)]">
+                          <TabsTab key={tab.id} value={tab.id} className="min-h-11 shrink-0 px-3 font-mono text-[11px] data-[selected]:border-[var(--navy)] data-[selected]:text-[var(--ink)]">
                             {tab.label}
                           </TabsTab>
                         ))}
@@ -1850,7 +1850,7 @@ function ScopedCollaborationView({
                               {member.displayName}{" "}
                               <span className="text-[var(--ink-2)]">· {member.role}</span>
                               {member.actorKind === "human" && member.status !== "removed" && memberLastSeen.scope === presenceScope && memberLastSeen.seen[member.userId] ? (
-                                <span className="block text-[10px] text-[var(--ink-2)]">
+                                <span className="block text-[11px] text-[var(--ink-2)]">
                                   {realtime.viewers.some((viewer) => viewer.actorKind === "human" && viewer.label === member.userId && viewer.status === "online") ? "online" : realtime.viewers.some((viewer) => viewer.actorKind === "human" && viewer.label === member.userId) ? "away" : "offline"} · Last seen {new Date(memberLastSeen.seen[member.userId]!).toLocaleString()}
                                 </span>
                               ) : null}
@@ -1942,7 +1942,7 @@ function ScopedCollaborationView({
                         </p>
                       )}
                       {canManageMembers && (
-                        <p className="mt-3 text-[10px] text-[var(--ink-2)]">
+                        <p className="mt-3 text-[11px] text-[var(--ink-2)]">
                           Add an employee explicitly to this group. Their private conversations and
                           memory are not imported.
                         </p>
@@ -1977,7 +1977,7 @@ function ScopedCollaborationView({
 
                     <TabsPanel value="context" id="collaboration-panel-context" keepMounted className="p-3">
                       <h3 className="mb-2 text-xs font-semibold">Shared room notes</h3>
-                      <p className="mb-2 text-[10px] text-[var(--ink-2)]">
+                      <p className="mb-2 text-[11px] text-[var(--ink-2)]">
                         Notes are visible to this room’s members. Select up to eight for the next
                         handoff; their exact versions are included in human approval.
                       </p>
@@ -1987,7 +1987,7 @@ function ScopedCollaborationView({
                           .map((note) => (
                             <li
                               key={note.id}
-                              className="rounded-none bg-[var(--card)] p-2 text-[10px]"
+                              className="rounded-none bg-[var(--card)] p-2 text-[11px]"
                             >
                               <label className="flex items-start gap-2">
                                 <input
@@ -2086,7 +2086,7 @@ function ScopedCollaborationView({
 
                     <TabsPanel value="slack" id="collaboration-panel-slack" keepMounted className="p-3">
                       <h3 className="mb-2 text-xs font-semibold">Slack thread continuity</h3>
-                      <p className="mb-2 text-[10px] text-[var(--ink-2)]">
+                      <p className="mb-2 text-[11px] text-[var(--ink-2)]">
                         Only Slack threads allowed by the configured owner and audience policy
                         appear here. Linking shares that exact thread with authorized room members.
                         Sending a room message to Slack requires separate approval.
@@ -2121,7 +2121,7 @@ function ScopedCollaborationView({
                           </button>
                         </div>
                       )}
-                      <ul className="mt-2 flex flex-col gap-1 text-[10px]">
+                      <ul className="mt-2 flex flex-col gap-1 text-[11px]">
                         {(detail.slackLinks ?? []).map((link) => (
                           <li key={link.linkId} className="rounded-none bg-[var(--card)] p-2">
                             <div className="flex items-start justify-between gap-2">
@@ -2162,7 +2162,7 @@ function ScopedCollaborationView({
                       {(detail.slackDeliveryIntents ?? []).length > 0 && (
                         <ul
                           aria-label="Slack delivery intents"
-                          className="mt-2 flex flex-col gap-1 text-[10px]"
+                          className="mt-2 flex flex-col gap-1 text-[11px]"
                         >
                           {detail.slackDeliveryIntents?.map((intent) => (
                             <li key={intent.intentId}>
@@ -2247,7 +2247,7 @@ function ScopedCollaborationView({
                           placeholder="Task ID / grouping key"
                           className="min-h-11 rounded-none border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-xs"
                         />
-                        <p className="text-[10px] text-[var(--ink-2)]">
+                        <p className="text-[11px] text-[var(--ink-2)]">
                           Task instructions, selected messages, notes and employee profile must fit
                           the 4,000-character approval limit. Oversized context is rejected; choose
                           short, relevant sources.
@@ -2295,7 +2295,7 @@ function ScopedCollaborationView({
                               placeholder="One safe .md, .txt, .json or .csv output path per line"
                               className="min-h-11 rounded-none border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-xs"
                             />
-                            <p className="text-[10px] text-[var(--ink-2)]">
+                            <p className="text-[11px] text-[var(--ink-2)]">
                               Repo-free work runs on the selected execution target and must produce
                               the listed files.
                             </p>
@@ -2337,7 +2337,7 @@ function ScopedCollaborationView({
                             ))}
                           </select>
                         )}
-                        <p className="text-[10px] text-[var(--ink-2)]">
+                        <p className="text-[11px] text-[var(--ink-2)]">
                           Employee app-tool grants cover only supported Shiba Worker actions. Coding
                           harness shell and CLI access are separate and are not restricted by those
                           app-tool grants.
@@ -2391,7 +2391,7 @@ function ScopedCollaborationView({
                             key={handoff.handoffId}
                             id={handoffElementId(workspaceId, activeRoomId, handoff.handoffId)}
                             tabIndex={-1}
-                            className="rounded-none bg-[var(--card)] p-2 text-[10px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
+                            className="rounded-none bg-[var(--card)] p-2 text-[11px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <strong className="truncate">{handoff.taskId}</strong>
@@ -2408,7 +2408,7 @@ function ScopedCollaborationView({
                                 <section aria-label="Assignment instructions"><p className="mt-1 whitespace-pre-wrap break-words">{handoff.humanRequest.instructions}</p></section>
                                 <p className="mt-1 break-words text-[var(--ink-2)]">Requested by {handoff.humanRequest.requestedByUserId} · {handoff.humanRequest.messageCount} messages · {handoff.humanRequest.noteCount} notes</p>
                                 {handoff.humanRequest.messageCount + handoff.humanRequest.noteCount > 0 && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2">Frozen assignment context</summary><p className="whitespace-pre-wrap break-words">{handoff.humanRequest.task}</p></details>}
-                                <p className="mt-1 break-all font-mono text-[9px] text-[var(--ink-2)]">SHA-256 {handoff.humanRequest.digest}</p>
+                                <p className="mt-1 break-all font-mono text-[11px] text-[var(--ink-2)]">SHA-256 {handoff.humanRequest.digest}</p>
                               </div>
                             )}
                             {handoff.execution?.unavailable && !handoff.approvalId && <p className="my-2 text-[var(--ink-2)]">Assignment context is unavailable. A source or membership changed.</p>}
@@ -2465,7 +2465,7 @@ function ScopedCollaborationView({
                           </li>
                         ))}
                         {detail.handoffs.length === 0 && (
-                          <li className="text-[10px] text-[var(--ink-2)]">No handoffs yet.</li>
+                          <li className="text-[11px] text-[var(--ink-2)]">No handoffs yet.</li>
                         )}
                       </ul>
                     </TabsPanel>

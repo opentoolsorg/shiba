@@ -69,6 +69,7 @@ export function GroupsSettings({ workspaceId }: { workspaceId?: string }): JSX.E
         <input
           className="h-9 flex-1 rounded-lg border border-[var(--border-1)] px-3 text-sm"
           placeholder="Group name"
+          aria-label="Group name"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />

@@ -704,7 +704,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return <Code size={size} className="shrink-0 text-cyan-700 dark:text-cyan-300" />;
     if (mime === "text/csv" || extension === "csv" || mime.includes("spreadsheet")) return <FileSpreadsheet size={size} className="shrink-0 text-emerald-700 dark:text-emerald-300" />;
     if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return <FileText size={size} className="shrink-0 text-indigo-700 dark:text-indigo-300" />;
-    if (mime.startsWith("text/") || ["txt", "log"].includes(extension)) return <FileText size={size} className="shrink-0 text-zinc-600 dark:text-zinc-300" />;
+    if (mime.startsWith("text/") || ["txt", "log"].includes(extension)) return <FileText size={size} className="shrink-0 text-[var(--muted-foreground-1)]" />;
     return <FileArchive size={size} className="shrink-0 text-neutral-500 dark:text-neutral-300" />;
   };
 
@@ -716,7 +716,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return "bg-cyan-100 dark:bg-cyan-950/45";
     if (mime === "text/csv" || extension === "csv" || mime.includes("spreadsheet")) return "bg-emerald-100 dark:bg-emerald-950/45";
     if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return "bg-indigo-100 dark:bg-indigo-950/45";
-    if (mime.startsWith("text/") || ["txt", "log"].includes(extension)) return "bg-zinc-100 dark:bg-zinc-900/60";
+    if (mime.startsWith("text/") || ["txt", "log"].includes(extension)) return "bg-[var(--panel)]";
     return "bg-neutral-100 dark:bg-neutral-900/60";
   };
 
@@ -841,7 +841,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
         {ready ? (
           <div className="min-h-0 flex-1">
             {editing ? (
-              <div className="flex min-h-[calc(100vh-15rem)] flex-col rounded-lg border border-[var(--border-1)] bg-[var(--card)]">
+              <div className="flex min-h-[calc(100dvh-15rem)] flex-col rounded-lg border border-[var(--border-1)] bg-[var(--card)]">
                 <textarea
                   aria-label="File contents"
                   value={content}
@@ -865,7 +865,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     setContentError(null);
                   }}
                   placeholder="Start typing…"
-                  className="min-h-[calc(100vh-17rem)] w-full flex-1 resize-none rounded-t-lg bg-transparent px-4 py-4 font-mono text-sm leading-6 text-[var(--fg)] outline-none placeholder:text-[var(--muted-light)] disabled:opacity-70"
+                  className="min-h-[calc(100dvh-17rem)] w-full flex-1 resize-none rounded-t-lg bg-transparent px-4 py-4 font-mono text-sm leading-6 text-[var(--fg)] outline-none placeholder:text-[var(--muted-light)] disabled:opacity-70"
                 />
                 <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-1)] px-3 py-2 text-[11px] text-[var(--muted-light)]">
                   <span>{dirty ? "Unsaved changes" : "Text editing"}</span>
@@ -880,7 +880,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             ) : null}
             {kind === "csv" ? <CsvPreview source={ready.text} /> : null}
             {!editing && kind === "text" ? (
-              <pre className="max-h-[calc(100vh-15rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4 font-mono text-xs leading-5">
+              <pre className="max-h-[calc(100dvh-15rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4 font-mono text-xs leading-5">
                 {ready.text}
               </pre>
             ) : null}
@@ -890,10 +890,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                   title={`${file.name} preview`}
                   src={previewUrl}
                   sandbox=""
-                  className="h-[calc(100vh-15rem)] min-h-96 w-full rounded-lg border border-[var(--border-1)] bg-white"
+                  className="h-[calc(100dvh-15rem)] min-h-96 w-full rounded-lg border border-[var(--border-1)] bg-white"
                 />
               ) : (
-                <pre className="max-h-[calc(100vh-15rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4 font-mono text-xs leading-5">
+                <pre className="max-h-[calc(100dvh-15rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4 font-mono text-xs leading-5">
                   {ready.text}
                 </pre>
               )
@@ -902,7 +902,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
               <iframe
                 title={`${file.name} preview`}
                 src={ready.url}
-                className="h-[calc(100vh-15rem)] min-h-96 w-full rounded-lg border border-[var(--border-1)] bg-white"
+                className="h-[calc(100dvh-15rem)] min-h-96 w-full rounded-lg border border-[var(--border-1)] bg-white"
               />
             ) : null}
             {kind === "image" ? (
@@ -910,7 +910,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                 <img
                   src={ready.url}
                   alt={file.name}
-                  className="max-h-[calc(100vh-17rem)] max-w-full object-contain"
+                  className="max-h-[calc(100dvh-17rem)] max-w-full object-contain"
                 />
               </div>
             ) : null}
@@ -924,7 +924,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             ) : null}
             {kind === "video" ? (
               <div className="rounded-lg border border-[var(--border-1)] bg-black p-2">
-                <video controls src={ready.url} className="max-h-[calc(100vh-17rem)] w-full">
+                <video controls src={ready.url} className="max-h-[calc(100dvh-17rem)] w-full">
                   <track kind="captions" />
                   Video preview unavailable.
                 </video>
@@ -1163,7 +1163,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     </span>
                     <span className="block px-3 py-2">
                       <span className="line-clamp-2 text-xs font-medium">{folder.name}</span>
-                      <span className="mt-1 block text-[10px] text-[var(--muted-foreground-2)]">Folder</span>
+                      <span className="mt-1 block text-[11px] text-[var(--muted-foreground-2)]">Folder</span>
                     </span>
                   </button>
                 </li>)}
@@ -1174,15 +1174,15 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     /^file_[a-f0-9]{24}$/.test(file.id) && file.name.endsWith(".app-preview.json");
                   return <li key={file.id} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-xs transition-shadow hover:shadow-md">
                     <div className="relative flex h-28 items-center justify-center bg-[var(--panel)]">
-                      {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="absolute left-2.5 top-2.5 z-10 size-4 accent-[var(--accent)]" /> : <div className={`absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md bg-[var(--card)]/90 p-0.5 shadow-xs ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div>}
+                      {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="absolute left-2.5 top-2.5 z-10 size-4 accent-[var(--accent)]" /> : <div className={`absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md bg-[color-mix(in_oklch,var(--card)_90%,transparent)] p-0.5 shadow-xs ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div>}
                       <span className={`inline-flex size-16 items-center justify-center rounded-lg shadow-xs ${iconFrameFor(file)}`}>{iconFor(file, 36)}</span>
                     </div>
                     <div className="px-3 py-2">
                       <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="block w-full text-left disabled:cursor-not-allowed disabled:opacity-60">
                         <span className="line-clamp-2 text-xs font-medium">{file.name}</span>
                       </button>
-                      <p className="mt-1 line-clamp-2 text-[10px] text-[var(--muted-foreground-2)]">{file.folderId ? folders.find((folder) => folder.id === file.folderId)?.name ?? "Folder" : "All files"}</p>
-                      <p className="mt-1 text-[10px] text-[var(--muted-light)]">{new Date(file.updatedAt).toLocaleDateString("en-US")}</p>
+                      <p className="mt-1 line-clamp-2 text-[11px] text-[var(--muted-foreground-2)]">{file.folderId ? folders.find((folder) => folder.id === file.folderId)?.name ?? "Folder" : "All files"}</p>
+                      <p className="mt-1 text-[11px] text-[var(--muted-light)]">{new Date(file.updatedAt).toLocaleDateString("en-US")}</p>
                       {canPreview && <FileAppPreview key={appPreviewOwner} fileId={file.id} fileName={file.name} />}
                     </div>
                   </li>;

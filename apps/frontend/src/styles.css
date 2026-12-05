@@ -76,6 +76,34 @@ body {
   font-size: 14px;
   line-height: 1.5;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ui-skills typography: balanced headings, no orphans in prose. */
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+
+p, li, dd, figcaption {
+  text-wrap: pretty;
+}
+
+/* ui-skills press feedback: a 0.96 press on filled action buttons and
+   fixed-size icon buttons. Wrapped in :where() so it has zero specificity and
+   a component's own Tailwind transition utilities still win. The standalone
+   `scale` property composes with Tailwind transforms. Rows, cards, tabs, menu
+   items and options stay still; opt out with data-static. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:is([class*="bg-[var(--primary)]"], [class*="bg-[var(--danger)]"], [class*="bg-[var(--fg)]"], [class*=" size-"], [class^="size-"]):not([role]):not([data-static])) {
+    transition-property: scale, color, background-color, border-color, opacity, box-shadow;
+    transition-duration: var(--dur-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  :where(button:is([class*="bg-[var(--primary)]"], [class*="bg-[var(--danger)]"], [class*="bg-[var(--fg)]"], [class*=" size-"], [class^="size-"]):not([role]):not([data-static]):not(:disabled):active) {
+    scale: 0.96;
+  }
 }
 
 h1, h2 {

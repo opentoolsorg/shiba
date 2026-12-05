@@ -145,9 +145,9 @@ export function SlackRunCanvas({ search }: { search: string }) {
         {locator && state.kind === "error" ? <LoadErrorState message={state.message} onRetry={() => setRefresh((current) => current + 1)} /> : null}
         {target ? (
           <section aria-label="Slack task" className="min-w-0 border border-[var(--line)] bg-[var(--card)] p-4">
-            <h2 className="font-mono text-xs uppercase tracking-wide text-[var(--ink-2)]">Target workspace</h2>
+            <h2 className="font-mono text-xs text-[var(--ink-2)]">Target workspace</h2>
             <p className="mt-1 break-words text-sm">{target.workspaceLabel}</p>
-            <h2 className="mt-4 font-mono text-xs uppercase tracking-wide text-[var(--ink-2)]">Task</h2>
+            <h2 className="mt-4 font-mono text-xs text-[var(--ink-2)]">Task</h2>
             <p className="mt-1 whitespace-pre-wrap break-words text-sm">{target.task}</p>
             {data?.state === "pending" ? <p role="status" className="mt-4 text-sm text-[var(--ink-2)]">Awaiting approval in Slack. Execution has not started.</p> : null}
             {run ? <p role="status" className="mt-4 font-mono text-xs">{run.status.replaceAll("_", " ")}</p> : null}

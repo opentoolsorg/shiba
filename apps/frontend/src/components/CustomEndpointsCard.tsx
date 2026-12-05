@@ -4,7 +4,7 @@ import { StatusNotice } from "./surface";
 
 const INPUT =
   "mt-1 w-full border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[11px] text-[var(--fg)]";
-const LABEL = "font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-2)]";
+const LABEL = "font-mono text-[11px] text-[var(--muted-foreground-2)]";
 const PRIMARY =
   "inline-flex min-h-9 touch:min-h-11 items-center rounded-full bg-[var(--primary)] px-4 py-2 font-mono text-[11px] font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40";
 const SECONDARY =
@@ -129,7 +129,7 @@ export function CustomEndpointsCard(): JSX.Element {
     <section className="flex flex-col gap-3" data-testid="custom-endpoints-section">
       <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border-1)] pb-2">
         <h3 className="text-sm font-semibold text-[var(--fg)]">Custom endpoints</h3>
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+        <p className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
           Any OpenAI-compatible API, your key, encrypted per user.
         </p>
       </div>

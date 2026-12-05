@@ -244,10 +244,10 @@ export function AgentsPanel({
           <ul aria-label="Loading employees" aria-busy="true" className="flex flex-col gap-1 px-2 py-1">
             {[0, 1, 2].map((row) => (
               <li key={row} className="flex items-center gap-2.5 py-1.5" aria-hidden="true">
-                <span className="size-7 shrink-0 animate-pulse bg-[#e4e4e7] dark:bg-zinc-800" />
+                <span className="size-7 shrink-0 animate-pulse bg-[var(--border-1)]" />
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <span className="h-2.5 w-24 animate-pulse bg-[#e4e4e7] dark:bg-zinc-800" />
-                  <span className="h-2 w-16 animate-pulse bg-[#f4f4f5] dark:bg-zinc-800/60" />
+                  <span className="h-2.5 w-24 animate-pulse bg-[var(--border-1)]" />
+                  <span className="h-2 w-16 animate-pulse bg-[var(--panel)]" />
                 </span>
               </li>
             ))}
@@ -260,7 +260,7 @@ export function AgentsPanel({
           </p>
         ) : null}
         {rows.length === 0 && !loading && !error ? (
-          <p className="px-2 py-3 text-center text-[12px] text-[#71717a] dark:text-zinc-500">
+          <p className="px-2 py-3 text-center text-[12px] text-[var(--muted-foreground-1)]">
             No matching employees
           </p>
         ) : null}
@@ -426,7 +426,7 @@ export function AgentsPanel({
                 label={run.title || "Untitled run"}
                 active={active === run.id}
                 onClick={() => onSelectRun?.(run.id)}
-                trailing={<span className="shrink-0 text-[10px] text-[var(--muted-foreground-2)]">{statusLabel(run.status)}</span>}
+                trailing={<span className="shrink-0 text-[11px] text-[var(--muted-foreground-2)]">{statusLabel(run.status)}</span>}
               />
             ))}
             {onLoadMoreRuns ? <button type="button" onClick={onLoadMoreRuns} className="min-h-9 px-2 text-left text-xs text-[var(--text-link)] hover:underline">Open all runs →</button> : null}

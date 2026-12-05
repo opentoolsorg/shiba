@@ -207,7 +207,7 @@ const finalSchemas = schema
         <div class="grid grid-cols-1 md:grid-cols-5 gap-10 mb-12">
           <div class="md:col-span-2 space-y-4">
             <div class="flex items-center gap-2.5">
-              <img src="/shiba-mark.svg" alt="" class="w-7 h-7 shrink-0" />
+              <img src="/shiba-mark.svg" alt="" width="28" height="28" class="w-7 h-7 shrink-0" />
               <span class="wordmark-name text-lg text-[var(--ink)]">Shiba</span>
             </div>
             <p class="text-xs text-[var(--ink-2)] max-w-sm leading-relaxed">
@@ -225,10 +225,8 @@ const finalSchemas = schema
               <li><a href="/pricing/" class="hover:text-[var(--navy)] transition-colors">Pricing</a></li>
               <li><a href="/licensing/" class="hover:text-[var(--navy)] transition-colors">Licensing</a></li>
               <li><a href="/security/" class="hover:text-[var(--navy)] transition-colors">Security</a></li>
-              <li><a href="/about/" class="hover:text-[var(--navy)] transition-colors">Goal &amp; milestones</a></li>
+              <li><a href="/about/" class="hover:text-[var(--navy)] transition-colors">About</a></li>
               <li><a href="/blog/" class="hover:text-[var(--navy)] transition-colors">Blog</a></li>
-              <li><a href="/network/" class="hover:text-[var(--navy)] transition-colors">Network</a></li>
-              <li><a href="/waitlist/" class="hover:text-[var(--navy)] transition-colors">Waitlist</a></li>
               <li><a href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--navy)] transition-colors">GitHub Repository ↗</a></li>
             </ul>
           </div>
@@ -245,16 +243,12 @@ const finalSchemas = schema
           <div class="space-y-3 text-xs">
             <div class="footer-h text-[var(--ink)]">Resources</div>
             <ul class="space-y-2 text-[var(--ink-2)]">
-              <li><a href="/docs/overview/" class="hover:text-[var(--navy)] transition-colors">Overview</a></li>
               <li><a href="/docs/getting-started/" class="hover:text-[var(--navy)] transition-colors">Quickstart</a></li>
-              <li><a href="/docs/employees/" class="hover:text-[var(--navy)] transition-colors">Employees</a></li>
               <li><a href="/docs/approval-gates/" class="hover:text-[var(--navy)] transition-colors">Approvals</a></li>
               <li><a href="/docs/product-status/" class="hover:text-[var(--navy)] transition-colors">Product status</a></li>
-              <li><a href="/blog/rss.xml" class="hover:text-[var(--navy)] transition-colors">Blog RSS</a></li>
               <li><a href="/docs/contributing/" class="hover:text-[var(--navy)] transition-colors">Contributor guide</a></li>
               <li><a href="/docs/costs/">Costs</a></li>
               <li><a href="/docs/self-hosting/">Self-hosting</a></li>
-              <li><a href="/docs/readiness/">Readiness</a></li>
             </ul>
           </div>
         </div>
@@ -363,8 +357,8 @@ const finalSchemas = schema
         }
         const animation = panel.animate(
           [
-            { opacity: 1, filter: 'blur(0)', scale: '1', translate: '0 0' },
-            { opacity: 0, filter: 'blur(2px)', scale: '.96', translate: '0 -4px' },
+            { opacity: 1, scale: '1', translate: '0 0' },
+            { opacity: 0, scale: '.96', translate: '0 -4px' },
           ],
           { duration: 140, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' },
         );
@@ -509,8 +503,8 @@ const finalSchemas = schema
   .nav-link[aria-current='page'], .nav-link[data-active='true'] { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .nav-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
   .nav-mobile-close { display: none; }
-  .nav-app-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 7px 13px; border: 1px solid var(--hairline); border-radius: 999px; color: var(--ink); background: color-mix(in srgb, var(--card) 76%, transparent); font: 500 12px/1.2 'Geist', system-ui, sans-serif; text-decoration: none; transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out); }
-  .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--hairline); border-radius: 999px; background: color-mix(in srgb, var(--card) 76%, transparent); color: var(--ink-2); cursor: pointer; transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out), background 150ms var(--ease-out); }
+  .nav-app-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 7px 13px; border: 1px solid var(--hairline); border-radius: 999px; color: var(--ink); background: color-mix(in srgb, var(--card) 76%, transparent); font: 500 12px/1.2 'Geist', system-ui, sans-serif; text-decoration: none; transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out); }
+  .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--hairline); border-radius: 999px; background: color-mix(in srgb, var(--card) 76%, transparent); color: var(--ink-2); cursor: pointer; transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out), background 150ms var(--ease-out); }
   .nav-dropdown { position: static; }
   .nav-dropdown:not([open]) > .nav-dropdown-panel { display: none; }
   .nav-dropdown-trigger { list-style: none; user-select: none; }
@@ -528,7 +522,7 @@ const finalSchemas = schema
   .nav-menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: calc(100svh - 88px); overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid color-mix(in srgb, var(--line) 84%, transparent); border-radius: 25px; background: var(--paper); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 1px 0 color-mix(in srgb, var(--card) 72%, transparent) inset, 0 22px 60px color-mix(in srgb, var(--ink) 14%, transparent); transform-origin: top center; animation: nav-panel-in 220ms var(--ease-out) both; white-space: normal; }
   .nav-cols-2 .nav-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nav-cols-4 .nav-menu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  @keyframes nav-panel-in { from { opacity: 0; filter: blur(2px); scale: .96; translate: 0 -4px; } to { opacity: 1; filter: blur(0); scale: 1; translate: 0 0; } }
+  @keyframes nav-panel-in { from { opacity: 0; scale: .96; translate: 0 -4px; } to { opacity: 1; scale: 1; translate: 0 0; } }
   .nav-menu-group { min-width: 0; padding: 2px; }
   .nav-menu-heading { margin: 0; padding: 3px 9px 6px; color: var(--ink-2); font: 500 10px/1.6 'Geist', system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; opacity: .72; }
   .nav-menu-item { isolation: isolate; position: relative; display: flex; align-items: center; gap: 11px; min-height: 50px; padding: 7px 9px 7px 7px; border-radius: 15px; color: inherit; text-decoration: none; transition: color 150ms var(--ease-out); }

@@ -238,7 +238,7 @@ function WaitingSignIn({
       ) : null}
       {needsCallback || device ? (
         <label className="mt-3 block">
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-2)]">
+          <span className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
             {device ? "Callback URL (optional)" : "Callback URL (optional if loopback is running)"}
           </span>
           <textarea
@@ -254,7 +254,7 @@ function WaitingSignIn({
       {needsToken ? (
         <>
           <label className="mt-3 block">
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-2)]">
+            <span className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
               Setup token
             </span>
             <input
@@ -360,7 +360,7 @@ function DisconnectedActions({
     <div className="mt-3 flex flex-col gap-2">
       {pasteLabel ? (
         <label className="block">
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-2)]">
+          <span className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
             {pasteLabel}
           </span>
           <input
@@ -575,12 +575,12 @@ function ProviderCard({
     >
       <header className="flex items-center justify-between gap-3 border-b border-transparent bg-transparent px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="font-mono text-[10px] tabular-nums text-[var(--muted-foreground-3)]">
+          <span className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground-3)]">
             {ordinal}
           </span>
           <h4 className="truncate text-[13px] font-semibold text-[var(--fg)]">{card.label}</h4>
           {card.isDefault ? (
-            <span className="shrink-0 border border-[var(--accent-border)]/30 bg-[var(--primary-soft)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-link)]">
+            <span className="shrink-0 border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-[var(--primary-soft)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-link)]">
               Default
             </span>
           ) : null}
@@ -634,7 +634,7 @@ function ProviderCard({
         />
       </div>
 
-      <footer className="mt-auto flex min-w-0 flex-wrap gap-px rounded-b-xl border-t border-transparent bg-transparent font-mono text-[10px] text-[var(--muted-foreground-2)]">
+      <footer className="mt-auto flex min-w-0 flex-wrap gap-px rounded-b-xl border-t border-transparent bg-transparent font-mono text-[11px] text-[var(--muted-foreground-2)]">
         <Fact label="Registry protocol" value={card.protocol.toUpperCase()} />
         <Fact label="Registry adapter" value={card.harness} />
         <Fact label="Adapter default model" value={card.defaultModel} />
@@ -642,7 +642,7 @@ function ProviderCard({
           href={card.docsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-auto inline-flex min-h-6 touch:min-h-11 items-center bg-[var(--card)] px-2.5 py-1.5 uppercase tracking-[0.12em] text-[var(--text-link)] hover:bg-[var(--panel)]"
+          className="ml-auto inline-flex min-h-6 touch:min-h-11 items-center bg-[var(--card)] px-2.5 py-1.5 text-[var(--text-link)] hover:bg-[var(--panel)]"
         >
           <NewTabLabel>Docs</NewTabLabel>
         </a>
@@ -713,7 +713,7 @@ function AdapterBody({
   if (loading && snapshot === null) {
     return (
       <div data-testid="providers-loading" role="status" className="flex flex-col gap-3">
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+        <p className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
           Loading providers…
         </p>
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
@@ -803,7 +803,7 @@ export function ProvidersBoard({
   return (
     <Container data-testid="providers-page" className="bg-[var(--card)]">
       {!embedded ? (
-        <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[#e4e4e7] px-4 select-none dark:border-zinc-800">
+        <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] px-4 select-none">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
             <ol className="flex items-center gap-1.5 min-w-0">
               {crumbs.map((crumb, idx) => {
@@ -812,7 +812,7 @@ export function ProvidersBoard({
                   <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
                     {idx > 0 ? (
                       <ChevronRight
-                        className="size-3.5 text-[#71717a] shrink-0 dark:text-zinc-500"
+                        className="size-3.5 text-[var(--muted-foreground-1)] shrink-0"
                         strokeWidth={1.5}
                         aria-hidden="true"
                       />
@@ -820,8 +820,8 @@ export function ProvidersBoard({
                     <span
                       className={
                         isLast
-                          ? "truncate text-[14px] font-medium text-[#0a0a0a] dark:text-zinc-100"
-                          : "truncate text-[14px] text-[#71717a] dark:text-zinc-400"
+                          ? "truncate text-[14px] font-medium text-[var(--fg)]"
+                          : "truncate text-[14px] text-[var(--muted-foreground-1)]"
                       }
                       aria-current={isLast ? "page" : undefined}
                     >
@@ -837,12 +837,12 @@ export function ProvidersBoard({
             {defaultLabel ? (
               <span
                 data-testid="providers-org-default"
-                className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717a] dark:text-zinc-400"
+                className="font-mono text-[11px] text-[var(--muted-foreground-1)]"
               >
                 My default · {defaultLabel}
               </span>
             ) : null}
-            <span className="border border-[#e4e4e7] bg-[#fafafa] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717a] dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
+            <span className="border border-[var(--border-1)] bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--muted-foreground-1)]">
               {snapshot ? `${configured} of ${total} configured` : "—"}
             </span>
           </div>
@@ -862,7 +862,7 @@ export function ProvidersBoard({
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border-1)] pb-2">
                 <h3 className="text-sm font-semibold text-[var(--fg)]">Coding connections</h3>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                <p className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
                   Your default is used for tasks unless a task choice or operator role pin takes
                   precedence.
                 </p>
@@ -921,7 +921,7 @@ export function ProvidersBoard({
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border-1)] pb-2">
                 <h3 className="text-sm font-semibold text-[var(--fg)]">Model connections</h3>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                <p className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
                   Named credentials a run can route through.
                 </p>
               </div>

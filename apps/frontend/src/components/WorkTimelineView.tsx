@@ -71,7 +71,7 @@ const CIRCLE: Record<Tone, string> = {
 };
 
 const BAR: Record<Tone, string> = {
-  backlog: "bg-zinc-300 dark:bg-zinc-600",
+  backlog: "bg-[var(--border-3)]",
   todo: "bg-zinc-400 dark:bg-zinc-500",
   progress: "bg-amber-500",
   review: "bg-violet-500",
@@ -178,11 +178,11 @@ export function WorkTimelineView({
       <div
         className={`flex flex-col items-center justify-center h-full min-h-[300px] p-8 text-center select-none ${className}`.trim()}
       >
-        <div className="w-10 h-10 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-400 dark:text-zinc-500 mb-3">
+        <div className="w-10 h-10 rounded-full bg-[var(--panel)] flex items-center justify-center text-[var(--muted-foreground-3)] mb-3">
           <CheckSquare className="w-5 h-5" aria-hidden="true" strokeWidth={1.75} />
         </div>
-        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{emptyTitle}</p>
-        <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1 max-w-xs">{emptyDescription}</p>
+        <p className="text-sm font-semibold text-[var(--fg)]">{emptyTitle}</p>
+        <p className="text-sm text-[var(--muted-foreground-1)] mt-1 max-w-xs">{emptyDescription}</p>
       </div>
     );
   }
@@ -225,7 +225,7 @@ export function WorkTimelineView({
                 WEEKDAYS.map((letter, d) => (
                   <span
                     key={addDays(week, d).getTime()}
-                    className="shrink-0 text-center text-[10px] text-[var(--muted-foreground-3)]"
+                    className="shrink-0 text-center text-[11px] text-[var(--muted-foreground-3)]"
                     style={{ width: DAY_W }}
                   >
                     {letter}
@@ -235,7 +235,7 @@ export function WorkTimelineView({
             </div>
             <span
               data-testid="timeline-today"
-              className="absolute top-0.5 z-10 -translate-x-1/2 rounded-full bg-[var(--destructive)] px-1.5 py-px text-[10px] font-semibold leading-4 text-white"
+              className="absolute top-0.5 z-10 -translate-x-1/2 rounded-full bg-[var(--destructive)] px-1.5 py-px text-[11px] font-semibold leading-4 text-white"
               style={{ left: todayX + DAY_W / 2 }}
             >
               Today
@@ -294,7 +294,7 @@ export function WorkTimelineView({
                     <span
                       role="img"
                       aria-label={`Assigned to ${task.assigneeName}`}
-                      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--section)] text-[10px] font-semibold text-[var(--muted-foreground-1)]"
+                      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--section)] text-[11px] font-semibold text-[var(--muted-foreground-1)]"
                     >
                       {initials(task.assigneeName)}
                     </span>

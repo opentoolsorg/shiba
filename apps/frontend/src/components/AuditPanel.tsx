@@ -50,7 +50,7 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
 
   return (
     <div className="flex flex-col gap-2">
-      <h4 className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground-2)] border-t border-[var(--border-1)] pt-3 flex items-center justify-between">
+      <h4 className="text-[11px] font-bold text-[var(--muted-foreground-2)] border-t border-[var(--border-1)] pt-3 flex items-center justify-between">
         <span>Audit log</span>
         <span className="flex items-center gap-2">
           <button
@@ -83,7 +83,7 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
       </h4>
 
       {error !== null ? (
-        <p className="text-[11px] text-[var(--destructive)] bg-[var(--destructive-soft)] border border-[var(--destructive)]/20 rounded-[var(--radius-button)] px-2.5 py-2">
+        <p className="text-[11px] text-[var(--destructive)] bg-[var(--destructive-soft)] border border-[color-mix(in_oklch,var(--destructive)_20%,transparent)] rounded-[var(--radius-button)] px-2.5 py-2">
           {error}
         </p>
       ) : null}
@@ -98,7 +98,7 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
         </div>
       ) : (
         <div className="overflow-x-auto border border-[var(--border-1)] rounded-[var(--radius-button)] bg-[var(--bg)]">
-          <table className="w-full text-[10px] font-mono text-[var(--muted-foreground-2)]">
+          <table className="w-full text-[11px] font-mono text-[var(--muted-foreground-2)]">
             <thead>
               <tr className="border-b border-[var(--border-1)] text-left">
                 <th className="px-2 py-1.5 font-medium">ts</th>

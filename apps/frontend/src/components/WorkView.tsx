@@ -449,7 +449,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
 
   const taskRow = (task: WorkTask) => {
     return (
-      <div key={`${task.kind}-${task.id}`} className="border-b border-zinc-100 dark:border-zinc-800 last:border-b-0">
+      <div key={`${task.kind}-${task.id}`} className="border-b border-[var(--border-1)] last:border-b-0">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -505,7 +505,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
         newTaskDisabledReason={props.newTaskBlockedReason}
         activeView={activeView}
         onViewChange={setView}
-        className="border-b border-zinc-200 dark:border-zinc-800"
+        className="border-b border-[var(--border-1)]"
       />
       {ambiguousRun && !selected ? <div role="status" className="border-b border-[var(--border-1)] px-4 py-2 text-xs">{ambiguityNotice}</div> : null}
       {unavailable ? <div role="status" className="flex items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-2 text-xs">
@@ -518,8 +518,8 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
       </div> : null}
 
       {searchOpen ? (
-        <div className="px-4 py-2 border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-2 shrink-0 bg-zinc-50/50 dark:bg-zinc-800/40">
-          <Search className="size-4 text-zinc-400 shrink-0" aria-hidden="true" />
+        <div className="px-4 py-2 border-b border-[var(--border-1)] flex items-center gap-2 shrink-0 bg-zinc-50/50 dark:bg-zinc-800/40">
+          <Search className="size-4 text-[var(--muted-foreground-3)] shrink-0" aria-hidden="true" />
           <input
             id="work-search"
             type="search"
@@ -528,7 +528,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
             ref={focusSearch}
-            className="min-h-11 lg:min-h-8 w-full bg-transparent text-sm outline-none placeholder:text-zinc-400 text-zinc-900 dark:text-zinc-100"
+            className="min-h-11 lg:min-h-8 w-full bg-transparent text-sm outline-none placeholder:text-[var(--muted-foreground-3)] text-[var(--fg)]"
           />
           <button
             type="button"
@@ -537,7 +537,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
               setSearchOpen(false);
               setFilterQuery("");
             }}
-            className="size-11 lg:size-7 rounded-md flex items-center justify-center text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+            className="size-11 lg:size-7 rounded-md flex items-center justify-center text-[var(--muted-foreground-3)] hover:text-[var(--muted-foreground-1)]"
           >
             <X className="size-4" />
           </button>
@@ -558,13 +558,13 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
           {tasks.length === 0 ? (
             <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center p-8 text-center select-none">
               <ListChecks
-                className="mb-2 h-8 w-8 stroke-[1.5] text-zinc-400 dark:text-zinc-500"
+                className="mb-2 h-8 w-8 stroke-[1.5] text-[var(--muted-foreground-3)]"
                 aria-hidden="true"
               />
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              <h3 className="text-sm font-bold text-[var(--fg)]">
                 No tasks yet
               </h3>
-              <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="mt-1 text-sm text-[var(--muted-foreground-1)]">
                 Add a task below to start a thread.
               </p>
             </div>
@@ -744,11 +744,11 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
         onNewTask={newTask}
         activeView={view}
         onViewChange={onViewChange}
-        className="border-b border-zinc-200 dark:border-zinc-800"
+        className="border-b border-[var(--border-1)]"
       />
       {searchOpen ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-zinc-50/50 px-4 py-2 dark:border-zinc-800 dark:bg-zinc-800/40">
-          <Search className="size-4 shrink-0 text-zinc-400" aria-hidden="true" />
+        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border-1)] bg-zinc-50/50 px-4 py-2 dark:bg-zinc-800/40">
+          <Search className="size-4 shrink-0 text-[var(--muted-foreground-3)]" aria-hidden="true" />
           <input
             id="work-search"
             type="search"
@@ -757,7 +757,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             ref={focusSearch}
-            className="min-h-11 w-full bg-transparent text-sm text-zinc-900 outline-none placeholder:text-zinc-400 lg:min-h-8 dark:text-zinc-100"
+            className="min-h-11 w-full bg-transparent text-sm text-[var(--fg)] outline-none placeholder:text-[var(--muted-foreground-3)] lg:min-h-8"
           />
           <button
             type="button"
@@ -766,7 +766,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
               setSearchOpen(false);
               setQuery("");
             }}
-            className="flex size-11 items-center justify-center rounded-md text-zinc-400 hover:text-zinc-600 lg:size-7 dark:hover:text-zinc-200"
+            className="flex size-11 items-center justify-center rounded-md text-[var(--muted-foreground-3)] hover:text-[var(--muted-foreground-1)] lg:size-7"
           >
             <X className="size-4" />
           </button>

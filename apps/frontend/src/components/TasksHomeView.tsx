@@ -198,7 +198,7 @@ function TaskRow({
           <button type="button" onClick={open} className="block max-w-full truncate rounded text-left text-[13px] font-medium leading-5 text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2">
             {item.title || "Untitled task"}
           </button>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[var(--muted-foreground-2)]">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[var(--muted-foreground-2)]">
             {item.repoUrl ? <span className="max-w-full truncate">{item.repoUrl.replace(/^https:\/\/github\.com\//, "")}</span> : null}
             {item.repoUrl ? <span aria-hidden="true">·</span> : null}
             {item.updatedAt > 0 ? <span>{formatTimeAgo(item.updatedAt)}</span> : null}
@@ -211,7 +211,7 @@ function TaskRow({
             </div>
           ) : null}
         </div>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] ${tone}`}>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] ${tone}`}>
           {item.status}
         </span>
         <button type="button" onClick={open} aria-label={`Open ${item.title || "task"}`} className="-mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--section)] hover:text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:size-11">
@@ -239,7 +239,7 @@ function TaskQueue({
     <section aria-label={title} className="py-2">
       <header className="flex items-baseline justify-between px-2 pb-2 pt-1.5">
         <h2 className="text-xs font-semibold text-[var(--muted-foreground-1)]">{title}</h2>
-        <span className="font-mono text-[10px] tabular-nums text-[var(--muted-foreground-3)]">{items.length}</span>
+        <span className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground-3)]">{items.length}</span>
       </header>
       {items.length > 0 ? (
         <div className="divide-y divide-[var(--border-1)]">
@@ -507,7 +507,7 @@ export function TasksHomeView({
       </header>
       <div className="mx-auto flex w-full max-w-[1180px] flex-col px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
         <section className="mx-auto w-full max-w-[720px] text-center">
-          <div className="sr-only mb-4 items-center justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-3)]">
+          <div className="sr-only mb-4 items-center justify-center gap-2 font-mono text-[11px] text-[var(--muted-foreground-3)]">
             <CircleDot className="size-3 text-[var(--text-link)]" aria-hidden="true" />
             <span>Shiba team workspace</span>
           </div>
@@ -568,7 +568,7 @@ export function TasksHomeView({
                 className="min-h-9 min-w-[10rem] flex-1 rounded-full border border-transparent bg-[var(--panel)] px-3 text-xs text-[var(--fg)] outline-none transition placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--accent-border)] focus:bg-[var(--input)] touch:min-h-11 sm:w-56 sm:flex-none"
               />
             ) : (
-              <span className="inline-flex min-h-9 max-w-[220px] items-center truncate rounded-full bg-[var(--panel)] px-3 font-mono text-[10px] text-[var(--muted-foreground-2)] touch:min-h-11" title={repoUrl}>
+              <span className="inline-flex min-h-9 max-w-[220px] items-center truncate rounded-full bg-[var(--panel)] px-3 font-mono text-[11px] text-[var(--muted-foreground-2)] touch:min-h-11" title={repoUrl}>
                 {repoUrl.replace(/^https:\/\/github\.com\//, "") || selectedAgent?.slug}
               </span>
             )}

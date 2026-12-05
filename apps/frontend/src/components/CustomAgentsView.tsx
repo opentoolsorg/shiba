@@ -23,7 +23,7 @@ import type { TeamWorkItem } from "../team-work-items";
 import type { WorkTaskPatch } from "../work-mutations";
 
 const FIELD =
-  "bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[var(--primary)]/40 placeholder-[var(--muted-foreground-3)]/60 transition-colors w-full";
+  "bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-[var(--muted-foreground-3)]/60 transition-colors w-full";
 
 const SANDBOX_PROVIDERS = ["cloudflare", "docker-local", "computesdk", "e2b"] as const;
 
@@ -869,7 +869,7 @@ function ScopedCustomAgentsView({
                           <h3 className="text-xs font-medium text-[var(--fg)]">Task queue</h3>
                           <p className="mt-0.5 text-[11px] text-[var(--muted-foreground-2)]">Oldest active work first. Approval-gated handoffs stay linked to their room.</p>
                         </div>
-                        <span className="border border-[var(--line)] px-1.5 font-mono text-[10px] text-[var(--ink-2)]">{selectedQueue.length} active</span>
+                        <span className="border border-[var(--line)] px-1.5 font-mono text-[11px] text-[var(--ink-2)]">{selectedQueue.length} active</span>
                       </div>
                       {onCreateSharedTask ? (
                         <form onSubmit={(event) => void queueTask(event)} className="mt-3 flex gap-2">
@@ -884,7 +884,7 @@ function ScopedCustomAgentsView({
                         <ol className="mt-3 flex flex-col gap-2">
                           {selectedQueue.map((task, index) => (
                             <li key={task.id} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-2 text-xs">
-                              <span className="w-6 text-center font-mono text-[10px] text-[var(--muted-foreground-3)]">{index + 1}</span>
+                              <span className="w-6 text-center font-mono text-[11px] text-[var(--muted-foreground-3)]">{index + 1}</span>
                               <button type="button" onClick={() => onOpenSharedTask?.(task)} className="min-h-11 min-w-0 flex-1 truncate text-left font-medium text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
                                 {task.title}
                               </button>
@@ -897,7 +897,7 @@ function ScopedCustomAgentsView({
                                     {!reassignTargets.some((agent) => agent.id === selectedAgent.id) ? <option value="" disabled>Choose employee</option> : null}
                                     {reassignTargets.map((agent) => <option key={agent.id} value={agent.id}>{agent.config.name}</option>)}
                                   </select>
-                                  <button type="button" onClick={() => void onUpdateSharedTask(task.id, { status: "cancelled" })} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--destructive)]/40 px-2 text-[11px] text-[var(--destructive)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+                                  <button type="button" onClick={() => void onUpdateSharedTask(task.id, { status: "cancelled" })} className="min-h-11 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] px-2 text-[11px] text-[var(--destructive)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
                                     Cancel
                                   </button>
                                 </>
@@ -992,9 +992,9 @@ function ScopedCustomAgentsView({
                 if (!group?.length) return null;
                 return (
                   <li key={department} role="group" aria-label={`${department} department`}>
-                    <h2 className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-[var(--ink-2)]">
+                    <h2 className="mb-2 flex items-center gap-2 font-mono text-[11px] text-[var(--ink-2)]">
                       {department}
-                      <span className="border border-[var(--line)] px-1.5 text-[9px]">{group.length}</span>
+                      <span className="border border-[var(--line)] px-1.5 text-[11px]">{group.length}</span>
                     </h2>
                     <ul aria-label={`${department} saved employees`} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                       {group.map((agent) => (
@@ -1005,9 +1005,9 @@ function ScopedCustomAgentsView({
                   <div className="min-w-0">
                     <div className="mb-3 flex items-center gap-3"><AgentAvatar agentId={agent.id} name={agent.config.name} mascotPreset={agent.config.mascotPreset} look={agent.config.look} avatar={agent.config.avatar} slug={agent.slug} role={employeeRole(agent.slug, agent.config.roleTemplateId)} /><span className="text-xs font-medium text-[var(--muted-foreground-2)]">{[agent.config.title, employeeRoleLabel(employeeRole(agent.slug, agent.config.roleTemplateId))].filter(Boolean).join(" · ")}</span>{agent.config.channelIdentities && (agent.config.channelIdentities.slack || agent.config.channelIdentities.discord || agent.config.channelIdentities.email) ? (
                       <span className="ml-auto flex gap-1" role="group" aria-label="Employee channels">
-                        {agent.config.channelIdentities.slack ? <span title={`slack: ${agent.config.channelIdentities.slack}`} className="border border-[var(--line)] px-1 font-mono text-[9px] text-[var(--ink-2)]">S</span> : null}
-                        {agent.config.channelIdentities.discord ? <span title={`discord: ${agent.config.channelIdentities.discord}`} className="border border-[var(--line)] px-1 font-mono text-[9px] text-[var(--ink-2)]">D</span> : null}
-                        {agent.config.channelIdentities.email ? <span title={`email: ${agent.config.channelIdentities.email}`} className="border border-[var(--line)] px-1 font-mono text-[9px] text-[var(--ink-2)]">@</span> : null}
+                        {agent.config.channelIdentities.slack ? <span title={`slack: ${agent.config.channelIdentities.slack}`} className="border border-[var(--line)] px-1 font-mono text-[11px] text-[var(--ink-2)]">S</span> : null}
+                        {agent.config.channelIdentities.discord ? <span title={`discord: ${agent.config.channelIdentities.discord}`} className="border border-[var(--line)] px-1 font-mono text-[11px] text-[var(--ink-2)]">D</span> : null}
+                        {agent.config.channelIdentities.email ? <span title={`email: ${agent.config.channelIdentities.email}`} className="border border-[var(--line)] px-1 font-mono text-[11px] text-[var(--ink-2)]">@</span> : null}
                       </span>
                     ) : null}</div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1018,13 +1018,13 @@ function ScopedCustomAgentsView({
                         {` · v${agent.version}`}
                       </span>
                       {reportsLabelFor(agent.config) ? (
-                        <span className="text-[10px] font-mono text-[var(--muted-foreground-3)]">{reportsLabelFor(agent.config)}</span>
+                        <span className="text-[11px] font-mono text-[var(--muted-foreground-3)]">{reportsLabelFor(agent.config)}</span>
                       ) : null}
                     </div>
                     <div className="text-[11px] text-[var(--muted-foreground-2)] mt-0.5 line-clamp-2">
                       {agent.config.instructions}
                     </div>
-                    <div className="break-words text-[10px] font-mono text-[var(--muted-foreground-3)] mt-1">
+                    <div className="break-words text-[11px] font-mono text-[var(--muted-foreground-3)] mt-1">
                       Runs on {agent.config.harness || "workspace default"}
                       {agent.config.codingModel ? ` · ${agent.config.codingModel}` : " · Default model"}
                       {agent.config.sandboxProvider ? ` · ${agent.config.sandboxProvider}` : ""}
@@ -1032,7 +1032,7 @@ function ScopedCustomAgentsView({
                     <p className="mt-1 break-all text-xs text-[var(--muted-foreground-2)]">Repository: {agent.config.defaultRepoUrl || "Choose a project repository when starting work"}</p>
                     {onOpenThread ? (
                       <div className="mt-3 border-t border-[var(--border-1)] pt-2">
-                        <h3 className="text-[10px] font-mono text-[var(--muted-foreground-2)]">Threads started with this employee</h3>
+                        <h3 className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Threads started with this employee</h3>
                         {threadsLoading ? (
                           <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Loading threads…</p>
                         ) : threadsUnavailable ? (
@@ -1045,7 +1045,7 @@ function ScopedCustomAgentsView({
                               <li key={thread.id}>
                                 <button type="button" onClick={() => onOpenThread(thread.id)} className="flex w-full items-center gap-2 rounded-[var(--radius-button)] py-1 text-left text-xs text-[var(--fg)] hover:text-[var(--text-link)]">
                                   <span className="truncate">{thread.name}</span>
-                                  <span className="shrink-0 text-[10px] text-[var(--muted-foreground-3)]">{formatTimeAgo(thread.updatedAt)}</span>
+                                  <span className="shrink-0 text-[11px] text-[var(--muted-foreground-3)]">{formatTimeAgo(thread.updatedAt)}</span>
                                 </button>
                               </li>
                             ))}
@@ -1086,7 +1086,7 @@ function ScopedCustomAgentsView({
                         type="button"
                         disabled={busy || !canManage(agent.id)}
                         onClick={() => void deleteAgent(agent.id)}
-                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--destructive)]/40 text-[var(--destructive)] px-2 py-1"
+                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] text-[var(--destructive)] px-2 py-1"
                       >
                         Confirm delete employee
                       </button>
@@ -1095,7 +1095,7 @@ function ScopedCustomAgentsView({
                         type="button"
                         disabled={busy || !canManage(agent.id)}
                         onClick={() => setConfirmDeleteId(agent.id)}
-                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--destructive)]/40 text-[var(--destructive)] px-2 py-1"
+                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] text-[var(--destructive)] px-2 py-1"
                       >
                         Delete employee
                       </button>
@@ -1193,7 +1193,7 @@ function ScopedCustomAgentsView({
               </fieldset>
               {savedAvatar ? <p className="text-xs text-[var(--muted-foreground-2)]">This employee has a saved avatar, which takes precedence over the look above. Change it with Edit avatar on the saved profile.</p> : null}
 
-              <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+              <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                 Name
                 <input
                   type="text"
@@ -1206,7 +1206,7 @@ function ScopedCustomAgentsView({
               </label>
 
               <div className="flex flex-col gap-1">
-                <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                   Role
                   <select
                     value={form.roleTemplateId}
@@ -1222,7 +1222,7 @@ function ScopedCustomAgentsView({
                 <p id={roleHelpId} className="text-xs text-[var(--muted-foreground-2)]">Role labels grant no tools or access. Recognized slugs may still receive a role label.</p>
               </div>
 
-              <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+              <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                 Job title
                 <input
                   type="text"
@@ -1233,7 +1233,7 @@ function ScopedCustomAgentsView({
                 />
               </label>
 
-              <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+              <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                 Reports to
                 <select
                   value={form.managerSelection}
@@ -1248,7 +1248,7 @@ function ScopedCustomAgentsView({
               </label>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                   Slack handle
                   <input
                     type="text"
@@ -1258,7 +1258,7 @@ function ScopedCustomAgentsView({
                     className={FIELD}
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                   Discord handle
                   <input
                     type="text"
@@ -1268,7 +1268,7 @@ function ScopedCustomAgentsView({
                     className={FIELD}
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                   Work email
                   <input
                     type="email"
@@ -1280,7 +1280,7 @@ function ScopedCustomAgentsView({
                 </label>
               </div>
 
-              <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+              <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                 Instructions
                 <textarea
                   aria-label="Instructions"
@@ -1358,14 +1358,14 @@ function ScopedCustomAgentsView({
                 </summary>
                 <div className="mt-3 flex flex-col gap-3">
                   <p className="text-xs text-[var(--muted-foreground-2)]">Optional overrides. Model and sandbox availability are checked before a task is queued. Leave these settings unchanged to use existing defaults.</p>
-                  <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                  <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                     Conversation model
                     <input aria-label="Conversation model" value={form.model} placeholder="Use the deployment default"
                       onChange={(event) => setForm((current) => ({ ...current, model: event.target.value }))} className={FIELD} />
                     <span className="normal-case tracking-normal text-[11px] text-[var(--muted-foreground-2)]">Used for direct employee chat when available. Coding work uses the coding settings below.</span>
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                    <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                       Coding model
                       <input value={form.codingModel} list="custom-agent-models" placeholder="Use the harness default"
                         onChange={(event) => setForm((current) => ({ ...current, codingModel: event.target.value }))} className={FIELD} />
@@ -1373,7 +1373,7 @@ function ScopedCustomAgentsView({
                         {codingModelOptions(modelSuggestions, connections, form.connectionId).map((model) => <option key={model} value={model} />)}
                       </datalist>
                     </label>
-                    <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                    <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                       Model connection
                       <select value={form.connectionId} onChange={(event) => setForm((current) => ({ ...current, connectionId: event.target.value }))} className={FIELD}>
                         <option value="">Use deployment default</option>
@@ -1386,7 +1386,7 @@ function ScopedCustomAgentsView({
                   {editingConfig?.toolScopes?.length ? <button type="button" onClick={() => setEditingConfig((current) => current ? { ...current, toolScopes: [] } : current)} className="text-xs text-[var(--warning-fg)] text-left">
                     Custom tool grants are unsupported. Use default tool permissions to save this profile.
                   </button> : null}
-                  <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                  <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                     Slug
                     <input
                       type="text"
@@ -1398,7 +1398,7 @@ function ScopedCustomAgentsView({
                     />
                   </label>
                   <p className="text-xs text-[var(--muted-foreground-2)]">Slug is generated from the name when left blank. Choose a unique slug if that name is already in use.</p>
-                  <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                  <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                     Mark
                     <input
                       type="text"
@@ -1408,14 +1408,14 @@ function ScopedCustomAgentsView({
                       className={FIELD}
                     />
                   </label>
-                  <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                  <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                     Required deliverables
                     <textarea aria-label="Required deliverables" value={form.expectedDeliverables} onChange={(event) => setForm((current) => ({ ...current, expectedDeliverables: event.target.value }))}
                       placeholder={"reports/summary.md\nreports/sources.json"} rows={3} className={`${FIELD} resize-y`} />
                   </label>
                   <p className="text-xs text-[var(--muted-foreground-2)]">Optional: one repository path per line, up to 8 .md, .txt, .json, or .csv files. Presence and format checks confirm returned files; they do not guarantee accuracy or quality.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                    <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                       Harness
                       <input
                         type="text"
@@ -1428,7 +1428,7 @@ function ScopedCustomAgentsView({
                       />
                       <span id="employee-harness-hint" className="normal-case tracking-normal text-[11px] text-[var(--muted-foreground-2)]">Leave blank to use the deployment provider only for approved coding work.</span>
                     </label>
-                    <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                    <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                       Sandbox
                       <select
                         value={form.sandboxProvider}
@@ -1442,7 +1442,7 @@ function ScopedCustomAgentsView({
                       </select>
                     </label>
                   </div>
-                  <label className="flex flex-col gap-1 text-[10px] font-mono uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+                  <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
                     Default repository
                     <input
                       type="url"

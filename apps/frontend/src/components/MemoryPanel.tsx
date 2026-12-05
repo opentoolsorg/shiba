@@ -66,7 +66,7 @@ export function MemoryPanel({
   };
 
   const countBadge = (val: number) => (
-    <span className="ml-auto font-mono text-[11px] px-1.5 py-0.2 rounded-md text-[#71717a] dark:text-zinc-400">
+    <span className="ml-auto font-mono text-[11px] px-1.5 py-0.5 rounded-md text-[var(--muted-foreground-1)]">
       {val}
     </span>
   );

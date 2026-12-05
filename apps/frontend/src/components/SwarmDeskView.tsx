@@ -115,7 +115,7 @@ export function SwarmDeskView({
             onChange={(e) => setIntakeText(e.target.value)}
             placeholder="Paste a Linear issue URL, Sentry issue link, or plain task description..."
             rows={3}
-            className="w-full resize-y bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] p-2.5 text-xs font-mono text-[var(--fg)] placeholder-[var(--muted-foreground-3)]/70 focus:outline-none focus:border-[var(--accent-border)]/50 focus:ring-1 focus:ring-[var(--ring)] transition-colors motion-reduce:transition-none"
+            className="w-full resize-y bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] p-2.5 text-xs font-mono text-[var(--fg)] placeholder-[var(--muted-foreground-3)]/70 focus:outline-none focus:border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] focus:ring-1 focus:ring-[var(--ring)] transition-colors motion-reduce:transition-none"
           />
           <div className="flex items-center justify-end">
             <button
@@ -153,10 +153,10 @@ export function SwarmDeskView({
                 className="paper-window rounded-[var(--radius-button)] overflow-hidden flex flex-col"
               >
                 <header className="bez-titlebar">
-                  <h3 className="text-[11px] font-mono tracking-[0.08em] uppercase">
+                  <h3 className="text-[11px] font-mono">
                     {laneLabel}
                   </h3>
-                  <span className="text-[10px] font-mono text-white/90">
+                  <span className="text-[11px] font-mono text-white/90">
                     {cards.length}
                   </span>
                 </header>
@@ -177,7 +177,7 @@ export function SwarmDeskView({
                       return (
                         <article
                           key={card.runId}
-                          className="bg-[var(--card)] border border-[var(--border-2)] rounded-[var(--radius-button)] p-3 shadow-[var(--sh-card)] flex flex-col gap-2.5 transition-colors hover:border-[var(--accent-border)]/30 motion-reduce:transition-none"
+                          className="bg-[var(--card)] border border-[var(--border-2)] rounded-[var(--radius-button)] p-3 shadow-[var(--sh-card)] flex flex-col gap-2.5 transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] motion-reduce:transition-none"
                         >
                           {/* Title */}
                           <h4 className="text-[13px] font-medium text-[var(--fg)] leading-snug break-words">
@@ -191,7 +191,7 @@ export function SwarmDeskView({
 
                           {/* Mode chip and Repo */}
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[10px] font-bold uppercase tracking-wider border rounded-[var(--radius-button)] px-2 py-0.5 text-[var(--text-link)] border-[var(--accent-border)]/30 bg-[var(--primary-soft)]">
+                            <span className="text-[11px] font-bold border rounded-[var(--radius-button)] px-2 py-0.5 text-[var(--text-link)] border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-[var(--primary-soft)]">
                               {modeLabel}
                             </span>
                             <span className="text-[11px] font-mono text-[var(--muted-foreground-2)] truncate">
@@ -221,7 +221,7 @@ export function SwarmDeskView({
                                 type="button"
                                 onClick={() => handleShare(card.runId)}
                                 disabled={isSharing}
-                                className="text-[11px] font-mono font-medium text-[var(--text-link)] hover:text-[var(--text-link)] border border-[var(--border-1)] hover:border-[var(--accent-border)]/40 bg-[var(--card)] px-2.5 py-1 rounded-[var(--radius-button)] transition-colors disabled:opacity-50 motion-reduce:transition-none"
+                                className="text-[11px] font-mono font-medium text-[var(--text-link)] hover:text-[var(--text-link)] border border-[var(--border-1)] hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--card)] px-2.5 py-1 rounded-[var(--radius-button)] transition-colors disabled:opacity-50 motion-reduce:transition-none"
                               >
                                 {isSharing ? "Sharing..." : "Share"}
                               </button>

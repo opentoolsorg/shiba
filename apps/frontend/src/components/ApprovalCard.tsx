@@ -111,20 +111,20 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
         {decided && decision !== undefined ? (
           <span className={`text-xs font-medium border px-2 py-0.5 rounded-[var(--radius-button)] shrink-0 ${
             decision
-              ? "bg-[var(--success)]/15 border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]"
+              ? "bg-[color-mix(in_oklch,var(--success)_15%,transparent)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]"
               : "bg-[var(--destructive-soft)] border-[var(--destructive)] text-[var(--destructive)]"
           }`}>
             {decision ? "Approved" : "Rejected"}
           </span>
         ) : (
-          <span className="text-xs font-medium bg-[var(--warning-fg)]/15 border border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] text-[var(--warning-fg)] px-2 py-0.5 rounded-[var(--radius-button)] shrink-0">
+          <span className="text-xs font-medium bg-[color-mix(in_oklch,var(--warning-fg)_15%,transparent)] border border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] text-[var(--warning-fg)] px-2 py-0.5 rounded-[var(--radius-button)] shrink-0">
             {decided ? "Decision recorded" : "Needs approval"}
           </span>
         )}
       </div>
 
       {agentName !== undefined ? (
-        <p className="text-[10px] font-mono text-[var(--muted-foreground-2)] truncate -mt-1">via {agentName}</p>
+        <p className="text-[11px] font-mono text-[var(--muted-foreground-2)] truncate -mt-1">via {agentName}</p>
       ) : null}
 
       {!browserSignIn && testCommand !== undefined ? (

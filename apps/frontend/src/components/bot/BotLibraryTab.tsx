@@ -145,7 +145,7 @@ export function BotLibraryTab({
       <section aria-labelledby="bot-library-files" className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <h3 id="bot-library-files" className="text-xs font-medium text-[var(--muted-foreground-2)]">Files</h3>
-          <p className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{linkedFileIds.length}/{MAX_BOT_LIBRARY_FILES}</p>
+          <p className="font-mono text-[11px] text-[var(--muted-foreground-2)]">{linkedFileIds.length}/{MAX_BOT_LIBRARY_FILES}</p>
         </div>
         <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
           Documents from this workspace that this employee's work may use. A link stores the file's id, not its bytes: opening
@@ -248,7 +248,7 @@ export function BotLibraryTab({
       <section aria-labelledby="bot-library-outputs" className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <h3 id="bot-library-outputs" className="text-xs font-medium text-[var(--muted-foreground-2)]">Run outputs</h3>
-          <p className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{runs.length} captured</p>
+          <p className="font-mono text-[11px] text-[var(--muted-foreground-2)]">{runs.length} captured</p>
         </div>
         <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
           Files captured from runs this employee started{runsScope?.threadName ? ` in ${runsScope.threadName}` : ""}. They are read from the run that produced them, not from this employee.
@@ -269,7 +269,7 @@ export function BotLibraryTab({
                 <li key={runId} className="rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 py-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--fg)]">{runId.slice(0, 12)}</p>
-                    <span className="shrink-0 border border-[var(--border-1)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{first?.runStatus}</span>
+                    <span className="shrink-0 border border-[var(--border-1)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--muted-foreground-2)]">{first?.runStatus}</span>
                   </div>
                   <ul className="mt-1 flex flex-col gap-1">
                     {outputs.map((output) => {
@@ -354,7 +354,7 @@ function BotDeliverablesSection({ canEdit, deliverables, onSave, onLibraryNotice
     <section aria-labelledby="bot-library-required" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
         <h3 id="bot-library-required" className="text-xs font-medium text-[var(--muted-foreground-2)]">Required outputs</h3>
-        <p className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{deliverables.length} declared</p>
+        <p className="font-mono text-[11px] text-[var(--muted-foreground-2)]">{deliverables.length} declared</p>
       </div>
       <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
         Paths this employee's approvals must produce. These are declarations frozen into the next approval, not files: nothing
@@ -365,7 +365,7 @@ function BotDeliverablesSection({ canEdit, deliverables, onSave, onLibraryNotice
           {deliverables.map((path) => (
             <li key={path} className="flex items-center gap-2 rounded-md border border-dashed border-[var(--border-1)] px-3 py-2">
               <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--fg)]">{path}</span>
-              <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Path, not a file</span>
+              <span className="shrink-0 font-mono text-[11px] text-[var(--muted-foreground-2)]">Path, not a file</span>
               {canEdit && onSave ? (
                 <button
                   type="button"

@@ -18,27 +18,22 @@ const roles = [
   <div class="lp-shell">
     <div class="lp-cast-head" data-motion="reveal">
       <div>
-        <p class="lp-eyebrow">Employees</p>
-        <h2 id="employees-title" class="lp-h2">Every department.<br />One workspace.</h2>
+        <h2 id="employees-title" class="lp-h2">An employee for each kind of work.</h2>
       </div>
       <p class="lp-cast-side">
-        Engineering, Marketing, Research and Operations are the core product templates. Sales, Product, Design and QA
-        are additional role templates. Add your own instructions for any role.
+        Start from a template, then edit its instructions. Engineering, marketing, research and operations are ready
+        today; the roles marked preview are still being verified end to end.
       </p>
     </div>
 
     <div class="lp-cast-grid">
       {
         roles.map((e, i) => (
-          <article class="lp-agent-card lp-card-lift" data-motion="reveal">
-            <div class="lp-card-top">
-              <span class="lp-template-label">{e.kind}</span>
-              <span aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-            </div>
+          <article class="lp-agent-card" data-motion="reveal">
             <div class="lp-avatar">
               <RobotAvatar character={e.robot} size="card" />
             </div>
-            <p class="lp-role-name">{e.role}</p>
+            <p class="lp-role-name">{e.role}{e.kind === 'Additional role template' && <span class="lp-preview">Preview</span>}</p>
             <h3>{e.t}</h3>
             <p class="lp-role">{e.d}</p>
             <div class="lp-deliverables">
@@ -53,23 +48,6 @@ const roles = [
       }
     </div>
 
-    <div class="lp-anatomy" aria-label="Coworker anatomy">
-      <article><span>01</span><strong>Instructions</strong><p>The working brief you can inspect and edit.</p></article>
-      <article><span>02</span><strong>Workspace</strong><p>The repository or private file workspace it may use.</p></article>
-      <article><span>03</span><strong>Approval</strong><p>The frozen proposal that waits for your decision.</p></article>
-      <article><span>04</span><strong>Evidence</strong><p>The returned diff, notes, checks, and remaining questions.</p></article>
-    </div>
-
-    <div class="lp-cast-notes">
-      <p>
-        Engineering, Marketing, Research, and Operations are the core product templates. Sales, Product, Design,
-        and QA are additional role templates; their full product journeys are still being verified.
-      </p>
-      <p>
-        Roles use information you supply to prepare drafts. A role alone does not connect accounts, make payments,
-        update external services, or grant permission to publish.
-      </p>
-    </div>
   </div>
 </section>
 
@@ -110,25 +88,7 @@ const roles = [
     border-radius: 20px;
   }
 
-  .lp-card-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    color: var(--lp-ink2);
-    font: 500 12px/1.5 var(--lp-font-mono);
-    font-variant-numeric: tabular-nums;
-  }
 
-  .lp-template-label {
-    padding: 3px 8px;
-    border: 1px solid var(--lp-line2);
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
 
   .lp-avatar {
     width: 160px;
@@ -136,7 +96,7 @@ const roles = [
     min-height: 144px;
     display: grid;
     place-items: center;
-    margin: 16px auto;
+    margin: 0 auto 16px;
   }
 
   .lp-avatar img {
@@ -147,11 +107,21 @@ const roles = [
   }
 
   .lp-role-name {
-    margin: 0 0 5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 6px;
     color: var(--lp-ink2);
-    font: 500 10px/1.4 var(--lp-font-mono);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font: 500 13px/1.4 var(--lp-font-sans);
+  }
+
+  .lp-preview {
+    padding: 1px 7px;
+    border: 1px solid var(--lp-line2);
+    border-radius: 999px;
+    color: var(--lp-ink2);
+    font-size: 12px;
+    font-weight: 400;
   }
 
   .lp-agent-card h3 {
@@ -164,22 +134,20 @@ const roles = [
   .lp-role {
     margin: 0 0 20px;
     color: var(--lp-ink2);
-    font: 400 13px/1.5 var(--lp-font-mono);
+    font: 400 15px/1.55 var(--lp-font-sans);
     text-wrap: pretty;
   }
 
   .lp-deliverables {
     margin-top: auto;
     padding-top: 16px;
-    border-top: 1.5px dashed var(--lp-line2);
+    border-top: 1px solid var(--lp-line);
   }
 
   .lp-deliverables h4 {
     margin: 0 0 10px;
     color: var(--lp-ink2);
-    font: 600 11px/16px var(--lp-font-mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 500 13px/18px var(--lp-font-sans);
   }
 
   .lp-deliverables ul {
@@ -192,60 +160,17 @@ const roles = [
 
   .lp-deliverables li {
     color: var(--lp-ink);
-    font: 400 12px/16px var(--lp-font-mono);
+    font: 400 14px/20px var(--lp-font-sans);
     overflow-wrap: anywhere;
   }
 
-  .lp-anatomy {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 18px;
-  }
 
-  .lp-anatomy article {
-    min-width: 0;
-    padding: 14px;
-    border: 1px solid var(--lp-line);
-    border-radius: var(--radius-card-sm);
-    background: var(--lp-panel);
-  }
 
-  .lp-anatomy span {
-    color: var(--lp-accent);
-    font: 500 10px/1.4 var(--lp-font-mono);
-    font-variant-numeric: tabular-nums;
-  }
 
-  .lp-anatomy strong {
-    display: block;
-    margin-top: 5px;
-    color: var(--lp-ink);
-    font-size: 13px;
-    font-weight: 600;
-  }
 
-  .lp-anatomy p {
-    margin: 5px 0 0;
-    color: var(--lp-ink2);
-    font-size: 11px;
-    line-height: 1.45;
-  }
 
-  .lp-cast-notes {
-    max-width: 900px;
-    margin-top: 32px;
-    color: var(--lp-ink2);
-    font: 400 12px/16px var(--lp-font-mono);
-  }
 
-  .lp-cast-notes p {
-    margin: 0 0 12px;
-  }
 
-  .lp-cast-notes p:last-child {
-    margin-bottom: 0;
-  }
 
   @media (max-width: 1100px) {
     .lp-cast-grid {
@@ -254,11 +179,9 @@ const roles = [
   }
 
   @media (max-width: 860px) {
-    .lp-anatomy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
   @media (max-width: 560px) {
-    .lp-anatomy { grid-template-columns: 1fr; }
 
     .lp-cast-grid {
       grid-template-columns: 1fr;

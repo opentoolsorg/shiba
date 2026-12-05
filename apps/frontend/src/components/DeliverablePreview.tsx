@@ -94,7 +94,7 @@ function CsvTable({ text }: { text: string }): JSX.Element {
           ))}
         </tbody>
       </table>
-      {truncated && <p className="p-1 text-[10px] text-[var(--muted-foreground-2)]">Showing the first {MAX_CSV_ROWS} rows. Download for the full file.</p>}
+      {truncated && <p className="p-1 text-[11px] text-[var(--muted-foreground-2)]">Showing the first {MAX_CSV_ROWS} rows. Download for the full file.</p>}
     </div>
   );
 }

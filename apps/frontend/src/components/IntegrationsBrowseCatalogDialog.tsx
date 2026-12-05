@@ -166,7 +166,7 @@ function ScopedBrowseCatalog({
                 type="button"
                 aria-pressed={collection === id}
                 onClick={() => setCollection(id)}
-                className={`rounded-[var(--radius-button)] border px-2 py-0.5 text-[11px] font-medium ${collection === id ? "border-[var(--accent-border)] bg-[var(--accent)]/5 text-[var(--text-link)]" : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)]"}`}
+                className={`rounded-[var(--radius-button)] border px-2 py-0.5 text-[11px] font-medium ${collection === id ? "border-[var(--accent-border)] bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] text-[var(--text-link)]" : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)]"}`}
               >
                 {title}
               </button>
@@ -203,7 +203,7 @@ function ScopedBrowseCatalog({
                       <span className="text-[13px] font-semibold">{item.name}</span>
                       <ToneChip tone={item.isConnected ? "ok" : "neutral"} label={catalogReadinessLabel(item)} />
                       {item.priority === "P0" ? (
-                        <span className="font-mono text-[10px] text-[var(--muted-foreground-2)]">P0</span>
+                        <span className="font-mono text-[11px] text-[var(--muted-foreground-2)]">P0</span>
                       ) : null}
                     </div>
                     <p className="mt-0.5 text-xs text-[var(--muted-foreground-2)]">{item.description}</p>
@@ -213,7 +213,7 @@ function ScopedBrowseCatalog({
                       type="button"
                       disabled={Boolean(connectingKey)}
                       onClick={() => onConnect(item)}
-                      className="self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] hover:bg-[var(--accent)]/5 disabled:opacity-50"
+                      className="self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
                     >
                       {connectingKey === item.providerKey ? "Connecting…" : "Connect"}
                     </button>
@@ -223,7 +223,7 @@ function ScopedBrowseCatalog({
                       type="button"
                       disabled={linkingKey === item.providerKey}
                       onClick={() => onLinkExisting(item)}
-                      className="self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] hover:bg-[var(--accent)]/5 disabled:opacity-50"
+                      className="self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
                     >
                       {linkingKey === item.providerKey ? "Adding…" : linkActionLabel}
                     </button>
