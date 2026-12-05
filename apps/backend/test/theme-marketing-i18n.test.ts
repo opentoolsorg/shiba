@@ -20,7 +20,7 @@ describe("theme, docs, marketing, and mascot specifications", () => {
     expect(tpContent).toContain('shiba-theme');
     expect(mpContent).toContain('shiba-theme');
     expect(tpContent).toContain('defaultTheme="light"');
-    expect(mpContent).toContain("root.dataset.themePreference = manual ? 'manual' : 'system'");
+    expect(mpContent).toContain("root.dataset.themePreference = stored === 'system' ? 'system' : 'manual'");
   });
 
   it("has dark-first fallback and dark mode support in MarketingPage and ThemeProvider", () => {
