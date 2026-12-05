@@ -1,19 +1,21 @@
 ---
 import MarketingPage from './MarketingPage.astro';
+import PostRow from '../components/blog/PostRow.astro';
 import {
 	CATEGORY_LABEL,
+	formatPostDate,
+	isoDay,
 	type JournalPost,
 	type RenderedPost,
 } from '../lib/journal';
 
 interface Props {
 	post: RenderedPost;
-	/** Older and newer posts, for the continue-reading rail. */
-	prev?: { path: string; title: string } | null;
-	next?: { path: string; title: string } | null;
+	/** Exactly three posts to read next, chosen by relatedPosts(). */
+	related: JournalPost[];
 }
 
-const { post, prev, next } = Astro.props;
+const { post, related } = Astro.props;
 const { Content, toc, minutes } = post;
 const data = post.post.data;
 const { title, description, pubDate, updatedDate } = data;
@@ -29,9 +31,6 @@ const hero = heroMatch ? { alt: heroMatch[1] ?? '', src: heroMatch[2] ?? '' } : 
 const darkHeroSrc = hero?.src.replace(/(\.[^./]+)$/, '-dark$1') ?? '';
 const articleImage = new URL(hero?.src || '/assets/og/shiba-og.png', 'https://tryshiba.dev' + path).href;
 const articleImageAlt = hero ? hero.alt.trim() || title : 'Shiba';
-
-const fmt = (d: Date) =>
-	d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 const articleSchema = {
 	'@context': 'https://schema.org',
@@ -81,110 +80,86 @@ const articleSchema = {
 	<div class="reading-progress" aria-hidden="true"></div>
 	<article class="article-shell" id="top">
 		<div class="shell">
-			<header class="article-head">
-				<div class="article-kicker">
-					<span class="chip chip-accent">{CATEGORY_LABEL[category]}</span>
-				</div>
-				<h1 class="article-title">{title}</h1>
-				<p class="article-dek">{description}</p>
-				<div class="byline">
-					<span class="byline-author">Prince Pal</span>
-					<span class="byline-sep" aria-hidden="true">/</span>
-					<span class="byline-date">
-						<time datetime={pubDate.toISOString().slice(0, 10)}>{fmt(pubDate)}</time>
-					</span>
-					<span class="byline-sep" aria-hidden="true">/</span>
-					<span>{minutes} min read</span>
-					{updatedDate && (
-						<>
-							<span class="byline-sep" aria-hidden="true">/</span>
-							<span>
-								Updated{' '}
-								<time datetime={updatedDate.toISOString().slice(0, 10)}>{fmt(updatedDate)}</time>
-							</span>
-						</>
-					)}
-				</div>
-				{hero && (
-					<figure class="article-hero">
-						<img class="article-hero-light" src={hero.src} alt={articleImageAlt} width="1672" height="940" loading="eager" />
-						<img class="article-hero-dark" src={darkHeroSrc} alt={articleImageAlt} width="1672" height="940" loading="eager" />
-					</figure>
-				)}
-			</header>
-
-			<div class="article-body">
+			<div class="article-layout">
 				{toc.length > 0 && (
 					<aside class="article-toc-col">
 						<nav class="article-toc" aria-label="On this page">
-							<h2>On this page</h2>
-							<ol>
-								{toc.map((item) => (
-									<li>
-										<a href={`#${item.slug}`} data-depth={item.depth}>
-											{item.text}
-										</a>
-									</li>
-								))}
-							</ol>
-							<p class="article-toc-foot">
-								<a href="/blog/rss.xml">Subscribe via RSS</a>
-							</p>
-							<p class="article-toc-foot article-toc-back-top">
-								<a href="#top">Back to top ↑</a>
-							</p>
+							<details class="article-toc-details" open>
+								<summary>On this page</summary>
+								<ol>
+									{toc.map((item) => (
+										<li>
+											<a href={`#${item.slug}`} data-depth={item.depth}>
+												{item.text}
+											</a>
+										</li>
+									))}
+								</ol>
+							</details>
 						</nav>
 					</aside>
 				)}
 
-				<div class="prose">
-					<Content />
+				<div class="article-main">
+					<header class="article-head">
+						<h1 class="article-title">{title}</h1>
+						<p class="article-dek">{description}</p>
+						<p class="article-meta">
+							<time datetime={isoDay(pubDate)}>{formatPostDate(pubDate)}</time>
+							<span class="article-meta-sep" aria-hidden="true">·</span>
+							<span>{CATEGORY_LABEL[category]}</span>
+							<span class="article-meta-sep" aria-hidden="true">·</span>
+							<span>{minutes} min read</span>
+							{updatedDate && (
+								<>
+									<span class="article-meta-sep" aria-hidden="true">·</span>
+									<span>
+										Updated <time datetime={isoDay(updatedDate)}>{formatPostDate(updatedDate)}</time>
+									</span>
+								</>
+							)}
+						</p>
+						{hero && (
+							<figure class="article-hero">
+								<img class="article-hero-light" src={hero.src} alt={articleImageAlt} width="1672" height="940" loading="eager" />
+								<img class="article-hero-dark" src={darkHeroSrc} alt={articleImageAlt} width="1672" height="940" loading="eager" />
+							</figure>
+						)}
+					</header>
+
+					<div class="prose">
+						<Content />
+					</div>
+
+					<p class="article-note">
+						Product behavior and verification change over time. Check the dated <a href="/docs/readiness/">Readiness</a> records
+						before relying on a provider or deployment path. The <a href="/docs/architecture/">architecture guide</a> explains
+						how workspace runs are gated.
+					</p>
+
+					{related.length > 0 && (
+						<section class="article-related" aria-labelledby="article-related-title">
+							<h2 id="article-related-title">Keep reading</h2>
+							<ul class="post-list">
+								{related.map((next) => (
+									<PostRow post={next} level={3} />
+								))}
+							</ul>
+						</section>
+					)}
+
+					<p class="article-cta">
+						<a class="blog-cta" href="/waitlist/">Join the waitlist <span aria-hidden="true">→</span></a>
+					</p>
 				</div>
 			</div>
-
-			<footer class="article-foot">
-				<div class="article-foot-cta">
-					<a class="button" href="/docs/overview/">
-						<span>Read the docs</span>
-						<span aria-hidden="true">→</span>
-					</a>
-					<a class="button button-outline" href="/waitlist/">
-						<span>Join the build</span>
-					</a>
-				</div>
-				<p class="article-foot-note">
-					Product behavior and verification change over time. Check the dated {' '}
-					<a href="/docs/readiness/">Readiness</a> records before relying on a provider or deployment path;{' '}
-					<a href="/docs/architecture/">the architecture guide</a> explains how workspace runs are gated.
-				</p>
-			</footer>
-
-			{(prev || next) && (
-				<ul class="article-next">
-					{prev && (
-						<li class="article-next-item">
-							<a class="article-next-link" href={prev.path} rel="prev">
-								<span class="article-next-label">← Older</span>
-								<span class="article-next-title">{prev.title}</span>
-							</a>
-						</li>
-					)}
-					{next && (
-						<li class="article-next-item">
-								<a class="article-next-link" href={next.path} rel="next">
-								<span class="article-next-label">Newer →</span>
-								<span class="article-next-title">{next.title}</span>
-							</a>
-						</li>
-					)}
-				</ul>
-			)}
 		</div>
 	</article>
 </MarketingPage>
 
 <script>
-	// Progressive enhancement: reading progress bar + TOC scrollspy.
+	// Progressive enhancement: reading progress bar, TOC scrollspy, and keyboard
+	// access to any code block or table that scrolls sideways.
 	const article = document.querySelector('.article-shell');
 	const bar = document.querySelector('.reading-progress');
 	if (article instanceof HTMLElement && bar instanceof HTMLElement) {
@@ -198,6 +173,16 @@ const articleSchema = {
 		window.addEventListener('scroll', updateProgress, { passive: true });
 		updateProgress();
 	}
+
+	for (const region of document.querySelectorAll<HTMLElement>('.prose pre, .prose .nb-table-scroll')) {
+		if (region.scrollWidth <= region.clientWidth) continue;
+		region.tabIndex = 0;
+		region.setAttribute('role', 'region');
+		region.setAttribute('aria-label', region.tagName === 'PRE' ? 'Code sample, scrolls sideways' : 'Table, scrolls sideways');
+	}
+
+	const tocDetails = document.querySelector<HTMLDetailsElement>('.article-toc-details');
+	if (tocDetails && !window.matchMedia('(min-width: 62rem)').matches) tocDetails.open = false;
 
 	const tocLinks = document.querySelectorAll('.article-toc ol a[href^="#"]');
 	if (tocLinks.length > 0) {

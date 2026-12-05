@@ -37,10 +37,9 @@ const guides = basePath === '/features'
   <div class="landing catalog-page">
     <section class="catalog-hero" data-motion="hero">
       <div class="lp-shell catalog-hero-inner">
-        <p class="lp-eyebrow">{eyebrow}</p>
         <h1>{headline}</h1>
         <p class="catalog-lead">{lead}</p>
-        <div class="catalog-metrics"><span>{items.length} {basePath === '/features' ? 'features' : basePath === '/industries' ? 'industry playbooks' : 'research notes'}</span><span>Self-hosted control</span><span>Approval-first</span></div>
+        <div class="catalog-metrics"><span>{items.length} {basePath === '/features' ? 'features' : basePath === '/industries' ? 'industry playbooks' : 'research notes'}</span></div>
       </div>
     </section>
     <section class="lp-shell catalog-grid-section" aria-label={`${eyebrow} catalog`}>
@@ -67,9 +66,8 @@ const guides = basePath === '/features'
     </section>
     <section class="lp-shell catalog-editorial" aria-labelledby="catalog-editorial-title">
       <div class="catalog-editorial-copy">
-        <p class="lp-eyebrow">Field guide</p>
         <h2 id="catalog-editorial-title">Evaluate the workflow before you automate it.</h2>
-        <p>Rerun-style automation pages often stop at capability claims. Shiba's catalog stays narrower: every guide connects the workflow back to the artifact, approval decision, and operating boundary you still control.</p>
+        <p>Automation pages often stop at capability claims. Each guide here ties the workflow back to the artifact it returns, the approval decision that starts it, and the boundary you still control.</p>
       </div>
       <div class="catalog-editorial-grid">
         {guides.map((guide) => (
