@@ -50,7 +50,7 @@ export function EmployeeBrowserProfiles({ employeeId }: { employeeId: string }):
 
   return <section aria-label="Employee browser profiles" className="border border-[var(--border-1)] bg-[var(--panel)] p-3 space-y-3">
     <div>
-      <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg)]">Browser profiles</h4>
+      <h4 className="text-xs font-semibold text-[var(--fg)]">Browser profiles</h4>
       <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Encrypted exact-origin cookie state for this employee. Bootstrapping creates the bound profile; cookies are captured only after browser actions and never appear here.</p>
     </div>
     {error ? <p role="alert" className="text-xs text-[var(--destructive-fg)]">{error}</p> : null}

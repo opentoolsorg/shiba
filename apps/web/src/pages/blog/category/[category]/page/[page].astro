@@ -1,0 +1,63 @@
+---
+import type { GetStaticPaths } from 'astro';
+import MarketingPage from '../../../../../layouts/MarketingPage.astro';
+import PostFilters from '../../../../../components/blog/PostFilters.astro';
+import BlogListing from '../../../../../components/blog/BlogListing.astro';
+import { pageCount, pageHref } from '../../../../../lib/blog-listing';
+import { getPublishedPosts, type JournalPost } from '../../../../../lib/journal';
+
+type Category = JournalPost['data']['category'];
+
+// Category pages 2 and up. Page 1 of each category is the index route.
+export const getStaticPaths = (async () => {
+	const posts = await getPublishedPosts();
+	const categories = [...new Set(posts.map((p) => p.data.category))];
+	return categories.flatMap((category) => {
+		const total = pageCount(posts.filter((p) => p.data.category === category).length);
+		return Array.from({ length: total - 1 }, (_, index) => ({
+			params: { category, page: String(index + 2) },
+			props: { category, page: index + 2 },
+		}));
+	});
+}) satisfies GetStaticPaths;
+
+interface Props {
+	category: Category;
+	page: number;
+}
+
+const { category, page } = Astro.props;
+const CATEGORY_HEADING: Record<Category, string> = { guide: 'Guides', journal: 'Engineering notes', note: 'Perspectives' };
+const all = await getPublishedPosts();
+const posts = all.filter((p) => p.data.category === category);
+const totalPages = pageCount(posts.length);
+const filterable = (['guide', 'journal', 'note'] as const).filter(
+	(c) => all.filter((p) => p.data.category === c).length >= 2,
+);
+const base = '/blog/category/' + category;
+const heading = CATEGORY_HEADING[category];
+---
+
+<MarketingPage
+	title={`${heading}, page ${page} | Shiba Blog`}
+	description={`${heading} from the Shiba blog, page ${page} of ${totalPages}.`}
+	path={pageHref(base, page)}
+	prev={pageHref(base, page - 1)}
+	next={page < totalPages ? pageHref(base, page + 1) : undefined}
+	breadcrumbs={[
+		{ name: 'Home', path: '/' },
+		{ name: 'Blog', path: '/blog/' },
+		{ name: heading, path: base + '/' },
+		{ name: `Page ${page}`, path: pageHref(base, page) },
+	]}
+>
+	<div class="shell blog-page">
+		<header class="blog-intro">
+			<h1>{heading}</h1>
+		</header>
+
+		<PostFilters categories={filterable} current={category} />
+
+		<BlogListing posts={posts} page={page} base={base} totalPages={totalPages} />
+	</div>
+</MarketingPage>

@@ -3,12 +3,12 @@ import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { StatusNotice } from "./surface";
 
 const INPUT =
-  "mt-1 w-full border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[11px] text-[var(--fg)]";
-const LABEL = "font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-2)]";
+  "mt-1 w-full border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[12px] text-[var(--fg)]";
+const LABEL = "font-mono text-[12px] text-[var(--muted-foreground-2)]";
 const PRIMARY =
-  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full bg-[var(--primary)] px-4 py-2 font-mono text-[11px] font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full bg-[var(--primary)] px-4 py-2 font-mono text-[12px] font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40";
 const SECONDARY =
-  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3.5 py-2 font-mono text-[11px] font-medium text-[var(--fg)] transition hover:bg-[var(--secondary)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3.5 py-2 font-mono text-[12px] font-medium text-[var(--fg)] transition hover:bg-[var(--secondary)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
 
 function isEndpoint(value: unknown): value is CustomEndpointConnection {
   if (!value || typeof value !== "object") return false;
@@ -129,7 +129,7 @@ export function CustomEndpointsCard(): JSX.Element {
     <section className="flex flex-col gap-3" data-testid="custom-endpoints-section">
       <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border-1)] pb-2">
         <h3 className="text-sm font-semibold text-[var(--fg)]">Custom endpoints</h3>
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+        <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
           Any OpenAI-compatible API, your key, encrypted per user.
         </p>
       </div>
@@ -159,7 +159,7 @@ export function CustomEndpointsCard(): JSX.Element {
                 </button>
               </header>
               <div className="flex flex-1 flex-col px-4 pb-4">
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words text-[11px] text-[var(--muted-foreground-2)]">
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words text-[12px] text-[var(--muted-foreground-2)]">
                   <dt>Base URL</dt>
                   <dd className="font-mono">{endpoint.baseURL}</dd>
                   {endpoint.defaultModel ? (
@@ -173,7 +173,7 @@ export function CustomEndpointsCard(): JSX.Element {
                     custom/{endpoint.id}/{endpoint.defaultModel ?? "<model-id>"}
                   </dd>
                 </dl>
-                <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+                <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
                   Use the model string as the task's coding model. Runs go through the opencode-acp
                   harness; the key is attached outside the sandbox.
                 </p>
@@ -257,7 +257,7 @@ export function CustomEndpointsCard(): JSX.Element {
           >
             {busy ? "Working…" : "Connect endpoint"}
           </button>
-          <p className="text-[11px] text-[var(--muted-foreground-2)]">
+          <p className="text-[12px] text-[var(--muted-foreground-2)]">
             https only; public hosts; the key never appears here again.
           </p>
         </div>

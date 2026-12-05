@@ -49,7 +49,7 @@ function Preview({ src, name, mime, downloadHref }: { src: string; name: string;
     return (
       <figure className="flex flex-col gap-1">
         <img src={src} alt={name} loading="lazy" className="max-h-56 w-full border border-[var(--border-1)] bg-[var(--panel-2)] object-contain" />
-        {downloadHref ? <a href={downloadHref} download={name} className="w-fit text-[11px] text-[var(--text-link)] underline">Download {name}</a> : null}
+        {downloadHref ? <a href={downloadHref} download={name} className="w-fit text-[12px] text-[var(--text-link)] underline">Download {name}</a> : null}
       </figure>
     );
   }
@@ -145,13 +145,13 @@ export function BotLibraryTab({
       <section aria-labelledby="bot-library-files" className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <h3 id="bot-library-files" className="text-xs font-medium text-[var(--muted-foreground-2)]">Files</h3>
-          <p className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{linkedFileIds.length}/{MAX_BOT_LIBRARY_FILES}</p>
+          <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{linkedFileIds.length}/{MAX_BOT_LIBRARY_FILES}</p>
         </div>
-        <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+        <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
           Documents from this workspace that this employee's work may use. A link stores the file's id, not its bytes: opening
           one still runs the file's own access check, so a link can never widen who may read it.
         </p>
-        {linksLoading ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Checking the linked files…</p> : null}
+        {linksLoading ? <p role="status" className="text-[12px] text-[var(--muted-foreground-2)]">Checking the linked files…</p> : null}
         {linkError ? <BotSectionState tone="error" retry={() => void resolveLinks(linkedFileIds, new AbortController().signal)}>{linkError}</BotSectionState> : null}
         {links.length > 0 ? (
           <ul aria-label="Employee library files" className="flex flex-col gap-1.5">
@@ -161,7 +161,7 @@ export function BotLibraryTab({
                   <FileText aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--icon-muted)]" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-medium text-[var(--fg)]">{link.name ?? (link.status === "loading" ? "Checking…" : "Linked file")}</p>
-                    <p className="mt-0.5 break-words text-[11px] text-[var(--muted-foreground-2)]">
+                    <p className="mt-0.5 break-words text-[12px] text-[var(--muted-foreground-2)]">
                       {link.status === "ready"
                         ? [link.scope === "workspace" ? "Workspace file" : "Personal file", link.size !== undefined ? formatBytes(link.size) : null, link.mime].filter(Boolean).join(" · ")
                         : link.status === "missing"
@@ -237,7 +237,7 @@ export function BotLibraryTab({
               type="button"
               disabled={busy || atCap}
               onClick={() => setPickerOpen(true)}
-              className="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 text-[11px] text-[var(--fg)] disabled:opacity-50"
+              className="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 text-[12px] text-[var(--fg)] disabled:opacity-50"
             >
               <Paperclip aria-hidden="true" className="size-3.5" />Attach a file
             </button>
@@ -248,9 +248,9 @@ export function BotLibraryTab({
       <section aria-labelledby="bot-library-outputs" className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <h3 id="bot-library-outputs" className="text-xs font-medium text-[var(--muted-foreground-2)]">Run outputs</h3>
-          <p className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{runs.length} captured</p>
+          <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{runs.length} captured</p>
         </div>
-        <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+        <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
           Files captured from runs this employee started{runsScope?.threadName ? ` in ${runsScope.threadName}` : ""}. They are read from the run that produced them, not from this employee.
         </p>
         {runGroups.length === 0 ? (
@@ -268,8 +268,8 @@ export function BotLibraryTab({
               return (
                 <li key={runId} className="rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 py-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--fg)]">{runId.slice(0, 12)}</p>
-                    <span className="shrink-0 border border-[var(--border-1)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{first?.runStatus}</span>
+                    <p className="min-w-0 flex-1 truncate font-mono text-[12px] text-[var(--fg)]">{runId.slice(0, 12)}</p>
+                    <span className="shrink-0 border border-[var(--border-1)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--muted-foreground-2)]">{first?.runStatus}</span>
                   </div>
                   <ul className="mt-1 flex flex-col gap-1">
                     {outputs.map((output) => {
@@ -279,7 +279,7 @@ export function BotLibraryTab({
                       return (
                         <li key={key} className="flex flex-col gap-1">
                           <div className="flex items-center gap-2">
-                            <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--fg)]">{output.path}</span>
+                            <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-[var(--fg)]">{output.path}</span>
                             <button
                               type="button"
                               aria-label={`Preview ${output.path}`}
@@ -301,7 +301,7 @@ export function BotLibraryTab({
                     })}
                   </ul>
                   {onOpenRun ? (
-                    <button type="button" onClick={() => onOpenRun(runId)} className="mt-1 text-[11px] text-[var(--text-link)] underline">
+                    <button type="button" onClick={() => onOpenRun(runId)} className="mt-1 text-[12px] text-[var(--text-link)] underline">
                       Open this run
                     </button>
                   ) : null}
@@ -354,9 +354,9 @@ function BotDeliverablesSection({ canEdit, deliverables, onSave, onLibraryNotice
     <section aria-labelledby="bot-library-required" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
         <h3 id="bot-library-required" className="text-xs font-medium text-[var(--muted-foreground-2)]">Required outputs</h3>
-        <p className="font-mono text-[10px] text-[var(--muted-foreground-2)]">{deliverables.length} declared</p>
+        <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{deliverables.length} declared</p>
       </div>
-      <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+      <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
         Paths this employee's approvals must produce. These are declarations frozen into the next approval, not files: nothing
         is stored here until a run captures one.
       </p>
@@ -364,8 +364,8 @@ function BotDeliverablesSection({ canEdit, deliverables, onSave, onLibraryNotice
         <ul aria-label="Required output paths" className="flex flex-col gap-1.5">
           {deliverables.map((path) => (
             <li key={path} className="flex items-center gap-2 rounded-md border border-dashed border-[var(--border-1)] px-3 py-2">
-              <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--fg)]">{path}</span>
-              <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">Path, not a file</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-[var(--fg)]">{path}</span>
+              <span className="shrink-0 font-mono text-[12px] text-[var(--muted-foreground-2)]">Path, not a file</span>
               {canEdit && onSave ? (
                 <button
                   type="button"
@@ -395,7 +395,7 @@ function BotDeliverablesSection({ canEdit, deliverables, onSave, onLibraryNotice
             placeholder="report.md"
             className={`${FIELD_CLASS} flex-1 font-mono`}
           />
-          <button type="button" disabled={busy || !draft.trim()} onClick={add} className="min-h-9 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 text-[11px] disabled:opacity-50">
+          <button type="button" disabled={busy || !draft.trim()} onClick={add} className="min-h-9 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 text-[12px] disabled:opacity-50">
             Add
           </button>
         </div>
@@ -435,11 +435,11 @@ function BotFilePicker({ existing, atCap, busy, onCancel, onPick }: {
           aria-label="Filter attachable files"
           className={`${FIELD_CLASS} flex-1`}
         />
-        <button type="button" onClick={onCancel} className={`${QUIET_BUTTON} min-h-9 px-2 text-[11px]`}>Cancel</button>
+        <button type="button" onClick={onCancel} className={`${QUIET_BUTTON} min-h-9 px-2 text-[12px]`}>Cancel</button>
       </div>
-      {atCap ? <p role="alert" className="text-[11px] text-[var(--destructive)]">An employee links at most {MAX_BOT_LIBRARY_FILES} files. Remove one first.</p> : null}
+      {atCap ? <p role="alert" className="text-[12px] text-[var(--destructive)]">An employee links at most {MAX_BOT_LIBRARY_FILES} files. Remove one first.</p> : null}
       {error && files === null ? <BotSectionState tone="error" retry={load}>{error}</BotSectionState> : null}
-      {files === null && !error ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading your files…</p> : null}
+      {files === null && !error ? <p role="status" className="text-[12px] text-[var(--muted-foreground-2)]">Loading your files…</p> : null}
       {files !== null && visible.length === 0 ? (
         <BotSectionState>
           {files.length === 0 ? "No files in this workspace yet. Upload one in Files first." : "No file matches that filter."}
@@ -453,7 +453,7 @@ function BotFilePicker({ existing, atCap, busy, onCancel, onPick }: {
                 type="button"
                 disabled={busy || atCap}
                 onClick={() => onPick(file)}
-                className="flex min-h-9 w-full items-center gap-2 rounded px-1 text-left text-[11px] hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50"
+                className="flex min-h-9 w-full items-center gap-2 rounded px-1 text-left text-[12px] hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50"
               >
                 <span className="min-w-0 flex-1 truncate text-[var(--fg)]">{file.name}</span>
                 <span className="shrink-0 text-[var(--muted-foreground-2)]">{file.scope === "workspace" ? "Workspace" : "Personal"} · {formatBytes(file.size)}</span>

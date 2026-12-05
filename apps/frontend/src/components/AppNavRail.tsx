@@ -409,7 +409,7 @@ export function AppNavRail({
                     />
                     <span className="min-w-0">
                       <span className="block truncate">{session.title || "Untitled thread"}</span>
-                      <span className="block truncate text-[10px] text-[var(--muted-foreground-3)]">
+                      <span className="block truncate text-[12px] text-[var(--muted-foreground-3)]">
                         {[
                           statusLabel(session.status),
                           session.repoName,

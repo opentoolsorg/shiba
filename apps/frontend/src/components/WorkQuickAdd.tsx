@@ -100,12 +100,13 @@ export function WorkQuickAdd({
           placeholder={placeholder}
           aria-label={ariaLabel || placeholder}
           aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "work-quick-add-error" : undefined}
           onChange={(e) => {
             setText(e.target.value);
             if (error) setError(null);
           }}
           onKeyDown={handleKeyDown}
-          className="min-h-12 w-full resize-none bg-transparent px-1 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none disabled:cursor-not-allowed read-only:text-zinc-500 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+          className="min-h-12 w-full resize-none bg-transparent px-1 py-2 text-sm text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:cursor-not-allowed read-only:text-[var(--muted-foreground-1)] focus:ring-1 focus:ring-[var(--ring)]"
         />
       </label>
       <div className="flex min-h-11 items-center justify-between gap-2">
@@ -169,7 +170,7 @@ export function WorkQuickAdd({
         </div>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-2 text-sm text-[var(--destructive-fg)]">
+        <p id="work-quick-add-error" role="alert" className="mt-2 text-sm text-[var(--destructive-fg)]">
           {error}
         </p>
       ) : null}

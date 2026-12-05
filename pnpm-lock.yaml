@@ -515,6 +515,9 @@ importers:
       '@scalar/openapi-parser':
         specifier: 0.28.12
         version: 0.28.12
+      '@shiba/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@shiba/theme':
         specifier: workspace:*
         version: link:../../packages/theme

@@ -92,15 +92,15 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
   };
 
   return (
-    <div className="bg-[var(--bg)] overflow-hidden">
-      <div className="flex items-center px-4 min-h-11 text-xs text-[var(--muted-foreground-2)]" role="status">
+    <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--shadow-card)]">
+      <div className="flex min-h-10 items-center border-b border-[var(--border-1)] bg-[var(--panel)] px-4 text-[12px] text-[var(--muted-foreground-2)]" role="status">
         {decided && decision !== undefined
           ? decision ? browserSignIn ? "Approved — saved sign-in permitted" : videoGeneration ? "Approved — paid video generation permitted" : screenInput ? "Approved — screen input permitted" : "Approved — sandbox starting" : "Denied. This decision is final."
           : decided ? "Decision recorded" : "Waiting for your approval"}
       </div>
       <div className="p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="font-mono font-bold text-sm text-[var(--fg)] flex items-center gap-2 min-w-0">
+        <div className="font-mono font-semibold text-[15px] tracking-[-0.01em] text-[var(--fg)] flex items-center gap-2 min-w-0">
           <Tooltip content="Nothing runs until you approve" side="bottom">
             <span className="shrink-0 cursor-default">
               <ShibaMark className="size-5" label="Shiba Guard" />
@@ -109,26 +109,26 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
           <span className="truncate">{browserSignIn ? "Confirm saved sign-in" : secretRequest ? "Enter masked secret" : approval.tool}</span>
         </div>
         {decided && decision !== undefined ? (
-          <span className={`text-xs font-medium border px-2 py-0.5 rounded-[var(--radius-button)] shrink-0 ${
+          <span className={`text-[12px] font-medium tabular-nums border px-2 py-0.5 rounded-[var(--radius-button)] shrink-0 ${
             decision
-              ? "bg-[var(--success)]/15 border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]"
+              ? "bg-[color-mix(in_oklch,var(--success)_15%,transparent)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]"
               : "bg-[var(--destructive-soft)] border-[var(--destructive)] text-[var(--destructive)]"
           }`}>
             {decision ? "Approved" : "Rejected"}
           </span>
         ) : (
-          <span className="text-xs font-medium bg-[var(--warning-fg)]/15 border border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] text-[var(--warning-fg)] px-2 py-0.5 rounded-[var(--radius-button)] shrink-0">
+          <span className="text-[12px] font-medium tabular-nums bg-[color-mix(in_oklch,var(--warning-fg)_15%,transparent)] border border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] text-[var(--warning-fg)] px-2 py-0.5 rounded-[var(--radius-button)] shrink-0">
             {decided ? "Decision recorded" : "Needs approval"}
           </span>
         )}
       </div>
 
       {agentName !== undefined ? (
-        <p className="text-[10px] font-mono text-[var(--muted-foreground-2)] truncate -mt-1">via {agentName}</p>
+        <p className="text-[12px] font-mono text-[var(--muted-foreground-2)] truncate -mt-2">via {agentName}</p>
       ) : null}
 
       {!browserSignIn && testCommand !== undefined ? (
-        <p className="text-[11px] font-mono text-[var(--muted-foreground-2)]">
+        <p className="text-[12px] font-mono text-[var(--muted-foreground-2)]">
           <span className="font-semibold text-[var(--fg)]">Tests:</span> {testCommand}
         </p>
       ) : null}
@@ -191,7 +191,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
         <Tooltip content={browserSignIn ? "Approve this saved sign-in" : videoGeneration ? "Approve paid video generation" : "Approve tool execution inside isolated container"} side="top">
           <button
             type="button"
-            className="bg-[var(--inverse)] hover:bg-[var(--inverse-hover)] text-[var(--inverse-text)] font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="bg-[var(--primary)] hover:bg-[var(--accent-hover)] text-[var(--primary-text)] font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             disabled={decided || secretBusy}
             onClick={() => void approve()}
           >

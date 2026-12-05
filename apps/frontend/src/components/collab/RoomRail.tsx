@@ -68,19 +68,19 @@ export function RoomRail({
               <SegmentedControlItem
                 key={tab.id}
                 value={tab.id}
-                className="min-h-11 flex-1 border-b-0 px-1 py-1 text-[10px] font-semibold uppercase tracking-wide data-[checked]:border-b-2 data-[checked]:border-[var(--navy)] data-[checked]:text-[var(--ink)]"
+                className="min-h-11 flex-1 border-b-0 px-1 py-1 text-[12px] font-semibold data-[checked]:border-b-2 data-[checked]:border-[var(--navy)] data-[checked]:text-[var(--ink)]"
               >
                 {tab.label}
-                {unread > 0 ? <span className="ml-1 font-mono text-[9px] text-[var(--navy)]">({unread})</span> : null}
+                {unread > 0 ? <span className="ml-1 font-mono text-[12px] text-[var(--navy)]">({unread})</span> : null}
               </SegmentedControlItem>
             );
           })}
       </SegmentedControlRoot>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-mono text-[10px] uppercase tracking-[0.12em]">
+        <h2 className="font-mono text-[12px]">
           {roomListTab === "saved" ? "Saved messages" : roomListTab}
         </h2>
-        <span className="font-mono text-[10px] text-[var(--ink-2)]">
+        <span className="font-mono text-[12px] text-[var(--ink-2)]">
           {roomListTab === "saved" ? savedItems.length : rooms.length}
         </span>
       </div>
@@ -124,7 +124,7 @@ export function RoomRail({
                 className="min-h-11 w-full border-l-2 border-transparent px-3 py-2 text-left text-sm hover:bg-[var(--panel-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
               >
                 <span className="block truncate font-mono text-xs text-[var(--ink)]">{item.messageId}</span>
-                <span className="block text-[10px] text-[var(--ink-2)]">
+                <span className="block text-[12px] text-[var(--ink-2)]">
                   Room {item.roomId} · {new Date(item.savedAt).toLocaleString()}
                 </span>
               </button>
@@ -148,15 +148,15 @@ export function RoomRail({
                 <span className="flex items-center gap-2 truncate font-medium">
                   <span className="truncate">{room.title}</span>
                   {room.roomId === activeRoomId && activePresenceCount > 0 ? (
-                    <span role="img" aria-label={`${activePresenceCount} online`} className="flex shrink-0 items-center gap-1 text-[10px]">
+                    <span role="img" aria-label={`${activePresenceCount} online`} className="flex shrink-0 items-center gap-1 text-[12px]">
                       <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--success)]" />{activePresenceCount}
                     </span>
                   ) : null}
                   {(room.unreadCount ?? 0) > 0 ? (
-                    <span className="shrink-0 font-mono text-[9px] text-[var(--navy)]">{room.unreadCount}</span>
+                    <span className="shrink-0 font-mono text-[12px] text-[var(--navy)]">{room.unreadCount}</span>
                   ) : null}
                 </span>
-                <span className="block text-[10px] text-[var(--ink-2)]">
+                <span className="block text-[12px] text-[var(--ink-2)]">
                   {room.visibility} · {room.memberCount ?? 0} members
                 </span>
               </button>

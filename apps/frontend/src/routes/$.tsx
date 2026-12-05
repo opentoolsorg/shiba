@@ -6,6 +6,7 @@ import { App } from "../app";
 import { AuthScreen } from "../components/AuthScreen";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "../components/ThemeProvider";
+import { ConfirmHost } from "../components/ui/ConfirmDialog";
 import { SlackRunCanvas } from "../components/SlackRunCanvas";
 import { BootstrapVerificationCallback } from "../components/BootstrapVerificationPanel";
 
@@ -20,6 +21,7 @@ function DashboardRoute() {
       <ThemeProvider>
         <DashboardContent pathname={location.pathname} search={location.searchStr} />
         <ThemedToaster />
+        <ConfirmHost />
       </ThemeProvider>
     </ErrorBoundary>
   );
@@ -29,7 +31,7 @@ function UniversalLinkRedirect({ target }: { target: string }) {
   useEffect(() => {
     window.location.replace(target);
   }, [target]);
-  return <main className="grid min-h-screen place-items-center bg-[var(--bg)] px-4 text-sm text-[var(--fg)]">Opening Shiba…</main>;
+  return <main className="grid min-h-dvh place-items-center bg-[var(--bg)] px-4 text-sm text-[var(--fg)]">Opening Shiba…</main>;
 }
 
 export function DashboardContent({ pathname, search }: { pathname: string; search: string }) {

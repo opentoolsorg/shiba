@@ -74,7 +74,7 @@ function CsvTable({ text }: { text: string }): JSX.Element {
   }
   return (
     <div className="max-h-72 overflow-auto rounded border border-[var(--border-1)]">
-      <table className="w-full text-[11px]">
+      <table className="w-full text-[12px]">
         <thead className="sticky top-0 bg-[var(--card)]">
           <tr>
             {header.map((name, column) => (
@@ -94,7 +94,7 @@ function CsvTable({ text }: { text: string }): JSX.Element {
           ))}
         </tbody>
       </table>
-      {truncated && <p className="p-1 text-[10px] text-[var(--muted-foreground-2)]">Showing the first {MAX_CSV_ROWS} rows. Download for the full file.</p>}
+      {truncated && <p className="p-1 text-[12px] text-[var(--muted-foreground-2)]">Showing the first {MAX_CSV_ROWS} rows. Download for the full file.</p>}
     </div>
   );
 }
@@ -134,7 +134,7 @@ export function DeliverablePreview({ src, path, downloadHref, bytes }: { src: st
         <office.icon aria-hidden="true" className="size-5 shrink-0 text-[var(--muted-foreground-1)]" />
         <span className="min-w-0 flex-1">
           <span className="block break-words text-xs font-medium">{fileName}</span>
-          <span id={descriptionId} className="block text-[11px] tabular-nums text-[var(--muted-foreground-2)]">
+          <span id={descriptionId} className="block text-[12px] tabular-nums text-[var(--muted-foreground-2)]">
             {office.label}{bytes !== undefined && ` · ${formatBytes(bytes)}`}
           </span>
         </span>
@@ -146,7 +146,7 @@ export function DeliverablePreview({ src, path, downloadHref, bytes }: { src: st
     return (
       <div className="flex flex-col gap-1">
         <iframe ref={frame} title={`Preview of ${path}`} src={withQuery(src, "inline=1")} sandbox="allow-scripts" referrerPolicy="no-referrer" className="h-80 w-full rounded border border-[var(--border-1)] bg-white" />
-        <div className="flex gap-3 text-[11px]">
+        <div className="flex gap-3 text-[12px]">
           <button type="button" className="text-[var(--text-link)] underline" onClick={() => void frame.current?.requestFullscreen?.()}>Open full screen</button>
           <a className="text-[var(--text-link)] underline" href={withQuery(src, "inline=1&print=1")} target="_blank" rel="noopener noreferrer">Print / Save as PDF</a>
         </div>
@@ -157,22 +157,22 @@ export function DeliverablePreview({ src, path, downloadHref, bytes }: { src: st
     return (
       <div className="flex flex-col gap-1">
         <iframe title={`Preview of ${path}`} src={withQuery(src, "inline=1")} sandbox="" className="h-96 w-full rounded border border-[var(--border-1)]" />
-        {downloadHref && <a className="w-fit text-[11px] text-[var(--text-link)] underline" href={downloadHref} download={path.split("/").pop()}>Download PDF</a>}
+        {downloadHref && <a className="w-fit text-[12px] text-[var(--text-link)] underline" href={downloadHref} download={path.split("/").pop()}>Download PDF</a>}
       </div>
     );
   }
   if (!textual) return null;
-  if (error) return <span className="text-[11px] text-[var(--muted-foreground-2)]">Preview unavailable.</span>;
-  if (text === null) return <span className="text-[11px] text-[var(--muted-foreground-2)]">Loading preview…</span>;
+  if (error) return <span className="text-[12px] text-[var(--muted-foreground-2)]">Preview unavailable.</span>;
+  if (text === null) return <span className="text-[12px] text-[var(--muted-foreground-2)]">Loading preview…</span>;
   const excerpt = text.split("\n").slice(0, PREVIEW_LINES).join("\n");
   return (
     <div className="flex flex-col gap-1">
       {extension === "csv" ? <CsvTable text={text} /> : (
-        <div className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded border border-[var(--border-1)] p-2 text-[11px]">
+        <div className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded border border-[var(--border-1)] p-2 text-[12px]">
           {extension === "md" ? <MarkdownPreview source={excerpt} /> : <pre>{excerpt}</pre>}
         </div>
       )}
-      {downloadHref && <a className="w-fit text-[11px] text-[var(--text-link)] underline" href={downloadHref} download={path.split("/").pop()}>Download {path.split("/").pop()}</a>}
+      {downloadHref && <a className="w-fit text-[12px] text-[var(--text-link)] underline" href={downloadHref} download={path.split("/").pop()}>Download {path.split("/").pop()}</a>}
     </div>
   );
 }

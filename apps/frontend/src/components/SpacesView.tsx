@@ -184,8 +184,8 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
 
   if (detailId && detail?.id === detailId) {
     return (
-      <MainCard className="bg-white dark:bg-zinc-900">
-        <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[#e4e4e7] px-4 select-none dark:border-zinc-800">
+      <MainCard className="bg-[var(--card)]">
+        <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] px-4 select-none">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
             <ol className="flex items-center gap-1.5 min-w-0">
               {crumbs.map((crumb, idx) => {
@@ -193,10 +193,10 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
                 return (
                   <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
                     {idx > 0 ? (
-                      <ChevronRight className="size-3.5 text-[#71717a] shrink-0 dark:text-zinc-500" strokeWidth={1.5} aria-hidden="true" />
+                      <ChevronRight className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
                     ) : null}
                     <span
-                      className={isLast ? "truncate text-[14px] font-medium text-[#0a0a0a] dark:text-zinc-100" : "truncate text-[14px] text-[#71717a] dark:text-zinc-400"}
+                      className={isLast ? "truncate text-[14px] font-medium text-[var(--fg)]" : "truncate text-[14px] text-[var(--muted-foreground-1)]"}
                       aria-current={isLast ? "page" : undefined}
                     >
                       {crumb}
@@ -243,8 +243,8 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
   }
 
   return (
-    <MainCard className="bg-white dark:bg-zinc-900">
-      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[#e4e4e7] px-4 select-none dark:border-zinc-800">
+    <MainCard className="bg-[var(--card)]">
+      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] px-4 select-none">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
           <ol className="flex items-center gap-1.5 min-w-0">
             {crumbs.map((crumb, idx) => {
@@ -252,10 +252,10 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
               return (
                 <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
                   {idx > 0 ? (
-                    <ChevronRight className="size-3.5 text-[#71717a] shrink-0 dark:text-zinc-500" strokeWidth={1.5} aria-hidden="true" />
+                    <ChevronRight className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   ) : null}
                   <span
-                    className={isLast ? "truncate text-[14px] font-medium text-[#0a0a0a] dark:text-zinc-100" : "truncate text-[14px] text-[#71717a] dark:text-zinc-400"}
+                    className={isLast ? "truncate text-[14px] font-medium text-[var(--fg)]" : "truncate text-[14px] text-[var(--muted-foreground-1)]"}
                     aria-current={isLast ? "page" : undefined}
                   >
                     {crumb}
@@ -276,7 +276,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
                 input.scrollIntoView({ behavior: "smooth", block: "center" });
               }
             }}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#0a0a0a] px-3 text-xs font-medium text-white shadow-sm hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-sm hover:bg-zinc-800 dark:hover:bg-zinc-200"
           >
             <Plus className="size-3.5" /> New Space
           </button>
@@ -304,7 +304,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
               <legend className="text-xs text-[var(--muted-foreground-2)] mb-1">Template</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {(templates.length > 0 ? templates : [{ id: "blank", label: "Blank", description: "Empty space" }]).map((entry) => (
-                  <label key={entry.id} className={`flex flex-col gap-1 rounded border px-3 py-2 text-xs cursor-pointer ${template === entry.id ? "border-[var(--accent-border)]/40 bg-[var(--primary-soft)]" : "border-[var(--border-1)]"}`}>
+                  <label key={entry.id} className={`flex flex-col gap-1 rounded border px-3 py-2 text-xs cursor-pointer ${template === entry.id ? "border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--primary-soft)]" : "border-[var(--border-1)]"}`}>
                     <span className="flex items-center gap-2 font-medium">
                       <input type="radio" name="space-template" checked={template === entry.id} onChange={() => setTemplate(entry.id)} />
                       {entry.label}

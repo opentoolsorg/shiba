@@ -73,7 +73,7 @@ export function InsightsPanel({
               <span
                 role="status"
                 aria-label={`${pendingApprovalsCount} pending approvals`}
-                className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-400/20 dark:text-amber-300 tabular-nums"
+                className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[12px] font-semibold text-amber-700 dark:bg-amber-400/20 dark:text-amber-300 tabular-nums"
               >
                 {pendingApprovalsCount}
               </span>

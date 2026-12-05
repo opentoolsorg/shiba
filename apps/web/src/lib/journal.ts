@@ -29,18 +29,44 @@ export function byDateDesc(a: JournalPost, b: JournalPost): number {
 	return delta !== 0 ? delta : a.data.title.localeCompare(b.data.title);
 }
 
+export const WORDS_PER_MINUTE = 200;
+
 /**
- * Reading time at 220wpm. Counts prose only: fenced code and heading markers
- * are stripped first so a long shell sample does not inflate the estimate.
+ * Reading time from the raw Markdown body at 200 words per minute, rounded up,
+ * never below one minute. Fenced code, image markup, HTML tags, table rules and
+ * heading, quote and list markers are not counted as words; link text and inline
+ * code are. Code-heavy posts therefore read shorter than their byte length.
  */
 export function readingTime(body: string | undefined): number {
-	const words = (body ?? '')
+	const prose = (body ?? '')
 		.replace(/```[\s\S]*?```/g, ' ')
-		.replace(/`[^`]*`/g, ' ')
-		.replace(/^#{1,6}\s.*$/gm, ' ')
-		.split(/\s+/)
-		.filter(Boolean).length;
-	return Math.max(1, Math.round(words / 220));
+		.replace(/~~~[\s\S]*?~~~/g, ' ')
+		.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+		.replace(/<!--[\s\S]*?-->/g, ' ')
+		.replace(/<[^>]+>/g, ' ')
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+		.replace(/^\s*\|?\s*:?-{3,}:?(\s*\|\s*:?-{3,}:?)*\s*\|?\s*$/gm, ' ')
+		.replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
+		.replace(/\|/g, ' ');
+	const words = prose.split(/\s+/).filter(Boolean).length;
+	return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
+}
+
+/**
+ * Three posts to read next, excluding the current one. Posts in the same
+ * category come first, then the rest; each group is newest first. Fewer than
+ * `count` are returned only when the collection has fewer posts than that.
+ */
+export function relatedPosts(
+	current: JournalPost,
+	posts: readonly JournalPost[],
+	count = 3,
+): JournalPost[] {
+	const sameCategory = (p: JournalPost) => (p.data.category === current.data.category ? 0 : 1);
+	return posts
+		.filter((p) => p.id !== current.id)
+		.sort((a, b) => sameCategory(a) - sameCategory(b) || byDateDesc(a, b) || a.id.localeCompare(b.id))
+		.slice(0, count);
 }
 
 /**
@@ -78,4 +104,14 @@ export async function renderPost(post: JournalPost): Promise<RenderedPost> {
 		minutes: readingTime(post.body),
 		path: `/blog/${post.id}/`,
 	};
+}
+
+/** Short English date for lists and the article meta line, e.g. "Dec 5, 2026". */
+export function formatPostDate(date: Date): string {
+	return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+/** ISO calendar date for `datetime` attributes. */
+export function isoDay(date: Date): string {
+	return date.toISOString().slice(0, 10);
 }

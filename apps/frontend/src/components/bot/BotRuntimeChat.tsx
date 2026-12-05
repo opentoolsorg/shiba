@@ -373,7 +373,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   return (
     <div className={`flex min-h-0 flex-col ${main ? "flex-1" : ""}`}>
-      <section className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-1 text-[11px] leading-5 text-[var(--muted-foreground-2)]" aria-label="Chat mode boundary">
+      <section className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-1 text-[12px] leading-5 text-[var(--muted-foreground-2)]" aria-label="Chat mode boundary">
         <details className="group min-w-52 flex-1">
           <summary className="flex min-h-7 cursor-pointer list-none items-center gap-1.5 transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] [&::-webkit-details-marker]:hidden">
             <span className="min-w-0 truncate">
@@ -395,9 +395,9 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         </span>
       </section>
 
-      {error ? <p role="alert" className="mt-3 rounded-md border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)] px-3 py-2 text-[11px] text-[var(--destructive-fg)]">{error}</p> : null}
+      {error ? <p role="alert" className="mt-3 rounded-md border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)] px-3 py-2 text-[12px] text-[var(--destructive-fg)]">{error}</p> : null}
       {executions.some((execution) => execution.recoverable === true) ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-1)] bg-[var(--warning-subtle)] px-3 py-2 text-[11px] text-[var(--fg)]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-1)] bg-[var(--warning-subtle)] px-3 py-2 text-[12px] text-[var(--fg)]">
           <span>Interrupted runtime work needs recovery.</span>
           {canRecover ? (
             <button type="button" disabled={recovering || busy} onClick={() => void recover()} className="min-h-11 rounded-md border border-[var(--border-1)] px-3 font-medium disabled:opacity-50">
@@ -410,11 +410,11 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
       <div className={main ? `mt-1 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 ${showOperatingContext ? "xl:grid-cols-[minmax(0,1fr)_300px]" : ""}` : "mt-1 flex flex-col gap-3"}>
         <div className="flex min-h-0 min-w-0 flex-col">
           <div aria-live="polite" className={`min-h-0 flex-1 overflow-y-auto px-1 py-3 ${main ? "" : "max-h-72"}`}>
-            {loading && visible.length === 0 ? <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading runtime chat…</p> : null}
+            {loading && visible.length === 0 ? <p role="status" className="text-[12px] text-[var(--muted-foreground-2)]">Loading runtime chat…</p> : null}
             {emptyThread ? (
               <div className={`flex h-full flex-col items-center px-6 py-3 text-center ${main ? "justify-center" : "min-h-56 justify-center"}`}>
                 <AgentAvatar id={employee?.id ?? agentId} name={displayName} role={displayRole} mascotPreset={employee?.mascotPreset} look={employee?.look} avatar={employee?.avatar} size={80} decorative />
-                <p className="mt-4 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 py-1 font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{displayRole.replace(/-/g, " ")}</p>
+                <p className="mt-4 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 py-1 font-mono text-[12px] text-[var(--muted-foreground-2)]">{displayRole.replace(/-/g, " ")}</p>
                 <p className="shiba-agent-display mt-3 max-w-xl text-balance text-[clamp(28px,3.5vw,38px)] leading-[1.1] text-[var(--fg)]">{displayName}</p>
                 <p className="mt-3 max-w-2xl text-[13px] leading-6 text-[var(--muted-foreground-1)]">Ask a question, draft a plan, or pick up prior context. Nothing executes until you approve it.</p>
                 <div role="group" className="mt-4 flex max-w-2xl flex-row flex-wrap items-center justify-center gap-2" aria-label="Conversation starters">
@@ -426,7 +426,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                         if (!draft.trim()) setDraft(starter);
                         else if (!draft.includes(starter)) setDraft(`${draft}\n\n${starter}`);
                       }}
-                      className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3.5 text-[11px] text-[var(--muted-foreground-1)] transition-colors hover:border-[var(--input-border)] hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11"
+                      className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3.5 text-[12px] text-[var(--muted-foreground-1)] transition-colors hover:border-[var(--input-border)] hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11"
                     >
                       {starter}
                     </button>
@@ -441,7 +441,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                   <li key={message.id} className={`group flex w-full min-w-0 flex-col ${user ? "items-end pl-10" : "items-start pr-10"}`}>
                     <div className={`flex max-w-full items-end gap-1 ${user ? "flex-row-reverse" : ""}`}>
                       <div className="min-w-0">
-                        <p className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wide text-[var(--muted-foreground-2)]">
+                        <p className="inline-flex items-center gap-1.5 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                           {user ? null : <Bot className="size-3" aria-hidden="true" />}
                           {user ? "You" : displayName}
                         </p>
@@ -456,7 +456,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           </div>
 
           {activeExecution ? (
-            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]" role="status" aria-label="Current employee activity">
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 text-[12px] text-[var(--fg)] shadow-[var(--sh-plate)]" role="status" aria-label="Current employee activity">
               <LoaderCircle className="size-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">{runtimeStatus} · checkpoint {activeExecution.checkpoint.replace(/_/g, " ")}</span>
               <button type="button" className={`${QUIET_BUTTON} border border-[var(--border-1)] bg-[var(--panel)] text-xs`} onClick={() => void cancel()}>Stop generating</button>
@@ -484,15 +484,15 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2 px-3 pb-1.5 pt-0.5">
-              <span className="hidden font-mono text-[10px] text-[var(--muted-foreground-3)] sm:inline-flex">{contextPercent}% context · {draft.length.toLocaleString()}/{EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()}</span>
+              <span className="hidden font-mono text-[12px] text-[var(--muted-foreground-3)] sm:inline-flex">{contextPercent}% context · {draft.length.toLocaleString()}/{EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()}</span>
               <div className="ml-auto flex flex-wrap items-center gap-1">
                 {confirmingClear ? (
                   <>
-                    <button type="button" disabled={busy || activeExecution !== null} onClick={() => void clear()} className="min-h-11 rounded-full border border-[var(--destructive)] px-3 text-[11px] font-medium text-[var(--destructive)] disabled:opacity-50">Confirm clear</button>
+                    <button type="button" disabled={busy || activeExecution !== null} onClick={() => void clear()} className="min-h-11 rounded-full border border-[var(--destructive)] px-3 text-[12px] font-medium text-[var(--destructive)] disabled:opacity-50">Confirm clear</button>
                     <button type="button" onClick={() => setConfirmingClear(false)} className={`${QUIET_BUTTON} text-xs sm:min-h-8 touch:min-h-11`}>Keep conversation</button>
                   </>
                 ) : (
-                  <button type="button" disabled={busy || activeExecution !== null || messages.length === 0} onClick={() => setConfirmingClear(true)} className={`${QUIET_BUTTON} gap-1.5 px-2 text-[11px] disabled:opacity-50 sm:min-h-8 touch:min-h-11`}>
+                  <button type="button" disabled={busy || activeExecution !== null || messages.length === 0} onClick={() => setConfirmingClear(true)} className={`${QUIET_BUTTON} gap-1.5 px-2 text-[12px] disabled:opacity-50 sm:min-h-8 touch:min-h-11`}>
                     <Eraser className="size-3.5" aria-hidden="true" />
                     Clear runtime conversation
                   </button>
@@ -503,8 +503,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         </div>
 
         {showOperatingContext ? <aside className={main ? "flex min-h-0 flex-col gap-3 overflow-y-auto xl:max-h-full" : "flex flex-col gap-3"} aria-label="Employee operating context">
-          <section className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]">
-            <div className="flex items-center gap-2 text-[10px] text-[var(--muted-foreground-2)]" role="group" aria-label="Runtime context monitor">
+          <section className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[12px] text-[var(--fg)] shadow-[var(--sh-plate)]">
+            <div className="flex items-center gap-2 text-[12px] text-[var(--muted-foreground-2)]" role="group" aria-label="Runtime context monitor">
               <ShieldCheck className="size-3.5 shrink-0 text-[var(--text-link)]" aria-hidden="true" />
               <span className="shrink-0 font-medium text-[var(--fg)]">Context</span>
               <span className="shrink-0 font-mono">{liveContextMessages}/{EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES} unsummarized</span>
@@ -512,7 +512,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 <span className="block h-full rounded-full bg-[var(--primary)] transition-[width] duration-200" style={{ width: `${contextPercent}%` }} />
               </span>
             </div>
-            <p className="mt-2 text-[10px] leading-relaxed text-[var(--muted-foreground-2)]">{conversationSummary ? `${conversationSummary.messageCount} earlier messages compacted into working memory.` : "Older messages compact automatically as the thread grows."}</p>
+            <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">{conversationSummary ? `${conversationSummary.messageCount} earlier messages compacted into working memory.` : "Older messages compact automatically as the thread grows."}</p>
             {conversationSummary ? (
               <details className="mt-2 border-t border-[var(--border-1)] pt-2">
                 <summary className="cursor-pointer select-none font-medium">Working context summary · {conversationSummary.messageCount} messages</summary>
@@ -522,13 +522,13 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           </section>
 
           {toolEvents.length > 0 ? (
-            <section className="max-h-56 overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[11px] text-[var(--fg)] shadow-[var(--sh-plate)]" aria-label="Runtime tool activity">
+            <section className="max-h-56 overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2.5 text-[12px] text-[var(--fg)] shadow-[var(--sh-plate)]" aria-label="Runtime tool activity">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span className="inline-flex items-center gap-2 font-medium">
                   <Activity className="size-3.5 text-[var(--text-link)]" aria-hidden="true" />
                   Worked{uniqueTools.length ? `, called ${uniqueTools.length} tool${uniqueTools.length === 1 ? "" : "s"}` : ""}
                 </span>
-                <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{activeExecution ? "live trace" : "turn receipt"}</span>
+                <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{activeExecution ? "live trace" : "turn receipt"}</span>
               </div>
               <ol className="mt-2 flex flex-col gap-1.5">
                 {toolEvents.map((event) => (
@@ -536,13 +536,13 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`size-1.5 rounded-full ${event.state === "error" ? "bg-[var(--destructive)]" : event.state === "result" ? "bg-[var(--success)]" : "bg-[var(--primary)]"}`} aria-hidden="true" />
                       <span className="font-medium">{toolLabel(event.toolName)}</span>
-                      <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">{event.state}</span>
+                      <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{event.state}</span>
                       {event.error ? <span className="text-[var(--destructive)]">{event.error}</span> : null}
                     </div>
                     {event.input !== undefined || event.output !== undefined ? (
                       <details className="mt-1 text-[var(--muted-foreground-2)]">
-                        <summary className="inline-flex min-h-11 cursor-pointer select-none items-center text-[11px]">Inspect payload</summary>
-                        <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--bg)] p-2 font-mono text-[10px]">
+                        <summary className="inline-flex min-h-11 cursor-pointer select-none items-center text-[12px]">Inspect payload</summary>
+                        <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--bg)] p-2 font-mono text-[12px]">
                           {JSON.stringify({ ...(event.input !== undefined ? { input: event.input } : {}), ...(event.output !== undefined ? { output: event.output } : {}) }, null, 2)}
                         </pre>
                       </details>
@@ -556,11 +556,11 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           {delegations.length > 0 ? (
             <section className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-2.5 shadow-[var(--sh-plate)]" aria-label="Employee delegation activity">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
-                <p className="inline-flex items-center gap-2 text-[11px] font-medium text-[var(--fg)]">
+                <p className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--fg)]">
                   <Users className="size-3.5 text-[var(--text-link)]" aria-hidden="true" />
                   Employee delegation
                 </p>
-                <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--muted-foreground-2)]">
+                <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
                   {pendingDelegations.length ? `${pendingDelegations.length} pending` : `${delegations.length} recorded`}
                 </span>
               </div>
@@ -575,17 +575,17 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                           <Network className="size-3.5" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--fg)]">{childName}</span>
-                        <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide ${delegationTone(delegation.status)}`}>{delegation.status}</span>
+                        <span className={`rounded-full border px-2 py-0.5 font-mono text-[12px] ${delegationTone(delegation.status)}`}>{delegation.status}</span>
                       </div>
-                      <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-[var(--fg)]">{delegation.task}</p>
-                      <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] text-[var(--muted-foreground-2)]">
+                      <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-[var(--fg)]">{delegation.task}</p>
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] text-[var(--muted-foreground-2)]">
                         <span className="rounded-full bg-[var(--card)] px-2 py-0.5">hop {delegation.lineage.hop}</span>
                         <span className="rounded-full bg-[var(--card)] px-2 py-0.5">{delegation.permissionCeiling.length} inherited permission{delegation.permissionCeiling.length === 1 ? "" : "s"}</span>
                         <span className="rounded-full bg-[var(--card)] px-2 py-0.5">child cannot widen access</span>
                       </div>
-                      {preview ? <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">{preview}</p> : null}
+                      {preview ? <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">{preview}</p> : null}
                       {delegation.result || delegation.error ? (
-                        <details className="mt-2 text-[11px] text-[var(--muted-foreground-2)]">
+                        <details className="mt-2 text-[12px] text-[var(--muted-foreground-2)]">
                           <summary className="inline-flex min-h-11 cursor-pointer select-none items-center">Inspect delegated result</summary>
                           <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed">{delegation.result ?? delegation.error}</p>
                         </details>

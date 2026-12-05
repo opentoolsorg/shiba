@@ -104,7 +104,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
 
   return (
     <Card data-testid="chatgpt-subscription-card">
-      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground-2)]">
+      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
         ChatGPT subscription (Sign in with ChatGPT)
       </div>
       <div className="space-y-3 px-4 py-4 text-xs text-[var(--muted-foreground-2)]">
@@ -123,7 +123,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
           <p data-testid="chatgpt-subscription-disconnected">Not connected.</p>
         )}
         {authorizeUrl ? (
-          <p className="break-all font-mono text-[11px] text-[var(--fg)]">
+          <p className="break-all font-mono text-[12px] text-[var(--fg)]">
             <a href={authorizeUrl} data-testid="chatgpt-subscription-authorize-link" target="_blank" rel="noreferrer">
               Open ChatGPT sign-in
             </a>
@@ -133,7 +133,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
           <span className="mb-1 block font-medium text-[var(--fg)]">Paste callback URL</span>
           <textarea
             data-testid="chatgpt-subscription-callback"
-            className="min-h-[80px] w-full rounded border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[11px] text-[var(--fg)]"
+            className="min-h-[80px] w-full rounded border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[12px] text-[var(--fg)]"
             value={callbackPaste}
             onChange={(e) => setCallbackPaste(e.target.value)}
             placeholder="http://127.0.0.1:52841/auth/callback?state=...&code=..."
@@ -144,7 +144,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
           <button
             type="button"
             data-testid="chatgpt-subscription-begin"
-            className="rounded bg-[var(--accent)] px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+            className="rounded bg-[var(--accent)] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
             disabled={busy}
             onClick={() => void beginSignIn()}
           >
@@ -153,7 +153,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
           <button
             type="button"
             data-testid="chatgpt-subscription-connect"
-            className="rounded border border-[var(--border-1)] px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+            className="rounded border border-[var(--border-1)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50"
             disabled={busy || callbackPaste.trim() === ""}
             onClick={() => void completeSignIn()}
           >
@@ -163,7 +163,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
             <button
               type="button"
               data-testid="chatgpt-subscription-disconnect"
-              className="rounded border border-[var(--border-1)] px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+              className="rounded border border-[var(--border-1)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50"
               disabled={busy}
               onClick={() => void disconnect()}
             >

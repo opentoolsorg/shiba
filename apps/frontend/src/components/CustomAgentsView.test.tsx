@@ -59,11 +59,11 @@ describe("CustomAgentsView", () => {
     expect(within(roster).getAllByRole("listitem")).toHaveLength(2);
   });
 
-  it("brings the name field into focus for New employee and look starters", async () => {
+  it("brings the name field into focus for Hire employee and look starters", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView />);
     await screen.findByText("No employees");
-    fireEvent.click(screen.getByRole("button", { name: "New employee" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
     fireEvent.click(screen.getByRole("button", { name: "Sleepy" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));

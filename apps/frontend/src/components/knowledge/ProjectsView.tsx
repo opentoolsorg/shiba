@@ -8,9 +8,10 @@ import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
+import { confirmAction } from "../ui/ConfirmDialog";
 
 const inputClass =
-  "h-9 min-h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--border-1)] bg-[var(--card)] px-3 text-sm text-[var(--fg)] outline-none transition-shadow focus-visible:border-[var(--border-3)] focus-visible:ring-[3px] focus-visible:ring-[var(--ring)]/20";
+  "h-9 min-h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--border-1)] bg-[var(--card)] px-3 text-sm text-[var(--fg)] outline-none transition-shadow focus-visible:border-[var(--border-3)] focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_oklch,var(--ring)_20%,transparent)]";
 const buttonClass =
   "h-9 min-h-9 shrink-0 rounded-[8px] border border-[var(--border-1)] bg-[var(--panel)] px-4 text-sm text-[var(--fg)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50";
 
@@ -374,8 +375,8 @@ export function ProjectsView({
                       type="button"
                       className={buttonClass}
                       disabled={!canMutateProject || busy}
-                      onClick={() => {
-                        if (window.confirm(`Delete ${project.name}? Files and notes are kept.`))
+                      onClick={async () => {
+                        if (await confirmAction({ title: `Delete ${project.name}?`, description: "Files and notes are kept.", confirmLabel: "Delete project" }))
                           void (async () => {
                             setBusy(true);
                             setError(null);

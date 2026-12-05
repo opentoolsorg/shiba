@@ -61,7 +61,7 @@ describe("marketing landing page", () => {
 
   test("renders the custom landing page, not the Starlight splash", () => {
     const markup = html();
-    expect(markup).toContain("Shiba AI employees: Hire AI employees you own. Approve every move.");
+    expect(markup).toContain("Shiba: AI employees you own and approve");
     expect(markup).toContain('href="/docs/self-hosting/"');
     expect(markup).toContain('id="home-title"');
     const heading = markup.match(/<h1\b[^>]*id="home-title"[^>]*>([\s\S]*?)<\/h1>/)?.[1]

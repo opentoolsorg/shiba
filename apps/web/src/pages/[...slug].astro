@@ -27,7 +27,7 @@ const sidebar = sidebarOn
   ? await getSidebar(currentSlug, { collection: entry.collection })
   : false;
 // Pass `collection` so versioned pages (docs-<v>) get version-prefixed
-// breadcrumb hrefs — parity with the getSidebar call above.
+// breadcrumb hrefs — matching the getSidebar call above.
 const breadcrumbs = await getBreadcrumbs(currentSlug, { collection: entry.collection });
 const editUrl = await getEditUrl(entry);
 // Frontmatter wins; git is the fallback.

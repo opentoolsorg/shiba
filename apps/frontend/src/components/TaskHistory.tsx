@@ -66,7 +66,7 @@ function TaskStatusIcon({ status }: { status: TaskHistoryStatus }) {
     case "completed":
       return (
         <CheckCircle2
-          className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
+          className="h-4 w-4 shrink-0 text-[var(--muted-foreground-3)]"
           aria-label="Completed"
         />
       );
@@ -99,7 +99,7 @@ function TaskStatusIcon({ status }: { status: TaskHistoryStatus }) {
     case "cancelled":
       return (
         <Ban
-          className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
+          className="h-4 w-4 shrink-0 text-[var(--muted-foreground-3)]"
           aria-label="Cancelled"
         />
       );
@@ -113,7 +113,7 @@ function TaskStatusIcon({ status }: { status: TaskHistoryStatus }) {
     default:
       return (
         <Circle
-          className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
+          className="h-4 w-4 shrink-0 text-[var(--muted-foreground-3)]"
           aria-label="Todo"
         />
       );
@@ -147,26 +147,31 @@ export function TaskHistory({
       ) : null}
 
       {loading ? (
-        <div className="flex min-h-[240px] flex-1 flex-col items-center justify-center p-8 text-center select-none">
-          <LoaderCircle
-            className="mb-2 h-6 w-6 animate-spin text-zinc-400 dark:text-zinc-500"
-            aria-hidden="true"
-          />
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading tasks…</p>
+        <div role="status" aria-busy="true" className="flex min-h-[240px] flex-1 flex-col gap-4 p-6 select-none">
+          <span className="sr-only">Loading tasks…</span>
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex items-center gap-3" aria-hidden="true">
+              <div className="skeleton size-4 shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="skeleton h-3.5 w-2/5" />
+                <div className="skeleton h-3 w-3/5" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : null}
 
       {!loading && tasks.length === 0 ? (
         <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center p-8 text-center select-none">
           <ListChecks
-            className="mb-2 h-8 w-8 stroke-[1.5] text-zinc-400 dark:text-zinc-500"
+            className="mb-2 h-8 w-8 stroke-[1.5] text-[var(--muted-foreground-3)]"
             aria-hidden="true"
           />
-          <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+          <h3 className="text-sm font-bold text-[var(--fg)]">
             {emptyTitle}
           </h3>
           {emptyDescription ? (
-            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-sm text-[var(--muted-foreground-1)]">
               {emptyDescription}
             </p>
           ) : null}
@@ -190,18 +195,18 @@ export function TaskHistory({
               <li
                 key={task.taskId}
                 data-testid={`task-history-${task.taskId}`}
-                className="group flex flex-col rounded-lg transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/50"
+                className="group flex flex-col rounded-lg transition-colors hover:bg-[var(--panel)]"
               >
                 <div className="flex min-h-[36px] items-center justify-between gap-3 px-2.5">
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <TaskStatusIcon status={latest.status} />
-                    <span className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                    <span className="truncate text-sm font-medium text-[var(--fg)]">
                       {task.title || "Untitled task"}
                     </span>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="text-xs tabular-nums text-zinc-400 dark:text-zinc-500">
+                    <span className="text-xs tabular-nums text-[var(--muted-foreground-3)]">
                       {task.attempts.length}{" "}
                       {task.attempts.length === 1 ? "attempt" : "attempts"} · latest{" "}
                       {latest.status.replaceAll("_", " ")}
@@ -211,7 +216,7 @@ export function TaskHistory({
                       <button
                         type="button"
                         onClick={() => onSelectRun(latestRunId)}
-                        className="inline-flex items-center rounded px-2 py-0.5 text-xs text-zinc-600 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-700 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                        className="inline-flex items-center rounded px-2 py-0.5 text-xs text-[var(--muted-foreground-1)] hover:bg-[var(--border-1)] max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                       >
                         Open
                       </button>
@@ -255,12 +260,12 @@ export function TaskHistory({
                 {task.attempts.length > 1 ? (
                   <ol
                     aria-label="Attempts"
-                    className="mx-2.5 mb-2 space-y-1 border-l border-zinc-200 pl-3 dark:border-zinc-800"
+                    className="mx-2.5 mb-2 space-y-1 border-l border-[var(--border-1)] pl-3"
                   >
                     {task.attempts.map((attempt) => (
                       <li
                         key={`${task.taskId}:${attempt.attempt}`}
-                        className="flex items-center justify-between gap-3 text-[11px] text-zinc-400 dark:text-zinc-500"
+                        className="flex items-center justify-between gap-3 text-[12px] text-[var(--muted-foreground-3)]"
                       >
                         <span>Attempt {attempt.attempt}</span>
                         <span>

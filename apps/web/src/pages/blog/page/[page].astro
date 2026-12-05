@@ -1,0 +1,56 @@
+---
+import type { GetStaticPaths } from 'astro';
+import MarketingPage from '../../../layouts/MarketingPage.astro';
+import PostFilters from '../../../components/blog/PostFilters.astro';
+import BlogListing from '../../../components/blog/BlogListing.astro';
+import { BLOG_DESCRIPTION, pageCount, pageHref } from '../../../lib/blog-listing';
+import { getPublishedPosts } from '../../../lib/journal';
+
+// Page 1 is /blog/; pages 2 and up are generated here.
+export const getStaticPaths = (async () => {
+	const posts = await getPublishedPosts();
+	const total = pageCount(posts.length);
+	return Array.from({ length: total - 1 }, (_, index) => ({
+		params: { page: String(index + 2) },
+		props: { page: index + 2 },
+	}));
+}) satisfies GetStaticPaths;
+
+interface Props {
+	page: number;
+}
+
+const { page } = Astro.props;
+const posts = await getPublishedPosts();
+const totalPages = pageCount(posts.length);
+const CATEGORIES = (['guide', 'journal', 'note'] as const).filter(
+	(c) => posts.filter((p) => p.data.category === c).length >= 2,
+);
+---
+
+<MarketingPage
+	title={`Blog, page ${page} | Shiba Blog`}
+	description={BLOG_DESCRIPTION}
+	path={pageHref('/blog', page)}
+	prev={pageHref('/blog', page - 1)}
+	next={page < totalPages ? pageHref('/blog', page + 1) : undefined}
+	breadcrumbs={[
+		{ name: 'Home', path: '/' },
+		{ name: 'Blog', path: '/blog/' },
+		{ name: `Page ${page}`, path: pageHref('/blog', page) },
+	]}
+>
+	<div class="shell blog-page">
+		<header class="blog-intro">
+			<h1>Blog</h1>
+			<p class="blog-intro-lede">
+				Guides, engineering notes and perspectives on approval gates, credential boundaries and
+				reviewable AI work.
+			</p>
+		</header>
+
+		<PostFilters categories={CATEGORIES} current={null} />
+
+		<BlogListing posts={posts} page={page} base="/blog" totalPages={totalPages} />
+	</div>
+</MarketingPage>

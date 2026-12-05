@@ -46,7 +46,7 @@ function ScopedPersonalExecutionControls({ workspaceId }: { workspaceId: string 
           <p className="break-words text-xs font-medium">{approval.title}</p><pre className="mt-2 whitespace-pre-wrap break-words text-xs">{approval.detail}</pre>
           <p className="mt-2 text-xs text-[var(--ink-2)]">{approval.reviewIncomplete ? "Complete safe review is unavailable. Approval is disabled." : "Complete sanitized request. The decision binds its source action hash and expiry."}</p>
           <p className="mt-1 text-xs text-[var(--ink-2)]">Frozen grant v{run.grantVersion} · machine revision {run.machineRevision}</p>
-          <p className="break-all font-mono text-[10px]">Action hash {approval.actionHash || "unavailable"}</p>
+          <p className="break-all font-mono text-[12px]">Action hash {approval.actionHash || "unavailable"}</p>
           <p className="text-xs">{approval.decision ? `Recorded decision: ${approval.decision}` : done ? "Decision submitted. Do not repeat an uncertain action." : expired ? "Request expired." : `Expires ${new Date(approval.expiresAt).toLocaleString()}`}</p>
           <div className="mt-2 flex flex-wrap gap-2"><button type="button" className={BUTTON} disabled={busy || done || expired || approval.reviewIncomplete || !run.canAllow} onClick={() => { void decide(run, approval, "allow"); }}>Allow this request</button><button type="button" className={BUTTON} disabled={busy || done || expired || !run.canDeny} onClick={() => { void decide(run, approval, "deny"); }}>Deny this request</button></div>
         </article>;

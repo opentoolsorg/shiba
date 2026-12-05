@@ -26,7 +26,7 @@ export function ContextPanel({ title, actions, children, className = "", scope, 
     <aside aria-label={title} className={`shiba-destination-panel flex h-full shrink-0 flex-col overflow-hidden ${className}`.trim()}>
       {scope ? (
         <div className="flex shrink-0 items-center gap-2 px-3 pb-1 pt-3">
-          <span className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--secondary)] text-[11px] font-semibold text-[var(--muted-foreground-1)]" aria-hidden="true">
+          <span className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--secondary)] text-[12px] font-semibold text-[var(--muted-foreground-1)]" aria-hidden="true">
             {scope === "workspace" ? "T" : "P"}
           </span>
           <span className="min-w-0 flex-1 truncate text-[13px] font-medium">

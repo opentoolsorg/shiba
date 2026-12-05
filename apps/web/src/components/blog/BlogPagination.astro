@@ -1,0 +1,41 @@
+---
+import { pageHref, pageWindow } from '../../lib/blog-listing';
+
+interface Props {
+	/** Route prefix without a trailing slash, e.g. "/blog" or "/blog/category/guide". */
+	base: string;
+	current: number;
+	total: number;
+}
+
+const { base, current, total } = Astro.props;
+const pages = pageWindow(current, total);
+const prevHref = current > 1 ? pageHref(base, current - 1) : null;
+const nextHref = current < total ? pageHref(base, current + 1) : null;
+---
+
+{total > 1 && (
+	<nav class="blog-pagination" aria-label="Pagination">
+		{prevHref ? (
+			<a class="blog-page-step" href={prevHref} rel="prev"><span aria-hidden="true">←</span> Previous</a>
+		) : (
+			<span class="blog-page-step" aria-disabled="true"><span aria-hidden="true">←</span> Previous</span>
+		)}
+		<ul class="blog-page-numbers">
+			{pages.map((p) =>
+				p === null ? (
+					<li><span class="blog-page-gap" aria-hidden="true">…</span></li>
+				) : (
+					<li>
+						<a href={pageHref(base, p)} aria-current={p === current ? 'page' : undefined} aria-label={`Page ${p}`}>{p}</a>
+					</li>
+				),
+			)}
+		</ul>
+		{nextHref ? (
+			<a class="blog-page-step" href={nextHref} rel="next">Next <span aria-hidden="true">→</span></a>
+		) : (
+			<span class="blog-page-step" aria-disabled="true">Next <span aria-hidden="true">→</span></span>
+		)}
+	</nav>
+)}
