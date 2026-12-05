@@ -197,3 +197,99 @@ describe("verifyExpectedDeliverables verifierKind dispatch", () => {
     expect(artifacts.length).toBe(1);
   });
 });
+
+describe("marketing_claim_ledger verifier dispatch", () => {
+  const claimsLedger = JSON.stringify([
+    { id: "c1", claim: "The product drafts campaigns approval-first.", support: ["docs/product/ai-employees.md"] },
+  ]);
+  const brief = [
+    "## Audience and objective",
+    "Solo founders [c1].",
+    "## Positioning",
+    "Approval-first.",
+    "## Supported claims",
+    "Grounded [c1].",
+    "## Unsupported claims",
+    "None invented.",
+    "## Evidence and checks",
+    "Inspected docs.",
+  ].join("\n");
+  const campaign = [
+    "## Copy",
+    "Draft copy citing [c1].",
+    "## Alternatives",
+    "Alt line.",
+    "## Calls to action",
+    "Try it.",
+    "## Review checklist",
+    "Human review required.",
+  ].join("\n");
+  const files = (overrides: { brief?: string; campaign?: string; claims?: string } = {}) => [
+    { path: "marketing/brief.md", content: overrides.brief ?? brief, encoding: "utf8" as const },
+    { path: "marketing/campaign.md", content: overrides.campaign ?? campaign, encoding: "utf8" as const },
+    { path: "marketing/claims.json", content: overrides.claims ?? claimsLedger, encoding: "utf8" as const },
+  ];
+  const expected = ["marketing/brief.md", "marketing/campaign.md", "marketing/claims.json"];
+  const kind = { verifierKind: "marketing_claim_ledger" as const };
+
+  it("accepts a well-formed supported-claims ledger through registry dispatch", async () => {
+    const artifacts = await verifyExpectedDeliverables(expected, files(), kind);
+    expect(artifacts).toHaveLength(3);
+  });
+
+  it("rejects a claim with no support — unsupported-claim detection", async () => {
+    const dishonest = JSON.stringify([{ id: "c1", claim: "Doubles revenue in a week.", support: [] }]);
+    await expect(verifyExpectedDeliverables(expected, files({ claims: dishonest }), kind)).rejects.toThrow(/no support/);
+  });
+
+  it("rejects a claim missing the support key entirely", async () => {
+    const dishonest = JSON.stringify([{ id: "c1", claim: "Trusted by millions." }]);
+    await expect(verifyExpectedDeliverables(expected, files({ claims: dishonest }), kind)).rejects.toThrow(/no support/);
+  });
+
+  it("rejects duplicate claim ids", async () => {
+    const dishonest = JSON.stringify([
+      { id: "c1", claim: "One.", support: ["docs/a.md"] },
+      { id: "c1", claim: "Two.", support: ["docs/b.md"] },
+    ]);
+    await expect(verifyExpectedDeliverables(expected, files({ claims: dishonest }), kind)).rejects.toThrow(/duplicate id/);
+  });
+
+  it("rejects malformed claim ids", async () => {
+    const dishonest = JSON.stringify([{ id: "C1 bad", claim: "One.", support: ["docs/a.md"] }]);
+    await expect(verifyExpectedDeliverables(expected, files({ claims: dishonest }), kind)).rejects.toThrow(/canonical grammar/);
+  });
+
+  it("rejects citations of unknown claim ids", async () => {
+    const bad = brief + "\nCites [c99] too.";
+    await expect(verifyExpectedDeliverables(expected, files({ brief: bad }), kind)).rejects.toThrow(/unknown claim ids/);
+  });
+
+  it("rejects ledger claims never cited in brief or campaign", async () => {
+    const quiet = campaign.replace("[c1]", "the fact");
+    await expect(verifyExpectedDeliverables(expected, files({ campaign: quiet, brief: brief.replaceAll("[c1]", "the fact") }), kind)).rejects.toThrow(/never cited/);
+  });
+
+  it("rejects a brief missing required sections", async () => {
+    const thin = "## Positioning\nOnly one section [c1].";
+    await expect(verifyExpectedDeliverables(expected, files({ brief: thin }), kind)).rejects.toThrow(/missing required section/);
+  });
+
+  it("rejects a campaign missing required sections", async () => {
+    const thin = "## Copy\nOnly copy [c1].";
+    await expect(verifyExpectedDeliverables(expected, files({ campaign: thin }), kind)).rejects.toThrow(/missing required section/);
+  });
+
+  it("accepts citation in only one of the two documents when the other carries none", async () => {
+    const plainCampaign = campaign.replace("[c1]", "the fact");
+    const artifacts = await verifyExpectedDeliverables(expected, files({ campaign: plainCampaign }), kind);
+    expect(artifacts).toHaveLength(3);
+  });
+
+  it("does not count a bare id inside a longer word as a citation", async () => {
+    const tricky = brief.replaceAll("[c1]", "mentioned c10 here");
+    const trickyCampaign = campaign.replaceAll("[c1]", "c10 again");
+    await expect(verifyExpectedDeliverables(expected, files({ brief: tricky, campaign: trickyCampaign }), kind)).rejects.toThrow(/never cited/);
+  });
+});
+
