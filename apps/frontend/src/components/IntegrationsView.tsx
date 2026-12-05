@@ -760,11 +760,12 @@ function PersonalIntegrationsView({
       </ViewHeader>
 
       <div ref={bodyRef} className="min-h-0 min-w-0 w-full flex-1 flex flex-col h-full overflow-hidden bg-[var(--bg)] text-[var(--fg)]">
-        {activeTab !== "marketplace" ? <div className="min-w-0 border-b border-[var(--border-1)] bg-[var(--panel)] px-4 py-6 shrink-0 flex flex-col items-start justify-between gap-4 lg:px-8 lg:flex-row lg:gap-6">
+        {activeTab !== "marketplace" ? <div className="min-w-0 border-b border-[var(--border-1)] bg-[var(--panel)] px-4 pb-5 pt-7 shrink-0 flex flex-col items-start justify-between gap-4 lg:px-8 lg:flex-row lg:items-end lg:gap-6">
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-semibold text-[var(--fg)] text-balance flex items-center gap-2">
-              <span>{tabMeta[activeTab].title}</span>
-            </h2>
+            <p className="text-xs font-medium text-[var(--muted-foreground-1)]">{scopeCrumb} · Extensions</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[var(--fg)] text-balance">
+              {tabMeta[activeTab].title}
+            </h1>
             <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--muted-foreground-2)] text-pretty">
               {tabMeta[activeTab].copy}
             </p>
@@ -778,7 +779,7 @@ function PersonalIntegrationsView({
                   mailboxes.reload();
                   setCatalogRefresh((value) => value + 1);
                 }}
-                className="min-h-11 max-w-full whitespace-normal border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-semibold hover:bg-[var(--card-hover)]"
+                className="min-h-11 max-w-full whitespace-normal rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
                 aria-label="Refresh integration status"
               >
                 Refresh status
@@ -788,7 +789,7 @@ function PersonalIntegrationsView({
               <button
                 type="button"
                 onClick={() => setShowSetupDetails((shown) => !shown)}
-                className="min-h-11 max-w-full whitespace-normal border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-semibold hover:bg-[var(--card-hover)]"
+                className="min-h-11 max-w-full whitespace-normal rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
                 aria-pressed={showSetupDetails}
               >
                 {showSetupDetails ? "Hide setup details" : "Show setup details"}
@@ -800,7 +801,7 @@ function PersonalIntegrationsView({
                 setShowCapabilityCatalog((shown) => !shown);
                 if (!showCapabilityCatalog) setShowSetupDetails(false);
               }}
-              className="min-h-11 max-w-full whitespace-normal border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-semibold hover:bg-[var(--card-hover)]"
+              className="min-h-11 max-w-full whitespace-normal rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
               aria-pressed={showCapabilityCatalog}
             >
               {showCapabilityCatalog ? "Back to integration catalog" : "Browse capability catalog"}
@@ -1088,18 +1089,20 @@ function PersonalIntegrationsView({
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
               <IntegrationsSetupCard />
               {failed ? <LoadErrorState message={failed.message} onRetry={reloadAll} /> : null}
-              <section aria-labelledby="connection-management-heading" className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)] sm:p-5">
-                <h2 id="connection-management-heading" className="text-base font-semibold text-[var(--fg)]">Connection management</h2>
-                <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-[var(--muted-foreground-2)]">
-                  Connection status, account scope, and employee permissions are separate. Connecting an app does not grant any employee access.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setShowSetupDetails(true)} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)]">Review app setup</button>
-                  <button type="button" onClick={() => onNavigate?.("employee-tools")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)]">Review employee permissions</button>
+              <section aria-labelledby="connection-management-heading" className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] px-4 py-3 md:flex-row md:items-center md:justify-between">
+                <div className="min-w-0">
+                  <h2 id="connection-management-heading" className="text-sm font-semibold text-[var(--fg)]">Connection management</h2>
+                  <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">
+                    Connection status, account scope, and employee permissions are separate. Connecting an app does not grant any employee access.
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <button type="button" onClick={() => setShowSetupDetails(true)} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] sm:min-h-9">Review app setup</button>
+                  <button type="button" onClick={() => onNavigate?.("employee-tools")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] sm:min-h-9">Review employee permissions</button>
                 </div>
               </section>
-              <ChannelMatrix connections={channelConnections} />
               <WorkspaceConnectorsPanel bindingInputs={bindingInputs} actorId={actorId} onManagePermissions={() => onNavigate?.("employee-tools")} onChooseWorkspace={onChooseWorkspace} onChanged={() => setCatalogRefresh((value) => value + 1)} />
+              <ChannelMatrix connections={channelConnections} />
             </div>
           </div>
         </>
