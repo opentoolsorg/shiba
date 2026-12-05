@@ -450,7 +450,11 @@ describe("decideRunTransition — settle commands", () => {
       patch: { error: "boom", errorCode },
       at: 9_000,
     });
-    expect(run).toMatchObject({ status, error: "boom", errorCode });
+    // Write-time projection: the user-facing error is the plain-language sentence,
+    // the raw text is preserved in errorDetail, and the audit receipt keeps the raw text.
+    expect(run).toMatchObject({ status, errorCode });
+    expect(run!.error).not.toBe("boom");
+    expect(run!.errorDetail).toBe("boom");
     expect(run!.receipts!.at(-1)).toMatchObject({ kind: "error", message: "boom" });
   });
 
@@ -625,5 +629,36 @@ describe("approvalEvidenceFor + runInputHash", () => {
     const record = pointer();
     const ev = approvalEvidenceFor(record, INPUT);
     expect(ev).toEqual({ approvalId: "ap-1", decidedBy: "prince", decidedAt: 2_000, inputHash: runInputHash(INPUT) });
+  });
+});
+
+describe("write-time failure projection at the reducer seam", () => {
+  it("a fail command's raw error becomes the plain sentence, raw preserved in errorDetail", () => {
+    const raw = '{"error":{"code":400,"message":"User location is not supported for the API call."}}';
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-f1", runId: "r1", at: 5_000, patch: { error: raw, errorCode: "model_region_blocked" } },
+    ).run!;
+    expect(failed.status).toBe("error");
+    expect(failed.error).toBe("This model is not available in the region your Shiba server runs in — choose a different model or provider in Settings.");
+    expect(failed.errorDetail).toContain("User location is not supported");
+  });
+
+  it("non-user-facing classifications degrade to the generic honest sentence", () => {
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-f2", runId: "r1", at: 5_000, patch: { error: "opaque crash", errorCode: "internal_error" } },
+    ).run!;
+    expect(failed.error).toBe("Something went wrong before the run could finish. The technical details are kept with the run.");
+    expect(failed.errorDetail).toBe("opaque crash");
+  });
+
+  it("completed runs are never projected", () => {
+    const done = apply(
+      runningRun(),
+      { type: "finish", commandId: "cmd-c1", runId: "r1", at: 5_000, patch: { summary: "All good, technical details galore" } },
+    ).run!;
+    expect(done.summary).toBe("All good, technical details galore");
+    expect(done.errorDetail).toBeUndefined();
   });
 });

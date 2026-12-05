@@ -186,6 +186,18 @@ declared deliverable scope, and absent evidence reports unverified rather than
 passing. Marketing and operations verifier kinds remain declared but
 unimplemented, and semantic correctness of content is still human review.
 
+Run failures are written for operators, not engineers: when a run ends in
+error or unknown, the reducer projects the failure at the single write seam
+every terminal write passes through, so no execution lane can bypass it. The
+contract: the run's error and summary fields carry the plain-language sentence
+for the classified failure (for example a region-blocked model or an exhausted
+rate limit), and the raw technical text is preserved — secret-redacted — in
+the run's errorDetail field for debugging and is never deleted. A failure the
+classifier does not know degrades to one honest generic sentence rather than
+inventing specificity. Render surfaces are unchanged: they already display
+error/summary, which are now human-readable at write time. Internal audit
+receipts keep the raw text.
+
 ### Publication and follow-up
 
 Draft creation, task execution and publication have separate authority. A

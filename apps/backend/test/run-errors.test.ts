@@ -33,6 +33,8 @@ const ALL_CODES: RunErrorCode[] = [
   "quota_exhausted",
   "timeout_scope",
   "supervision_exhausted",
+  "model_region_blocked",
+  "provider_unreachable",
 ];
 
 describe("statusToRunCode", () => {
@@ -346,5 +348,93 @@ describe("RunError construction", () => {
     expect(err.code).toBe("cancelled");
     expect(err.message).toBe("stopped");
     expect(classifyRunError(err).code).toBe("cancelled");
+  });
+});
+
+describe("operational failure patterns for plain-language projection", () => {
+  it("classifies a region-blocked model error before generic status mapping", () => {
+    const err = new Error('{"error":{"code":400,"message":"User location is not supported for the API call.","status":"FAILED_PRECONDITION"}}');
+    expect(classifyRunError(err).code).toBe("model_region_blocked");
+  });
+
+  it("classifies provider auth failures", () => {
+    expect(classifyRunError(new Error("Request failed with status 401: invalid API key")).code).toBe("authentication_error");
+  });
+
+  it("classifies rate limiting", () => {
+    expect(classifyRunError(new Error("Request failed with status 429 too many requests")).code).toBe("rate_limit_exceeded");
+  });
+
+  it("classifies network-level provider failures", () => {
+    expect(classifyRunError(new Error("TypeError: fetch failed")).code).toBe("provider_unreachable");
+    expect(classifyRunError(new Error("connect ECONNREFUSED 127.0.0.1:443")).code).toBe("provider_unreachable");
+  });
+
+  it("classifies egress policy denials", () => {
+    expect(classifyRunError(new Error("egress denied by policy for host example.com")).code).toBe("egress_denied");
+  });
+
+  it("classifies harness executor failures as executor_failed through the executor seam", () => {
+    expect(classifyExecutorError(new Error("some unstructured harness crash")).code).toBe("executor_failed");
+  });
+
+  it("every projection-relevant code has a userFacing plain-language sentence without jargon", () => {
+    for (const code of ["model_region_blocked", "provider_unreachable", "authentication_error", "rate_limit_exceeded", "egress_denied", "executor_failed"] as const) {
+      const def = RUN_ERROR_DEFS[code];
+      expect(def.userFacing).toBe(true);
+      expect(def.summary).not.toMatch(/env|stderr|exit code|harness|API key|egress(?!.*policy)/i);
+    }
+  });
+});
+
+type ProjectablePatch = { error?: string; summary?: string; errorDetail?: string; errorCode?: RunErrorCode };
+const asPatch = (o: ProjectablePatch): ProjectablePatch => o;
+
+describe("projectRunFailurePatch — write-time projection at the reducer seam", () => {
+  const base = asPatch({ error: '{"error":{"code":400,"message":"User location is not supported"}}', errorCode: "model_region_blocked" as const });
+
+  it("error carries the plain-language sentence for a classified failure", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(base);
+    expect(out.error).toBe(RUN_ERROR_DEFS.model_region_blocked.summary);
+  });
+
+  it("preserves the raw technical text in errorDetail and never deletes it", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(base);
+    expect(out.errorDetail).toContain("User location is not supported");
+  });
+
+  it("degrades unknown classifications to a generic honest sentence plus preserved detail", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(asPatch({ error: "some opaque internal crash xyz" }));
+    expect(out.error).toBe("Something went wrong before the run could finish. The technical details are kept with the run.");
+    expect(out.errorDetail).toBe("some opaque internal crash xyz");
+  });
+
+  it("degrades non-user-facing codes (internal_error) to the generic sentence", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(asPatch({ error: "crash", errorCode: "internal_error" as const }));
+    expect(out.error).not.toBe("crash");
+    expect(out.errorDetail).toBe("crash");
+  });
+
+  it("projects summary-bearing patches too", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(asPatch({ summary: "raw stderr blob", errorCode: "provider_unreachable" as const }));
+    expect(out.summary).toBe(RUN_ERROR_DEFS.provider_unreachable.summary);
+    expect(out.errorDetail).toBe("raw stderr blob");
+  });
+
+  it("leaves patches without raw text untouched", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const patch = asPatch({ errorCode: "internal_error" as const });
+    expect(projectRunFailurePatch(patch)).toBe(patch);
+  });
+
+  it("redacts secrets from the preserved detail", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(asPatch({ error: "auth failed for token sk-abc123def456ghi789jkl012mno345pqr678stu901" }));
+    expect(out.errorDetail).not.toContain("sk-abc123def456ghi789jkl012mno345pqr678stu901");
   });
 });
