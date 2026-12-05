@@ -26,6 +26,8 @@ const catalog = loadMarketplace();
 const { slug } = Astro.props;
 const label = categoryLabel(catalog, slug);
 const items = itemsInCategory(catalog, slug).slice().sort(byName);
+// A category made only of planned (noindex) stubs is too thin to index.
+const noindex = items.every((item) => item.noindex);
 const groups = STATUS_ORDER.map((status) => ({ status, items: items.filter((i) => i.status === status) })).filter((g) => g.items.length > 0);
 const typeSummary = TYPE_ORDER.map((type) => ({ type, count: items.filter((i) => i.type === type).length }))
 	.filter((t) => t.count > 0)
@@ -33,7 +35,7 @@ const typeSummary = TYPE_ORDER.map((type) => ({ type, count: items.filter((i) =>
 const others = categoriesByCount(catalog).filter((c) => c.slug !== slug);
 const description = `${items.length} ${label} listings in the Shiba marketplace: ${typeSummary.join(', ')}. Grouped by status, with setup steps on every listing.`;
 ---
-<MarketingPage
+<MarketingPage noindex={noindex}
 	title={`${label} listings | Shiba marketplace`}
 	description={description}
 	path={`/marketplace/category/${slug}/`}

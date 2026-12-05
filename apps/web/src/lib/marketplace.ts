@@ -667,11 +667,12 @@ export interface MarketplaceCatalog {
 	builtOn: string;
 }
 
-let cached: MarketplaceCatalog | undefined;
+const cached = new Map<string, MarketplaceCatalog>();
 
 /** Loads every listing once per build. */
 export function loadMarketplace(root = findRepoRoot()): MarketplaceCatalog {
-	if (cached) return cached;
+	const hit = cached.get(root);
+	if (hit) return hit;
 	const packs = readTemplatePacks(root);
 	const skills = skillItems(root, packs);
 	const skillSlugs = new Map(skills.map((s) => [s.id, s.slug]));
@@ -703,8 +704,9 @@ export function loadMarketplace(root = findRepoRoot()): MarketplaceCatalog {
 		CATEGORY_LABEL[slug] ?? plannedTools.find((t) => slugify(t.category) === slug)?.category ?? slug;
 	const categories = [...slugs].map((slug) => ({ slug, label: labelFor(slug) }));
 
-	cached = { items, categories, featured, builtOn: new Date().toISOString().slice(0, 10) };
-	return cached;
+	const catalog = { items, categories, featured, builtOn: new Date().toISOString().slice(0, 10) };
+	cached.set(root, catalog);
+	return catalog;
 }
 
 export function byName(a: { name: string }, b: { name: string }): number {

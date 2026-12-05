@@ -51,7 +51,9 @@ export async function GET() {
 	for (const item of RESEARCH_GUIDES) entries.push({ path: `/research/${item.slug}/` });
 	// Planned marketplace listings are noindex: they carry only a name and a category.
 	const marketplace = loadMarketplace();
-	for (const category of marketplace.categories) entries.push({ path: `/marketplace/category/${category.slug}/` });
+	for (const category of marketplace.categories) {
+		if (marketplace.items.some((item) => !item.noindex && item.categories.includes(category.slug))) entries.push({ path: `/marketplace/category/${category.slug}/` });
+	}
 	for (const item of marketplace.items) if (!item.noindex) entries.push({ path: `/marketplace/${item.slug}/` });
 	for (const d of docs.filter((d) => d.id !== '404' && isDiscoverable(d))) {
 		entries.push({
