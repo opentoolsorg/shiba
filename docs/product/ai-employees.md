@@ -188,6 +188,15 @@ ledger (`marketing/claims.json`): every claim must name the supplied facts suppo
 must close in both directions against the brief and campaign copy, and both documents must carry
 their canonical sections. Operations remains declared-but-unimplemented, and semantic correctness
 of content — whether the cited facts actually support the claims — is still human review.
+Ledger validation keys on canonical workspace-relative names regardless of the
+ephemeral lane's `out/` capture prefix (before that normalization, the registry
+validators never fired in the artifact-workspace lane — the only lane these
+roles use — so the verification was dead in production until fixed). The role
+contract's required deliverables are server-owned: intake unions them into the
+frozen approval for any role-tagged employee, so employees saved before a
+ledger contract existed still owe the enforced set — their frozen input changes
+accordingly, which is the intended strengthening, not a hash-continuity break
+for already-frozen approvals.
 
 ### Publication and follow-up
 
