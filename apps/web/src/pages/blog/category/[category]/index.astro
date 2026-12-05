@@ -1,9 +1,10 @@
 ---
 import type { GetStaticPaths } from 'astro';
-import MarketingPage from '../../../layouts/MarketingPage.astro';
-import PostFilters from '../../../components/blog/PostFilters.astro';
-import PostRow from '../../../components/blog/PostRow.astro';
-import { getPublishedPosts, type JournalPost } from '../../../lib/journal';
+import MarketingPage from '../../../../layouts/MarketingPage.astro';
+import PostFilters from '../../../../components/blog/PostFilters.astro';
+import BlogListing from '../../../../components/blog/BlogListing.astro';
+import { pageCount, pageHref } from '../../../../lib/blog-listing';
+import { getPublishedPosts, type JournalPost } from '../../../../lib/journal';
 
 type Category = JournalPost['data']['category'];
 
@@ -19,7 +20,6 @@ export const getStaticPaths = (async () => {
 		props: {
 			category,
 			filterable,
-			posts: posts.filter((p) => p.data.category === category),
 		},
 	}));
 }) satisfies GetStaticPaths;
@@ -27,10 +27,11 @@ export const getStaticPaths = (async () => {
 interface Props {
 	category: Category;
 	filterable: readonly Category[];
-	posts: JournalPost[];
 }
 
-const { category, filterable, posts } = Astro.props;
+const { category, filterable } = Astro.props;
+const posts = (await getPublishedPosts()).filter((p) => p.data.category === category);
+const totalPages = pageCount(posts.length);
 const path = '/blog/category/' + category + '/';
 const categoryCopy = {
 	guide: {
@@ -56,6 +57,7 @@ const copy = categoryCopy[category];
 	title={copy.title}
 	description={copy.description}
 	path={path}
+	next={totalPages > 1 ? pageHref('/blog/category/' + category, 2) : undefined}
 	noindex={posts.length < 2}
 	breadcrumbs={[
 		{ name: 'Home', path: '/' },
@@ -71,10 +73,6 @@ const copy = categoryCopy[category];
 
 		<PostFilters categories={filterable} current={category} />
 
-		<ul class="post-list">
-			{posts.map((post) => (
-				<PostRow post={post} />
-			))}
-		</ul>
+		<BlogListing posts={posts} page={1} base={'/blog/category/' + category} totalPages={totalPages} />
 	</div>
 </MarketingPage>

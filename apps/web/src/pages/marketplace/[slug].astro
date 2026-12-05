@@ -139,6 +139,20 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 						</section>
 					)}
 
+					{item.accepts ? (
+						<section class="mpd-section" aria-labelledby="accepts">
+							<h2 id="accepts">What the import accepts and refuses</h2>
+							<h3>Accepted</h3>
+							<ul class="mpd-list mpd-prose-list">
+								{item.accepts.accepted.map((line) => <li set:html={inlineMarkup(line)} />)}
+							</ul>
+							<h3>Rejected or reported</h3>
+							<ul class="mpd-list mpd-prose-list">
+								{item.accepts.rejected.map((line) => <li set:html={inlineMarkup(line)} />)}
+							</ul>
+						</section>
+					) : null}
+
 					{item.bundledBy?.length ? (
 						<section class="mpd-section" aria-labelledby="bundled">
 							<h2 id="bundled">Bundled with</h2>
@@ -267,6 +281,8 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 	.mpd-list a { color: var(--accent); font-weight: 500; text-underline-offset: 3px; }
 	.mpd-muted { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
 	.mpd-list .mpd-muted { margin: 0; }
+	.mpd-section h3 { margin: 18px 0 8px; color: var(--muted); font: 500 13px/18px var(--font-sans, 'Geist', system-ui, sans-serif); }
+	.mpd-prose-list li { display: block; font-size: 14px; line-height: 1.55; }
 	.mpd-main code, .mpd-steps :global(code) { padding: 1px 6px; border-radius: 6px; background: var(--surface-muted); font: 0.875em var(--font-mono, 'Geist Mono', monospace); }
 	/* Repository markdown. Own rules rather than the blog's .prose, which hides a lead paragraph. */
 	.mpd-prose { max-width: 68ch; color: var(--foreground); font-size: 15px; line-height: 24px; overflow-wrap: break-word; }

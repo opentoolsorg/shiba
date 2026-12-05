@@ -25,3 +25,18 @@ test('every listing has a unique slug', () => {
 	const slugs = loadMarketplace().items.map((item) => item.slug);
 	assert.equal(new Set(slugs).size, slugs.length);
 });
+
+test('lists the four static plugin package formats as Preview plugins', () => {
+	const plugins = loadMarketplace().items.filter((item) => item.type === 'plugin');
+	assert.deepEqual(plugins.map((p) => p.name).sort(), [
+		'ChatGPT-style package',
+		'Grok-style package',
+		'Hermes-style package',
+		'OpenClaw-style package',
+	]);
+	for (const plugin of plugins) {
+		assert.equal(plugin.status, 'Preview', plugin.slug);
+		assert.equal(plugin.install.steps.length, 5, `${plugin.slug} has the five import steps`);
+		assert.ok(plugin.accepts?.accepted.length && plugin.accepts.rejected.length, `${plugin.slug} lists accepted and rejected input`);
+	}
+});

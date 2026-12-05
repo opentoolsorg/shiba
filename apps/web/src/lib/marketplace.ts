@@ -23,7 +23,7 @@ import { plannedTools } from '../data/planned-integrations.ts';
 export const REPO_URL = 'https://github.com/opentoolsorg/shiba';
 const APP_URL = 'https://app.tryshiba.dev';
 
-export type MarketplaceType = 'template' | 'skill' | 'integration' | 'mcp' | 'extension';
+export type MarketplaceType = 'template' | 'plugin' | 'skill' | 'integration' | 'mcp' | 'extension';
 export type MarketplaceStatus = 'Available' | 'Preview' | 'Planned';
 
 export interface MarketplaceAction {
@@ -88,6 +88,8 @@ export interface MarketplaceItem {
 	logoKey?: string;
 	/** RobotAvatar character for employee templates. */
 	robot?: string;
+	/** Plugin packages: what the importer translates and what it refuses. */
+	accepts?: { accepted: string[]; rejected: string[] };
 	/** Planned listings stay out of the sitemap; they carry no detail beyond a name. */
 	noindex: boolean;
 }
@@ -99,6 +101,7 @@ export interface MarketplaceCategory {
 
 export const TYPE_LABEL: Record<MarketplaceType, string> = {
 	template: 'Employee template',
+	plugin: 'Plugin package',
 	skill: 'Skill',
 	integration: 'Integration',
 	mcp: 'MCP preset',
@@ -107,13 +110,14 @@ export const TYPE_LABEL: Record<MarketplaceType, string> = {
 
 export const TYPE_PLURAL: Record<MarketplaceType, string> = {
 	template: 'Employee templates',
+	plugin: 'Plugins',
 	skill: 'Skills',
 	integration: 'Integrations',
 	mcp: 'MCP',
 	extension: 'Extensions',
 };
 
-export const TYPE_ORDER: MarketplaceType[] = ['template', 'skill', 'integration', 'mcp', 'extension'];
+export const TYPE_ORDER: MarketplaceType[] = ['template', 'plugin', 'skill', 'integration', 'mcp', 'extension'];
 export const STATUS_ORDER: MarketplaceStatus[] = ['Available', 'Preview', 'Planned'];
 
 /** Hand-picked for the featured row. Slugs must exist or the build fails. */
@@ -130,6 +134,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 	design: 'Design',
 	pm: 'Project management',
 	browser: 'Browser',
+	plugins: 'Plugin packages',
 };
 
 /** Template categories the product contract lists without role-specific acceptance. */
@@ -365,6 +370,84 @@ const NATIVE_GUIDE: Record<string, { label: string; href: string }> = {
 	generic_webhook: { label: 'Signed inbound webhooks', href: '/docs/automation-reference/#signed-inbound-webhooks' },
 };
 
+/**
+ * The four static package formats the dashboard importer accepts. Facts come
+ * from apps/backend/src/agent-package-import.ts and the templates docs page;
+ * the translator reads declarative JSON only and never runs package code.
+ */
+const PLUGIN_FORMATS: Array<{ id: string; name: string; description: string; manifest: string }> = [
+	{
+		id: 'hermes',
+		name: 'Hermes-style package',
+		description: 'Static plugin.json with a Hermes extension block. Instructions and static skill markdown are translated for review; hooks and commands are reported as unsupported.',
+		manifest: 'plugin.json with an extensions["com.nousresearch.hermes"] block',
+	},
+	{
+		id: 'openclaw',
+		name: 'OpenClaw-style package',
+		description: 'Static openclaw.plugin.json manifest. Translated into an employee bundle draft that you review before anything is created.',
+		manifest: 'openclaw.plugin.json, or a plugin.json with an openclaw block',
+	},
+	{
+		id: 'grok',
+		name: 'Grok-style package',
+		description: 'Static .grok-plugin/plugin.json manifest. Role instructions are imported as text, and remote MCP entries become requirements you configure later.',
+		manifest: '.grok-plugin/plugin.json, or a plugin.json with a grok block',
+	},
+	{
+		id: 'chatgpt',
+		name: 'ChatGPT-style package',
+		description: 'Static .codex-plugin/plugin.json manifest. Only declarative metadata and instructions are read; package code, scripts and installers never run.',
+		manifest: '.codex-plugin/plugin.json, or a plugin.json with a chatgpt block',
+	},
+];
+
+function pluginItems(): MarketplaceItem[] {
+	const path = 'apps/backend/src/agent-package-import.ts';
+	const shared = {
+		type: 'plugin' as const,
+		categories: ['plugins'],
+		status: 'Preview' as const,
+		statusNote: 'Declarative preview only. The import reads static JSON and skill markdown into a reviewable employee bundle; it does not run hooks, commands, scripts or installers.',
+		source: { path, url: blobUrl(path) },
+		readme: [],
+		featured: false,
+		noindex: false,
+	};
+	return PLUGIN_FORMATS.map((format) => ({
+		...shared,
+		id: `plugin-${format.id}`,
+		slug: `plugin-${format.id}`,
+		name: format.name,
+		description: format.description,
+		install: {
+			primary: { label: 'Open the template catalog', href: `${APP_URL}/custom-agents/`, external: true },
+			secondary: { label: 'Template guide', href: '/docs/templates/#static-agent-package-manifests' },
+			steps: [
+				'In your Shiba dashboard, open **Agents → Template catalog**.',
+				'Choose **Import agent package manifest**.',
+				`Paste the static **plugin.json** (${format.manifest}). Optionally paste a separate **mcp.json** with remote Streamable HTTP entries.`,
+				'Choose **Review translated bundle** and read the translation report, the exact imported instructions, requirements, warnings and digest.',
+				'Check the review box and import. The employee is created archived, its skills stay drafts and nothing is connected.',
+			],
+			note: 'Uploading an archive is not supported. The paste-only flow sends manifest text to the reviewed preview endpoint; nothing runs.',
+		},
+		accepts: {
+			accepted: [
+				'Manifest files named plugin.json, openclaw.plugin.json, .codex-plugin/plugin.json, .claude-plugin/plugin.json, .cursor-plugin/plugin.json or .grok-plugin/plugin.json.',
+				'A name, title or display name, and instructions (or up to five static skill markdown files of 16,000 characters or fewer each).',
+				'Remote MCP entries with type streamable-http and a public HTTPS URL, which become requirements only.',
+			],
+			rejected: [
+				'Manifests with no usable instructions, and unknown manifest file names.',
+				'stdio or command MCP servers, other transports, and entries without a public HTTPS URL. They are dropped and reported.',
+				'Hooks, commands, agents, scripts, lsp and permissions blocks. They are reported as unsupported and never executed.',
+				'Secret values, package code, archives and network installers. Nothing is fetched or installed.',
+			],
+		},
+	}));
+}
+
 function integrationInstall(entry: IntegrationCatalogEntry, presetSlug: string | undefined): MarketplaceInstall {
 	const open: MarketplaceAction = { label: 'Open Integrations', href: `${APP_URL}/settings/?tab=integrations`, external: true };
 	if (entry.kind === 'native' || entry.nativeBinding) {
@@ -599,6 +682,7 @@ export function loadMarketplace(root = findRepoRoot()): MarketplaceCatalog {
 		...skills,
 		...integrationItems(mcpSlugByCatalogId),
 		...plannedItems(),
+		...pluginItems(),
 		...mcp,
 		...extensionItems(root),
 	].sort(byName);

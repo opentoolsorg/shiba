@@ -65,12 +65,12 @@ const isActive = (entry: MarketingNavEntry) =>
               <span>{entry.label}</span>
               <svg class="nav-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
             </summary>
-            <div class="nav-dropdown-panel" id={entry.id + '-menu'} aria-labelledby={entry.id + '-trigger'}>
+            <div class="nav-dropdown-panel" id={entry.id + '-menu'} aria-labelledby={entry.id + '-trigger'} data-variant={entry.variant}>
               <ul class="nav-menu-grid">
                 {entry.items.map((item) => (
                   <li>
                     <a href={item.href} class="nav-menu-item" aria-current={path === item.href ? 'page' : undefined}>
-                      {item.icon && <span class="nav-menu-icon" set:html={renderIcon(item.icon)} />}
+                      {item.icon && <span class:list={['nav-menu-icon', entry.variant === 'wide' && 'nav-menu-tile']} set:html={renderIcon(item.icon)} />}
                       <span class="nav-menu-copy">
                         <span class="nav-menu-title">{item.title}</span>
                         {item.description && <span class="nav-menu-desc">{item.description}</span>}

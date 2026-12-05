@@ -1,5 +1,5 @@
 ---
-import { CheckListIcon, ConnectIcon, ServerIcon, WorkflowIcon } from '@hugeicons/core-free-icons';
+import { CheckListIcon, ConnectIcon, PuzzleIcon, ServerIcon, WorkflowIcon } from '@hugeicons/core-free-icons';
 import RobotAvatar from '../RobotAvatar.astro';
 import { integrationLogos } from '../../../../../packages/shared/src/integration-logos';
 import { renderIconSvg } from '../../lib/icon-svg';
@@ -12,7 +12,7 @@ interface Props {
 
 const { item, size = 'sm' } = Astro.props;
 const logo = item.logoKey ? integrationLogos(item.logoKey)[0] : undefined;
-const fallback = { skill: CheckListIcon, integration: ConnectIcon, mcp: ServerIcon, extension: WorkflowIcon, template: CheckListIcon }[item.type];
+const fallback = { plugin: PuzzleIcon, skill: CheckListIcon, integration: ConnectIcon, mcp: ServerIcon, extension: WorkflowIcon, template: CheckListIcon }[item.type];
 ---
 <span class:list={['mp-icon', `mp-icon-${size}`, item.robot ? 'mp-icon-robot' : logo ? 'mp-icon-logo' : 'mp-icon-glyph']} aria-hidden="true">
 	{item.robot ? (

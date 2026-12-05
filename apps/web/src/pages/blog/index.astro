@@ -1,25 +1,24 @@
 ---
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import PostFilters from '../../components/blog/PostFilters.astro';
-import PostRow from '../../components/blog/PostRow.astro';
+import BlogListing from '../../components/blog/BlogListing.astro';
+import { BLOG_DESCRIPTION, pageCount, pageHref } from '../../lib/blog-listing';
 import { getPublishedPosts } from '../../lib/journal';
 
 const posts = await getPublishedPosts();
+const totalPages = pageCount(posts.length);
 
 // Hide single-post topic filters because their archives are noindexed.
 const CATEGORIES = (['guide', 'journal', 'note'] as const).filter(
 	(c) => posts.filter((p) => p.data.category === c).length >= 2,
 );
 
-const blogDescription =
-	'Inside Shiba: human approval, credential boundaries, self-hosting, model choices, and reviewable AI work. Each article links to current product docs and marks what remains unverified.';
-
 const collectionSchema = {
 	'@context': 'https://schema.org',
 	'@type': 'Blog',
 	'@id': 'https://tryshiba.dev/blog/#blog',
 	name: 'Shiba Blog',
-	description: blogDescription,
+	description: BLOG_DESCRIPTION,
 	url: 'https://tryshiba.dev/blog/',
 	publisher: { '@type': 'Organization', name: 'Shiba', url: 'https://tryshiba.dev/' },
 	blogPost: posts.map((p) => ({
@@ -35,8 +34,9 @@ const collectionSchema = {
 
 <MarketingPage
 	title="Approvals, self-hosting and AI employee guides | Shiba Blog"
-	description={blogDescription}
+	description={BLOG_DESCRIPTION}
 	path="/blog/"
+	next={totalPages > 1 ? pageHref('/blog', 2) : undefined}
 	schema={collectionSchema}
 	breadcrumbs={[
 		{ name: 'Home', path: '/' },
@@ -45,7 +45,7 @@ const collectionSchema = {
 >
 	<div class="shell blog-page">
 		<header class="blog-intro">
-			<h1>Inside Shiba’s approval-first AI workforce</h1>
+			<h1>Blog</h1>
 			<p class="blog-intro-lede">
 				Guides, engineering notes and perspectives on approval gates, credential boundaries and
 				reviewable AI work.
@@ -65,11 +65,7 @@ const collectionSchema = {
 				<a class="blog-cta" href="/docs/overview/">Read the docs <span aria-hidden="true">→</span></a>
 			</div>
 		) : (
-			<ul class="post-list">
-				{posts.map((post) => (
-					<PostRow post={post} />
-				))}
-			</ul>
+			<BlogListing posts={posts} page={1} base="/blog" totalPages={totalPages} />
 		)}
 	</div>
 </MarketingPage>

@@ -1,32 +1,26 @@
 ---
-import type { JournalPost } from '../../lib/journal';
-
-type Category = JournalPost['data']['category'];
+import type { BlogCategory } from '../../lib/blog-listing';
+import { CATEGORY_TAB_LABEL } from '../../lib/blog-listing';
 
 interface Props {
 	/** Categories to offer. Categories with a single post are left out by the caller. */
-	categories: readonly Category[];
+	categories: readonly BlogCategory[];
 	/** The active category, or null on the full list. */
-	current: Category | null;
+	current: BlogCategory | null;
 }
 
 const { categories, current } = Astro.props;
-const LINK_LABEL: Record<Category, string> = {
-	guide: 'Guides',
-	journal: 'Engineering notes',
-	note: 'Perspectives',
-};
 ---
 
 <nav class="post-filters" aria-label="Filter posts by category">
 	<ul>
 		<li>
-			<a href="/blog/" aria-current={current === null ? 'page' : undefined}>All posts</a>
+			<a href="/blog/" aria-current={current === null ? 'page' : undefined}>All</a>
 		</li>
 		{categories.map((c) => (
 			<li>
 				<a href={`/blog/category/${c}/`} aria-current={current === c ? 'page' : undefined}>
-					{LINK_LABEL[c]}
+					{CATEGORY_TAB_LABEL[c]}
 				</a>
 			</li>
 		))}

@@ -1,0 +1,38 @@
+---
+import type { JournalPost } from '../../lib/journal';
+import { pageOf } from '../../lib/blog-listing';
+import FeaturedPost from './FeaturedPost.astro';
+import PostCard from './PostCard.astro';
+import BlogPagination from './BlogPagination.astro';
+
+interface Props {
+	/** Every post in this listing, newest first. The page slices it. */
+	posts: JournalPost[];
+	/** 1-based page number. */
+	page: number;
+	/** Route prefix without a trailing slash, e.g. "/blog" or "/blog/category/guide". */
+	base: string;
+	totalPages: number;
+}
+
+const { posts, page, base, totalPages } = Astro.props;
+const { featured, grid } = pageOf(posts, page);
+---
+
+{featured && (
+	<section class="blog-latest" aria-labelledby="blog-latest-title">
+		<h2 id="blog-latest-title" class="blog-section-title">Latest</h2>
+		<FeaturedPost post={featured} />
+	</section>
+)}
+
+{grid.length > 0 && (
+	<section class="blog-more" aria-labelledby="blog-more-title">
+		<h2 id="blog-more-title" class="blog-section-title">More articles</h2>
+		<ul class="post-card-grid">
+			{grid.map((post) => <PostCard post={post} />)}
+		</ul>
+	</section>
+)}
+
+<BlogPagination base={base} current={page} total={totalPages} />

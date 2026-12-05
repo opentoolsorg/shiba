@@ -1,22 +1,37 @@
 import {
+	Briefcase01Icon,
+	Building03Icon,
 	BrainIcon,
-	ComputerTerminal01Icon,
-	ConnectIcon,
+	Calculator01Icon,
+	Camera01Icon,
 	CheckListIcon,
 	CheckmarkBadge01Icon,
 	ChartEvaluationIcon,
-	Briefcase01Icon,
+	ComputerTerminal01Icon,
 	FileCheckIcon,
 	FolderLockIcon,
+	Home01Icon,
+	Hotel01Icon,
+	Idea01Icon,
+	Layers01Icon,
+	Legal01Icon,
 	Megaphone01Icon,
+	Money01Icon,
 	PaintBrush01Icon,
+	Pen01Icon,
+	Rocket01Icon,
 	Search01Icon,
 	ServerIcon,
 	ShieldUserIcon,
+	ShoppingCart01Icon,
+	Store01Icon,
+	Target01Icon,
+	UserAdd01Icon,
 	UserGroupIcon,
 	ValidationApprovalIcon,
 	WorkflowIcon,
 } from '@hugeicons/core-free-icons';
+import { INDUSTRIES } from './marketing-catalogs';
 
 export type IconSvgObject = readonly (readonly [
 	string,
@@ -36,6 +51,8 @@ export interface MarketingNavMenu {
 	id: string;
 	label: string;
 	activePrefixes: string[];
+	/** Wide panels lay out two columns of icon rows (used for Industries). */
+	variant?: 'wide';
 	items: MarketingNavItem[];
 	/** Footer link inside the panel, e.g. "All features". */
 	all: { label: string; href: string };
@@ -50,6 +67,44 @@ export interface MarketingNavLink {
 }
 
 export type MarketingNavEntry = MarketingNavMenu | MarketingNavLink;
+
+/**
+ * Outline icon per industry slug. Unknown slugs fall back to a neutral glyph,
+ * so a newly added industry still renders before it gets its own icon.
+ */
+const INDUSTRY_ICON: Record<string, IconSvgObject> = {
+	'b2b-saas': Layers01Icon,
+	agencies: Building03Icon,
+	startups: Rocket01Icon,
+	'engineering-teams': ComputerTerminal01Icon,
+	'operations-teams': CheckListIcon,
+	'solo-founders': Idea01Icon,
+	freelancers: Pen01Icon,
+	'e-commerce': ShoppingCart01Icon,
+	'real-estate': Home01Icon,
+	'consulting-coaching': Target01Icon,
+	'accounting-finance': Calculator01Icon,
+	'marketing-teams': Megaphone01Icon,
+	'sales-teams': Money01Icon,
+	'creators-media': Camera01Icon,
+	'legal-compliance': Legal01Icon,
+	'recruiting-hr': UserAdd01Icon,
+	hospitality: Hotel01Icon,
+	'local-business': Store01Icon,
+};
+
+export const industryIcon = (slug: string): IconSvgObject => INDUSTRY_ICON[slug] ?? Briefcase01Icon;
+
+/** One line for an industry: its tagline when set, otherwise its summary. */
+export const industryTagline = (item: { tagline?: string; summary: string }): string => item.tagline ?? item.summary;
+
+const industryMenuItems = (): MarketingNavItem[] =>
+	INDUSTRIES.map((item) => ({
+		title: item.name,
+		description: industryTagline(item),
+		href: `/industries/${item.slug}/`,
+		icon: industryIcon(item.slug),
+	}));
 
 // Header order: two panels, then plain links. Panels keep to the most used
 // pages; everything else is one click away on its index page.
@@ -88,7 +143,15 @@ export const MARKETING_NAV: MarketingNavEntry[] = [
 		],
 		all: { label: 'All employees', href: '/employees/' },
 	},
-	{ kind: 'link', label: 'Industries', href: '/industries/', activePrefixes: ['/industries/'] },
+	{
+		kind: 'menu',
+		id: 'industries',
+		label: 'Industries',
+		activePrefixes: ['/industries/'],
+		variant: 'wide',
+		items: industryMenuItems(),
+		all: { label: 'All industries', href: '/industries/' },
+	},
 	{ kind: 'link', label: 'Marketplace', href: '/marketplace/', activePrefixes: ['/marketplace/'] },
 	{ kind: 'link', label: 'Integrations', href: '/integrations/', activePrefixes: ['/integrations/'] },
 	{ kind: 'link', label: 'Pricing', href: '/pricing/', activePrefixes: ['/pricing/'] },
