@@ -1,0 +1,78 @@
+---
+import type { GetStaticPaths } from 'astro';
+import MarketingPage from '../../../../layouts/MarketingPage.astro';
+import PostFilters from '../../../../components/blog/PostFilters.astro';
+import BlogListing from '../../../../components/blog/BlogListing.astro';
+import { pageCount, pageHref } from '../../../../lib/blog-listing';
+import { getPublishedPosts, type JournalPost } from '../../../../lib/journal';
+
+type Category = JournalPost['data']['category'];
+
+export const getStaticPaths = (async () => {
+	const posts = await getPublishedPosts();
+	// Same filter set as the index: single-post topics are not offered as filters.
+	const filterable = (['guide', 'journal', 'note'] as const).filter(
+		(c) => posts.filter((p) => p.data.category === c).length >= 2,
+	);
+	const categories = [...new Set(posts.map((p) => p.data.category))];
+	return categories.map((category) => ({
+		params: { category },
+		props: {
+			category,
+			filterable,
+		},
+	}));
+}) satisfies GetStaticPaths;
+
+interface Props {
+	category: Category;
+	filterable: readonly Category[];
+}
+
+const { category, filterable } = Astro.props;
+const posts = (await getPublishedPosts()).filter((p) => p.data.category === category);
+const totalPages = pageCount(posts.length);
+const path = '/blog/category/' + category + '/';
+const categoryCopy = {
+	guide: {
+		title: 'AI coding guides | Shiba Blog',
+		description: 'Step-by-step guides to AI coding tasks, approval workflows, and reviewing agent changes.',
+		heading: 'Guides',
+	},
+	journal: {
+		title: 'Shiba engineering notes | Shiba Blog',
+		description: "Engineering notes on Shiba's approval flow, security boundaries, and verification limits.",
+		heading: 'Engineering notes',
+	},
+	note: {
+		title: 'Self-hosted AI coding perspectives | Shiba Blog',
+		description: 'Practical perspectives on self-hosting AI coding tools, account ownership, and verification.',
+		heading: 'Perspectives',
+	},
+} satisfies Record<Category, { title: string; description: string; heading: string }>;
+const copy = categoryCopy[category];
+---
+
+<MarketingPage
+	title={copy.title}
+	description={copy.description}
+	path={path}
+	next={totalPages > 1 ? pageHref('/blog/category/' + category, 2) : undefined}
+	noindex={posts.length < 2}
+	breadcrumbs={[
+		{ name: 'Home', path: '/' },
+		{ name: 'Blog', path: '/blog/' },
+		{ name: copy.heading, path },
+	]}
+>
+	<div class="shell blog-page">
+		<header class="blog-intro">
+			<h1>{copy.heading}</h1>
+			<p class="blog-intro-lede">{copy.description}</p>
+		</header>
+
+		<PostFilters categories={filterable} current={category} />
+
+		<BlogListing posts={posts} page={1} base={'/blog/category/' + category} totalPages={totalPages} />
+	</div>
+</MarketingPage>

@@ -87,7 +87,7 @@ function AdminTable({
     <div>
       <h4 className="mb-2 text-xs font-bold text-[var(--muted-foreground-2)]">{title}</h4>
       <Card>
-        <div className="flex justify-between border-b border-[var(--border-1)] px-4 py-2 text-[11px] font-semibold text-[var(--muted-foreground-2)]">
+        <div className="flex justify-between border-b border-[var(--border-1)] px-4 py-2 text-[12px] font-semibold text-[var(--muted-foreground-2)]">
           <span>{columns[0]}</span>
           <span>{columns[1]}</span>
         </div>

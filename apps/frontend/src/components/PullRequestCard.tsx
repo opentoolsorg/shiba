@@ -171,13 +171,13 @@ export function PullRequestCard({
         </button>
       ) : null}
       {status?.checks ? (
-        <ul className="text-[11px] font-mono text-[var(--muted-foreground-2)]">
+        <ul className="text-[12px] font-mono text-[var(--muted-foreground-2)]">
           {status.checks.length === 0 ? <li>No checks reported</li> : status.checks.map((check) => (
             <li key={check.id}>{check.name}: {check.conclusion ?? check.status}</li>
           ))}
         </ul>
       ) : fetchState.notFound && fallbackPullUrl ? (
-        <p className="text-[11px] text-[var(--muted-foreground-2)]">
+        <p className="text-[12px] text-[var(--muted-foreground-2)]">
           Live GitHub checks unavailable — link is from the run record.
         </p>
       ) : null}

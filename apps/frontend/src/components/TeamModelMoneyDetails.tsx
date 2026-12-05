@@ -15,7 +15,7 @@ export function TeamModelMoneyDetails({ grant }: { grant: TeamModelFunding }) {
       <p>{grant.money.capacity.requesterCanReserveNext ? "The next call fits the requester capacity." : "Requester capacity is exhausted for the next call."} {grant.money.capacity.workspaceCanReserveNext ? "The next call fits the workspace capacity." : "Workspace capacity is exhausted for the next call."} This is a snapshot; concurrent reservations or stale state can change availability before the server checks it.</p>
     </>}
     <p>Dispatch quote expires {new Date(money.quote.dispatchUntil).toLocaleString()}. It reserves all {money.quote.inputContextTokens.toLocaleString()} input-context tokens plus the chosen maximum output. Rates: {formatMicroUsd(money.quote.inputMicroUsdPerMillionTokens)} per million input tokens and {formatMicroUsd(money.quote.outputMicroUsdPerMillionTokens)} per million output tokens, rounded upward to microUSD per component.</p>
-    <p className="break-all font-mono text-[11px]">Quote {money.quote.id} · {money.quote.digest}</p>
+    <p className="break-all font-mono text-[12px]">Quote {money.quote.id} · {money.quote.digest}</p>
     <p>{TEAM_MODEL_COST_DISCLOSURE}</p>
     <p><a className="underline" href="https://developers.cloudflare.com/workers-ai/platform/pricing/" target="_blank" rel="noreferrer">Cloudflare pricing reference</a> · checked {money.quote.sourceVerifiedOn}. Shiba does not lock the provider's price.</p>
   </div>;

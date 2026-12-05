@@ -304,13 +304,13 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
       <section className="border border-[var(--border-1)] bg-[var(--card)] p-5 space-y-4">
         <div><h3 className="text-sm font-semibold text-[var(--fg)]">Configure grants</h3><p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Saving replaces this employee’s current grant set. Clear selections and save to revoke access.</p></div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="space-y-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">Employee
+          <label className="space-y-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">Employee
             <select className={FIELD} value={employeeId} disabled={busy} onChange={(event) => void chooseEmployee(event.target.value)}>{activeEmployees.map((employee) => <option key={employee.id} value={employee.id}>{employee.config.name || employee.slug}</option>)}</select>
           </label>
-          <label className="space-y-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">Actor identity
+          <label className="space-y-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">Actor identity
             <select className={FIELD} value={actorId} onChange={(event) => void chooseActor(event.target.value)}>{principals.map((principal) => <option key={principal.principal} value={principal.principal}>{principal.principal}{principal.source === "web-session" ? " · current web identity" : principal.live ? " · active MCP" : " · inactive"}</option>)}</select>
           </label>
-          <label className="space-y-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">Role
+          <label className="space-y-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">Role
             <select className={FIELD} value={role} onChange={(event) => setRole(event.target.value as Role)}>{ROLES.map((value) => <option key={value}>{value}</option>)}</select>
           </label>
         </div>
@@ -319,21 +319,21 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
           <h4 className="border-b border-[var(--border-1)] pb-2 text-xs font-semibold text-[var(--muted-foreground-2)]">{group}</h4>
           {CAPABILITIES.filter((capability) => group === "Discover" ? capability.id === "integrations.search_actions" || capability.id === "gmail_read" || capability.id === "run_status" || capability.id === "knowledge_search" || capability.id === "knowledge_read" : capability.id !== "integrations.search_actions" && capability.id !== "gmail_read" && capability.id !== "run_status" && capability.id !== "knowledge_search" && capability.id !== "knowledge_read").map((capability) => <div key={capability.id} className="border border-[var(--border-1)] p-3">
           <label className="flex items-start gap-2 text-xs text-[var(--fg)]"><input type="checkbox" checked={selected.includes(capability.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, capability.id] : current.filter((value) => value !== capability.id))} />
-            <span><span className="font-semibold">{capability.label}</span><span className="ml-2 font-mono text-[11px] text-[var(--muted-foreground-2)]">{capability.scope}</span><span className="mt-1 block text-[var(--muted-foreground-2)]">{capability.description}</span></span>
+            <span><span className="font-semibold">{capability.label}</span><span className="ml-2 font-mono text-[12px] text-[var(--muted-foreground-2)]">{capability.scope}</span><span className="mt-1 block text-[var(--muted-foreground-2)]">{capability.description}</span></span>
           </label>
           {(() => {
             const level = policy?.levels?.find((item) => item.tool === capability.id);
             if (!level) return null;
             return <div className="mt-3 space-y-2">
               <RadioGroupRoot aria-label={`Approval level for ${capability.label}`} value={level.level} onValueChange={(next) => { if (next) void changeLevel(capability.id, next as Level); }} className="items-center">
-                <span className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Approval</span>
+                <span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Approval</span>
                 {(["ask", "auto", "off"] as Level[]).map((value) => {
                   const allowed = level.allowedLevels.includes(value);
                   return <RadioControl key={value} value={value} disabled={busy || !allowed}
                     title={allowed ? LEVEL_HINTS[value] : "Coding run requests and external writes always need a per-call approval."}
                     className={`${BUTTON} min-h-11 min-w-14 rounded-none py-1 data-[checked]:border-[var(--accent-border)] data-[checked]:text-[var(--text-link)]`}>{LEVEL_LABELS[value]}</RadioControl>;
                 })}
-                <span className="text-[11px] text-[var(--muted-foreground-2)]">{LEVEL_HINTS[level.level]}{level.level === level.defaultLevel ? " (default)" : ""}</span>
+                <span className="text-[12px] text-[var(--muted-foreground-2)]">{LEVEL_HINTS[level.level]}{level.level === level.defaultLevel ? " (default)" : ""}</span>
               </RadioGroupRoot>
               {level.suggestStanding ? <div className="flex flex-wrap items-center gap-2 border-l-2 border-[var(--accent-border)] pl-3 text-xs text-[var(--fg)]">
                 <span>You approved this {level.recentApprovals} times in the last 14 days. Make it a standing approval?</span>
@@ -350,21 +350,21 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
             {selectableAppConnections.map((connection) => <label key={connection.id} className="flex min-h-11 items-start gap-2 border border-[var(--border-1)] p-2"><input type="checkbox" checked={resources[capability.id].split("\n").includes(connection.providerKey)} onChange={(event) => setResources((current) => {
               const values = current[capability.id].split("\n").filter(Boolean);
               return { ...current, [capability.id]: (event.target.checked ? [...new Set([...values, connection.providerKey])] : values.filter((value) => value !== connection.providerKey)).join("\n") };
-            })} /><span>{connection.providerKey}{connection.identityLabel ? ` · ${connection.identityLabel}` : ""}<span className="block font-mono text-[11px]">Connection {connection.id} · provider {connection.provider}</span></span></label>)}
+            })} /><span>{connection.providerKey}{connection.identityLabel ? ` · ${connection.identityLabel}` : ""}<span className="block font-mono text-[12px]">Connection {connection.id} · provider {connection.provider}</span></span></label>)}
             {resources[capability.id].split("\n").filter((value) => value && !selectableAppConnections.some((connection) => connection.providerKey === value)).map((value) => <p key={value}>Saved connection unavailable: {value} <button type="button" className={BUTTON} onClick={() => setResources((current) => ({ ...current, [capability.id]: current[capability.id].split("\n").filter((item) => item !== value).join("\n") }))}>Remove unavailable app grant</button></p>)}
-          </div> : capability.id === "gmail_read" ? <div className="mt-3 space-y-3 text-[11px] text-[var(--muted-foreground-2)]">
+          </div> : capability.id === "gmail_read" ? <div className="mt-3 space-y-3 text-[12px] text-[var(--muted-foreground-2)]">
             <p>Search reads message metadata from the connected account. Check exact messages to grant; selected IDs are stored in this policy. Thread IDs are shown for context and do not grant whole-thread access.</p>
             <div className="flex gap-2"><input aria-label="Search connected Gmail" className={`${FIELD} normal-case`} value={gmailQuery} onChange={(event) => setGmailQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchGmail(); } }} placeholder="from:… subject:…" /><button type="button" className={BUTTON} disabled={gmailSearching || !gmailQuery.trim()} onClick={() => void searchGmail()}>{gmailSearching ? "Searching…" : "Search Gmail"}</button></div>
             {gmailCandidates.length ? <div className="max-h-56 space-y-2 overflow-auto border border-[var(--border-1)] p-2">{gmailCandidates.map((candidate) => <label key={candidate.messageId} className="flex gap-2"><input type="checkbox" checked={selectedGmailIds.includes(candidate.messageId)} onChange={(event) => toggleGmailId(candidate.messageId, event.target.checked)} /><span><span className="font-semibold text-[var(--fg)]">{candidate.subject || "(no subject)"}</span><span className="block">{candidate.from} · {candidate.date}</span><span className="block font-mono">Message {candidate.messageId} · thread {candidate.threadId}</span></span></label>)}</div> : null}
             <p>Selected: {selectedGmailIds.length ? selectedGmailIds.map((id) => <span key={id} className="mr-1 inline-flex items-center gap-1 border border-[var(--border-1)] px-2 py-1 font-mono">{id}<button type="button" aria-label={`Remove Gmail message ${id}`} onClick={() => toggleGmailId(id, false)}>×</button></span>) : "none"}</p>
-          </div> : capability.id === "knowledge_search" ? <p className="mt-3 text-[11px] text-[var(--muted-foreground-2)]">Granting this capability stores the exact resource <span className="font-mono">workspace</span>. Search results are still filtered per actor: personal files and notes are visible only to their owner.</p> : <label className="mt-3 block text-[11px] font-mono text-[var(--muted-foreground-2)]">Allowed {capability.resource.toLowerCase()} values, one per line<textarea className={`${FIELD} mt-1 min-h-16 normal-case`} value={resources[capability.id]} onChange={(event) => setResources((current) => ({ ...current, [capability.id]: event.target.value }))} placeholder={capability.id === "run_status" ? "run_..." : capability.id === "queue_run" ? "https://github.com/org/repo" : capability.id === "knowledge_read" ? "file_... or note_..." : "mailbox-id"} /></label> : null}
+          </div> : capability.id === "knowledge_search" ? <p className="mt-3 text-[12px] text-[var(--muted-foreground-2)]">Granting this capability stores the exact resource <span className="font-mono">workspace</span>. Search results are still filtered per actor: personal files and notes are visible only to their owner.</p> : <label className="mt-3 block text-[12px] font-mono text-[var(--muted-foreground-2)]">Allowed {capability.resource.toLowerCase()} values, one per line<textarea className={`${FIELD} mt-1 min-h-16 normal-case`} value={resources[capability.id]} onChange={(event) => setResources((current) => ({ ...current, [capability.id]: event.target.value }))} placeholder={capability.id === "run_status" ? "run_..." : capability.id === "queue_run" ? "https://github.com/org/repo" : capability.id === "knowledge_read" ? "file_... or note_..." : "mailbox-id"} /></label> : null}
         </div>)}</section>)}</div>
         <div className="space-y-3"><h4 className="text-xs font-semibold text-[var(--fg)]">Reviewed HTTPS MCP tools</h4>
           <p className="text-xs text-[var(--muted-foreground-2)]">Enable and review a server in MCP Servers first. Employee grants allow only exact values in one required string resource argument. Saving grants does not create broad MCP actor access.</p>
           {!externalCapabilities.length ? <p className="text-xs text-[var(--muted-foreground-2)]">No reviewed, healthy MCP tools with a supported resource argument are available.</p> : null}
           {externalCapabilities.map((capability) => <div key={capability.capabilityId} className="border border-[var(--border-1)] p-3 space-y-2">
             <label className="flex items-center gap-2 text-xs text-[var(--fg)]"><input type="checkbox" checked={selectedExternal.includes(capability.capabilityId)} onChange={(event) => setSelectedExternal((current) => event.target.checked ? [...current, capability.capabilityId] : current.filter((id) => id !== capability.capabilityId))} />{capability.label} · {capability.effect === "read" ? "read" : "exact approval required"}</label>
-            <p className="text-[11px] font-mono text-[var(--muted-foreground-2)]" title={capability.schemaVersion}>Reviewed schema {capability.schemaVersion.slice(0, 12)}</p>
+            <p className="text-[12px] font-mono text-[var(--muted-foreground-2)]" title={capability.schemaVersion}>Reviewed schema {capability.schemaVersion.slice(0, 12)}</p>
             {selectedExternal.includes(capability.capabilityId) ? <div className="space-y-2">
               <label className="block text-xs text-[var(--fg)]">Resource argument for {capability.label}<select className={FIELD} value={externalArguments[capability.capabilityId] ?? ""} onChange={(event) => setExternalArguments((current) => ({ ...current, [capability.capabilityId]: event.target.value }))}>{capability.resourceArguments.map((field) => <option key={field}>{field}</option>)}</select></label>
               <label className="block text-xs text-[var(--fg)]">Exact resource values for {capability.label}<textarea className={FIELD} value={externalResources[capability.capabilityId] ?? ""} onChange={(event) => setExternalResources((current) => ({ ...current, [capability.capabilityId]: event.target.value }))} /></label>
@@ -372,7 +372,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
           </div>)}
           {selectedExternal.filter((id) => !externalCapabilities.some((item) => item.capabilityId === id)).map((id) => <div key={id} className="text-xs text-[var(--warning-fg)]">Saved MCP capability unavailable: {id} <button type="button" className={BUTTON} onClick={() => setSelectedExternal((current) => current.filter((item) => item !== id))}>Remove unavailable grant</button></div>)}
         </div>
-        <div className="flex flex-wrap items-center gap-2"><button type="button" className={BUTTON} disabled={busy || !employeeId || !policy || !actorId} onClick={() => void save()}>{busy ? "Saving…" : selected.length || selectedExternal.length ? "Save grants" : "Revoke all grants"}</button><span className="text-[11px] text-[var(--muted-foreground-2)]">{policy ? `Employee version ${policy.employeeVersion}` : "Policy unavailable"}</span></div>
+        <div className="flex flex-wrap items-center gap-2"><button type="button" className={BUTTON} disabled={busy || !employeeId || !policy || !actorId} onClick={() => void save()}>{busy ? "Saving…" : selected.length || selectedExternal.length ? "Save grants" : "Revoke all grants"}</button><span className="text-[12px] text-[var(--muted-foreground-2)]">{policy ? `Employee version ${policy.employeeVersion}` : "Policy unavailable"}</span></div>
       </section>
 
       {setupStatus.kind === "data" ? <ToolSetupList tools={setupStatus.data.toolSetup} /> : null}
@@ -380,9 +380,9 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
       <section className="space-y-3">
         <div><h3 className="text-sm font-semibold text-[var(--fg)]">Pending exact-payload approvals</h3><p className="mt-1 text-xs text-[var(--muted-foreground-2)]">A request appears when an employee calls a tool that needs approval. Approval authorizes only the recorded payload, resource and connection generation.</p></div>
         {!approvals.length ? <div className="border border-dashed border-[var(--border-1)] p-5 text-center text-xs text-[var(--muted-foreground-2)]">No pending employee tool approvals.</div> : approvals.map((approval) => <article key={approval.approvalId} className="border border-[var(--border-1)] bg-[var(--card)] p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-xs font-semibold text-[var(--fg)]">{approval.action} · {approval.actorId}</div><span className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Expires {new Date(approval.expiresAt).toLocaleString()}</span></div>
-          <div className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Employee {approval.employeeContext?.employeeId ?? approval.employeeId} v{approval.employeeContext?.employeeVersion ?? approval.employeeVersion} · resource {approval.employeeContext?.resourceIds.join(", ") ?? approval.resourceId ?? "—"}{approval.employeeContext?.executionContextId || approval.executionContextId ? ` · context ${approval.employeeContext?.executionContextId ?? approval.executionContextId}` : ""}</div>
-          <pre className="max-h-48 overflow-auto border border-[var(--border-1)] bg-[var(--panel)] p-3 text-[11px] text-[var(--fg)]">{JSON.stringify(approval.payload, null, 2)}</pre>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-xs font-semibold text-[var(--fg)]">{approval.action} · {approval.actorId}</div><span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Expires {new Date(approval.expiresAt).toLocaleString()}</span></div>
+          <div className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Employee {approval.employeeContext?.employeeId ?? approval.employeeId} v{approval.employeeContext?.employeeVersion ?? approval.employeeVersion} · resource {approval.employeeContext?.resourceIds.join(", ") ?? approval.resourceId ?? "—"}{approval.employeeContext?.executionContextId || approval.executionContextId ? ` · context ${approval.employeeContext?.executionContextId ?? approval.executionContextId}` : ""}</div>
+          <pre className="max-h-48 overflow-auto border border-[var(--border-1)] bg-[var(--panel)] p-3 text-[12px] text-[var(--fg)]">{JSON.stringify(approval.payload, null, 2)}</pre>
           <div className="flex flex-wrap gap-2"><button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, true)}>Approve exact payload</button>{!approval.employeeContext && employeeId === approval.employeeId && policy?.levels?.some((level) => level.tool === approval.action && level.level === "ask" && level.allowedLevels.includes("auto")) ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, true, true)}>Approve and always allow</button> : null}<button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, false)}>Deny</button></div>
         </article>)}
       </section>
@@ -391,14 +391,14 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
         <div><h3 className="text-sm font-semibold text-[var(--fg)]">Approval history</h3><p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Recent decisions you’re authorized to view, with the approval level at decision and dispatch.</p></div>
         {historyError ? <StatusNotice tone="err">Approval history could not be loaded.</StatusNotice> : !history.length ? <div className="border border-dashed border-[var(--border-1)] p-5 text-center text-xs text-[var(--muted-foreground-2)]">No decided employee tool approvals yet.</div> : <div className="overflow-x-auto border border-[var(--border-1)] bg-[var(--card)]">
           <table className="w-full min-w-[640px] text-left text-xs">
-            <thead className="text-[11px] font-mono text-[var(--muted-foreground-2)]"><tr><th className="p-2">Decided</th><th className="p-2">Action</th><th className="p-2">Outcome</th><th className="p-2">Decided by</th><th className="p-2">Level at decision → execution</th><th className="p-2">Payload</th></tr></thead>
+            <thead className="text-[12px] font-mono text-[var(--muted-foreground-2)]"><tr><th className="p-2">Decided</th><th className="p-2">Action</th><th className="p-2">Outcome</th><th className="p-2">Decided by</th><th className="p-2">Level at decision → execution</th><th className="p-2">Payload</th></tr></thead>
             <tbody>{history.map((item) => <tr key={item.approvalId} className="border-t border-[var(--border-1)] align-top text-[var(--fg)]">
-              <td className="p-2 font-mono text-[11px] tabular-nums">{item.decidedAt ? new Date(item.decidedAt).toLocaleString() : "—"}</td>
-              <td className="p-2">{item.action}<span className="block font-mono text-[11px] text-[var(--muted-foreground-2)]">{item.actorId}</span></td>
+              <td className="p-2 font-mono text-[12px] tabular-nums">{item.decidedAt ? new Date(item.decidedAt).toLocaleString() : "—"}</td>
+              <td className="p-2">{item.action}<span className="block font-mono text-[12px] text-[var(--muted-foreground-2)]">{item.actorId}</span></td>
               <td className="p-2">{item.status}</td>
-              <td className="p-2 font-mono text-[11px]">{item.decidedBy ?? "—"}</td>
+              <td className="p-2 font-mono text-[12px]">{item.decidedBy ?? "—"}</td>
               <td className="p-2">{item.levelAtDecision ? LEVEL_LABELS[item.levelAtDecision] : "—"} → {item.levelAtExecution ? LEVEL_LABELS[item.levelAtExecution] : "—"}</td>
-              <td className="p-2"><details><summary className="cursor-pointer text-[var(--muted-foreground-2)]">View</summary><pre className="mt-1 max-w-xs overflow-auto text-[11px]">{JSON.stringify(item.payload, null, 2)}</pre></details></td>
+              <td className="p-2"><details><summary className="cursor-pointer text-[var(--muted-foreground-2)]">View</summary><pre className="mt-1 max-w-xs overflow-auto text-[12px]">{JSON.stringify(item.payload, null, 2)}</pre></details></td>
             </tr>)}</tbody>
           </table>
         </div>}

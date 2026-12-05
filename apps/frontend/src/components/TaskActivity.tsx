@@ -15,7 +15,7 @@ function Avatar({ name }: { name: string }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100"
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[12px] font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100"
     >
       {initials(name)}
     </span>
@@ -72,7 +72,7 @@ export function TaskActivity({
     <section aria-labelledby="task-activity-heading" className="flex flex-col">
       <h3
         id="task-activity-heading"
-        className="mb-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+        className="mb-3 text-[12px] font-semibold text-slate-500 dark:text-slate-400"
       >
         Activity
       </h3>

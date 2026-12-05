@@ -1,7 +1,9 @@
 import { getCollection } from 'astro:content';
 import { entryRouteKey, getCollectionUrl, getVersionStatus, getVisibleEntries, isDiscoverable } from '@cloudflare/nimbus-docs/runtime';
 import { getPublishedPosts } from '../lib/journal';
+import { pageCount, pageHref } from '../lib/blog-listing';
 import { FEATURES, INDUSTRIES, RESEARCH_GUIDES } from '../data/marketing-catalogs';
+import { loadMarketplace } from '../lib/marketplace';
 
 const SITE = 'https://tryshiba.dev';
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -18,7 +20,6 @@ export async function GET() {
 	const entries: Array<{ path: string; lastmod?: string }> = [
 		{ path: '/' },
 		{ path: '/why-shiba/' },
-		{ path: '/pricing/' },
 		{ path: '/licensing/' },
 		{ path: '/security/' },
 		{ path: '/compare/viktor/' },
@@ -26,7 +27,7 @@ export async function GET() {
 		{ path: '/about/' },
 		{ path: '/waitlist/' },
 		{ path: '/network/' },
-		{ path: '/integrations/' },
+		{ path: '/marketplace/' },
 		{ path: '/employees/' },
 		{ path: '/features/' },
 		{ path: '/industries/' },
@@ -41,11 +42,19 @@ export async function GET() {
 		const categoryPosts = posts.filter((p) => p.data.category === category);
 		if (categoryPosts.length < 2) continue;
 		entries.push({ path: `/blog/category/${category}/`, lastmod: newest(categoryPosts) });
+		for (let page = 2; page <= pageCount(categoryPosts.length); page++) entries.push({ path: pageHref(`/blog/category/${category}`, page) });
 	}
+	for (let page = 2; page <= pageCount(posts.length); page++) entries.push({ path: pageHref('/blog', page) });
 	for (const post of posts) entries.push({ path: `/blog/${post.id}/`, lastmod: postDay(post) });
 	for (const item of FEATURES) entries.push({ path: `/features/${item.slug}/` });
 	for (const item of INDUSTRIES) entries.push({ path: `/industries/${item.slug}/` });
 	for (const item of RESEARCH_GUIDES) entries.push({ path: `/research/${item.slug}/` });
+	// Planned marketplace listings are noindex: they carry only a name and a category.
+	const marketplace = loadMarketplace();
+	for (const category of marketplace.categories) {
+		if (marketplace.items.some((item) => !item.noindex && item.categories.includes(category.slug))) entries.push({ path: `/marketplace/category/${category.slug}/` });
+	}
+	for (const item of marketplace.items) if (!item.noindex) entries.push({ path: `/marketplace/${item.slug}/` });
 	for (const d of docs.filter((d) => d.id !== '404' && isDiscoverable(d))) {
 		entries.push({
 			path: `/${entryRouteKey(d.id)}/`.replace(/\/+/g, '/'),

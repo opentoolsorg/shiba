@@ -172,7 +172,7 @@ function AssigneeSlot({ task, agents }: { task: NormalizedBoardTask; agents: rea
     <span
       role="img"
       aria-label={name}
-      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--border-1)] text-[11px] font-semibold text-[var(--fg)]"
+      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--border-1)] text-[12px] font-semibold text-[var(--fg)]"
     >
       {name.trim().charAt(0).toUpperCase() || "?"}
     </span>
@@ -276,7 +276,7 @@ export function WorkBoardView({
                           {task.title}
                         </button>
                         {task.error ? (
-                          <p className="mt-1 line-clamp-1 text-[11px] text-[var(--destructive-fg)]">
+                          <p className="mt-1 line-clamp-1 text-[12px] text-[var(--destructive-fg)]">
                             {task.error}
                           </p>
                         ) : null}
@@ -298,7 +298,7 @@ export function WorkBoardView({
                               </select>
                             </label>
                           ) : execution ? (
-                            <span className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
+                            <span className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
                               <WorkStatusIcon group={col.icon} />
                               {task.status === "pr-open" ? "PR linked" : statusLabel(task.status)}
                             </span>

@@ -171,7 +171,7 @@ export function AccountSettings({
       <Card>
         <div className="border-b border-[var(--border-1)] px-4 py-3 text-xs font-semibold text-[var(--fg)]">Profile</div>
         <div className="flex flex-col gap-2 px-4 py-3">
-          <label className="text-[11px] font-semibold text-[var(--muted-foreground-2)]">
+          <label className="text-[12px] font-semibold text-[var(--muted-foreground-2)]">
             Display name
             <input value={name} onChange={(event) => setName(event.target.value)}
               className="mt-1 w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)]" />
@@ -211,11 +211,11 @@ export function AccountSettings({
             {sessions.map((session) => (
               <li key={session.token} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
                 <div className="min-w-0">
-                  <div className="truncate font-mono text-[11px] text-[var(--fg)]">{session.userAgent ?? "Unknown browser"}</div>
-                  <div className="truncate text-[11px] text-[var(--muted-foreground-2)]">{session.ipAddress ?? "Unknown network"}</div>
+                  <div className="truncate font-mono text-[12px] text-[var(--fg)]">{session.userAgent ?? "Unknown browser"}</div>
+                  <div className="truncate text-[12px] text-[var(--muted-foreground-2)]">{session.ipAddress ?? "Unknown network"}</div>
                 </div>
                 <button type="button" disabled={revoking === session.token} onClick={() => void revokeSession(session.token)}
-                  className="shrink-0 min-h-9 rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 text-[11px] font-semibold disabled:opacity-60">
+                  className="shrink-0 min-h-9 rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 text-[12px] font-semibold disabled:opacity-60">
                   {revoking === session.token ? "Revoking…" : "Revoke"}
                 </button>
               </li>
@@ -241,7 +241,7 @@ export function AccountSettings({
           </p>
         )}
         {linkError ? <p role="alert" className="px-4 pb-3 text-xs text-[var(--destructive)]">{linkError}</p> : null}
-        <p className="px-4 pb-3 text-[11px] text-[var(--muted-foreground-2)]">
+        <p className="px-4 pb-3 text-[12px] text-[var(--muted-foreground-2)]">
           Account linking signs you in with an existing verified email. Shiba does not install a Slack app for dashboard login unless your operator enabled the Slack provider.
         </p>
       </Card>
@@ -265,7 +265,7 @@ export function AccountSettings({
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="text-xs text-[var(--muted-foreground-2)]">Sign out of this dashboard session.</div>
           <button type="button" onClick={() => void signOut()} disabled={signingOut}
-            className="shrink-0 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] bg-[var(--destructive-soft)] px-3 py-1.5 text-[11px] font-semibold text-[var(--destructive)] disabled:opacity-60">
+            className="shrink-0 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] bg-[var(--destructive-soft)] px-3 py-1.5 text-[12px] font-semibold text-[var(--destructive)] disabled:opacity-60">
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
         </div>

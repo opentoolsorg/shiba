@@ -249,7 +249,7 @@ export function SettingsPanel({
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search settings…"
           aria-label="Search settings"
-          className="w-full h-8 pl-8 pr-2.5 text-xs rounded-lg border border-[var(--input-border)] bg-[var(--input-background)] text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
+          className="w-full h-8 touch:min-h-11 pl-8 pr-2.5 text-xs rounded-lg border border-[var(--input-border)] bg-[var(--input-background)] text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
         />
       </div>
 
@@ -544,7 +544,7 @@ function SettingsOverview({
                 >
                   <span
                     aria-hidden="true"
-                    className="flex size-9 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] text-[var(--fg)]"
+                    className="flex size-9 touch:size-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] text-[var(--fg)]"
                   >
                     <Icon className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
                   </span>
@@ -651,7 +651,7 @@ export function SettingsPage({
           <button
             type="button"
             onClick={onBack}
-            className="h-7 px-2.5 rounded-lg border border-[var(--border-1)] text-xs font-medium text-[var(--muted-foreground-2)] hover:text-[var(--fg)] hover:bg-[var(--secondary-hover)] transition-colors"
+            className="h-7 touch:min-h-11 px-2.5 rounded-lg border border-[var(--border-1)] text-xs font-medium text-[var(--muted-foreground-2)] hover:text-[var(--fg)] hover:bg-[var(--secondary-hover)] transition-colors"
           >
             Back to app
           </button>

@@ -116,7 +116,7 @@ function ScopedRunLivePanel({ runId, sessionId = "default", showDiff = true, roo
         {room.viewers.filter((viewer) => viewer.viewerId !== room.viewerId && viewer.cursor).map((viewer) => <span
           key={viewer.viewerId}
           data-room-cursor={viewer.viewerId}
-          className="absolute max-w-48 truncate border border-[var(--line)] bg-[var(--paper)] px-1 font-mono text-[11px] text-[var(--ink)]"
+          className="absolute max-w-48 truncate border border-[var(--line)] bg-[var(--paper)] px-1 font-mono text-[12px] text-[var(--ink)]"
           style={{ left: `${(viewer.cursor?.x ?? 0) * 100}%`, top: `${(viewer.cursor?.y ?? 0) * 100}%`, transform: "translate(-50%, -50%)" }}
         >{viewer.label || "Viewer"}</span>)}
       </div>

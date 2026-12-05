@@ -136,10 +136,10 @@ function FounderLibraryContent({ workspaceId, actorId, canManage, savedSkills, o
           {visibleSkills?.map((skill) => (
             <li key={skill.id} className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-3 flex flex-col gap-2">
               <span className="text-xs font-semibold text-[var(--fg)]">{skill.name}</span>
-              <p className="text-[11px] text-[var(--muted-foreground-2)] leading-relaxed flex-1">{skill.description}</p>
-              <p className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Suggested cadence: {skill.schedule.label} · configure separately</p>
-              {skill.integrationCatalogIds.length ? <p className="text-[11px] text-[var(--muted-foreground-3)]">Required sources: {skill.integrationCatalogIds.join(", ")} · verify supported actions and connect separately</p> : null}
-              {skill.requiresSensitiveApproval ? <p className="text-[11px] text-[var(--warning-fg)]">Sensitive updates stay drafts until separately approved.</p> : null}
+              <p className="text-[12px] text-[var(--muted-foreground-2)] leading-relaxed flex-1">{skill.description}</p>
+              <p className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Suggested cadence: {skill.schedule.label} · configure separately</p>
+              {skill.integrationCatalogIds.length ? <p className="text-[12px] text-[var(--muted-foreground-3)]">Required sources: {skill.integrationCatalogIds.join(", ")} · verify supported actions and connect separately</p> : null}
+              {skill.requiresSensitiveApproval ? <p className="text-[12px] text-[var(--warning-fg)]">Sensitive updates stay drafts until separately approved.</p> : null}
               {skill.installed ? <p className="text-xs">Installed instructions: {skill.installedStatus ?? "review required"}{skill.installedVersion ? ` · v${skill.installedVersion}` : ""}</p> : null}
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={!canManage || busyId !== null || skill.installed} onClick={() => void install(skill.id)} className={button}>{skill.installed ? "Instructions installed" : "Install draft"}</button>

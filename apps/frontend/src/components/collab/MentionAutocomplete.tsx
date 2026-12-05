@@ -73,7 +73,7 @@ export function MentionMenu({ options, active, onPick }: { options: MentionOptio
           onMouseDown={(event) => { event.preventDefault(); onPick(option); }}
           className={`flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 px-3 text-left ${i === active ? "bg-[var(--panel-2)]" : ""}`}>
           <span className="truncate">{option.label}</span>
-          <span className="font-mono text-[11px] text-[var(--ink-2)]">{option.kind === "agent" ? "employee" : "member"}</span>
+          <span className="font-mono text-[12px] text-[var(--ink-2)]">{option.kind === "agent" ? "employee" : "member"}</span>
         </ListboxOption>
       ))}
     </ListboxRoot>

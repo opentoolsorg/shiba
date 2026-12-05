@@ -1,6 +1,5 @@
 ---
-import type { IconSvgObject } from '../../data/marketing-navigation';
-import { MARKETING_NAV_MENUS, type MarketingNavMenu } from '../../data/marketing-navigation';
+import { MARKETING_NAV, type IconSvgObject, type MarketingNavEntry } from '../../data/marketing-navigation';
 import GitHubStars from '../GitHubStars.astro';
 
 interface Props {
@@ -36,8 +35,8 @@ const renderIcon = (icon: IconSvgObject) => {
 	);
 };
 
-const isActive = (menu: MarketingNavMenu) =>
-	menu.activePrefixes.some((prefix) => path.startsWith(prefix));
+const isActive = (entry: MarketingNavEntry) =>
+	entry.activePrefixes.some((prefix) => path.startsWith(prefix));
 ---
 
 <header class="site-header">
@@ -55,47 +54,39 @@ const isActive = (menu: MarketingNavMenu) =>
         <span aria-hidden="true">×</span>
         <span>Close</span>
       </button>
-      {MARKETING_NAV_MENUS.map((menu) => (
-        <details class="nav-dropdown" data-nav-dropdown>
-          <summary class="nav-link nav-dropdown-trigger" aria-expanded="false" id={menu.id + '-trigger'} aria-controls={menu.id + '-menu'} data-active={isActive(menu) ? 'true' : undefined}>
-            <span class="nav-roll"><span>{menu.label}</span></span>
-            <svg class="nav-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-          </summary>
-          <div class={'nav-dropdown-panel nav-cols-' + menu.groups.length + (menu.stage ? ' nav-panel-stage' : '')} id={menu.id + '-menu'} aria-labelledby={menu.id + '-trigger'}>
-            <div class="nav-menu-grid">
-              {menu.groups.map((group) => (
-                <div class="nav-menu-group">
-                  <p class="nav-menu-heading">{group.title}</p>
-                  {group.items.map((item) => (
+      {MARKETING_NAV.map((entry) =>
+        entry.kind === 'link' ? (
+          <a href={entry.href} class="nav-link" aria-current={isActive(entry) ? 'page' : undefined}>
+            <span>{entry.label}</span>
+          </a>
+        ) : (
+          <details class="nav-dropdown" data-nav-dropdown>
+            <summary class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-controls={entry.id + '-menu'} id={entry.id + '-trigger'} data-active={isActive(entry) ? 'true' : undefined}>
+              <span>{entry.label}</span>
+              <svg class="nav-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+            </summary>
+            <div class="nav-dropdown-panel" id={entry.id + '-menu'} aria-labelledby={entry.id + '-trigger'} data-variant={entry.variant}>
+              <ul class="nav-menu-grid">
+                {entry.items.map((item) => (
+                  <li>
                     <a href={item.href} class="nav-menu-item" aria-current={path === item.href ? 'page' : undefined}>
-                      <span class="nav-menu-icon" set:html={renderIcon(item.icon)} />
+                      {item.icon && <span class:list={['nav-menu-icon', entry.variant === 'wide' && 'nav-menu-tile']} set:html={renderIcon(item.icon)} />}
                       <span class="nav-menu-copy">
-                        <strong>{item.title}</strong>
-                        <small>{item.description}</small>
+                        <span class="nav-menu-title">{item.title}</span>
+                        {item.description && <span class="nav-menu-desc">{item.description}</span>}
                       </span>
                     </a>
-                  ))}
-                </div>
-              ))}
-              {menu.stage && (
-                <div class="nav-stage" role="img" aria-label="Preview of the Shiba approval queue with three runs waiting for review">
-                  <div class="nav-stage-window">
-                    <div class="nav-stage-chrome" aria-hidden="true"><span></span><span></span><span></span><em>shiba.app/tasks</em></div>
-                    <div class="nav-stage-body" aria-hidden="true">
-                      <div class="nav-stage-rail"><i></i><i></i><i></i></div>
-                      <div class="nav-stage-main">
-                        <div class="nav-stage-title"><strong>Approval queue</strong><span>3 waiting</span></div>
-                        <div class="nav-stage-row"><b></b><div><strong>Homepage refresh</strong><small>Engineering · diff ready</small></div><em>Review</em></div>
-                        <div class="nav-stage-row"><b></b><div><strong>Launch brief</strong><small>Marketing · evidence attached</small></div><em>Review</em></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
+                  </li>
+                ))}
+              </ul>
+              <a class="nav-menu-all" href={entry.all.href}>
+                <span>{entry.all.label}</span>
+                <span aria-hidden="true">→</span>
+              </a>
             </div>
-          </div>
-        </details>
-      ))}
+          </details>
+        ),
+      )}
       <div class="nav-mobile-actions">
         <a href="https://app.tryshiba.dev/tasks/">Open app</a>
       </div>

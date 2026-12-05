@@ -40,7 +40,7 @@ export function ChatResult({ hit, query }: { hit: PaletteChatHit; query: string 
         <span className="block truncate text-sm text-[var(--fg)]">#{hit.title}</span>
         <span className="block truncate text-xs text-[var(--muted-foreground-2)]"><MarkedSnippet text={hit.snippet} query={query} /></span>
       </span>
-      <span className="text-[11px] text-[var(--muted-foreground-2)]">{relative(hit.updatedAt)}</span>
+      <span className="text-[12px] text-[var(--muted-foreground-2)]">{relative(hit.updatedAt)}</span>
     </span>
   );
 }
@@ -50,7 +50,7 @@ export function TaskResult({ hit }: { hit: PaletteTaskHit }): JSX.Element {
   return (
     <span className="flex min-h-11 w-full items-center gap-3">
       <span className="min-w-0 flex-1 truncate text-sm text-[var(--fg)]">{hit.title}</span>
-      {status ? <span className="rounded-full border border-[var(--border-1)] px-2 py-0.5 text-[11px]">{status}</span> : null}
+      {status ? <span className="rounded-full border border-[var(--border-1)] px-2 py-0.5 text-[12px]">{status}</span> : null}
       {hit.ownerId ? <AgentAvatar id={hit.ownerId} name={hit.ownerId} size={28} decorative /> : null}
     </span>
   );
@@ -63,7 +63,7 @@ export function KnowledgeResult({ hit, query }: { hit: PaletteKnowledgeHit; quer
         <span className="block truncate text-sm text-[var(--fg)]">{hit.sourceName || (hit.sourceKind === "note" ? "Untitled note" : "Untitled file")}</span>
         <span className="block truncate text-xs text-[var(--muted-foreground-2)]"><MarkedSnippet text={hit.snippet} query={query} /></span>
       </span>
-      <span className="rounded-full border border-[var(--border-1)] px-2 py-0.5 text-[11px]">{hit.sourceKind === "note" ? "Note" : "File"}</span>
+      <span className="rounded-full border border-[var(--border-1)] px-2 py-0.5 text-[12px]">{hit.sourceKind === "note" ? "Note" : "File"}</span>
     </span>
   );
 }

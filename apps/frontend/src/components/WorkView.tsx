@@ -460,9 +460,9 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
             <WorkStatusIcon group={personalListGroup(task)} className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 text-[13px] text-[var(--fg)] [overflow-wrap:anywhere]">{task.title}</span>
             <span className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
-              {task.routine ? <span title={`Routine: ${task.routine.name}`} className="rounded border border-[var(--border-1)] px-2 py-0.5 text-[11px]">Routine · {routineCadence(task.routine.schedule, task.routine.timezone)}</span> : null}
+              {task.routine ? <span title={`Routine: ${task.routine.name}`} className="rounded border border-[var(--border-1)] px-2 py-0.5 text-[12px]">Routine · {routineCadence(task.routine.schedule, task.routine.timezone)}</span> : null}
               {task.repo ? <span className="min-w-0 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">{task.repo}</span> : null}
-              <span className="rounded-full bg-[var(--section)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground-1)]">{task.stateLabel}</span>
+              <span className="rounded-full bg-[var(--section)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground-1)]">{task.stateLabel}</span>
             </span>
           </button>
           {task.group === "needs-approval" && task.rawStatus !== "needs-provider" && onReviewApproval ? (

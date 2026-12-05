@@ -48,7 +48,7 @@ const base = "/api/v1/mcp/servers";
 const inputClass =
   "w-full border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--fg)] focus:border-[var(--accent-border)] focus:outline-none";
 const buttonClass =
-  "border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-[11px] font-mono text-[var(--fg)] hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-50";
+  "border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-[12px] font-mono text-[var(--fg)] hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-50";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -351,16 +351,16 @@ export function ExternalMcpManagement(): JSX.Element {
             <div>
               <h4 className="text-xs font-semibold text-[var(--fg)]">{server.name}</h4>
               {server.catalogId ? (
-                <p className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
+                <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
                   {server.catalogId}
                   {server.connectionLabel ? `:${server.connectionLabel}` : ""} · {server.visibility ?? "private"} ·{" "}
                   {server.authMode ?? "bearer_ref"}
                 </p>
               ) : null}
-              <code className="break-all text-[11px] text-[var(--muted-foreground-2)]">
+              <code className="break-all text-[12px] text-[var(--muted-foreground-2)]">
                 {server.endpoint}
               </code>
-              <p className="mt-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+              <p className="mt-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                 {server.transport} · {server.status} · health {server.health}
                 {server.healthStale ? " (stale)" : ""}
                 {server.lastCheckedAt
@@ -368,7 +368,7 @@ export function ExternalMcpManagement(): JSX.Element {
                   : " · never tested"}
                 {server.lastErrorCode ? ` · ${server.lastErrorCode}` : ""}
               </p>
-              <p className="text-[11px] text-[var(--muted-foreground-2)]">
+              <p className="text-[12px] text-[var(--muted-foreground-2)]">
                 Credential reference: {server.credentialRef ?? "none"}. Secret values are never
                 shown or stored in the catalog.
               </p>
@@ -439,10 +439,10 @@ export function ExternalMcpManagement(): JSX.Element {
               <div key={tool.id} className="space-y-2 border-t border-[var(--border-1)] pt-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <strong className="font-mono text-xs text-[var(--fg)]">{tool.gatewayName}</strong>
-                  <span className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
+                  <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
                     → {tool.remoteName}
                   </span>
-                  <span className="text-[11px]">
+                  <span className="text-[12px]">
                     {tool.enabled
                       ? "enabled"
                       : tool.effect === "unreviewed"
@@ -453,11 +453,11 @@ export function ExternalMcpManagement(): JSX.Element {
                 <p className="max-w-3xl whitespace-pre-wrap text-xs text-[var(--muted-foreground-2)]">
                   Untrusted server description: {tool.description || "(none)"}
                 </p>
-                <p className="break-all font-mono text-[11px] text-[var(--muted-foreground-2)]">
+                <p className="break-all font-mono text-[12px] text-[var(--muted-foreground-2)]">
                   {tool.capabilityId} · schema {tool.schemaVersion}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="text-[11px] text-[var(--muted-foreground-2)]">
+                  <label className="text-[12px] text-[var(--muted-foreground-2)]">
                     Reviewed effect{" "}
                     <select
                       aria-label={`Effect for ${tool.remoteName}`}
@@ -549,7 +549,7 @@ export function ExternalMcpManagement(): JSX.Element {
                   )}
                 </div>
                 {tool.enabled ? (
-                  <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-[11px]">
+                  <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-[12px]">
                     <legend className="mb-1 text-[var(--muted-foreground-2)]">
                       Grant this capability to active MCP principals with the mcp:external scope:
                     </legend>
@@ -603,7 +603,7 @@ export function ExternalMcpManagement(): JSX.Element {
                 {approval.action} · {approval.actorId} · expires{" "}
                 {new Date(approval.expiresAt).toLocaleString()}
               </p>
-              <pre className="my-2 max-h-40 overflow-auto text-[11px]">
+              <pre className="my-2 max-h-40 overflow-auto text-[12px]">
                 {JSON.stringify(approval.payload, null, 2)}
               </pre>
               <div className="flex gap-2">

@@ -1,0 +1,49 @@
+---
+import { CheckListIcon, ConnectIcon, PuzzleIcon, ServerIcon, WorkflowIcon } from '@hugeicons/core-free-icons';
+import RobotAvatar from '../RobotAvatar.astro';
+import { integrationLogos } from '../../../../../packages/shared/src/integration-logos';
+import { renderIconSvg } from '../../lib/icon-svg';
+import type { MarketplaceItem } from '../../lib/marketplace';
+
+interface Props {
+	item: MarketplaceItem;
+	size?: 'sm' | 'md' | 'lg';
+}
+
+const { item, size = 'sm' } = Astro.props;
+const logo = item.logoKey ? integrationLogos(item.logoKey)[0] : undefined;
+const fallback = { plugin: PuzzleIcon, skill: CheckListIcon, integration: ConnectIcon, mcp: ServerIcon, extension: WorkflowIcon, template: CheckListIcon }[item.type];
+---
+<span class:list={['mp-icon', `mp-icon-${size}`, item.robot ? 'mp-icon-robot' : logo ? 'mp-icon-logo' : 'mp-icon-glyph']} aria-hidden="true">
+	{item.robot ? (
+		<RobotAvatar character={item.robot} size="mark" />
+	) : logo ? (
+		<img src={logo.src} alt="" width="40" height="40" loading="lazy" decoding="async" />
+	) : (
+		<span class="mp-icon-svg" set:html={renderIconSvg(fallback)} />
+	)}
+</span>
+
+<style>
+	.mp-icon {
+		--mp-icon: 40px;
+		display: inline-grid;
+		flex: none;
+		place-items: center;
+		width: var(--mp-icon);
+		height: var(--mp-icon);
+		border-radius: 10px;
+		background: var(--surface-muted);
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent);
+		color: var(--muted);
+		overflow: hidden;
+	}
+	.mp-icon-md { --mp-icon: 48px; border-radius: 12px; }
+	.mp-icon-lg { --mp-icon: 72px; border-radius: 18px; }
+	.mp-icon-logo { background: #fff; }
+	.mp-icon-logo img { width: 62%; height: 62%; object-fit: contain; }
+	.mp-icon-robot :global(svg) { width: 86%; height: 86%; margin-top: 8%; }
+	.mp-icon-svg { display: inline-flex; width: 50%; height: 50%; }
+	.mp-icon-svg :global(svg) { width: 100%; height: 100%; stroke-width: 1.5; }
+	:global(html[data-theme='dark']) .mp-icon { box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 8%, transparent); }
+</style>

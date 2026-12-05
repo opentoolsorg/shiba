@@ -174,7 +174,7 @@ export function WorkOrganizationView({
                 </div>
               </div>
               <p
-                className={`flex items-center gap-1.5 border-t border-[var(--border-1)] pt-2.5 text-[11px] ${MUTED}`}
+                className={`flex items-center gap-1.5 border-t border-[var(--border-1)] pt-2.5 text-[12px] ${MUTED}`}
               >
                 <Lock className="size-3 shrink-0" aria-hidden="true" />
                 Personal agents are private
@@ -190,7 +190,7 @@ export function WorkOrganizationView({
           <div className="mb-3 flex flex-wrap items-center justify-center gap-3">
             <h4
               id="organization-agents-heading"
-              className={`text-[11px] font-semibold ${MUTED}`}
+              className={`text-[12px] font-semibold ${MUTED}`}
             >
               Workspace employees{employees.length > 0 ? ` (${employees.length})` : ""}
             </h4>
@@ -215,7 +215,7 @@ export function WorkOrganizationView({
             >
               {[...roleGroups].map(([roleLabel, agents]) => (
                 <li key={roleLabel} className="col-span-full">
-                  <h5 className={`mb-2 text-[11px] font-semibold ${MUTED}`}>{roleLabel} ({agents.length})</h5>
+                  <h5 className={`mb-2 text-[12px] font-semibold ${MUTED}`}>{roleLabel} ({agents.length})</h5>
                   <ul aria-label={`${roleLabel} employees`} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {agents.map((employee) => {
                       const name = getEmployeeName(employee);
@@ -228,7 +228,7 @@ export function WorkOrganizationView({
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-sm font-semibold text-[var(--fg)]">{name}</span>
                               <span className={`block truncate text-xs ${MUTED}`}>{employee.role}</span>
-                              {meta ? <span data-testid={`employee-task-count-${employee.id}`} className="block text-[11px] capitalize text-[var(--muted-foreground-3)]">{meta}</span> : null}
+                              {meta ? <span data-testid={`employee-task-count-${employee.id}`} className="block text-[12px] capitalize text-[var(--muted-foreground-3)]">{meta}</span> : null}
                             </span>
                           </button>
                         </li>

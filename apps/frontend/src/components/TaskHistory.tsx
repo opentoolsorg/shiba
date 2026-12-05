@@ -147,12 +147,17 @@ export function TaskHistory({
       ) : null}
 
       {loading ? (
-        <div className="flex min-h-[240px] flex-1 flex-col items-center justify-center p-8 text-center select-none">
-          <LoaderCircle
-            className="mb-2 h-6 w-6 animate-spin text-[var(--muted-foreground-3)]"
-            aria-hidden="true"
-          />
-          <p className="text-sm text-[var(--muted-foreground-1)]">Loading tasks…</p>
+        <div role="status" aria-busy="true" className="flex min-h-[240px] flex-1 flex-col gap-4 p-6 select-none">
+          <span className="sr-only">Loading tasks…</span>
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex items-center gap-3" aria-hidden="true">
+              <div className="skeleton size-4 shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="skeleton h-3.5 w-2/5" />
+                <div className="skeleton h-3 w-3/5" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : null}
 
@@ -260,7 +265,7 @@ export function TaskHistory({
                     {task.attempts.map((attempt) => (
                       <li
                         key={`${task.taskId}:${attempt.attempt}`}
-                        className="flex items-center justify-between gap-3 text-[11px] text-[var(--muted-foreground-3)]"
+                        className="flex items-center justify-between gap-3 text-[12px] text-[var(--muted-foreground-3)]"
                       >
                         <span>Attempt {attempt.attempt}</span>
                         <span>

@@ -71,7 +71,7 @@ function PairingModal({ pairing, onClose }: { pairing: PairingTokenResponse; onC
           </div>
           <DialogIconClose className="size-7 min-h-7 rounded-md text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)]" />
         </div>
-        <pre className="text-[11px] font-mono bg-[var(--panel)] border border-[var(--border-1)] rounded-lg p-3 whitespace-pre-wrap break-all text-[var(--fg)] select-all">
+        <pre className="text-[12px] font-mono bg-[var(--panel)] border border-[var(--border-1)] rounded-lg p-3 whitespace-pre-wrap break-all text-[var(--fg)] select-all">
           {pairing.connectCommand}
         </pre>
         <p className="text-xs text-[var(--muted-foreground-1)]">Never share pairing tokens, and keep this command out of screenshots and chats.</p>
@@ -306,7 +306,7 @@ export function RemoteAccessView(): JSX.Element {
                     </span>
                   </div>
                   {desktopStatus?.harnesses?.length ? (
-                    <p className="text-[11px] font-mono text-[var(--muted-foreground-1)] pl-4">
+                    <p className="text-[12px] font-mono text-[var(--muted-foreground-1)] pl-4">
                       Harnesses: {formatDesktopHarnessSummary(desktopStatus.harnesses)}
                     </p>
                   ) : null}
@@ -362,25 +362,25 @@ export function RemoteAccessView(): JSX.Element {
                       <span className={`size-2 rounded-full shrink-0 ${STATUS_DOT[c.status]}`} title={c.status} aria-hidden="true" />
                       <span className="text-sm font-semibold text-[var(--fg)] truncate flex-1">{c.hostname}</span>
                       {desktopStatus?.machineId === c.machineId ? (
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                        <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                           This computer
                         </span>
                       ) : null}
-                      <span className="text-[11px] font-mono uppercase text-[var(--muted-foreground-1)]">{c.status}</span>
+                      <span className="text-[12px] font-mono uppercase text-[var(--muted-foreground-1)]">{c.status}</span>
                     </div>
-                    <div className="text-[11px] font-mono text-[var(--muted-foreground-1)] flex flex-wrap gap-x-3">
+                    <div className="text-[12px] font-mono text-[var(--muted-foreground-1)] flex flex-wrap gap-x-3">
                       <span>{c.platform}</span>
                       <span>v{c.daemonVersion}</span>
                       <span>seen {ago(c.lastHeartbeat)}</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {c.harnesses.length === 0 ? (
-                        <span className="text-[11px] text-[var(--muted-foreground-1)]">no harnesses detected</span>
+                        <span className="text-[12px] text-[var(--muted-foreground-1)]">no harnesses detected</span>
                       ) : (
                         c.harnesses.map((h) => (
                           <span
                             key={h}
-                            className="text-[11px] font-mono px-1.5 py-0.5 rounded-md bg-[var(--panel)] text-[var(--fg)] border border-[var(--border-1)]"
+                            className="text-[12px] font-mono px-1.5 py-0.5 rounded-md bg-[var(--panel)] text-[var(--fg)] border border-[var(--border-1)]"
                           >
                             {h}
                           </span>
@@ -390,7 +390,7 @@ export function RemoteAccessView(): JSX.Element {
                     <div className="flex justify-end gap-2 pt-1 border-t border-[#e4e4e7]/60 dark:border-zinc-800/60 mt-1">
                       {confirmRevoke === c.machineId ? (
                         <>
-                          <span className="text-[11px] text-red-500 self-center">Revoke {c.hostname}?</span>
+                          <span className="text-[12px] text-red-500 self-center">Revoke {c.hostname}?</span>
                           <button
                             type="button"
                             onClick={() => setConfirmRevoke(null)}

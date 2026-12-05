@@ -20,6 +20,9 @@ interface Props {
 	/** Accessible description shared by Open Graph and Twitter cards. */
 	ogImageAlt?: string;
 	noindex?: boolean;
+	/** Paginated listings: the previous and next page paths, for rel=prev/next. */
+	prev?: string;
+	next?: string;
 }
 const {
 	title,
@@ -33,6 +36,8 @@ const {
 	ogImage = '/assets/og/shiba-employees-v2.png',
 	ogImageAlt = 'The workspace for your AI employees. Hire AI employees you own. Approve every move. Every run leaves a receipt.',
 	noindex = false,
+	prev,
+	next,
 } = Astro.props;
 const canonical = new URL(path, 'https://tryshiba.dev').href;
 const ogImageUrl = new URL(ogImage, 'https://tryshiba.dev').href;
@@ -74,7 +79,7 @@ const finalSchemas = schema
 	: defaultSchemas;
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -82,6 +87,8 @@ const finalSchemas = schema
     <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     {!noindex && <link rel="canonical" href={canonical} />}
+    {prev && <link rel="prev" href={new URL(prev, 'https://tryshiba.dev').href} />}
+    {next && <link rel="next" href={new URL(next, 'https://tryshiba.dev').href} />}
     <link rel="sitemap" href="/sitemap.xml" />
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -141,15 +148,15 @@ const finalSchemas = schema
           stored = sharedPreference;
           try { localStorage.setItem('shiba-theme', stored); } catch (_) {}
         } else if (stored === 'light' || stored === 'dark' || stored === 'system') writeSharedPreference(stored);
-        var manual = stored === 'light' || stored === 'dark';
+        // Light is the default when nothing is stored. An explicit 'light' or
+        // 'dark' wins; an explicit 'system' follows the OS.
+        if (stored !== 'light' && stored !== 'dark' && stored !== 'system') stored = null;
         root.classList.add('nav-js');
-        root.dataset.themePreference = manual ? 'manual' : 'system';
+        root.dataset.themePreference = stored === 'system' ? 'system' : 'manual';
         function applyTheme() {
-          // Dark is the default when nothing is stored; an explicit 'system'
-          // choice still follows the OS.
-          var theme = root.dataset.themePreference === 'system'
-            ? (stored === 'system' ? (systemTheme.matches ? 'dark' : 'light') : 'dark')
-            : stored;
+          var theme = stored === 'system'
+            ? (systemTheme.matches ? 'dark' : 'light')
+            : (stored === 'dark' ? 'dark' : 'light');
           root.dataset.theme = theme;
           document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
             meta.setAttribute('content', theme === 'dark' ? '#07070a' : '#f3f4f8');
@@ -159,7 +166,7 @@ const finalSchemas = schema
           });
           var btn = document.getElementById('theme-toggle-btn');
           if (btn) {
-            var preference = root.dataset.themePreference === 'system' ? 'system' : theme;
+            var preference = stored === 'system' ? 'system' : theme;
             var next = preference === 'system' ? 'light' : preference === 'light' ? 'dark' : 'system';
             var label = 'Theme: ' + preference + '. Switch to ' + next + ' theme';
             btn.setAttribute('aria-label', label);
@@ -172,7 +179,7 @@ const finalSchemas = schema
           applyTheme();
           var btn = document.getElementById('theme-toggle-btn');
           if (btn) btn.addEventListener('click', function() {
-            var preference = root.dataset.themePreference === 'system' ? 'system' : stored;
+            var preference = stored === 'system' ? 'system' : stored === 'dark' ? 'dark' : 'light';
             stored = preference === 'system' ? 'light' : preference === 'light' ? 'dark' : 'system';
             root.dataset.themePreference = stored === 'system' ? 'system' : 'manual';
             try { localStorage.setItem('shiba-theme', stored); } catch (_) {}
@@ -202,64 +209,50 @@ const finalSchemas = schema
     <a class="skip-link" href="#main">Skip to main content</a>
     <MarketingNav path={path} />
     <main id="main" tabindex="-1"><slot /></main>
-    <footer class="border-t border-[var(--line)] bg-[var(--paper)] mt-24 pt-16 pb-12">
+    <footer class="site-footer">
       <div class="shell">
-        <div class="grid grid-cols-1 md:grid-cols-5 gap-10 mb-12">
-          <div class="md:col-span-2 space-y-4">
-            <div class="flex items-center gap-2.5">
-              <img src="/shiba-mark.svg" alt="" width="28" height="28" class="w-7 h-7 shrink-0" />
-              <span class="wordmark-name text-lg text-[var(--ink)]">Shiba</span>
-            </div>
-            <p class="text-xs text-[var(--ink-2)] max-w-sm leading-relaxed">
-              The workspace for your AI employees. Hire AI employees you own. Approve every move. Every run leaves a receipt.
-            </p>
-            <div class="flex items-center gap-2 text-[11px] text-[var(--ink-2)]">
-              <span class="w-1.5 h-1.5 footer-ok-dot"></span>
-              <span>Open source (AGPL-3.0-only) · Your installation</span>
-            </div>
+        <div class="footer-inner">
+          <div class="footer-brand">
+            <a class="footer-mark" href="/" aria-label="Shiba home">
+              <img src="/shiba-mark.svg" alt="" width="26" height="26" />
+              <span class="wordmark-name">Shiba</span>
+            </a>
+            <p class="footer-tagline">AI employees you own. Approve every move.</p>
           </div>
-          <div class="space-y-3 text-xs">
-            <div class="footer-h text-[var(--ink)]">Product</div>
-            <ul class="space-y-2 text-[var(--ink-2)]">
-              <li><a href="/why-shiba/" class="hover:text-[var(--navy)] transition-colors">Why Shiba</a></li>
-              <li><a href="/pricing/" class="hover:text-[var(--navy)] transition-colors">Pricing</a></li>
-              <li><a href="/licensing/" class="hover:text-[var(--navy)] transition-colors">Licensing</a></li>
-              <li><a href="/security/" class="hover:text-[var(--navy)] transition-colors">Security</a></li>
-              <li><a href="/about/" class="hover:text-[var(--navy)] transition-colors">About</a></li>
-              <li><a href="/blog/" class="hover:text-[var(--navy)] transition-colors">Blog</a></li>
-              <li><a href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--navy)] transition-colors">GitHub Repository ↗</a></li>
+          <nav class="footer-col" aria-labelledby="footer-product">
+            <h2 class="footer-h" id="footer-product">Product</h2>
+            <ul>
+              <li><a href="/features/">Features</a></li>
+              <li><a href="/employees/">Employees</a></li>
+              <li><a href="/marketplace/">Marketplace</a></li>
+              <li><a href="/security/">Security</a></li>
             </ul>
-          </div>
-          <div class="space-y-3 text-xs">
-            <div class="footer-h text-[var(--ink)]">Catalog</div>
-            <ul class="space-y-2 text-[var(--ink-2)]">
-              <li><a href="/features/" class="hover:text-[var(--navy)] transition-colors">Features</a></li>
-              <li><a href="/employees/" class="hover:text-[var(--navy)] transition-colors">Employees</a></li>
-              <li><a href="/industries/" class="hover:text-[var(--navy)] transition-colors">Industries</a></li>
-              <li><a href="/integrations/" class="hover:text-[var(--navy)] transition-colors">Integrations</a></li>
-              <li><a href="/research/" class="hover:text-[var(--navy)] transition-colors">Research</a></li>
-            </ul>
-          </div>
-          <div class="space-y-3 text-xs">
-            <div class="footer-h text-[var(--ink)]">Resources</div>
-            <ul class="space-y-2 text-[var(--ink-2)]">
-              <li><a href="/docs/getting-started/" class="hover:text-[var(--navy)] transition-colors">Quickstart</a></li>
-              <li><a href="/docs/approval-gates/" class="hover:text-[var(--navy)] transition-colors">Approvals</a></li>
-              <li><a href="/docs/product-status/" class="hover:text-[var(--navy)] transition-colors">Product status</a></li>
-              <li><a href="/docs/contributing/" class="hover:text-[var(--navy)] transition-colors">Contributor guide</a></li>
-              <li><a href="/docs/costs/">Costs</a></li>
+          </nav>
+          <nav class="footer-col" aria-labelledby="footer-developers">
+            <h2 class="footer-h" id="footer-developers">Developers</h2>
+            <ul>
+              <li><a href="/docs/getting-started/">Quickstart</a></li>
               <li><a href="/docs/self-hosting/">Self-hosting</a></li>
+              <li><a href="/docs/api/">API guide</a></li>
+              <li><a href="/docs/product-status/">Product status</a></li>
+              <li><a href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a></li>
             </ul>
-          </div>
+          </nav>
+          <nav class="footer-col" aria-labelledby="footer-company">
+            <h2 class="footer-h" id="footer-company">Company</h2>
+            <ul>
+              <li><a href="/about/">About</a></li>
+              <li><a href="/blog/">Blog</a></li>
+              <li><a href="/why-shiba/">Why Shiba</a></li>
+              <li><a href="/licensing/">Licensing</a></li>
+            </ul>
+          </nav>
         </div>
-        <div class="statusbar">
-          <div class="statuscell">© 2026 SHIBA · AGPL-3.0 LICENSE</div>
-          <div class="statuscell">THE WORKSPACE FOR YOUR AI EMPLOYEES</div>
-          <div class="statuscell status-links">
+        <div class="footer-bottom">
+          <p>© 2026 Shiba. Open source under AGPL-3.0-only.</p>
+          <div class="footer-legal">
             <a href="/privacy/">Privacy</a>
             <a href="/terms/">Terms</a>
-            <a href="/sitemap.xml">Sitemap</a>
-            <a href="/llms.txt">llms.txt</a>
           </div>
         </div>
       </div>
@@ -347,7 +340,7 @@ const finalSchemas = schema
       };
       const closeDropdown = (dropdown: HTMLDetailsElement) => {
         if (!dropdown.open || closeAnimations.has(dropdown)) return;
-        const panel = dropdown.querySelector<HTMLElement>('.nav-menu-grid');
+        const panel = dropdown.querySelector<HTMLElement>('.nav-dropdown-panel');
         const animateClose = panel
           && matchMedia('(min-width: 801px)').matches
           && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -357,10 +350,10 @@ const finalSchemas = schema
         }
         const animation = panel.animate(
           [
-            { opacity: 1, scale: '1', translate: '0 0' },
-            { opacity: 0, scale: '.96', translate: '0 -4px' },
+            { opacity: 1, transform: 'translateX(-50%) scale(1)' },
+            { opacity: 0, transform: 'translateX(-50%) scale(.98)' },
           ],
-          { duration: 140, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' },
+          { duration: 120, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' },
         );
         closeAnimations.set(dropdown, animation);
         void animation.finished.catch(() => undefined).then(() => {
@@ -439,12 +432,9 @@ const finalSchemas = schema
 
 <style is:global>
   /* Theme values come from @shiba/theme/tokens.css. */
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) .icon-sun { display: block; }
-    :root:not([data-theme='light']) .icon-moon { display: none; }
-  }
 
-  /* theme toggle icon swap (tailwind dark: is media-mode; use attr) */
+  /* theme toggle icon swap. Keyed on data-theme only: with no stored preference
+     the page is light, even when the OS is dark. */
   .icon-system { display: none; }
   html[data-theme-preference='system'] #theme-toggle-btn :is(.icon-sun, .icon-moon) { display: none; }
   html[data-theme-preference='system'] #theme-toggle-btn .icon-system { display: block; }
@@ -493,82 +483,87 @@ const finalSchemas = schema
   .skip-link { position: fixed; top: 8px; left: 20px; z-index: 100; padding: 10px 16px; background: var(--card); color: var(--navy); transform: translateY(-160%); }
   .skip-link:focus { transform: translateY(0); }
 
-  /* Edge-to-edge mega navigation */
-  .site-header { position: sticky; top: 0; z-index: 80; width: 100%; margin-inline: 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--hairline) 72%, transparent); border-radius: 0; background: color-mix(in srgb, var(--paper) 86%, transparent); backdrop-filter: blur(var(--overlay-blur)); -webkit-backdrop-filter: blur(var(--overlay-blur)); box-shadow: 0 1px 0 color-mix(in srgb, var(--card) 62%, transparent) inset; }
-  .header-inner { width: min(1240px, calc(100% - 40px)); min-height: 64px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding-inline: 0; }
+  /* Header. Sticky, hairline bottom border, one calm surface. */
+  .site-header { position: sticky; top: 0; z-index: 80; width: 100%; border-bottom: 1px solid color-mix(in srgb, var(--hairline) 80%, transparent); background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .header-inner { width: min(1240px, calc(100% - 40px)); min-height: 64px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px; }
   .wordmark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; white-space: nowrap; }
-  .wordmark-name { font-family: 'Geist', system-ui, sans-serif; font-size: 20px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: var(--ink); }
-  .nav-links { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; white-space: nowrap; }
-  .nav-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 8px 10px; font: 500 13px/1.35 'Geist', system-ui, sans-serif; text-decoration: none; color: var(--ink-2); border: 0; background: transparent; cursor: pointer; border-radius: 10px; transition: color 150ms var(--ease-out), background 150ms var(--ease-out); }
-  .nav-link[aria-current='page'], .nav-link[data-active='true'] { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .wordmark-name { font-family: 'Geist', system-ui, sans-serif; font-size: 20px; line-height: 1; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+  .nav-links { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; white-space: nowrap; }
+  .nav-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 12px; font: 500 14px/1.3 'Geist', system-ui, sans-serif; text-decoration: none; color: var(--ink-2); border: 0; background: transparent; cursor: pointer; border-radius: 10px; list-style: none; transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out); }
+  .nav-link[aria-current='page'], .nav-link[data-active='true'] { color: var(--ink); font-weight: 600; }
   .nav-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
   .nav-mobile-close { display: none; }
-  .nav-app-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 7px 13px; border: 1px solid var(--hairline); border-radius: 999px; color: var(--ink); background: color-mix(in srgb, var(--card) 76%, transparent); font: 500 12px/1.2 'Geist', system-ui, sans-serif; text-decoration: none; transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out); }
-  .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--hairline); border-radius: 999px; background: color-mix(in srgb, var(--card) 76%, transparent); color: var(--ink-2); cursor: pointer; transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out), background 150ms var(--ease-out); }
-  .nav-dropdown { position: static; }
+  .nav-app-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px; border-radius: 999px; background: var(--accent); color: var(--accent-contrast, #fff); font: 600 13px/1.2 'Geist', system-ui, sans-serif; text-decoration: none; transition: background-color 150ms var(--ease-out); }
+  .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--hairline); border-radius: 999px; background: transparent; color: var(--ink-2); cursor: pointer; transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out); }
+  .nav-dropdown { position: relative; }
   .nav-dropdown:not([open]) > .nav-dropdown-panel { display: none; }
-  .nav-dropdown-trigger { list-style: none; user-select: none; }
+  .nav-dropdown-trigger { user-select: none; }
   .nav-dropdown-trigger::-webkit-details-marker { display: none; }
   .nav-dropdown-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .nav-roll { display: block; height: 1.35em; overflow: hidden; }
-  .nav-roll > span { display: block; line-height: 1.35; text-shadow: 0 1.35em currentColor; transition: translate 220ms var(--ease-out); }
-  .nav-chevron { width: 13px; height: 13px; flex: none; opacity: .68; transition: rotate 220ms var(--ease-out), opacity 150ms var(--ease-out); }
-  .nav-dropdown[open] > .nav-dropdown-trigger { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
-  .nav-dropdown[open] > .nav-dropdown-trigger .nav-chevron { rotate: x 180deg; opacity: 1; }
-  .nav-dropdown-panel { position: fixed; top: 64px; left: 50%; z-index: 70; width: min(920px, calc(100vw - 32px)); padding-top: 10px; transform: translateX(-50%); }
-  .nav-cols-2 { width: min(680px, calc(100vw - 32px)); }
-  .nav-cols-3 { width: min(920px, calc(100vw - 32px)); }
-  .nav-cols-4 { width: min(1120px, calc(100vw - 32px)); }
-  .nav-menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: calc(100svh - 88px); overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid color-mix(in srgb, var(--line) 84%, transparent); border-radius: 25px; background: var(--paper); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 1px 0 color-mix(in srgb, var(--card) 72%, transparent) inset, 0 22px 60px color-mix(in srgb, var(--ink) 14%, transparent); transform-origin: top center; animation: nav-panel-in 220ms var(--ease-out) both; white-space: normal; }
-  .nav-cols-2 .nav-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nav-cols-4 .nav-menu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  @keyframes nav-panel-in { from { opacity: 0; scale: .96; translate: 0 -4px; } to { opacity: 1; scale: 1; translate: 0 0; } }
-  .nav-menu-group { min-width: 0; padding: 2px; }
-  .nav-menu-heading { margin: 0; padding: 3px 9px 6px; color: var(--ink-2); font: 500 10px/1.6 'Geist', system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; opacity: .72; }
-  .nav-menu-item { isolation: isolate; position: relative; display: flex; align-items: center; gap: 11px; min-height: 50px; padding: 7px 9px 7px 7px; border-radius: 15px; color: inherit; text-decoration: none; transition: color 150ms var(--ease-out); }
-  .nav-menu-item::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: color-mix(in srgb, var(--ink) 6%, transparent); opacity: 0; scale: .94; transition: opacity 150ms var(--ease-out), scale 150ms var(--ease-out); }
-  .nav-menu-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--panel-2)); color: var(--accent); }
-  .nav-menu-icon svg { width: 20px; height: 20px; display: block; }
+  .nav-chevron { width: 14px; height: 14px; flex: none; opacity: .6; transition: rotate 150ms var(--ease-out); }
+  .nav-dropdown[open] > .nav-dropdown-trigger { color: var(--ink); }
+  .nav-dropdown[open] > .nav-dropdown-trigger .nav-chevron { rotate: x 180deg; }
+  /* Panel: anchored under its trigger, one column, hairline border and layered shadow. */
+  .nav-dropdown-panel { position: absolute; top: calc(100% + 8px); left: 50%; z-index: 70; width: 480px; max-width: calc(100vw - 32px); padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: 0 1px 1px rgb(10 10 10 / .03), 0 8px 20px -10px rgb(10 10 10 / .12), 0 28px 56px -28px rgb(10 10 10 / .24); transform: translateX(-50%); transform-origin: top center; animation: nav-panel-in 150ms var(--ease-out) both; }
+  html[data-theme='dark'] .nav-dropdown-panel { box-shadow: 0 1px 1px rgb(0 0 0 / .4), 0 8px 20px -10px rgb(0 0 0 / .6), 0 28px 56px -28px rgb(0 0 0 / .8); }
+  @keyframes nav-panel-in { from { opacity: 0; transform: translateX(-50%) scale(.98); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+  .nav-menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .nav-menu-item { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px; border-radius: 10px; color: inherit; text-decoration: none; transition: background-color 150ms var(--ease-out); }
+  .nav-menu-icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--ink-2); transition: color 150ms var(--ease-out); }
+  .nav-menu-icon svg { width: 18px; height: 18px; display: block; stroke-width: 1.5; }
   .nav-menu-copy { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
-  .nav-menu-copy strong { overflow: hidden; color: var(--ink); font-size: 12px; font-weight: 550; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-  .nav-menu-copy small { overflow: hidden; color: var(--ink-2); font-size: 10px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-  @keyframes nav-row-in { from { opacity: 0; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
-  .nav-dropdown[open] .nav-menu-item { animation: nav-row-in 220ms var(--ease-out) both; }
-  .nav-dropdown[open] .nav-menu-item:nth-of-type(1) { animation-delay: 20ms; }
-  .nav-dropdown[open] .nav-menu-item:nth-of-type(2) { animation-delay: 35ms; }
-  .nav-dropdown[open] .nav-menu-item:nth-of-type(3) { animation-delay: 50ms; }
-  .nav-dropdown[open] .nav-menu-item:nth-of-type(4) { animation-delay: 65ms; }
-  .nav-menu-icon { transition: scale 150ms var(--ease-out), background 150ms var(--ease-out); }
-  @media (hover: hover) {
-    .nav-link:hover, .nav-app-link:hover, .nav-theme-toggle:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
-    .nav-link:hover .nav-roll > span, .nav-dropdown[open] > .nav-dropdown-trigger .nav-roll > span { translate: 0 -1.35em; }
-    .nav-menu-item:hover::after, .nav-menu-item:focus-visible::after { opacity: 1; scale: 1; }
-    .nav-menu-item:hover .nav-menu-icon, .nav-menu-item:focus-visible .nav-menu-icon { scale: 1.045; background: color-mix(in srgb, var(--accent) 13%, var(--panel-2)); }
+  .nav-menu-title { color: var(--ink); font: 500 14px/1.3 'Geist', system-ui, sans-serif; }
+  .nav-menu-desc { color: var(--ink-2); font: 400 12px/1.4 'Geist', system-ui, sans-serif; }
+  .nav-menu-all { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 4px; padding: 0 8px; border-top: 1px solid var(--hairline); color: var(--ink); font: 500 14px/1.3 'Geist', system-ui, sans-serif; text-decoration: none; }
+  .nav-menu-all span:last-child { color: var(--ink-2); transition: translate 150ms var(--ease-out); }
+  .nav-menu-item[aria-current='page'] .nav-menu-title { color: var(--accent); }
+  @media (hover: hover) and (pointer: fine) {
+    .nav-link:hover, .nav-theme-toggle:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+    .nav-app-link:hover { background: var(--accent-hover, var(--accent)); }
+    .nav-menu-item:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+    .nav-menu-item:hover .nav-menu-icon, .nav-menu-item:focus-visible .nav-menu-icon { color: var(--accent); }
+    .nav-menu-all:hover span:last-child { translate: 2px 0; color: var(--accent); }
   }
-  .nav-stage { grid-column: 1 / -1; margin-top: 6px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--line)); border-radius: 20px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--panel-2)), var(--panel-2)); padding: 10px; }
-  .nav-stage-window { overflow: hidden; border: 1px solid color-mix(in srgb, var(--line) 82%, transparent); border-radius: 15px; background: var(--card); box-shadow: 0 12px 28px color-mix(in srgb, var(--ink) 10%, transparent); }
-  .nav-stage-chrome { display: flex; align-items: center; gap: 5px; height: 30px; padding-inline: 11px; border-bottom: 1px solid var(--hairline); background: var(--panel-2); }
-  .nav-stage-chrome span { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 18%, transparent); }
-  .nav-stage-chrome em { margin-left: 8px; color: var(--ink-2); font: 500 9px/1 'Geist Mono', monospace; font-style: normal; }
-  .nav-stage-body { display: grid; grid-template-columns: 58px minmax(0, 1fr); min-height: 100px; }
-  .nav-stage-rail { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 14px; border-right: 1px solid var(--hairline); background: color-mix(in srgb, var(--panel-2) 72%, transparent); }
-  .nav-stage-rail i { width: 20px; height: 20px; border-radius: 7px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
-  .nav-stage-main { display: grid; align-content: start; gap: 7px; padding: 11px; }
-  .nav-stage-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .nav-stage-title strong { color: var(--ink); font-size: 11px; line-height: 1.2; }
-  .nav-stage-title span { border-radius: 999px; padding: 3px 7px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font-size: 9px; font-weight: 600; }
-  .nav-stage-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--card); }
-  .nav-stage-row b { width: 18px; height: 18px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, var(--panel-2)); }
-  .nav-stage-row div { min-width: 0; }
-  .nav-stage-row strong, .nav-stage-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .nav-stage-row strong { color: var(--ink); font-size: 9px; line-height: 1.2; }
-  .nav-stage-row small { color: var(--ink-2); font-size: 8px; line-height: 1.3; }
-  .nav-stage-row em { border-radius: 999px; padding: 4px 7px; background: var(--accent); color: var(--on-accent); font: 600 8px/1 'Geist', sans-serif; font-style: normal; }
+  .nav-menu-item:focus-visible, .nav-menu-all:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* Wide panel (Industries): three columns of 40px icon tiles, one-line descriptions, scrollable if tall. */
+  .nav-dropdown-panel[data-variant='wide'] { width: min(860px, calc(100vw - 48px)); max-height: min(76vh, 680px); overflow-y: auto; overscroll-behavior: contain; }
+  .nav-dropdown-panel[data-variant='wide'] .nav-menu-item { min-height: 64px; align-items: center; }
+  .nav-menu-tile { width: 40px; height: 40px; flex: none; align-items: center; justify-content: center; border-radius: 12px; background: var(--surface-muted, color-mix(in srgb, var(--ink) 5%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-2); }
+  .nav-menu-tile svg { width: 20px; height: 20px; stroke-width: 1.5; }
+  .nav-dropdown-panel[data-variant='wide'] .nav-menu-desc { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: pretty; }
+  .nav-dropdown-panel[data-variant='wide'] .nav-menu-copy { min-width: 0; flex: 1; }
+  .nav-dropdown-panel[data-variant='wide'] { width: min(1120px, calc(100vw - 48px)); }
+  .nav-dropdown-panel[data-variant='wide'] .nav-menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (min-width: 801px) { .nav-dropdown-panel[data-variant='wide'] { position: fixed; top: 72px; left: 50%; } }
+  @media (max-width: 1060px) { .nav-dropdown-panel[data-variant='wide'] .nav-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 800px) { .nav-dropdown-panel[data-variant='wide'] .nav-menu-grid { grid-template-columns: 1fr; } }
+  .nav-dropdown-panel[data-variant='wide'] .nav-menu-item:hover .nav-menu-tile, .nav-dropdown-panel[data-variant='wide'] .nav-menu-item:focus-visible .nav-menu-tile { color: var(--accent); }
   footer a { text-decoration: none; }
-  .footer-h { font: 500 13px/1.6 'Geist', sans-serif; }
-  .statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 18px; background: var(--card); box-shadow: var(--shadow-soft); }
-  .statuscell { font: 10px/1.7 'Geist', sans-serif; color: var(--ink-2); padding: 8px 0; }
-  .status-links { margin-left: auto; display: flex; gap: 18px; flex-wrap: wrap; }
+  /* Footer: brand and tagline, three link columns, one quiet bottom bar. */
+  .site-footer { margin-top: 96px; padding: 56px 0 28px; border-top: 1px solid var(--line); background: var(--paper); }
+  .footer-inner { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); gap: 40px; }
+  .footer-brand { max-width: 320px; }
+  .footer-mark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); }
+  .footer-mark img { width: 26px; height: 26px; }
+  .footer-tagline { margin: 10px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+  .footer-h { margin: 0 0 14px; color: var(--ink); font: 600 14px/1.4 'Geist', system-ui, sans-serif; letter-spacing: -0.005em; }
+  .footer-col ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .footer-col a { color: var(--ink-2); font-size: 14px; line-height: 1.4; transition: color 150ms var(--ease-out); }
+  .footer-col a:hover { color: var(--ink); }
+  .footer-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 13px; line-height: 1.5; }
+  .footer-legal { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; }
+  .footer-legal a { display: inline-flex; align-items: center; min-height: 40px; color: var(--ink-2); }
+  .footer-legal a:hover { color: var(--ink); }
+  @media (max-width: 900px) {
+    .footer-inner { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .footer-brand { grid-column: 1 / -1; max-width: 420px; }
+  }
+  @media (max-width: 560px) {
+    .site-footer { margin-top: 72px; padding-top: 44px; }
+    .footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 20px; }
+    .footer-col:last-child { grid-column: 1 / -1; }
+    .footer-bottom { flex-direction: column; align-items: flex-start; }
+  }
 
   /* Reusable typography scale */
   .heading-1 { font: 600 60px/60px 'Geist', sans-serif; letter-spacing: -0.035em; font-style: normal; }
@@ -598,15 +593,16 @@ const finalSchemas = schema
   .caption-4 { font: 500 12px/16px 'Geist', sans-serif; font-style: normal; }
   .caption-5 { font: 400 12px/16px 'Geist', sans-serif; font-style: normal; }
 
-  /* Shared primitives */
+  /* Shared primitives. Headings get tight display tracking and balanced wrapping;
+     body copy wraps with text-pretty so the last line is never a single word. */
   .eyebrow, .micro { font-family: 'Geist Mono', monospace; text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; color: var(--navy); font-weight: 500; }
-  h1, h2 { font-family: 'Geist', system-ui, sans-serif; font-weight: 400; font-style: normal; letter-spacing: -0.02em; line-height: 1.08; color: var(--ink); }
-  h3, h4 { font-family: 'Geist', ui-sans-serif, system-ui, -apple-system, sans-serif; font-weight: 600; font-style: normal; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink); }
-  h1 { font-size: clamp(48px, 5.5vw, 60px); margin: 16px 0 24px; max-width: 680px; }
-  h2 { font-size: clamp(32px, 3.8vw, 48px); }
-  p { color: var(--ink-2); }
-  .lead { font-size: 16px; line-height: 24px; max-width: 680px; color: var(--ink-2); }
-
+  h1, h2 { font-family: 'Geist', system-ui, sans-serif; font-weight: 500; font-style: normal; letter-spacing: -0.035em; line-height: 1.06; color: var(--ink); text-wrap: balance; }
+  h3, h4 { font-family: 'Geist', ui-sans-serif, system-ui, -apple-system, sans-serif; font-weight: 600; font-style: normal; letter-spacing: -0.02em; line-height: 1.22; color: var(--ink); text-wrap: balance; }
+  h1 { font-size: clamp(44px, 5.4vw, 60px); margin: 16px 0 24px; max-width: 680px; }
+  h2 { font-size: clamp(30px, 3.6vw, 44px); }
+  p { color: var(--ink-2); text-wrap: pretty; }
+  .lead { font-size: 17px; line-height: 1.6; max-width: 62ch; color: var(--ink-2); text-wrap: pretty; }
+  .tabular { font-variant-numeric: tabular-nums; }
   /* Shared rounded surfaces and soft elevation across marketing pages. */
   input, select, textarea, details, .badge, .statuscell, .status, .monogram, .agent-mark, .harness-nodes span, .gate-stamp { border-radius: var(--r-sm); }
   .button { border-radius: 999px; }
@@ -655,18 +651,18 @@ const finalSchemas = schema
     .nav-js .nav-links.nav-open > *:nth-child(5) { animation-delay: 170ms; }
     @keyframes nav-link-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
     .nav-link { width: 100%; min-height: 50px; justify-content: space-between; padding: 10px 12px; border-radius: 10px; font-size: 15px; }
-    .nav-roll { height: auto; overflow: visible; }
-    .nav-roll > span { text-shadow: none; transition: none; }
     .nav-dropdown { width: 100%; border-bottom: 1px solid var(--hairline); padding-block: 2px; }
+    .nav-dropdown-trigger { width: 100%; justify-content: space-between; min-height: 50px; padding: 10px 12px; border-radius: 10px; font-size: 15px; }
     .nav-dropdown:last-child { border-bottom: 0; }
-    .nav-dropdown-panel { position: static; width: 100%; padding: 0 0 10px; transform: none; }
-    .nav-menu-grid { grid-template-columns: 1fr !important; max-height: none; overflow: visible; margin-top: 2px; padding: 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; }
-    .nav-menu-group { padding: 0; }
-    .nav-menu-heading { padding: 8px 10px 3px; font-size: 10px; }
-    .nav-menu-item { min-height: 52px; padding: 8px; border-radius: 12px; }
-    .nav-menu-copy strong { font-size: 13px; white-space: normal; }
-    .nav-menu-copy small { font-size: 11px; white-space: normal; }
-    .nav-stage { display: none; }
+    .nav-dropdown-panel { position: static; width: 100%; max-width: none; padding: 0 0 8px; border: 0; background: transparent; box-shadow: none; transform: none; animation: none; }
+    .nav-menu-all { min-height: 48px; }
+    .nav-menu-grid { grid-template-columns: 1fr; margin-top: 2px; padding: 0; }
+    .nav-dropdown-panel[data-variant='wide'] { width: 100%; max-height: none; overflow: visible; }
+    .nav-dropdown-panel[data-variant='wide'] .nav-menu-item { min-height: 56px; }
+    .nav-dropdown-panel[data-variant='wide'] .nav-menu-desc { display: block; white-space: normal; overflow: visible; -webkit-line-clamp: unset; }
+    .nav-menu-item { min-height: 52px; padding: 8px 10px; border-radius: 12px; }
+    .nav-menu-title { font-size: 15px; }
+    .nav-menu-desc { font-size: 13px; }
     .nav-js .nav-links.nav-open .nav-mobile-close { display: flex; align-items: center; justify-content: center; gap: 6px; align-self: flex-end; min-width: 44px; min-height: 44px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--card) 78%, transparent); color: var(--ink); font: 600 12px/1 'Geist', sans-serif; }
     .nav-mobile-actions { position: sticky; bottom: -14px; display: block; margin: auto -14px -14px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--hairline); background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
     .nav-mobile-actions a { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 600 14px/1 'Geist', sans-serif; text-decoration: none; }

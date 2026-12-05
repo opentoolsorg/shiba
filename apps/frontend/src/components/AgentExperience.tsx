@@ -67,7 +67,7 @@ export function BotThreadlessState({ name, slug, role, agentId, mascotPreset, lo
       <h2 className="text-base font-medium text-[var(--fg)]">{text.heading}</h2>
       <p className="max-w-md text-sm leading-relaxed text-[var(--muted-foreground-2)]">{message ?? text.body}</p>
       {state === "pending" ? (
-        <p role="status" className="text-[11px] text-[var(--muted-foreground-2)]">Loading…</p>
+        <div role="status" aria-busy="true" className="flex w-full max-w-xs flex-col gap-2"><span className="sr-only">Loading…</span><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-2/3" aria-hidden="true" /></div>
       ) : (
         <button type="button" disabled={busy} onClick={onStart} className={viewButtonClass}>
           Start a thread with {name}
@@ -125,7 +125,7 @@ export function EmployeeOnboarding({ onSelect, onSkip }: { onSelect: (template: 
   return <section aria-label="Set up your AI employees" className="w-full border-b border-[var(--border-1)] bg-[var(--bg)] px-4 py-4 text-[var(--fg)] sm:px-6">
     <div className="mx-auto max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><div><h2 className="text-base font-medium">Set up your AI employees</h2><p className="mt-1 text-xs leading-5 text-[var(--muted-foreground-2)]">Choose a role to start a thread. Work stays a draft until you approve.</p></div><button type="button" disabled={busy !== null} className={quietButton} onClick={onSkip}>Skip for now</button></div>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{EMPLOYEE_TEMPLATES.map((template) => <button type="button" key={template.id} disabled={busy !== null} aria-pressed={busy === template.id} onClick={() => void choose(template)} className="flex min-h-11 items-start gap-2.5 rounded-[var(--radius-card-sm)] bg-[color-mix(in_oklch,var(--surface-muted)_60%,transparent)] p-2.5 text-left transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-60"><BaseAvatar id={template.id} name={template.label} role={template.id} size={28} decorative className="mt-0.5 shrink-0" /><span className="min-w-0"><span className="block text-xs font-medium leading-5">{busy === template.id ? `Setting up ${template.label.toLowerCase()}…` : template.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-[var(--muted-foreground-2)]">{template.description}</span></span></button>)}</div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{EMPLOYEE_TEMPLATES.map((template) => <button type="button" key={template.id} disabled={busy !== null} aria-pressed={busy === template.id} onClick={() => void choose(template)} className="flex min-h-11 items-start gap-2.5 rounded-[var(--radius-card-sm)] bg-[color-mix(in_oklch,var(--surface-muted)_60%,transparent)] p-2.5 text-left transition-colors hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-60"><BaseAvatar id={template.id} name={template.label} role={template.id} size={28} decorative className="mt-0.5 shrink-0" /><span className="min-w-0"><span className="block text-xs font-medium leading-5">{busy === template.id ? `Setting up ${template.label.toLowerCase()}…` : template.label}</span><span className="mt-0.5 block text-[12px] leading-4 text-[var(--muted-foreground-2)]">{template.description}</span></span></button>)}</div>
       {error ? <p role="alert" className="mt-3 text-xs text-[var(--destructive)]">{error}</p> : null}
     </div>
   </section>;
@@ -374,15 +374,15 @@ export function AgentDetailsPanel({
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <h2 className="shiba-agent-display min-w-0 flex-1 truncate text-[24px] leading-tight">{name}</h2>
-            {agent ? null : <span className="shrink-0 text-[11px] text-[var(--muted-foreground-3)]">Pinned</span>}
+            {agent ? null : <span className="shrink-0 text-[12px] text-[var(--muted-foreground-3)]">Pinned</span>}
           </div>
-          <p className="mt-1 truncate text-[11px] text-[var(--muted-foreground-2)]">
+          <p className="mt-1 truncate text-[12px] text-[var(--muted-foreground-2)]">
             {workspaceName ? `${workspaceName} · ` : ""}
             {ownerName ? `${ownerName} · ` : ""}
             {agent ? employeeRoleLabel(role) : "Shiba"} · Runs on {agent?.config.harness ?? "workspace default"}
           </p>
           {directoryLoading ? (
-            <p role="status" className="mt-2 text-[11px] text-[var(--muted-foreground-2)]">Loading this employee…</p>
+            <div role="status" aria-busy="true" className="mt-2 flex max-w-xs flex-col gap-2"><span className="sr-only">Loading this employee…</span><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-1/2" aria-hidden="true" /></div>
           ) : (
             <>
               <div className="mt-2">
@@ -399,7 +399,7 @@ export function AgentDetailsPanel({
                     aria-expanded={descriptionExpanded}
                     aria-controls={descriptionId}
                     onClick={() => setDescriptionExpanded((expanded) => !expanded)}
-                    className="inline-flex min-h-9 items-center rounded-md px-1 text-[11px] text-[var(--muted-foreground-1)] underline-offset-2 hover:text-[var(--fg)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                    className="inline-flex min-h-9 items-center rounded-md px-1 text-[12px] text-[var(--muted-foreground-1)] underline-offset-2 hover:text-[var(--fg)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                   >
                     {descriptionExpanded ? "Show less" : "Show more"}
                   </button>
@@ -407,13 +407,13 @@ export function AgentDetailsPanel({
                     <button
                       type="button"
                       onClick={() => { setActiveTab("details"); setOpenInstructionsSignal((value) => value + 1); }}
-                      className="inline-flex min-h-9 items-center rounded-md px-1 text-[11px] text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      className="inline-flex min-h-9 items-center rounded-md px-1 text-[12px] text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                     >
                       Edit description
                     </button>
                   ) : null}
                 </div>
-                <div className={`${descriptionExpanded ? "mt-1 flex flex-col gap-2" : "hidden"} text-[11px] leading-relaxed text-[var(--muted-foreground-2)]`}>
+                <div className={`${descriptionExpanded ? "mt-1 flex flex-col gap-2" : "hidden"} text-[12px] leading-relaxed text-[var(--muted-foreground-2)]`}>
                   {agent ? null : (
                     <p>
                       Shiba is the workspace's default agent. It follows the workspace instructions and model defaults, and its
@@ -424,7 +424,7 @@ export function AgentDetailsPanel({
                 </div>
               </div>
 
-              <section aria-label="Employee operating state" className="mt-3 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+              <section aria-label="Employee operating state" className="mt-3 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
                 <p>
                   {activeRuns.length ? `${activeRuns.length} working` : "Ready"}
                   <span aria-hidden="true"> · </span>

@@ -73,9 +73,9 @@ export function AgentChatHeader({
             <>
               <li aria-hidden="true" className="shrink-0"><ChevronRight className="size-3.5" /></li>
               <li aria-current="page" className="flex min-w-0 items-center gap-2 font-medium text-[var(--fg)]">
-                <h1 className="truncate text-sm font-medium">{thread.name || "Untitled thread"}</h1>
-                <span className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${thread.state === "working" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : thread.state === "waiting" ? "border-[var(--pending)] bg-[var(--warning-subtle)] text-[var(--pending)]" : "border-[var(--border-1)] bg-[var(--secondary)] text-[var(--muted-foreground-2)]"}`}>
-                    <span aria-hidden="true" className={`size-1.5 rounded-full ${thread.state === "working" ? "bg-emerald-500" : thread.state === "waiting" ? "bg-[var(--pending)]" : "bg-[var(--muted-foreground-2)]"}`} />
+                <h1 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-[var(--fg)]">{thread.name || "Untitled thread"}</h1>
+                <span className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-medium tabular-nums ${thread.state === "working" ? "border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]" : thread.state === "waiting" ? "border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] bg-[color-mix(in_oklch,var(--warning-fg)_12%,transparent)] text-[var(--warning-fg)]" : "border-[var(--border-1)] bg-[var(--panel)] text-[var(--muted-foreground-2)]"}`}>
+                    <span aria-hidden="true" className={`size-1.5 rounded-full ${thread.state === "working" ? "bg-[var(--success)]" : thread.state === "waiting" ? "bg-[var(--warning-fg)]" : "bg-[var(--muted-foreground-2)]"}`} />
                     {thread.state === "working" ? "Working" : thread.state === "waiting" ? "Waiting for approval" : "Idle"}
                   </span>
               </li>

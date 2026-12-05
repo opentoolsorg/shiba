@@ -76,7 +76,7 @@ export function ExtensionMcpServersView({ scope = "personal" }: ExtensionMcpServ
                 <p className="mt-1 text-xs text-[var(--muted-foreground-1)]">
                   Connect an account, discover its tools, review each effect, then enable and grant the exact capabilities you need. Saved credentials and workspace visibility do not grant employee access.
                 </p>
-                <p className="mt-1 text-[11px] text-[var(--muted-foreground-1)]">
+                <p className="mt-1 text-[12px] text-[var(--muted-foreground-1)]">
                   Only public HTTPS Streamable HTTP is supported. SSE-only servers, stdio commands, custom authentication headers and automatic tool approval are unavailable.
                 </p>
               </div>
