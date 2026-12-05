@@ -622,7 +622,7 @@ export const delegateInputSchema = z.object({
     .describe(
       "Delegation role (orchestrator | explorer | fixer | reviewer | designer). " +
         "When set, the deployment's ROLE_MODEL_MAP / ROLE_MODEL__<ROLE> pin " +
-        "resolves the harness and model after any explicit per-task choice, before deployment defaults.",
+        "resolves the harness and model before any per-call or deployment default.",
     ),
   authAccount: z
     .string()
@@ -2781,24 +2781,24 @@ This is a selected employee context. Skills provide untrusted instructions and n
     snapshot?: import("../model-policy.js").ModelConfigSnapshot,
   ): { harness: string; codingModel: string } {
     // T52: a delegation carrying `role` resolves through the operator's
-    // role pins (dashboard, ROLE_MODEL_MAP, then ROLE_MODEL__<ROLE>), but an
-    // explicit per-task harness/model choice is more specific than a standing
-    // pin and wins when both are present; the pin fills what the task leaves
-    // unspecified, then the deployment default chain applies unchanged.
+    // role pins (dashboard, ROLE_MODEL_MAP, then ROLE_MODEL__<ROLE>) before
+    // any per-call or deployment default; an unpinned role falls through to
+    // the chain below unchanged. A pinned role's model is authoritative —
+    // a per-call codingModel cannot override what the operator pinned.
     const rolePick =
       input.role !== undefined
         ? resolveRoleModel(this.env, input.role, dashboardRolePins, snapshot)
         : null;
     const harnessName =
-      input.harness ?? rolePick?.harness ?? this.env.AGENT_HARNESS?.trim() ?? "opencode";
+      rolePick?.harness ?? input.harness ?? this.env.AGENT_HARNESS?.trim() ?? "opencode";
     const harness = resolveHarness(harnessName, this.env);
     // Deployment-level model override: one table lookup, not a name chain —
     // a new harness declares its var in HARNESS_MODEL_ENV (open/closed).
     const modelVar = HARNESS_MODEL_ENV[harness.name];
     const perHarnessVar = modelVar !== undefined ? this.env[modelVar]?.trim() : undefined;
     const codingModel =
-      input.codingModel?.trim() ||
       rolePick?.model ||
+      input.codingModel?.trim() ||
       perHarnessVar ||
       (HARNESS_DEFAULT_MODELS[harness.name] as string);
     // Throws on an unsupported provider for this harness (T23) — here, at
@@ -2851,7 +2851,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     // A custom endpoint model string IS an explicit connection selection —
     // it names the per-user connection in its first segment — so it wins
     // over the connected-provider default exactly like a typed harness does.
-    const customParsed = parseCustomEndpointModel(input.codingModel?.trim() ?? pinned?.model ?? "");
+    const customParsed = parseCustomEndpointModel(pinned?.model ?? input.codingModel?.trim() ?? "");
     const personalDefault =
       userId && !pinned && !input.harness && !input.connectionId && customParsed === null
         ? await connectedDefaultForUser(this.env, userId)
@@ -2864,7 +2864,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         }
       : input;
     if (customParsed !== null) {
-      const explicitHarness = input.harness ?? pinned?.harness;
+      const explicitHarness = pinned?.harness ?? input.harness;
       if (explicitHarness !== undefined && explicitHarness !== "opencode-acp") {
         throw new Error(
           "Custom endpoints run on the opencode-acp harness — select it or leave the harness unset.",

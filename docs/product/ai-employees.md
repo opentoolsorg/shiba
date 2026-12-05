@@ -151,9 +151,10 @@ than silently dropped.
 - Tools use configured service bindings. Unsupported actions fail explicitly;
   a model may not simulate success by inventing a file, message ID, citation or
   remote action receipt.
-- Model routing precedence is fixed and visible at approval time: an explicit
-  per-task harness/model/connection choice wins first, then an operator role
-  pin, then the signed-in user's connected provider default, then a deliberate
+- Model routing precedence is fixed and visible at approval time: an operator
+  role pin wins first (it is authoritative, so a per-call choice cannot override
+  it), then an explicit per-task harness/model/connection choice, then the
+  signed-in user's connected provider default, then a deliberate
   model or connection pinned on the employee profile, then the deployment
   default. A bare harness carried by an employee template is not a task choice
   and never blocks the user's connected default. Resolution happens server-side
