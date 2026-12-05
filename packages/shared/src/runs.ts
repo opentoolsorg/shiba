@@ -100,6 +100,8 @@ export interface DelegatedRun extends OnboardingRunFields {
   error?: string;
   /** Classified error code; set on every error/unknown transition. */
   errorCode?: RunErrorCode;
+  /** Raw technical failure text (secret-redacted), preserved for debugging when the user-facing summary is a plain-language projection. */
+  errorDetail?: string;
   diff?: string;
   changedFiles?: string[];
   testEvidence?: RunTestEvidence;
@@ -288,6 +290,8 @@ export function mergeRunUsage(base: RunUsage | undefined, delta: RunUsage | unde
 export type RunPatch = {
   routineOutcome?: { noUpdate: boolean; failureReason?: string };
   summary?: string;
+  /** Raw technical failure text (secret-redacted) preserved alongside a plain-language summary projection. */
+  errorDetail?: string;
   /** Public metadata for captured requested outputs. */
   deliverables?: RunDeliverable[];
   artifactBundle?: RunArtifactBundle;

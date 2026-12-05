@@ -12,6 +12,7 @@
  * into runErrorWire.
  */
 import { RUN_ERROR_DEFS, statusToRunCode } from "@shiba/shared";
+import { redactSecrets } from "./security.js";
 import type { RunErrorCode } from "@shiba/shared";
 import { Schema } from "effect";
 
@@ -102,6 +103,17 @@ export function classifyRunError(error: unknown): { code: RunErrorCode; message:
     ) {
       return { code: "container_lost", message };
     }
+    // Region-blocked models surface as upstream 400/403s whose only honest
+    // reading is the location text — match it before the generic status map.
+    if (/user location is not supported|unsupported_country_region|not available in your (region|country|location)|location is not supported|region is not supported/i.test(message)) {
+      return { code: "model_region_blocked", message };
+    }
+    if (/egress[ -]denied|denied by (the )?egress|egress policy/i.test(message)) {
+      return { code: "egress_denied", message };
+    }
+    if (/econnrefused|enotfound|etimedout|enetunreach|eai_again|fetch failed|network error/i.test(message)) {
+      return { code: "provider_unreachable", message };
+    }
     if (QUOTA_CONTEXT_RE.test(message)) return { code: "quota_exhausted", message };
     if (TIMEOUT_SCOPE_RE.test(message)) return { code: "timeout_scope", message };
     const match = STATUS_CONTEXT_RE.exec(message);
@@ -131,6 +143,31 @@ export function classifyExecutorError(error: unknown): { code: RunErrorCode; mes
   return classified.code === "internal_error"
     ? { code: "executor_failed", message: classified.message }
     : classified;
+}
+
+/**
+ * Write-time failure projection: on an error/unknown terminal write, the
+ * user-facing summary becomes the plain-language sentence for the classified
+ * failure and the raw technical text is preserved — secret-redacted — in
+ * errorDetail. Unknown or non-user-facing classifications degrade to one
+ * honest generic sentence; specificity is never invented. The raw text is
+ * never deleted. Completed runs are untouched.
+ */
+export function projectRunFailurePatch<T extends { errorCode?: RunErrorCode; error?: string; summary?: string; errorDetail?: string }>(
+  status: "error" | "unknown" | "cancelled" | string,
+  patch: T,
+): T {
+  if (status !== "error" && status !== "unknown") return patch;
+  const raw = (patch.errorDetail ?? patch.error ?? patch.summary ?? "").slice(0, 4000);
+  if (!raw) return patch;
+  const def = patch.errorCode ? RUN_ERROR_DEFS[patch.errorCode] : undefined;
+  return {
+    ...patch,
+    summary: def?.userFacing
+      ? def.summary
+      : "Something went wrong before the run could finish. The technical details are kept with the run.",
+    errorDetail: redactSecrets(raw).slice(0, 4000),
+  };
 }
 
 /** Runtime vocabulary: the same keys RUN_ERROR_DEFS and runErrorWire index. */

@@ -293,6 +293,7 @@ import { openRunEnv } from "../run-env-seal.js";
 import {
   classifyExecutorError,
   classifyRunError,
+  projectRunFailurePatch,
   type RunErrorCode,
   type RunErrorWire,
   runErrorWire,
@@ -3461,6 +3462,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
         publicationProposal?: PrPublicationProposal,
         actual?: CodingTaskResult,
       ): DelegatedRun | null => {
+        // Write-time failure projection: the user-facing summary becomes the
+        // plain-language sentence for the classified failure; the raw
+        // technical text is preserved — redacted — in errorDetail.
+        if (patch) patch = projectRunFailurePatch(status, patch);
         if (reserved.routineRun && actual?.routineOutcome)
           patch = {
             ...patch,

@@ -764,6 +764,7 @@ function applyPatch(run: DelegatedRun, patch: RunPatch | undefined): void {
   if (patch.summary !== undefined) run.summary = patch.summary;
   if (patch.error !== undefined) run.error = patch.error;
   if (patch.errorCode !== undefined) run.errorCode = patch.errorCode;
+  if (patch.errorDetail !== undefined) run.errorDetail = patch.errorDetail;
   if (patch.diff !== undefined) run.diff = patch.diff;
   if (patch.changedFiles !== undefined) run.changedFiles = [...patch.changedFiles];
   if (patch.testEvidence !== undefined) run.testEvidence = { ...patch.testEvidence };

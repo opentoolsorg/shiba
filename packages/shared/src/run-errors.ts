@@ -21,7 +21,9 @@ export type RunErrorCode =
   | "quota_exhausted"
   | "budget_exceeded"
   | "timeout_scope"
-  | "supervision_exhausted";
+  | "supervision_exhausted"
+  | "model_region_blocked"
+  | "provider_unreachable";
 
 /** HTTP status -> error code, ported from their statusToTurnCode. */
 export function statusToRunCode(httpStatus: number | null): RunErrorCode {
@@ -39,7 +41,7 @@ export function statusToRunCode(httpStatus: number | null): RunErrorCode {
 export const RUN_ERROR_DEFS = {
   authentication_error: {
     userFacing: true,
-    summary: "Authentication failed — check provider credentials.",
+    summary: "The provider key didn't work — check it in Settings and try again.",
   },
   resource_not_found: {
     userFacing: true,
@@ -51,7 +53,7 @@ export const RUN_ERROR_DEFS = {
   },
   rate_limit_exceeded: {
     userFacing: true,
-    summary: "Rate limit exceeded — retry after a backoff.",
+    summary: "The provider is limiting requests right now — wait a few minutes and try again.",
   },
   server_overloaded: {
     userFacing: true,
@@ -66,8 +68,16 @@ export const RUN_ERROR_DEFS = {
     summary: "The request was rejected as invalid.",
   },
   executor_failed: {
-    userFacing: false,
-    summary: "The coding executor failed inside the sandbox.",
+    userFacing: true,
+    summary: "The agent working on this task stopped unexpectedly before finishing.",
+  },
+  model_region_blocked: {
+    userFacing: true,
+    summary: "This model is not available in the region your Shiba server runs in — choose a different model or connect your own key in Settings.",
+  },
+  provider_unreachable: {
+    userFacing: true,
+    summary: "The model provider could not be reached — this is usually temporary, so try again in a few minutes.",
   },
   outcome_unknown: {
     userFacing: true,
@@ -75,7 +85,7 @@ export const RUN_ERROR_DEFS = {
   },
   egress_denied: {
     userFacing: true,
-    summary: "A network egress request was denied by policy.",
+    summary: "A network request was blocked by the workspace security policy.",
   },
   cancelled: {
     userFacing: true,
@@ -95,7 +105,7 @@ export const RUN_ERROR_DEFS = {
   },
   quota_exhausted: {
     userFacing: true,
-    summary: "A Cloudflare or account quota was exhausted — check usage limits and billing.",
+    summary: "A usage limit was reached — check your plan and provider limits.",
   },
   budget_exceeded: {
     userFacing: true,
