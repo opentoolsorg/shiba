@@ -40,7 +40,7 @@ export async function GET() {
 - GitHub source (AGPL-3.0-only): https://github.com/opentoolsorg/shiba
 - Why I am building Shiba: ${SITE}/why-shiba/
 - Marketplace (employee templates, skills, integrations, MCP presets and extensions, each with its status and setup steps): ${SITE}/marketplace/
-- Integrations (availability and configuration): ${SITE}/integrations/
+- Marketplace (templates, plugins, skills, integrations, MCP): ${SITE}/marketplace/
 - How work moves through Shiba: ${SITE}/network/
 - Blog (product notes and practical guides): ${SITE}/blog/
 - Join waitlist & contribute: ${SITE}/waitlist/

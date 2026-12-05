@@ -1,6 +1,7 @@
 import {
 	Briefcase01Icon,
 	Building03Icon,
+	BookOpen01Icon,
 	BrainIcon,
 	Calculator01Icon,
 	Camera01Icon,
@@ -17,6 +18,7 @@ import {
 	Legal01Icon,
 	Megaphone01Icon,
 	Money01Icon,
+	News01Icon,
 	PaintBrush01Icon,
 	Pen01Icon,
 	Rocket01Icon,
@@ -153,8 +155,15 @@ export const MARKETING_NAV: MarketingNavEntry[] = [
 		all: { label: 'All industries', href: '/industries/' },
 	},
 	{ kind: 'link', label: 'Marketplace', href: '/marketplace/', activePrefixes: ['/marketplace/'] },
-	{ kind: 'link', label: 'Integrations', href: '/integrations/', activePrefixes: ['/integrations/'] },
-	{ kind: 'link', label: 'Pricing', href: '/pricing/', activePrefixes: ['/pricing/'] },
-	{ kind: 'link', label: 'Docs', href: '/docs/overview/', activePrefixes: ['/docs/'] },
-	{ kind: 'link', label: 'Blog', href: '/blog/', activePrefixes: ['/blog/'] },
+	{
+		kind: 'menu',
+		id: 'resources',
+		label: 'Resources',
+		activePrefixes: ['/docs/', '/blog/'],
+		items: [
+			{ title: 'Docs', description: 'Setup and self-hosting', href: '/docs/overview/', icon: BookOpen01Icon },
+			{ title: 'Blog', description: 'Guides and engineering notes', href: '/blog/', icon: News01Icon },
+		],
+		all: { label: 'Self-hosting guide', href: '/docs/self-hosting/' },
+	},
 ];

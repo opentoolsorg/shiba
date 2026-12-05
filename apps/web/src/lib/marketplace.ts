@@ -554,7 +554,7 @@ function plannedItems(): MarketplaceItem[] {
 				source: { path, url: blobUrl(path) },
 				readme: [],
 				install: {
-					secondary: { label: 'Browse available integrations', href: '/integrations/' },
+					secondary: { label: 'Browse available integrations', href: '/marketplace/?type=integration' },
 					steps: [],
 					note: 'There is nothing to install yet.',
 				},

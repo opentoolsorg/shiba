@@ -225,8 +225,6 @@ const finalSchemas = schema
               <li><a href="/features/">Features</a></li>
               <li><a href="/employees/">Employees</a></li>
               <li><a href="/marketplace/">Marketplace</a></li>
-              <li><a href="/integrations/">Integrations</a></li>
-              <li><a href="/pricing/">Pricing</a></li>
               <li><a href="/security/">Security</a></li>
             </ul>
           </nav>
@@ -527,13 +525,18 @@ const finalSchemas = schema
     .nav-menu-all:hover span:last-child { translate: 2px 0; color: var(--accent); }
   }
   .nav-menu-item:focus-visible, .nav-menu-all:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  /* Wide panel (Industries): two columns of 40px icon tiles, one-line descriptions, scrollable if tall. */
+  /* Wide panel (Industries): three columns of 40px icon tiles, one-line descriptions, scrollable if tall. */
   .nav-dropdown-panel[data-variant='wide'] { width: min(860px, calc(100vw - 48px)); max-height: min(76vh, 680px); overflow-y: auto; overscroll-behavior: contain; }
   .nav-dropdown-panel[data-variant='wide'] .nav-menu-item { min-height: 64px; align-items: center; }
   .nav-menu-tile { width: 40px; height: 40px; flex: none; align-items: center; justify-content: center; border-radius: 12px; background: var(--surface-muted, color-mix(in srgb, var(--ink) 5%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-2); }
   .nav-menu-tile svg { width: 20px; height: 20px; stroke-width: 1.5; }
   .nav-dropdown-panel[data-variant='wide'] .nav-menu-desc { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: pretty; }
   .nav-dropdown-panel[data-variant='wide'] .nav-menu-copy { min-width: 0; flex: 1; }
+  .nav-dropdown-panel[data-variant='wide'] { width: min(1120px, calc(100vw - 48px)); }
+  .nav-dropdown-panel[data-variant='wide'] .nav-menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (min-width: 801px) { .nav-dropdown-panel[data-variant='wide'] { position: fixed; top: 72px; left: 50%; } }
+  @media (max-width: 1060px) { .nav-dropdown-panel[data-variant='wide'] .nav-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 800px) { .nav-dropdown-panel[data-variant='wide'] .nav-menu-grid { grid-template-columns: 1fr; } }
   .nav-dropdown-panel[data-variant='wide'] .nav-menu-item:hover .nav-menu-tile, .nav-dropdown-panel[data-variant='wide'] .nav-menu-item:focus-visible .nav-menu-tile { color: var(--accent); }
   footer a { text-decoration: none; }
   /* Footer: brand and tagline, three link columns, one quiet bottom bar. */

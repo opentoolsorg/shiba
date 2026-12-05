@@ -33,6 +33,8 @@ export default defineConfig({
 	redirects: {
 		'/docs': '/docs/overview/',
 		'/welcome': '/docs/overview/',
+		'/integrations': '/marketplace/?type=integration',
+		'/pricing': '/docs/costs/',
 	},
 	integrations: [
         nimbus(nimbusConfig, {

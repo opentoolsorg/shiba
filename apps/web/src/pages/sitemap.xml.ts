@@ -1,6 +1,7 @@
 import { getCollection } from 'astro:content';
 import { entryRouteKey, getCollectionUrl, getVersionStatus, getVisibleEntries, isDiscoverable } from '@cloudflare/nimbus-docs/runtime';
 import { getPublishedPosts } from '../lib/journal';
+import { pageCount, pageHref } from '../lib/blog-listing';
 import { FEATURES, INDUSTRIES, RESEARCH_GUIDES } from '../data/marketing-catalogs';
 import { loadMarketplace } from '../lib/marketplace';
 
@@ -19,7 +20,6 @@ export async function GET() {
 	const entries: Array<{ path: string; lastmod?: string }> = [
 		{ path: '/' },
 		{ path: '/why-shiba/' },
-		{ path: '/pricing/' },
 		{ path: '/licensing/' },
 		{ path: '/security/' },
 		{ path: '/compare/viktor/' },
@@ -27,7 +27,6 @@ export async function GET() {
 		{ path: '/about/' },
 		{ path: '/waitlist/' },
 		{ path: '/network/' },
-		{ path: '/integrations/' },
 		{ path: '/marketplace/' },
 		{ path: '/employees/' },
 		{ path: '/features/' },
@@ -43,7 +42,9 @@ export async function GET() {
 		const categoryPosts = posts.filter((p) => p.data.category === category);
 		if (categoryPosts.length < 2) continue;
 		entries.push({ path: `/blog/category/${category}/`, lastmod: newest(categoryPosts) });
+		for (let page = 2; page <= pageCount(categoryPosts.length); page++) entries.push({ path: pageHref(`/blog/category/${category}`, page) });
 	}
+	for (let page = 2; page <= pageCount(posts.length); page++) entries.push({ path: pageHref('/blog', page) });
 	for (const post of posts) entries.push({ path: `/blog/${post.id}/`, lastmod: postDay(post) });
 	for (const item of FEATURES) entries.push({ path: `/features/${item.slug}/` });
 	for (const item of INDUSTRIES) entries.push({ path: `/industries/${item.slug}/` });
