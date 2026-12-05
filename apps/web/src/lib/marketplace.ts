@@ -16,8 +16,8 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { INTEGRATION_CATALOG, type IntegrationCatalogEntry } from '../../../../packages/shared/src/integration-catalog.ts';
-import { CURATED_MCP_VENDORS } from '../../../../packages/shared/src/curated-mcp-vendors.ts';
+import { INTEGRATION_CATALOG, type IntegrationCatalogEntry } from '@shiba/shared/integration-catalog';
+import { CURATED_MCP_VENDORS } from '@shiba/shared/curated-mcp-vendors';
 import { plannedTools } from '../data/planned-integrations.ts';
 
 export const REPO_URL = 'https://github.com/opentoolsorg/shiba';
