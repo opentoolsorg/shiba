@@ -619,7 +619,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       return <button type="button" aria-label={`Restore ${file.name}`} title="Restore file" disabled={busy} onClick={(event) => {
         event.stopPropagation();
         void restoreFileEntry(file);
-      }} className="inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-1)] px-2 text-[11px] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+      }} className="inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-1)] px-2 text-[12px] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
         Restore
       </button>;
     }
@@ -808,7 +808,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
           </a>
           {deleteControl(file)}
         </div>
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--muted-light)]">
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--muted-light)]">
           <span>{file.mime ?? "file"}</span>
           <span>{file.size.toLocaleString()} bytes</span>
           <span>Updated {new Date(file.updatedAt).toLocaleString()}</span>
@@ -867,7 +867,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                   placeholder="Start typing…"
                   className="min-h-[calc(100dvh-17rem)] w-full flex-1 resize-none rounded-t-lg bg-transparent px-4 py-4 font-mono text-sm leading-6 text-[var(--fg)] outline-none placeholder:text-[var(--muted-light)] disabled:opacity-70"
                 />
-                <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-1)] px-3 py-2 text-[11px] text-[var(--muted-light)]">
+                <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-1)] px-3 py-2 text-[12px] text-[var(--muted-light)]">
                   <span>{dirty ? "Unsaved changes" : "Text editing"}</span>
                   {contentError ? <span role="alert" className="text-red-600">{contentError}</span> : null}
                 </div>
@@ -1086,9 +1086,9 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     <li key={hit.chunkId} className="group px-3 py-2.5">
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate text-xs font-medium">{hit.sourceName || (hit.sourceKind === "note" ? "Untitled note" : "Untitled file")}</span>
-                        <span className={`shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground-2)] ${REVEAL_ON_HOVER}`}>{hit.sourceKind === "note" ? "Note" : "File"}{hit.scope ? ` · ${hit.scope === "workspace" ? "Workspace" : "Personal"}` : ""}</span>
+                        <span className={`shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground-2)] ${REVEAL_ON_HOVER}`}>{hit.sourceKind === "note" ? "Note" : "File"}{hit.scope ? ` · ${hit.scope === "workspace" ? "Workspace" : "Personal"}` : ""}</span>
                         {retrievalLabel(hit) ? <span
-                          className="shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground-2)]"
+                          className="shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground-2)]"
                           title={hit.vectorScore === undefined ? "Retrieval channel reported by the search backend." : `Retrieval channel reported by the search backend. Raw vector similarity: ${hit.vectorScore.toFixed(3)}.`}
                         >{retrievalLabel(hit)}</span> : null}
                       </div>
@@ -1149,7 +1149,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     <span className={`hidden shrink-0 text-xs text-[var(--muted-light)] ${REVEAL_ON_HOVER} lg:inline`}>{file.mime ?? "file"}</span>
                     <span className={`hidden shrink-0 text-xs text-[var(--muted-light)] ${REVEAL_ON_HOVER} sm:inline`}>{new Date(file.updatedAt).toLocaleDateString()}</span>
                     <span className={`shrink-0 text-xs tabular-nums text-[var(--muted-light)] ${REVEAL_ON_HOVER}`}>{file.size.toLocaleString()} bytes</span>
-                    <span className={`shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] leading-4 text-[var(--muted-foreground-2)] ${REVEAL_ON_HOVER}`}>{file.ingestion.state}</span>
+                    <span className={`shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px] leading-4 text-[var(--muted-foreground-2)] ${REVEAL_ON_HOVER}`}>{file.ingestion.state}</span>
                     {canPreview && <div className="basis-full sm:basis-auto"><FileAppPreview key={appPreviewOwner} fileId={file.id} fileName={file.name} /></div>}
                   </li>;
                 })}
@@ -1163,7 +1163,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     </span>
                     <span className="block px-3 py-2">
                       <span className="line-clamp-2 text-xs font-medium">{folder.name}</span>
-                      <span className="mt-1 block text-[11px] text-[var(--muted-foreground-2)]">Folder</span>
+                      <span className="mt-1 block text-[12px] text-[var(--muted-foreground-2)]">Folder</span>
                     </span>
                   </button>
                 </li>)}
@@ -1181,8 +1181,8 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                       <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="block w-full text-left disabled:cursor-not-allowed disabled:opacity-60">
                         <span className="line-clamp-2 text-xs font-medium">{file.name}</span>
                       </button>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-[var(--muted-foreground-2)]">{file.folderId ? folders.find((folder) => folder.id === file.folderId)?.name ?? "Folder" : "All files"}</p>
-                      <p className="mt-1 text-[11px] text-[var(--muted-light)]">{new Date(file.updatedAt).toLocaleDateString("en-US")}</p>
+                      <p className="mt-1 line-clamp-2 text-[12px] text-[var(--muted-foreground-2)]">{file.folderId ? folders.find((folder) => folder.id === file.folderId)?.name ?? "Folder" : "All files"}</p>
+                      <p className="mt-1 text-[12px] text-[var(--muted-light)]">{new Date(file.updatedAt).toLocaleDateString("en-US")}</p>
                       {canPreview && <FileAppPreview key={appPreviewOwner} fileId={file.id} fileName={file.name} />}
                     </div>
                   </li>;

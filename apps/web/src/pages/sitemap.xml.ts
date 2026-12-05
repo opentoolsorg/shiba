@@ -2,6 +2,7 @@ import { getCollection } from 'astro:content';
 import { entryRouteKey, getCollectionUrl, getVersionStatus, getVisibleEntries, isDiscoverable } from '@cloudflare/nimbus-docs/runtime';
 import { getPublishedPosts } from '../lib/journal';
 import { FEATURES, INDUSTRIES, RESEARCH_GUIDES } from '../data/marketing-catalogs';
+import { loadMarketplace } from '../lib/marketplace';
 
 const SITE = 'https://tryshiba.dev';
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -27,6 +28,7 @@ export async function GET() {
 		{ path: '/waitlist/' },
 		{ path: '/network/' },
 		{ path: '/integrations/' },
+		{ path: '/marketplace/' },
 		{ path: '/employees/' },
 		{ path: '/features/' },
 		{ path: '/industries/' },
@@ -46,6 +48,10 @@ export async function GET() {
 	for (const item of FEATURES) entries.push({ path: `/features/${item.slug}/` });
 	for (const item of INDUSTRIES) entries.push({ path: `/industries/${item.slug}/` });
 	for (const item of RESEARCH_GUIDES) entries.push({ path: `/research/${item.slug}/` });
+	// Planned marketplace listings are noindex: they carry only a name and a category.
+	const marketplace = loadMarketplace();
+	for (const category of marketplace.categories) entries.push({ path: `/marketplace/category/${category.slug}/` });
+	for (const item of marketplace.items) if (!item.noindex) entries.push({ path: `/marketplace/${item.slug}/` });
 	for (const d of docs.filter((d) => d.id !== '404' && isDiscoverable(d))) {
 		entries.push({
 			path: `/${entryRouteKey(d.id)}/`.replace(/\/+/g, '/'),

@@ -78,7 +78,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
   return (
     <section className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]">
       <div className="border-b border-[var(--border-1)] px-4 py-3">
-        <p className="text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+        <p className="text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
           Custom MCP connections
         </p>
         <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
@@ -95,7 +95,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
         <div key={vendor.catalogId} id={`mcp-preset-${vendor.catalogId}`} className="scroll-mt-4 border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
           <div className="flex flex-wrap items-center gap-2">
             <IntegrationLogo providerKey={vendor.catalogId} /><span className="text-[13px] font-semibold text-[var(--fg)]">{vendor.name}</span>
-            <span className="font-mono text-[11px] text-[var(--muted-foreground-2)]">{vendor.endpoint}</span>
+            <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{vendor.endpoint}</span>
           </div>
           <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">{vendor.setupNotice} <a href={vendor.docsUrl} target="_blank" rel="noopener noreferrer" className="underline">Official setup documentation</a></p>
           <ul className="mt-2 space-y-1 text-xs text-[var(--muted-foreground-2)]">
@@ -112,7 +112,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                   <button
                     type="button"
                     disabled={busy !== null}
-                    className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[11px] hover:border-[var(--accent-border)] disabled:opacity-50"
+                    className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[12px] hover:border-[var(--accent-border)] disabled:opacity-50"
                     onClick={() =>
                       void run(`revoke-${connection.id}`, async () => {
                         await request(`/api/v1/mcp/servers/${connection.id}/revoke`, { method: "POST", body: "{}" });
@@ -126,7 +126,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             )}
           </ul>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="flex flex-col gap-1 text-[11px]">
+            <label className="flex flex-col gap-1 text-[12px]">
               Label
               <input
                 value={labels[vendor.catalogId] ?? ""}
@@ -135,7 +135,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                 className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 font-mono text-xs"
               />
             </label>
-            <label className="flex flex-col gap-1 text-[11px]">
+            <label className="flex flex-col gap-1 text-[12px]">
               Visibility
               <select
                 value={visibility[vendor.catalogId] ?? "private"}
@@ -151,7 +151,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                 <option value="workspace">Workspace</option>
               </select>
             </label>
-            <label className="flex flex-col gap-1 text-[11px] sm:col-span-2">
+            <label className="flex flex-col gap-1 text-[12px] sm:col-span-2">
               {vendor.connectionMethods.includes("oauth") ? "Bearer fallback (optional)" : "Bearer token"}
               <input
                 type="password"
@@ -167,7 +167,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             {vendor.connectionMethods.includes("oauth") ? <button
               type="button"
               disabled={busy !== null}
-              className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-1.5 text-[11px] font-mono hover:border-[var(--accent-border)] disabled:opacity-50"
+              className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-1.5 text-[12px] font-mono hover:border-[var(--accent-border)] disabled:opacity-50"
               onClick={() =>
                 void run(
                   `oauth-${vendor.catalogId}`,
@@ -210,7 +210,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             <button
               type="button"
               disabled={busy !== null || !vendor.connectionMethods.includes("bearer") || !(bearer[vendor.catalogId] ?? "").trim()}
-              className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-1.5 text-[11px] font-mono hover:border-[var(--accent-border)] disabled:opacity-50"
+              className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-1.5 text-[12px] font-mono hover:border-[var(--accent-border)] disabled:opacity-50"
               onClick={() =>
                 void run(
                   `bearer-${vendor.catalogId}`,

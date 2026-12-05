@@ -1,40 +1,24 @@
 ---
 import MarketingPage from '../../layouts/MarketingPage.astro';
-import { CATEGORY_LABEL, getPublishedPosts, readingTime } from '../../lib/journal';
+import PostFilters from '../../components/blog/PostFilters.astro';
+import BlogListing from '../../components/blog/BlogListing.astro';
+import { BLOG_DESCRIPTION, pageCount, pageHref } from '../../lib/blog-listing';
+import { getPublishedPosts } from '../../lib/journal';
 
 const posts = await getPublishedPosts();
-const latest = posts[0] ?? null;
-const archive = posts.slice(1);
-const latestHeroMatch = latest?.body?.match(/!\[([^\]]*)\]\(([^)\s]+)\)/);
-const latestHero = latestHeroMatch
-	? { alt: latestHeroMatch[1] ?? '', src: latestHeroMatch[2] ?? '' }
-	: null;
-const latestImage = latestHero?.src || '/assets/marketing/robot-crew.png';
-const latestDarkImage = latestImage.replace(/(\.[^./]+)$/, '-dark$1');
-const latestAlt = latestHero?.alt.trim() || 'Four illustrated Shiba robots';
+const totalPages = pageCount(posts.length);
 
 // Hide single-post topic filters because their archives are noindexed.
-const CATEGORIES = (['guide', 'journal', 'note'] as const).filter((c) =>
-	posts.filter((p) => p.data.category === c).length >= 2,
+const CATEGORIES = (['guide', 'journal', 'note'] as const).filter(
+	(c) => posts.filter((p) => p.data.category === c).length >= 2,
 );
-const CATEGORY_FILTER_LABEL = {
-	guide: 'Guides',
-	journal: 'Engineering notes',
-	note: 'Perspectives',
-} as const;
-
-const fmt = (d: Date) =>
-	d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
-
-const blogDescription =
-	'Inside Shiba: human approval, credential boundaries, self-hosting, model choices, and reviewable AI work. Each article links to current product docs and marks what remains unverified.';
 
 const collectionSchema = {
 	'@context': 'https://schema.org',
 	'@type': 'Blog',
 	'@id': 'https://tryshiba.dev/blog/#blog',
 	name: 'Shiba Blog',
-	description: blogDescription,
+	description: BLOG_DESCRIPTION,
 	url: 'https://tryshiba.dev/blog/',
 	publisher: { '@type': 'Organization', name: 'Shiba', url: 'https://tryshiba.dev/' },
 	blogPost: posts.map((p) => ({
@@ -50,171 +34,38 @@ const collectionSchema = {
 
 <MarketingPage
 	title="Approvals, self-hosting and AI employee guides | Shiba Blog"
-	description={blogDescription}
+	description={BLOG_DESCRIPTION}
 	path="/blog/"
+	next={totalPages > 1 ? pageHref('/blog', 2) : undefined}
 	schema={collectionSchema}
 	breadcrumbs={[
 		{ name: 'Home', path: '/' },
 		{ name: 'Blog', path: '/blog/' },
 	]}
 >
-	<div class="shell blog-index-page">
-		<header class="blog-index-hero">
-			<div class="blog-index-copy">
-				<div class="micro">Shiba Blog</div>
-				<h1>Inside Shiba’s approval-first AI workforce</h1>
-				<p class="blog-lede">
-					Read the product notes behind approval gates, credential boundaries, self-hosting,
-					model choices, and failed-run review. Each article links to current documentation
-					and separates implemented behavior from what still needs live verification.
-				</p>
-			</div>
-			<figure class="blog-hero-media">
-				<div class="blog-hero-art" aria-hidden="true">
-					<img class="blog-hero-art-light" src="/assets/marketing/robot-crew.png" alt="" width="1416" height="480" fetchpriority="high" />
-					<img class="blog-hero-art-dark" src="/assets/marketing/robot-crew-dark.png" alt="" width="1416" height="510" fetchpriority="high" />
-				</div>
-				<figcaption>Guides to approvals, self-hosting, and reviewable AI work.</figcaption>
-			</figure>
-			<div class="blog-index-filters">
-				<span class="blog-filter-label">Browse by topic</span>
-				<ul class="blog-filters">
-					<li>
-						<a class="blog-filter" href="/blog/" aria-current="true">
-							<span>All</span>
-							<span class="blog-filter-count">{posts.length}</span>
-						</a>
-					</li>
-					{CATEGORIES.map((c) => (
-						<li>
-							<a class="blog-filter" href={`/blog/category/${c}/`}>
-								<span>{CATEGORY_FILTER_LABEL[c]}</span>
-								<span class="blog-filter-count">
-									{posts.filter((p) => p.data.category === c).length}
-								</span>
-							</a>
-						</li>
-					))}
-					<li>
-						<a class="blog-filter" href="/blog/rss.xml">
-							<span>RSS</span>
-						</a>
-					</li>
-				</ul>
-			</div>
+	<div class="shell blog-page">
+		<header class="blog-intro">
+			<h1>Blog</h1>
+			<p class="blog-intro-lede">
+				Guides, engineering notes and perspectives on approval gates, credential boundaries and
+				reviewable AI work.
+			</p>
+			<p class="blog-intro-rss"><a href="/blog/rss.xml">Subscribe via RSS</a></p>
 		</header>
+
+		<PostFilters categories={CATEGORIES} current={null} />
 
 		{posts.length === 0 ? (
 			<div class="blog-empty">
 				<h2>No posts published yet</h2>
 				<p>
-					The first entries are being written. In the meantime, the docs
-					can help you start a task and review its result.
+					The first entries are being written. In the meantime, the docs can help you start a task
+					and review its result.
 				</p>
-				<a class="button" href="/docs/overview/">
-					<span>Read the docs</span>
-					<span aria-hidden="true">→</span>
-				</a>
+				<a class="blog-cta" href="/docs/overview/">Read the docs <span aria-hidden="true">→</span></a>
 			</div>
 		) : (
-			<>
-				{latest && (
-					<section class="blog-latest" aria-labelledby="blog-latest-title">
-						<figure class="blog-latest-media">
-							<img class="blog-latest-image-light" src={latestImage} alt={latestAlt} loading="eager" decoding="async" />
-							<img class="blog-latest-image-dark" src={latestDarkImage} alt={latestAlt} loading="eager" decoding="async" />
-						</figure>
-						<article class="blog-latest-copy">
-							<div class="blog-latest-meta">
-								<span>Latest article</span>
-								<span aria-hidden="true">·</span>
-								{latest.data.updatedDate ? (
-									<>
-										<span>Updated</span>
-										<time datetime={latest.data.updatedDate.toISOString().slice(0, 10)}>{fmt(latest.data.updatedDate)}</time>
-									</>
-								) : (
-									<time datetime={latest.data.pubDate.toISOString().slice(0, 10)}>{fmt(latest.data.pubDate)}</time>
-								)}
-								<span aria-hidden="true">·</span>
-								<span>{readingTime(latest.body)} min read</span>
-							</div>
-							<h2 id="blog-latest-title"><a href={`/blog/${latest.id}/`}>{latest.data.title}</a></h2>
-							<p>{latest.data.summary}</p>
-							<div class="post-card-tags">
-								<span class="chip chip-accent">{CATEGORY_LABEL[latest.data.category]}</span>
-							</div>
-							<a class="blog-latest-link" href={`/blog/${latest.id}/`}>
-								<span>Read the article</span><span aria-hidden="true">→</span>
-							</a>
-						</article>
-					</section>
-				)}
-
-				{archive.length > 0 && (
-					<section class="blog-archive" aria-labelledby="blog-archive-title">
-						<div class="blog-archive-heading">
-							<div>
-								<div class="micro">The archive</div>
-								<h2 id="blog-archive-title">More from the blog</h2>
-							</div>
-							<span>{archive.length} articles</span>
-						</div>
-						<ul class="post-list">
-							{archive.map((post) => (
-								<li class="post-row">
-									<a class="post-card" href={`/blog/${post.id}/`}>
-										<span class="post-card-rail">
-											<span class="post-card-date">
-												<time datetime={post.data.pubDate.toISOString().slice(0, 10)}>{fmt(post.data.pubDate)}</time>
-												{post.data.updatedDate && (
-													<span>Updated {fmt(post.data.updatedDate)}</span>
-												)}
-											</span>
-											<span class="post-card-read">{readingTime(post.body)} min read</span>
-										</span>
-										<span class="post-card-content">
-											<span class="post-card-title">{post.data.title}</span>
-											<span class="post-card-summary">{post.data.summary}</span>
-											<span class="post-card-tags">
-												<span class="chip chip-accent">{CATEGORY_LABEL[post.data.category]}</span>
-											</span>
-											<span class="post-card-more">
-												<span>Read</span><span aria-hidden="true">→</span>
-											</span>
-										</span>
-									</a>
-								</li>
-							))}
-						</ul>
-					</section>
-				)}
-			</>
+			<BlogListing posts={posts} page={1} base="/blog" totalPages={totalPages} />
 		)}
-
-		<section class="blog-system" aria-labelledby="blog-system-title">
-			<div class="blog-system-copy">
-				<div class="micro">Continue reading</div>
-				<h2 id="blog-system-title">Go from the essay to the operating model.</h2>
-				<p>Each article is part of a larger path: understand the boundary, choose the feature, then apply it to your team shape.</p>
-			</div>
-			<div class="blog-system-grid">
-				<a class="blog-system-card" href="/research/approval-first-ai/"><span>Research</span><strong>Approval-first AI operations</strong><small>The control model behind Shiba's drafting and execution split.</small></a>
-				<a class="blog-system-card" href="/features/approval-gates/"><span>Feature</span><strong>Approval gates</strong><small>See how a proposed run becomes a scoped human decision.</small></a>
-				<a class="blog-system-card" href="/industries/solo-founders/"><span>Use case</span><strong>AI employees for solo founders</strong><small>Apply the model to product, marketing, research, and operations.</small></a>
-			</div>
-		</section>
 	</div>
 </MarketingPage>
-<style>
-	.blog-system { display: grid; grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); gap: 34px; margin-top: 72px; padding-top: 44px; border-top: 1px solid var(--lp-line); }
-	.blog-system-copy h2 { margin: 10px 0 0; font-size: clamp(30px, 4vw, 46px); line-height: 1.04; letter-spacing: -.045em; }
-	.blog-system-copy p { max-width: 500px; margin: 14px 0 0; color: var(--lp-ink2); font-size: 14px; line-height: 1.65; }
-	.blog-system-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
-	.blog-system-card { display: flex; flex-direction: column; min-height: 190px; padding: 20px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); color: inherit; text-decoration: none; }
-	.blog-system-card:hover { border-color: color-mix(in srgb, var(--lp-accent) 30%, var(--lp-line)); transform: translateY(-2px); }
-	.blog-system-card span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .1em; text-transform: uppercase; }
-	.blog-system-card strong { margin: 30px 0 8px; font-size: 19px; letter-spacing: -.02em; }
-	.blog-system-card small { color: var(--lp-ink2); font-size: 12px; line-height: 1.55; }
-	@media (max-width: 880px) { .blog-system, .blog-system-grid { grid-template-columns: 1fr; } .blog-system-card { min-height: 0; } }
-</style>

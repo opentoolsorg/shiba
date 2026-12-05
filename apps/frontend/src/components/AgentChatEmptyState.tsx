@@ -13,7 +13,7 @@ export function AgentChatEmptyState({ agent, onOpenToolPolicy }: { agent: { id: 
       <h2 className="shiba-agent-display mt-6 max-w-xl text-balance text-[clamp(30px,4vw,42px)] leading-[1.12] text-[var(--fg)]">{agent.name}</h2>
       <p className="mt-3 max-w-md text-sm leading-6 text-[var(--muted-foreground-1)]">{template?.description ?? "This is the beginning of your conversation. Messages are visible only to its participants."}</p>
       <p className="mt-5 max-w-md text-xs leading-5 text-[var(--muted-foreground-2)]">No sandbox work starts until you approve the exact request.</p>
-      {onOpenToolPolicy ? <button type="button" onClick={onOpenToolPolicy} className="mt-1 inline-flex min-h-9 items-center rounded-full px-2 text-[11px] font-medium text-[var(--muted-foreground-3)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Review tool policy</button> : null}
+      {onOpenToolPolicy ? <button type="button" onClick={onOpenToolPolicy} className="mt-1 inline-flex min-h-9 touch:min-h-11 items-center rounded-full px-2 text-[12px] font-medium text-[var(--muted-foreground-3)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Review tool policy</button> : null}
     </section>
   );
 }

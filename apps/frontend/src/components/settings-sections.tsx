@@ -134,7 +134,7 @@ function LinkRow({ children }: { children: ReactNode }): JSX.Element {
 function GroupCard({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }): JSX.Element {
   return (
     <Card>
-      <h4 className="border-b border-[var(--border-1)] px-4 py-2.5 font-mono text-[11px] font-semibold text-[var(--muted-foreground-2)]">
+      <h4 className="border-b border-[var(--border-1)] px-4 py-2.5 font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">
         {title}
       </h4>
       {children}
@@ -161,7 +161,7 @@ function ChecklistRow({
     <div className="flex items-start gap-2.5 border-b border-[var(--border-1)] px-4 py-2.5 last:border-b-0">
       <span
         aria-hidden="true"
-        className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[var(--radius-button)] border text-[11px] font-bold ${
+        className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[var(--radius-button)] border text-[12px] font-bold ${
           ok === true
             ? "border-[color-mix(in_oklch,var(--success)_40%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
             : ok === false
@@ -173,9 +173,9 @@ function ChecklistRow({
       </span>
       <div className="min-w-0 flex-1">
         <div className="text-xs font-medium text-[var(--fg)]">{label}</div>
-        <div className="mt-0.5 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">{detail}</div>
+        <div className="mt-0.5 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">{detail}</div>
       </div>
-      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${ok === true ? "border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]" : ok === false ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] text-[var(--warning-fg)]" : "border-[var(--border-1)] text-[var(--muted-foreground-2)]"}`}>
+      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[12px] font-medium ${ok === true ? "border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]" : ok === false ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] text-[var(--warning-fg)]" : "border-[var(--border-1)] text-[var(--muted-foreground-2)]"}`}>
         {status}
       </span>
     </div>
@@ -191,8 +191,8 @@ function TechnicalDetails({ items }: { items: readonly (readonly [string, string
       <dl className="grid gap-2 border-l-2 border-[var(--border-1)] py-1 pl-3">
         {items.map(([label, value]) => (
           <div key={label}>
-            <dt className="text-[11px] font-medium text-[var(--fg)]">{label}</dt>
-            <dd><code className="font-mono text-[11px] text-[var(--muted-foreground-1)]">{value}</code></dd>
+            <dt className="text-[12px] font-medium text-[var(--fg)]">{label}</dt>
+            <dd><code className="font-mono text-[12px] text-[var(--muted-foreground-1)]">{value}</code></dd>
           </div>
         ))}
       </dl>
@@ -291,18 +291,18 @@ function RoleModelRow({ row }: { row: RoleModelWire }): JSX.Element {
       </div>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="border border-[var(--border-1)] bg-[var(--panel)] px-2.5 py-1.5">
-          <div className="text-[11px] text-[var(--muted-foreground-2)]">Harness</div>
+          <div className="text-[12px] text-[var(--muted-foreground-2)]">Harness</div>
           <div className="font-mono text-xs text-[var(--fg)]">{row.harness || "Not resolved"}</div>
         </div>
         <div className="border border-[var(--border-1)] bg-[var(--panel)] px-2.5 py-1.5">
-          <div className="text-[11px] text-[var(--muted-foreground-2)]">Model</div>
+          <div className="text-[12px] text-[var(--muted-foreground-2)]">Model</div>
           <div className="break-all font-mono text-xs text-[var(--fg)]">{row.model || "Default"}</div>
         </div>
       </div>
-      {row.error ? <div className="mt-1.5 text-[11px] text-[var(--destructive)]">{row.error}</div> : null}
-      <details className="mt-1.5 text-[11px] text-[var(--muted-foreground-2)]">
+      {row.error ? <div className="mt-1.5 text-[12px] text-[var(--destructive)]">{row.error}</div> : null}
+      <details className="mt-1.5 text-[12px] text-[var(--muted-foreground-2)]">
         <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
-        <code className="mt-1 block font-mono text-[11px] text-[var(--muted-foreground-1)]">
+        <code className="mt-1 block font-mono text-[12px] text-[var(--muted-foreground-1)]">
           ROLE_MODEL_MAP["{row.role}"] or {roleVar}
         </code>
       </details>
@@ -325,7 +325,7 @@ function ModelsSection({ status }: { status: SetupStatus | undefined }): JSX.Ele
     <>
       <RolePinsCard />
       <Card>
-        <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+        <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
           Deploy-time pins (wrangler vars — overridden by dashboard pins above)
         </div>
         {rows.length === 0 ? (
@@ -518,7 +518,7 @@ function MailboxRows({ status }: { status: SetupStatus }): JSX.Element {
         ok={emailChannel ? (emailChannel.registeredMailboxes === null ? null : emailChannel.registeredTaskMailbox) : null}
         detail={registeredDetail}
       />
-      <div className="border-t border-[var(--border-1)] px-4 py-2.5 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+      <div className="border-t border-[var(--border-1)] px-4 py-2.5 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
         Cloudflare Email Routing is external to this status. Local mailbox registration and bindings do not prove inbound or outbound live delivery.
       </div>
     </>
@@ -681,7 +681,7 @@ function AccountSection({ onSignOut }: { onSignOut?: () => Promise<void> }): JSX
           </span>
           <div className="min-w-0">
             <div className="truncate text-[13px] font-semibold text-[var(--fg)]">{identity.agent}</div>
-            <div className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
+            <div className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
               {AUTH_LANE_LABEL[identity.auth ?? ""] ?? identity.auth ?? "Unknown lane"}
             </div>
           </div>
@@ -736,12 +736,12 @@ function AppearanceSection(): JSX.Element {
                 </RadioControl>
               </span>
               <span className="text-xs font-semibold text-[var(--fg)]">{option.label}</span>
-              <span className="text-[11px] leading-snug text-[var(--muted-foreground-2)]">{option.hint}</span>
+              <span className="text-[12px] leading-snug text-[var(--muted-foreground-2)]">{option.hint}</span>
             </label>
           );
         })}
       </RadioGroupRoot>
-      <div className="border-t border-[var(--border-1)] px-4 py-2.5 font-mono text-[11px] text-[var(--muted-foreground-2)]">
+      <div className="border-t border-[var(--border-1)] px-4 py-2.5 font-mono text-[12px] text-[var(--muted-foreground-2)]">
         Active: {theme ?? "system"}
         {theme === "system" && resolvedTheme ? ` (resolved: ${resolvedTheme})` : ""} — keyboard:
         press D anywhere
@@ -863,7 +863,7 @@ function SandboxOrgSettingsSection({
       ) : (
         <>
           {effectiveSource ? (
-            <p className="text-[11px] font-mono text-[var(--muted-foreground-2)]">
+            <p className="text-[12px] font-mono text-[var(--muted-foreground-2)]">
               Effective selection source: {effectiveSource}
             </p>
           ) : null}
@@ -899,15 +899,15 @@ function SandboxOrgSettingsSection({
                 type="button"
                 disabled={saving}
                 onClick={() => void save()}
-                className="self-start text-[11px] font-semibold text-[var(--text-link)] border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2.5 py-1 rounded-[var(--radius-button)]"
+                className="self-start text-[12px] font-semibold text-[var(--text-link)] border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2.5 py-1 rounded-[var(--radius-button)]"
               >
                 {saving ? "Saving…" : "Save org default"}
               </button>
               {notice ? <StatusNotice tone={notice.tone}>{notice.text}</StatusNotice> : null}
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px] font-mono">
-                <thead className="bg-[var(--bg)] text-[11px] uppercase text-[var(--muted-foreground-2)]">
+              <table className="w-full text-left text-[12px] font-mono">
+                <thead className="bg-[var(--bg)] text-[12px] uppercase text-[var(--muted-foreground-2)]">
                   <tr>
                     <th className="p-2">Provider</th>
                     {matrixKeys.map(([, label]) => (
@@ -1169,11 +1169,11 @@ export function SettingsSectionBody({
       <Card>
         <div className="border-b border-[var(--border-1)] px-4 py-2.5">
           <div className="text-xs font-medium text-[var(--fg)]">Serving host</div>
-          <div className="font-mono text-[11px] text-[var(--muted-foreground-2)]">{hostname || "unknown"}</div>
+          <div className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{hostname || "unknown"}</div>
         </div>
         <div className="border-b border-[var(--border-1)] px-4 py-2.5">
           <div className="text-xs font-medium text-[var(--fg)]">Dashboard package</div>
-          <div className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
+          <div className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
             @shiba/frontend@{dashboardVersion}
           </div>
         </div>
@@ -1199,7 +1199,7 @@ export function SettingsSectionBody({
             <div key={flag.flag} className="border-b border-[var(--border-1)] px-4 py-4 last:border-b-0">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="text-sm font-medium text-[var(--fg)]">{flag.title}</div>
-                <span className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 font-mono text-[11px] text-[var(--muted-foreground-2)]">
+                <span className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 font-mono text-[12px] text-[var(--muted-foreground-2)]">
                   Admin setup
                 </span>
               </div>
@@ -1210,7 +1210,7 @@ export function SettingsSectionBody({
                   Setup details for admins
                 </summary>
                 <div className="space-y-1 border-l-2 border-[var(--border-1)] py-1 pl-3">
-                  <code className="block font-mono text-[11px] text-[var(--fg)]">{flag.flag}</code>
+                  <code className="block font-mono text-[12px] text-[var(--fg)]">{flag.flag}</code>
                   <span className="block">{flag.related}</span>
                 </div>
               </details>
@@ -1219,7 +1219,7 @@ export function SettingsSectionBody({
           ))}
         </Card>
         <Card>
-          <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+          <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
             Kill switches
           </div>
           {KILL_SWITCHES.map((flag) => (
@@ -1231,7 +1231,7 @@ export function SettingsSectionBody({
                 <summary className="min-h-11 flex cursor-pointer items-center font-medium text-[var(--text-link)]">
                   Setup details for admins
                 </summary>
-                <code className="block border-l-2 border-[var(--border-1)] py-1 pl-3 font-mono text-[11px] text-[var(--fg)]">
+                <code className="block border-l-2 border-[var(--border-1)] py-1 pl-3 font-mono text-[12px] text-[var(--fg)]">
                   {flag.flag}
                 </code>
               </details>
@@ -1323,13 +1323,13 @@ function RepositoriesSection({
           <button
             type="button"
             onClick={add}
-            className="min-h-11 text-[11px] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] border border-[color-mix(in_oklch,var(--accent-border)_15%,transparent)] text-[var(--text-link)] font-medium py-1.5 px-3 rounded-[var(--radius-button)] transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
+            className="min-h-11 text-[12px] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] border border-[color-mix(in_oklch,var(--accent-border)_15%,transparent)] text-[var(--text-link)] font-medium py-1.5 px-3 rounded-[var(--radius-button)] transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
           >
             Save repo
           </button>
         </div>
-        {error ? <span id="settings-repo-error" role="alert" className="text-[11px] text-[var(--destructive)]">{error}</span> : null}
-        <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+        {error ? <span id="settings-repo-error" role="alert" className="text-[12px] text-[var(--destructive)]">{error}</span> : null}
+        <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
           Never paste tokens, credentials, or secret URL parameters. A saved local repository draft does not connect GitHub, start a run, or grant access.
         </p>
       </div>
@@ -1348,7 +1348,7 @@ function RepositoriesSection({
               type="button"
               onClick={() => removeRepo(repo)}
               aria-label={`Remove ${repo}`}
-              className="shrink-0 text-[11px] bg-transparent hover:bg-[var(--destructive-soft)] border border-[var(--border-1)] hover:border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] text-[var(--muted-foreground-2)] hover:text-[var(--destructive)] font-medium py-1 px-2.5 rounded-[var(--radius-button)] transition-colors"
+              className="shrink-0 text-[12px] bg-transparent hover:bg-[var(--destructive-soft)] border border-[var(--border-1)] hover:border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] text-[var(--muted-foreground-2)] hover:text-[var(--destructive)] font-medium py-1 px-2.5 rounded-[var(--radius-button)] transition-colors"
             >
               Remove
             </button>

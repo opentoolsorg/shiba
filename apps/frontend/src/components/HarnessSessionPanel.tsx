@@ -77,7 +77,7 @@ function LiveHarnessRun({ run, load }: { run: HarnessRun; load: () => Promise<vo
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-[var(--fg)]">Live session</h3>
-          <p className="truncate text-[11px] font-mono text-[var(--muted-foreground-2)]" title={run.sandboxId}>{run.sandboxId}</p>
+          <p className="truncate text-[12px] font-mono text-[var(--muted-foreground-2)]" title={run.sandboxId}>{run.sandboxId}</p>
         </div>
         <button
           type="button"

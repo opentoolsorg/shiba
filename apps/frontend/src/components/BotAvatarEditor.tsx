@@ -105,7 +105,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
         <DialogHeader className="px-4 py-3">
           <div className="min-w-0">
             <DialogTitle className="text-balance text-[15px] leading-tight">Edit avatar</DialogTitle>
-            <DialogDescription className="mt-1 text-pretty text-[11px] leading-snug [overflow-wrap:anywhere]">Choose how {name || "this employee"} looks everywhere it appears.</DialogDescription>
+            <DialogDescription className="mt-1 text-pretty text-[12px] leading-snug [overflow-wrap:anywhere]">Choose how {name || "this employee"} looks everywhere it appears.</DialogDescription>
           </div>
           <DialogClose className={QUIET} disabled={busy}>Cancel</DialogClose>
         </DialogHeader>
@@ -119,7 +119,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
               <span className="inline-flex max-w-full items-center px-3 py-1.5 text-xs font-semibold" style={{ background: pill.background, color: pill.color }}>
                 <span className="truncate">{name || "Untitled employee"}</span>
               </span>
-              <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+              <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
                 {variantChoice ? ACC_LABEL[avatarVariant(variantChoice.variant)?.acc ?? "none"] ?? "Mark" : "Uploaded portrait"}
                 {" · "}
                 {AGENT_AVATAR_COATS.indexOf(coat as AgentAvatarCoat) >= 0 ? `Shell ${AGENT_AVATAR_COATS.indexOf(coat as AgentAvatarCoat) + 1} of ${AGENT_AVATAR_COATS.length}` : "Custom colour"}
@@ -172,20 +172,20 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                     <span className="flex size-7 items-center justify-center" style={{ background: coat }}>
                       <AgentMascot look={{ shape: variant.shape, color: coat, eyes: variant.eyes, acc: variant.acc }} live={false} />
                     </span>
-                    <span className="text-[11px] text-[var(--muted-foreground-2)]">{ACC_LABEL[variant.acc]}</span>
+                    <span className="text-[12px] text-[var(--muted-foreground-2)]">{ACC_LABEL[variant.acc]}</span>
                   </button>
                 );
               })}
           </TabsPanel>
 
-          <TabsPanel value="upload" id={`${base}-upload`} aria-label="Upload" className="border border-dashed border-[var(--border-1)] px-3 py-4 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+          <TabsPanel value="upload" id={`${base}-upload`} aria-label="Upload" className="border border-dashed border-[var(--border-1)] px-3 py-4 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
               <p className="font-medium text-[var(--fg)]">Uploaded portraits are not available yet.</p>
               <p className="mt-1">A portrait has to be re-encoded and checked before an employee can wear it, and that service is not switched on in this workspace. Use a shape and shell instead — they render everywhere without a network request.</p>
           </TabsPanel>
           </Tabs>
 
           <div>
-            <p className="mb-1.5 text-[11px] font-medium text-[var(--muted-foreground-2)]">Shell</p>
+            <p className="mb-1.5 text-[12px] font-medium text-[var(--muted-foreground-2)]">Shell</p>
             <div role="group" aria-label="Shell" className="flex flex-wrap gap-1.5">
               {AGENT_AVATAR_COATS.map((color, index) => {
                 const selected = coat === color;
@@ -205,7 +205,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
             </div>
           </div>
 
-          {error ? <p role="alert" className="text-[11px] text-[var(--destructive)]">{error}</p> : null}
+          {error ? <p role="alert" className="text-[12px] text-[var(--destructive)]">{error}</p> : null}
         </DialogBody>
 
         <DialogFooter className="sticky bottom-0 justify-between bg-[var(--card)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

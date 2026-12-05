@@ -1,7 +1,7 @@
 import { EmployeeRoutines } from "./RoutinesView";
 import { EmployeeAccessSettings } from "./EmployeeAccessSettings";
 import { useCallback, useEffect, useId, useRef, useState, type JSX, type KeyboardEvent } from "react";
-import { Plus, ShieldCheck } from "lucide-react";
+import { Plus, Search, ShieldCheck } from "lucide-react";
 import { ViewHeader } from "./ui/ViewChrome";
 import { pathForView } from "../app-navigation";
 import { LoadErrorState } from "./LoadErrorState";
@@ -767,11 +767,7 @@ function ScopedCustomAgentsView({
     <div className="employee-directory flex h-full min-w-0 flex-1 flex-col overflow-hidden border border-[var(--border-1)] bg-[var(--bg)] text-[var(--fg)]">
       <ViewHeader workspace={workspaceId ? "Workspace" : "Personal"} section="Employees" view={showArchived ? "Archived" : "All employees"} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="hidden items-center gap-1.5 text-xs text-[var(--muted-foreground-2)] sm:inline-flex">
-            <ShieldCheck className="size-4" aria-hidden="true" />Interactive runs require approval
-          </span>
-          <button type="button" disabled={busy} className={BTN} onClick={() => { resetForm(); setShowArchived(false); focusName(); }}>New employee</button>
-          <div className="flex gap-1" role="group" aria-label="Employee directory">
+          <div className="flex gap-0.5 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] p-0.5" role="group" aria-label="Employee directory">
             {[false, true].map((archived) => (
               <button
                 key={String(archived)}
@@ -786,9 +782,10 @@ function ScopedCustomAgentsView({
                   resetForm();
                   setShowArchived(archived);
                 }}
-                className={`${BTN} aria-pressed:bg-[var(--secondary)] aria-pressed:text-[var(--fg)] text-[var(--muted-foreground-2)]`}
+                aria-label={archived ? "Archived employees" : "Active employees"}
+                className="min-h-9 rounded-[calc(var(--radius-button)-2px)] px-3 text-[13px] font-medium text-[var(--muted-foreground-1)] transition-colors hover:text-[var(--fg)] aria-pressed:bg-[var(--card)] aria-pressed:text-[var(--fg)] aria-pressed:shadow-[var(--sh-plate)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 touch:min-h-11"
               >
-                {archived ? "Archived employees" : "Active employees"}
+                {archived ? "Archived" : "Active"}
               </button>
             ))}
           </div>
@@ -801,35 +798,34 @@ function ScopedCustomAgentsView({
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
                 <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--fg)]">Your employee roster</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted-foreground-2)]">Find a saved employee, inspect its defaults, or launch a dedicated thread. Interactive tasks require approval before execution.</p>
+                <p className="mt-1.5 flex max-w-2xl flex-wrap items-center gap-x-1.5 text-sm leading-relaxed text-[var(--muted-foreground-1)]">
+                  {showArchived ? "Restore an employee to use it again." : "Find an employee, check its setup, or start a thread with it."}
+                  {!showArchived ? <span className="inline-flex items-center gap-1 text-[var(--muted-foreground-3)]"><ShieldCheck className="size-3.5" aria-hidden="true" />Every run waits for your approval.</span> : null}
+                </p>
               </div>
               {!showArchived ? (
-                <button type="button" disabled={busy} className={BTN_PRIMARY} onClick={() => { resetForm(); focusName(); }}>
+                <button type="button" disabled={busy} className={BTN_PRIMARY} onClick={() => { resetForm(); setShowArchived(false); focusName(); }}>
                   <Plus className="size-4" aria-hidden="true" />Hire employee
                 </button>
               ) : null}
             </div>
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-xs text-[var(--muted-foreground-2)]">
-                Search employees
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="relative flex min-w-0 flex-1 basis-64 items-center">
+                <span className="sr-only">Search employees</span>
+                <Search className="pointer-events-none absolute left-3 size-4 text-[var(--muted-foreground-3)]" aria-hidden="true" />
                 <input type="search" value={directoryQuery} onChange={(event) => setDirectoryQuery(event.target.value)}
-                  placeholder="Name, role, harness or model" className={`${FIELD} min-h-11 text-sm`} />
+                  placeholder="Search by name, role, harness or model" className={`${FIELD} min-h-10 w-full pl-9 text-sm touch:min-h-11`} />
               </label>
               {rosterRoles.length > 1 || roleFilter !== ROLE_FILTER_ALL ? (
-                <label className="flex flex-col gap-1 text-xs text-[var(--muted-foreground-2)]">
-                  Filter by role
-                  <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className={`${FIELD} min-h-11 text-sm`}>
+                <label className="flex items-center">
+                  <span className="sr-only">Filter by role</span>
+                  <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className={`${FIELD} min-h-10 text-sm touch:min-h-11`}>
                     <option value={ROLE_FILTER_ALL}>All roles</option>
                     {rosterRoles.map((role) => <option key={role} value={role}>{employeeRoleLabel(role)}</option>)}
                   </select>
                 </label>
               ) : null}
             </div>
-            {agents && agents.length > 0 ? (
-              <p className="text-xs text-[var(--muted-foreground-2)]">
-                {visibleAgents?.length ?? 0} of {agents.length} {showArchived ? "archived" : "saved"} employees
-              </p>
-            ) : null}
           </section>
           {workspaceId ? (
             <PrimaryBotPicker
@@ -845,7 +841,7 @@ function ScopedCustomAgentsView({
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <AgentAvatar agentId={selectedAgent.id} name={selectedAgent.config.name} mascotPreset={selectedAgent.config.mascotPreset} look={selectedAgent.config.look} avatar={selectedAgent.config.avatar} slug={selectedAgent.slug} role={employeeRole(selectedAgent.slug, selectedAgent.config.roleTemplateId)} large />
-                  <div className="min-w-0"><p className={OVERLINE}>Saved profile · v{selectedAgent.version}</p><h2 className="break-words font-[family-name:var(--font-display)] text-xl font-semibold tracking-tight">{selectedAgent.config.name}</h2><p className="text-xs text-[var(--muted-foreground-2)]">{employeeRoleLabel(employeeRole(selectedAgent.slug, selectedAgent.config.roleTemplateId))}</p><button type="button" disabled={!canManage(selectedAgent.id)} onClick={() => { setAvatarError(null); setAvatarEditorFor(selectedAgent); }} className="mt-1 min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 text-[11px] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50">Edit avatar</button></div>
+                  <div className="min-w-0"><p className={OVERLINE}>Saved profile · v{selectedAgent.version}</p><h2 className="break-words font-[family-name:var(--font-display)] text-xl font-semibold tracking-tight">{selectedAgent.config.name}</h2><p className="text-xs text-[var(--muted-foreground-2)]">{employeeRoleLabel(employeeRole(selectedAgent.slug, selectedAgent.config.roleTemplateId))}</p><button type="button" disabled={!canManage(selectedAgent.id)} onClick={() => { setAvatarError(null); setAvatarEditorFor(selectedAgent); }} className="mt-1 min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 text-[12px] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50">Edit avatar</button></div>
                 </div>
                 <button type="button" className={BTN} onClick={() => { setSelectedAgentId(null); profileTrigger.current?.focus(); }}>Close profile</button>
               </div>
@@ -867,9 +863,9 @@ function ScopedCustomAgentsView({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h3 className="text-xs font-medium text-[var(--fg)]">Task queue</h3>
-                          <p className="mt-0.5 text-[11px] text-[var(--muted-foreground-2)]">Oldest active work first. Approval-gated handoffs stay linked to their room.</p>
+                          <p className="mt-0.5 text-[12px] text-[var(--muted-foreground-2)]">Oldest active work first. Approval-gated handoffs stay linked to their room.</p>
                         </div>
-                        <span className="border border-[var(--line)] px-1.5 font-mono text-[11px] text-[var(--ink-2)]">{selectedQueue.length} active</span>
+                        <span className="border border-[var(--line)] px-1.5 font-mono text-[12px] text-[var(--ink-2)]">{selectedQueue.length} active</span>
                       </div>
                       {onCreateSharedTask ? (
                         <form onSubmit={(event) => void queueTask(event)} className="mt-3 flex gap-2">
@@ -884,7 +880,7 @@ function ScopedCustomAgentsView({
                         <ol className="mt-3 flex flex-col gap-2">
                           {selectedQueue.map((task, index) => (
                             <li key={task.id} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-2 text-xs">
-                              <span className="w-6 text-center font-mono text-[11px] text-[var(--muted-foreground-3)]">{index + 1}</span>
+                              <span className="w-6 text-center font-mono text-[12px] text-[var(--muted-foreground-3)]">{index + 1}</span>
                               <button type="button" onClick={() => onOpenSharedTask?.(task)} className="min-h-11 min-w-0 flex-1 truncate text-left font-medium text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
                                 {task.title}
                               </button>
@@ -893,11 +889,11 @@ function ScopedCustomAgentsView({
                               {onUpdateSharedTask && canCancelBoardTask(task) ? (
                                 <>
                                   <label className="sr-only" htmlFor={`reassign-${task.id}`}>Reassign {task.title}</label>
-                                  <select id={`reassign-${task.id}`} value={reassignTargets.some((agent) => agent.id === selectedAgent.id) ? selectedAgent.id : ""} disabled={!reassignTargets.some((agent) => agent.id !== selectedAgent.id)} onChange={(event) => void onUpdateSharedTask(task.id, { ownerId: `agent:${event.target.value}` })} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] px-2 text-[11px] text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50">
+                                  <select id={`reassign-${task.id}`} value={reassignTargets.some((agent) => agent.id === selectedAgent.id) ? selectedAgent.id : ""} disabled={!reassignTargets.some((agent) => agent.id !== selectedAgent.id)} onChange={(event) => void onUpdateSharedTask(task.id, { ownerId: `agent:${event.target.value}` })} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] px-2 text-[12px] text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50">
                                     {!reassignTargets.some((agent) => agent.id === selectedAgent.id) ? <option value="" disabled>Choose employee</option> : null}
                                     {reassignTargets.map((agent) => <option key={agent.id} value={agent.id}>{agent.config.name}</option>)}
                                   </select>
-                                  <button type="button" onClick={() => void onUpdateSharedTask(task.id, { status: "cancelled" })} className="min-h-11 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] px-2 text-[11px] text-[var(--destructive)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+                                  <button type="button" onClick={() => void onUpdateSharedTask(task.id, { status: "cancelled" })} className="min-h-11 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] px-2 text-[12px] text-[var(--destructive)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
                                     Cancel
                                   </button>
                                 </>
@@ -966,7 +962,7 @@ function ScopedCustomAgentsView({
           {agents && agents.length === 0 ? (
             <EmptyState
               title={showArchived ? "No archived employees" : "No employees"}
-              detail={showArchived ? "Archived employees appear here and can be restored." : "Choose New employee to save one, then launch it to open a thread."}
+              detail={showArchived ? "Archived employees appear here and can be restored." : "Choose Hire employee to save one, then launch it to open a thread."}
             />
           ) : null}
 
@@ -976,15 +972,23 @@ function ScopedCustomAgentsView({
               <button type="button" onClick={() => { setDirectoryQuery(""); setRoleFilter(ROLE_FILTER_ALL); setDepartmentFilter(ROLE_FILTER_ALL); }} className={`${BTN} mt-2`}>Clear employee search</button>
             </div>
           ) : null}
-          {agents && agents.length > 0 && departmentCounts.size > 1 ? (
-            <div role="group" aria-label="Filter by department" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          {agents && agents.length > 0 ? (
+          <div className="-mt-2 flex flex-wrap items-center justify-between gap-3">
+          {departmentCounts.size > 1 ? (
+            <div role="group" aria-label="Filter by department" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
               {[[ROLE_FILTER_ALL, "All", agents.length] as const, ...departmentOrder.filter((dept) => departmentCounts.has(dept)).map((dept) => [dept, dept, departmentCounts.get(dept)!] as const)].map(([id, label, count]) => (
-                <button key={id} type="button" aria-pressed={activeDepartment === id} onClick={() => setDepartmentFilter(id)}
-                  className={`min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-medium capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${activeDepartment === id ? "border-[var(--accent-border)] bg-[var(--primary)] text-[var(--primary-text)]" : "border-[var(--border-1)] text-[var(--fg)]"}`}>{label} ({count})</button>
+                <button key={id} type="button" aria-label={`${label} (${count})`} aria-pressed={activeDepartment === id} onClick={() => setDepartmentFilter(id)}
+                  className={`min-h-9 shrink-0 rounded-full border px-3 text-[13px] font-medium capitalize transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11 ${activeDepartment === id ? "border-[var(--border-3)] bg-[var(--card)] text-[var(--fg)] shadow-[var(--sh-plate)]" : "border-transparent text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"}`}>{label} <span className="tabular-nums text-[var(--muted-foreground-3)]">{count}</span></button>
               ))}
             </div>
+          ) : <span />}
+            <p className="text-[13px] tabular-nums text-[var(--muted-foreground-3)]">
+              {visibleAgents?.length ?? 0} of {agents.length} {showArchived ? "archived" : "saved"} employees
+            </p>
+          </div>
           ) : null}
-          {activeDepartment !== ROLE_FILTER_ALL ? <h2 className="text-sm font-semibold capitalize text-[var(--fg)]">Department: {activeDepartment} ({agentsByDepartment.get(activeDepartment)?.length ?? 0})</h2> : null}
+          
+          {activeDepartment !== ROLE_FILTER_ALL ? <h2 className="sr-only" aria-live="polite">Department: {activeDepartment} ({agentsByDepartment.get(activeDepartment)?.length ?? 0})</h2> : null}
           {agents && agents.length > 0 ? (
             <ul aria-label="Saved employees" className="flex flex-col gap-6">
               {departmentOrder.map((department) => {
@@ -992,47 +996,46 @@ function ScopedCustomAgentsView({
                 if (!group?.length) return null;
                 return (
                   <li key={department} role="group" aria-label={`${department} department`}>
-                    <h2 className="mb-2 flex items-center gap-2 font-mono text-[11px] text-[var(--ink-2)]">
+                    <h2 className="mb-3 flex items-baseline gap-2 text-[13px] font-medium capitalize text-[var(--fg)]">
                       {department}
-                      <span className="border border-[var(--line)] px-1.5 text-[11px]">{group.length}</span>
+                      <span className="tabular-nums text-[var(--muted-foreground-3)]">{group.length}</span>
                     </h2>
-                    <ul aria-label={`${department} saved employees`} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <ul aria-label={`${department} saved employees`} className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
                       {group.map((agent) => (
                 <li
                   key={agent.id}
                   className="flex min-w-0 flex-col justify-between gap-4 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-[var(--sh-card)]"
                 >
                   <div className="min-w-0">
-                    <div className="mb-3 flex items-center gap-3"><AgentAvatar agentId={agent.id} name={agent.config.name} mascotPreset={agent.config.mascotPreset} look={agent.config.look} avatar={agent.config.avatar} slug={agent.slug} role={employeeRole(agent.slug, agent.config.roleTemplateId)} /><span className="text-xs font-medium text-[var(--muted-foreground-2)]">{[agent.config.title, employeeRoleLabel(employeeRole(agent.slug, agent.config.roleTemplateId))].filter(Boolean).join(" · ")}</span>{agent.config.channelIdentities && (agent.config.channelIdentities.slack || agent.config.channelIdentities.discord || agent.config.channelIdentities.email) ? (
+                    <div className="flex items-start gap-3"><AgentAvatar agentId={agent.id} name={agent.config.name} mascotPreset={agent.config.mascotPreset} look={agent.config.look} avatar={agent.config.avatar} slug={agent.slug} role={employeeRole(agent.slug, agent.config.roleTemplateId)} /><div className="min-w-0 flex-1"><button type="button" onClick={(event) => { profileTrigger.current = event.currentTarget; focusProfile.current = true; setSelectedAgentId(agent.id); }} aria-label={`View profile ${agent.config.name}`}
+                        className="block max-w-full break-words text-left text-base font-semibold leading-snug text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{agent.config.name}</button><span className="text-[13px] text-[var(--muted-foreground-1)]">{[agent.config.title, employeeRoleLabel(employeeRole(agent.slug, agent.config.roleTemplateId))].filter(Boolean).join(" · ")}</span></div>{agent.config.channelIdentities && (agent.config.channelIdentities.slack || agent.config.channelIdentities.discord || agent.config.channelIdentities.email) ? (
                       <span className="ml-auto flex gap-1" role="group" aria-label="Employee channels">
-                        {agent.config.channelIdentities.slack ? <span title={`slack: ${agent.config.channelIdentities.slack}`} className="border border-[var(--line)] px-1 font-mono text-[11px] text-[var(--ink-2)]">S</span> : null}
-                        {agent.config.channelIdentities.discord ? <span title={`discord: ${agent.config.channelIdentities.discord}`} className="border border-[var(--line)] px-1 font-mono text-[11px] text-[var(--ink-2)]">D</span> : null}
-                        {agent.config.channelIdentities.email ? <span title={`email: ${agent.config.channelIdentities.email}`} className="border border-[var(--line)] px-1 font-mono text-[11px] text-[var(--ink-2)]">@</span> : null}
+                        {agent.config.channelIdentities.slack ? <span title={`slack: ${agent.config.channelIdentities.slack}`} className="border border-[var(--line)] px-1 font-mono text-[12px] text-[var(--ink-2)]">S</span> : null}
+                        {agent.config.channelIdentities.discord ? <span title={`discord: ${agent.config.channelIdentities.discord}`} className="border border-[var(--line)] px-1 font-mono text-[12px] text-[var(--ink-2)]">D</span> : null}
+                        {agent.config.channelIdentities.email ? <span title={`email: ${agent.config.channelIdentities.email}`} className="border border-[var(--line)] px-1 font-mono text-[12px] text-[var(--ink-2)]">@</span> : null}
                       </span>
                     ) : null}</div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" onClick={(event) => { profileTrigger.current = event.currentTarget; focusProfile.current = true; setSelectedAgentId(agent.id); }} aria-label={`View profile ${agent.config.name}`}
-                        className="min-h-11 break-words text-left font-[family-name:var(--font-display)] text-lg font-semibold leading-snug text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{agent.config.name}</button>
-                      <span className="break-all text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 pl-[calc(2rem+0.75rem)]">
+                      <span className="break-all text-[12px] tabular-nums text-[var(--muted-foreground-3)]">
                         {agent.slug}
                         {` · v${agent.version}`}
                       </span>
                       {reportsLabelFor(agent.config) ? (
-                        <span className="text-[11px] font-mono text-[var(--muted-foreground-3)]">{reportsLabelFor(agent.config)}</span>
+                        <span className="text-[12px] text-[var(--muted-foreground-3)]">{reportsLabelFor(agent.config)}</span>
                       ) : null}
                     </div>
-                    <div className="text-[11px] text-[var(--muted-foreground-2)] mt-0.5 line-clamp-2">
+                    <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-[var(--muted-foreground-1)]">
                       {agent.config.instructions}
-                    </div>
-                    <div className="break-words text-[11px] font-mono text-[var(--muted-foreground-3)] mt-1">
+                    </p>
+                    <div className="mt-2 break-words text-[12px] text-[var(--muted-foreground-3)]">
                       Runs on {agent.config.harness || "workspace default"}
                       {agent.config.codingModel ? ` · ${agent.config.codingModel}` : " · Default model"}
                       {agent.config.sandboxProvider ? ` · ${agent.config.sandboxProvider}` : ""}
                     </div>
-                    <p className="mt-1 break-all text-xs text-[var(--muted-foreground-2)]">Repository: {agent.config.defaultRepoUrl || "Choose a project repository when starting work"}</p>
+                    {agent.config.defaultRepoUrl ? <p className="mt-1 break-all text-[12px] text-[var(--muted-foreground-3)]">Repository: {agent.config.defaultRepoUrl}</p> : null}
                     {onOpenThread ? (
-                      <div className="mt-3 border-t border-[var(--border-1)] pt-2">
-                        <h3 className="text-[11px] font-mono text-[var(--muted-foreground-2)]">Threads started with this employee</h3>
+                      <div className="mt-4 border-t border-[var(--border-1)] pt-3">
+                        <h3 className="text-[12px] font-medium text-[var(--muted-foreground-1)]">Recent threads</h3>
                         {threadsLoading ? (
                           <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Loading threads…</p>
                         ) : threadsUnavailable ? (
@@ -1045,7 +1048,7 @@ function ScopedCustomAgentsView({
                               <li key={thread.id}>
                                 <button type="button" onClick={() => onOpenThread(thread.id)} className="flex w-full items-center gap-2 rounded-[var(--radius-button)] py-1 text-left text-xs text-[var(--fg)] hover:text-[var(--text-link)]">
                                   <span className="truncate">{thread.name}</span>
-                                  <span className="shrink-0 text-[11px] text-[var(--muted-foreground-3)]">{formatTimeAgo(thread.updatedAt)}</span>
+                                  <span className="shrink-0 text-[12px] text-[var(--muted-foreground-3)]">{formatTimeAgo(thread.updatedAt)}</span>
                                 </button>
                               </li>
                             ))}
@@ -1054,39 +1057,40 @@ function ScopedCustomAgentsView({
                       </div>
                     ) : null}
                   </div>
-                  <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                     {onOpenWorkspace && !showArchived ? <button type="button" disabled={busy || editingId !== null} title={busy || editingId !== null ? "Finish or cancel the current edit first." : undefined} onClick={() => onOpenWorkspace(agent)} aria-label={`Open workspace ${agent.config.name}`}
-                      className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--border-1)] px-2 py-1 disabled:opacity-50">Open workspace</button> : null}
+                      className="min-h-9 rounded-[var(--radius-button)] px-2.5 text-[13px] text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 touch:min-h-11">Open workspace</button> : null}
                     {onStartThread && !showArchived ? (
                       <button
                         type="button"
                         disabled={startingAgentId !== null || busy || (Boolean(workspaceId) && !["chat", "manage"].includes(callerLevels[agent.id] ?? "none"))}
                         onClick={() => void startThread(agent)}
                         aria-label={`Launch employee ${agent.config.name}`}
-                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--accent-border)] text-[var(--text-link)] px-2 py-1 disabled:opacity-50"
+                        className="order-last min-h-9 rounded-[var(--radius-button)] bg-[var(--primary)] px-3 text-[13px] font-medium text-[var(--primary-text)] transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 touch:min-h-11"
                       >
                         {startingAgentId === agent.id ? "Launching…" : "Launch employee"}
                       </button>
                     ) : null}
                     <button type="button" disabled={busy || !canManage(agent.id)} onClick={() => void changeLifecycle(agent, showArchived ? "restore" : "archive")}
                       aria-label={`${showArchived ? "Restore" : "Archive"} employee ${agent.config.name}`}
-                      className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--border-1)] px-2 py-1 disabled:opacity-50">
-                      {showArchived ? "Restore employee" : "Archive employee"}
+                      className="min-h-9 rounded-[var(--radius-button)] px-2.5 text-[13px] text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 touch:min-h-11">
+                      {showArchived ? "Restore employee" : "Archive"}
                     </button>
                     {!showArchived ? <button
                       type="button"
                       disabled={busy || !canManage(agent.id)}
                       onClick={() => startEdit(agent)}
-                      className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[var(--border-1)] px-2 py-1"
+                      aria-label="Edit employee"
+                      className="min-h-9 rounded-[var(--radius-button)] px-2.5 text-[13px] text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 touch:min-h-11"
                     >
-                      Edit employee
+                      Edit
                     </button> : null}
                     {confirmDeleteId === agent.id ? (
                       <button
                         type="button"
                         disabled={busy || !canManage(agent.id)}
                         onClick={() => void deleteAgent(agent.id)}
-                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] text-[var(--destructive)] px-2 py-1"
+                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[12px] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] text-[var(--destructive)] px-2 py-1"
                       >
                         Confirm delete employee
                       </button>
@@ -1095,7 +1099,7 @@ function ScopedCustomAgentsView({
                         type="button"
                         disabled={busy || !canManage(agent.id)}
                         onClick={() => setConfirmDeleteId(agent.id)}
-                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[11px] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] text-[var(--destructive)] px-2 py-1"
+                        className="min-h-11 rounded-[var(--radius-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] text-[12px] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] text-[var(--destructive)] px-2 py-1"
                       >
                         Delete employee
                       </button>
@@ -1143,7 +1147,7 @@ function ScopedCustomAgentsView({
                     <h2 className="text-sm font-semibold text-[var(--fg)]">
                       {editingId ? "Edit employee" : "New employee"}
                     </h2>
-                    <p className="text-[11px] text-[var(--muted-foreground-2)]">
+                    <p className="text-[12px] text-[var(--muted-foreground-2)]">
                       {editingId ? "Update your custom agent settings" : "Create a custom agent with standing instructions"}
                     </p>
                   </div>
@@ -1193,7 +1197,7 @@ function ScopedCustomAgentsView({
               </fieldset>
               {savedAvatar ? <p className="text-xs text-[var(--muted-foreground-2)]">This employee has a saved avatar, which takes precedence over the look above. Change it with Edit avatar on the saved profile.</p> : null}
 
-              <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+              <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                 Name
                 <input
                   type="text"
@@ -1206,7 +1210,7 @@ function ScopedCustomAgentsView({
               </label>
 
               <div className="flex flex-col gap-1">
-                <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                   Role
                   <select
                     value={form.roleTemplateId}
@@ -1222,7 +1226,7 @@ function ScopedCustomAgentsView({
                 <p id={roleHelpId} className="text-xs text-[var(--muted-foreground-2)]">Role labels grant no tools or access. Recognized slugs may still receive a role label.</p>
               </div>
 
-              <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+              <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                 Job title
                 <input
                   type="text"
@@ -1233,7 +1237,7 @@ function ScopedCustomAgentsView({
                 />
               </label>
 
-              <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+              <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                 Reports to
                 <select
                   value={form.managerSelection}
@@ -1248,7 +1252,7 @@ function ScopedCustomAgentsView({
               </label>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                   Slack handle
                   <input
                     type="text"
@@ -1258,7 +1262,7 @@ function ScopedCustomAgentsView({
                     className={FIELD}
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                   Discord handle
                   <input
                     type="text"
@@ -1268,7 +1272,7 @@ function ScopedCustomAgentsView({
                     className={FIELD}
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                   Work email
                   <input
                     type="email"
@@ -1280,7 +1284,7 @@ function ScopedCustomAgentsView({
                 </label>
               </div>
 
-              <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+              <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                 Instructions
                 <textarea
                   aria-label="Instructions"
@@ -1324,7 +1328,7 @@ function ScopedCustomAgentsView({
                           className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] p-3 text-left disabled:opacity-50">
                           <MascotAvatar id={template.id} name={template.label} role={template.id} size={36} decorative className="mb-2" />
                           <span className="block text-xs font-medium text-[var(--fg)]">{template.label}</span>
-                          <span className="mt-1 block text-[11px] text-[var(--muted-foreground-2)]">{template.description}</span>
+                          <span className="mt-1 block text-[12px] text-[var(--muted-foreground-2)]">{template.description}</span>
                         </button>
                       ))}
                     </div>
@@ -1352,20 +1356,20 @@ function ScopedCustomAgentsView({
               <details key={editingId ?? "new"} open={editingId ? true : undefined} className="border-t border-[var(--border-1)] pt-3">
                 <summary className="cursor-pointer text-xs font-semibold text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] flex items-center justify-between">
                   <span>Advanced settings</span>
-                  <span className="text-[11px] font-normal text-[var(--muted-foreground-2)]">
+                  <span className="text-[12px] font-normal text-[var(--muted-foreground-2)]">
                     {form.model.trim() || form.codingModel ? `${form.model.trim() || "deployment chat model"} · ${form.codingModel.trim() || "default coding model"}` : "Default models"}
                   </span>
                 </summary>
                 <div className="mt-3 flex flex-col gap-3">
                   <p className="text-xs text-[var(--muted-foreground-2)]">Optional overrides. Model and sandbox availability are checked before a task is queued. Leave these settings unchanged to use existing defaults.</p>
-                  <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                  <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                     Conversation model
                     <input aria-label="Conversation model" value={form.model} placeholder="Use the deployment default"
                       onChange={(event) => setForm((current) => ({ ...current, model: event.target.value }))} className={FIELD} />
-                    <span className="normal-case tracking-normal text-[11px] text-[var(--muted-foreground-2)]">Used for direct employee chat when available. Coding work uses the coding settings below.</span>
+                    <span className="normal-case tracking-normal text-[12px] text-[var(--muted-foreground-2)]">Used for direct employee chat when available. Coding work uses the coding settings below.</span>
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                    <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                       Coding model
                       <input value={form.codingModel} list="custom-agent-models" placeholder="Use the harness default"
                         onChange={(event) => setForm((current) => ({ ...current, codingModel: event.target.value }))} className={FIELD} />
@@ -1373,7 +1377,7 @@ function ScopedCustomAgentsView({
                         {codingModelOptions(modelSuggestions, connections, form.connectionId).map((model) => <option key={model} value={model} />)}
                       </datalist>
                     </label>
-                    <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                    <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                       Model connection
                       <select value={form.connectionId} onChange={(event) => setForm((current) => ({ ...current, connectionId: event.target.value }))} className={FIELD}>
                         <option value="">Use deployment default</option>
@@ -1386,7 +1390,7 @@ function ScopedCustomAgentsView({
                   {editingConfig?.toolScopes?.length ? <button type="button" onClick={() => setEditingConfig((current) => current ? { ...current, toolScopes: [] } : current)} className="text-xs text-[var(--warning-fg)] text-left">
                     Custom tool grants are unsupported. Use default tool permissions to save this profile.
                   </button> : null}
-                  <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                  <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                     Slug
                     <input
                       type="text"
@@ -1398,7 +1402,7 @@ function ScopedCustomAgentsView({
                     />
                   </label>
                   <p className="text-xs text-[var(--muted-foreground-2)]">Slug is generated from the name when left blank. Choose a unique slug if that name is already in use.</p>
-                  <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                  <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                     Mark
                     <input
                       type="text"
@@ -1408,14 +1412,14 @@ function ScopedCustomAgentsView({
                       className={FIELD}
                     />
                   </label>
-                  <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                  <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                     Required deliverables
                     <textarea aria-label="Required deliverables" value={form.expectedDeliverables} onChange={(event) => setForm((current) => ({ ...current, expectedDeliverables: event.target.value }))}
                       placeholder={"reports/summary.md\nreports/sources.json"} rows={3} className={`${FIELD} resize-y`} />
                   </label>
                   <p className="text-xs text-[var(--muted-foreground-2)]">Optional: one repository path per line, up to 8 .md, .txt, .json, or .csv files. Presence and format checks confirm returned files; they do not guarantee accuracy or quality.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                    <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                       Harness
                       <input
                         type="text"
@@ -1426,9 +1430,9 @@ function ScopedCustomAgentsView({
                         aria-describedby="employee-harness-hint"
                         className={FIELD}
                       />
-                      <span id="employee-harness-hint" className="normal-case tracking-normal text-[11px] text-[var(--muted-foreground-2)]">Leave blank to use the deployment provider only for approved coding work.</span>
+                      <span id="employee-harness-hint" className="normal-case tracking-normal text-[12px] text-[var(--muted-foreground-2)]">Leave blank to use the deployment provider only for approved coding work.</span>
                     </label>
-                    <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                    <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                       Sandbox
                       <select
                         value={form.sandboxProvider}
@@ -1442,7 +1446,7 @@ function ScopedCustomAgentsView({
                       </select>
                     </label>
                   </div>
-                  <label className="flex flex-col gap-1 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+                  <label className="flex flex-col gap-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                     Default repository
                     <input
                       type="url"

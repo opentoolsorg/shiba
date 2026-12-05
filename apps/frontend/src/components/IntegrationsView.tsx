@@ -77,7 +77,7 @@ function IntegrationRow({
           href={action.href}
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
+          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
         >
           {action.label}
         </a>
@@ -85,7 +85,7 @@ function IntegrationRow({
         <button
           type="button"
           onClick={action.onClick}
-          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
+          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
         >
           {action.label}
         </button>
@@ -105,7 +105,7 @@ function IntegrationGroup({
 }): JSX.Element {
   return (
     <section>
-      <p className="mb-1 text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+      <p className="mb-1 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
         {title}
       </p>
       <p className="mb-2 text-xs text-[var(--muted-foreground-2)]">{hint}</p>
@@ -850,9 +850,9 @@ function PersonalIntegrationsView({
                 <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {AGENT_TEMPLATES.map((template) => (
                     <article key={template.id} className="flex min-h-44 flex-col rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-4">
-                      <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[11px] uppercase text-[var(--muted-foreground-2)]">{template.categories[0]}</span></div>
+                      <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[12px] uppercase text-[var(--muted-foreground-2)]">{template.categories[0]}</span></div>
                       <p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{template.description}</p>
-                      <p className="mt-3 font-mono text-[11px] text-[var(--muted-foreground-2)]">{template.skills.slice(0, 3).join(" · ") || "Role instructions"}</p>
+                      <p className="mt-3 font-mono text-[12px] text-[var(--muted-foreground-2)]">{template.skills.slice(0, 3).join(" · ") || "Role instructions"}</p>
                       <button type="button" onClick={() => onNavigate?.("custom-agents")} className="mt-auto inline-flex min-h-11 items-center justify-center border border-[var(--primary)] px-3 pt-0 text-xs font-semibold text-[var(--primary)] disabled:opacity-50" disabled={!onNavigate}>Open in Agents</button>
                     </article>
                   ))}
@@ -902,7 +902,7 @@ function PersonalIntegrationsView({
           <McpCoworkerPanel onOpenAgents={() => onNavigate?.("agents")} />
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+            <span className="text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
               Search integrations
             </span>
             <input
@@ -937,13 +937,13 @@ function PersonalIntegrationsView({
               <p>Open pull requests and react to repo events. PAT or GitHub App installation tokens (multi-repo).</p>
               {status && !(status.github.publish && status.github.webhookSecret) ? (
                 <>
-                <p className="mt-0.5 text-[11px]">
+                <p className="mt-0.5 text-[12px]">
                   {status.github.publish
                     ? "Publishing access is saved. Add webhook verification so repository events can trigger automations."
                     : "Connect GitHub in your deployment settings, then add webhook verification for repository events."}
                   {status.github.app ? " GitHub App access detected." : null}
                 </p>
-                <details className="mt-1 text-[11px] text-[var(--muted-foreground-2)]">
+                <details className="mt-1 text-[12px] text-[var(--muted-foreground-2)]">
                   <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
                   <code className="mt-1 block font-mono">GITHUB_TOKEN or GitHub App credentials; GITHUB_WEBHOOK_SECRET</code>
                 </details>
@@ -963,10 +963,10 @@ function PersonalIntegrationsView({
             >
               <p>Agent sessions: delegate an issue to Shiba and stream progress back via agent activities.</p>
               <>
-              <p className="mt-0.5 text-[11px]">
+              <p className="mt-0.5 text-[12px]">
                 Needs a Linear webhook, an API token, and a default repository. Live workspace access is not verified here.
               </p>
-              <details className="mt-1 text-[11px] text-[var(--muted-foreground-2)]">
+              <details className="mt-1 text-[12px] text-[var(--muted-foreground-2)]">
                 <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
                 <code className="mt-1 block font-mono">LINEAR_WEBHOOK_SECRET / LINEAR_DEFAULT_REPO_URL</code>
               </details>
@@ -990,11 +990,11 @@ function PersonalIntegrationsView({
               }
             >
               <p>Approve runs and talk to your employees from Slack.</p>
-              <p className="mt-0.5 text-[11px]">
+              <p className="mt-0.5 text-[12px]">
                 Requires credentials from a real Slack app. Present credential values do not prove live Slack access or delivery.
               </p>
               {status && !(status.slack.signingSecret && status.slack.botToken) ? (
-                <p className="mt-0.5 text-[11px]">
+                <p className="mt-0.5 text-[12px]">
                   {status.slack.signingSecret || status.slack.botToken
                     ? "Setup is partially complete — finish it in your deployment settings."
                     : "Not set up yet — connect a Slack app in your deployment settings."}
@@ -1009,7 +1009,7 @@ function PersonalIntegrationsView({
               action={{ label: "Open BotFather ↗", href: "https://t.me/BotFather" }}
             >
               <p>Send tasks and approvals through a Telegram bot.</p>
-              <p className="mt-0.5 text-[11px]">
+              <p className="mt-0.5 text-[12px]">
                 Set up by your deployment operator — the dashboard can&apos;t verify it.
               </p>
             </IntegrationRow>
@@ -1034,7 +1034,7 @@ function PersonalIntegrationsView({
               data-testid="integration-teams"
             >
               <p>Queue repository tasks, approve them with Adaptive Cards, and receive the run result in the originating Teams conversation.</p>
-              <p className="mt-0.5 text-[11px]">
+              <p className="mt-0.5 text-[12px]">
                 Requires deployment Teams settings, a native workspace owner enabling the connection, and app installation in Teams. Teams execution uses the deployment runtime and does not open pull requests from Teams approvals.
               </p>
             </IntegrationRow>
@@ -1065,11 +1065,11 @@ function PersonalIntegrationsView({
               }
             >
               <p>Inbound mail triage and drafts; outbound sends wait for your approval.</p>
-              <p className="mt-0.5 text-[11px]">
+              <p className="mt-0.5 text-[12px]">
                 A registered mailbox is local configuration only. Cloudflare Email Routing must deliver it to this Worker, and live delivery is not verified here.
               </p>
               {mailboxList && mailboxList.length > 0 ? (
-                <p className="mt-0.5 font-mono text-[11px]">
+                <p className="mt-0.5 font-mono text-[12px]">
                   {mailboxList
                     .slice(0, 4)
                     .map((mailbox) => mailbox.address)

@@ -257,7 +257,7 @@ export function WorkPeek(props: WorkPeekProps) {
     <WorkDetailModal label={`Work inspector: ${task.title}`} onClose={onClose}>
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-1)] p-4">
         <div className="min-w-0">
-          <p className="break-all font-mono text-[11px] uppercase text-[var(--muted-foreground-2)]">
+          <p className="break-all font-mono text-[12px] uppercase text-[var(--muted-foreground-2)]">
             {task.kind} · {task.id}
           </p>
           <h2 className="mt-1 break-words font-serif text-2xl">{task.title}</h2>

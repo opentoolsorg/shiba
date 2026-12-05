@@ -100,7 +100,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
         {unreadCount > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute -right-1 -top-1 flex size-4 items-center justify-center bg-[var(--navy)] font-mono text-[11px] font-bold text-[var(--paper-title-fg)]"
+            className="absolute -right-1 -top-1 flex size-4 items-center justify-center bg-[var(--navy)] font-mono text-[12px] font-bold text-[var(--paper-title-fg)]"
           >
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
@@ -115,7 +115,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
           className="absolute right-0 z-50 mt-2 block max-h-none w-[min(22rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-none border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--sh-card)]"
         >
           <header className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-2">
-            <p className="font-mono text-[11px] text-[var(--ink-2)]">Notifications</p>
+            <p className="font-mono text-[12px] text-[var(--ink-2)]">Notifications</p>
             <DialogClose
               aria-label="Close notifications"
               className="min-h-11 min-w-11 flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -131,7 +131,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
           <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-2">
             <div className="flex gap-1" role="group" aria-label="Filter notifications">
               {[false, true].map((needsOnly) => (
-                <button key={String(needsOnly)} type="button" aria-pressed={needsYouOnly === needsOnly} onClick={() => setNeedsYouOnly(needsOnly)} className={`min-h-11 px-2 text-[11px] font-semibold uppercase ${needsYouOnly === needsOnly ? "text-[var(--ink)]" : "text-[var(--ink-2)]"}`}>
+                <button key={String(needsOnly)} type="button" aria-pressed={needsYouOnly === needsOnly} onClick={() => setNeedsYouOnly(needsOnly)} className={`min-h-11 px-2 text-[12px] font-semibold uppercase ${needsYouOnly === needsOnly ? "text-[var(--ink)]" : "text-[var(--ink-2)]"}`}>
                   {needsOnly ? "Needs you" : "All"}
                 </button>
               ))}
@@ -160,7 +160,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
                         {item.body ? (
                           <p className="mt-0.5 line-clamp-2 text-xs text-[var(--ink-2)]">{item.body}</p>
                         ) : null}
-                        <p className="mt-1 font-mono text-[11px] text-[var(--ink-2)]">
+                        <p className="mt-1 font-mono text-[12px] text-[var(--ink-2)]">
                           {new Date(item.createdAt).toLocaleString()}
                         </p>
                       </div>

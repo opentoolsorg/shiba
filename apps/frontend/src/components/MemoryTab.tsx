@@ -497,7 +497,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
               <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-[var(--muted-foreground-1)]">
                 {viewMode === "facts" ? (
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[11px] font-mono">Source:</span>
+                    <span className="text-[12px] font-mono">Source:</span>
                     {["all", ...availableSources].map((src) => (
                       <button
                         key={src}
@@ -518,7 +518,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
 
                 {availableAgents.length > 1 ? (
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-mono">Employee:</span>
+                    <span className="text-[12px] font-mono">Employee:</span>
                     <select
                       value={agentFilter}
                       onChange={(e) => setAgentFilter(e.target.value)}
@@ -706,7 +706,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                   return (
                     <Fragment key={fact.id}>
                       {!previous || memoryDateLabel(previous.created_at) !== dateLabel ? (
-                        <li className="mt-3 text-[11px] font-medium text-[var(--muted-foreground-2)]">
+                        <li className="mt-3 text-[12px] font-medium text-[var(--muted-foreground-2)]">
                           {dateLabel}
                         </li>
                       ) : null}
@@ -751,25 +751,25 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                         )}
 
                         <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                          <span className="text-[11px] border border-[var(--border-1)] bg-[var(--surface-subtle)] text-[var(--muted-foreground-2)] rounded-full px-2 py-0.5">
+                          <span className="text-[12px] border border-[var(--border-1)] bg-[var(--surface-subtle)] text-[var(--muted-foreground-2)] rounded-full px-2 py-0.5">
                             {fact.source}
                           </span>
 
-                          <span className="text-[11px] text-[var(--muted-foreground-2)] bg-[var(--surface-subtle)] border border-[var(--border-1)] px-2 py-0.5 rounded-full">
+                          <span className="text-[12px] text-[var(--muted-foreground-2)] bg-[var(--surface-subtle)] border border-[var(--border-1)] px-2 py-0.5 rounded-full">
                             @{fact.agent}
                           </span>
 
                           <time
                             dateTime={new Date(fact.created_at).toISOString()}
                             title={new Date(fact.created_at).toLocaleString()}
-                            className="text-[11px] font-mono text-[var(--muted-foreground-1)]"
+                            className="text-[12px] font-mono text-[var(--muted-foreground-1)]"
                           >
                             {formatTimeAgo(fact.created_at)}
                           </time>
 
                           {scoreText !== "" ? (
                             <span
-                              className="text-[11px] font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-2 py-0.5 rounded-md font-semibold"
+                              className="text-[12px] font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-2 py-0.5 rounded-md font-semibold"
                               title={`Relevance score: ${scoreText}`}
                             >
                               Score {scoreText}
@@ -890,7 +890,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                             expanded ? "rotate-90" : ""
                           }`}
                         />
-                        <span className="text-[11px] font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-1.5 py-0.5 rounded-md font-semibold">
+                        <span className="text-[12px] font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-1.5 py-0.5 rounded-md font-semibold">
                           @{session.agent}
                         </span>
                         <span className="font-mono text-xs text-[var(--fg)] truncate flex-1">
@@ -899,14 +899,14 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                         <time
                           dateTime={new Date(session.started_at).toISOString()}
                           title={new Date(session.started_at).toLocaleString()}
-                          className="text-[11px] font-mono text-[var(--muted-foreground-1)] shrink-0 ml-auto"
+                          className="text-[12px] font-mono text-[var(--muted-foreground-1)] shrink-0 ml-auto"
                         >
                           {formatTimeAgo(session.started_at)}
                         </time>
                       </button>
                       {expanded ? (
                         <div className="px-3 pb-3 pt-1 border-t border-[var(--border-1)] flex flex-col gap-2">
-                          <div className="flex items-center justify-between text-[11px] font-mono text-[var(--muted-foreground-1)]">
+                          <div className="flex items-center justify-between text-[12px] font-mono text-[var(--muted-foreground-1)]">
                             <span>Started: {new Date(session.started_at).toLocaleString()}</span>
                             <span>ID: {session.id}</span>
                           </div>

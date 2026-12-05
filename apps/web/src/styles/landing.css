@@ -2,7 +2,7 @@
  * Landing design tokens and shared primitives.
  * Everything is scoped to the `.landing` wrapper so marketing pages can opt in
  * without touching the global theme. Theme resolution mirrors MarketingPage:
- * an explicit html[data-theme] wins; without it, the system preference applies.
+ * html[data-theme] decides; with no stored preference the page is light.
  */
 
 .landing {
@@ -21,6 +21,13 @@
   --lp-ctafg: var(--accent-contrast);
   --lp-logowell: var(--surface-subtle);
 
+  /* Elevation: a hairline ring for structure plus two soft, layered shadows. */
+  --lp-elev: 0 1px 1px color-mix(in srgb, var(--foreground) 3%, transparent), 0 2px 6px -2px color-mix(in srgb, var(--foreground) 5%, transparent), 0 24px 48px -32px color-mix(in srgb, var(--foreground) 20%, transparent);
+  --lp-elev-hover: 0 1px 1px color-mix(in srgb, var(--foreground) 3%, transparent), 0 4px 12px -4px color-mix(in srgb, var(--foreground) 7%, transparent), 0 30px 56px -34px color-mix(in srgb, var(--foreground) 26%, transparent);
+  /* Concentric radii: an inner radius is the outer radius minus the padding. */
+  --lp-radius-outer: var(--radius-card-lg);
+  --lp-radius-inner: var(--radius-card);
+
   --lp-font-sans: var(--font-sans);
   --lp-font-mono: var(--font-mono);
   --lp-font-display: var(--font-display);
@@ -37,13 +44,10 @@
 
 html[data-theme='dark'] .landing {
   color-scheme: dark;
+  --lp-elev: 0 1px 1px color-mix(in srgb, var(--canvas-deep) 40%, transparent), 0 2px 6px -2px color-mix(in srgb, var(--canvas-deep) 40%, transparent), 0 24px 48px -28px color-mix(in srgb, var(--canvas-deep) 70%, transparent);
+  --lp-elev-hover: 0 1px 1px color-mix(in srgb, var(--canvas-deep) 40%, transparent), 0 4px 12px -4px color-mix(in srgb, var(--canvas-deep) 50%, transparent), 0 30px 56px -28px color-mix(in srgb, var(--canvas-deep) 80%, transparent);
 }
 
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme='light']) .landing {
-    color-scheme: dark;
-  }
-}
 
 .catalog-card-top span:first-child { color: var(--lp-accent); border-color: color-mix(in srgb, var(--lp-accent) 34%, var(--lp-line2)); }
 .detail-metrics span:first-child, .catalog-metrics span:first-child { color: var(--lp-accent); border-color: color-mix(in srgb, var(--lp-accent) 34%, var(--lp-line)); }
@@ -92,13 +96,25 @@ html[data-theme='dark'] .landing {
 .lp-h2 {
   margin: 0;
   color: var(--lp-ink);
-  font: 600 48px/1.05 var(--lp-font-sans);
-  letter-spacing: -0.04em;
+  font: 550 clamp(32px, 3.8vw, 46px)/1.06 var(--lp-font-sans);
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
+/* Section header block: heading plus optional lead, with one rhythm for every page. */
+.lp-section-head { max-width: 46rem; margin-bottom: 40px; }
+.lp-section-head .lp-lead { margin: 16px 0 0; }
+
+/* Elevated surface. Use for cards and tables; the ring is the structure, the shadow the lift. */
+.lp-surface {
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius-outer);
+  background: var(--lp-raised);
+  box-shadow: var(--lp-elev);
+}
+
 @media (max-width: 700px) {
-  .lp-h2 { font-size: 36px; }
+  .lp-section-head { margin-bottom: 28px; }
 }
 
 /* Buttons */
@@ -117,13 +133,13 @@ html[data-theme='dark'] .landing {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color 0.15s var(--ease-out), border-color 0.15s var(--ease-out), filter 0.15s var(--ease-out), transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
 }
 
 .lp-btn-primary {
   background: var(--lp-accent);
   color: var(--lp-onaccent);
-  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 16px -10px color-mix(in srgb, var(--lp-accent) 25%, transparent);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.06), 0 6px 16px -10px color-mix(in srgb, var(--lp-accent) 40%, transparent);
 }
 
 .lp-btn-secondary {
@@ -152,7 +168,7 @@ html[data-theme='dark'] .landing {
   .lp-card-lift:hover {
     transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--lp-accent) 22%, var(--lp-line));
-    box-shadow: 0 10px 22px -18px color-mix(in srgb, var(--lp-ink) 32%, transparent);
+    box-shadow: var(--lp-elev-hover);
   }
 }
 
@@ -198,4 +214,9 @@ html[data-theme='dark'] .landing {
 
 @media (prefers-reduced-motion: reduce) {
   .lp-btn, .lp-card-lift { transition: none; }
+  .lp-btn-primary:hover, .lp-btn-secondary:hover { transform: none; }
 }
+
+/* Typography rhythm for every landing-wrapped page: balanced headings, even body lines. */
+.landing :is(h1, h2, h3) { text-wrap: balance; }
+.landing p { text-wrap: pretty; }

@@ -223,7 +223,7 @@ export function ChatsPanel({
                     {session.title || "Untitled session"}
                   </span>
                   {session.agent ? (
-                    <span className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-tight opacity-80">
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[12px] leading-tight opacity-80">
                       <AgentAvatar id={session.agent.id} name={session.agent.name} size={14} decorative />
                       <span className="truncate">{session.agent.name}</span>
                     </span>
@@ -318,7 +318,7 @@ export function ChatsPanel({
                     {channel.title}
                   </span>
                   {channel.memberCount !== undefined && channel.memberCount > 1 ? (
-                    <span className="text-[11px] font-mono text-[var(--muted-foreground-3)] shrink-0">
+                    <span className="text-[12px] font-mono text-[var(--muted-foreground-3)] shrink-0">
                       {channel.memberCount}
                     </span>
                   ) : null}
@@ -351,7 +351,7 @@ export function ChatsPanel({
                         {activity.title}
                       </p>
                       {activity.description ? (
-                        <p className="truncate text-[11px] text-[var(--muted-foreground-1)] mt-0.5">
+                        <p className="truncate text-[12px] text-[var(--muted-foreground-1)] mt-0.5">
                           {activity.description}
                         </p>
                       ) : null}

@@ -58,7 +58,7 @@ function formatDuration(ms: number): string {
 function MetricCard({ label, value, sub }: { label: string; value: string; sub: string }): JSX.Element {
   return (
     <div className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4">
-      <p className="text-[11px] font-medium text-[var(--muted-foreground-1)]">{label}</p>
+      <p className="text-[12px] font-medium text-[var(--muted-foreground-1)]">{label}</p>
       <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--fg)]">{value}</p>
       <p className="mt-1 text-[12px] text-[var(--muted-foreground-1)]">{sub}</p>
     </div>
@@ -88,7 +88,7 @@ function BreakdownCard({
           <div className="flex flex-col gap-2 px-3 py-2">
             {rows.map((row) => (
               <div key={row.label} className="flex min-h-10 items-center gap-3 border-b border-[var(--border-1)] last:border-b-0 py-1">
-                <span className="w-36 shrink-0 truncate font-mono text-[11px] text-[var(--fg)]" title={row.label}>
+                <span className="w-36 shrink-0 truncate font-mono text-[12px] text-[var(--fg)]" title={row.label}>
                   {row.label}
                 </span>
                 <div className="h-2 flex-1 rounded-full bg-[var(--panel)] overflow-hidden">
@@ -97,7 +97,7 @@ function BreakdownCard({
                     style={{ width: `${Math.round((row.count / max) * 100)}%` }}
                   />
                 </div>
-                <span className="w-10 shrink-0 text-right font-mono text-[11px] text-[var(--muted-foreground-1)]">{row.count}</span>
+                <span className="w-10 shrink-0 text-right font-mono text-[12px] text-[var(--muted-foreground-1)]">{row.count}</span>
               </div>
             ))}
           </div>
@@ -310,7 +310,7 @@ export function AnalyticsView({
             <header className="flex items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-3">
               <div>
                 <h3 className="text-xs font-semibold text-[var(--fg)]">Runs</h3>
-                <p className="text-[11px] text-[var(--muted-foreground-1)]">
+                <p className="text-[12px] text-[var(--muted-foreground-1)]">
                   {tableRuns.length === tableRunCount
                     ? `${tableRunCount} run${tableRunCount === 1 ? "" : "s"}`
                     : `Showing ${tableRuns.length} of ${tableRunCount}`}
@@ -359,26 +359,26 @@ export function AnalyticsView({
                           className="h-11 border-b border-[var(--border-1)] last:border-b-0 hover:bg-[var(--panel)] aria-[current=true]:bg-[var(--surface-muted)] focus:outline-2 focus:-outline-offset-2 focus:outline-[var(--ring)]"
                         >
                           <td className="px-4 py-2">
-                            <div className="font-mono text-[11px] text-[var(--fg)]">{run.runId.slice(0, 8)}</div>
-                            <div className="max-w-56 truncate text-[11px] text-[var(--muted-foreground-1)]" title={run.task}>
+                            <div className="font-mono text-[12px] text-[var(--fg)]">{run.runId.slice(0, 8)}</div>
+                            <div className="max-w-56 truncate text-[12px] text-[var(--muted-foreground-1)]" title={run.task}>
                               {run.task}
                             </div>
                           </td>
-                          <td className="px-4 py-2 font-mono text-[11px] text-[var(--muted-foreground-1)]">{parseRepoName(run.repoUrl)}</td>
+                          <td className="px-4 py-2 font-mono text-[12px] text-[var(--muted-foreground-1)]">{parseRepoName(run.repoUrl)}</td>
                           <td className="px-4 py-2">
-                            <span className={`inline-block rounded border px-2 py-0.5 text-[11px] font-medium ${statusChipClass(run.status)}`}>
+                            <span className={`inline-block rounded border px-2 py-0.5 text-[12px] font-medium ${statusChipClass(run.status)}`}>
                               {statusLabel(run.status)}
                             </span>
                           </td>
-                          <td className="px-4 py-2 font-mono text-[11px] text-[var(--muted-foreground-1)]">{run.route?.harness ?? "—"}</td>
-                          <td className="px-4 py-2 font-mono text-[11px] text-[var(--muted-foreground-1)]">{run.runtime ?? "sandbox"}</td>
-                          <td className="px-4 py-2 font-mono text-[11px] text-[var(--muted-foreground-1)]">
+                          <td className="px-4 py-2 font-mono text-[12px] text-[var(--muted-foreground-1)]">{run.route?.harness ?? "—"}</td>
+                          <td className="px-4 py-2 font-mono text-[12px] text-[var(--muted-foreground-1)]">{run.runtime ?? "sandbox"}</td>
+                          <td className="px-4 py-2 font-mono text-[12px] text-[var(--muted-foreground-1)]">
                             {duration !== null ? formatDuration(duration) : run.status === "running" || run.status === "pending" ? "in flight" : "—"}
                           </td>
-                          <td className="px-4 py-2 font-mono text-[11px] text-[var(--muted-foreground-1)]" data-testid="run-usage-cell">
+                          <td className="px-4 py-2 font-mono text-[12px] text-[var(--muted-foreground-1)]" data-testid="run-usage-cell">
                             {formatRunUsageLine(run) ?? "—"}
                           </td>
-                          <td className="px-4 py-2 font-mono text-[11px] text-[var(--muted-foreground-1)]">{formatTimeAgo(run.createdAt)}</td>
+                          <td className="px-4 py-2 font-mono text-[12px] text-[var(--muted-foreground-1)]">{formatTimeAgo(run.createdAt)}</td>
                           <td className="px-4 py-2">
                             {run.pullUrl ? (
                               <a
@@ -390,7 +390,7 @@ export function AnalyticsView({
                                 Open PR
                               </a>
                             ) : (
-                              <span className="font-mono text-[11px] text-[var(--muted-foreground-1)]">—</span>
+                              <span className="font-mono text-[12px] text-[var(--muted-foreground-1)]">—</span>
                             )}
                           </td>
                         </tr>
@@ -402,7 +402,7 @@ export function AnalyticsView({
             )}
           </section>
 
-          <p className="text-[11px] text-[var(--muted-foreground-1)]">
+          <p className="text-[12px] text-[var(--muted-foreground-1)]">
             Statuses roll up the registry vocabulary — <ToneChip tone="ok" label="completed" /> counts toward the
             success rate; error, aborted, cancelled, and unknown count toward the error family.
           </p>
@@ -485,7 +485,7 @@ function UsageSection({
       <header className="flex items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-3">
         <div>
           <h3 className="text-xs font-semibold text-[var(--fg)]">Token usage &amp; budget</h3>
-          <p className="text-[11px] text-[var(--muted-foreground-1)]">
+          <p className="text-[12px] text-[var(--muted-foreground-1)]">
             Harness-reported usage by day, in UTC. Missing usage is not zero cost.
           </p>
         </div>
@@ -568,9 +568,9 @@ function UsageReportBody({ report, sessionId, sessionApiAvailable, onUsageSaved,
         <div className="rounded-xl border border-[var(--border-1)] bg-[var(--panel)] px-4 py-3">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-xs font-semibold text-[var(--fg)]">Computer time · 7 days</span>
-            <span className="font-mono text-[11px] text-[var(--muted-foreground-1)]">{usdCost(weekComputeUsd)}</span>
+            <span className="font-mono text-[12px] text-[var(--muted-foreground-1)]">{usdCost(weekComputeUsd)}</span>
           </div>
-          <p className="mt-1.5 text-[11px] text-[var(--muted-foreground-1)]">
+          <p className="mt-1.5 text-[12px] text-[var(--muted-foreground-1)]">
             The cost of the cloud computers your runs used — an estimate based on machine size, reported while each machine runs.
           </p>
         </div>
@@ -582,7 +582,7 @@ function UsageReportBody({ report, sessionId, sessionApiAvailable, onUsageSaved,
         <div className="rounded-xl border border-[var(--border-1)] bg-[var(--panel)] px-4 py-3">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-xs font-semibold text-[var(--fg)]">Daily budget</span>
-            <span className="font-mono text-[11px] text-[var(--muted-foreground-1)]">
+            <span className="font-mono text-[12px] text-[var(--muted-foreground-1)]">
               {spentToday === undefined ? "no spend reported" : usdCost(spentToday)} of {usdCost(budget)}
             </span>
           </div>
@@ -592,7 +592,7 @@ function UsageReportBody({ report, sessionId, sessionApiAvailable, onUsageSaved,
               style={{ width: `${spentPct}%` }}
             />
           </div>
-          <p className="mt-1.5 text-[11px] text-[var(--muted-foreground-1)]">
+          <p className="mt-1.5 text-[12px] text-[var(--muted-foreground-1)]">
             USAGE_BUDGET_USD — today&apos;s reported cost against the configured daily budget.
             {onOpenSettings ? <>{" "}
               <button type="button" onClick={() => onOpenSettings("deployment")} className="font-medium text-[var(--fg)] underline underline-offset-2">Deployment settings</button>
@@ -614,12 +614,12 @@ function UsageReportBody({ report, sessionId, sessionApiAvailable, onUsageSaved,
                 key={`${group.harness ?? ""}/${group.provider ?? ""}/${group.role ?? ""}`}
                 className="flex items-baseline justify-between gap-3 border-b border-[var(--border-1)] pb-2 last:border-b-0"
               >
-                <span className="font-mono text-[11px] text-[var(--fg)]">
+                <span className="font-mono text-[12px] text-[var(--fg)]">
                   {group.harness ?? "not recorded"}
                   {group.provider !== null ? <span className="text-[var(--muted-foreground-1)]"> · {group.provider}</span> : null}
                   {group.role !== null ? <span className="text-[var(--muted-foreground-1)]"> · {group.role}</span> : null}
                 </span>
-                <span className="text-right font-mono text-[11px] text-[var(--muted-foreground-1)]">
+                <span className="text-right font-mono text-[12px] text-[var(--muted-foreground-1)]">
                   {tokenTotalLabel(group.inputTokens, group.outputTokens)}
                   {group.costUsd !== undefined ? ` · ${usdCost(group.costUsd)}` : ""}
                   {` · ${group.runs} run${group.runs === 1 ? "" : "s"}`}
@@ -646,8 +646,8 @@ function BudgetPeriodBar({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[11px] text-[var(--muted-foreground-1)]">{label}</span>
-        <span className="font-mono text-[11px] text-[var(--muted-foreground-1)]">
+        <span className="text-[12px] text-[var(--muted-foreground-1)]">{label}</span>
+        <span className="font-mono text-[12px] text-[var(--muted-foreground-1)]">
           {usdCost(spentUsd)} of {budgetLimitLabel(limitUsd)}
         </span>
       </div>
@@ -723,7 +723,7 @@ function BudgetLimitsCard({ budget, sessionId, sessionApiAvailable, onSaved }: {
       </div>
 
       {budget.blocked ? (
-        <p className="mt-2 rounded-md bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-700 dark:text-rose-300">
+        <p className="mt-2 rounded-md bg-rose-500/10 px-3 py-2 text-[12px] font-medium text-rose-700 dark:text-rose-300">
           Spending limit reached — new runs are paused until tomorrow or until you raise the limit.
         </p>
       ) : null}
@@ -732,11 +732,11 @@ function BudgetLimitsCard({ budget, sessionId, sessionApiAvailable, onSaved }: {
         <BudgetPeriodBar label="Today" spentUsd={budget.today.totalUsd} limitUsd={policy.dailyLimitUsd} />
         <BudgetPeriodBar label="This month" spentUsd={budget.month.totalUsd} limitUsd={policy.monthlyLimitUsd} />
         {policy.perRunLimitUsd !== null ? (
-          <p className="text-[11px] text-[var(--muted-foreground-1)]">
+          <p className="text-[12px] text-[var(--muted-foreground-1)]">
             A single run may not cost more than {usdCost(policy.perRunLimitUsd)}.
           </p>
         ) : null}
-        <p className="text-[11px] text-[var(--muted-foreground-1)]">
+        <p className="text-[12px] text-[var(--muted-foreground-1)]">
           When a run would go over a limit it {policy.onExceed === "stop" ? "stops" : "pauses and asks for your approval"} — this limit is enforced, not just shown.
         </p>
       </div>
@@ -744,32 +744,32 @@ function BudgetLimitsCard({ budget, sessionId, sessionApiAvailable, onSaved }: {
       {editing ? (
         <div className="mt-3 flex flex-col gap-2 border-t border-[var(--border-1)] pt-3">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <label className="text-[11px] text-[var(--muted-foreground-1)]">
+            <label className="text-[12px] text-[var(--muted-foreground-1)]">
               Most to spend per day ($)
               <input className={budgetInputClass} inputMode="decimal" placeholder="No limit" value={daily} onChange={(e) => setDaily(e.target.value)} />
             </label>
-            <label className="text-[11px] text-[var(--muted-foreground-1)]">
+            <label className="text-[12px] text-[var(--muted-foreground-1)]">
               Most to spend per month ($)
               <input className={budgetInputClass} inputMode="decimal" placeholder="No limit" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
             </label>
-            <label className="text-[11px] text-[var(--muted-foreground-1)]">
+            <label className="text-[12px] text-[var(--muted-foreground-1)]">
               Most for one run ($)
               <input className={budgetInputClass} inputMode="decimal" placeholder="No limit" value={perRun} onChange={(e) => setPerRun(e.target.value)} />
             </label>
           </div>
           <fieldset className="flex flex-wrap items-center gap-3">
             <legend className="sr-only">When a run would go over a limit</legend>
-            <label className="flex items-center gap-1.5 text-[11px] text-[var(--fg)]">
+            <label className="flex items-center gap-1.5 text-[12px] text-[var(--fg)]">
               <input type="radio" name="onExceed" checked={onExceed === "stop"} onChange={() => setOnExceed("stop")} />
               Stop it
             </label>
-            <label className="flex items-center gap-1.5 text-[11px] text-[var(--fg)]">
+            <label className="flex items-center gap-1.5 text-[12px] text-[var(--fg)]">
               <input type="radio" name="onExceed" checked={onExceed === "ask"} onChange={() => setOnExceed("ask")} />
               Pause it and ask me first
             </label>
           </fieldset>
           {saveError !== null ? (
-            <p className="text-[11px] text-rose-600 dark:text-rose-400">Couldn&apos;t save: {saveError}</p>
+            <p className="text-[12px] text-rose-600 dark:text-rose-400">Couldn&apos;t save: {saveError}</p>
           ) : null}
           <div>
             <button type="button" className={viewButtonClass} disabled={saving} onClick={save}>
@@ -778,7 +778,7 @@ function BudgetLimitsCard({ budget, sessionId, sessionApiAvailable, onSaved }: {
           </div>
         </div>
       ) : saved ? (
-        <p className="mt-2 text-[11px] text-emerald-600 dark:text-emerald-400">Limits saved.</p>
+        <p className="mt-2 text-[12px] text-emerald-600 dark:text-emerald-400">Limits saved.</p>
       ) : null}
     </div>
   );

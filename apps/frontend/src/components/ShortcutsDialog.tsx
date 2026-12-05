@@ -106,7 +106,7 @@ export function ShortcutsDialog({
         <DialogBody className="space-y-5">
           {KEYBOARD_SHORTCUT_GROUPS.map((group) => (
             <section key={group.group} aria-label={group.group}>
-              <h4 className="text-[11px] font-semibold text-[var(--muted-foreground-1)] mb-2">
+              <h4 className="text-[12px] font-semibold text-[var(--muted-foreground-1)] mb-2">
                 {group.group}
               </h4>
               <ul className="divide-y divide-[#e4e4e7]/60 dark:divide-zinc-800/60 rounded-lg border border-[var(--border-1)] bg-[var(--panel)]">
@@ -118,7 +118,7 @@ export function ShortcutsDialog({
                     <span className="text-[var(--fg)]">
                       {row.label}
                     </span>
-                    <kbd className="inline-flex items-center justify-center min-w-6 px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--fg)] bg-[var(--card)] border border-[var(--border-1)] rounded shadow-2xs">
+                    <kbd className="inline-flex items-center justify-center min-w-6 px-1.5 py-0.5 font-mono text-[12px] font-medium text-[var(--fg)] bg-[var(--card)] border border-[var(--border-1)] rounded shadow-2xs">
                       {row.keys}
                     </kbd>
                   </li>

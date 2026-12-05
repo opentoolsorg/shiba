@@ -443,7 +443,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
       </label>
       <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
         REFERENCE URL{" "}
-        <span className="font-sans text-[11px] text-[var(--muted-foreground-1)]">
+        <span className="font-sans text-[12px] text-[var(--muted-foreground-1)]">
           (optional provenance link; never fetched)
         </span>
         <input
@@ -492,7 +492,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
       <header className="overflow-hidden border border-[var(--line)] bg-[var(--card)] shadow-[var(--shadow-card)]">
         <div className="flex items-center justify-between border-b border-[var(--border-1)] bg-[var(--surface-subtle)] px-4 py-2.5 text-xs font-mono text-[var(--muted-foreground-1)]">
           <span>WORKSPACE MEMORY · OWNER PRIVATE</span>
-          <button className="text-[11px] underline hover:text-[var(--fg)] transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]" onClick={() => void load()} type="button">
+          <button className="text-[12px] underline hover:text-[var(--fg)] transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]" onClick={() => void load()} type="button">
             Sync
           </button>
         </div>
@@ -521,7 +521,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
           <button key={tool.label} type="button" onClick={() => goToSection(tool.section.current)}
             className="min-h-16 min-w-0 border border-[var(--line)] bg-[var(--card)] p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--navy)]">
             <span className="block text-xs font-medium text-[var(--ink)]">{tool.label}</span>
-            <span className="mt-1 block text-[11px] text-[var(--ink-2)]">{tool.detail}</span>
+            <span className="mt-1 block text-[12px] text-[var(--ink-2)]">{tool.detail}</span>
           </button>
         ))}
       </nav>
@@ -625,9 +625,9 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
                   >
                     <div className="flex justify-between gap-2">
                       <h4 className="font-semibold text-[13px] text-[var(--fg)]">{hit.title}</h4>
-                      <span className="font-mono text-[11px] text-[var(--muted-foreground-1)]">{Math.round(hit.score * 100)}%</span>
+                      <span className="font-mono text-[12px] text-[var(--muted-foreground-1)]">{Math.round(hit.score * 100)}%</span>
                     </div>
-                    <p className="text-[11px] font-mono uppercase text-[var(--muted-foreground-1)]">
+                    <p className="text-[12px] font-mono uppercase text-[var(--muted-foreground-1)]">
                       {hit.kind} · untrusted source text
                     </p>
                     {hit.citations?.map((citation) => <p key={`${citation.version}:${citation.lineStart}`} className="text-xs break-all text-[var(--muted-foreground-1)]">v{citation.version} · line {citation.lineStart}{citation.section ? ` · ${citation.section}` : ""}{citation.textTruncated ? " · excerpt" : ""} · SHA-256 {citation.sha256}</p>)}
@@ -791,7 +791,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
       <section ref={sourcesSection} tabIndex={-1} aria-label="Saved memory sources" className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold text-[var(--fg)]">Sources you control</h3>
-          <span className="font-mono text-[11px] text-[var(--muted-foreground-1)]">{sources.length} stored</span>
+          <span className="font-mono text-[12px] text-[var(--muted-foreground-1)]">{sources.length} stored</span>
         </div>
         {loading ? <MemoriesLoadingState /> : sources.length === 0 ? (
           <EmptyState
@@ -812,7 +812,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h4 className="font-semibold text-[13px] text-[var(--fg)]">{source.title}</h4>
-                    <p className="font-mono text-[11px] uppercase text-[var(--muted-foreground-1)]">
+                    <p className="font-mono text-[12px] uppercase text-[var(--muted-foreground-1)]">
                       {source.kind} · {state} ·{" "}
                       {source.retentionDays === null
                         ? "manual deletion"

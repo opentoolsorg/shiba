@@ -1,0 +1,73 @@
+---
+interface Props {
+	code: string;
+}
+
+const { code } = Astro.props;
+---
+<div class="mp-code" data-copy-root>
+	<pre tabindex="0"><code>{code}</code></pre>
+	<button type="button" class="mp-copy" data-copy={code} aria-label="Copy to clipboard">
+		<span data-copy-label>Copy</span>
+	</button>
+	<span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+</div>
+
+<script>
+	for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+		const root = button.closest('[data-copy-root]');
+		const label = button.querySelector('[data-copy-label]');
+		const status = root?.querySelector('[data-copy-status]');
+		let timer: number | undefined;
+		button.addEventListener('click', async () => {
+			let ok = true;
+			try {
+				await navigator.clipboard.writeText(button.dataset.copy ?? '');
+			} catch {
+				ok = false;
+			}
+			if (label) label.textContent = ok ? 'Copied' : 'Copy failed';
+			if (status) status.textContent = ok ? 'Copied to clipboard' : 'Copy failed. Select the text and copy it manually.';
+			window.clearTimeout(timer);
+			timer = window.setTimeout(() => {
+				if (label) label.textContent = 'Copy';
+				if (status) status.textContent = '';
+			}, 2000);
+		});
+	}
+</script>
+
+<style>
+	.mp-code { position: relative; }
+	pre {
+		margin: 0;
+		padding: 12px 72px 12px 14px;
+		overflow-x: auto;
+		border-radius: 12px;
+		background: var(--surface-muted);
+		color: var(--foreground);
+		font: 13px/20px var(--font-mono, 'Geist Mono', ui-monospace, monospace);
+		white-space: pre;
+	}
+	pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.mp-copy {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		min-width: 60px;
+		min-height: 36px;
+		padding: 0 10px;
+		border: 0;
+		border-radius: 8px;
+		background: var(--surface-elevated);
+		box-shadow: inset 0 0 0 1px var(--border);
+		color: var(--foreground);
+		font: 500 12px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+		cursor: pointer;
+	}
+	.mp-copy::before { content: ''; position: absolute; inset: -4px; }
+	.mp-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	@media (hover: hover) and (pointer: fine) {
+		.mp-copy:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+	}
+</style>

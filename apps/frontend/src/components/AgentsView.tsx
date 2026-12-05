@@ -3,6 +3,7 @@ import { Code, Monitor, Search, Terminal, type LucideIcon } from "lucide-react";
 import type { AgentPrincipal } from "../types";
 import { formatTimeAgo } from "../ui-helpers";
 import { ExternalMcpManagement } from "./ExternalMcpManagement";
+import { SkeletonLines } from "./surface";
 import { ViewEmpty, ViewGroup, ViewHeader, viewButtonClass } from "./ui/ViewChrome";
 
 function ClientIcon({ client, fallback: Fallback }: { client: "claude" | "cursor" | "cli"; fallback: LucideIcon }) {
@@ -100,7 +101,7 @@ export function AgentsView({ workspace, sidebarCollapsed, onToggleSidebar }: { w
           <section aria-label="Client registry" className="min-w-0 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-3">
           <p className="px-3 pb-3 pt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">Registered principals and their token scopes. An active token does not confirm that a client is connected.</p>
           <ViewGroup title="Registered MCP clients" count={loading || clientsError ? undefined : filtered.length}>
-            {loading ? <p role="status">Loading clients…</p> : clientsError ? <p role="alert">Could not load clients. {clientsError}</p> : filtered.length === 0 ? <><ViewEmpty>{query ? "No matching clients" : "No clients yet"}</ViewEmpty>{query.trim() ? <button type="button" onClick={() => setQuery("")} className={viewButtonClass}>Clear search</button> : <a href="/?tab=inbox" className={`${viewButtonClass} border-dashed`}>Open Inbox setup</a>}</> : (
+            {loading ? <div role="status" aria-busy="true" className="py-2"><span className="sr-only">Loading clients…</span><SkeletonLines rows={3} /></div> : clientsError ? <p role="alert">Could not load clients. {clientsError}</p> : filtered.length === 0 ? <><ViewEmpty>{query ? "No matching clients" : "No clients yet"}</ViewEmpty>{query.trim() ? <button type="button" onClick={() => setQuery("")} className={viewButtonClass}>Clear search</button> : <a href="/?tab=inbox" className={`${viewButtonClass} border-dashed`}>Open Inbox setup</a>}</> : (
               <div className="overflow-x-auto"><table className="w-full text-left text-[13px]"><thead className="border-b border-[var(--border-1)] text-xs text-[var(--muted-foreground-2)]"><tr><th className="px-3 py-3 font-medium">Principal</th><th className="px-3 py-3 font-medium">Scopes</th><th className="px-3 py-3 font-medium">Registered</th><th className="px-3 py-3 font-medium">Status</th></tr></thead><tbody>{filtered.map((p) => <tr key={p.principal} className="h-11 border-b border-[var(--border-1)] hover:bg-[var(--card-hover)]"><td className="px-3 py-3">{p.principal}</td><td className="px-3 py-3 font-mono text-xs text-[var(--muted-foreground-2)]">{p.scopes.join(", ")}</td><td className="px-3 py-3 text-xs text-[var(--muted-foreground-2)]">{formatTimeAgo(p.created)}</td><td className="px-3 py-3">{p.live ? "Token active" : "Token revoked"}</td></tr>)}</tbody></table></div>
             )}
           </ViewGroup>

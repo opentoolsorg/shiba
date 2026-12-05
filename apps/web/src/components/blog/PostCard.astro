@@ -1,0 +1,28 @@
+---
+import type { JournalPost } from '../../lib/journal';
+import { formatPostDate, isoDay } from '../../lib/journal';
+import { CATEGORY_TAB_LABEL } from '../../lib/blog-listing';
+import PostCover from './PostCover.astro';
+
+interface Props {
+	post: JournalPost;
+}
+
+const { post } = Astro.props;
+const label = CATEGORY_TAB_LABEL[post.data.category];
+---
+
+<li class="post-card-item">
+	<article class="post-card">
+		<PostCover post={post} />
+		<p class="post-card-meta">
+			<span>{label}</span>
+			<span class="post-row-sep" aria-hidden="true">·</span>
+			<time datetime={isoDay(post.data.pubDate)}>{formatPostDate(post.data.pubDate)}</time>
+		</p>
+		<h3 class="post-card-title">
+			<a class="post-card-link" href={`/blog/${post.id}/`}>{post.data.title}</a>
+		</h3>
+		<p class="post-card-summary">{post.data.summary}</p>
+	</article>
+</li>

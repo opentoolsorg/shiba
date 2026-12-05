@@ -2,6 +2,8 @@
 import '../../styles/landing.css';
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import type { MarketingItem } from '../../data/marketing-catalogs';
+import { industryIcon, industryTagline } from '../../data/marketing-navigation';
+import { renderIconSvg } from '../../lib/icon-svg';
 
 interface Props {
   title: string;
@@ -15,6 +17,7 @@ interface Props {
   breadcrumbs: Array<{ name: string; path: string }>;
 }
 const { title, description, path, eyebrow, headline, lead, items, basePath, breadcrumbs } = Astro.props;
+const isIndustries = basePath === '/industries';
 const guides = basePath === '/features'
   ? [
       { href: '/research/approval-first-ai/', label: 'Research', title: 'Approval-first AI operations', text: 'The control model behind drafting, approval, execution, and publishing boundaries.' },
@@ -37,12 +40,29 @@ const guides = basePath === '/features'
   <div class="landing catalog-page">
     <section class="catalog-hero" data-motion="hero">
       <div class="lp-shell catalog-hero-inner">
-        <p class="lp-eyebrow">{eyebrow}</p>
         <h1>{headline}</h1>
         <p class="catalog-lead">{lead}</p>
-        <div class="catalog-metrics"><span>{items.length} {basePath === '/features' ? 'features' : basePath === '/industries' ? 'industry playbooks' : 'research notes'}</span><span>Self-hosted control</span><span>Approval-first</span></div>
+        <div class="catalog-metrics"><span>{items.length} {basePath === '/features' ? 'features' : basePath === '/industries' ? 'industry playbooks' : 'research notes'}</span></div>
       </div>
     </section>
+    {isIndustries ? (
+      <section class="lp-shell catalog-grid-section" aria-label="Industry list">
+        <ul class="industry-grid">
+          {items.map((item, index) => (
+            <li>
+              <a class="industry-card lp-card-lift" data-motion="reveal" style={`--lp-i:${index % 6}`} href={`${basePath}/${item.slug}/`}>
+                <span class="industry-tile" aria-hidden="true" set:html={renderIconSvg(industryIcon(item.slug))} />
+                <span class="industry-copy">
+                  <span class="industry-name">{item.name}</span>
+                  <span class="industry-tagline">{industryTagline(item)}</span>
+                </span>
+                <span class="industry-arrow" aria-hidden="true">→</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : (
     <section class="lp-shell catalog-grid-section" aria-label={`${eyebrow} catalog`}>
       <div class:list={['catalog-grid', items.length === 4 && 'catalog-grid-compact']}>
         {items.map((item, index) => (
@@ -65,11 +85,11 @@ const guides = basePath === '/features'
         ))}
       </div>
     </section>
+    )}
     <section class="lp-shell catalog-editorial" aria-labelledby="catalog-editorial-title">
       <div class="catalog-editorial-copy">
-        <p class="lp-eyebrow">Field guide</p>
         <h2 id="catalog-editorial-title">Evaluate the workflow before you automate it.</h2>
-        <p>Rerun-style automation pages often stop at capability claims. Shiba's catalog stays narrower: every guide connects the workflow back to the artifact, approval decision, and operating boundary you still control.</p>
+        <p>Automation pages often stop at capability claims. Each guide here ties the workflow back to the artifact it returns, the approval decision that starts it, and the boundary you still control.</p>
       </div>
       <div class="catalog-editorial-grid">
         {guides.map((guide) => (
@@ -122,6 +142,22 @@ const guides = basePath === '/features'
   .catalog-editorial-card span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .1em; text-transform: uppercase; }
   .catalog-editorial-card h3 { margin: 34px 0 8px; font-size: 20px; letter-spacing: -.025em; overflow-wrap: break-word; }
   .catalog-editorial-card p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.58; }
+  .industry-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .industry-card { display: flex; align-items: center; gap: 14px; min-height: 84px; padding: 16px 18px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); box-shadow: var(--lp-elev); color: inherit; text-decoration: none; }
+  .industry-tile { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--lp-panel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lp-ink) 6%, transparent); color: var(--lp-ink2); }
+  .industry-tile :global(svg) { width: 20px; height: 20px; stroke-width: 1.5; }
+  .industry-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; }
+  .industry-name { color: var(--lp-ink); font: 600 15px/1.3 var(--lp-font-sans); letter-spacing: -.01em; }
+  .industry-tagline { color: var(--lp-ink2); font-size: 13px; line-height: 1.45; }
+  .industry-arrow { flex: none; color: var(--lp-ink2); transition: translate 150ms var(--lp-motion-ease); }
+  @media (hover: hover) { .industry-card:hover .industry-arrow { translate: 2px 0; color: var(--lp-accent); } }
+  .industry-card:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 4px; }
+  @media (max-width: 980px) {
+    .industry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 620px) {
+    .industry-grid { grid-template-columns: 1fr; }
+  }
   @media (max-width: 980px) {
     .catalog-editorial { grid-template-columns: 1fr; }
     .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

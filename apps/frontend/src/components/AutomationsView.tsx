@@ -204,7 +204,7 @@ export function AutomationsPanel({
           onClick={() => onSelect("automations")}
           trailing={
             automations.length > 0 ? (
-              <span className="text-[11px] text-[var(--muted-foreground-1)] font-mono">
+              <span className="text-[12px] text-[var(--muted-foreground-1)] font-mono">
                 {automations.length}
               </span>
             ) : null
@@ -225,7 +225,7 @@ export function AutomationsPanel({
 
         {automations.length > 0 ? (
           <div className="mt-3 border-t border-[var(--border-1)] pt-2">
-            <p className="px-2.5 py-1 text-[11px] font-medium text-[var(--muted-foreground-1)]">
+            <p className="px-2.5 py-1 text-[12px] font-medium text-[var(--muted-foreground-1)]">
               Deployed
             </p>
             <div className="flex flex-col gap-0.5">
@@ -663,7 +663,7 @@ export function AutomationsView({
                               <ChevronDown aria-hidden="true" className="size-3.5 text-[var(--muted-foreground-1)]" />
                             )}
                             <span>{enabled ? "Enabled" : "Disabled"}</span>
-                            <span className="rounded-full bg-[var(--panel)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground-1)] font-mono">
+                            <span className="rounded-full bg-[var(--panel)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground-1)] font-mono">
                               {group.length}
                             </span>
                           </div>
@@ -975,7 +975,7 @@ export function AutomationsView({
                             <span className="text-[var(--muted-foreground-1)] font-medium">
                               {label}
                             </span>
-                            <code className="block break-all mt-0.5 font-mono text-[11px] text-[var(--fg)]">
+                            <code className="block break-all mt-0.5 font-mono text-[12px] text-[var(--fg)]">
                               {endpoint}
                             </code>
                           </div>

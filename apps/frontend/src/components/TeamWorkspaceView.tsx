@@ -391,7 +391,7 @@ function TeamWorkspaceSurface({
                   {workspace?.name ?? "Your team workspace"}
                 </h2>
                 {workspace?.membership.role ? (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--panel)] text-[var(--fg)] capitalize border border-[var(--border-1)]">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-[var(--panel)] text-[var(--fg)] capitalize border border-[var(--border-1)]">
                     {workspace.membership.role}
                   </span>
                 ) : null}
@@ -442,7 +442,7 @@ function TeamWorkspaceSurface({
               >
                 <span>{tab.label}</span>
                 {"count" in tab && tab.count !== undefined ? (
-                  <span className="text-[11px] text-[var(--muted-foreground-1)] font-mono">({tab.count})</span>
+                  <span className="text-[12px] text-[var(--muted-foreground-1)] font-mono">({tab.count})</span>
                 ) : null}
               </button>
             ))}
@@ -651,7 +651,7 @@ function TeamWorkspaceSurface({
                           {member.userId}
                           {canLeave ? " (you)" : ""}
                         </p>
-                        <p className="mt-0.5 font-mono text-[11px] text-[var(--muted-foreground-1)] capitalize">
+                        <p className="mt-0.5 font-mono text-[12px] text-[var(--muted-foreground-1)] capitalize">
                           {member.role}
                           {lastOwner ? " · last owner" : ""}
                         </p>
@@ -748,7 +748,7 @@ function TeamWorkspaceSurface({
                     <p className="break-all text-xs font-medium text-[var(--fg)]">
                       Invitation for {createdLink.email}
                     </p>
-                    <p className="mt-1 text-[11px] text-[var(--muted-foreground-1)]">
+                    <p className="mt-1 text-[12px] text-[var(--muted-foreground-1)]">
                       Copy now. This link is shown only in this session and disappears when you
                       change workspace.
                     </p>
@@ -782,7 +782,7 @@ function TeamWorkspaceSurface({
                             <p className="break-all text-xs font-medium text-[var(--fg)]">
                               {invitation.email}
                             </p>
-                            <p className="mt-0.5 font-mono text-[11px] text-[var(--muted-foreground-1)] capitalize">
+                            <p className="mt-0.5 font-mono text-[12px] text-[var(--muted-foreground-1)] capitalize">
                               {invitation.role} · {invitation.status}
                             </p>
                           </div>
@@ -818,7 +818,7 @@ function TeamWorkspaceSurface({
               <div className="mt-4 space-y-3">
                 <div className="rounded-lg border border-[var(--border-1)] p-3.5 bg-[var(--card)]">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
                       Owner
                     </span>
                     <span className="text-xs font-medium text-[var(--fg)]">Full workspace control</span>
@@ -829,7 +829,7 @@ function TeamWorkspaceSurface({
                 </div>
                 <div className="rounded-lg border border-[var(--border-1)] p-3.5 bg-[var(--card)]">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
                       Admin
                     </span>
                     <span className="text-xs font-medium text-[var(--fg)]">Team manager</span>
@@ -840,7 +840,7 @@ function TeamWorkspaceSurface({
                 </div>
                 <div className="rounded-lg border border-[var(--border-1)] p-3.5 bg-[var(--card)]">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--panel)] text-[var(--fg)]">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--panel)] text-[var(--fg)]">
                       Member
                     </span>
                     <span className="text-xs font-medium text-[var(--fg)]">Standard collaborator</span>

@@ -153,10 +153,10 @@ export function SwarmDeskView({
                 className="paper-window rounded-[var(--radius-button)] overflow-hidden flex flex-col"
               >
                 <header className="bez-titlebar">
-                  <h3 className="text-[11px] font-mono">
+                  <h3 className="text-[12px] font-mono">
                     {laneLabel}
                   </h3>
-                  <span className="text-[11px] font-mono text-white/90">
+                  <span className="text-[12px] font-mono text-white/90">
                     {cards.length}
                   </span>
                 </header>
@@ -183,7 +183,7 @@ export function SwarmDeskView({
                           <h4 className="text-[13px] font-medium text-[var(--fg)] leading-snug break-words">
                             {card.title}
                           </h4>
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted-foreground-2)]">
+                          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted-foreground-2)]">
                             {card.issueRef ? <span className="font-mono border border-[var(--border-2)] px-1.5 py-0.5">{card.issueRef}</span> : null}
                             <span>{formatRunAge(card.updatedAt, Date.now())}</span>
                             {card.costUsd != null ? <span>${card.costUsd.toFixed(2)}</span> : null}
@@ -191,10 +191,10 @@ export function SwarmDeskView({
 
                           {/* Mode chip and Repo */}
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[11px] font-bold border rounded-[var(--radius-button)] px-2 py-0.5 text-[var(--text-link)] border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-[var(--primary-soft)]">
+                            <span className="text-[12px] font-bold border rounded-[var(--radius-button)] px-2 py-0.5 text-[var(--text-link)] border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-[var(--primary-soft)]">
                               {modeLabel}
                             </span>
-                            <span className="text-[11px] font-mono text-[var(--muted-foreground-2)] truncate">
+                            <span className="text-[12px] font-mono text-[var(--muted-foreground-2)] truncate">
                               {repoName}
                             </span>
                           </div>
@@ -221,30 +221,30 @@ export function SwarmDeskView({
                                 type="button"
                                 onClick={() => handleShare(card.runId)}
                                 disabled={isSharing}
-                                className="text-[11px] font-mono font-medium text-[var(--text-link)] hover:text-[var(--text-link)] border border-[var(--border-1)] hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--card)] px-2.5 py-1 rounded-[var(--radius-button)] transition-colors disabled:opacity-50 motion-reduce:transition-none"
+                                className="text-[12px] font-mono font-medium text-[var(--text-link)] hover:text-[var(--text-link)] border border-[var(--border-1)] hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--card)] px-2.5 py-1 rounded-[var(--radius-button)] transition-colors disabled:opacity-50 motion-reduce:transition-none"
                               >
                                 {isSharing ? "Sharing..." : "Share"}
                               </button>
                               {lane === "needs_review" && onResolve ? (
                                 <button type="button" onClick={() => handleResolve(card.runId)} disabled={Boolean(resolving[card.runId])}
-                                  className="min-h-11 text-[11px] font-mono text-[var(--text-link)] border border-[var(--border-2)] px-2 rounded-[var(--radius-button)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+                                  className="min-h-11 text-[12px] font-mono text-[var(--text-link)] border border-[var(--border-2)] px-2 rounded-[var(--radius-button)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
                                   {resolving[card.runId] ? "Resolving..." : "Mark resolved"}
                                 </button>
                               ) : null}
                             </div>
 
                             {shareUrl ? (
-                              <div className="text-[11px] font-mono text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border border-[color-mix(in_oklch,var(--success)_30%,transparent)] px-2 py-1 rounded-[var(--radius-button)] break-all select-all">
+                              <div className="text-[12px] font-mono text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border border-[color-mix(in_oklch,var(--success)_30%,transparent)] px-2 py-1 rounded-[var(--radius-button)] break-all select-all">
                                 {shareUrl}
                               </div>
                             ) : null}
 
                             {shareError ? (
-                              <div className="text-[11px] font-mono text-[var(--destructive)] bg-[var(--destructive-soft)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1 rounded-[var(--radius-button)] break-all">
+                              <div className="text-[12px] font-mono text-[var(--destructive)] bg-[var(--destructive-soft)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1 rounded-[var(--radius-button)] break-all">
                                 {shareError}
                               </div>
                             ) : null}
-                            {resolveErrors[card.runId] ? <div role="alert" className="text-[11px] font-mono text-[var(--destructive)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1 break-all">{resolveErrors[card.runId]}</div> : null}
+                            {resolveErrors[card.runId] ? <div role="alert" className="text-[12px] font-mono text-[var(--destructive)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1 break-all">{resolveErrors[card.runId]}</div> : null}
                           </div>
                         </article>
                       );

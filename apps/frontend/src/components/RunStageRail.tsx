@@ -41,7 +41,7 @@ export function runStages({ approval, runStatus, queued = false }: { approval?: 
 /** Read-only stage rail; every state is also spelled out as text. */
 export function RunStageRail({ stages, className = "" }: { stages: readonly RunStage[]; className?: string }): JSX.Element {
   return (
-    <ol aria-label="Request progress" className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] ${className}`.trim()}>
+    <ol aria-label="Request progress" className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] ${className}`.trim()}>
       {stages.map((stage, index) => (
         <li key={stage.label} aria-current={stage.state === "current" ? "step" : undefined} className="flex items-center gap-1.5">
           {index ? <span aria-hidden="true" className="text-[var(--muted-foreground-3)]">→</span> : null}

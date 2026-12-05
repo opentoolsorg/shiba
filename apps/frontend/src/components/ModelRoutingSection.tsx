@@ -95,7 +95,7 @@ export function PurposeRoutingCard(): JSX.Element {
   }
   return (
     <Card>
-      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
         Purpose routing — which model does which job
       </div>
       <div className="divide-y divide-[color-mix(in_oklch,var(--border-1)_60%,transparent)]">
@@ -103,7 +103,7 @@ export function PurposeRoutingCard(): JSX.Element {
           <div key={purpose.id} className="px-4 py-2.5 flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <div className="text-xs font-medium text-[var(--fg)]">{purpose.label}</div>
-              <div className="text-[11px] text-[var(--muted-foreground-2)]">{purpose.hint}</div>
+              <div className="text-[12px] text-[var(--muted-foreground-2)]">{purpose.hint}</div>
             </div>
             <input
               type="text"
@@ -119,7 +119,7 @@ export function PurposeRoutingCard(): JSX.Element {
               }}
               placeholder="@cf/… (deployment default)"
               aria-label={`${purpose.label} model`}
-              className="w-56 font-mono text-[11px] bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2 py-1.5 focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-[var(--muted-foreground-3)]/60"
+              className="w-56 font-mono text-[12px] bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2 py-1.5 focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-[var(--muted-foreground-3)]/60"
             />
           </div>
         ))}
@@ -127,9 +127,9 @@ export function PurposeRoutingCard(): JSX.Element {
           <div key={purpose.id} className="px-4 py-2.5 flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <div className="text-xs font-medium text-[var(--fg)]">{purpose.label}</div>
-              <div className="text-[11px] text-[var(--muted-foreground-2)]">{purpose.note}</div>
+              <div className="text-[12px] text-[var(--muted-foreground-2)]">{purpose.note}</div>
             </div>
-            <span className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
+            <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
               fixed
             </span>
           </div>
@@ -145,7 +145,7 @@ export function PurposeRoutingCard(): JSX.Element {
           {saving ? "Saving…" : "Save routing"}
         </button>
         {feedback ? <span className="text-xs text-[var(--muted-foreground-2)]">{feedback}</span> : null}
-        <span className="ml-auto font-mono text-[11px] text-[var(--muted-foreground-2)]">
+        <span className="ml-auto font-mono text-[12px] text-[var(--muted-foreground-2)]">
           {state.kind === "data" && state.data.policy.updatedAt > 0
             ? `v${state.data.policy.version} · ${new Date(state.data.policy.updatedAt).toLocaleString()}`
             : "no overrides"}
@@ -218,7 +218,7 @@ export function RolePinsCard(): JSX.Element {
 
   return (
     <Card>
-      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
         Per-role model pins — dashboard overrides wrangler vars
       </div>
       <div className="divide-y divide-[color-mix(in_oklch,var(--border-1)_60%,transparent)]">
@@ -230,7 +230,7 @@ export function RolePinsCard(): JSX.Element {
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-medium text-[var(--fg)]">{role}</div>
                 {resolved ? (
-                  <div className="text-[11px] text-[var(--muted-foreground-2)]">
+                  <div className="text-[12px] text-[var(--muted-foreground-2)]">
                     Effective: {resolved.harness}/{resolved.model}
                     {resolved.error ? (
                       <span className="text-[var(--destructive)]"> — {resolved.error}</span>
@@ -252,7 +252,7 @@ export function RolePinsCard(): JSX.Element {
                 }}
                 placeholder="harness"
                 aria-label={`${role} harness pin`}
-                className="w-36 font-mono text-[11px] bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] px-2 py-1.5"
+                className="w-36 font-mono text-[12px] bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] px-2 py-1.5"
               />
               <input
                 type="text"
@@ -266,7 +266,7 @@ export function RolePinsCard(): JSX.Element {
                 }}
                 placeholder="provider/model (optional)"
                 aria-label={`${role} model pin`}
-                className="w-52 font-mono text-[11px] bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] px-2 py-1.5"
+                className="w-52 font-mono text-[12px] bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] px-2 py-1.5"
               />
             </div>
           );
@@ -379,7 +379,7 @@ export function ConnectionsCard(): JSX.Element {
 
   return (
     <Card data-testid="model-connections-card">
-      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[11px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
         Model connections — fallback order (first listed wins when implicit)
       </div>
       {connections.length === 0 ? (
@@ -397,7 +397,7 @@ export function ConnectionsCard(): JSX.Element {
                   disabled={busy || index === 0}
                   aria-label={`Move ${connection.displayName} up`}
                   onClick={() => void move(connection.id, -1)}
-                  className="text-[11px] border border-[var(--border-1)] px-1 disabled:opacity-30"
+                  className="text-[12px] border border-[var(--border-1)] px-1 disabled:opacity-30"
                 >
                   ↑
                 </button>
@@ -406,14 +406,14 @@ export function ConnectionsCard(): JSX.Element {
                   disabled={busy || index === connections.length - 1}
                   aria-label={`Move ${connection.displayName} down`}
                   onClick={() => void move(connection.id, 1)}
-                  className="text-[11px] border border-[var(--border-1)] px-1 disabled:opacity-30"
+                  className="text-[12px] border border-[var(--border-1)] px-1 disabled:opacity-30"
                 >
                   ↓
                 </button>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-medium text-[var(--fg)]">{connection.displayName}</div>
-                <div className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
+                <div className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
                   {connection.service}
                   {connection.credentialRef ? ` · ${connection.credentialRef}` : ""}
                   {connection.lastCheckedAt
@@ -422,7 +422,7 @@ export function ConnectionsCard(): JSX.Element {
                 </div>
               </div>
               <span
-                className={`text-[11px] font-semibold border px-1.5 py-0.5 ${
+                className={`text-[12px] font-semibold border px-1.5 py-0.5 ${
                   connection.status === "ready"
                     ? "text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border-[color-mix(in_oklch,var(--success)_35%,transparent)]"
                     : connection.status === "disabled"

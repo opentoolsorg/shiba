@@ -108,7 +108,7 @@ export function StoredApprovalCard({
         <span className="text-xs font-medium text-[var(--warning-fg)]">
           {storedApprovalKind(approval)}
         </span>
-        <span className="text-[11px] text-[var(--muted-foreground-2)] font-mono">
+        <span className="text-[12px] text-[var(--muted-foreground-2)] font-mono">
           {formatTimeAgo(approval.createdAt)}
         </span>
       </div>
@@ -152,27 +152,27 @@ export function StoredApprovalCard({
         </div>
       ) : null}
       {approval.reviewAfterPublish ? (
-        <p className="text-[11px] text-[var(--fg)] break-words mb-1">
+        <p className="text-[12px] text-[var(--fg)] break-words mb-1">
           After the PR opens, a read-only review will run and Shiba will post its findings as a PR review.
         </p>
       ) : null}
       {approval.route ? (
-        <p className="text-[11px] font-mono text-[var(--muted-foreground-2)] break-words mb-1">
+        <p className="text-[12px] font-mono text-[var(--muted-foreground-2)] break-words mb-1">
           <span className="font-semibold text-[var(--fg)]">Model:</span> {describeRoute(approval.route)}
         </p>
       ) : null}
       {approval.envNames?.length ? (
-        <p className="text-[11px] font-mono text-[var(--muted-foreground-2)] break-words mb-1">
+        <p className="text-[12px] font-mono text-[var(--muted-foreground-2)] break-words mb-1">
           <span className="font-semibold text-[var(--fg)]">Env:</span> {approval.envNames.join(", ")}
         </p>
       ) : null}
       {approval.runSetup ? (
-        <p className="text-[11px] font-mono text-[var(--muted-foreground-2)] break-words mb-1">
+        <p className="text-[12px] font-mono text-[var(--muted-foreground-2)] break-words mb-1">
           <span className="font-semibold text-[var(--fg)]">Setup:</span> runs .shiba/setup.json initialize
         </p>
       ) : null}
       {approval.testCommand?.length ? (
-        <p className="text-[11px] font-mono text-[var(--muted-foreground-2)] break-words mb-1">
+        <p className="text-[12px] font-mono text-[var(--muted-foreground-2)] break-words mb-1">
           <span className="font-semibold text-[var(--fg)]">Tests:</span> {approval.testCommand.join(" ")}
         </p>
       ) : null}
@@ -186,10 +186,10 @@ export function StoredApprovalCard({
           </div>
         </div>
       ) : null}
-      <pre className="font-mono text-[11px] text-[var(--muted-foreground-2)] bg-[var(--card)] p-2 rounded-[var(--radius-button)] border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-32 overflow-auto mb-2">
+      <pre className="font-mono text-[12px] text-[var(--muted-foreground-2)] bg-[var(--card)] p-2 rounded-[var(--radius-button)] border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-32 overflow-auto mb-2">
         {JSON.stringify(frozen, null, 2)}
       </pre>
-      <p className="text-[11px] text-[var(--muted-foreground-2)] mb-2">
+      <p className="text-[12px] text-[var(--muted-foreground-2)] mb-2">
         {approval.kind === "pr_publish"
           ? "Approve to push the frozen snapshot above and publish its pull request. Reject to discard it — nothing is published."
           : "Approve to start the run with the frozen payload above. Reject to discard it — nothing executes."}
@@ -247,15 +247,15 @@ export function DecidedApprovalRow({ approval }: { approval: StoredApproval }): 
           {chip.label}
         </span>
       </div>
-      <p className="text-[11px] font-mono text-[var(--muted-foreground-2)] truncate mb-1">
+      <p className="text-[12px] font-mono text-[var(--muted-foreground-2)] truncate mb-1">
         via {storedApprovalAgent(approval)}
         {approval.decidedBy !== undefined ? ` · ${approval.decidedBy}` : ""}
       </p>
-      <p className="text-[11px] text-[var(--fg)] font-medium break-words">{approval.task}</p>
+      <p className="text-[12px] text-[var(--fg)] font-medium break-words">{approval.task}</p>
       {approval.execution?.error !== undefined ? (
-        <p className="text-[11px] text-[var(--destructive)] mt-1 break-words">{approval.execution.error}</p>
+        <p className="text-[12px] text-[var(--destructive)] mt-1 break-words">{approval.execution.error}</p>
       ) : null}
-      <p className="text-[11px] text-[var(--muted-foreground-2)] font-mono mt-1">
+      <p className="text-[12px] text-[var(--muted-foreground-2)] font-mono mt-1">
         {formatTimeAgo(approval.decidedAt ?? approval.createdAt)}
       </p>
     </div>

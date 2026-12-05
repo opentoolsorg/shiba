@@ -165,7 +165,7 @@ export function SlackImportSection(): JSX.Element {
                 type="button"
                 disabled={busy}
                 onClick={() => void cancelJob()}
-                className="border border-[var(--border-1)] px-2 py-1 text-[11px]"
+                className="border border-[var(--border-1)] px-2 py-1 text-[12px]"
               >
                 Cancel import
               </button>
