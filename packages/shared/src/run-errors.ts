@@ -155,22 +155,55 @@ export function terminalStatusForError(code: RunErrorCode): "error" | "cancelled
 }
 
 /**
- * Write-time failure projection, applied at the reducer seam so every terminal
- * error/unknown write is covered regardless of which lane composed it: the
- * user-facing error/summary text becomes the plain-language sentence for the
- * classified failure, and the raw technical text is preserved — secret-redacted
- * — in errorDetail, never deleted. Unknown or non-user-facing classifications
- * degrade to one honest generic sentence; specificity is never invented.
+ * Codes the classifiers derive from raw upstream/runtime text (provider
+ * responses, thrown exceptions, harness envelopes). Their stored error/summary
+ * is technical noise, so the reducer projects it. Codes absent here carry
+ * text Shiba composed itself with operator guidance — `outcome_unknown`
+ * (restart, deadline reclaim: "inspect the mailbox before re-sending"),
+ * `budget_exceeded`, `cancelled` — or are a default bucket (`executor_failed`
+ * is what every bare "error" transition gets), and must not be overwritten
+ * unless the writer attests the text is raw by supplying errorDetail.
+ */
+const RAW_TEXT_CODES: ReadonlySet<RunErrorCode> = new Set<RunErrorCode>([
+  "authentication_error",
+  "resource_not_found",
+  "request_timeout",
+  "rate_limit_exceeded",
+  "server_overloaded",
+  "server_error",
+  "invalid_request",
+  "model_region_blocked",
+  "provider_unreachable",
+  "egress_denied",
+  "internal_error",
+  "container_lost",
+  "credential_expired",
+  "quota_exhausted",
+  "timeout_scope",
+  "supervision_exhausted",
+]);
+
+const GENERIC_FAILURE_SENTENCE =
+  "Something went wrong before the run could finish. The technical details are kept with the run.";
+
+/**
+ * Write-time failure projection, applied at the reducer seam on terminal
+ * error/unknown writes: when the text is raw (a raw-text classification, or
+ * the writer passed errorDetail), the user-facing error/summary become the
+ * plain-language sentence for the classified failure and the raw technical
+ * text is preserved — secret-redacted — in errorDetail, never deleted.
+ * Non-user-facing classifications degrade to one honest generic sentence;
+ * specificity is never invented. Composed operator text is left untouched.
  */
 export function projectRunFailurePatch<T extends { errorCode?: RunErrorCode; error?: string; summary?: string; errorDetail?: string }>(
   patch: T,
 ): T {
+  const attestedRaw = patch.errorDetail !== undefined;
+  if (!attestedRaw && (patch.errorCode === undefined || !RAW_TEXT_CODES.has(patch.errorCode))) return patch;
   const raw = (patch.errorDetail ?? patch.error ?? patch.summary ?? "").slice(0, 4000);
   if (!raw) return patch;
   const def = patch.errorCode ? RUN_ERROR_DEFS[patch.errorCode] : undefined;
-  const sentence = def?.userFacing
-    ? def.summary
-    : "Something went wrong before the run could finish. The technical details are kept with the run.";
+  const sentence = def?.userFacing ? def.summary : GENERIC_FAILURE_SENTENCE;
   return {
     ...patch,
     ...(patch.summary !== undefined ? { summary: sentence } : {}),

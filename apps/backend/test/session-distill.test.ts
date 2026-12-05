@@ -568,7 +568,9 @@ describe("T10 orchestrator wiring", () => {
     await Promise.allSettled(pending);
     const run = instance.state.runs[0];
     expect(run?.status).toBe("error");
-    expect(run?.error).toBe("inner finish landed");
+    // internal_error text is raw, so the user-facing error is projected; the
+    // preserved detail still proves the inner write is the one that landed.
+    expect(run?.errorDetail).toBe("inner finish landed");
     expect(aiCalls.some((c) => c.input.messages !== undefined)).toBe(false);
   });
 

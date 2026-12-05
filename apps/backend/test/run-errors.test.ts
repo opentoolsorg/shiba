@@ -405,11 +405,25 @@ describe("projectRunFailurePatch — write-time projection at the reducer seam",
     expect(out.errorDetail).toContain("User location is not supported");
   });
 
-  it("degrades unknown classifications to a generic honest sentence plus preserved detail", async () => {
+  it("leaves composed operator text untouched when the code is not a raw-text classification", async () => {
     const { projectRunFailurePatch } = await import("@shiba/shared");
-    const out = projectRunFailurePatch(asPatch({ error: "some opaque internal crash xyz" }));
-    expect(out.error).toBe("Something went wrong before the run could finish. The technical details are kept with the run.");
-    expect(out.errorDetail).toBe("some opaque internal crash xyz");
+    for (const patch of [
+      asPatch({ error: "Execution interrupted by orchestrator restart. Inspect repository state before retrying.", errorCode: "outcome_unknown" as const }),
+      asPatch({ error: "Approval was refused for this run.", errorCode: "executor_failed" as const }),
+      asPatch({ error: "some text with no classification" }),
+    ]) {
+      expect(projectRunFailurePatch(patch)).toBe(patch);
+    }
+  });
+
+  it("projects a default-bucket code when the writer attests raw text via errorDetail", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(
+      asPatch({ summary: "harness stdout", error: "harness summary", errorDetail: "full harness output", errorCode: "executor_failed" as const }),
+    );
+    expect(out.summary).toBe(RUN_ERROR_DEFS.executor_failed.summary);
+    expect(out.error).toBe(RUN_ERROR_DEFS.executor_failed.summary);
+    expect(out.errorDetail).toBe("full harness output");
   });
 
   it("degrades non-user-facing codes (internal_error) to the generic sentence", async () => {
@@ -434,7 +448,7 @@ describe("projectRunFailurePatch — write-time projection at the reducer seam",
 
   it("redacts secrets from the preserved detail", async () => {
     const { projectRunFailurePatch } = await import("@shiba/shared");
-    const out = projectRunFailurePatch(asPatch({ error: "auth failed for token sk-abc123def456ghi789jkl012mno345pqr678stu901" }));
+    const out = projectRunFailurePatch(asPatch({ error: "auth failed for token sk-abc123def456ghi789jkl012mno345pqr678stu901", errorCode: "internal_error" as const }));
     expect(out.errorDetail).not.toContain("sk-abc123def456ghi789jkl012mno345pqr678stu901");
   });
 });

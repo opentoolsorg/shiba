@@ -4128,6 +4128,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
                 {
                   summary: output.slice(0, 4000),
                   error: redactSecrets(parsed?.summary ?? output.slice(0, 4000)).slice(0, 4000),
+                  // Executor output is raw harness text: attesting it as
+                  // errorDetail lets the reducer project summary/error to plain
+                  // language while the full output stays preserved (redacted).
+                  errorDetail: (parsed?.errorDetail ?? output).slice(0, 4000),
                   errorCode: failure.code,
                   // T42: partial signals survive a failed run — the missing
                   // milestones name the phase it never reached.

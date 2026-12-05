@@ -188,15 +188,18 @@ unimplemented, and semantic correctness of content is still human review.
 
 Run failures are written for operators, not engineers: when a run ends in
 error or unknown, the reducer projects the failure at the single write seam
-every terminal write passes through, so no execution lane can bypass it. The
-contract: the run's error and summary fields carry the plain-language sentence
-for the classified failure (for example a region-blocked model or an exhausted
-rate limit), and the raw technical text is preserved — secret-redacted — in
-the run's errorDetail field for debugging and is never deleted. A failure the
+every terminal write passes through. The contract: when the failure text is
+raw (a classification derived from provider, exception or harness text, or the
+writer hands the raw text over as errorDetail, as the executor lane does), the
+run's error and summary fields carry the plain-language sentence for the
+classified failure (for example a region-blocked model or an exhausted rate
+limit), and the raw technical text is preserved — secret-redacted — in the
+run's errorDetail field for debugging and is never deleted. Text Shiba composed
+itself with operator guidance (restart and deadline outcome-unknown notices,
+budget stops, bare error transitions) is kept as written. A raw failure the
 classifier does not know degrades to one honest generic sentence rather than
-inventing specificity. Render surfaces are unchanged: they already display
-error/summary, which are now human-readable at write time. Internal audit
-receipts keep the raw text.
+inventing specificity. Render surfaces are unchanged. Internal audit receipts
+keep the raw text.
 
 ### Publication and follow-up
 

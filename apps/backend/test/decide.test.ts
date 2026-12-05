@@ -438,11 +438,11 @@ describe("decideRunTransition — settle commands", () => {
   });
 
   it.each([
-    ["executor_failed", "error"],
-    ["server_error", "error"],
-    ["outcome_unknown", "unknown"],
-    ["container_lost", "unknown"],
-  ] as const)("fail(%s) lands the run as %s with an error receipt", (errorCode, status) => {
+    ["executor_failed", "error", false],
+    ["server_error", "error", true],
+    ["outcome_unknown", "unknown", false],
+    ["container_lost", "unknown", true],
+  ] as const)("fail(%s) lands the run as %s with an error receipt", (errorCode, status, projected) => {
     const { run } = apply(runningRun(), {
       type: "fail",
       commandId: "c1",
@@ -450,11 +450,18 @@ describe("decideRunTransition — settle commands", () => {
       patch: { error: "boom", errorCode },
       at: 9_000,
     });
-    // Write-time projection: the user-facing error is the plain-language sentence,
-    // the raw text is preserved in errorDetail, and the audit receipt keeps the raw text.
+    // Write-time projection applies to raw-text classifications only: the
+    // user-facing error becomes the plain-language sentence and the raw text is
+    // preserved in errorDetail. Composed/default-bucket codes keep their text.
+    // The audit receipt keeps the raw text either way.
     expect(run).toMatchObject({ status, errorCode });
-    expect(run!.error).not.toBe("boom");
-    expect(run!.errorDetail).toBe("boom");
+    if (projected) {
+      expect(run!.error).not.toBe("boom");
+      expect(run!.errorDetail).toBe("boom");
+    } else {
+      expect(run!.error).toBe("boom");
+      expect(run!.errorDetail).toBeUndefined();
+    }
     expect(run!.receipts!.at(-1)).toMatchObject({ kind: "error", message: "boom" });
   });
 
