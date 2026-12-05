@@ -32,9 +32,11 @@ const checkMissingDeliverable=process.env.VERIFY_EMPLOYEE_MISSING_DELIVERABLE===
 assert(!checkMissingDeliverable||marketing,'Missing-deliverable fixture requires VERIFY_EMPLOYEE_ROLE=marketing.');
 const artifactDir='.verify/local-daemon-e2e/ui-'+(marketing?'employee-':'')+(process.env.VERIFY_DESKTOP==='1'?'desktop':'web');
 const marketingFiles=[
-  {path:'marketing/brief.md',content:'# Marketing brief — fixture draft\n\nAudience: maintainers of this disposable local fixture.\nObjective: verify retained deliverables, not campaign performance.\nSource: README.md in the approved fixture repository.\nEvidence: deterministic fixture CLI wrote this file after human tool approval.\nUnsupported claims: no customer, pricing, conversion, or market claims were researched.\n'},
-  {path:'marketing/campaign.md',content:'# Campaign draft — fixture only\n\nDraft copy: Review the two captured files in this local acceptance fixture.\nCall to action: inspect the brief and verify the recorded checksums.\nReview checklist: confirm sources, names, and product claims before any publication.\nNo external post, message, inference, or campaign action was performed.\n'},
+  {path:'marketing/brief.md',content:'# Marketing brief — fixture draft\n\n## Audience and objective\nMaintainers of this disposable local fixture; verify retained deliverables, not campaign performance [c1].\n\n## Positioning\nA deterministic acceptance fixture, not a product launch.\n\n## Supported claims\nThe fixture repository README describes this fixture [c1].\n\n## Unsupported claims\nNo customer, pricing, conversion, or market claims were researched.\n\n## Evidence and checks\nSource: README.md in the approved fixture repository. The deterministic fixture CLI wrote this file after human tool approval.\n'},
+  {path:'marketing/campaign.md',content:'# Campaign draft — fixture only\n\n## Copy\nReview the captured files in this local acceptance fixture [c1].\n\n## Alternatives\nInspect the brief first, then the claims ledger.\n\n## Calls to action\nInspect the brief and verify the recorded checksums.\n\n## Review checklist\nConfirm sources, names, and product claims before any publication. No external post, message, inference, or campaign action was performed.\n'},
+  {path:'marketing/claims.json',content:JSON.stringify([{id:'c1',claim:'The fixture repository README describes this local acceptance fixture.',support:['README.md']}],null,2)+'\n'},
 ];
+const deliverableMediaType=file=>file.path.endsWith('.json')?'application/json; charset=utf-8':'text/markdown; charset=utf-8';
 mkdirSync(artifactDir,{recursive:true});
 let currentEvidence={passed:false,status:'RUNNING',modelBoundary:{cli:'deterministic fixture Claude CLI',liveInference:false},...(marketing?{employeeRole,externalMarketingActions:false}:{}),worker:origin,startedAt:new Date().toISOString()};
 const persistEvidence=record=>{currentEvidence=record;writeFileSync(artifactDir+'/evidence.json',JSON.stringify(record,null,2)+'\n');};
@@ -224,7 +226,7 @@ if(marketing){
   assert(listed,'Completed marketing run survives refresh and list projection');
   assert.equal(Object.hasOwn(retained,'resultArtifacts'),false,'Private bodies must not appear on the run detail API');
   assert.equal(Object.hasOwn(listed,'resultArtifacts'),false,'Private bodies must not appear on the run list API');
-  const expectedMetadata=marketingFiles.map(file=>({path:file.path,mediaType:'text/markdown; charset=utf-8',bytes:Buffer.byteLength(file.content),sha256:createHash('sha256').update(file.content).digest('hex')}));
+  const expectedMetadata=marketingFiles.map(file=>({path:file.path,mediaType:deliverableMediaType(file),bytes:Buffer.byteLength(file.content),sha256:createHash('sha256').update(file.content).digest('hex')}));
   assert.deepEqual(retained.deliverables.map(({path,mediaType,bytes,sha256})=>({path,mediaType,bytes,sha256})),expectedMetadata);
   assert.deepEqual(listed.deliverables,retained.deliverables);
   assert.equal(new Set(retained.deliverables.map(file=>file.artifactId)).size,marketingFiles.length);
