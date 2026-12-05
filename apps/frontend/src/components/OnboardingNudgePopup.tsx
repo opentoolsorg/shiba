@@ -25,7 +25,7 @@ export function OnboardingNudgePopup({ open, status, onResume, onDismiss }: Onbo
             {status.remaining.map((step) => <li key={step.id}>{step.label}</li>)}
           </ul>
         </details>
-        {status.nextStep ? <p className="px-4 pb-2 text-[11px] text-[var(--ink-2)]">Next: {status.nextStep.label}</p> : null}
+        {status.nextStep ? <p className="px-4 pb-2 text-[12px] text-[var(--ink-2)]">Next: {status.nextStep.label}</p> : null}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] px-4 py-3">
           <DialogClose className="min-h-9 rounded-md px-2 text-xs text-[var(--ink-2)] hover:bg-[var(--panel-2)] hover:text-[var(--ink)]">Not now</DialogClose>
           {status.nextStep ? (

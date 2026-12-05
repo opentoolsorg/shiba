@@ -34,7 +34,7 @@ export function Disclosure({ label, summary, id, open, onOpenChange, children }:
       >
         <span className="shrink-0 text-xs font-medium text-[var(--muted-foreground-1)] transition-colors group-hover:text-[var(--fg)]">{label}</span>
         {summary && !open ? (
-          <span className="ml-auto min-w-0 flex-1 truncate text-right text-[11px] text-[var(--muted-foreground-2)]">{summary}</span>
+          <span className="ml-auto min-w-0 flex-1 truncate text-right text-[12px] text-[var(--muted-foreground-2)]">{summary}</span>
         ) : null}
         <ChevronRight
           aria-hidden="true"
@@ -102,7 +102,7 @@ export function BotNotice({ notice }: { notice: { tone: BotNoticeTone; text: str
   return (
     <p
       role={notice.tone === "err" ? "alert" : "status"}
-      className={`px-1 text-[11px] leading-relaxed ${notice.tone === "err" ? "text-[var(--destructive)]" : "text-[var(--muted-foreground-2)]"}`}
+      className={`px-1 text-[12px] leading-relaxed ${notice.tone === "err" ? "text-[var(--destructive)]" : "text-[var(--muted-foreground-2)]"}`}
     >
       {notice.text}
     </p>
@@ -112,7 +112,7 @@ export function BotNotice({ notice }: { notice: { tone: BotNoticeTone; text: str
 /** A load or empty state that says which one it is, so an empty list is never a mystery. */
 export function BotSectionState({ tone = "info", children, retry }: { tone?: "info" | "error"; children: ReactNode; retry?: () => void }) {
   return (
-    <div className={`flex flex-wrap items-center gap-2 border border-dashed border-[var(--border-1)] px-3 py-4 text-[11px] ${tone === "error" ? "text-[var(--destructive)]" : "text-[var(--muted-foreground-2)]"}`}>
+    <div className={`flex flex-wrap items-center gap-2 border border-dashed border-[var(--border-1)] px-3 py-4 text-[12px] ${tone === "error" ? "text-[var(--destructive)]" : "text-[var(--muted-foreground-2)]"}`}>
       <p role={tone === "error" ? "alert" : "status"} className="min-w-0 flex-1">{children}</p>
       {retry ? <button type="button" onClick={retry} className="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Retry</button> : null}
     </div>

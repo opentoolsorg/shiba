@@ -120,7 +120,7 @@ export function ChatEmptyState({
                 Setup required to launch tasks
               </span>
               {setupDone !== undefined && setupDone !== null ? (
-                <span className="ml-auto text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-amber-200/60 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200">
+                <span className="ml-auto text-[12px] font-mono font-medium px-2 py-0.5 rounded-full bg-amber-200/60 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200">
                   Setup {setupDone}/{setupTotal}
                 </span>
               ) : null}
@@ -133,7 +133,7 @@ export function ChatEmptyState({
                 <button
                   type="button"
                   onClick={onOpenSetup}
-                  className="h-7 px-3 rounded-lg text-[12px] font-medium bg-amber-800 text-[var(--bg)] hover:bg-amber-900 dark:bg-amber-500 dark:hover:bg-amber-400 transition-colors"
+                  className="h-7 touch:min-h-11 px-3 rounded-lg text-[12px] font-medium bg-amber-800 text-[var(--bg)] hover:bg-amber-900 dark:bg-amber-500 dark:hover:bg-amber-400 transition-colors"
                 >
                   Complete setup
                 </button>
@@ -142,7 +142,7 @@ export function ChatEmptyState({
                 <button
                   type="button"
                   onClick={onOpenProviders}
-                  className="h-7 px-3 rounded-lg text-[12px] font-medium border border-amber-400/80 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100/60 dark:hover:bg-amber-900/30 transition-colors"
+                  className="h-7 touch:min-h-11 px-3 rounded-lg text-[12px] font-medium border border-amber-400/80 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100/60 dark:hover:bg-amber-900/30 transition-colors"
                 >
                   Configure providers
                 </button>
@@ -154,7 +154,7 @@ export function ChatEmptyState({
         {/* Suggestion chips */}
         {suggestions.length > 0 ? (
           <div className="flex flex-col items-center gap-2.5 w-full">
-            <span className="text-[11px] font-medium text-[var(--muted-foreground-3)]">
+            <span className="text-[12px] font-medium text-[var(--muted-foreground-3)]">
               Suggestions
             </span>
             <div

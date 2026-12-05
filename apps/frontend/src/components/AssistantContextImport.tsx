@@ -16,7 +16,7 @@ type AssistantId = (typeof ASSISTANTS)[number]["id"];
 
 const CONTROL =
   "min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--card-hover)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--navy)]";
-const STEP = "grid size-6 place-items-center border border-[var(--line)] font-mono text-[11px] tabular-nums text-[var(--ink-2)]";
+const STEP = "grid size-6 place-items-center border border-[var(--line)] font-mono text-[12px] tabular-nums text-[var(--ink-2)]";
 
 export const AssistantContextImport = forwardRef<HTMLFormElement, {
   onImported: (source: MemorySource, redacted: number) => void | Promise<void>;

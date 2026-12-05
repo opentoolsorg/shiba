@@ -118,7 +118,7 @@ function CompareBar({
 }): JSX.Element {
   return (
     <div className="flex items-center gap-1.5">
-      <span className="w-6 text-[11px] text-[var(--muted-foreground-1)]">
+      <span className="w-6 text-[12px] text-[var(--muted-foreground-1)]">
         {label}
       </span>
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--panel)]">
@@ -149,7 +149,7 @@ function KpiCell({
   const max = Math.max(now, last);
   return (
     <div className="bg-[var(--card)] p-4">
-      <p className="text-[11px] font-medium text-[var(--muted-foreground-1)]">
+      <p className="text-[12px] font-medium text-[var(--muted-foreground-1)]">
         {label}
       </p>
       <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--fg)]">
@@ -163,7 +163,7 @@ function KpiCell({
           <CompareBar label="Last" fraction={last / max} />
         </div>
       )}
-      <p className="mt-2 text-[11px] text-[var(--muted-foreground-1)]">
+      <p className="mt-2 text-[12px] text-[var(--muted-foreground-1)]">
         {metric.last === null ? "No last period" : `${format(metric.last)} vs last period`}
       </p>
     </div>
@@ -189,7 +189,7 @@ function ContributionSection({ days }: { days: { date: string; count: number }[]
               {grid.columns.map((column) => (
                 <div
                   key={column.key}
-                  className="shrink-0 overflow-visible whitespace-nowrap text-[11px] leading-none text-[var(--muted-foreground-1)]"
+                  className="shrink-0 overflow-visible whitespace-nowrap text-[12px] leading-none text-[var(--muted-foreground-1)]"
                   style={{ width: CELL_PX }}
                 >
                   {column.monthLabel}
@@ -206,7 +206,7 @@ function ContributionSection({ days }: { days: { date: string; count: number }[]
                 {DOW_NAMES.map((name, index) => (
                   <div
                     key={name}
-                    className="text-[11px] leading-none text-[var(--muted-foreground-1)]"
+                    className="text-[12px] leading-none text-[var(--muted-foreground-1)]"
                     style={{ height: CELL_PX }}
                   >
                     {index % 2 === 0 && index < 6 ? name : ""}
@@ -233,7 +233,7 @@ function ContributionSection({ days }: { days: { date: string; count: number }[]
             </div>
           </div>
         </div>
-        <footer className="flex items-center justify-between gap-3 border-t border-[var(--border-1)] pt-3 text-[11px] text-[var(--muted-foreground-1)]">
+        <footer className="flex items-center justify-between gap-3 border-t border-[var(--border-1)] pt-3 text-[12px] text-[var(--muted-foreground-1)]">
           <span>{formatInt(total)} touches in the last 52 weeks</span>
           <span className="flex items-center gap-1.5">
             Less
@@ -281,7 +281,7 @@ function MemberPrBars({ rows }: { rows: { member: string; count: number }[] }): 
       {sorted.map((row) => (
         <div key={row.member} className="flex min-h-10 items-center gap-3 border-b border-[var(--border-1)] last:border-b-0 py-1">
           <span
-            className="w-36 shrink-0 truncate font-mono text-[11px] text-[var(--fg)]"
+            className="w-36 shrink-0 truncate font-mono text-[12px] text-[var(--fg)]"
             title={row.member}
           >
             {row.member}
@@ -292,7 +292,7 @@ function MemberPrBars({ rows }: { rows: { member: string; count: number }[] }): 
               style={{ width: `${Math.round((row.count / max) * 100)}%` }}
             />
           </div>
-          <span className="w-10 shrink-0 text-right font-mono text-[11px] text-[var(--muted-foreground-1)]">
+          <span className="w-10 shrink-0 text-right font-mono text-[12px] text-[var(--muted-foreground-1)]">
             {row.count}
           </span>
         </div>
@@ -481,7 +481,7 @@ export function ActivityReportView({
             />
             {period === "custom" ? (
               <div className="flex items-center gap-2">
-                <label className="flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground-1)]">
+                <label className="flex items-center gap-1.5 text-[12px] text-[var(--muted-foreground-1)]">
                   From
                   <input
                     type="date"
@@ -490,7 +490,7 @@ export function ActivityReportView({
                     className={FILTER_INPUT_CLASS}
                   />
                 </label>
-                <label className="flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground-1)]">
+                <label className="flex items-center gap-1.5 text-[12px] text-[var(--muted-foreground-1)]">
                   To
                   <input
                     type="date"
@@ -508,7 +508,7 @@ export function ActivityReportView({
                 value={runtime}
                 onChange={setRuntime}
               />
-              <label className="flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground-1)]">
+              <label className="flex items-center gap-1.5 text-[12px] text-[var(--muted-foreground-1)]">
                 Project
                 <select
                   value={project}
@@ -523,7 +523,7 @@ export function ActivityReportView({
                   ))}
                 </select>
               </label>
-              <label className="flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground-1)]">
+              <label className="flex items-center gap-1.5 text-[12px] text-[var(--muted-foreground-1)]">
                 Member
                 <select
                   value={member}

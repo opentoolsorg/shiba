@@ -100,10 +100,10 @@ function StructuredPayload({ payload, compact = false }: { payload: Record<strin
     <div className={`rounded-[var(--radius-control)] border border-[var(--border-1)] bg-[color-mix(in_oklch,var(--surface-muted)_60%,transparent)] ${compact ? "p-2" : "p-3"}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5">
         <span className="font-medium text-[var(--fg)]">{kind}</span>
-        {status ? <span className="rounded-full bg-[var(--secondary)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--muted-foreground-2)]">{status}</span> : null}
+        {status ? <span className="rounded-full bg-[var(--secondary)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--muted-foreground-2)]">{status}</span> : null}
       </div>
       {entries.length > 0 ? (
-        <dl className="mt-2 grid gap-x-4 gap-y-1 text-[11px] leading-4 sm:grid-cols-2">
+        <dl className="mt-2 grid gap-x-4 gap-y-1 text-[12px] leading-4 sm:grid-cols-2">
           {entries.map(([key, value]) => (
             <div key={key} className="min-w-0">
               <dt className="inline text-[var(--muted-foreground-3)]">{key}: </dt>
@@ -113,10 +113,10 @@ function StructuredPayload({ payload, compact = false }: { payload: Record<strin
         </dl>
       ) : null}
       <details className="mt-2">
-        <summary className="min-h-11 cursor-pointer select-none text-[11px] font-medium text-[var(--muted-foreground-2)] transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-8">
+        <summary className="min-h-11 cursor-pointer select-none text-[12px] font-medium text-[var(--muted-foreground-2)] transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-8">
           Full payload
         </summary>
-        <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-control)] border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[11px] leading-4 text-[var(--muted-foreground-1)]">
+        <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-control)] border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[12px] leading-4 text-[var(--muted-foreground-1)]">
           {JSON.stringify(payload, null, 2)}
         </pre>
       </details>
@@ -319,7 +319,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                           return payload ? (
                             <div className="mt-2"><StructuredPayload payload={payload} compact /></div>
                           ) : (
-                            <p className="mt-2 rounded-[var(--radius-control)] bg-[var(--surface-muted)] p-2 text-[11px] leading-5 text-[var(--muted-foreground-2)]">
+                            <p className="mt-2 rounded-[var(--radius-control)] bg-[var(--surface-muted)] p-2 text-[12px] leading-5 text-[var(--muted-foreground-2)]">
                               Child run observation payload unavailable or malformed.
                             </p>
                           );
@@ -391,7 +391,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                     Ran {tool}
                   </span>
                   <span
-                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-[var(--radius-button)] border ${statusChipClass(
+                    className={`text-[12px] font-semibold px-2 py-0.5 rounded-[var(--radius-button)] border ${statusChipClass(
                       rejected,
                       waiting,
                     )}`}
@@ -401,7 +401,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                 </div>
                 {documentKind ? <GeneratedDocumentCard kind={documentKind} output={getToolOutput(part)} /> : generatedImage ? <GeneratedImageCard output={getToolOutput(part)} prompt={(getToolInput(part) as { prompt?: unknown } | undefined)?.prompt} /> : videoSource ? <VideoArtifactPlayer src={videoSource} /> : retainedDraft ? <RetainedDraftCard output={retainedDraft} /> : lookupOutput ? <SearchSourcesCard tool={tool} output={lookupOutput} /> : output !== null && output !== "" ? (
                   <details className="max-w-[92%] md:max-w-[85%] group">
-                    <summary className="cursor-pointer text-[11px] font-mono text-[var(--muted-foreground-2)] hover:text-[var(--fg)] transition-colors select-none">
+                    <summary className="cursor-pointer text-[12px] font-mono text-[var(--muted-foreground-2)] hover:text-[var(--fg)] transition-colors select-none">
                       Output
                     </summary>
                     {(() => {

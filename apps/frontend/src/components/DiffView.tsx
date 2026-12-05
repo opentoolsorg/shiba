@@ -221,7 +221,7 @@ export function DiffView({
                     branch: {activeRun.baseBranch || "main"}
                   </span>
                   <span
-                    className={`text-[11px] font-semibold rounded-md px-2 py-0.5 ${statusChipClass(
+                    className={`text-[12px] font-semibold rounded-md px-2 py-0.5 ${statusChipClass(
                       activeRun.status,
                     )}`}
                   >

@@ -397,13 +397,13 @@ function SkillCard({
       </div>
 
       <div className="mt-3 flex-1 rounded-md bg-[var(--panel)] p-2.5">
-        <p className="line-clamp-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-[var(--muted-foreground-1)]">
+        <p className="line-clamp-3 whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-[var(--muted-foreground-1)]">
           {skill.instructions || "No instructions yet."}
         </p>
       </div>
 
       <div className="mt-3 flex items-center justify-between border-t border-[var(--border-1)] pt-2.5">
-        <span className="truncate text-[11px] text-[var(--muted-foreground-1)]">
+        <span className="truncate text-[12px] text-[var(--muted-foreground-1)]">
           {scopeLabel}
           {skill.version > 1 ? ` · v${skill.version}` : ""}
         </span>
@@ -533,7 +533,7 @@ function SkillDialog({
               <DialogTitle className="text-sm text-[var(--fg)]">
                 {!canEdit ? "View Skill" : state.mode === "edit" ? "Edit Skill" : "New Skill"}
               </DialogTitle>
-              <DialogDescription className="text-[11px] text-[var(--muted-foreground-1)]">
+              <DialogDescription className="text-[12px] text-[var(--muted-foreground-1)]">
                 Instructions your agents can use.
               </DialogDescription>
             </div>
@@ -618,7 +618,7 @@ function SkillDialog({
           <label className="block space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[var(--fg)]">Instructions</span>
-              <span className="text-[11px] text-[var(--muted-foreground-1)]">Markdown supported</span>
+              <span className="text-[12px] text-[var(--muted-foreground-1)]">Markdown supported</span>
             </div>
             <textarea
               aria-label="Instructions"
@@ -634,7 +634,7 @@ function SkillDialog({
           <div className="flex items-center justify-between rounded-lg border border-[var(--border-1)] p-3">
             <div>
               <span className="text-xs font-medium text-[var(--fg)]">Active</span>
-              <p className="text-[11px] text-[var(--muted-foreground-1)]">
+              <p className="text-[12px] text-[var(--muted-foreground-1)]">
                 Make this skill available to your agents.
               </p>
             </div>

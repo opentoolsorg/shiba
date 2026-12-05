@@ -112,7 +112,7 @@ export function MarkdownPreview({ source, allowMailto = true }: { source: string
   return <div className="flex flex-col gap-2 break-words">{blocks}</div>;
 }
 
-const LABEL = "text-[11px] font-semibold text-[var(--muted-foreground-1)]";
+const LABEL = "text-[12px] font-semibold text-[var(--muted-foreground-1)]";
 const ADD_BUTTON =
   "inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 rounded-md px-2 text-sm text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] transition-colors motion-reduce:transition-none";
 const ICON_BUTTON =

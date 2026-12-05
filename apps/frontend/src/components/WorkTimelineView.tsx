@@ -213,7 +213,7 @@ export function WorkTimelineView({
               {weeks.map((week) => (
                 <span
                   key={week.getTime()}
-                  className="shrink-0 px-1.5 pt-1 text-[11px] font-medium text-[var(--muted-foreground-2)]"
+                  className="shrink-0 px-1.5 pt-1 text-[12px] font-medium text-[var(--muted-foreground-2)]"
                   style={{ width: WEEK_W }}
                 >
                   {shortDate(week)}
@@ -225,7 +225,7 @@ export function WorkTimelineView({
                 WEEKDAYS.map((letter, d) => (
                   <span
                     key={addDays(week, d).getTime()}
-                    className="shrink-0 text-center text-[11px] text-[var(--muted-foreground-3)]"
+                    className="shrink-0 text-center text-[12px] text-[var(--muted-foreground-3)]"
                     style={{ width: DAY_W }}
                   >
                     {letter}
@@ -235,7 +235,7 @@ export function WorkTimelineView({
             </div>
             <span
               data-testid="timeline-today"
-              className="absolute top-0.5 z-10 -translate-x-1/2 rounded-full bg-[var(--destructive)] px-1.5 py-px text-[11px] font-semibold leading-4 text-white"
+              className="absolute top-0.5 z-10 -translate-x-1/2 rounded-full bg-[var(--destructive)] px-1.5 py-px text-[12px] font-semibold leading-4 text-white"
               style={{ left: todayX + DAY_W / 2 }}
             >
               Today
@@ -294,7 +294,7 @@ export function WorkTimelineView({
                     <span
                       role="img"
                       aria-label={`Assigned to ${task.assigneeName}`}
-                      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--section)] text-[11px] font-semibold text-[var(--muted-foreground-1)]"
+                      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--section)] text-[12px] font-semibold text-[var(--muted-foreground-1)]"
                     >
                       {initials(task.assigneeName)}
                     </span>

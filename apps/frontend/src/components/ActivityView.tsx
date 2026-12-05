@@ -129,21 +129,21 @@ export function ActivityView({
               {executionBudget?.dailyLimitUsd !== undefined ? (
                 <div className="text-xs text-[var(--fg)] tabular-nums">
                   ${executionBudget.spentUsd.toFixed(4)} / ${executionBudget.dailyLimitUsd.toFixed(2)} daily reported cost
-                  <span className={`ml-2 text-[11px] font-semibold uppercase ${executionBudget.dispatchAvailable ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                  <span className={`ml-2 text-[12px] font-semibold uppercase ${executionBudget.dispatchAvailable ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                     {executionBudget.limitReached ? "daily cap reached" : executionBudget.dispatchAvailable ? "new runs allowed" : "concurrency full"}
                   </span>
                 </div>
               ) : (
                 <div className="text-xs text-[var(--muted-foreground-1)]">No daily cost limit is configured.</div>
               )}
-              <div className="text-[11px] text-[var(--muted-foreground-1)]">
+              <div className="text-[12px] text-[var(--muted-foreground-1)]">
                 {executionBudget ? `${executionBudget.reportedRuns} ${executionBudget.reportedRuns === 1 ? "run" : "runs"} reported cost · ${executionBudget.unreportedRuns} ${executionBudget.unreportedRuns === 1 ? "run has" : "runs have"} no cost report` : "Usage unavailable"}
               </div>
               {executionBudget ? (
-                <div className="text-[11px] tabular-nums text-[var(--muted-foreground-1)]">{executionBudget.activeRuns} / {executionBudget.maxConcurrentRuns} active tasks</div>
+                <div className="text-[12px] tabular-nums text-[var(--muted-foreground-1)]">{executionBudget.activeRuns} / {executionBudget.maxConcurrentRuns} active tasks</div>
               ) : null}
             </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted-foreground-1)]">
+            <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted-foreground-1)]">
               Costs are harness-reported and may be incomplete. A configured daily limit blocks new dispatches at the limit; it does not stop active tasks. Cancel fences the run and signals its executor; if the executor cannot confirm its final state, the outcome remains unknown.
             </p>
           </section>
@@ -224,7 +224,7 @@ function EventRow({ event }: { event: SpineEventWire }): JSX.Element {
   const summary = eventSummary(event);
   return (
     <li className="min-h-11 border-b border-[var(--border-1)] px-3 py-2.5 flex flex-wrap items-center gap-3 last:border-b-0">
-      <span className="font-mono text-[11px] text-[var(--muted-foreground-1)] w-10 shrink-0 tabular-nums">
+      <span className="font-mono text-[12px] text-[var(--muted-foreground-1)] w-10 shrink-0 tabular-nums">
         #{event.seq}
       </span>
       <span
@@ -236,14 +236,14 @@ function EventRow({ event }: { event: SpineEventWire }): JSX.Element {
         <span className="block text-xs text-[var(--fg)] truncate">
           {summary || <span className="text-[var(--muted-foreground-1)]">—</span>}
         </span>
-        <span className="block font-mono text-[11px] text-[var(--muted-foreground-1)] truncate">
+        <span className="block font-mono text-[12px] text-[var(--muted-foreground-1)] truncate">
           {event.runId ? `run ${event.runId.slice(0, 12)}… · ` : ""}
           cmd {event.commandId.slice(0, 12)}
           {event.causationId ? ` · caused by ${event.causationId.slice(0, 12)}` : ""}
         </span>
       </span>
       <time
-        className="font-mono text-[11px] text-[var(--muted-foreground-1)] shrink-0 tabular-nums"
+        className="font-mono text-[12px] text-[var(--muted-foreground-1)] shrink-0 tabular-nums"
         dateTime={new Date(event.at).toISOString()}
       >
         {new Date(event.at).toLocaleTimeString()}
@@ -266,14 +266,14 @@ function OutboxRow({ entry }: { entry: OutboxEntryWire }): JSX.Element {
           {entry.status}
         </span>
         <span className="text-xs font-medium text-[var(--fg)]">{entry.effectKind}</span>
-        <span className="font-mono text-[11px] text-[var(--muted-foreground-1)] ml-auto">×{entry.attempts}</span>
+        <span className="font-mono text-[12px] text-[var(--muted-foreground-1)] ml-auto">×{entry.attempts}</span>
       </div>
-      <div className="font-mono text-[11px] text-[var(--muted-foreground-1)] truncate">
+      <div className="font-mono text-[12px] text-[var(--muted-foreground-1)] truncate">
         {entry.target}
         {entry.summary ? ` — ${entry.summary}` : ""}
       </div>
       {entry.lastError ? (
-        <div className="text-[11px] text-rose-600 dark:text-rose-400 truncate">{redactSecrets(entry.lastError).slice(0, 500)}</div>
+        <div className="text-[12px] text-rose-600 dark:text-rose-400 truncate">{redactSecrets(entry.lastError).slice(0, 500)}</div>
       ) : null}
     </li>
   );

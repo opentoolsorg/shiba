@@ -360,7 +360,7 @@ export function AgentsPanel({
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-[var(--fg)]">{row.name}</span>
-                      {progressLabel ? <span className={`block truncate text-[11px] ${progressClass}`}>{progressLabel}</span> : null}
+                      {progressLabel ? <span className={`block truncate text-[12px] ${progressClass}`}>{progressLabel}</span> : null}
                     </span>
                   </button>
                   {row.agent ? (
@@ -426,7 +426,7 @@ export function AgentsPanel({
                 label={run.title || "Untitled run"}
                 active={active === run.id}
                 onClick={() => onSelectRun?.(run.id)}
-                trailing={<span className="shrink-0 text-[11px] text-[var(--muted-foreground-2)]">{statusLabel(run.status)}</span>}
+                trailing={<span className="shrink-0 text-[12px] text-[var(--muted-foreground-2)]">{statusLabel(run.status)}</span>}
               />
             ))}
             {onLoadMoreRuns ? <button type="button" onClick={onLoadMoreRuns} className="min-h-9 px-2 text-left text-xs text-[var(--text-link)] hover:underline">Open all runs →</button> : null}
@@ -445,7 +445,7 @@ export function AgentsPanel({
             type="button"
             aria-current={active === id ? "page" : undefined}
             onClick={() => onSelect(id)}
-            className={`flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1 text-[11px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${active === id ? "bg-[var(--secondary)] font-medium text-[var(--fg)]" : "text-[var(--muted-foreground-3)] hover:bg-[var(--secondary-hover)] hover:text-[var(--fg)]"}`}
+            className={`flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1 text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${active === id ? "bg-[var(--secondary)] font-medium text-[var(--fg)]" : "text-[var(--muted-foreground-3)] hover:bg-[var(--secondary-hover)] hover:text-[var(--fg)]"}`}
             aria-label={label}
           >
             <Icon className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />

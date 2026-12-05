@@ -55,7 +55,7 @@ export function RunThreadPanel(props: RunThreadPanelProps): JSX.Element {
         <ol className="flex flex-col gap-2 text-sm">
           {props.thread.map((message) => (
             <li key={message.id} className="border border-[var(--border-1)] px-3 py-2">
-              <span className="font-mono text-[11px] uppercase text-[var(--muted-foreground-2)]">{message.kind}</span>
+              <span className="font-mono text-[12px] uppercase text-[var(--muted-foreground-2)]">{message.kind}</span>
               <p className="mt-1 whitespace-pre-wrap">
                 {"text" in message ? message.text : message.kind === "question" ? message.prompt : message.kind === "approval" ? "Approval" : ""}
               </p>

@@ -271,24 +271,24 @@ function ArtifactDetails({
       <span className="text-[var(--muted-foreground-2)]">
         Captured · {file.bytes.toLocaleString()} bytes{!officeCard && ` · ${file.mediaType}`}
       </span>
-      <code className="text-[11px] break-all text-[var(--muted-foreground-2)]">
+      <code className="text-[12px] break-all text-[var(--muted-foreground-2)]">
         SHA-256: {file.sha256}
       </code>
       {file.version !== undefined && (
-        <span className="text-[11px] text-[var(--muted-foreground-2)]">
+        <span className="text-[12px] text-[var(--muted-foreground-2)]">
           Version {file.version} · source run {file.sourceRunId ?? runId}
         </span>
       )}
       {file.provenance?.skills?.map((skill) => (
         <span
           key={`${skill.skillId}:${skill.version}`}
-          className="text-[11px] text-[var(--muted-foreground-2)]"
+          className="text-[12px] text-[var(--muted-foreground-2)]"
         >
           Skill: {skill.name} v{skill.version}
         </span>
       ))}
       {file.provenance?.customAgent && (
-        <span className="text-[11px] text-[var(--muted-foreground-2)]">
+        <span className="text-[12px] text-[var(--muted-foreground-2)]">
           Agent profile v{file.provenance.customAgent.version}
         </span>
       )}
@@ -303,7 +303,7 @@ function ArtifactDetails({
       )}
       {completed && <DeliverablePreview src={href} path={filePath} downloadHref={href} bytes={file.bytes} />}
       {completed && (
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 text-[12px]">
           {rooms === null ? (
             <button type="button" className="text-[var(--text-link)] underline" onClick={() => void loadRooms()}>Share to room</button>
           ) : rooms.length === 0 ? (
@@ -321,18 +321,18 @@ function ArtifactDetails({
         </div>
       )}
       {savedReview && (
-        <span className="text-[11px] text-[var(--muted-foreground-2)]">
+        <span className="text-[12px] text-[var(--muted-foreground-2)]">
           Current saved review: {savedReview.status.replaceAll("_", " ")}
           {savedReview.note ? ` · ${savedReview.note}` : ""}
         </span>
       )}
       {completed && (
         <div className="mt-1 flex flex-col items-start gap-1">
-          <label className="text-[11px] text-[var(--muted-foreground-2)]">
+          <label className="text-[12px] text-[var(--muted-foreground-2)]">
             Review decision
             <select
               aria-label={`Review decision for ${filePath}`}
-              className="ml-2 rounded border border-[var(--border-1)] bg-[var(--card)] px-1 py-0.5 text-[11px] text-[var(--fg)]"
+              className="ml-2 rounded border border-[var(--border-1)] bg-[var(--card)] px-1 py-0.5 text-[12px] text-[var(--fg)]"
               value={reviewStatus}
               onChange={(event) => setReviewStatus(event.target.value as typeof reviewStatus)}
             >
@@ -344,7 +344,7 @@ function ArtifactDetails({
           {reviewStatus === "changes_requested" && (
             <textarea
               aria-label={`Revision note for ${filePath}`}
-              className="w-full rounded border border-[var(--border-1)] bg-[var(--card)] p-1 text-[11px] text-[var(--fg)]"
+              className="w-full rounded border border-[var(--border-1)] bg-[var(--card)] p-1 text-[12px] text-[var(--fg)]"
               value={note}
               onChange={(event) => setNote(event.target.value)}
               maxLength={500}
@@ -370,7 +370,7 @@ function ArtifactDetails({
             </button>
           )}
           {message && (
-            <span role="status" className="text-[11px] text-[var(--muted-foreground-2)]">
+            <span role="status" className="text-[12px] text-[var(--muted-foreground-2)]">
               {message}
             </span>
           )}
@@ -391,7 +391,7 @@ function ArtifactDetails({
               return (
                 <li
                   key={`${version.runId}:${version.index}`}
-                  className="text-[11px] text-[var(--muted-foreground-2)]"
+                  className="text-[12px] text-[var(--muted-foreground-2)]"
                 >
                   v{version.version} · {version.review.status.replaceAll("_", " ")} ·{" "}
                   <a

@@ -27,7 +27,7 @@ const LIMITS = [
   "Disconnect removes local access and asks Google to revoke",
 ];
 const BUTTON =
-  "rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
 
 class ApiError extends Error {
   readonly status: number;

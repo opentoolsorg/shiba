@@ -217,7 +217,7 @@ export function ReviewFindings({
     <section data-testid="review-findings" data-state="ready" data-round-status={round.status} className={panelClass}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-[var(--fg)]">Review findings</h3>
-        <span className="text-[11px] font-bold border border-[var(--border-1)] px-2 py-0.5 rounded-[var(--radius-button)]">
+        <span className="text-[12px] font-bold border border-[var(--border-1)] px-2 py-0.5 rounded-[var(--radius-button)]">
           {round.status}
         </span>
       </div>
@@ -251,13 +251,13 @@ export function ReviewFindings({
         <ul className="flex flex-col gap-1.5">
           {findings.map((finding) => (
             <li key={finding.id} data-finding-id={finding.id} data-triage={finding.triage} className="text-xs text-[var(--fg)] flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold border border-[var(--border-1)] px-1.5 py-0.5 rounded-[var(--radius-button)]">{finding.severity}</span>
+              <span className="text-[12px] font-bold border border-[var(--border-1)] px-1.5 py-0.5 rounded-[var(--radius-button)]">{finding.severity}</span>
               <span className="font-mono text-[var(--muted-foreground-2)]">{finding.path}:{finding.line}</span>
               <span>{finding.title}</span>
-              <label className="flex items-center gap-1 text-[11px] text-[var(--muted-foreground-2)]">
+              <label className="flex items-center gap-1 text-[12px] text-[var(--muted-foreground-2)]">
                 Triage
                 <select
-                  className="text-[11px] border border-[var(--border-1)] rounded px-1 py-0.5 bg-[var(--card)]"
+                  className="text-[12px] border border-[var(--border-1)] rounded px-1 py-0.5 bg-[var(--card)]"
                   value={finding.triage}
                   aria-label={`Triage for ${finding.title}`}
                   onChange={(event) => setTriage(finding.id, event.target.value as FindingTriage)}

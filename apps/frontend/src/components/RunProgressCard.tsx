@@ -64,7 +64,7 @@ export function RunProgressCard({
               type="button"
               onClick={() => onCancel(run.runId)}
               disabled={cancelling}
-              className="inline-flex items-center gap-1 border border-[var(--border-1)] px-2 py-1 text-[11px] font-medium text-[var(--muted-foreground-1)] hover:text-[var(--destructive)] hover:border-[var(--destructive)] disabled:opacity-60 disabled:cursor-wait"
+              className="inline-flex items-center gap-1 border border-[var(--border-1)] px-2 py-1 text-[12px] font-medium text-[var(--muted-foreground-1)] hover:text-[var(--destructive)] hover:border-[var(--destructive)] disabled:opacity-60 disabled:cursor-wait"
               aria-label={`Cancel run ${run.runId}`}
             >
               {cancelling ? <LoaderCircle className="size-3 animate-spin" aria-hidden="true" /> : <X className="size-3" aria-hidden="true" />}
