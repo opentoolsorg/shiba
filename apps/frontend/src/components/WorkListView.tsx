@@ -128,7 +128,7 @@ function AssigneeSlot({ task, agents }: { task: TeamWorkItem; agents: readonly T
       <span
         role="img"
         aria-label="Unassigned"
-        className="size-5 shrink-0 rounded-full border border-dashed border-zinc-300 dark:border-zinc-600"
+        className="size-5 shrink-0 rounded-full border border-dashed border-[var(--border-3)]"
       />
     );
   }
@@ -175,9 +175,9 @@ export function WorkListView({
         aria-label="Task list"
         className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-16 text-center"
       >
-        <ListChecks className="size-8 text-zinc-400 dark:text-zinc-500" aria-hidden="true" />
-        <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">No tasks yet</p>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+        <ListChecks className="size-8 text-[var(--muted-foreground-3)]" aria-hidden="true" />
+        <p className="text-sm font-medium text-[var(--fg)]">No tasks yet</p>
+        <p className="text-xs text-[var(--muted-foreground-1)]">
           Add a task below. It lands in Todo.
         </p>
       </section>
@@ -220,15 +220,15 @@ export function WorkListView({
               aria-expanded={open}
               aria-controls={listId}
               onClick={() => toggleGroup(group.id)}
-              className="flex w-full items-center gap-2 px-4 py-1.5 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-400 dark:text-zinc-300 dark:hover:bg-zinc-800/60"
+              className="flex w-full items-center gap-2 px-4 py-1.5 text-left text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
             >
               <ChevronRight
                 aria-hidden="true"
-                className={`size-3.5 text-zinc-400 motion-safe:transition-transform ${open ? "rotate-90" : ""}`}
+                className={`size-3.5 text-[var(--muted-foreground-3)] motion-safe:transition-transform ${open ? "rotate-90" : ""}`}
               />
               <WorkStatusIcon group={group.id} className="size-3.5" />
               <span>{group.label}</span>
-              <span className="tabular-nums text-zinc-400 dark:text-zinc-500">{rows.length}</span>
+              <span className="tabular-nums text-[var(--muted-foreground-3)]">{rows.length}</span>
             </button>
             {open ? (
               <ul id={listId} aria-label={group.label}>
@@ -238,7 +238,7 @@ export function WorkListView({
                   return (
                     <li
                       key={task.id}
-                      className={`flex items-center gap-2 px-4 ${selected ? "bg-zinc-100 dark:bg-zinc-800" : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50"}`}
+                      className={`flex items-center gap-2 px-4 ${selected ? "bg-[var(--panel)]" : "hover:bg-[var(--surface-subtle)]"}`}
                     >
                       <button
                         type="button"
@@ -247,7 +247,7 @@ export function WorkListView({
                         }
                         aria-pressed={done}
                         onClick={() => onToggleDone(task.id)}
-                        className="rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                        className="rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                       >
                         <WorkStatusIcon group={group.id} />
                       </button>
@@ -256,10 +256,10 @@ export function WorkListView({
                         data-work-row
                         aria-current={selected ? "true" : undefined}
                         onClick={() => onOpen(task.id)}
-                        className="flex min-w-0 flex-1 items-center gap-3 rounded py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                        className="flex min-w-0 flex-1 items-center gap-3 rounded py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                       >
                         <span
-                          className={`min-w-0 flex-1 truncate text-sm ${done ? "text-zinc-500 dark:text-zinc-400" : "text-zinc-900 dark:text-zinc-100"}`}
+                          className={`min-w-0 flex-1 truncate text-sm ${done ? "text-[var(--muted-foreground-1)]" : "text-[var(--fg)]"}`}
                         >
                           {task.title || "Untitled task"}
                         </span>

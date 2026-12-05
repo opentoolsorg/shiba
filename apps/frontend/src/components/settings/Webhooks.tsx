@@ -123,12 +123,12 @@ export function WebhooksSettingsPanel(): JSX.Element {
           subs.map((sub) => (
             <div key={sub.id} className="border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
               <div className="text-sm font-semibold text-[var(--fg)] break-all">{sub.url}</div>
-              <div className="text-[11px] font-mono text-[var(--muted-foreground-2)]">{sub.events.join(", ")}</div>
+              <div className="text-[12px] font-mono text-[var(--muted-foreground-2)]">{sub.events.join(", ")}</div>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" className="text-[11px] font-mono border border-[var(--border-1)] px-2 py-1" onClick={() => void testSend(sub.id)}>
+                <button type="button" className="text-[12px] font-mono border border-[var(--border-1)] px-2 py-1" onClick={() => void testSend(sub.id)}>
                   Test send
                 </button>
-                <button type="button" className="text-[11px] font-mono border border-[var(--border-1)] px-2 py-1" onClick={() => void loadDeliveries(sub.id)}>
+                <button type="button" className="text-[12px] font-mono border border-[var(--border-1)] px-2 py-1" onClick={() => void loadDeliveries(sub.id)}>
                   Deliveries
                 </button>
               </div>
@@ -140,7 +140,7 @@ export function WebhooksSettingsPanel(): JSX.Element {
         <Card>
           <div className="px-4 py-3 text-xs font-mono text-[var(--muted-foreground-2)]">Deliveries for {selected}</div>
           {deliveries.map((d) => (
-            <div key={d.id} className="border-t border-[var(--border-1)] px-4 py-2 text-[11px] font-mono">
+            <div key={d.id} className="border-t border-[var(--border-1)] px-4 py-2 text-[12px] font-mono">
               {d.event} · {d.status} · attempt {d.attempt}
               {d.responseCode !== null ? ` · HTTP ${d.responseCode}` : ""}
             </div>

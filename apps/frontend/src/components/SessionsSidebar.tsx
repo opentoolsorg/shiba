@@ -429,7 +429,7 @@ export function SessionsSidebar({
 
       {/* Optional discrete status footer if setup is incomplete or connection has error */}
       {(setupDone !== null && setupDone < setupTotal) || connectionTone === "error" ? (
-        <div className="border-t border-[var(--border-1)] px-3 py-2 flex items-center justify-between text-[11px] text-[var(--muted-foreground-1)] shrink-0 bg-[var(--surface-subtle)]">
+        <div className="border-t border-[var(--border-1)] px-3 py-2 flex items-center justify-between text-[12px] text-[var(--muted-foreground-1)] shrink-0 bg-[var(--surface-subtle)]">
           {setupDone !== null && setupDone < setupTotal ? (
             <button
               type="button"

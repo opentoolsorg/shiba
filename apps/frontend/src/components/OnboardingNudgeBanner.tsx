@@ -17,7 +17,7 @@ export function OnboardingNudgeBanner({ status, onResume, onDismiss }: Onboardin
       <h2 className="shrink-0 text-xs font-medium text-[var(--fg)]">Finish setup — {status.remaining.length} steps left</h2>
       {status.nextStep ? <span className="hidden min-w-0 flex-1 truncate sm:inline">Next: {status.nextStep.label}</span> : <span className="flex-1" />}
       <details className="group relative hidden shrink-0 sm:block">
-        <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-md px-1.5 text-[11px] text-[var(--muted-foreground-3)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-md px-1.5 text-[12px] text-[var(--muted-foreground-3)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] [&::-webkit-details-marker]:hidden">
           Steps
           <ChevronDown className="size-3 transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>

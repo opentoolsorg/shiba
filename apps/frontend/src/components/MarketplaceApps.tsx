@@ -380,7 +380,7 @@ export function MarketplaceApps({
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="truncate text-sm font-semibold text-[var(--fg)]">{item.name}</h3>
-                          <span className="text-[11px] text-[var(--muted-foreground-2)]">{catalogReadinessLabel(effective)}</span>
+                          <span className="text-[12px] text-[var(--muted-foreground-2)]">{catalogReadinessLabel(effective)}</span>
                         </div>
                         <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{item.description || "No description returned by the provider."}</p>
                       </div>
@@ -412,7 +412,7 @@ export function MarketplaceApps({
                           {connectingKey === item.providerKey ? "Connecting…" : <><Plus className="size-3.5" aria-hidden="true" /> Connect</>}
                         </button>
                       ) : (
-                        <span className="shrink-0 text-right text-[11px] text-[var(--muted-foreground-2)]">{setupCopy(item)}</span>
+                        <span className="shrink-0 text-right text-[12px] text-[var(--muted-foreground-2)]">{setupCopy(item)}</span>
                       )}
                     </div>
                   );

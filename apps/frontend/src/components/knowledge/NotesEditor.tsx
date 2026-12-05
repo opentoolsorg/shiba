@@ -523,7 +523,7 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
         return <li key={note.id} className="flex items-center justify-between rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--knowledge-muted)]" aria-busy={restoringIds.has(note.id)}>
           <div className="min-w-0 flex-1">
             <p className="truncate">{noteTitle}</p>
-            <p className="text-[10px]">Archived</p>
+            <p className="text-[12px]">Archived</p>
           </div>
           {canWriteNote(note) ? <button type="button" aria-label={`Restore ${noteTitle}`} disabled={restoringIds.has(note.id)} onClick={() => void restoreArchivedNote(note)} className="ml-2 min-h-11 shrink-0 rounded-xl border border-[var(--border-1)] px-2 text-xs text-[var(--fg)] disabled:opacity-50">Restore</button> : null}
         </li>;

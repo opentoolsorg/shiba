@@ -72,7 +72,7 @@ export function ConversationWorkspaceHeading({
   const targetStatusNode =
     mode === "chat" ? (
       <div
-        className="flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-[var(--muted-foreground-2)]"
+        className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]"
         role="status"
         aria-label="Chat mode, task tools disabled"
       >
@@ -83,7 +83,7 @@ export function ConversationWorkspaceHeading({
       </div>
     ) : appToolsWork ? (
       <div
-        className="flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-[var(--muted-foreground-2)]"
+        className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]"
         role="status"
         aria-label="Next task target: Connected app tools"
       >
@@ -93,7 +93,7 @@ export function ConversationWorkspaceHeading({
       </div>
     ) : (
       <div
-        className="flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-[var(--muted-foreground-2)]"
+        className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]"
         role="status"
         aria-label={`Next task target: ${execution}, ${targetKind}, ${target}`}
       >

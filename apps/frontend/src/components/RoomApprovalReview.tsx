@@ -242,7 +242,7 @@ function ScopedRoomApproval({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-widest text-[var(--ink-2)]">
+          <p className="font-mono text-[12px] text-[var(--ink-2)]">
             Human approval · exact frozen input
           </p>
           <h3 className="mt-1 text-lg">Review this shared run</h3>
@@ -368,7 +368,7 @@ function ScopedRoomApproval({
             <summary className="min-h-11 cursor-pointer py-3 text-xs">
               Complete frozen approval scope
             </summary>
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words text-[10px] text-[var(--ink-2)]">
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words text-[12px] text-[var(--ink-2)]">
               {JSON.stringify(approval, null, 2)}
             </pre>
           </details>

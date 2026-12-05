@@ -60,7 +60,7 @@ export function SearchSourcesCard({ tool, output }: { tool: string; output: unkn
   const heading = tool === "web_search" ? "Web sources" : "Knowledge sources";
   return (
     <section aria-label={heading} className="max-w-[92%] md:max-w-[85%] border border-[var(--border-1)] bg-[var(--card)] rounded-[var(--radius-button)]">
-      <header className="flex items-center gap-2 border-b border-[var(--border-1)] px-3 py-2 text-[11px] font-mono uppercase tracking-wide text-[var(--muted-foreground-2)]">
+      <header className="flex items-center gap-2 border-b border-[var(--border-1)] px-3 py-2 text-[12px] font-mono text-[var(--muted-foreground-2)]">
         <Icon aria-hidden="true" className="size-3.5" />
         {heading}
         {parsed.sources.length ? <span className="tabular-nums">· {parsed.sources.length}</span> : null}
@@ -70,14 +70,14 @@ export function SearchSourcesCard({ tool, output }: { tool: string; output: unkn
         <ol className="divide-y divide-[var(--border-1)]">
           {parsed.sources.map((source, index) => (
             <li key={source.key} className="flex gap-3 px-3 py-2">
-              <span className="w-4 shrink-0 pt-0.5 text-right font-mono text-[11px] tabular-nums text-[var(--muted-foreground-3)]">{index + 1}</span>
+              <span className="w-4 shrink-0 pt-0.5 text-right font-mono text-[12px] tabular-nums text-[var(--muted-foreground-3)]">{index + 1}</span>
               <span className="min-w-0 flex-1">
                 {source.href ? (
                   <a href={source.href} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium text-[var(--fg)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
                     {source.title}
                   </a>
                 ) : <span className="block truncate text-sm font-medium text-[var(--fg)]">{source.title}</span>}
-                <span className="block truncate font-mono text-[11px] text-[var(--muted-foreground-2)]">{source.detail}</span>
+                <span className="block truncate font-mono text-[12px] text-[var(--muted-foreground-2)]">{source.detail}</span>
                 {source.snippet ? <span className="mt-0.5 line-clamp-2 text-xs text-[var(--muted-foreground-1)]">{source.snippet}</span> : null}
               </span>
             </li>

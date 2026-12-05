@@ -54,7 +54,7 @@ function WizardShell({
         <DialogHeader>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-link)]">
+              <div className="text-[12px] font-mono font-semibold text-[var(--text-link)]">
                 Welcome — {step + 1} of {STEPS.length}
               </div>
               <DialogTitle className="mt-0.5 text-base text-[var(--text)]">{current.title}</DialogTitle>
@@ -104,7 +104,7 @@ function Footer({
         type="button"
         onClick={() => { void onFinish(); }}
         disabled={saving}
-        className="font-mono text-[11px] text-[var(--muted-foreground-2)] hover:text-[var(--text)]"
+        className="font-mono text-[12px] text-[var(--muted-foreground-2)] hover:text-[var(--text)]"
       >
         Skip for now
       </button>
@@ -114,7 +114,7 @@ function Footer({
             type="button"
             onClick={() => setStep(step - 1)}
             disabled={saving}
-            className="rounded-[var(--radius-overlay)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--muted-foreground-2)] hover:border-[var(--border-2)] hover:text-[var(--text)]"
+            className="rounded-[var(--radius-overlay)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 font-mono text-[12px] font-medium text-[var(--muted-foreground-2)] hover:border-[var(--border-2)] hover:text-[var(--text)]"
           >
             Back
           </button>
@@ -123,7 +123,7 @@ function Footer({
           type="button"
           onClick={() => (last ? void onFinish() : setStep(step + 1))}
           disabled={saving}
-          className="rounded-[var(--radius-button)] bg-[var(--primary)] px-4 py-1.5 font-mono text-[11px] font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition-colors hover:bg-[var(--primary)] active:translate-y-px"
+          className="rounded-[var(--radius-button)] bg-[var(--primary)] px-4 py-1.5 font-mono text-[12px] font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition-colors hover:bg-[var(--primary)] active:translate-y-px"
         >
           {last ? (activated ? "Finish" : "Close for now") : "Next"}
         </button>
@@ -142,10 +142,10 @@ function ChannelRow({
   children: React.ReactNode;
 }): JSX.Element {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-[var(--border-1)]/60 py-2.5 last:border-b-0">
+    <div className="flex items-start justify-between gap-3 border-b border-[color-mix(in_oklch,var(--border-1)_60%,transparent)] py-2.5 last:border-b-0">
       <div className="min-w-0">
         <div className="text-[13px] font-medium text-[var(--text)]">{name}</div>
-        <div className="mt-0.5 text-[11px] leading-snug text-[var(--muted-foreground-2)]">
+        <div className="mt-0.5 text-[12px] leading-snug text-[var(--muted-foreground-2)]">
           {children}
         </div>
       </div>
@@ -315,7 +315,7 @@ export function FirstRunWizard({
         <>
           <Footer step={step} setStep={changeStep} onFinish={dismiss} activated={progress?.activatedAt !== null && progress?.activatedAt !== undefined} saving={savingProgress} />
           {onOpenChecklist || onOpenEnvironments ? (
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-[var(--border-1)]/60 pt-3">
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-[color-mix(in_oklch,var(--border-1)_60%,transparent)] pt-3">
               {onOpenChecklist ? (
                 <button
                   type="button"
@@ -323,7 +323,7 @@ export function FirstRunWizard({
                   onClick={() => {
                     void dismiss(onOpenChecklist);
                   }}
-                  className="font-mono text-[10px] text-[var(--muted-foreground-2)] hover:text-[var(--text)]"
+                  className="font-mono text-[12px] text-[var(--muted-foreground-2)] hover:text-[var(--text)]"
                 >
                   Operator? Open the deployment checklist →
                 </button>
@@ -336,7 +336,7 @@ export function FirstRunWizard({
                   onClick={() => {
                     void dismiss(onOpenEnvironments);
                   }}
-                  className="font-mono text-[10px] text-[var(--muted-foreground-2)] hover:text-[var(--text)]"
+                  className="font-mono text-[12px] text-[var(--muted-foreground-2)] hover:text-[var(--text)]"
                 >
                   Check environment readiness →
                 </button>
@@ -357,7 +357,7 @@ export function FirstRunWizard({
                 ? "Model routing still could not be loaded."
                 : ""}
       </p>
-      <section aria-label="Activation status" className="mb-4 border border-[var(--border-1)] bg-[var(--section)] p-3 text-[11px]">
+      <section aria-label="Activation status" className="mb-4 border border-[var(--border-1)] bg-[var(--section)] p-3 text-[12px]">
         <p className="font-semibold text-[var(--text)]">Activation is verified by Shiba</p>
         <p className="mt-1 text-[var(--muted-foreground-2)]">
           {onStepChange && onDismiss
@@ -381,7 +381,7 @@ export function FirstRunWizard({
             tone={connectedProviders > 0 ? "ok" : "neutral"}
             label={`${connectedProviders} provider${connectedProviders === 1 ? "" : "s"} connected`}
           />
-          <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+          <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
             {checkingProviders
               ? "Checking provider connections…"
               : providersError
@@ -394,7 +394,7 @@ export function FirstRunWizard({
       ) : null}
       {step === 0 ? (
         <div>
-          <p className="mb-2 text-[11px] text-[var(--muted-foreground-2)]">Start with a role and one task. Channels and model routing can wait.</p>
+          <p className="mb-2 text-[12px] text-[var(--muted-foreground-2)]">Start with a role and one task. Channels and model routing can wait.</p>
           <button type="button" disabled={savingProgress} onClick={() => changeStep(3)} className="mb-3 rounded-[var(--radius-button)] bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--primary-text)]">Choose a role →</button>
           <ChannelRow
             name="GitHub"
@@ -459,7 +459,7 @@ export function FirstRunWizard({
               ? " Outbound sending is not enabled."
               : ""}
           </ChannelRow>
-          <p className="mt-3 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+          <p className="mt-3 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
             Configuration does not confirm live delivery; email also requires Cloudflare Email Routing to the Worker. Channel setup is managed by your
             deployment administrator; review details on the Integrations page.
           </p>
@@ -470,7 +470,7 @@ export function FirstRunWizard({
               onClick={() => {
                 void dismiss(() => onNavigate("integrations"));
               }}
-              className="mt-2 font-mono text-[11px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
+              className="mt-2 font-mono text-[12px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
             >
               Open Integrations →
             </button>
@@ -480,11 +480,11 @@ export function FirstRunWizard({
 
       <div hidden={step !== 1}>
         {providers === null && !providersError ? (
-          <p className="font-mono text-[11px] text-[var(--muted-foreground-2)]">
+          <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
             Loading providers…
           </p>
         ) : providersError ? (
-          <p className="text-[11px] text-[var(--warning-fg)]">
+          <p className="text-[12px] text-[var(--warning-fg)]">
             Provider status could not be loaded. Open Providers to try again.
           </p>
         ) : (
@@ -493,12 +493,12 @@ export function FirstRunWizard({
             return (
               <div
                 key={card.id}
-                className="border-b border-[var(--border-1)]/60 py-3 last:border-b-0"
+                className="border-b border-[color-mix(in_oklch,var(--border-1)_60%,transparent)] py-3 last:border-b-0"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-[13px] font-medium text-[var(--text)]">{card.label}</div>
-                    <div className="mt-0.5 text-[11px] text-[var(--muted-foreground-2)]">
+                    <div className="mt-0.5 text-[12px] text-[var(--muted-foreground-2)]">
                       {card.blurb}
                     </div>
                   </div>
@@ -510,7 +510,7 @@ export function FirstRunWizard({
             );
           })
         )}
-        <p className="mt-3 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+        <p className="mt-3 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
           Sign-in, the API credential, test, and the org default are on Providers. Cursor, Devin,
           and Antigravity subscription lanes stay on their operator routes.
         </p>
@@ -521,7 +521,7 @@ export function FirstRunWizard({
             onClick={() => {
               void dismiss(() => onNavigate("providers"));
             }}
-            className="mt-2 font-mono text-[11px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
+            className="mt-2 font-mono text-[12px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
           >
             Open Providers →
           </button>
@@ -532,7 +532,7 @@ export function FirstRunWizard({
         <div ref={routingRef} tabIndex={-1}>
           <ModelRouteCard modelRoute={status?.modelRoute} />
           {setup.state.kind === "error" ? (
-            <div className="space-y-2 text-[11px] text-[var(--warning-fg)]">
+            <div className="space-y-2 text-[12px] text-[var(--warning-fg)]">
               <p>Model routing could not be loaded. You can continue setup and check it later.</p>
               <button
                 ref={retryButtonRef}
@@ -550,9 +550,9 @@ export function FirstRunWizard({
               </button>
             </div>
           ) : setup.inFlight ? (
-            <p className="text-[11px] text-[var(--muted-foreground-2)]">Checking model routing…</p>
+            <p className="text-[12px] text-[var(--muted-foreground-2)]">Checking model routing…</p>
           ) : roles.length === 0 ? (
-            <p className="text-[11px] text-[var(--muted-foreground-2)]">
+            <p className="text-[12px] text-[var(--muted-foreground-2)]">
               This deployment has not reported per-role routing. Ask your administrator to check the
               model configuration.
             </p>
@@ -561,17 +561,17 @@ export function FirstRunWizard({
               {roles.map((row) => (
                 <div
                   key={row.role}
-                  className="border-b border-[var(--border-1)]/60 py-2 last:border-b-0"
+                  className="border-b border-[color-mix(in_oklch,var(--border-1)_60%,transparent)] py-2 last:border-b-0"
                 >
                   <div className="text-[13px] font-medium text-[var(--text)]">{row.role}</div>
-                  <div className="mt-0.5 break-words font-mono text-[10px] text-[var(--muted-foreground-2)]">
+                  <div className="mt-0.5 break-words font-mono text-[12px] text-[var(--muted-foreground-2)]">
                     harness: {row.harness || "Not resolved"}
                   </div>
-                  <div className="break-words font-mono text-[10px] text-[var(--muted-foreground-2)]">
+                  <div className="break-words font-mono text-[12px] text-[var(--muted-foreground-2)]">
                     model: {row.model || "Not resolved"}
                   </div>
                   {row.error ? (
-                    <p className="mt-1 break-words text-[11px] text-[var(--destructive)]">
+                    <p className="mt-1 break-words text-[12px] text-[var(--destructive)]">
                       Routing needs attention: {row.error}
                     </p>
                   ) : null}
@@ -579,7 +579,7 @@ export function FirstRunWizard({
               ))}
             </div>
           )}
-          <p className="mt-3 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+          <p className="mt-3 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
             Routing decides which agent handles each task role. Tune it any time in Settings →
             Models.
           </p>
@@ -590,7 +590,7 @@ export function FirstRunWizard({
               onClick={() => {
                 void dismiss(onOpenModels);
               }}
-              className="mt-2 font-mono text-[11px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
+              className="mt-2 font-mono text-[12px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
             >
               Open Settings → Models
             </button>
@@ -601,7 +601,7 @@ export function FirstRunWizard({
       {step === 3 ? (
         <div className="space-y-3">
           <ModelRouteCard modelRoute={status?.modelRoute} />
-          <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+          <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
             Employees are reusable role instructions for Shiba’s existing approval-gated task runner.
             Choose a starting point; you can review and edit the profile before saving it.
           </p>
@@ -612,10 +612,10 @@ export function FirstRunWizard({
                   <AgentAvatar id={template.slug} name={template.label} role={template.id} size={24} decorative />
                   <h3 className="text-[13px] font-medium text-[var(--text)]">{template.label}</h3>
                 </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+                <p className="mt-1 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
                   {template.description}
                 </p>
-                <p className="mt-2 font-mono text-[10px] text-[var(--muted-foreground-2)]">
+                <p className="mt-2 font-mono text-[12px] text-[var(--muted-foreground-2)]">
                   {template.config.expectedDeliverables?.length
                     ? `${template.config.expectedDeliverables.length} suggested deliverables`
                     : "Flexible code deliverables"}
@@ -626,14 +626,14 @@ export function FirstRunWizard({
                     void dismiss(() => onStartEmployeeSetup?.(template));
                   }}
                   disabled={!onStartEmployeeSetup || savingProgress}
-                  className="mt-3 border border-[var(--accent-border)] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[var(--text-link)] disabled:opacity-50"
+                  className="mt-3 border border-[var(--accent-border)] px-2.5 py-1.5 font-mono text-[12px] font-semibold text-[var(--text-link)] disabled:opacity-50"
                 >
                   Set up {template.label.toLowerCase()} →
                 </button>
               </article>
             ))}
           </div>
-          <p className="border-t border-[var(--border-1)] pt-3 text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+          <p className="border-t border-[var(--border-1)] pt-3 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
             After saving, launch the employee to open its task conversation. Shiba shows the exact task for approval before any sandbox starts, then reports run status and returned files.
           </p>
           {onNavigate ? (
@@ -643,7 +643,7 @@ export function FirstRunWizard({
               onClick={() => {
                 void dismiss(() => onNavigate("custom-agents"));
               }}
-              className="font-mono text-[11px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
+              className="font-mono text-[12px] font-medium text-[var(--text-link)] hover:text-[var(--text-link)]"
             >
               Open employee directory →
             </button>

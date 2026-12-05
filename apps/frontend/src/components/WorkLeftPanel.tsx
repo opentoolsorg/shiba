@@ -72,7 +72,7 @@ export function WorkLeftPanel({
   return (
     <aside aria-label="Work" className={`shiba-context-panel text-[var(--fg)] ${className}`.trim()}>
       <div className="flex shrink-0 items-center gap-2 px-1 pb-1">
-        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--secondary)] text-[11px] font-semibold text-[var(--muted-foreground-1)]" aria-hidden="true">
+        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--secondary)] text-[12px] font-semibold text-[var(--muted-foreground-1)]" aria-hidden="true">
           {(scope === "workspace" ? workspaceName || "Team workspace" : "Personal workspace").slice(0, 1).toUpperCase()}
         </span>
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
@@ -127,7 +127,7 @@ export function WorkLeftPanel({
               >
                 <ChevronRight aria-hidden="true" className={`size-3.5 motion-safe:transition-transform ${open ? "rotate-90" : ""}`} />
                 <span>{section.label}</span>
-                {total > 0 ? <span className="ml-auto tabular-nums text-[11px] text-[var(--muted-foreground-3)]" data-count>{total}</span> : null}
+                {total > 0 ? <span className="ml-auto tabular-nums text-[12px] text-[var(--muted-foreground-3)]" data-count>{total}</span> : null}
               </button>
               {open ? (
                 <div id={listId}>
@@ -154,7 +154,7 @@ export function WorkLeftPanel({
                           <button type="button" onClick={inboxRow.onOpen} className={`shiba-nav-item ${focusRing}`}>
                             <Inbox className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                             <span className="min-w-0 flex-1 truncate">Inbox</span>
-                            <span className="tabular-nums text-[11px] text-[var(--muted-foreground-3)]">{inboxRow.count}</span>
+                            <span className="tabular-nums text-[12px] text-[var(--muted-foreground-3)]">{inboxRow.count}</span>
                           </button>
                         </li>
                       ) : null}

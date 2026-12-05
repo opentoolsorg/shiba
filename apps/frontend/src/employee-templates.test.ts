@@ -27,7 +27,7 @@ describe("employee role templates", () => {
   it("names concrete required workspace files that its instructions actually request", () => {
     expect(EMPLOYEE_TEMPLATES.map((template) => template.config.expectedDeliverables)).toEqual([
       [],
-      ["marketing/brief.md", "marketing/campaign.md"],
+      ["marketing/brief.md", "marketing/campaign.md", "marketing/claims.json"],
       ["sales/account-brief.md", "sales/outreach.md"],
       ["product/brief.md"],
       ["design/spec.md"],

@@ -98,14 +98,19 @@ describe("FilesView", () => {
     });
     vi.spyOn(globalThis, "clearInterval").mockImplementation(() => {});
     let lists = 0;
+    // Microtask-only responses: real Response.json() bodies resolve through
+    // stream IO the test cannot flush inside act(), so the done-state render
+    // depended on wall-clock timing in serial CI lanes. With json() resolving
+    // in microtasks, the manual poll below is the sole clock the test needs.
+    const jsonResponse = (data: unknown) => ({ ok: true, status: 200, json: async () => data }) as Response;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("/folders")
-      ? Response.json({ folders: [] })
-      : Response.json({ files: [{ id: "file-1", name: "pending.md", size: 12, ingestion: { state: ++lists === 1 ? "pending" : "done" } }] })));
+      ? jsonResponse({ folders: [] })
+      : jsonResponse({ files: [{ id: "file-1", name: "pending.md", size: 12, ingestion: { state: ++lists === 1 ? "pending" : "done" } }] })));
     render(<FilesView />);
     await screen.findByText("pending", { selector: "span" });
     expect(poll).toBeTypeOf("function");
     await act(async () => { poll?.(); });
-    await screen.findByText("done", { selector: "span" });
+    await waitFor(() => expect(screen.getByText("done", { selector: "span" })).toBeTruthy());
     expect(lists).toBe(2);
   }, 15000);
 

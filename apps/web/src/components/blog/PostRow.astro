@@ -1,0 +1,27 @@
+---
+import { CATEGORY_LABEL, formatPostDate, isoDay, readingTime, type JournalPost } from '../../lib/journal';
+
+interface Props {
+	post: JournalPost;
+	/** Heading level for the title. Lists use h2; the related block sits under an h2 and uses h3. */
+	level?: 2 | 3;
+}
+
+const { post, level = 2 } = Astro.props;
+const Heading = `h${level}` as 'h2' | 'h3';
+const minutes = readingTime(post.body);
+---
+
+<li class="post-row">
+	<p class="post-row-meta">
+		<time datetime={isoDay(post.data.pubDate)}>{formatPostDate(post.data.pubDate)}</time>
+		<span class="post-row-sep" aria-hidden="true">·</span>
+		<span>{CATEGORY_LABEL[post.data.category]}</span>
+		<span class="post-row-sep" aria-hidden="true">·</span>
+		<span>{minutes} min read</span>
+	</p>
+	<Heading class="post-row-title">
+		<a class="post-row-link" href={`/blog/${post.id}/`}>{post.data.title}</a>
+	</Heading>
+	<p class="post-row-summary">{post.data.summary}</p>
+</li>

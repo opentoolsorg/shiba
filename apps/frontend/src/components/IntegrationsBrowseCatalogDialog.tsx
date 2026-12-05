@@ -166,13 +166,13 @@ function ScopedBrowseCatalog({
                 type="button"
                 aria-pressed={collection === id}
                 onClick={() => setCollection(id)}
-                className={`rounded-[var(--radius-button)] border px-2 py-0.5 text-[11px] font-medium ${collection === id ? "border-[var(--accent-border)] bg-[var(--accent)]/5 text-[var(--text-link)]" : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)]"}`}
+                className={`rounded-[var(--radius-button)] border px-2 py-0.5 text-[12px] font-medium ${collection === id ? "border-[var(--accent-border)] bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] text-[var(--text-link)]" : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)]"}`}
               >
                 {title}
               </button>
             ))}
           </div>
-          {collection !== "all" ? <p className="mt-1 text-[11px] text-[var(--muted-foreground-2)]">{INTEGRATION_COLLECTIONS.find((entry) => entry.id === collection)?.description} Apps your provider does not offer are left out.</p> : null}
+          {collection !== "all" ? <p className="mt-1 text-[12px] text-[var(--muted-foreground-2)]">{INTEGRATION_COLLECTIONS.find((entry) => entry.id === collection)?.description} Apps your provider does not offer are left out.</p> : null}
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <RoleCapabilityFilter value={role} onChange={setRole} label="Catalog recommendations for role" />
             <select aria-label="Filter by readiness" value={readiness} onChange={(event) => setReadiness(event.target.value as IntegrationProviderSetupState | "all")} className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2 py-1 text-xs">
@@ -181,7 +181,7 @@ function ScopedBrowseCatalog({
           </div>
           {connectionError && <p role="alert" className="mt-2 text-xs text-[var(--danger-fg)]">{connectionError}</p>}
           {connectionNotice && <p role="status" className="mt-2 text-xs text-[var(--muted-foreground-2)]">{connectionNotice}</p>}
-          {totals ? <p className="mt-2 text-[11px] text-[var(--muted-foreground-2)]">{totals.total} provider services match · {totals.oauthCapable} declare OAuth sign-in. OAuth client readiness is checked per loaded page.</p> : null}
+          {totals ? <p className="mt-2 text-[12px] text-[var(--muted-foreground-2)]">{totals.total} provider services match · {totals.oauthCapable} declare OAuth sign-in. OAuth client readiness is checked per loaded page.</p> : null}
           {error ? <div className="mt-2">
             <p role="alert" className="text-xs text-[var(--warning-fg)]">{error}</p>
             <button type="button" disabled={loading} onClick={() => void loadPage({ reset: true, query: search, nextCursor: null })} className="mt-2 min-h-11 border border-[var(--border-1)] px-3 text-xs disabled:opacity-50">Retry catalog</button>
@@ -203,7 +203,7 @@ function ScopedBrowseCatalog({
                       <span className="text-[13px] font-semibold">{item.name}</span>
                       <ToneChip tone={item.isConnected ? "ok" : "neutral"} label={catalogReadinessLabel(item)} />
                       {item.priority === "P0" ? (
-                        <span className="font-mono text-[10px] text-[var(--muted-foreground-2)]">P0</span>
+                        <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">P0</span>
                       ) : null}
                     </div>
                     <p className="mt-0.5 text-xs text-[var(--muted-foreground-2)]">{item.description}</p>
@@ -213,7 +213,7 @@ function ScopedBrowseCatalog({
                       type="button"
                       disabled={Boolean(connectingKey)}
                       onClick={() => onConnect(item)}
-                      className="self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] hover:bg-[var(--accent)]/5 disabled:opacity-50"
+                      className="self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
                     >
                       {connectingKey === item.providerKey ? "Connecting…" : "Connect"}
                     </button>
@@ -223,7 +223,7 @@ function ScopedBrowseCatalog({
                       type="button"
                       disabled={linkingKey === item.providerKey}
                       onClick={() => onLinkExisting(item)}
-                      className="self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-mono font-medium text-[var(--text-link)] hover:bg-[var(--accent)]/5 disabled:opacity-50"
+                      className="self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
                     >
                       {linkingKey === item.providerKey ? "Adding…" : linkActionLabel}
                     </button>
@@ -234,7 +234,7 @@ function ScopedBrowseCatalog({
           )}
         </DialogBody>
         <DialogFooter className="justify-between px-4 py-3">
-          <span className="text-[11px] text-[var(--muted-foreground-2)]">{loading ? "Loading…" : error ? "Provider catalog not loaded" : `${visibleItems.length} shown · ${items.length} loaded`}</span>
+          <span className="text-[12px] text-[var(--muted-foreground-2)]">{loading ? "Loading…" : error ? "Provider catalog not loaded" : `${visibleItems.length} shown · ${items.length} loaded`}</span>
           {hasMore ? (
             <button
               type="button"

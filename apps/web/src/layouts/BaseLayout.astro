@@ -60,7 +60,7 @@ const resolvedMarkdownUrl =
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} data-mode="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -95,9 +95,11 @@ const resolvedMarkdownUrl =
           }
         };
 
+        // No stored preference is light. Only an explicit "system" follows the OS.
         const resolveMode = () => {
           const preference = readPref();
-          return preference === "dark" || preference === "light" ? preference : media.matches ? "dark" : "light";
+          if (preference === "system") return media.matches ? "dark" : "light";
+          return preference === "dark" ? "dark" : "light";
         };
 
         const applyTheme = () => {
@@ -122,7 +124,7 @@ const resolvedMarkdownUrl =
         applyTheme();
         document.addEventListener("astro:after-swap", applyTheme);
         media.addEventListener("change", () => {
-          if (!readPref() || readPref() === "system") applyTheme();
+          if (readPref() === "system") applyTheme();
         });
         window.addEventListener("storage", (e) => {
           if (e.key === KEY) applyTheme();

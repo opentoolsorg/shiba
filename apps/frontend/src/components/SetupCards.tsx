@@ -60,10 +60,10 @@ export function ToolSetupList({ tools }: { tools: SetupStatus["toolSetup"] }): J
           <li key={tool.id} className="flex flex-wrap items-center gap-2">
             <span>{tool.label}</span>
             {tool.ready
-              ? <span className="border border-[var(--border-1)] px-1.5 py-0.5 font-mono text-[10px]">Ready</span>
-              : <span className="border border-[var(--warning)] bg-[var(--warning-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--warning-fg)]">Needs setup</span>}
+              ? <span className="border border-[var(--border-1)] px-1.5 py-0.5 font-mono text-[12px]">Ready</span>
+              : <span className="border border-[var(--warning)] bg-[var(--warning-subtle)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--warning-fg)]">Needs setup</span>}
             {!tool.ready ? (
-              <details className="w-full text-[11px] text-[var(--muted-foreground-2)]">
+              <details className="w-full text-[12px] text-[var(--muted-foreground-2)]">
                 <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
                 <code className="mt-1 block font-mono">{tool.env}</code>
               </details>

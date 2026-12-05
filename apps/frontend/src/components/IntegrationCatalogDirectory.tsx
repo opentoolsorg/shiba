@@ -245,8 +245,8 @@ function RowStatus({ row }: { row: DisplayRow }): JSX.Element {
     <div className="flex flex-wrap items-center gap-1.5">
       {row.providerItem && row.phase === "configured" && <ToneChip tone={phaseChip.tone} label={phaseChip.label} />}
       <ToneChip tone={row.providerItem ? row.providerItem.isConnected ? "ok" : "neutral" : phaseChip.tone} label={row.providerItem ? catalogReadinessLabel(row.providerItem) : phaseChip.label} />
-      {domain ? <span className="rounded-full border border-[var(--border-1)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground-1)]">{DOMAIN_LABELS[domain]}</span> : null}
-      {(row.providerItem?.priority ?? entry?.priority) === "P0" ? <span className="text-[11px] font-medium text-[var(--text-link)]">Recommended</span> : null}
+      {domain ? <span className="rounded-full border border-[var(--border-1)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground-1)]">{DOMAIN_LABELS[domain]}</span> : null}
+      {(row.providerItem?.priority ?? entry?.priority) === "P0" ? <span className="text-[12px] font-medium text-[var(--text-link)]">Recommended</span> : null}
     </div>
   );
 }
@@ -257,7 +257,7 @@ function RowActions({ row, onOpenDocs, onConnect, onManage, connectingKey, docsL
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       {item && !item.connectable && !item.isConnected ? (
-        <span className="text-[11px] text-[var(--muted-foreground-2)]">
+        <span className="text-[12px] text-[var(--muted-foreground-2)]">
           {item.setupState === "needs_configuration" ? "OAuth app setup required" : item.setupState === "unverified" ? "Sign-in readiness unverified" : "Operator credential setup required"}
         </span>
       ) : null}
@@ -291,13 +291,13 @@ function IntegrationCard({ row, titleAs: Title = "h4", ...actions }: CardProps):
         <IntegrationLogo providerKey={row.providerItem?.providerKey ?? row.entry?.id ?? row.name} logoUrl={row.logoUrl} />
         <div className="min-w-0 flex-1">
           <Title className="break-words text-sm font-semibold leading-5 text-[var(--fg)]">{row.name}</Title>
-          <p className="truncate font-mono text-[11px] text-[var(--muted-foreground-2)]">{rowOwner(row)}</p>
+          <p className="truncate font-mono text-[12px] text-[var(--muted-foreground-2)]">{rowOwner(row)}</p>
         </div>
       </div>
       <p className="line-clamp-2 break-words text-xs leading-relaxed text-[var(--muted-foreground-2)]">{row.description}</p>
       <RowStatus row={row} />
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-1)] pt-3">
-        <span className="text-[11px] text-[var(--muted-foreground-2)]">{rowPathLabel(row)}</span>
+        <span className="text-[12px] text-[var(--muted-foreground-2)]">{rowPathLabel(row)}</span>
         <RowActions row={row} {...actions} />
       </div>
     </article>
@@ -313,18 +313,18 @@ function FeaturedIntegrationCard({ row, titleAs: Title = "h4", ...actions }: Car
         <IntegrationLogo providerKey={row.providerItem?.providerKey ?? row.entry?.id ?? row.name} logoUrl={row.logoUrl} />
         <div className="min-w-0 flex-1">
           <Title className="break-words text-base font-semibold leading-6 text-[var(--fg)]">{row.name}</Title>
-          <p className="truncate font-mono text-[11px] text-[var(--muted-foreground-2)]">{rowOwner(row)}</p>
+          <p className="truncate font-mono text-[12px] text-[var(--muted-foreground-2)]">{rowOwner(row)}</p>
         </div>
       </div>
       <p className="line-clamp-3 break-words text-sm leading-relaxed text-[var(--muted-foreground-2)]">{row.description}</p>
       <RowStatus row={row} />
       {authTypes.length > 0 ? (
-        <p className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-[11px] leading-relaxed text-[var(--muted-foreground-1)]">
+        <p className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-[12px] leading-relaxed text-[var(--muted-foreground-1)]">
           <span className="font-medium text-[var(--fg)]">Data access:</span> signs in with {authTypes.join(", ")}. Employees get no access until you grant it.
         </p>
       ) : null}
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-1)] pt-3">
-        <span className="text-[11px] text-[var(--muted-foreground-2)]">{rowPathLabel(row)}</span>
+        <span className="text-[12px] text-[var(--muted-foreground-2)]">{rowPathLabel(row)}</span>
         <RowActions row={row} {...actions} docsLabel="Details ↗" />
       </div>
     </article>
@@ -705,7 +705,7 @@ function ScopedIntegrationCatalogDirectory({
               <button type="button" onClick={() => void refreshProvider()} className={TOOLBAR_BUTTON}>Refresh connections</button>
             </div>
           </div>
-          <p className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground-2)]">
+          <p className="font-mono text-[12px] tabular-nums text-[var(--muted-foreground-2)]">
             {mergedRows.length} apps · {connectedTotal} connected · {readyTotal} ready to connect
           </p>
           {providerHealth ? (
@@ -791,7 +791,7 @@ function ScopedIntegrationCatalogDirectory({
                 {catalogLoading ? "Loading…" : "Load more integrations"}
               </button>
             ) : null}
-            <p className="text-[11px] leading-relaxed text-[var(--muted-foreground-2)]">
+            <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
               {connectedRows.length} matching configured or linked · {availableRows.length} matching entries need setup · {INTEGRATION_CATALOG.length} reference catalog entries ({INTEGRATION_CATALOG.filter((entry) => entry.status === "live").length} implemented product paths). {providerItems.length} provider listings loaded; {providerItems.filter((item) => item.connectable).length} report verified OAuth app setup.
               {" "}Recommendations do not install apps or grant employee access. Configuration, authentication, health and employee grants are separate steps.
             </p>

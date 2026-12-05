@@ -50,7 +50,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): JSX.
   return (
     <NextThemesProvider
       attribute="class"
-      defaultTheme="dark"
+      defaultTheme="light"
       enableSystem
       storageKey="shiba-theme"
       themes={["dark", "light"]}

@@ -1,0 +1,136 @@
+---
+import MarketplaceIcon from './MarketplaceIcon.astro';
+import StatusBadge from './StatusBadge.astro';
+import { TYPE_LABEL, TYPE_ORDER, type MarketplaceItem } from '../../lib/marketplace';
+
+interface Props {
+	item: MarketplaceItem;
+	/** Label of the primary category, shown as the chip. */
+	categoryLabel: string;
+	/** All category labels, used only for search text. */
+	categoryLabels?: string[];
+	/** Adds the data attributes the index filter reads. */
+	filterable?: boolean;
+	headingLevel?: 'h2' | 'h3';
+}
+
+const { item, categoryLabel, categoryLabels = [categoryLabel], filterable = false, headingLevel = 'h3' } = Astro.props;
+const Heading = headingLevel;
+const href = `/marketplace/${item.slug}/`;
+const filterData = filterable
+	? {
+			'data-mp-item': '',
+			'data-name': item.name.toLowerCase(),
+			'data-type': item.type,
+			'data-type-rank': String(TYPE_ORDER.indexOf(item.type)),
+			'data-status': item.status.toLowerCase(),
+			'data-categories': item.categories.join(' '),
+			'data-search': [item.name, item.description, TYPE_LABEL[item.type], ...categoryLabels].join(' ').toLowerCase(),
+		}
+	: {};
+---
+<li class="mp-card-cell" {...filterData}>
+	<a class="mp-card" href={href}>
+		<div class="mp-card-head">
+			<MarketplaceIcon item={item} />
+			<div class="mp-card-title">
+				<Heading class="mp-card-name">{item.name}</Heading>
+				<p class="mp-card-type">{TYPE_LABEL[item.type]}</p>
+			</div>
+		</div>
+		<p class="mp-card-desc">{item.description}</p>
+		<div class="mp-card-foot">
+			<StatusBadge status={item.status} />
+			<span class="mp-chip">{categoryLabel}</span>
+			<span class="mp-card-arrow" aria-hidden="true">→</span>
+		</div>
+	</a>
+</li>
+
+<style>
+	.mp-card-cell { display: flex; min-width: 0; list-style: none; }
+	.mp-card {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+		padding: 16px;
+		border-radius: 16px;
+		background: var(--surface-elevated);
+		box-shadow:
+			0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent),
+			0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent),
+			0 8px 24px -16px color-mix(in srgb, var(--foreground) 16%, transparent);
+		color: var(--foreground);
+		text-decoration: none;
+		transition: box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out);
+	}
+	.mp-card-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+	.mp-card-title { flex: 1; min-width: 0; }
+	.mp-card-name {
+		margin: 0;
+		overflow: hidden;
+		color: var(--foreground);
+		font: 600 15px/20px var(--font-sans, 'Geist', system-ui, sans-serif);
+		letter-spacing: -0.01em;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.mp-card-type { margin: 2px 0 0; color: var(--muted); font: 400 13px/18px var(--font-sans, 'Geist', system-ui, sans-serif); }
+	.mp-card-desc {
+		display: -webkit-box;
+		margin: 0;
+		overflow: hidden;
+		color: var(--muted);
+		font-size: 14px;
+		line-height: 20px;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		text-wrap: pretty;
+		min-height: 40px;
+	}
+	.mp-card-foot { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: auto; }
+	.mp-card-foot .mp-chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+	.mp-chip {
+		display: inline-flex;
+		align-items: center;
+		min-height: 24px;
+		padding: 0 9px;
+		border-radius: var(--radius-full);
+		box-shadow: inset 0 0 0 1px var(--border);
+		color: var(--muted);
+		font-size: 12px;
+		line-height: 1;
+		white-space: nowrap;
+	}
+	.mp-card-arrow { margin-left: auto; color: var(--muted); transition: translate 150ms var(--ease-out), color 150ms var(--ease-out); }
+	.mp-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	:global(html[data-theme='dark']) .mp-card {
+		box-shadow:
+			0 0 0 1px color-mix(in srgb, #fff 8%, transparent),
+			0 1px 2px rgb(0 0 0 / 0.4),
+			0 8px 24px -16px rgb(0 0 0 / 0.7);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.mp-card:hover {
+			transform: translateY(-1px);
+			box-shadow:
+				0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
+				0 2px 4px color-mix(in srgb, var(--foreground) 5%, transparent),
+				0 16px 32px -18px color-mix(in srgb, var(--foreground) 24%, transparent);
+		}
+		:global(html[data-theme='dark']) .mp-card:hover {
+			box-shadow:
+				0 0 0 1px color-mix(in srgb, #fff 14%, transparent),
+				0 2px 4px rgb(0 0 0 / 0.5),
+				0 16px 32px -18px rgb(0 0 0 / 0.8);
+		}
+		.mp-card:hover .mp-card-arrow { translate: 2px 0; color: var(--accent); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.mp-card, .mp-card-arrow { transition: none; }
+		.mp-card:hover { transform: none; }
+	}
+</style>

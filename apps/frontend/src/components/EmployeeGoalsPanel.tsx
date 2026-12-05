@@ -10,6 +10,7 @@ import type { CustomAgentWire } from "./CustomAgentsView";
 import { RunDeliverables } from "./RunDeliverables";
 import { StoredApprovalCard } from "./WorkspacePanel";
 import type { StoredApproval } from "../types";
+import { confirmAction } from "./ui/ConfirmDialog";
 
 const MUTED = "text-[var(--muted-foreground-2)]";
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
@@ -277,7 +278,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
   };
 
   const cancelGoal = async () => {
-    if (!detail || !window.confirm("Cancel this planning goal? Only goals that have not entered execution can be cancelled here.")) return;
+    if (!detail || !(await confirmAction({ title: "Cancel this planning goal?", description: "Only goals that have not entered execution can be cancelled here.", confirmLabel: "Cancel goal", cancelLabel: "Keep goal" }))) return;
     setBusy(true);
     setError(null);
     try {

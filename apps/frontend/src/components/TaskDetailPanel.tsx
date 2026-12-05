@@ -177,7 +177,7 @@ export function TaskDetailPanel({
   return (
     <aside
       aria-label="Task details"
-      className="flex h-full w-full flex-col overflow-hidden border-l border-zinc-200 bg-[var(--bg,#fff)] text-[var(--fg,#0a0a0a)] dark:border-zinc-800 lg:w-[510px]"
+      className="flex h-full w-full flex-col overflow-hidden border-l border-[var(--border-1)] bg-[var(--bg,#fff)] text-[var(--fg,#0a0a0a)] lg:w-[510px]"
     >
       <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 px-4">
         <h2 className="text-[14px] font-medium">Task</h2>
@@ -220,7 +220,7 @@ export function TaskDetailPanel({
               event.currentTarget.blur();
             }
           }}
-          className="mb-4 mt-2 w-full resize-none overflow-hidden bg-transparent font-serif text-[26px] leading-tight [field-sizing:content] placeholder:text-zinc-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring,#a1a1aa)] rounded-md"
+          className="mb-4 mt-2 w-full resize-none overflow-hidden bg-transparent font-serif text-[26px] leading-tight [field-sizing:content] placeholder:text-[var(--muted-foreground-3)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring,#a1a1aa)] rounded-md"
         />
 
         <div className="flex flex-col gap-0.5">
@@ -373,7 +373,7 @@ export function TaskDetailPanel({
               id={id("blocked")}
               checked={task.blocked === true}
               onCheckedChange={(checked) => onChange({ blocked: checked })}
-              className="ml-2 h-5 w-9 motion-reduce:transition-none data-[checked]:bg-red-500 dark:bg-zinc-600"
+              className="ml-2 h-5 w-9 motion-reduce:transition-none data-[checked]:bg-red-500 bg-[var(--border-3)]"
             >
               <SwitchControlThumb className="size-4 motion-reduce:transition-none data-[checked]:translate-x-[18px]" />
             </SwitchControl>

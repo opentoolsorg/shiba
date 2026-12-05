@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ConfirmHost } from "../ui/ConfirmDialog";
 import { WorkspaceFactsSettings } from "./WorkspaceFacts";
 
 const ENDPOINT = "/api/admin/workspace-facts";
@@ -38,15 +39,16 @@ describe("Workspace facts settings", () => {
       .mockResolvedValueOnce(Response.json({ deleted: true }))
       .mockResolvedValueOnce(Response.json({ facts: [] }));
     vi.stubGlobal("fetch", fetcher);
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirm);
-    render(<WorkspaceFactsSettings />);
+    render(<><WorkspaceFactsSettings /><ConfirmHost /></>);
     const button = await screen.findByRole("button", { name: "Delete fact fact-1" });
     fireEvent.click(button);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Alex owns billing")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Alex owns billing"));
-    confirm.mockReturnValue(true);
     fireEvent.click(button);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete fact" }));
     await screen.findByText("No workspace facts saved yet.");
     expect(fetcher).toHaveBeenCalledWith(`${ENDPOINT}/fact-1`, { method: "DELETE" });
     expect(fetcher).toHaveBeenCalledTimes(3);
@@ -67,9 +69,9 @@ describe("Workspace facts settings", () => {
     const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ facts: [fact] }))
       .mockResolvedValueOnce(Response.json({}, { status }));
     vi.stubGlobal("fetch", fetcher);
-    vi.stubGlobal("confirm", vi.fn(() => true));
-    render(<WorkspaceFactsSettings />);
+    render(<><WorkspaceFactsSettings /><ConfirmHost /></>);
     fireEvent.click(await screen.findByRole("button", { name: "Delete fact fact-1" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete fact" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain(String(status)));
     expect(screen.queryByText("No workspace facts saved yet.")).toBeNull();
   });

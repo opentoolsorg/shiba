@@ -1,0 +1,114 @@
+---
+import '../../../styles/landing.css';
+import MarketingPage from '../../../layouts/MarketingPage.astro';
+import MarketplaceCard from '../../../components/marketplace/MarketplaceCard.astro';
+import StatusBadge from '../../../components/marketplace/StatusBadge.astro';
+import {
+	STATUS_ORDER,
+	TYPE_PLURAL,
+	TYPE_ORDER,
+	byName,
+	categoriesByCount,
+	categoryLabel,
+	itemsInCategory,
+	loadMarketplace,
+} from '../../../lib/marketplace';
+
+export function getStaticPaths() {
+	return loadMarketplace().categories.map((c) => ({ params: { category: c.slug }, props: { slug: c.slug } }));
+}
+
+interface Props {
+	slug: string;
+}
+
+const catalog = loadMarketplace();
+const { slug } = Astro.props;
+const label = categoryLabel(catalog, slug);
+const items = itemsInCategory(catalog, slug).slice().sort(byName);
+// A category made only of planned (noindex) stubs is too thin to index.
+const noindex = items.every((item) => item.noindex);
+const groups = STATUS_ORDER.map((status) => ({ status, items: items.filter((i) => i.status === status) })).filter((g) => g.items.length > 0);
+const typeSummary = TYPE_ORDER.map((type) => ({ type, count: items.filter((i) => i.type === type).length }))
+	.filter((t) => t.count > 0)
+	.map((t) => `${t.count} ${TYPE_PLURAL[t.type].toLowerCase()}`);
+const others = categoriesByCount(catalog).filter((c) => c.slug !== slug);
+const description = `${items.length} ${label} listings in the Shiba marketplace: ${typeSummary.join(', ')}. Grouped by status, with setup steps on every listing.`;
+---
+<MarketingPage noindex={noindex}
+	title={`${label} listings | Shiba marketplace`}
+	description={description}
+	path={`/marketplace/category/${slug}/`}
+	breadcrumbs={[
+		{ name: 'Home', path: '/' },
+		{ name: 'Marketplace', path: '/marketplace/' },
+		{ name: label, path: `/marketplace/category/${slug}/` },
+	]}
+>
+	<div class="landing mpc">
+		<div class="lp-shell">
+			<a class="mpc-back" href="/marketplace/"><span aria-hidden="true">←</span> All listings</a>
+			<header class="mpc-head">
+				<h1>{label}</h1>
+				<p class="mpc-meta"><span class="tabular">{items.length} {items.length === 1 ? 'listing' : 'listings'}</span> <span aria-hidden="true">·</span> {typeSummary.join(' · ')}</p>
+				{groups.length > 1 && (
+					<nav class="mpc-jump" aria-label="Jump to status">
+						{groups.map((g) => (
+							<a href={`#status-${g.status.toLowerCase()}`}><StatusBadge status={g.status} /> <span class="tabular">{g.items.length}</span></a>
+						))}
+					</nav>
+				)}
+			</header>
+
+			{groups.map((group) => (
+				<section class="mpc-group" id={`status-${group.status.toLowerCase()}`} aria-labelledby={`status-${group.status.toLowerCase()}-title`}>
+					<div class="mpc-group-head">
+						<h2 id={`status-${group.status.toLowerCase()}-title`}>{group.status}</h2>
+						<span class="tabular">{group.items.length} {group.items.length === 1 ? 'item' : 'items'}</span>
+					</div>
+					<ul class="mpc-grid">
+						{group.items.map((item) => <MarketplaceCard item={item} categoryLabel={categoryLabel(catalog, item.categories[0]!)} />)}
+					</ul>
+				</section>
+			))}
+
+			<nav class="mpc-others" aria-labelledby="other-categories">
+				<h2 id="other-categories">Other categories</h2>
+				<ul>
+					{others.map((c) => (
+						<li><a href={`/marketplace/category/${c.slug}/`}>{c.label} <span class="tabular">{c.count}</span></a></li>
+					))}
+				</ul>
+			</nav>
+		</div>
+	</div>
+</MarketingPage>
+
+<style>
+	.mpc { padding-top: 32px; }
+	.mpc-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; }
+	.mpc-back:hover { color: var(--foreground); }
+	.mpc-head { padding: 24px 0 40px; }
+	.mpc-head h1 { max-width: none; margin: 0; color: var(--foreground); font: 600 clamp(36px, 4.6vw, 56px)/1.02 var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.04em; }
+	.mpc-meta { margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 24px; }
+	.mpc-meta .tabular { color: var(--foreground); font-weight: 500; }
+	.mpc-jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+	.mpc-jump a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; color: var(--muted); font-size: 13px; text-decoration: none; }
+	.mpc-jump a:hover { color: var(--foreground); }
+	.mpc-group + .mpc-group { margin-top: 48px; }
+	.mpc-group { scroll-margin-top: 96px; }
+	.mpc-group-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+	.mpc-group-head h2 { margin: 0; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
+	.mpc-group-head span { color: var(--muted); font-size: 14px; }
+	.mpc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+	.mpc-others { margin-top: 72px; padding-top: 32px; border-top: 1px solid var(--border); }
+	.mpc-others h2 { margin: 0 0 12px; font: 600 16px/24px var(--font-sans, 'Geist', system-ui, sans-serif); }
+	.mpc-others ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+	.mpc-others a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px var(--border); color: var(--foreground); font-size: 13px; font-weight: 500; text-decoration: none; position: relative; }
+	.mpc-others a::before { content: ''; position: absolute; inset: -2px 0; }
+	.mpc-others a span { color: var(--muted); font-size: 12px; }
+	.mpc-others a:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+	@media (max-width: 1100px) { .mpc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+	@media (max-width: 860px) { .mpc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+	@media (max-width: 600px) { .mpc { padding-top: 16px; } .mpc-head { padding: 16px 0 32px; } .mpc-grid { grid-template-columns: 1fr; } }
+</style>

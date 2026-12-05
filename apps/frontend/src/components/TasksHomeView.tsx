@@ -191,27 +191,28 @@ function TaskRow({
         : "bg-[var(--section)] text-[var(--muted-foreground-1)]";
 
   return (
-    <article className="rounded-lg px-2 py-3 transition-colors hover:bg-[var(--secondary)]" data-testid={`task-row-${item.id}`}>
+    <article className="rounded-lg px-3 py-3 transition-colors hover:bg-[var(--secondary)]" data-testid={`task-row-${item.id}`}>
       <div className="flex items-start gap-2.5">
         <span className={`mt-1.5 size-2 shrink-0 rounded-full ${isWorking ? "bg-[var(--primary)]" : "bg-[var(--muted-foreground-3)]"}`} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <button type="button" onClick={open} className="block max-w-full truncate rounded text-left text-[13px] font-medium leading-5 text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2">
             {item.title || "Untitled task"}
           </button>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[var(--muted-foreground-2)]">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[12px] tabular-nums text-[var(--muted-foreground-2)]">
             {item.repoUrl ? <span className="max-w-full truncate">{item.repoUrl.replace(/^https:\/\/github\.com\//, "")}</span> : null}
             {item.repoUrl ? <span aria-hidden="true">·</span> : null}
             {item.updatedAt > 0 ? <span>{formatTimeAgo(item.updatedAt)}</span> : null}
             {item.ownerLabel ? <span>Owner {item.ownerLabel}</span> : null}
           </div>
           {item.progressText ? (
-            <div className="mt-2 flex items-center gap-1.5 text-[11px] leading-4 text-[var(--muted-foreground-2)]" data-testid="task-progress">
+            <div className="mt-2 flex items-center gap-1.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]" data-testid="task-progress">
               <LoaderCircle className={`size-3 shrink-0 text-[var(--text-link)] ${isWorking ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
               <span className="min-w-0 truncate">{item.progressText}</span>
             </div>
           ) : null}
         </div>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] ${tone}`}>
+        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[12px] tabular-nums ${tone}`}>
+          <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
           {item.status}
         </span>
         <button type="button" onClick={open} aria-label={`Open ${item.title || "task"}`} className="-mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--section)] hover:text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:size-11">
@@ -239,7 +240,7 @@ function TaskQueue({
     <section aria-label={title} className="py-2">
       <header className="flex items-baseline justify-between px-2 pb-2 pt-1.5">
         <h2 className="text-xs font-semibold text-[var(--muted-foreground-1)]">{title}</h2>
-        <span className="font-mono text-[10px] tabular-nums text-[var(--muted-foreground-3)]">{items.length}</span>
+        <span className="font-mono text-[12px] tabular-nums text-[var(--muted-foreground-3)]">{items.length}</span>
       </header>
       {items.length > 0 ? (
         <div className="divide-y divide-[var(--border-1)]">
@@ -248,7 +249,7 @@ function TaskQueue({
           ))}
         </div>
       ) : (
-        <p className="px-2 pb-2 text-[11px] leading-5 text-[var(--muted-foreground-3)]">{emptyText}</p>
+        <p className="px-2 pb-2 text-[12px] leading-5 text-[var(--muted-foreground-3)]">{emptyText}</p>
       )}
     </section>
   );
@@ -483,7 +484,7 @@ export function TasksHomeView({
               onClick={onToggleAgents}
               aria-label={agentsOpen ? "Hide employees sidebar" : "Show employees sidebar"}
               title={agentsOpen ? "Hide employees sidebar" : "Show employees sidebar"}
-              className="inline-flex size-7 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--secondary)] hover:text-[var(--fg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+              className="inline-flex size-7 touch:size-11 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--secondary)] hover:text-[var(--fg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
             >
               <PanelLeft className="size-4" aria-hidden="true" />
             </button>
@@ -492,7 +493,7 @@ export function TasksHomeView({
           <span className="text-[var(--muted-foreground-3)] font-mono text-xs">/</span>
           <span className="text-xs text-[var(--muted-foreground-2)] font-medium">Tasks</span>
         </div>
-        <div className="flex items-center gap-3 text-[11px] font-mono text-[var(--muted-foreground-2)]">
+        <div className="flex items-center gap-3 text-[12px] font-mono text-[var(--muted-foreground-2)]">
           <span className="inline-flex items-center gap-1.5">
             <span className={`size-1.5 rounded-full ${buckets.working.length > 0 ? "bg-[var(--primary)]" : "bg-[var(--muted-foreground-3)]"}`} aria-hidden="true" />
             <span>{buckets.working.length} active</span>
@@ -507,7 +508,7 @@ export function TasksHomeView({
       </header>
       <div className="mx-auto flex w-full max-w-[1180px] flex-col px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
         <section className="mx-auto w-full max-w-[720px] text-center">
-          <div className="sr-only mb-4 items-center justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted-foreground-3)]">
+          <div className="sr-only mb-4 items-center justify-center gap-2 font-mono text-[12px] text-[var(--muted-foreground-3)]">
             <CircleDot className="size-3 text-[var(--text-link)]" aria-hidden="true" />
             <span>Shiba team workspace</span>
           </div>
@@ -524,7 +525,7 @@ export function TasksHomeView({
             <ModelRouteCard modelRoute={setup.state.data.modelRoute} onConnect={onOpenProviders} />
           </div>
         ) : null}
-        <form onSubmit={(event) => { void submit(event); }} aria-label="Hand off work" aria-busy={busy || submitting} className="mx-auto mt-7 w-full max-w-[760px] rounded-[var(--radius-card-lg)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--shadow-card)] transition-colors focus-within:border-[var(--accent-border)]">
+        <form onSubmit={(event) => { void submit(event); }} aria-label="Hand off work" aria-busy={busy || submitting} className="mx-auto mt-7 w-full max-w-[760px] rounded-[var(--radius-card-lg)] border border-[var(--border-1)] bg-[var(--card)] shadow-composer transition-colors focus-within:border-[var(--accent-border)]">
           <label htmlFor="tasks-home-prompt" className="sr-only">What do you want done?</label>
           <textarea
             id="tasks-home-prompt"
@@ -568,7 +569,7 @@ export function TasksHomeView({
                 className="min-h-9 min-w-[10rem] flex-1 rounded-full border border-transparent bg-[var(--panel)] px-3 text-xs text-[var(--fg)] outline-none transition placeholder:text-[var(--muted-foreground-3)] focus:border-[var(--accent-border)] focus:bg-[var(--input)] touch:min-h-11 sm:w-56 sm:flex-none"
               />
             ) : (
-              <span className="inline-flex min-h-9 max-w-[220px] items-center truncate rounded-full bg-[var(--panel)] px-3 font-mono text-[10px] text-[var(--muted-foreground-2)] touch:min-h-11" title={repoUrl}>
+              <span className="inline-flex min-h-9 max-w-[220px] items-center truncate rounded-full bg-[var(--panel)] px-3 font-mono text-[12px] text-[var(--muted-foreground-2)] touch:min-h-11" title={repoUrl}>
                 {repoUrl.replace(/^https:\/\/github\.com\//, "") || selectedAgent?.slug}
               </span>
             )}
@@ -598,11 +599,11 @@ export function TasksHomeView({
           </div>
         </form>
 
-        <div className="mx-auto mt-2 w-full max-w-[760px] px-2 text-[11px] leading-5 text-[var(--muted-foreground-2)]">
+        <div className="mx-auto mt-2 w-full max-w-[760px] px-2 text-[12px] leading-5 text-[var(--muted-foreground-2)]">
           <div className="flex min-h-7 items-start gap-2">
             <p id="tasks-home-readiness" role="status" className="min-w-0 flex-1" title={readiness.message}>{readiness.message}</p>
             <details className="relative shrink-0">
-              <summary className="flex min-h-7 cursor-pointer list-none items-center gap-1 rounded-full px-2 text-[11px] font-medium text-[var(--muted-foreground-2)] transition hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-7 cursor-pointer list-none items-center gap-1 rounded-full px-2 text-[12px] font-medium text-[var(--muted-foreground-2)] transition hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11 [&::-webkit-details-marker]:hidden">
                 Details
                 <ChevronDown className="size-3" aria-hidden="true" />
               </summary>
@@ -614,9 +615,9 @@ export function TasksHomeView({
               </div>
             </details>
           </div>
-          {submitNotice ? <p role="status" className="mt-1 text-[11px] leading-5 text-[var(--fg)]">{submitNotice}</p> : null}
-          {submitError || submissionError ? <p role="alert" className="mt-1 text-[11px] leading-5 text-[var(--destructive-fg)]">{submitError || submissionError}</p> : null}
-          {repoError ? <p id="tasks-home-repo-error" role="alert" className="mt-1 text-[11px] leading-5 text-[var(--destructive-fg)]">{repoError}</p> : null}
+          {submitNotice ? <p role="status" className="mt-1 text-[12px] leading-5 text-[var(--fg)]">{submitNotice}</p> : null}
+          {submitError || submissionError ? <p role="alert" className="mt-1 text-[12px] leading-5 text-[var(--destructive-fg)]">{submitError || submissionError}</p> : null}
+          {repoError ? <p id="tasks-home-repo-error" role="alert" className="mt-1 text-[12px] leading-5 text-[var(--destructive-fg)]">{repoError}</p> : null}
         </div>
 
         {suggestionError ? <p role="status" className="mx-auto mt-4 max-w-[760px] text-xs text-[var(--destructive-fg)]">{suggestionError}</p> : null}
