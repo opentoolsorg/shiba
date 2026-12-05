@@ -33,9 +33,28 @@ const journal = defineCollection({
 	schema: journalSchema,
 });
 
+// Marketplace (/marketplace): the real docs that ship with each listing,
+// read straight from the repository root so the page never drifts from source.
+// Ids are repository paths without the extension, e.g.
+// `templates/coding-coworker/INSTRUCTIONS`; src/lib/marketplace.ts builds them.
+const marketplaceDocs = defineCollection({
+	loader: glob({
+		pattern: [
+			'templates/*/INSTRUCTIONS.md',
+			'templates/*/getting-started.md',
+			'templates/*/skills/*/SKILL.md',
+			'extensions/*/README.md',
+		],
+		base: '../..',
+		generateId: ({ entry }) => entry.replace(/\.md$/, ''),
+	}),
+	schema: z.object({ name: z.string().optional(), description: z.string().optional() }),
+});
+
 export const collections = {
 	docs: defineCollection(docsCollection()),
 	partials: defineCollection(partialsCollection()),
 	api: defineCollection(apiCollection()),
 	journal,
+	marketplaceDocs,
 };

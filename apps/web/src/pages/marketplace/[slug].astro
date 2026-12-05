@@ -1,0 +1,363 @@
+---
+import '../../styles/landing.css';
+import { getEntry } from 'astro:content';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import MarketplaceCard from '../../components/marketplace/MarketplaceCard.astro';
+import MarketplaceIcon from '../../components/marketplace/MarketplaceIcon.astro';
+import StatusBadge from '../../components/marketplace/StatusBadge.astro';
+import CopyCode from '../../components/marketplace/CopyCode.astro';
+import {
+	STATUS_ORDER,
+	TYPE_LABEL,
+	byName,
+	categoryLabel,
+	inlineMarkup,
+	itemsInCategory,
+	loadMarketplace,
+	type MarketplaceItem,
+} from '../../lib/marketplace';
+
+export function getStaticPaths() {
+	return loadMarketplace().items.map((item) => ({ params: { slug: item.slug }, props: { slug: item.slug } }));
+}
+
+interface Props {
+	slug: string;
+}
+
+const catalog = loadMarketplace();
+const item = catalog.items.find((i) => i.slug === Astro.props.slug) as MarketplaceItem;
+const primaryCategory = item.categories[0]!;
+const primaryLabel = categoryLabel(catalog, primaryCategory);
+
+/** Rendered markdown from the repository; the page owns the h1 and section h2s. */
+const docs = await Promise.all(
+	item.readme.map(async (doc) => {
+		const entry = await getEntry('marketplaceDocs', doc.entryId);
+		if (!entry?.rendered?.html) throw new Error(`Marketplace: ${doc.entryId}.md did not render for ${item.slug}`);
+		const html = entry.rendered.html
+			.replace(/^\s*<h1[^>]*>[\s\S]*?<\/h1>\s*/, '')
+			.replace(/<(\/?)h([1-5])(\b[^>]*)>/g, (_match, close: string, level: string, attrs: string) => `<${close}h${Math.min(Number(level) + 1, 6)}${attrs}>`);
+		return { ...doc, html };
+	}),
+);
+
+const metaLine = [TYPE_LABEL[item.type], primaryLabel, item.version ? `v${item.version}` : null, item.harness ?? null].filter(Boolean);
+const statusRank = (i: MarketplaceItem) => STATUS_ORDER.indexOf(i.status);
+const related = itemsInCategory(catalog, primaryCategory)
+	.filter((i) => i.slug !== item.slug)
+	.sort((a, b) => statusRank(a) - statusRank(b) || byName(a, b))
+	.slice(0, 4);
+const relatedTotal = itemsInCategory(catalog, primaryCategory).length;
+
+const details: Array<{ label: string; value: string; href?: string; mono?: boolean; external?: boolean }> = [
+	{ label: 'Type', value: TYPE_LABEL[item.type] },
+	{ label: 'Status', value: item.status },
+	{ label: item.categories.length > 1 ? 'Categories' : 'Category', value: item.categories.map((c) => categoryLabel(catalog, c)).join(', ') },
+];
+if (item.version) details.push({ label: 'Version', value: item.version, mono: true });
+if (item.harness) details.push({ label: 'Harness', value: item.harness, mono: true });
+if (item.chatLanes?.length) details.push({ label: 'Chat lanes', value: item.chatLanes.map((l) => l.charAt(0).toUpperCase() + l.slice(1)).join(', ') });
+if (item.endpoint) details.push({ label: 'Endpoint', value: item.endpoint, mono: true });
+if (item.authMethods?.length) details.push({ label: 'Authentication', value: item.authMethods.join(', ') });
+if (item.permissions?.length) details.push({ label: 'Permissions', value: item.permissions.join(', '), mono: true });
+if (item.vendorDocs && !item.vendorDocs.startsWith('https://tryshiba.dev') && !item.vendorDocs.startsWith('https://docs.tryshiba.dev')) {
+	details.push({ label: 'Vendor docs', value: new URL(item.vendorDocs).host, href: item.vendorDocs, external: true });
+}
+details.push({ label: 'Source', value: item.source.path, href: item.source.url, mono: true, external: true });
+
+const title = `${item.name}: ${TYPE_LABEL[item.type].toLowerCase()} | Shiba marketplace`;
+const description = item.description.length > 158 ? `${item.description.slice(0, 155).trimEnd()}…` : item.description;
+const install = item.install;
+const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
+---
+<MarketingPage
+	title={title}
+	description={description}
+	path={`/marketplace/${item.slug}/`}
+	noindex={item.noindex}
+	breadcrumbs={[
+		{ name: 'Home', path: '/' },
+		{ name: 'Marketplace', path: '/marketplace/' },
+		{ name: item.name, path: `/marketplace/${item.slug}/` },
+	]}
+>
+	<div class="landing mpd">
+		<div class="lp-shell">
+			<a class="mpd-back" href="/marketplace/"><span aria-hidden="true">←</span> All listings</a>
+
+			<header class="mpd-head">
+				<MarketplaceIcon item={item} size="lg" />
+				<div class="mpd-head-copy">
+					<h1>{item.name}</h1>
+					<div class="mpd-badges">
+						<StatusBadge status={item.status} />
+						<a class="mpd-chip" href={`/marketplace/category/${primaryCategory}/`}>{primaryLabel}</a>
+					</div>
+					<p class="mpd-meta">
+						{metaLine.map((part, index) => (
+							<>
+								{index > 0 && <span aria-hidden="true"> · </span>}
+								<span class:list={{ mono: part === item.harness || part === `v${item.version}` }}>{part}</span>
+							</>
+						))}
+					</p>
+				</div>
+			</header>
+
+			<div class="mpd-layout">
+				<div class="mpd-main">
+					<section class="mpd-section" aria-labelledby="about">
+						<h2 id="about">About</h2>
+						<p class="mpd-desc">{item.description}</p>
+						<p class="mpd-status-note"><strong>{item.status}.</strong> {item.statusNote}</p>
+					</section>
+
+					{item.deliverables?.length ? (
+						<section class="mpd-section" aria-labelledby="deliverables">
+							<h2 id="deliverables">Expected deliverables</h2>
+							<ul class="mpd-list">
+								{item.deliverables.map((file) => <li><code>{file}</code></li>)}
+							</ul>
+						</section>
+					) : null}
+
+					{item.type === 'template' && (
+						<section class="mpd-section" aria-labelledby="included">
+							<h2 id="included">Recommended skills and plugins</h2>
+							{item.skills?.length || item.plugins?.length ? (
+								<ul class="mpd-list">
+									{item.skills?.map((skill) => (
+										<li>{skill.slug ? <a href={`/marketplace/${skill.slug}/`}>{skill.name}</a> : <code>{skill.name}</code>} <span class="mpd-muted">Skill</span></li>
+									))}
+									{item.plugins?.map((plugin) => <li><code>{plugin}</code> <span class="mpd-muted">Plugin</span></li>)}
+								</ul>
+							) : (
+								<p class="mpd-muted">This pack recommends no skills or plugins.</p>
+							)}
+							<p class="mpd-muted">The pack lists these as recommendations. Hiring it does not install a skill body or plugin.</p>
+						</section>
+					)}
+
+					{item.bundledBy?.length ? (
+						<section class="mpd-section" aria-labelledby="bundled">
+							<h2 id="bundled">Bundled with</h2>
+							<ul class="mpd-list">
+								{item.bundledBy.map((tpl) => <li><a href={`/marketplace/${tpl.slug}/`}>{tpl.name}</a> <span class="mpd-muted">Employee template</span></li>)}
+							</ul>
+						</section>
+					) : null}
+
+					{docs.map((doc) => (
+						<section class="mpd-section" aria-labelledby={`doc-${doc.entryId.split('/').at(-1)!.toLowerCase()}`}>
+							<h2 id={`doc-${doc.entryId.split('/').at(-1)!.toLowerCase()}`}>{doc.title}</h2>
+							<div class="mpd-prose" set:html={doc.html} />
+							<p class="mpd-doc-source">From <a href={`https://github.com/opentoolsorg/shiba/blob/main/${doc.entryId}.md`}><code>{doc.entryId}.md</code></a></p>
+						</section>
+					))}
+				</div>
+
+				<aside class="mpd-aside" aria-label="Install and details">
+					<section class="mpd-card mpd-install" aria-labelledby="install">
+						<h2 id="install">{installHeading}</h2>
+						{install.primary && (
+							<a
+								class="lp-btn lp-btn-primary mpd-primary"
+								href={install.primary.href}
+								target={install.primary.external ? '_blank' : undefined}
+								rel={install.primary.external ? 'noopener noreferrer' : undefined}
+							>
+								{install.primary.label}
+								{install.primary.external && <><span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></>}
+							</a>
+						)}
+						{install.steps.length > 0 && (
+							<ol class="mpd-steps">
+								{install.steps.map((step) => <li set:html={inlineMarkup(step)} />)}
+							</ol>
+						)}
+						{install.note && <p class="mpd-note">{install.note}</p>}
+						{install.selfHost && (
+							<div class="mpd-selfhost">
+								<p>{install.selfHost.lead}</p>
+								<CopyCode code={install.selfHost.code} />
+							</div>
+						)}
+						{install.secondary && (
+							<a class="mpd-secondary" href={install.secondary.href}>{install.secondary.label} <span aria-hidden="true">→</span></a>
+						)}
+					</section>
+
+					<section class="mpd-card" aria-labelledby="details">
+						<h2 id="details">Details</h2>
+						<dl class="mpd-dl">
+							{details.map((row) => (
+								<div>
+									<dt>{row.label}</dt>
+									<dd class:list={{ mono: row.mono }}>
+										{row.href ? (
+											<a href={row.href} target={row.external ? '_blank' : undefined} rel={row.external ? 'noopener noreferrer' : undefined}>
+												{row.value}{row.external && <><span aria-hidden="true"> ↗</span><span class="sr-only"> (opens in a new tab)</span></>}
+											</a>
+										) : row.value}
+									</dd>
+								</div>
+							))}
+						</dl>
+					</section>
+				</aside>
+			</div>
+
+			{related.length > 0 && (
+				<section class="mpd-related" aria-labelledby="related">
+					<div class="mpd-related-head">
+						<h2 id="related">More in {primaryLabel}</h2>
+						<a href={`/marketplace/category/${primaryCategory}/`}>View all {relatedTotal}<span class="sr-only"> {primaryLabel} listings</span> <span aria-hidden="true">→</span></a>
+					</div>
+					<ul class="mpd-grid">
+						{related.map((r) => <MarketplaceCard item={r} categoryLabel={categoryLabel(catalog, r.categories[0]!)} />)}
+					</ul>
+				</section>
+			)}
+		</div>
+	</div>
+</MarketingPage>
+
+<style>
+	.mpd { padding-top: 32px; }
+	.mpd-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; }
+	.mpd-back:hover { color: var(--foreground); }
+	.mpd-head { display: flex; align-items: center; gap: 24px; padding: 24px 0 40px; }
+	.mpd-head-copy { min-width: 0; }
+	.mpd-head h1 {
+		max-width: none;
+		margin: 0;
+		color: var(--foreground);
+		font: 600 clamp(32px, 4.2vw, 48px)/1.05 var(--font-sans, 'Geist', system-ui, sans-serif);
+		letter-spacing: -0.035em;
+		overflow-wrap: anywhere;
+	}
+	.mpd-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+	.mpd-chip {
+		display: inline-flex;
+		align-items: center;
+		min-height: 24px;
+		padding: 0 9px;
+		border-radius: var(--radius-full);
+		box-shadow: inset 0 0 0 1px var(--border);
+		color: var(--muted);
+		font-size: 12px;
+		line-height: 1;
+		text-decoration: none;
+		position: relative;
+	}
+	.mpd-chip::before { content: ''; position: absolute; inset: -10px -2px; }
+	.mpd-chip:hover { color: var(--foreground); }
+	.mpd-meta { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+	.mono { font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace); font-size: 0.92em; }
+
+	.mpd-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: start; gap: 48px; }
+	.mpd-main { display: grid; gap: 40px; min-width: 0; }
+	.mpd-section h2, .mpd-card h2, .mpd-related h2 { margin: 0 0 12px; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
+	.mpd-desc { margin: 0; color: var(--foreground); font-size: 17px; line-height: 28px; text-wrap: pretty; max-width: 65ch; }
+	.mpd-status-note { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 22px; max-width: 65ch; }
+	.mpd-status-note strong { color: var(--foreground); font-weight: 600; }
+	.mpd-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+	.mpd-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 15px; }
+	.mpd-list a { color: var(--accent); font-weight: 500; text-underline-offset: 3px; }
+	.mpd-muted { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+	.mpd-list .mpd-muted { margin: 0; }
+	.mpd-main code, .mpd-steps :global(code) { padding: 1px 6px; border-radius: 6px; background: var(--surface-muted); font: 0.875em var(--font-mono, 'Geist Mono', monospace); }
+	/* Repository markdown. Own rules rather than the blog's .prose, which hides a lead paragraph. */
+	.mpd-prose { max-width: 68ch; color: var(--foreground); font-size: 15px; line-height: 24px; overflow-wrap: break-word; }
+	.mpd-prose :global(:is(p, ul, ol, pre, blockquote, .nb-table-scroll)) { margin: 0 0 12px; }
+	.mpd-prose :global(:is(p, ul, ol, pre, blockquote, .nb-table-scroll):last-child) { margin-bottom: 0; }
+	.mpd-prose :global(p) { color: var(--foreground); text-wrap: pretty; }
+	.mpd-prose :global(h3) { margin: 28px 0 0; font: 600 17px/24px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.01em; }
+	.mpd-prose :global(h4) { margin: 20px 0 0; font: 600 15px/22px var(--font-sans, 'Geist', system-ui, sans-serif); }
+	.mpd-prose :global(:is(h3, h4) + *) { margin-top: 8px; }
+	.mpd-prose :global(ol), .mpd-prose :global(ul) { margin: 0; padding-left: 1.4em; }
+	.mpd-prose :global(ol) { list-style: decimal; }
+	.mpd-prose :global(ul) { list-style: disc; }
+	.mpd-prose :global(li + li) { margin-top: 6px; }
+	.mpd-prose :global(li::marker) { color: var(--muted); font-variant-numeric: tabular-nums; }
+	.mpd-prose :global(a) { color: var(--accent); text-underline-offset: 3px; }
+	.mpd-prose :global(strong) { font-weight: 600; }
+	.mpd-prose :global(:not(pre) > code) { padding: 1px 6px; border-radius: 6px; background: var(--surface-muted); font: 0.875em var(--font-mono, 'Geist Mono', monospace); overflow-wrap: anywhere; }
+	.mpd-prose :global(pre) { padding: 14px 16px; overflow-x: auto; border-radius: 12px; background: var(--surface-muted) !important; font: 13px/20px var(--font-mono, 'Geist Mono', monospace); }
+	.mpd-prose :global(pre code) { background: none; padding: 0; }
+	.mpd-prose :global(table) { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 20px; }
+	.mpd-prose :global(.nb-table-scroll) { overflow-x: auto; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--border); }
+	.mpd-prose :global(td code) { white-space: nowrap; overflow-wrap: normal; }
+	.mpd-prose :global(th), .mpd-prose :global(td) { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+	.mpd-prose :global(th) { background: var(--surface-muted); font-weight: 600; }
+	.mpd-prose :global(tr:last-child td) { border-bottom: 0; }
+	.mpd-doc-source { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+	.mpd-doc-source a { color: inherit; }
+	.mpd-doc-source code { background: transparent; padding: 0; }
+
+	.mpd-aside { position: sticky; top: 88px; display: grid; gap: 16px; min-width: 0; }
+	.mpd-aside > * { min-width: 0; }
+	.mpd-card {
+		padding: 24px;
+		border-radius: 20px;
+		background: var(--surface-elevated);
+		box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent), var(--lp-elev);
+	}
+	:global(html[data-theme='dark']) .mpd-card { box-shadow: 0 0 0 1px color-mix(in srgb, #fff 8%, transparent), var(--lp-elev); }
+	.mpd-primary { width: 100%; margin-bottom: 20px; }
+	.mpd-steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+	.mpd-steps li { position: relative; padding-left: 32px; color: var(--muted); font-size: 14px; line-height: 21px; counter-increment: step; text-wrap: pretty; }
+	.mpd-steps li::before {
+		content: counter(step);
+		position: absolute;
+		top: 0;
+		left: 0;
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: var(--surface-muted);
+		color: var(--foreground);
+		font: 600 12px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+		font-variant-numeric: tabular-nums;
+	}
+	.mpd-steps :global(strong) { color: var(--foreground); font-weight: 600; }
+	.mpd-note { margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; line-height: 20px; }
+	.mpd-selfhost { margin-top: 16px; }
+	.mpd-selfhost p { margin: 0 0 8px; color: var(--muted); font-size: 13px; line-height: 20px; }
+	.mpd-secondary { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 8px; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: none; }
+	.mpd-secondary:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+	.mpd-dl { display: grid; margin: 0; }
+	.mpd-dl div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+	.mpd-dl div:first-child { border-top: 0; padding-top: 0; }
+	.mpd-dl dt { color: var(--muted); font-size: 13px; line-height: 20px; }
+	.mpd-dl dd { margin: 0; min-width: 0; color: var(--foreground); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+	.mpd-dl a { color: var(--accent); text-underline-offset: 3px; }
+
+	.mpd-related { margin-top: 72px; }
+	.mpd-related-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+	.mpd-related-head a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: none; }
+	.mpd-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+
+	@media (max-width: 1100px) {
+		.mpd-layout { grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; }
+		.mpd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	}
+	@media (max-width: 860px) {
+		.mpd-layout { grid-template-columns: 1fr; }
+		.mpd-aside { display: contents; }
+		.mpd-install { order: -1; }
+		.mpd-aside > .mpd-card:not(.mpd-install) { order: 1; }
+	}
+	@media (max-width: 600px) {
+		.mpd { padding-top: 16px; }
+		.mpd-head { align-items: flex-start; gap: 16px; padding: 16px 0 32px; }
+		.mpd-head :global(.mp-icon-lg) { --mp-icon: 56px; border-radius: 14px; }
+		.mpd-card { padding: 20px; }
+		.mpd-grid { grid-template-columns: 1fr; }
+		.mpd-dl div { grid-template-columns: 96px minmax(0, 1fr); }
+	}
+</style>

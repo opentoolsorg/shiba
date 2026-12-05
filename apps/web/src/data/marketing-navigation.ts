@@ -89,6 +89,7 @@ export const MARKETING_NAV: MarketingNavEntry[] = [
 		all: { label: 'All employees', href: '/employees/' },
 	},
 	{ kind: 'link', label: 'Industries', href: '/industries/', activePrefixes: ['/industries/'] },
+	{ kind: 'link', label: 'Marketplace', href: '/marketplace/', activePrefixes: ['/marketplace/'] },
 	{ kind: 'link', label: 'Integrations', href: '/integrations/', activePrefixes: ['/integrations/'] },
 	{ kind: 'link', label: 'Pricing', href: '/pricing/', activePrefixes: ['/pricing/'] },
 	{ kind: 'link', label: 'Docs', href: '/docs/overview/', activePrefixes: ['/docs/'] },
