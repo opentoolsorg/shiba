@@ -1460,7 +1460,11 @@ function streamProgress(
  * calling withDeliverableInstructions. */
 export function withResearchLedgerContract(input: CodingTaskInput): CodingTaskInput {
   const expected = expectedDeliverablesSchema.parse(input.expectedDeliverables ?? []);
-  if (!expected.includes("research/sources.json")) return input;
+  // Same canonical keying as the verifier dispatch: the ephemeral lane
+  // declares out/research/sources.json, and a role-matched run owes the
+  // contract instructions even when its stored template never embedded them.
+  const canonical = expected.map((path) => (path.startsWith("out/") ? path.slice(4) : path));
+  if (input.verifierKind !== "research_source_ledger" && !canonical.includes("research/sources.json")) return input;
   return { ...input, task: `${input.task}\n\n${RESEARCH_LEDGER_INSTRUCTIONS}` };
 }
 
@@ -1468,7 +1472,8 @@ export function withResearchLedgerContract(input: CodingTaskInput): CodingTaskIn
  * expects marketing/claims.json — same injection discipline as research. */
 export function withMarketingClaimsContract(input: CodingTaskInput): CodingTaskInput {
   const expected = expectedDeliverablesSchema.parse(input.expectedDeliverables ?? []);
-  if (!expected.includes("marketing/claims.json")) return input;
+  const canonical = expected.map((path) => (path.startsWith("out/") ? path.slice(4) : path));
+  if (input.verifierKind !== "marketing_claim_ledger" && !canonical.includes("marketing/claims.json")) return input;
   return { ...input, task: `${input.task}\n\n${MARKETING_CLAIMS_INSTRUCTIONS}` };
 }
 

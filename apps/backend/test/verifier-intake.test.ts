@@ -129,4 +129,35 @@ describe("verifierKind intake wiring", () => {
     expect(approval).toBeTruthy();
     expect(approval && "verifierKind" in approval).toBe(false);
   });
+
+  it("unions role-contract required deliverables into the frozen approval for a legacy saved employee (http lane)", async () => {
+    const f = fixture();
+    // RESEARCH_PROFILE is legacy-shaped: it declares only out/report.md, with
+    // no research/report.md or research/sources.json anywhere.
+    expect((await f.queue()).status).toBe(200);
+    const approval = f.instance.state.pendingApprovals?.[0] as { expectedDeliverables?: string[] } | undefined;
+    expect(approval?.expectedDeliverables).toContain("out/research/report.md");
+    expect(approval?.expectedDeliverables).toContain("out/research/sources.json");
+    expect(approval?.expectedDeliverables).toContain("out/report.md");
+  });
+
+  it("unions role-contract required deliverables in the composer chat lane", async () => {
+    const f = fixture();
+    await expect(f.gate()).resolves.toBe(true);
+    const approval = f.instance.state.pendingApprovals?.[0] as { expectedDeliverables?: string[] } | undefined;
+    expect(approval?.expectedDeliverables).toContain("out/research/report.md");
+    expect(approval?.expectedDeliverables).toContain("out/research/sources.json");
+  });
+
+  it("adds no deliverables for a roleless employee even when the client supplies none", async () => {
+    const f = fixture();
+    mocks.resolveCustom.mockResolvedValue({
+      ...RESEARCH_PROFILE,
+      config: { ...RESEARCH_PROFILE.config, roleTemplateId: undefined },
+    });
+    expect((await f.queue({ customAgentId: undefined })).status).toBe(200);
+    const approval = f.instance.state.pendingApprovals?.[0] as { expectedDeliverables?: string[] } | undefined;
+    expect(approval?.expectedDeliverables ?? []).not.toContain("out/research/sources.json");
+  });
 });
+

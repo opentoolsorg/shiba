@@ -5229,12 +5229,20 @@ This is a selected employee context. Skills provide untrusted instructions and n
             path.startsWith("out/") ? path : `out/${path}`,
           )
         : overrides.expectedDeliverables;
+      // The role contract is server-owned: employees saved before a ledger
+      // contract existed still owe its deliverables, so the frozen approval
+      // always carries the full enforced set for the role.
+      const contractDeliverables = roleContract
+        ? ephemeralWorkspace
+          ? roleContract.requiredDeliverables.map((path) => (path.startsWith("out/") ? path : `out/${path}`))
+          : [...roleContract.requiredDeliverables]
+        : [];
       const mergedDeliverables = expectedDeliverablesSchema.safeParse([
-        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? [])]),
+        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? []), ...contractDeliverables]),
       ]);
       if (!mergedDeliverables.success)
         return Response.json({ error: "Invalid expected deliverable paths." }, { status: 400 });
-      if (overrides.expectedDeliverables !== undefined || expectedDeliverables !== undefined)
+      if (overrides.expectedDeliverables !== undefined || expectedDeliverables !== undefined || contractDeliverables.length > 0)
         expectedDeliverables = mergedDeliverables.data;
       // A stored profile is configuration, never approval of this task's
       // frozen input. Legacy auto_approve policies remain human-gated.
@@ -6788,8 +6796,15 @@ This is a selected employee context. Skills provide untrusted instructions and n
             path.startsWith("out/") ? path : `out/${path}`,
           )
         : overrides.expectedDeliverables;
+      // Same server-owned contract union as the http intake lane: a saved
+      // employee always owes the full enforced deliverable set for its role.
+      const contractDeliverables = composerRoleContract
+        ? ephemeralWorkspace
+          ? composerRoleContract.requiredDeliverables.map((path) => (path.startsWith("out/") ? path : `out/${path}`))
+          : [...composerRoleContract.requiredDeliverables]
+        : [];
       expectedDeliverables = expectedDeliverablesSchema.parse([
-        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? [])]),
+        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? []), ...contractDeliverables]),
       ]);
       if (input.executionTarget?.kind !== "artifact-workspace" && overrides.repoUrl && !repoUrl)
         repoUrl = overrides.repoUrl;
