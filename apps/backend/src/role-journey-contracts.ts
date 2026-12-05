@@ -39,7 +39,7 @@ export const EMPLOYEE_ROLE_JOURNEY_CONTRACTS = {
   },
   marketing: {
     roleTemplateId: "marketing",
-    requiredDeliverables: ["marketing/brief.md", "marketing/campaign.md"],
+    requiredDeliverables: ["marketing/brief.md", "marketing/campaign.md", "marketing/claims.json"],
     allowedLaneKinds: ["artifact-workspace"],
     implementedLaneKinds: ["artifact-workspace"],
     verifierKind: "marketing_claim_ledger",

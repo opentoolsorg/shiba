@@ -183,8 +183,11 @@ input, and threaded to every deliverable-capture call site; runs without a
 role-matched employee keep the legacy path trigger unchanged. The repository lane's retained evidence is assessed structurally —
 completion is rejected when test evidence failed or changed files escaped the
 declared deliverable scope, and absent evidence reports unverified rather than
-passing. Marketing and operations verifier kinds remain declared but
-unimplemented, and semantic correctness of content is still human review.
+passing. The marketing lane validates a typed claims
+ledger (`marketing/claims.json`): every claim must name the supplied facts supporting it, citations
+must close in both directions against the brief and campaign copy, and both documents must carry
+their canonical sections. Operations remains declared-but-unimplemented, and semantic correctness
+of content — whether the cited facts actually support the claims — is still human review.
 
 ### Publication and follow-up
 
