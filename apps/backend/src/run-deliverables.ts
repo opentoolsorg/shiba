@@ -252,7 +252,7 @@ function validateRequiredSections(path: string, content: string, sections: reado
   );
   const missing = sections.filter((section) => !headings.has(section));
   if (missing.length > 0) {
-    throw new Error(`Deliverable ${path} is missing required section heading(s): ${missing.map((section) => section.replace(/^\\w/, (c) => c.toUpperCase())).join("; ")}.`);
+    throw new Error(`Deliverable ${path} is missing required section heading(s): ${missing.map((section) => section.replace(/^\w/, (c) => c.toUpperCase())).join("; ")}.`);
   }
 }
 
