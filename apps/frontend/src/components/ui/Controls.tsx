@@ -1,6 +1,7 @@
 import type { ComponentProps, JSX } from "react";
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
+import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import { Toolbar, ToolbarButton } from "@ui-sdk/react/toolbar";
 
 type WithClass<T> = Omit<T, "className"> & { className?: string };
@@ -32,4 +33,12 @@ export function ToolbarRoot({ className, ...props }: WithClass<ComponentProps<ty
 
 export function ToolbarControlButton({ className, ...props }: WithClass<ComponentProps<typeof ToolbarButton>>): JSX.Element | null {
   return <ToolbarButton className={join("inline-flex min-h-9 min-w-9 items-center justify-center rounded-md px-2 text-[var(--muted-foreground-1)] outline-none hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] data-[disabled]:opacity-50", className)} {...props} />;
+}
+
+export function ToggleGroupRoot({ className, ...props }: WithClass<ComponentProps<typeof ToggleGroup<string>>>): JSX.Element {
+  return <ToggleGroup className={join("flex flex-wrap items-center gap-2", className)} {...props} />;
+}
+
+export function ToggleChip({ className, ...props }: WithClass<ComponentProps<typeof Toggle>>): JSX.Element {
+  return <Toggle className={join("inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--muted-foreground-1)] outline-none transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] data-[pressed]:border-[var(--accent-border)] data-[pressed]:bg-[var(--primary-soft)] data-[pressed]:text-[var(--fg)] data-[disabled]:opacity-50", className)} {...props} />;
 }
