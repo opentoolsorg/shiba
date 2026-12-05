@@ -24,6 +24,7 @@ import type {
   SkillExecutionPin,
 } from "./approvals.js";
 import { runInputHash } from "./approvals.js";
+import { projectRunFailurePatch } from "./run-errors.js";
 import type { ComputerDisplay } from "./computer.js";
 import type { ExecutionTarget } from "./execution-target.js";
 import type { RuntimeSelection } from "./local-runtime.js";
@@ -853,7 +854,9 @@ export function applyRunEvents(
       }
       case "run.failed": {
         if (run === null) break;
-        applyPatch(run, event.patch);
+        // Write-time failure projection at the reducer seam: every terminal
+        // error/unknown write passes through here, so no lane can bypass it.
+        applyPatch(run, projectRunFailurePatch(event.patch));
         run.status = event.status;
         run.updatedAt = event.at;
         run.generation += 1;
@@ -891,7 +894,7 @@ export function applyRunEvents(
       }
       case "run.reclaimed": {
         if (run === null) break;
-        applyPatch(run, event.patch);
+        applyPatch(run, projectRunFailurePatch(event.patch));
         run.status = "unknown";
         run.updatedAt = event.at;
         run.generation += 1;

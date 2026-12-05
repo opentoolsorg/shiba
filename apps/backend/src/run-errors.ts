@@ -12,7 +12,6 @@
  * into runErrorWire.
  */
 import { RUN_ERROR_DEFS, statusToRunCode } from "@shiba/shared";
-import { redactSecrets } from "./security.js";
 import type { RunErrorCode } from "@shiba/shared";
 import { Schema } from "effect";
 
@@ -143,31 +142,6 @@ export function classifyExecutorError(error: unknown): { code: RunErrorCode; mes
   return classified.code === "internal_error"
     ? { code: "executor_failed", message: classified.message }
     : classified;
-}
-
-/**
- * Write-time failure projection: on an error/unknown terminal write, the
- * user-facing summary becomes the plain-language sentence for the classified
- * failure and the raw technical text is preserved — secret-redacted — in
- * errorDetail. Unknown or non-user-facing classifications degrade to one
- * honest generic sentence; specificity is never invented. The raw text is
- * never deleted. Completed runs are untouched.
- */
-export function projectRunFailurePatch<T extends { errorCode?: RunErrorCode; error?: string; summary?: string; errorDetail?: string }>(
-  status: "error" | "unknown" | "cancelled" | string,
-  patch: T,
-): T {
-  if (status !== "error" && status !== "unknown") return patch;
-  const raw = (patch.errorDetail ?? patch.error ?? patch.summary ?? "").slice(0, 4000);
-  if (!raw) return patch;
-  const def = patch.errorCode ? RUN_ERROR_DEFS[patch.errorCode] : undefined;
-  return {
-    ...patch,
-    summary: def?.userFacing
-      ? def.summary
-      : "Something went wrong before the run could finish. The technical details are kept with the run.",
-    errorDetail: redactSecrets(raw).slice(0, 4000),
-  };
 }
 
 /** Runtime vocabulary: the same keys RUN_ERROR_DEFS and runErrorWire index. */

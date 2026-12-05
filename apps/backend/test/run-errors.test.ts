@@ -390,58 +390,51 @@ describe("operational failure patterns for plain-language projection", () => {
 type ProjectablePatch = { error?: string; summary?: string; errorDetail?: string; errorCode?: RunErrorCode };
 const asPatch = (o: ProjectablePatch): ProjectablePatch => o;
 
-describe("projectRunFailurePatch — write-time projection", () => {
-  const base = { error: '{"error":{"code":400,"message":"User location is not supported"}}', errorCode: "model_region_blocked" as const };
+describe("projectRunFailurePatch — write-time projection at the reducer seam", () => {
+  const base = asPatch({ error: '{"error":{"code":400,"message":"User location is not supported"}}', errorCode: "model_region_blocked" as const });
 
-  it("replaces the summary with the plain-language sentence for a classified failure", async () => {
-    const { projectRunFailurePatch } = await import("../src/run-errors.js");
-    const out = projectRunFailurePatch("error", asPatch(base));
-    expect(out.summary).toBe(RUN_ERROR_DEFS.model_region_blocked.summary);
+  it("error carries the plain-language sentence for a classified failure", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(base);
+    expect(out.error).toBe(RUN_ERROR_DEFS.model_region_blocked.summary);
   });
 
   it("preserves the raw technical text in errorDetail and never deletes it", async () => {
-    const { projectRunFailurePatch } = await import("../src/run-errors.js");
-    const out = projectRunFailurePatch("error", asPatch(base));
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(base);
     expect(out.errorDetail).toContain("User location is not supported");
-    expect(out.error).toBe(base.error);
   });
 
   it("degrades unknown classifications to a generic honest sentence plus preserved detail", async () => {
-    const { projectRunFailurePatch } = await import("../src/run-errors.js");
-    const out = projectRunFailurePatch("error", asPatch({ error: "some opaque internal crash xyz" }));
-    expect(out.summary).toBe("Something went wrong before the run could finish. The technical details are kept with the run.");
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(asPatch({ error: "some opaque internal crash xyz" }));
+    expect(out.error).toBe("Something went wrong before the run could finish. The technical details are kept with the run.");
     expect(out.errorDetail).toBe("some opaque internal crash xyz");
   });
 
   it("degrades non-user-facing codes (internal_error) to the generic sentence", async () => {
-    const { projectRunFailurePatch } = await import("../src/run-errors.js");
-    const out = projectRunFailurePatch("unknown", asPatch({ error: "crash", errorCode: "internal_error" as const }));
-    expect(out.summary).not.toBe("crash");
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(asPatch({ error: "crash", errorCode: "internal_error" as const }));
+    expect(out.error).not.toBe("crash");
     expect(out.errorDetail).toBe("crash");
   });
 
-  it("applies to unknown status transitions as well as error", async () => {
-    const { projectRunFailurePatch } = await import("../src/run-errors.js");
-    const out = projectRunFailurePatch("unknown", asPatch({ error: "fetch failed hard", errorCode: "provider_unreachable" as const }));
+  it("projects summary-bearing patches too", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(asPatch({ summary: "raw stderr blob", errorCode: "provider_unreachable" as const }));
     expect(out.summary).toBe(RUN_ERROR_DEFS.provider_unreachable.summary);
+    expect(out.errorDetail).toBe("raw stderr blob");
   });
 
-  it("leaves completed/cancelled transitions untouched", async () => {
-    const { projectRunFailurePatch } = await import("../src/run-errors.js");
-    const patch = { summary: "worked fine", errorCode: "executor_failed" as const };
-    expect(projectRunFailurePatch("completed", patch)).toBe(patch);
-    expect(projectRunFailurePatch("cancelled", patch)).toBe(patch);
-  });
-
-  it("leaves error transitions without raw text untouched", async () => {
-    const { projectRunFailurePatch } = await import("../src/run-errors.js");
-    const patch = { errorCode: "internal_error" as const };
-    expect(projectRunFailurePatch("error", patch)).toBe(patch);
+  it("leaves patches without raw text untouched", async () => {
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const patch = asPatch({ errorCode: "internal_error" as const });
+    expect(projectRunFailurePatch(patch)).toBe(patch);
   });
 
   it("redacts secrets from the preserved detail", async () => {
-    const { projectRunFailurePatch } = await import("../src/run-errors.js");
-    const out = projectRunFailurePatch("error", asPatch({ error: "auth failed for token sk-abc123def456ghi789jkl012mno345pqr678stu901" }));
+    const { projectRunFailurePatch } = await import("@shiba/shared");
+    const out = projectRunFailurePatch(asPatch({ error: "auth failed for token sk-abc123def456ghi789jkl012mno345pqr678stu901" }));
     expect(out.errorDetail).not.toContain("sk-abc123def456ghi789jkl012mno345pqr678stu901");
   });
 });

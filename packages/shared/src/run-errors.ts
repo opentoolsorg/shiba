@@ -1,3 +1,4 @@
+import { redactSecrets } from "./security.js";
 /**
  * Run-level error classification: a closed RunErrorCode vocabulary, an
  * HTTP-status/known-text classifier, and a single wire projection
@@ -73,11 +74,11 @@ export const RUN_ERROR_DEFS = {
   },
   model_region_blocked: {
     userFacing: true,
-    summary: "This model is not available in the region your Shiba server runs in — choose a different model or connect your own key in Settings.",
+    summary: "This model is not available in the region your Shiba server runs in — choose a different model or provider in Settings.",
   },
   provider_unreachable: {
     userFacing: true,
-    summary: "The model provider could not be reached — this is usually temporary, so try again in a few minutes.",
+    summary: "A network request failed before the task could finish — this is usually temporary, so try again in a few minutes.",
   },
   outcome_unknown: {
     userFacing: true,
@@ -151,4 +152,29 @@ export function terminalStatusForError(code: RunErrorCode): "error" | "cancelled
     : code === "outcome_unknown" || code === "container_lost"
       ? "unknown"
       : "error";
+}
+
+/**
+ * Write-time failure projection, applied at the reducer seam so every terminal
+ * error/unknown write is covered regardless of which lane composed it: the
+ * user-facing error/summary text becomes the plain-language sentence for the
+ * classified failure, and the raw technical text is preserved — secret-redacted
+ * — in errorDetail, never deleted. Unknown or non-user-facing classifications
+ * degrade to one honest generic sentence; specificity is never invented.
+ */
+export function projectRunFailurePatch<T extends { errorCode?: RunErrorCode; error?: string; summary?: string; errorDetail?: string }>(
+  patch: T,
+): T {
+  const raw = (patch.errorDetail ?? patch.error ?? patch.summary ?? "").slice(0, 4000);
+  if (!raw) return patch;
+  const def = patch.errorCode ? RUN_ERROR_DEFS[patch.errorCode] : undefined;
+  const sentence = def?.userFacing
+    ? def.summary
+    : "Something went wrong before the run could finish. The technical details are kept with the run.";
+  return {
+    ...patch,
+    ...(patch.summary !== undefined ? { summary: sentence } : {}),
+    ...(patch.error !== undefined ? { error: sentence } : {}),
+    errorDetail: redactSecrets(raw).slice(0, 4000),
+  };
 }
