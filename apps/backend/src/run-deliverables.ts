@@ -1,18 +1,5 @@
 /** Deterministic capture checks; these do not assess a document's semantic quality. */
-import {
- deliverableByteLimit,
- deliverableBudget,
- deliverableBudgetLimits,
- deliverableExtension,
- deliverableMediaType,
- expectedDeliverablesSchema,
- hasDeliverableMagic,
- isBinaryDeliverablePath,
- type RunDeliverable,
- type RunResultArtifact,
- type RunArtifactBundle,
- RESEARCH_SOURCE_ID_PATTERN,
- extractBracketedSourceIds } from "@shiba/shared";
+import { deliverableBudget, deliverableBudgetLimits, deliverableByteLimit, deliverableExtension, deliverableMediaType, expectedDeliverablesSchema, extractBracketedClaimIds, extractBracketedSourceIds, hasDeliverableMagic, isBinaryDeliverablePath, MARKETING_BRIEF_REQUIRED_SECTIONS, MARKETING_CAMPAIGN_REQUIRED_SECTIONS, MARKETING_CLAIM_ID_PATTERN, RESEARCH_SOURCE_ID_PATTERN, type RunArtifactBundle, type RunDeliverable, type RunResultArtifact } from "@shiba/shared";
 import type { VerifierKind } from "./role-verifiers.js";
 import type { Env } from "./env.js";
 import { assertWorkspaceArtifactConfiguration, createArtifactDownloadUrl, type ArtifactDownloadClaims } from "./artifact-download.js";
@@ -207,12 +194,93 @@ export function researchSourceIds(content: string): string[] {
 }
 
 
+
+/**
+ * Typed shape of the marketing claims ledger the role template instructs the
+ * model to produce. Validation is structural verification, not a live-content
+ * claim: it proves the ledger is a well-formed array of traceable claim
+ * records where every claim names its support, never that the support
+ * actually says what the claim asserts.
+ */
+export function validateMarketingClaimsLedger(content: string): void {
+  let parsed: unknown;
+  try { parsed = JSON.parse(content); } catch {
+    throw new Error("Deliverable marketing/claims.json is not valid JSON.");
+  }
+  if (!Array.isArray(parsed)) throw new Error("Deliverable marketing/claims.json must be a JSON array of claim records.");
+  const seenIds = new Set<string>();
+  for (const [index, entry] of parsed.entries()) {
+    const label = `marketing/claims.json entry ${index + 1}`;
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Deliverable ${label} must be an object.`);
+    }
+    const record = entry as Record<string, unknown>;
+    if (typeof record.id !== "string" || !record.id.trim()) throw new Error(`Deliverable ${label} is missing a non-empty "id".`);
+    if (!MARKETING_CLAIM_ID_PATTERN.test(record.id)) {
+      throw new Error(`Deliverable ${label} "id" must match the canonical grammar [a-z][a-z0-9-]{0,31}.`);
+    }
+    if (seenIds.has(record.id)) throw new Error(`Deliverable marketing/claims.json has duplicate id "${record.id}".`);
+    seenIds.add(record.id);
+    if (typeof record.claim !== "string" || !record.claim.trim()) throw new Error(`Deliverable ${label} is missing a non-empty "claim".`);
+    if (!Array.isArray(record.support) || record.support.length === 0) {
+      throw new Error(`Deliverable ${label} records no support; unsupported claims belong in the brief's Unsupported claims section, not the ledger.`);
+    }
+    for (const support of record.support) {
+      if (typeof support !== "string" || !support.trim()) {
+        throw new Error(`Deliverable ${label} has a support entry that is not a non-empty file path or source URL string.`);
+      }
+    }
+  }
+}
+
+/** Ids recorded in the claims ledger. */
+export function marketingClaimIds(content: string): string[] {
+  try {
+    const parsed = JSON.parse(content);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry) => typeof entry === "object" && entry !== null && typeof (entry as { id?: unknown }).id === "string")
+      .map((entry) => (entry as { id: string }).id);
+  } catch { return []; }
+}
+
+/** Required-section enforcement: each canonical section must appear as a markdown heading. */
+function validateRequiredSections(path: string, content: string, sections: readonly string[]): void {
+  const headings = new Set(
+    content.split("\n")
+      .map((line) => /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line)?.[1]?.trim().toLowerCase())
+      .filter((heading): heading is string => typeof heading === "string"),
+  );
+  const missing = sections.filter((section) => !headings.has(section));
+  if (missing.length > 0) {
+    throw new Error(`Deliverable ${path} is missing required section heading(s): ${missing.map((section) => section.replace(/^\w/, (c) => c.toUpperCase())).join("; ")}.`);
+  }
+}
+
+/** Claim-citation closure across brief and campaign, factored for the registry. */
+function validateMarketingClaimsClosure(artifacts: readonly { path: string; content: string }[]): void {
+  const claimsArtifact = artifacts.find((artifact) => artifact.path === "marketing/claims.json");
+  const briefArtifact = artifacts.find((artifact) => artifact.path === "marketing/brief.md");
+  const campaignArtifact = artifacts.find((artifact) => artifact.path === "marketing/campaign.md");
+  if (!claimsArtifact) return;
+  const ledgerIds = marketingClaimIds(claimsArtifact.content);
+  const documents = [briefArtifact, campaignArtifact].filter((artifact) => artifact !== undefined);
+  if (documents.length === 0) return;
+  const citations = documents.flatMap((artifact) => extractBracketedClaimIds(artifact.content));
+  const unknown = [...new Set(citations)].filter((id) => !ledgerIds.includes(id));
+  if (unknown.length) {
+    throw new Error(`Deliverable marketing brief/campaign cites unknown claim ids (${unknown.join(", ")}) not present in marketing/claims.json.`);
+  }
+  const uncited = ledgerIds.filter((id) => !citations.includes(id));
+  if (uncited.length > 0) {
+    throw new Error(`Deliverable marketing/claims.json records ${uncited.map((id) => `"${id}"`).join(", ")} never cited in marketing/brief.md or marketing/campaign.md; citations must trace to the ledger.`);
+  }
+}
+
 /**
  * Role-keyed deliverable verifier registry (step 2a): the verifierKind declared
  * in role-journey-contracts.ts dispatches here instead of path literals deciding
  * alone. Research behavior is unchanged — the registry is a dispatch layer over
- * the exact same validators. Kinds without a real validator (marketing,
- * operations) dispatch to nothing yet.
+ * the exact same validators. Operations remains declared-but-unimplemented.
  */
 export interface DeliverableVerifier {
   validateFile?: (path: string, content: string) => void;
@@ -225,6 +293,14 @@ export const DELIVERABLE_VERIFIERS: Readonly<Partial<Record<VerifierKind, Delive
       if (path === "research/sources.json") validateResearchSourceLedger(content);
     },
     validateCross: (artifacts) => validateResearchCitationClosure(artifacts),
+  },
+  marketing_claim_ledger: {
+    validateFile: (path, content) => {
+      if (path === "marketing/claims.json") validateMarketingClaimsLedger(content);
+      if (path === "marketing/brief.md") validateRequiredSections(path, content, MARKETING_BRIEF_REQUIRED_SECTIONS);
+      if (path === "marketing/campaign.md") validateRequiredSections(path, content, MARKETING_CAMPAIGN_REQUIRED_SECTIONS);
+    },
+    validateCross: (artifacts) => validateMarketingClaimsClosure(artifacts),
   },
 };
 
@@ -251,6 +327,16 @@ function validateResearchCitationClosure(artifacts: readonly { path: string; con
   if (uncited.length > 0) {
     throw new Error(`Deliverable research/sources.json records ${uncited.map((id) => `"${id}"`).join(", ")} never cited in research/report.md; citations must trace to the ledger.`);
   }
+}
+
+/** Verifier contracts key on canonical workspace-relative names
+ * ("research/sources.json"), while the ephemeral artifact-workspace lane
+ * declares the same files under the out/ capture prefix. Strip exactly one
+ * leading out/ segment so the declared shape cannot decide whether validation
+ * fires; anything else is exact-matched, so unexpected shapes never validate
+ * as ledger files. */
+function canonicalVerifierPath(path: string): string {
+  return path.startsWith("out/") ? path.slice(4) : path;
 }
 
 /** Only the approved paths become artifacts, in the approved order. */
@@ -307,11 +393,12 @@ export async function verifyExpectedDeliverables(
       }
     }
     const verifier = deliverableVerifierFor(options.verifierKind);
+    const verifierPath = canonicalVerifierPath(path);
     if (verifier?.validateFile) {
-      verifier.validateFile(path, content);
-    } else if (path === "research/sources.json") {
+      verifier.validateFile(verifierPath, content);
+    } else if (verifierPath === "research/sources.json") {
       // Legacy path trigger: research paths validate even when the caller does
-      // not know the verifier kind — behavior unchanged from before the registry.
+      // not know the verifier kind — same canonical-path keying as the registry.
       validateResearchSourceLedger(content);
     }
     const digest = await crypto.subtle.digest("SHA-256", encoded);
@@ -319,12 +406,13 @@ export async function verifyExpectedDeliverables(
     artifacts.push({ path, mediaType: mediaType(path), bytes: encoded.byteLength, sha256, content, ...(encoding ? { encoding } : {}) });
   }
   const verifier = deliverableVerifierFor(options.verifierKind);
+  const canonicalArtifacts = artifacts.map((artifact) => ({ ...artifact, path: canonicalVerifierPath(artifact.path) }));
   if (verifier?.validateCross) {
-    verifier.validateCross(artifacts);
+    verifier.validateCross(canonicalArtifacts);
   } else {
     // Legacy behavior: the closure enforcement ran for any capture carrying both
     // research artifacts, regardless of whether the caller knew the role.
-    validateResearchCitationClosure(artifacts);
+    validateResearchCitationClosure(canonicalArtifacts);
   }
   return artifacts;
 }

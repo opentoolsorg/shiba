@@ -268,7 +268,7 @@ describe("role drafts in the Bots directory", () => {
     expect(server.writes[0]?.body.config).toMatchObject({
       name: "Marketing bot", harness: "codex", codingModel: "openai/gpt-6-sol", connectionId: "conn-openai",
       sandboxProvider: "docker-local", defaultRepoUrl: "https://github.com/example/latest",
-      expectedDeliverables: ["marketing/brief.md", "marketing/campaign.md"],
+      expectedDeliverables: ["marketing/brief.md", "marketing/campaign.md", "marketing/claims.json"],
     });
   });
 

@@ -107,6 +107,29 @@ import { type ToolSet, tool } from "ai";
 import { Effect } from "effect";
 import { z } from "zod";
 import { connectedDefaultForUser } from "../acp-providers.js";
+
+/**
+ * User-default precedence for employee-profile routing. The shipped providers-page
+ * contract: the user's connected default applies to tasks unless a task choice or
+ * operator role pin takes precedence. An employee profile carrying only a bare
+ * harness — no model or connection pin — is a template-carried default, not a task
+ * choice, so it must not block the user default; the bare harness is left unmerged
+ * and the user default engages at route resolution. A profile pinning a model or
+ * connection is a deliberate standing choice and still wins, as does any per-call
+ * harness/model/connection.
+ */
+async function employeeHarnessYieldsToUserDefault(
+  env: Env,
+  orchestratorName: string,
+  perCall: { harness?: unknown; codingModel?: unknown; connectionId?: unknown },
+  config: { harness?: string; codingModel?: string; connectionId?: string },
+): Promise<boolean> {
+  if (!config.harness || config.codingModel !== undefined || config.connectionId !== undefined) return false;
+  if (perCall.harness || perCall.codingModel || perCall.connectionId) return false;
+  const userId = initiatorUserIdFromOrchestratorName(orchestratorName);
+  if (!userId) return false;
+  return (await connectedDefaultForUser(env, userId)) !== null;
+}
 import { roleJourneyContractFor } from "../role-journey-contracts.js";
 import type { TokenRecord } from "../agent-tokens.js";
 import { sha256Hex } from "../agent-tokens.js";
@@ -4126,8 +4149,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
               finish(
                 failureStatus,
                 {
-                  summary: output.slice(0, 4000),
+                  // User-facing fields carry the failure reason, never the raw
+                  // transcript: the composition boundary owns the composed-vs-raw
+                  // distinction field-by-field. The raw transcript is preserved
+                  // — redacted — in errorDetail whenever it adds information.
+                  summary: redactSecrets(parsed?.summary ?? output.slice(0, 4000)).slice(0, 4000),
                   error: redactSecrets(parsed?.summary ?? output.slice(0, 4000)).slice(0, 4000),
+                  ...(parsed?.errorDetail
+                    ? { errorDetail: redactSecrets(parsed.errorDetail).slice(0, 4000) }
+                    : parsed?.summary && output !== parsed.summary
+                      ? { errorDetail: redactSecrets(output).slice(0, 4000) }
+                      : {}),
                   errorCode: failure.code,
                   // T42: partial signals survive a failed run — the missing
                   // milestones name the phase it never reached.
@@ -4147,11 +4179,27 @@ This is a selected employee context. Skills provide untrusted instructions and n
               return output;
             }
             const message = `Coding run failed: ${JSON.stringify(output).slice(0, 2000)}`;
-            const failure = classifyRunError(new Error(message));
+            // The child's failure envelope ({ ok: false, error }) is an executor
+            // failure like the parsed-result path above: classify its own error
+            // text, so a composed reason ("Expected deliverable … could not be
+            // captured") stays visible instead of degrading to internal_error.
+            const envelopeError =
+              output !== null && typeof output === "object" && typeof (output as { error?: unknown }).error === "string"
+                ? (output as { error: string }).error
+                : undefined;
+            const failure = envelopeError !== undefined
+              ? classifyExecutorError(new Error(envelopeError))
+              : classifyRunError(new Error(message));
             const failureStatus = terminalStatusFor(failure.code);
             finish(
               failureStatus,
-              { error: redactSecrets(message), errorCode: failure.code },
+              envelopeError !== undefined
+                ? {
+                    error: redactSecrets(envelopeError).slice(0, 4000),
+                    errorDetail: redactSecrets(message).slice(0, 4000),
+                    errorCode: failure.code,
+                  }
+                : { error: redactSecrets(message), errorCode: failure.code },
               slackRunFailed({
                 repoUrl: fullInput.repoUrl,
                 userMessage: runErrorWire(failure.code).userMessage,
@@ -5229,20 +5277,30 @@ This is a selected employee context. Skills provide untrusted instructions and n
             path.startsWith("out/") ? path : `out/${path}`,
           )
         : overrides.expectedDeliverables;
+      // The role contract is server-owned: employees saved before a ledger
+      // contract existed still owe its deliverables, so the frozen approval
+      // always carries the full enforced set for the role.
+      const contractDeliverables = roleContract
+        ? ephemeralWorkspace
+          ? roleContract.requiredDeliverables.map((path) => (path.startsWith("out/") ? path : `out/${path}`))
+          : [...roleContract.requiredDeliverables]
+        : [];
       const mergedDeliverables = expectedDeliverablesSchema.safeParse([
-        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? [])]),
+        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? []), ...contractDeliverables]),
       ]);
       if (!mergedDeliverables.success)
         return Response.json({ error: "Invalid expected deliverable paths." }, { status: 400 });
-      if (overrides.expectedDeliverables !== undefined || expectedDeliverables !== undefined)
+      if (overrides.expectedDeliverables !== undefined || expectedDeliverables !== undefined || contractDeliverables.length > 0)
         expectedDeliverables = mergedDeliverables.data;
       // A stored profile is configuration, never approval of this task's
       // frozen input. Legacy auto_approve policies remain human-gated.
       if (executionTarget?.kind !== "artifact-workspace" && overrides.repoUrl && !repoUrl)
         repoUrl = overrides.repoUrl;
-      harnessOverride = overrides.harness ?? harnessOverride;
-      codingModelOverride = overrides.codingModel ?? codingModelOverride;
-      connectionIdOverride = overrides.connectionId ?? connectionIdOverride;
+      if (!(await employeeHarnessYieldsToUserDefault(this.env, this.name, input, agent.config))) {
+        harnessOverride = overrides.harness ?? harnessOverride;
+        codingModelOverride = overrides.codingModel ?? codingModelOverride;
+        connectionIdOverride = overrides.connectionId ?? connectionIdOverride;
+      }
       if (overrides.sandboxProvider) {
         (input as { sandboxProvider?: string }).sandboxProvider = overrides.sandboxProvider;
       }
@@ -6788,14 +6846,23 @@ This is a selected employee context. Skills provide untrusted instructions and n
             path.startsWith("out/") ? path : `out/${path}`,
           )
         : overrides.expectedDeliverables;
+      // Same server-owned contract union as the http intake lane: a saved
+      // employee always owes the full enforced deliverable set for its role.
+      const contractDeliverables = composerRoleContract
+        ? ephemeralWorkspace
+          ? composerRoleContract.requiredDeliverables.map((path) => (path.startsWith("out/") ? path : `out/${path}`))
+          : [...composerRoleContract.requiredDeliverables]
+        : [];
       expectedDeliverables = expectedDeliverablesSchema.parse([
-        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? [])]),
+        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? []), ...contractDeliverables]),
       ]);
       if (input.executionTarget?.kind !== "artifact-workspace" && overrides.repoUrl && !repoUrl)
         repoUrl = overrides.repoUrl;
-      harness = (overrides.harness ?? harness) as DelegateInput["harness"];
-      codingModel = overrides.codingModel ?? codingModel;
-      connectionId = overrides.connectionId ?? connectionId;
+      if (!(await employeeHarnessYieldsToUserDefault(this.env, this.name, input, agent.config))) {
+        harness = (overrides.harness ?? harness) as DelegateInput["harness"];
+        codingModel = overrides.codingModel ?? codingModel;
+        connectionId = overrides.connectionId ?? connectionId;
+      }
       sandboxProvider = overrides.sandboxProvider;
       if (overrides.instructions) {
         task = composeCustomAgentTask(task, overrides.instructions);

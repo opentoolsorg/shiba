@@ -529,6 +529,39 @@ it("withDeliverableInstructions injects the canonical ledger contract only when 
     expect(withResearchLedgerContract(opsLane).task).not.toContain(RESEARCH_LEDGER_INSTRUCTIONS);
   });
 
+  it("injects the research contract for out/-prefixed ephemeral deliverables — the production lane shape", async () => {
+    const { withResearchLedgerContract } = await import("../src/runtime.js");
+    const base = { task: "investigate", repoUrl: "", expectedDeliverables: ["out/research/report.md", "out/research/sources.json"] } as unknown as Parameters<typeof withResearchLedgerContract>[0];
+    expect(withResearchLedgerContract(base).task).toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+  });
+
+  it("injects the research contract for a verifier-kind-matched run even without any path match (legacy saved employee)", async () => {
+    const { withResearchLedgerContract } = await import("../src/runtime.js");
+    const base = { task: "investigate", repoUrl: "", verifierKind: "research_source_ledger", expectedDeliverables: ["out/report.md"] } as unknown as Parameters<typeof withResearchLedgerContract>[0];
+    expect(withResearchLedgerContract(base).task).toContain(RESEARCH_LEDGER_INSTRUCTIONS);
+  });
+
+  it("injects the marketing claims contract for out/-prefixed ephemeral deliverables and verifier-kind-matched runs", async () => {
+    const { withMarketingClaimsContract } = await import("../src/runtime.js");
+    const { MARKETING_CLAIMS_INSTRUCTIONS } = await import("@shiba/shared");
+    const base = { task: "draft", repoUrl: "" } as unknown as Parameters<typeof withMarketingClaimsContract>[0];
+    const outPrefixed = { ...base, expectedDeliverables: ["out/marketing/brief.md", "out/marketing/campaign.md", "out/marketing/claims.json"] } as unknown as typeof base;
+    expect(withMarketingClaimsContract(outPrefixed).task).toContain(MARKETING_CLAIMS_INSTRUCTIONS);
+    const kindMatched = { ...base, verifierKind: "marketing_claim_ledger", expectedDeliverables: ["out/brief.md"] } as unknown as typeof base;
+    expect(withMarketingClaimsContract(kindMatched).task).toContain(MARKETING_CLAIMS_INSTRUCTIONS);
+    const unrelated = { ...base, expectedDeliverables: ["out/notes.md"] } as unknown as typeof base;
+    expect(withMarketingClaimsContract(unrelated).task).not.toContain(MARKETING_CLAIMS_INSTRUCTIONS);
+  });
+
+  it("does not append a ledger contract the task already carries from its role template", async () => {
+    const { withMarketingClaimsContract, withResearchLedgerContract } = await import("../src/runtime.js");
+    const { MARKETING_CLAIMS_INSTRUCTIONS } = await import("@shiba/shared");
+    const marketing = { task: `draft\n\n${MARKETING_CLAIMS_INSTRUCTIONS}`, repoUrl: "", verifierKind: "marketing_claim_ledger", expectedDeliverables: ["marketing/claims.json"] } as unknown as Parameters<typeof withMarketingClaimsContract>[0];
+    expect(withMarketingClaimsContract(marketing).task).toBe(marketing.task);
+    const research = { task: `investigate\n\n${RESEARCH_LEDGER_INSTRUCTIONS}`, repoUrl: "", verifierKind: "research_source_ledger", expectedDeliverables: ["research/sources.json"] } as unknown as Parameters<typeof withResearchLedgerContract>[0];
+    expect(withResearchLedgerContract(research).task).toBe(research.task);
+  });
+
   it("never double-injects the contract on the standard path", async () => {
     const { withDeliverableInstructions } = await import("../src/runtime.js");
     const base = { task: "do research", repoUrl: "https://github.com/o/r", expectedDeliverables: ["research/sources.json"] } as unknown as Parameters<typeof withDeliverableInstructions>[0];

@@ -102,6 +102,17 @@ export function classifyRunError(error: unknown): { code: RunErrorCode; message:
     ) {
       return { code: "container_lost", message };
     }
+    // Region-blocked models surface as upstream 400/403s whose only honest
+    // reading is the location text — match it before the generic status map.
+    if (/user location is not supported|unsupported_country_region|not available in your (region|country|location)|location is not supported|region is not supported/i.test(message)) {
+      return { code: "model_region_blocked", message };
+    }
+    if (/egress[ -]denied|denied by (the )?egress|egress policy/i.test(message)) {
+      return { code: "egress_denied", message };
+    }
+    if (/econnrefused|enotfound|etimedout|enetunreach|eai_again|fetch failed|network error/i.test(message)) {
+      return { code: "provider_unreachable", message };
+    }
     if (QUOTA_CONTEXT_RE.test(message)) return { code: "quota_exhausted", message };
     if (TIMEOUT_SCOPE_RE.test(message)) return { code: "timeout_scope", message };
     const match = STATUS_CONTEXT_RE.exec(message);
