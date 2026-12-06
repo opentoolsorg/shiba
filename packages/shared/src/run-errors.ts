@@ -1,3 +1,4 @@
+import { redactSecrets } from "./security.js";
 /**
  * Run-level error classification: a closed RunErrorCode vocabulary, an
  * HTTP-status/known-text classifier, and a single wire projection
@@ -21,7 +22,9 @@ export type RunErrorCode =
   | "quota_exhausted"
   | "budget_exceeded"
   | "timeout_scope"
-  | "supervision_exhausted";
+  | "supervision_exhausted"
+  | "model_region_blocked"
+  | "provider_unreachable";
 
 /** HTTP status -> error code, ported from their statusToTurnCode. */
 export function statusToRunCode(httpStatus: number | null): RunErrorCode {
@@ -39,7 +42,7 @@ export function statusToRunCode(httpStatus: number | null): RunErrorCode {
 export const RUN_ERROR_DEFS = {
   authentication_error: {
     userFacing: true,
-    summary: "Authentication failed — check provider credentials.",
+    summary: "The provider key didn't work — check it in Settings and try again.",
   },
   resource_not_found: {
     userFacing: true,
@@ -51,7 +54,7 @@ export const RUN_ERROR_DEFS = {
   },
   rate_limit_exceeded: {
     userFacing: true,
-    summary: "Rate limit exceeded — retry after a backoff.",
+    summary: "The provider is limiting requests right now — wait a few minutes and try again.",
   },
   server_overloaded: {
     userFacing: true,
@@ -66,8 +69,16 @@ export const RUN_ERROR_DEFS = {
     summary: "The request was rejected as invalid.",
   },
   executor_failed: {
-    userFacing: false,
-    summary: "The coding executor failed inside the sandbox.",
+    userFacing: true,
+    summary: "The agent working on this task stopped unexpectedly before finishing.",
+  },
+  model_region_blocked: {
+    userFacing: true,
+    summary: "This model is not available in the region your Shiba server runs in — choose a different model or provider in Settings.",
+  },
+  provider_unreachable: {
+    userFacing: true,
+    summary: "A network request failed before the task could finish — this is usually temporary, so try again in a few minutes.",
   },
   outcome_unknown: {
     userFacing: true,
@@ -75,7 +86,7 @@ export const RUN_ERROR_DEFS = {
   },
   egress_denied: {
     userFacing: true,
-    summary: "A network egress request was denied by policy.",
+    summary: "A network request was blocked by the workspace security policy.",
   },
   cancelled: {
     userFacing: true,
@@ -95,7 +106,7 @@ export const RUN_ERROR_DEFS = {
   },
   quota_exhausted: {
     userFacing: true,
-    summary: "A Cloudflare or account quota was exhausted — check usage limits and billing.",
+    summary: "A usage limit was reached — check your plan and provider limits.",
   },
   budget_exceeded: {
     userFacing: true,
@@ -141,4 +152,66 @@ export function terminalStatusForError(code: RunErrorCode): "error" | "cancelled
     : code === "outcome_unknown" || code === "container_lost"
       ? "unknown"
       : "error";
+}
+
+/**
+ * Codes the classifiers derive from raw upstream/runtime text (provider
+ * responses, thrown exceptions, harness envelopes). Their stored error/summary
+ * is technical noise, so the reducer projects it. Codes absent here carry
+ * text Shiba composed itself with operator guidance — `outcome_unknown`
+ * (restart, deadline reclaim: "inspect the mailbox before re-sending"),
+ * `budget_exceeded`, `cancelled` — or are a default bucket (`executor_failed`
+ * is what every bare "error" transition gets), and must never be overwritten.
+ */
+const RAW_TEXT_CODES: ReadonlySet<RunErrorCode> = new Set<RunErrorCode>([
+  "authentication_error",
+  "resource_not_found",
+  "request_timeout",
+  "rate_limit_exceeded",
+  "server_overloaded",
+  "server_error",
+  "invalid_request",
+  "model_region_blocked",
+  "provider_unreachable",
+  "egress_denied",
+  "internal_error",
+  "container_lost",
+  "credential_expired",
+  "quota_exhausted",
+  "timeout_scope",
+  "supervision_exhausted",
+]);
+
+const GENERIC_FAILURE_SENTENCE =
+  "Something went wrong before the run could finish. The technical details are kept with the run.";
+
+/**
+ * Write-time failure projection, applied at the reducer seam on terminal
+ * error/unknown writes: for raw-text classifications the user-facing
+ * error/summary become the plain-language sentence for the classified failure
+ * and the raw technical text is preserved — secret-redacted — in errorDetail,
+ * never deleted. errorDetail is preserved-debugging metadata, never a
+ * projection trigger: composed operator text is left untouched even when
+ * detail is present. Non-user-facing classifications degrade to one honest
+ * generic sentence; specificity is never invented.
+ */
+export function projectRunFailurePatch<T extends { errorCode?: RunErrorCode; error?: string; summary?: string; errorDetail?: string }>(
+  patch: T,
+): T {
+  // Projection keys on the classification alone: raw-text codes are derived
+  // from upstream noise, everything else carries composed operator guidance
+  // that must survive. errorDetail is preserved-debugging metadata, never a
+  // projection trigger — the composition boundary owns the composed-vs-raw
+  // distinction field-by-field.
+  if (patch.errorCode === undefined || !RAW_TEXT_CODES.has(patch.errorCode)) return patch;
+  const raw = (patch.errorDetail ?? patch.error ?? patch.summary ?? "").slice(0, 4000);
+  if (!raw) return patch;
+  const def = patch.errorCode ? RUN_ERROR_DEFS[patch.errorCode] : undefined;
+  const sentence = def?.userFacing ? def.summary : GENERIC_FAILURE_SENTENCE;
+  return {
+    ...patch,
+    ...(patch.summary !== undefined ? { summary: sentence } : {}),
+    ...(patch.error !== undefined ? { error: sentence } : {}),
+    errorDetail: redactSecrets(raw).slice(0, 4000),
+  };
 }

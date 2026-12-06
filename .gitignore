@@ -66,3 +66,7 @@ apps/backend/computer/pinned-debs/*.deb
 
 # Local work checklist (OpenBot pattern)
 TASKS.md
+
+# Python bytecode from backend script tooling
+__pycache__/
+*.pyc
