@@ -368,7 +368,10 @@ export class DockerRunner {
     // The Cloudflare image's supervisor entrypoint intentionally keeps running
     // after a user command. Runner commands are synchronous process invocations,
     // so reset the entrypoint and let the command itself own container exit.
-    args.push("--entrypoint", "", this.imageRef ?? this.image, ...argv.map((part) => containerizeValue(part, this.root)));
+    const command = argv.map((part, index) =>
+      index > 0 && part === options.literalTask ? part : containerizeValue(part, this.root),
+    );
+    args.push("--entrypoint", "", this.imageRef ?? this.image, ...command);
     return args;
   }
 
