@@ -7,6 +7,7 @@ import type {
   CustomAgentRoleTemplateId,
 } from "@shiba/shared";
 import type { CustomAgentWire } from "./CustomAgentsView";
+import { GoalDeliverableVersions } from "./GoalDeliverableVersions";
 import { RunDeliverables } from "./RunDeliverables";
 import { StoredApprovalCard } from "./WorkspacePanel";
 import type { StoredApproval } from "../types";
@@ -409,6 +410,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
                 expected={detail.goal.deliverableContract.requiredPaths}
                 deliverables={detail.execution.deliverables ?? []}
               />
+              {workspaceId === undefined ? <GoalDeliverableVersions goalId={detail.goal.goalId} refreshKey={refresh} /> : null}
               <div><button type="button" className={ACTION} disabled={busy} onClick={() => setRefresh((value) => value + 1)}>Refresh goal state</button></div>
             </> : <p className={`text-xs ${MUTED}`}>No approval or run is linked yet.</p>}
           </section>
