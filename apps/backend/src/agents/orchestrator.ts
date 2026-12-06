@@ -4149,8 +4149,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
               finish(
                 failureStatus,
                 {
-                  summary: output.slice(0, 4000),
+                  // User-facing fields carry the failure reason, never the raw
+                  // transcript: the composition boundary owns the composed-vs-raw
+                  // distinction field-by-field. The raw transcript is preserved
+                  // — redacted — in errorDetail whenever it adds information.
+                  summary: redactSecrets(parsed?.summary ?? output.slice(0, 4000)).slice(0, 4000),
                   error: redactSecrets(parsed?.summary ?? output.slice(0, 4000)).slice(0, 4000),
+                  ...(parsed?.errorDetail
+                    ? { errorDetail: redactSecrets(parsed.errorDetail).slice(0, 4000) }
+                    : parsed?.summary && output !== parsed.summary
+                      ? { errorDetail: redactSecrets(output).slice(0, 4000) }
+                      : {}),
                   errorCode: failure.code,
                   // T42: partial signals survive a failed run — the missing
                   // milestones name the phase it never reached.

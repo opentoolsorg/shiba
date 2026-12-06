@@ -24,6 +24,7 @@ import type {
   SkillExecutionPin,
 } from "./approvals.js";
 import { runInputHash } from "./approvals.js";
+import { projectRunFailurePatch } from "./run-errors.js";
 import type { ComputerDisplay } from "./computer.js";
 import type { ExecutionTarget } from "./execution-target.js";
 import type { RuntimeSelection } from "./local-runtime.js";
@@ -764,6 +765,7 @@ function applyPatch(run: DelegatedRun, patch: RunPatch | undefined): void {
   if (patch.summary !== undefined) run.summary = patch.summary;
   if (patch.error !== undefined) run.error = patch.error;
   if (patch.errorCode !== undefined) run.errorCode = patch.errorCode;
+  if (patch.errorDetail !== undefined) run.errorDetail = patch.errorDetail;
   if (patch.diff !== undefined) run.diff = patch.diff;
   if (patch.changedFiles !== undefined) run.changedFiles = [...patch.changedFiles];
   if (patch.testEvidence !== undefined) run.testEvidence = { ...patch.testEvidence };
@@ -852,7 +854,9 @@ export function applyRunEvents(
       }
       case "run.failed": {
         if (run === null) break;
-        applyPatch(run, event.patch);
+        // Write-time failure projection at the reducer seam: every terminal
+        // error/unknown write passes through here, so no lane can bypass it.
+        applyPatch(run, projectRunFailurePatch(event.patch));
         run.status = event.status;
         run.updatedAt = event.at;
         run.generation += 1;
@@ -890,7 +894,7 @@ export function applyRunEvents(
       }
       case "run.reclaimed": {
         if (run === null) break;
-        applyPatch(run, event.patch);
+        applyPatch(run, projectRunFailurePatch(event.patch));
         run.status = "unknown";
         run.updatedAt = event.at;
         run.generation += 1;

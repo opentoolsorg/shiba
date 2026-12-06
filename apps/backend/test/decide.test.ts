@@ -438,11 +438,11 @@ describe("decideRunTransition — settle commands", () => {
   });
 
   it.each([
-    ["executor_failed", "error"],
-    ["server_error", "error"],
-    ["outcome_unknown", "unknown"],
-    ["container_lost", "unknown"],
-  ] as const)("fail(%s) lands the run as %s with an error receipt", (errorCode, status) => {
+    ["executor_failed", "error", false],
+    ["server_error", "error", true],
+    ["outcome_unknown", "unknown", false],
+    ["container_lost", "unknown", true],
+  ] as const)("fail(%s) lands the run as %s with an error receipt", (errorCode, status, projected) => {
     const { run } = apply(runningRun(), {
       type: "fail",
       commandId: "c1",
@@ -450,7 +450,18 @@ describe("decideRunTransition — settle commands", () => {
       patch: { error: "boom", errorCode },
       at: 9_000,
     });
-    expect(run).toMatchObject({ status, error: "boom", errorCode });
+    // Write-time projection applies to raw-text classifications only: the
+    // user-facing error becomes the plain-language sentence and the raw text is
+    // preserved in errorDetail. Composed/default-bucket codes keep their text.
+    // The audit receipt keeps the raw text either way.
+    expect(run).toMatchObject({ status, errorCode });
+    if (projected) {
+      expect(run!.error).not.toBe("boom");
+      expect(run!.errorDetail).toBe("boom");
+    } else {
+      expect(run!.error).toBe("boom");
+      expect(run!.errorDetail).toBeUndefined();
+    }
     expect(run!.receipts!.at(-1)).toMatchObject({ kind: "error", message: "boom" });
   });
 
@@ -625,5 +636,91 @@ describe("approvalEvidenceFor + runInputHash", () => {
     const record = pointer();
     const ev = approvalEvidenceFor(record, INPUT);
     expect(ev).toEqual({ approvalId: "ap-1", decidedBy: "prince", decidedAt: 2_000, inputHash: runInputHash(INPUT) });
+  });
+});
+
+describe("write-time failure projection at the reducer seam", () => {
+  it("a fail command's raw error becomes the plain sentence, raw preserved in errorDetail", () => {
+    const raw = '{"error":{"code":400,"message":"User location is not supported for the API call."}}';
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-f1", runId: "r1", at: 5_000, patch: { error: raw, errorCode: "model_region_blocked" } },
+    ).run!;
+    expect(failed.status).toBe("error");
+    expect(failed.error).toBe("This model is not available in the region your Shiba server runs in — choose a different model or provider in Settings.");
+    expect(failed.errorDetail).toContain("User location is not supported");
+  });
+
+  it("non-user-facing classifications degrade to the generic honest sentence", () => {
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-f2", runId: "r1", at: 5_000, patch: { error: "opaque crash", errorCode: "internal_error" } },
+    ).run!;
+    expect(failed.error).toBe("Something went wrong before the run could finish. The technical details are kept with the run.");
+    expect(failed.errorDetail).toBe("opaque crash");
+  });
+
+  it("completed runs are never projected", () => {
+    const done = apply(
+      runningRun(),
+      { type: "finish", commandId: "cmd-c1", runId: "r1", at: 5_000, patch: { summary: "All good, technical details galore" } },
+    ).run!;
+    expect(done.summary).toBe("All good, technical details galore");
+    expect(done.errorDetail).toBeUndefined();
+  });
+});
+
+describe("composed corrective guidance survives projection", () => {
+  it("executor_failed without attested detail keeps the composed text", () => {
+    const guidance = "The agent changed files the repo setup also changed (src/a.ts); keep .shiba/setup.json from editing tracked files.";
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-g1", runId: "r1", at: 5_000, patch: { error: guidance, errorCode: "executor_failed" } },
+    ).run!;
+    expect(failed.error).toBe(guidance);
+    expect(failed.errorDetail).toBeUndefined();
+  });
+
+  it("raw-text classifications still project without attestation, preserving text in detail", () => {
+    const rawBlob = "connect ECONNREFUSED 10.0.0.1:443";
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-g2", runId: "r1", at: 5_000, patch: { error: rawBlob, errorCode: "provider_unreachable" } },
+    ).run!;
+    expect(failed.error).not.toBe(rawBlob);
+    expect(failed.errorDetail).toBe(rawBlob);
+  });
+});
+
+describe("production-shaped patch — both summary and error present", () => {
+  it("composed guidance survives in BOTH fields; raw transcript preserved in detail", () => {
+    const guidance = "The agent changed files the repo setup also changed (src/a.ts); keep .shiba/setup.json from editing tracked files.";
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-p1", runId: "r1", at: 5_000, patch: { summary: guidance, error: guidance, errorDetail: "RAW TRANSCRIPT noise noise", errorCode: "executor_failed" } },
+    ).run!;
+    expect(failed.error).toBe(guidance);
+    expect(failed.summary).toBe(guidance);
+    expect(failed.errorDetail).toBe("RAW TRANSCRIPT noise noise");
+  });
+
+  it("raw-text classification projects both fields, detail preserved", () => {
+    const rawBlob = '{"error":{"message":"User location is not supported"}}';
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-p2", runId: "r1", at: 5_000, patch: { summary: rawBlob, error: rawBlob, errorCode: "model_region_blocked" } },
+    ).run!;
+    expect(failed.error).not.toBe(rawBlob);
+    expect(failed.summary).not.toBe(rawBlob);
+    expect(failed.errorDetail).toBe(rawBlob);
+  });
+
+  it("errorDetail never triggers projection for non-raw codes (attestation is not a trigger)", () => {
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-p3", runId: "r1", at: 5_000, patch: { error: "inspect the mailbox before re-sending", errorDetail: "raw detail", errorCode: "outcome_unknown" } },
+    ).run!;
+    expect(failed.error).toBe("inspect the mailbox before re-sending");
+    expect(failed.errorDetail).toBe("raw detail");
   });
 });
