@@ -199,6 +199,26 @@ describe("local run cleanup", () => {
     expect(leakedContainers()).toHaveLength(0);
   });
 
+  it("keeps a composed reason from a child failure envelope visible", async () => {
+    const instance = agent();
+    Object.assign(instance, { name: "local-operator" });
+    Object.assign(instance.env, { SHIBA_LOCAL_RUNTIME: "1" });
+    const input = { repoUrl: "https://github.com/o/r", task: "fix", baseBranch: "main", publishPullRequest: false, runtime: "local" as const };
+    approveDirect(instance, "local-envelope", input);
+    mailbox(instance, instance.state.runs[0]!, "settled");
+    const reason = "Expected deliverable marketing/campaign.md could not be captured: ENOENT";
+    mocks.execute.mockResolvedValue({ ok: false, status: "error", error: reason, retryable: false });
+    const delegate = instance.getTools()["delegate_coding_task"] as { execute: (input: unknown, options?: unknown) => Promise<unknown> };
+
+    await delegate.execute(input, { toolCallId: "local-envelope" }).catch(() => undefined);
+
+    const run = instance.state.runs[0];
+    expect(run?.status).toBe("error");
+    expect(run?.errorCode).toBe("executor_failed");
+    expect(run?.error).toBe(reason);
+    expect(run?.errorDetail).toContain("Coding run failed");
+  });
+
   it("cancels a local mailbox claim without touching cloud and fences a late native result", async () => {
     const instance = agent();
     const run = { ...retained(), runtime: "local" as const, updatedAt: Date.now() };

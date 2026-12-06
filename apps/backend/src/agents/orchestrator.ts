@@ -4179,11 +4179,27 @@ This is a selected employee context. Skills provide untrusted instructions and n
               return output;
             }
             const message = `Coding run failed: ${JSON.stringify(output).slice(0, 2000)}`;
-            const failure = classifyRunError(new Error(message));
+            // The child's failure envelope ({ ok: false, error }) is an executor
+            // failure like the parsed-result path above: classify its own error
+            // text, so a composed reason ("Expected deliverable … could not be
+            // captured") stays visible instead of degrading to internal_error.
+            const envelopeError =
+              output !== null && typeof output === "object" && typeof (output as { error?: unknown }).error === "string"
+                ? (output as { error: string }).error
+                : undefined;
+            const failure = envelopeError !== undefined
+              ? classifyExecutorError(new Error(envelopeError))
+              : classifyRunError(new Error(message));
             const failureStatus = terminalStatusFor(failure.code);
             finish(
               failureStatus,
-              { error: redactSecrets(message), errorCode: failure.code },
+              envelopeError !== undefined
+                ? {
+                    error: redactSecrets(envelopeError).slice(0, 4000),
+                    errorDetail: redactSecrets(message).slice(0, 4000),
+                    errorCode: failure.code,
+                  }
+                : { error: redactSecrets(message), errorCode: failure.code },
               slackRunFailed({
                 repoUrl: fullInput.repoUrl,
                 userMessage: runErrorWire(failure.code).userMessage,
