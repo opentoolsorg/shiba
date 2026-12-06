@@ -302,7 +302,7 @@ if(checkMissingDeliverable){
   const missingActive=await poll(async()=>{const run=(await api('/api/runs/'+encodeURIComponent(missingDeliverableRunId)+sessionQuery)).data.run;if(!run?.sandboxId)return false;return (await api('/api/computers/harness')).data.runs?.find(row=>row.sandboxId===run.sandboxId&&row.approvals?.some(approval=>approval.requestId==='write-fixture'&&approval.decision===undefined))},'missing deliverable tool approval');
   await page.getByRole('region',{name:'Live agent session',exact:true}).filter({has:page.getByText(missingActive.sandboxId,{exact:true})}).getByRole('button',{name:'Allow',exact:true}).click();
   const failed=await poll(async()=>{const run=(await api('/api/runs/'+encodeURIComponent(missingDeliverableRunId)+sessionQuery)).data.run;assert.notEqual(run?.status,'completed','Missing required file must never produce a completed run');return run?.status==='error'&&run},'missing required marketing file fails closed');
-  const missingReason=failed.error??failed.summary??'';
+  const missingReason=failed.errorDetail??'';
   assert.match(missingReason,/Expected deliverable marketing\/campaign\.md could not be captured/,'Missing-file acceptance must not mask an unrelated execution or cleanup failure');
   assert.doesNotMatch(missingReason,/termination unconfirmed/);
   assert.deepEqual(failed.expectedDeliverables,marketingFiles.map(file=>file.path));
@@ -310,7 +310,7 @@ if(checkMissingDeliverable){
   const missingWork=path.join(daemonRoot,'runs',missingActive.sandboxId,'work');
   assert.equal(await readFile(path.join(missingWork,marketingFiles[0].path),'utf8'),marketingFiles[0].content);
   await assert.rejects(readFile(path.join(missingWork,marketingFiles[1].path)),{code:'ENOENT'});
-  for(const index of [0,1]){
+  for(const [index] of marketingFiles.entries()){
     const denied=await fetch(origin+'/api/runs/'+encodeURIComponent(missingDeliverableRunId)+'/deliverables/'+index+sessionQuery,{headers:{cookie},signal:AbortSignal.timeout(10000)});
     assert.equal(denied.status,404,'Failed capture must not expose partial deliverables');
   }
@@ -318,7 +318,7 @@ if(checkMissingDeliverable){
   const failedCard=page.locator('[data-testid="run-progress"][data-run-status="error"]').filter({hasText:'OMIT_DELIVERABLE_FIXTURE'});
   await failedCard.waitFor();
   assert.equal(await failedCard.getByRole('link',{name:/^Download /}).count(),0,'Failed run UI must not offer partial downloads');
-  assert.equal(await failedCard.getByText('Not captured',{exact:true}).count(),2);
+  assert.equal(await failedCard.getByText('Not captured',{exact:true}).count(),marketingFiles.length);
   await page.screenshot({path:artifactDir+'/missing-marketing-deliverable.png',fullPage:true});
   passed('Missing required marketing file yields an error and no downloadable partial result');
 }
