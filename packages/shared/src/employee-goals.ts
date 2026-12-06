@@ -311,6 +311,8 @@ export interface EmployeeGoalExecution {
   runStatus?: RunStatus;
   summary?: string;
   error?: string;
+  /** Preserved raw technical failure text (secret-redacted) from the linked run; the friendly sentence stays in `error`. */
+  errorDetail?: string;
   diff?: string;
   changedFiles?: string[];
   testEvidence?: RunTestEvidence;

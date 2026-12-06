@@ -204,6 +204,20 @@ describe("OnboardingJourney", () => {
     expect(screen.queryByText("Brief written")).toBeNull();
   });
 
+  it("shows a failed run's technical details collapsed beneath its plain-language error", () => {
+    render(
+      <OnboardingJourney
+        {...props({
+          status: journey({ providerReady: true, employeeReady: true, taskPrepared: true, run: "failed" }),
+          stage: "result",
+          run: { runId: "run_2", status: "error", error: "An internal error occurred.", errorDetail: "Harness exited 1" },
+        })}
+      />,
+    );
+    expect(screen.getByText("An internal error occurred.")).toBeTruthy();
+    expect(screen.getByLabelText("Technical failure details").textContent).toBe("Harness exited 1");
+  });
+
   it("completes only after the review is recorded, and offers the run on a failure", () => {
     const { rerender } = render(
       <OnboardingJourney

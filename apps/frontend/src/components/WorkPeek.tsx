@@ -7,6 +7,7 @@ import { ApprovalCard } from "./ApprovalCard";
 import { BrowserPanel } from "./BrowserPanel";
 import { DiffViewer } from "./DiffViewer";
 import { RunDeliverables } from "./RunDeliverables";
+import { RunFailureDetails } from "./RunFailureDetails";
 import { RunLivePanel } from "./RunLivePanel";
 import { type RunStage, RunStageRail, runStages } from "./RunStageRail";
 import { WorkDetailModal } from "./WorkDetailModal";
@@ -14,6 +15,8 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { budgetHoldPeriodLabel, isBudgetHeldRun, runVisibilityLabel } from "./run-visibility";
 import { DecidedApprovalRow, StoredApprovalCard } from "./WorkspacePanel";
 import type { WorkTask } from "./WorkView";
+
+const FAILED_RUN_STATUSES = new Set<RetainedRun["status"]>(["error", "aborted", "cancelled", "unknown"]);
 
 export interface WorkPeekProps {
   onRepeat?: () => void;
@@ -213,6 +216,9 @@ export function WorkPeek(props: WorkPeekProps) {
           <p role="alert" className="break-words text-[var(--destructive)]">
             {run.error}
           </p>
+        ) : null}
+        {run && FAILED_RUN_STATUSES.has(run.status) ? (
+          <RunFailureDetails detail={run.errorDetail} reason={run.error} />
         ) : null}
         {run?.signals?.length ? (
           <ol aria-label="Recorded run steps" className="flex flex-col gap-3">
