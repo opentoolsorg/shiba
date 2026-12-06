@@ -14,6 +14,7 @@ import { EMPLOYEE_TEMPLATES, type EmployeeTemplate } from "../employee-templates
 import type { JourneyStepId, JourneyStatus } from "../onboarding-journey";
 import { resolveAgentLook } from "../agent-mascots";
 import { AgentMascot } from "./AgentMascot";
+import { RunFailureDetails } from "./RunFailureDetails";
 
 export interface JourneyWorkspace {
   id: string;
@@ -60,11 +61,14 @@ export interface JourneyApproval {
   repoUrl?: string;
 }
 
+const FAILED_JOURNEY_STATUSES = new Set(["error", "failed", "aborted", "unknown", "cancelled"]);
+
 export interface JourneyRun {
   runId: string;
   status: string;
   summary?: string;
   error?: string;
+  errorDetail?: string;
   deliverables?: { path: string; bytes?: number }[];
 }
 
@@ -423,6 +427,7 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
             <div><dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Status</dt><dd className="mt-1">{run.status}</dd></div>
             {run.summary ? <div><dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Summary</dt><dd className="mt-1 whitespace-pre-wrap break-words">{run.summary}</dd></div> : null}
             {run.error ? <div><dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Error</dt><dd className="mt-1 whitespace-pre-wrap break-words text-[var(--destructive)]">{run.error}</dd></div> : null}
+            {FAILED_JOURNEY_STATUSES.has(run.status) ? <RunFailureDetails detail={run.errorDetail} reason={run.error} /> : null}
             <div>
               <dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Deliverables</dt>
               <dd className="mt-1">
