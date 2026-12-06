@@ -669,3 +669,25 @@ describe("write-time failure projection at the reducer seam", () => {
     expect(done.errorDetail).toBeUndefined();
   });
 });
+
+describe("composed corrective guidance survives projection", () => {
+  it("executor_failed without attested detail keeps the composed text", () => {
+    const guidance = "The agent changed files the repo setup also changed (src/a.ts); keep .shiba/setup.json from editing tracked files.";
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-g1", runId: "r1", at: 5_000, patch: { error: guidance, errorCode: "executor_failed" } },
+    ).run!;
+    expect(failed.error).toBe(guidance);
+    expect(failed.errorDetail).toBeUndefined();
+  });
+
+  it("raw-text classifications still project without attestation, preserving text in detail", () => {
+    const rawBlob = "connect ECONNREFUSED 10.0.0.1:443";
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-g2", runId: "r1", at: 5_000, patch: { error: rawBlob, errorCode: "provider_unreachable" } },
+    ).run!;
+    expect(failed.error).not.toBe(rawBlob);
+    expect(failed.errorDetail).toBe(rawBlob);
+  });
+});
