@@ -84,7 +84,9 @@ export const localRunEnvelopeSchema = z.object({
       contents: z.string().max(500_000),
     }),
   ).max(16),
-  argv: z.array(z.string().min(1).max(PATH_MAX)).max(64),
+  // The harness passes the approved task as one argv element, so an element
+  // may be as long as the task itself.
+  argv: z.array(z.string().min(1).max(TASK_MAX)).max(64),
   env: z.record(z.string().min(1).max(128), z.string().max(ENV_VALUE_MAX)),
   testCommand: z.array(z.string().min(1).max(PATH_MAX)).max(8).optional(),
   expectedDeliverables: expectedDeliverablesSchema.optional(),
