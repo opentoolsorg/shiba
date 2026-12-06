@@ -39,11 +39,12 @@ function popup() {
     closed: false,
   } as unknown as Window;
 }
-function fixture() {
+function fixture(testReply: () => Response | Promise<Response> = () => Response.json({ ok: true, status: "passed", checkedAt: Date.UTC(2026, 0, 1, 9, 30), detail: "OpenConnector confirmed the hubspot account is active just now." })) {
   let connected = false,
     failure = false;
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
+    if (path.endsWith("/provider/test")) return testReply();
     if (path.endsWith("/connect"))
       return Response.json({ ok: true, redirectUrl: "https://oauth.example.test/consent", authorizationFingerprint: account.authorizationFingerprint });
     if (path.endsWith("/disconnect")) {
@@ -193,6 +194,40 @@ describe("owned OpenConnector accounts through normal HTTP paths", () => {
     ).toHaveLength(1);
     expect(screen.queryByText(/Alice HubSpot/)).toBeNull();
     expect(fetcher.mock.calls.some(([path]) => String(path).includes("/execute"))).toBe(false);
+  });
+  it("tests one owned account live and shows pending, then the outcome with time and reason", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const { connected, fetcher } = fixture(async () => {
+      await gate;
+      return Response.json({ ok: true, status: "passed", checkedAt: Date.UTC(2026, 0, 1, 9, 30), detail: "OpenConnector confirmed the hubspot account is active just now." });
+    });
+    connected();
+    render(<WorkspaceConnectorsPanel actorId="alice" bindingInputs={bindingInputs} />);
+    const button = await screen.findByRole("button", { name: "Test connection to hubspot" });
+    fireEvent.click(button);
+    expect(await screen.findByText("Testing hubspot…")).toBeTruthy();
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    release();
+    const outcome = await screen.findByText("Connection works");
+    expect(outcome.closest("[role=status]")?.textContent).toContain("confirmed the hubspot account is active");
+    expect(outcome.closest("[role=status]")?.querySelector("time")?.getAttribute("datetime")).toBe("2026-01-01T09:30:00.000Z");
+    const call = fetcher.mock.calls.find(([path]) => String(path).endsWith("/provider/test"));
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ providerKey: "hubspot" });
+    expect(fetcher.mock.calls.some(([path]) => String(path).includes("/execute"))).toBe(false);
+  });
+  it("shows the server's plain-language failure reason and never claims success on a malformed reply", async () => {
+    let reply: Response = Response.json({ ok: false, status: "failed", checkedAt: 1, code: "expired_or_revoked", detail: "OpenConnector reports the hubspot sign-in has expired. Reconnect to restore access." });
+    const { connected } = fixture(() => reply);
+    connected();
+    render(<WorkspaceConnectorsPanel actorId="alice" bindingInputs={bindingInputs} />);
+    const button = await screen.findByRole("button", { name: "Test connection to hubspot" });
+    fireEvent.click(button);
+    expect((await screen.findByText("Connection failed")).closest("[role=status]")?.textContent).toContain("sign-in has expired");
+    reply = Response.json({ ok: true });
+    fireEvent.click(button);
+    expect((await screen.findByText(/could not be completed/)).closest("[role=status]")?.textContent).toContain("Connection failed");
+    expect(screen.queryByText("Connection works")).toBeNull();
   });
   it("hides account A immediately and ignores its delayed response after an actor switch", async () => {
     let resolve!: (response: Response) => void;

@@ -17,6 +17,7 @@ import { CapabilityCatalog, type CapabilityCatalogItem } from "./CapabilityCatal
 import { CapabilityMarketplaceCatalog } from "./CapabilityMarketplaceCatalog";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { GmailConnection } from "./GmailConnection";
+import { ConnectionTestButton } from "./ConnectionTestButton";
 import { IntegrationsSetupCard } from "./IntegrationsSetupCard";
 import { LoadErrorState } from "./LoadErrorState";
 import { McpCoworkerPanel } from "./McpCoworkerPanel";
@@ -935,6 +936,15 @@ function PersonalIntegrationsView({
               }
             >
               <p>Open pull requests and react to repo events. PAT or GitHub App installation tokens (multi-repo).</p>
+              {status?.github.publish ? (
+                <div className="mt-2">
+                  <ConnectionTestButton
+                    endpoint="/api/integrations/github/test"
+                    name="GitHub"
+                    className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] disabled:opacity-50"
+                  />
+                </div>
+              ) : null}
               {status && !(status.github.publish && status.github.webhookSecret) ? (
                 <>
                 <p className="mt-0.5 text-[12px]">
