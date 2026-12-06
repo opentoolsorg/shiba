@@ -768,6 +768,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
       ...(result.errorCode ? { errorCode: result.errorCode } : {}),
       exitCode: result.exitCode,
       summary: this.safeText(result.summary, 4000),
+      ...(result.errorDetail ? { errorDetail: this.safeText(result.errorDetail, 4000) } : {}),
       stderrTail: this.safeText(result.stderrTail, 8000),
       changedFiles: result.changedFiles.slice(0, 50).map((path) => this.safeText(path, 1024)),
       diff: this.safeText(result.diff, 20_000),
