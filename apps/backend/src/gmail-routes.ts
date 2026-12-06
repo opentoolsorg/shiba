@@ -3,7 +3,8 @@ import { verifiedAccessOwner } from "./access-jwt.js";
 import { isBetterAuthConfigured, resolveBetterAuthSessionAccount } from "./better-auth.js";
 import type { Env } from "./env.js";
 import { beginGmailConnect, cancelGmailConnect, disconnectGmail, finishGmailConnect, GMAIL_BASE, GmailError,
-  gmailStatus, grantGmail, revokeGmailGrant, searchGmailResourceCandidates } from "./gmail.js";
+  gmailStatus, grantGmail, revokeGmailGrant, searchGmailResourceCandidates, testGmailConnection } from "./gmail.js";
+import { admitConnectionTest, connectionTestResponse } from "./connection-test.js";
 import { isAccessConfigured, isAuthorizedRequest } from "./request-auth.js";
 import { hasSameOriginIntent } from "./route-utils.js";
 
@@ -73,6 +74,10 @@ export async function handleGmail(request: Request, env: Env): Promise<Response 
       return json({ results });
     }
     if (path === "/connect" && request.method === "POST") return json(await beginGmailConnect(env, owner));
+    if (path === "/test" && request.method === "POST") {
+      const refused = await admitConnectionTest(env, `gmail\0${owner}`);
+      return connectionTestResponse(refused ?? await testGmailConnection(env, owner));
+    }
     if (path === "/callback" && request.method === "GET") {
       const states = url.searchParams.getAll("state");
       if (url.searchParams.has("error") && states.length === 1) await cancelGmailConnect(env, owner, states[0]!);

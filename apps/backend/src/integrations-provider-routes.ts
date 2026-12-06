@@ -17,6 +17,7 @@ import type { ConnectorProvider } from "./ports/connector/provider.js";
 import { ConnectorProviderError } from "./ports/connector/errors.js";
 import { resolveOrgForApiRequest } from "./org-request-auth.js";
 import { resolveConnectorWorkspaceId, syncPersonalConnectorsFromProvider } from "./extensions/connectors-store.js";
+import { admitConnectionTest, connectionTestResponse, testConnectorAccount } from "./connection-test.js";
 
 /** Connect requires a configured adapter; reads can show a setup card instead. */
 function connectorSetupMessage(provider: ConnectorProvider): string {
@@ -274,6 +275,17 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
       return json({ ok: false, configured: false, code: "setup_required", error: connectorSetupMessage(provider) }, 409);
     }
     return json(result, result.ok ? 200 : 503);
+  }
+
+  if (suffix === "/test" && request.method === "POST") {
+    const sameOrigin = requireSameOrigin(request);
+    if (sameOrigin) return sameOrigin;
+    const body = await readJsonBody(request);
+    const providerKey = typeof body?.providerKey === "string" ? body.providerKey.trim() : "";
+    if (!providerKey || providerKey.length > 100) return json({ ok: false, error: "providerKey is required." }, 400);
+    const refused = await admitConnectionTest(env, `app\0${owner}\0${selectedId}\0${providerKey}`);
+    if (refused) return connectionTestResponse(refused);
+    return connectionTestResponse(await testConnectorAccount(provider, { userId: owner, providerKey }));
   }
 
   if (suffix === "/disconnect" && request.method === "POST") {

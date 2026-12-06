@@ -7,6 +7,8 @@ import { audit } from "./audit.js";
 import type { Env } from "./env.js";
 import { encryptSecret, decryptSecret, type VaultKey } from "./vault.js";
 import { wrapUntrusted } from "./mailbox-store.js";
+import type { ConnectionTestResult } from "@shiba/shared";
+import { failed, passed } from "./connection-test.js";
 
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 export const GMAIL_BASE = "/api/connections/gmail";
@@ -19,7 +21,8 @@ const SHARED_PRINCIPALS = new Set(["default", "orchestrator-agent", "orchestrato
 const BODY_BYTES = 20 * 1024;
 
 export class GmailError extends Error {
-  constructor(message: string, readonly status = 400) {
+  /** `upstreamStatus` is Google's HTTP status, kept only to classify failures; never the body. */
+  constructor(message: string, readonly status = 400, readonly upstreamStatus?: number) {
     super(message);
     this.name = "GmailError";
   }
@@ -90,8 +93,10 @@ export async function decryptGmailToken(cipher: string, key: VaultKey, owner: st
 
 /** Bound JSON before parsing; never propagate provider response bodies or errors. */
 async function googleJson(url: string, init: RequestInit, maxBytes = 64 * 1024): Promise<Record<string, unknown>> {
+  let upstreamStatus: number | undefined;
   try {
     const response = await fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) upstreamStatus = response.status;
     if (!response.ok || !response.body) throw new Error();
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
@@ -111,7 +116,7 @@ async function googleJson(url: string, init: RequestInit, maxBytes = 64 * 1024):
     const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error();
     return value as Record<string, unknown>;
-  } catch { throw new GmailError("Gmail provider request failed.", 502); }
+  } catch { throw new GmailError("Gmail provider request failed.", 502, upstreamStatus); }
 }
 
 function validToken(value: unknown): value is string {
@@ -377,6 +382,50 @@ export async function cancelGmailConnect(env: Env, owner: string, state: string)
   await assertGmailStorage(env);
   await env.AGENT_AUDIT.prepare("DELETE FROM gmail_oauth_states WHERE state_hash = ? AND owner = ? AND consumed = 0")
     .bind(await sha256Hex(state), owner).run();
+}
+
+function gmailTestFailure(error: unknown, phase: "token" | "profile"): ConnectionTestResult {
+  if (!(error instanceof GmailError)) return failed("unreachable", "Gmail could not be checked. Try again shortly.");
+  const status = error.upstreamStatus;
+  // exchange() rejects a token response without exactly the read-only scope with a 400.
+  if (phase === "token" && error.status === 400) {
+    return failed("missing_scope", "Google no longer grants the read-only Gmail permission Shiba needs. Disconnect and reconnect Gmail.");
+  }
+  // decryptGmailToken() fails closed with a 503 before any Google request.
+  if (phase === "token" && error.status === 503) {
+    return failed("expired_or_revoked", "Saved Gmail credentials could not be read. Disconnect and reconnect Gmail.");
+  }
+  if (status === 429) return failed("rate_limited", "Google is rate limiting requests. Try again in a minute.");
+  if (status === 401 || (phase === "token" && status === 400)) {
+    return failed("expired_or_revoked", "Google rejected the saved Gmail sign-in. It has expired or was revoked; reconnect Gmail.");
+  }
+  if (status === 403) {
+    return failed("missing_scope", "Google refused to read the mailbox profile. The read-only Gmail permission may have been removed; reconnect Gmail.");
+  }
+  return failed("unreachable", "Google could not be reached. Try again shortly.");
+}
+
+/**
+ * Owner-requested live check: refresh the saved sign-in and read only the
+ * mailbox address (`users/me/profile?fields=emailAddress`). Never reads mail.
+ */
+export async function testGmailConnection(env: Env, owner: string): Promise<ConnectionTestResult> {
+  try { gmailConfig(env); } catch { return failed("not_configured", "Gmail is not configured on this deployment."); }
+  await assertGmailStorage(env);
+  const connection = await env.AGENT_AUDIT.prepare(
+    "SELECT id, owner, email, refresh_cipher AS refreshCipher, created_at AS createdAt FROM gmail_connections WHERE owner = ? AND active = 1",
+  ).bind(owner).first<StoredConnection>();
+  if (!connection) return failed("not_connected", "Gmail is not connected.");
+  let token: string;
+  try { token = await ownerAccessToken(env, connection); }
+  catch (error) { return gmailTestFailure(error, "token"); }
+  let profile: Record<string, unknown>;
+  try { profile = await gmailGet(token, "profile"); }
+  catch (error) { return gmailTestFailure(error, "profile"); }
+  if (typeof profile.emailAddress !== "string" || profile.emailAddress.toLowerCase() !== connection.email.toLowerCase()) {
+    return failed("account_changed", "Google answered for a different mailbox than the one connected. Disconnect and reconnect Gmail.");
+  }
+  return passed(`Google confirmed read-only access to ${connection.email} just now. No mail was read.`);
 }
 
 export async function gmailStatus(env: Env, owner: string) {
