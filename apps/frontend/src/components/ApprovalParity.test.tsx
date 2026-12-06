@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { storedApprovalInputHash } from "@shiba/shared";
 import type { StoredApproval } from "../types";
@@ -44,7 +44,13 @@ describe("approval card semantic parity", () => {
       ...stored,
       collaborationHandoffId: "handoff-1",
     };
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    // Microtask-only responses: Response.json() reads its body through a web
+    // ReadableStream in happy-dom, and that read can queue behind other work on a
+    // loaded CI worker. RoomApprovalReview treats a failed body read as an error
+    // card, so the approval never rendered within the wait. A fresh object per
+    // call keeps repeated loads (mount, interval, focus) independent.
+    const jsonResponse = (data: unknown) => ({ ok: true, status: 200, json: async () => data }) as Response;
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({
       approval: roomApproval,
       inputHash,
       requesterUserId: "requester@example.com",
@@ -56,7 +62,7 @@ describe("approval card semantic parity", () => {
       handoffId="handoff-1"
       actorId="requester@example.com"
     />);
-    await screen.findByRole("button", { name: "Approve run" });
+    await within(room.container).findByRole("button", { name: "Approve run" });
 
     expect(semanticFields(room.container)).toEqual(homeFields);
     expect(homeFields.map(([label]) => label)).toEqual(["Actor", "Target", "Action", "Frozen input hash", "Expires"]);
