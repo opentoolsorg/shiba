@@ -266,7 +266,7 @@ if(marketing){
       assert(!(await denied.text()).includes(file.content),'Denied response must not expose captured content');
     }
   }
-  const absent=await fetch(origin+'/api/runs/'+encodeURIComponent(completed.runId)+'/deliverables/2'+sessionQuery,{headers:{cookie},signal:AbortSignal.timeout(10000)});
+  const absent=await fetch(origin+'/api/runs/'+encodeURIComponent(completed.runId)+'/deliverables/'+marketingFiles.length+sessionQuery,{headers:{cookie},signal:AbortSignal.timeout(10000)});
   assert.equal(absent.status,404,'An uncaptured deliverable index must not resolve');
   deliverableEvidence={metadata:expectedMetadata,privateBodiesStripped:true,missingAndWrongOwnedSessionStatus:404,refreshed:true,webDownloadsVerified:target.target==='web'};
   await page.screenshot({path:artifactDir+'/completed-marketing-deliverables.png',fullPage:true});
