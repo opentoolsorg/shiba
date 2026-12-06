@@ -546,4 +546,72 @@ describe("employee goal routes", () => {
     expect(response?.status).toBe(404);
     expect(await json<{ code?: string }>(must(response))).toMatchObject({ code: "handoff_not_found" });
   });
+
+  function completedGoalRun(runId: string, createdAt: number, reportSha: string) {
+    return {
+      runId, createdAt, status: "completed", sandboxId: `sbx-${runId}`,
+      expectedDeliverables: ["research/report.md", "research/sources.json"],
+      deliverables: [{
+        path: "research/report.md", mediaType: "text/markdown; charset=utf-8", bytes: 20, sha256: reportSha,
+        artifactId: `artifact_${runId.slice(-1).repeat(32)}`, version: 1, sourceRunId: runId,
+        review: { status: "approved", revision: 1 }, content: "private body",
+      }, {
+        path: "research/sources.json", mediaType: "application/json; charset=utf-8", bytes: 20, sha256: "b".repeat(64),
+      }],
+    };
+  }
+
+  it("derives deliverable versions across a follow-up goal's runs without exposing bodies", async () => {
+    const f = await fixture();
+    runQueue.queue
+      .mockImplementationOnce(async () => Response.json({ ok: true, approvalId: "approval-1" }))
+      .mockImplementationOnce(async () => Response.json({ ok: true, approvalId: "approval-2" }));
+    const parent = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));
+    await handleEmployeeGoals(request(`/${parent.goal.goalId}/execute`, "POST", { expectedRevision: parent.goal.revision }), f.env);
+    const child = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id, { parentGoalId: parent.goal.goalId })), f.env)));
+    await handleEmployeeGoals(request(`/${child.goal.goalId}/execute`, "POST", { expectedRevision: child.goal.revision }), f.env);
+    const runs: Record<string, unknown> = {
+      "agent-tool:approval-1": completedGoalRun("agent-tool:approval-1", 1_000, "a".repeat(64)),
+      "agent-tool:approval-2": completedGoalRun("agent-tool:approval-2", 2_000, "c".repeat(64)),
+    };
+    routing.getAgentByName.mockResolvedValue({
+      fetch: vi.fn(async (url: string) => {
+        const run = runs[decodeURIComponent(url.split("/api/runs/")[1] ?? "")];
+        return run ? Response.json({ run }) : Response.json({ error: "Run not found." }, { status: 404 });
+      }),
+    });
+
+    const response = await handleEmployeeGoals(request(`/${child.goal.goalId}/deliverable-versions`, "GET"), f.env);
+    expect(response?.status).toBe(200);
+    const raw = await must(response).text();
+    expect(raw).not.toContain("private body");
+    const body = JSON.parse(raw) as { lineageGoalIds: string[]; deliverables: { path: string; textDiffable: boolean; versions: Record<string, unknown>[] }[] };
+    expect(body.lineageGoalIds).toEqual([parent.goal.goalId, child.goal.goalId]);
+    const report = body.deliverables.find((item) => item.path === "research/report.md");
+    expect(report?.textDiffable).toBe(true);
+    expect(report?.versions).toEqual([
+      expect.objectContaining({ version: 1, goalId: parent.goal.goalId, runId: "agent-tool:approval-1", index: 0, sha256: "a".repeat(64), artifactVersion: 1, reviewStatus: "approved", downloadPath: "/api/runs/agent-tool%3Aapproval-1/deliverables/0" }),
+      expect.objectContaining({ version: 2, goalId: child.goal.goalId, runId: "agent-tool:approval-2", index: 0, sha256: "c".repeat(64), artifactVersion: 1 }),
+    ]);
+    expect(body.deliverables.find((item) => item.path === "research/sources.json")?.versions.map((item) => item.reviewStatus)).toEqual(["pending_review", "pending_review"]);
+  });
+
+  it("returns 404 for another owner's deliverable versions and omits runs outside the owner's run store", async () => {
+    const f = await fixture();
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));
+    await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
+    const fetchStub = vi.fn(async () => Response.json({ error: "Run not found." }, { status: 404 }));
+    routing.getAgentByName.mockResolvedValue({ fetch: fetchStub });
+
+    auth.userId = bob;
+    expect((await handleEmployeeGoals(request(`/${created.goal.goalId}/deliverable-versions`, "GET"), f.env))?.status).toBe(404);
+    expect(fetchStub).not.toHaveBeenCalled();
+
+    auth.userId = alice;
+    const response = await handleEmployeeGoals(request(`/${created.goal.goalId}/deliverable-versions`, "GET"), f.env);
+    expect(response?.status).toBe(200);
+    expect(routing.getAgentByName).toHaveBeenCalledWith(f.env.WorkOrchestrator, alice);
+    const body = await json<{ deliverables: { versions: unknown[] }[] }>(must(response));
+    expect(body.deliverables.every((item) => item.versions.length === 0)).toBe(true);
+  });
 });
