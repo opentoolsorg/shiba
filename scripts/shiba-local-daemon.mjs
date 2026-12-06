@@ -1187,9 +1187,11 @@ async function execute(envelope, claimToken) {
         stdout: texts.join("\n"),
       };
     } else {
-      const argv = envelope.argv.map((part) => substitute(part, root));
+      const argv = envelope.argv.map((part, index) =>
+        index > 0 && part === envelope.task ? part : substitute(part, root),
+      );
       const launch = dockerRunner
-        ? dockerRunner.launchArgv(argv, { cwd: cloneDir, env: executionEnv })
+        ? dockerRunner.launchArgv(argv, { cwd: cloneDir, env: executionEnv, literalTask: envelope.task })
         : argv;
       run = await runProcess(launch, {
         cwd: dockerRunner ? undefined : cloneDir,
