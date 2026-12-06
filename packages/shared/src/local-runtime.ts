@@ -293,7 +293,9 @@ export function buildLocalRunEnvelope(args: {
       cmd.map((part) => localizeContainerPath(part, input.sandboxId)),
     ),
     configFiles,
-    argv: args.argv.map((part) => localizeContainerPath(part, input.sandboxId)),
+    argv: args.argv.map((part, index) =>
+      index > 0 && part === input.task ? part : localizeContainerPath(part, input.sandboxId),
+    ),
     env,
     ...(input.testCommand !== undefined && input.testCommand.length > 0
       ? {

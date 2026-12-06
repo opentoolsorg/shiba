@@ -203,7 +203,7 @@ const p=await queue('EDIT_FIXTURE');
 assert.equal((await api('/api/runs'+sessionQuery)).data.runs.length,0,'queue must not execute');
 await page.screenshot({path:artifactDir+'/task-queued.png',fullPage:true});
 await approveInUi(p);
-const active=await poll(async()=>{const run=(await api('/api/runs/'+encodeURIComponent('agent-tool:'+p.approvalId)+sessionQuery)).data.run;if(run&&['error','failed','cancelled'].includes(run.status))throw Error('Run ended before the daemon tool approval ('+run.status+'): '+(run.error??run.summary??'no error recorded'));if(!run?.sandboxId)return false;const rows=(await api('/api/computers/harness')).data.runs;return rows?.find(r=>r.sandboxId===run.sandboxId&&r.approvals?.some(a=>a.requestId==='write-fixture'&&a.decision===undefined))},'this bot daemon tool approval');
+const active=await poll(async()=>{const run=(await api('/api/runs/'+encodeURIComponent('agent-tool:'+p.approvalId)+sessionQuery)).data.run;if(run&&['error','failed','cancelled','aborted','unknown'].includes(run.status))throw Error('Run ended before the daemon tool approval ('+run.status+'): '+(run.error??run.summary??'no error recorded'));if(!run?.sandboxId)return false;const rows=(await api('/api/computers/harness')).data.runs;return rows?.find(r=>r.sandboxId===run.sandboxId&&r.approvals?.some(a=>a.requestId==='write-fixture'&&a.decision===undefined))},'this bot daemon tool approval');
 const work=path.join(daemonRoot,'runs',active.sandboxId,'work');
 assert.equal(await readFile(path.join(work,'README.md'),'utf8'),'before local run\n');
 if(marketing)for(const file of marketingFiles)await assert.rejects(readFile(path.join(work,file.path)),{code:'ENOENT'},'Marketing files must not exist before tool approval');
