@@ -691,3 +691,36 @@ describe("composed corrective guidance survives projection", () => {
     expect(failed.errorDetail).toBe(rawBlob);
   });
 });
+
+describe("production-shaped patch — both summary and error present", () => {
+  it("composed guidance survives in BOTH fields; raw transcript preserved in detail", () => {
+    const guidance = "The agent changed files the repo setup also changed (src/a.ts); keep .shiba/setup.json from editing tracked files.";
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-p1", runId: "r1", at: 5_000, patch: { summary: guidance, error: guidance, errorDetail: "RAW TRANSCRIPT noise noise", errorCode: "executor_failed" } },
+    ).run!;
+    expect(failed.error).toBe(guidance);
+    expect(failed.summary).toBe(guidance);
+    expect(failed.errorDetail).toBe("RAW TRANSCRIPT noise noise");
+  });
+
+  it("raw-text classification projects both fields, detail preserved", () => {
+    const rawBlob = '{"error":{"message":"User location is not supported"}}';
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-p2", runId: "r1", at: 5_000, patch: { summary: rawBlob, error: rawBlob, errorCode: "model_region_blocked" } },
+    ).run!;
+    expect(failed.error).not.toBe(rawBlob);
+    expect(failed.summary).not.toBe(rawBlob);
+    expect(failed.errorDetail).toBe(rawBlob);
+  });
+
+  it("errorDetail never triggers projection for non-raw codes (attestation is not a trigger)", () => {
+    const failed = apply(
+      runningRun(),
+      { type: "fail", commandId: "cmd-p3", runId: "r1", at: 5_000, patch: { error: "inspect the mailbox before re-sending", errorDetail: "raw detail", errorCode: "outcome_unknown" } },
+    ).run!;
+    expect(failed.error).toBe("inspect the mailbox before re-sending");
+    expect(failed.errorDetail).toBe("raw detail");
+  });
+});

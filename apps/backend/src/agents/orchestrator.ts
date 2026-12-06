@@ -4149,13 +4149,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
               finish(
                 failureStatus,
                 {
-                  summary: output.slice(0, 4000),
+                  // User-facing fields carry the failure reason, never the raw
+                  // transcript: the composition boundary owns the composed-vs-raw
+                  // distinction field-by-field. The raw transcript is preserved
+                  // — redacted — in errorDetail whenever it adds information.
+                  summary: redactSecrets(parsed?.summary ?? output.slice(0, 4000)).slice(0, 4000),
                   error: redactSecrets(parsed?.summary ?? output.slice(0, 4000)).slice(0, 4000),
-                  // Only upstream-attested detail attests rawness. Raw-text
-                  // classifications project without attestation (the reducer
-                  // preserves the text itself); composed corrective guidance
-                  // must survive, so the raw transcript is never attested here.
-                  ...(parsed?.errorDetail ? { errorDetail: redactSecrets(parsed.errorDetail).slice(0, 4000) } : {}),
+                  ...(parsed?.errorDetail
+                    ? { errorDetail: redactSecrets(parsed.errorDetail).slice(0, 4000) }
+                    : parsed?.summary && output !== parsed.summary
+                      ? { errorDetail: redactSecrets(output).slice(0, 4000) }
+                      : {}),
                   errorCode: failure.code,
                   // T42: partial signals survive a failed run — the missing
                   // milestones name the phase it never reached.

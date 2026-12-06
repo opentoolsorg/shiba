@@ -416,13 +416,15 @@ describe("projectRunFailurePatch — write-time projection at the reducer seam",
     }
   });
 
-  it("projects a default-bucket code when the writer attests raw text via errorDetail", async () => {
+  it("errorDetail is preserved-debugging metadata, never a projection trigger for composed-guidance codes", async () => {
     const { projectRunFailurePatch } = await import("@shiba/shared");
     const out = projectRunFailurePatch(
       asPatch({ summary: "harness stdout", error: "harness summary", errorDetail: "full harness output", errorCode: "executor_failed" as const }),
     );
-    expect(out.summary).toBe(RUN_ERROR_DEFS.executor_failed.summary);
-    expect(out.error).toBe(RUN_ERROR_DEFS.executor_failed.summary);
+    // executor_failed is a default bucket carrying composed guidance: the
+    // user-facing fields survive verbatim, detail is simply preserved.
+    expect(out.summary).toBe("harness stdout");
+    expect(out.error).toBe("harness summary");
     expect(out.errorDetail).toBe("full harness output");
   });
 

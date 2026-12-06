@@ -198,8 +198,12 @@ const GENERIC_FAILURE_SENTENCE =
 export function projectRunFailurePatch<T extends { errorCode?: RunErrorCode; error?: string; summary?: string; errorDetail?: string }>(
   patch: T,
 ): T {
-  const attestedRaw = patch.errorDetail !== undefined;
-  if (!attestedRaw && (patch.errorCode === undefined || !RAW_TEXT_CODES.has(patch.errorCode))) return patch;
+  // Projection keys on the classification alone: raw-text codes are derived
+  // from upstream noise, everything else carries composed operator guidance
+  // that must survive. errorDetail is preserved-debugging metadata, never a
+  // projection trigger — the composition boundary owns the composed-vs-raw
+  // distinction field-by-field.
+  if (patch.errorCode === undefined || !RAW_TEXT_CODES.has(patch.errorCode)) return patch;
   const raw = (patch.errorDetail ?? patch.error ?? patch.summary ?? "").slice(0, 4000);
   if (!raw) return patch;
   const def = patch.errorCode ? RUN_ERROR_DEFS[patch.errorCode] : undefined;
