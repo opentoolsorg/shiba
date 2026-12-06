@@ -1,9 +1,12 @@
 /** Select the existing repository mode before exercising coding controls. */
 export async function selectRepositoryTask(page) {
-  const work = page.getByRole("radiogroup", { name: "Conversation mode", exact: true })
-    .getByRole("radio", { name: "Work", exact: true });
-  await work.waitFor({ state: "visible" });
-  if (await work.getAttribute("aria-checked") !== "true") await work.click();
+  // Chat is the only composer; a draft becomes a reviewable task through "Turn into task".
+  if (!(await page.getByTestId("task-composer").isVisible())) {
+    const draft = page.getByRole("form", { name: "Chat composer" }).locator("textarea");
+    await draft.waitFor({ state: "visible" });
+    if (!(await draft.inputValue()).trim()) await draft.fill("Prepare a repository task");
+    await page.getByRole("button", { name: "Turn into task", exact: true }).click();
+  }
   const skip = page.getByRole("button", { name: "Skip for now", exact: true });
   if (await skip.isVisible()) await skip.click();
   const composer = page.getByTestId("task-composer");
