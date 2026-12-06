@@ -427,7 +427,6 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
             <div><dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Status</dt><dd className="mt-1">{run.status}</dd></div>
             {run.summary ? <div><dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Summary</dt><dd className="mt-1 whitespace-pre-wrap break-words">{run.summary}</dd></div> : null}
             {run.error ? <div><dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Error</dt><dd className="mt-1 whitespace-pre-wrap break-words text-[var(--destructive)]">{run.error}</dd></div> : null}
-            {FAILED_JOURNEY_STATUSES.has(run.status) ? <RunFailureDetails detail={run.errorDetail} reason={run.error} /> : null}
             <div>
               <dt className="font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">Deliverables</dt>
               <dd className="mt-1">
@@ -441,6 +440,7 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
               </dd>
             </div>
           </dl>
+          {FAILED_JOURNEY_STATUSES.has(run.status) ? <RunFailureDetails detail={run.errorDetail} reason={run.error} /> : null}
           <StageActions>
             {run.status === "completed" ? (
               <>

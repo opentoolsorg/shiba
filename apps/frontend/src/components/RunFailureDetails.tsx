@@ -24,7 +24,7 @@ export function RunFailureDetails({
       data-testid="run-failure-details"
       className={`text-[12px] text-[var(--muted-foreground-2)] ${className}`}
     >
-      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-[var(--text-link)]">
+      <summary className="min-h-11 cursor-pointer py-3 font-medium text-[var(--text-link)]">
         Show technical details
       </summary>
       <section aria-label="Technical failure details">

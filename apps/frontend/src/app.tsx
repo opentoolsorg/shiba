@@ -3865,11 +3865,14 @@ export function App(): React.JSX.Element {
       const existing = map.get(tr.runId);
       const completedDiff = extractCompletedDiff(tr);
       if (existing) {
-        if (!existing.computer) existing.status = normalizeRunStatus(tr.status || existing.status);
+        const hasFailureDetail = existing.errorDetail !== undefined;
+        if (!existing.computer && !hasFailureDetail) existing.status = normalizeRunStatus(tr.status || existing.status);
         if (!existing.diff?.trim() && completedDiff) existing.diff = completedDiff;
-        if (tr.summary) existing.summary = tr.summary;
-        // A projected failure keeps its plain-language sentence; raw tool text never replaces it.
-        if (tr.error && existing.errorDetail === undefined) existing.error = tr.error;
+        // Keep the retained failure and its projected user-facing text together.
+        if (!hasFailureDetail) {
+          if (tr.summary) existing.summary = tr.summary;
+          if (tr.error) existing.error = tr.error;
+        }
       } else {
         const input = toolRunInput(tr);
         const at = seenAt(tr.runId);
