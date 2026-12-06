@@ -193,11 +193,11 @@ const READINESS_TABS: ReadonlyArray<readonly [ReadinessFilter, string]> = [
 const VISIBLE_DOMAIN_CHIPS = 4;
 const HOME_CATEGORY_PREVIEW = 3;
 const ACTION =
-  "inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--text-link)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50 sm:min-h-9";
+  "inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--text-link)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50";
 const PRIMARY_ACTION =
-  "inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-button)] bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] transition-opacity hover:opacity-90 disabled:opacity-50 sm:min-h-9";
+  "inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-button)] bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] transition-opacity hover:opacity-90 disabled:opacity-50";
 const TOOLBAR_BUTTON =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] disabled:opacity-50 sm:min-h-9";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] disabled:opacity-50";
 
 function rowDomain(row: DisplayRow): IntegrationDomain | undefined {
   return row.providerItem?.domain ?? row.entry?.domain;
@@ -562,10 +562,9 @@ function ScopedIntegrationCatalogDirectory({
       .map((value, index) => ({ value, index, total: totals.get(value) ?? 0, count: counts.get(value) ?? 0 }))
       .sort((a, b) => b.total - a.total || a.index - b.index);
   }, [mergedRows, baseRows]);
-  const hiddenDomainCount = Math.max(0, domainChips.length - VISIBLE_DOMAIN_CHIPS);
-  const visibleDomainChips = showAllDomains
-    ? domainChips
-    : domainChips.filter((chip, index) => index < VISIBLE_DOMAIN_CHIPS || chip.value === domain);
+  const collapsedDomainChips = domainChips.filter((chip, index) => index < VISIBLE_DOMAIN_CHIPS || chip.value === domain);
+  const hiddenDomainCount = domainChips.length - collapsedDomainChips.length;
+  const visibleDomainChips = showAllDomains ? domainChips : collapsedDomainChips;
 
   const homeCategories = useMemo(() => {
     const groups = new Map<IntegrationDomain | "other", DisplayRow[]>();
@@ -646,7 +645,7 @@ function ScopedIntegrationCatalogDirectory({
                   title={label}
                   count={rows.length}
                   action={key !== "other" && rows.length > HOME_CATEGORY_PREVIEW ? (
-                    <button type="button" onClick={() => setDomain(key)} aria-label={`View all ${label}`} className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-[var(--text-link)] hover:underline sm:min-h-9">View all</button>
+                    <button type="button" onClick={() => setDomain(key)} aria-label={`View all ${label}`} className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-[var(--text-link)] hover:underline">View all</button>
                   ) : undefined}
                 />
                 <div className={CARD_GRID}>
@@ -722,7 +721,7 @@ function ScopedIntegrationCatalogDirectory({
           {oauth.notice && <p role="status" className="text-xs text-[var(--muted-foreground-2)]">{oauth.notice}</p>}
           <TabsList aria-label="Filter integration setup" className="-mx-1 overflow-x-auto border-b-0">
             {READINESS_TABS.map(([value, label]) => (
-              <TabsTab key={value} value={value} className="shrink-0 px-3 text-xs font-medium">{label}</TabsTab>
+              <TabsTab key={value} value={value} className="min-h-11 shrink-0 px-3 text-xs font-medium">{label}</TabsTab>
             ))}
           </TabsList>
         </div>
@@ -772,7 +771,7 @@ function ScopedIntegrationCatalogDirectory({
                 ))}
               </ToggleGroupRoot>
               {hiddenDomainCount > 0 ? (
-                <button type="button" aria-expanded={showAllDomains} onClick={() => setShowAllDomains((value) => !value)} className="inline-flex min-h-9 items-center px-2 text-xs font-medium text-[var(--text-link)] hover:underline">
+                <button type="button" aria-expanded={showAllDomains} onClick={() => setShowAllDomains((value) => !value)} className="inline-flex min-h-11 items-center px-2 text-xs font-medium text-[var(--text-link)] hover:underline">
                   {showAllDomains ? "Show fewer" : `Show ${hiddenDomainCount} more`}
                 </button>
               ) : null}

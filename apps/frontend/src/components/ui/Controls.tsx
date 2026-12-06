@@ -40,5 +40,5 @@ export function ToggleGroupRoot({ className, ...props }: WithClass<ComponentProp
 }
 
 export function ToggleChip({ className, ...props }: WithClass<ComponentProps<typeof Toggle>>): JSX.Element {
-  return <Toggle className={join("inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--muted-foreground-1)] outline-none transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] data-[pressed]:border-[var(--accent-border)] data-[pressed]:bg-[var(--primary-soft)] data-[pressed]:text-[var(--fg)] data-[disabled]:opacity-50", className)} {...props} />;
+  return <Toggle className={join("inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--muted-foreground-1)] outline-none transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] data-[pressed]:border-[var(--accent-border)] data-[pressed]:bg-[var(--primary-soft)] data-[pressed]:text-[var(--fg)] data-[disabled]:opacity-50", className)} {...props} />;
 }

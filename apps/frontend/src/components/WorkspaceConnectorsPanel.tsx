@@ -75,6 +75,8 @@ function OwnedAppAccounts({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [manageProvider, setManageProvider] = useState<string | null>(null);
+  const [manageNotice, setManageNotice] = useState<string | null>(null);
   const [connectionRevision, setConnectionRevision] = useState(0);
   const epoch = useRef(0),
     alive = useRef(true),
@@ -175,6 +177,17 @@ function OwnedAppAccounts({
       value?.toLowerCase().includes(query),
     ),
   );
+  useEffect(() => {
+    if (!manageProvider || loading) return;
+    const account = document.getElementById(`app-account-${manageProvider}`);
+    if (account) {
+      account.scrollIntoView?.({ block: "center" });
+      account.focus({ preventScroll: true });
+    } else {
+      setManageNotice("This app account could not be opened. Check Your app accounts for its current status.");
+    }
+    setManageProvider(null);
+  }, [manageProvider, loading]);
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[var(--ink)]">
       <section
@@ -300,18 +313,15 @@ function OwnedAppAccounts({
             </div>
             <a className={BUTTON} href="/settings/?tab=integrations&integration=mcp">Set up MCP servers</a>
           </div>
+          {manageNotice && <p role="status" className="mx-auto w-full max-w-6xl text-sm text-[var(--ink-2)]">{manageNotice}</p>}
           <IntegrationCatalogDirectory
             bindingInputs={bindingInputs}
             actorId={actorId}
             connectionRevision={connectionRevision}
             onManageConnected={(providerKey) => {
-              // Clear the account search first so the managed row is rendered before it is focused.
+              setManageNotice(null);
               setSearch("");
-              window.requestAnimationFrame(() => {
-                const account = document.getElementById(`app-account-${providerKey}`);
-                account?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-                account?.focus({ preventScroll: true });
-              });
+              setManageProvider(providerKey);
             }}
             onRequestConnect={(item) => {
               setNotice(null);
