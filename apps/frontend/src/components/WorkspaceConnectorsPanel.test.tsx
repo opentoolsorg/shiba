@@ -92,7 +92,7 @@ describe("owned OpenConnector accounts through normal HTTP paths", () => {
       String(input).includes("includeUnavailable=1") ? accounts : normalFetch!(input, init),
     );
     render(<WorkspaceConnectorsPanel actorId="alice" bindingInputs={bindingInputs} />);
-    const manage = await screen.findByRole("button", { name: "Manage", exact: true });
+    const manage = await screen.findByRole("button", { name: /^Manage$/ });
     fireEvent.click(manage);
     expect(document.getElementById("app-account-hubspot")).toBeNull();
 
