@@ -32,9 +32,11 @@ const checkMissingDeliverable=process.env.VERIFY_EMPLOYEE_MISSING_DELIVERABLE===
 assert(!checkMissingDeliverable||marketing,'Missing-deliverable fixture requires VERIFY_EMPLOYEE_ROLE=marketing.');
 const artifactDir='.verify/local-daemon-e2e/ui-'+(marketing?'employee-':'')+(process.env.VERIFY_DESKTOP==='1'?'desktop':'web');
 const marketingFiles=[
-  {path:'marketing/brief.md',content:'# Marketing brief — fixture draft\n\nAudience: maintainers of this disposable local fixture.\nObjective: verify retained deliverables, not campaign performance.\nSource: README.md in the approved fixture repository.\nEvidence: deterministic fixture CLI wrote this file after human tool approval.\nUnsupported claims: no customer, pricing, conversion, or market claims were researched.\n'},
-  {path:'marketing/campaign.md',content:'# Campaign draft — fixture only\n\nDraft copy: Review the two captured files in this local acceptance fixture.\nCall to action: inspect the brief and verify the recorded checksums.\nReview checklist: confirm sources, names, and product claims before any publication.\nNo external post, message, inference, or campaign action was performed.\n'},
+  {path:'marketing/brief.md',content:'# Marketing brief — fixture draft\n\n## Audience and objective\nMaintainers of this disposable local fixture; verify retained deliverables, not campaign performance [c1].\n\n## Positioning\nA deterministic acceptance fixture, not a product launch.\n\n## Supported claims\nThe fixture repository README describes this fixture [c1].\n\n## Unsupported claims\nNo customer, pricing, conversion, or market claims were researched.\n\n## Evidence and checks\nSource: README.md in the approved fixture repository. The deterministic fixture CLI wrote this file after human tool approval.\n'},
+  {path:'marketing/campaign.md',content:'# Campaign draft — fixture only\n\n## Copy\nReview the captured files in this local acceptance fixture [c1].\n\n## Alternatives\nInspect the brief first, then the claims ledger.\n\n## Calls to action\nInspect the brief and verify the recorded checksums.\n\n## Review checklist\nConfirm sources, names, and product claims before any publication. No external post, message, inference, or campaign action was performed.\n'},
+  {path:'marketing/claims.json',content:JSON.stringify([{id:'c1',claim:'The fixture repository README describes this local acceptance fixture.',support:['README.md']}],null,2)+'\n'},
 ];
+const deliverableMediaType=file=>file.path.endsWith('.json')?'application/json; charset=utf-8':'text/markdown; charset=utf-8';
 mkdirSync(artifactDir,{recursive:true});
 let currentEvidence={passed:false,status:'RUNNING',modelBoundary:{cli:'deterministic fixture Claude CLI',liveInference:false},...(marketing?{employeeRole,externalMarketingActions:false}:{}),worker:origin,startedAt:new Date().toISOString()};
 const persistEvidence=record=>{currentEvidence=record;writeFileSync(artifactDir+'/evidence.json',JSON.stringify(record,null,2)+'\n');};
@@ -201,7 +203,7 @@ const p=await queue('EDIT_FIXTURE');
 assert.equal((await api('/api/runs'+sessionQuery)).data.runs.length,0,'queue must not execute');
 await page.screenshot({path:artifactDir+'/task-queued.png',fullPage:true});
 await approveInUi(p);
-const active=await poll(async()=>{const run=(await api('/api/runs/'+encodeURIComponent('agent-tool:'+p.approvalId)+sessionQuery)).data.run;if(!run?.sandboxId)return false;const rows=(await api('/api/computers/harness')).data.runs;return rows?.find(r=>r.sandboxId===run.sandboxId&&r.approvals?.some(a=>a.requestId==='write-fixture'&&a.decision===undefined))},'this bot daemon tool approval');
+const active=await poll(async()=>{const run=(await api('/api/runs/'+encodeURIComponent('agent-tool:'+p.approvalId)+sessionQuery)).data.run;if(run&&['error','failed','cancelled','aborted','unknown'].includes(run.status))throw Error('Run ended before the daemon tool approval ('+run.status+'): '+(run.error??run.summary??'no error recorded'));if(!run?.sandboxId)return false;const rows=(await api('/api/computers/harness')).data.runs;return rows?.find(r=>r.sandboxId===run.sandboxId&&r.approvals?.some(a=>a.requestId==='write-fixture'&&a.decision===undefined))},'this bot daemon tool approval');
 const work=path.join(daemonRoot,'runs',active.sandboxId,'work');
 assert.equal(await readFile(path.join(work,'README.md'),'utf8'),'before local run\n');
 if(marketing)for(const file of marketingFiles)await assert.rejects(readFile(path.join(work,file.path)),{code:'ENOENT'},'Marketing files must not exist before tool approval');
@@ -224,7 +226,7 @@ if(marketing){
   assert(listed,'Completed marketing run survives refresh and list projection');
   assert.equal(Object.hasOwn(retained,'resultArtifacts'),false,'Private bodies must not appear on the run detail API');
   assert.equal(Object.hasOwn(listed,'resultArtifacts'),false,'Private bodies must not appear on the run list API');
-  const expectedMetadata=marketingFiles.map(file=>({path:file.path,mediaType:'text/markdown; charset=utf-8',bytes:Buffer.byteLength(file.content),sha256:createHash('sha256').update(file.content).digest('hex')}));
+  const expectedMetadata=marketingFiles.map(file=>({path:file.path,mediaType:deliverableMediaType(file),bytes:Buffer.byteLength(file.content),sha256:createHash('sha256').update(file.content).digest('hex')}));
   assert.deepEqual(retained.deliverables.map(({path,mediaType,bytes,sha256})=>({path,mediaType,bytes,sha256})),expectedMetadata);
   assert.deepEqual(listed.deliverables,retained.deliverables);
   assert.equal(new Set(retained.deliverables.map(file=>file.artifactId)).size,marketingFiles.length);
@@ -264,7 +266,7 @@ if(marketing){
       assert(!(await denied.text()).includes(file.content),'Denied response must not expose captured content');
     }
   }
-  const absent=await fetch(origin+'/api/runs/'+encodeURIComponent(completed.runId)+'/deliverables/2'+sessionQuery,{headers:{cookie},signal:AbortSignal.timeout(10000)});
+  const absent=await fetch(origin+'/api/runs/'+encodeURIComponent(completed.runId)+'/deliverables/'+marketingFiles.length+sessionQuery,{headers:{cookie},signal:AbortSignal.timeout(10000)});
   assert.equal(absent.status,404,'An uncaptured deliverable index must not resolve');
   deliverableEvidence={metadata:expectedMetadata,privateBodiesStripped:true,missingAndWrongOwnedSessionStatus:404,refreshed:true,webDownloadsVerified:target.target==='web'};
   await page.screenshot({path:artifactDir+'/completed-marketing-deliverables.png',fullPage:true});
@@ -300,7 +302,7 @@ if(checkMissingDeliverable){
   const missingActive=await poll(async()=>{const run=(await api('/api/runs/'+encodeURIComponent(missingDeliverableRunId)+sessionQuery)).data.run;if(!run?.sandboxId)return false;return (await api('/api/computers/harness')).data.runs?.find(row=>row.sandboxId===run.sandboxId&&row.approvals?.some(approval=>approval.requestId==='write-fixture'&&approval.decision===undefined))},'missing deliverable tool approval');
   await page.getByRole('region',{name:'Live agent session',exact:true}).filter({has:page.getByText(missingActive.sandboxId,{exact:true})}).getByRole('button',{name:'Allow',exact:true}).click();
   const failed=await poll(async()=>{const run=(await api('/api/runs/'+encodeURIComponent(missingDeliverableRunId)+sessionQuery)).data.run;assert.notEqual(run?.status,'completed','Missing required file must never produce a completed run');return run?.status==='error'&&run},'missing required marketing file fails closed');
-  const missingReason=failed.error??failed.summary??'';
+  const missingReason=failed.errorDetail??'';
   assert.match(missingReason,/Expected deliverable marketing\/campaign\.md could not be captured/,'Missing-file acceptance must not mask an unrelated execution or cleanup failure');
   assert.doesNotMatch(missingReason,/termination unconfirmed/);
   assert.deepEqual(failed.expectedDeliverables,marketingFiles.map(file=>file.path));
@@ -308,7 +310,7 @@ if(checkMissingDeliverable){
   const missingWork=path.join(daemonRoot,'runs',missingActive.sandboxId,'work');
   assert.equal(await readFile(path.join(missingWork,marketingFiles[0].path),'utf8'),marketingFiles[0].content);
   await assert.rejects(readFile(path.join(missingWork,marketingFiles[1].path)),{code:'ENOENT'});
-  for(const index of [0,1]){
+  for(const [index] of marketingFiles.entries()){
     const denied=await fetch(origin+'/api/runs/'+encodeURIComponent(missingDeliverableRunId)+'/deliverables/'+index+sessionQuery,{headers:{cookie},signal:AbortSignal.timeout(10000)});
     assert.equal(denied.status,404,'Failed capture must not expose partial deliverables');
   }
@@ -316,7 +318,7 @@ if(checkMissingDeliverable){
   const failedCard=page.locator('[data-testid="run-progress"][data-run-status="error"]').filter({hasText:'OMIT_DELIVERABLE_FIXTURE'});
   await failedCard.waitFor();
   assert.equal(await failedCard.getByRole('link',{name:/^Download /}).count(),0,'Failed run UI must not offer partial downloads');
-  assert.equal(await failedCard.getByText('Not captured',{exact:true}).count(),2);
+  assert.equal(await failedCard.getByText('Not captured',{exact:true}).count(),marketingFiles.length);
   await page.screenshot({path:artifactDir+'/missing-marketing-deliverable.png',fullPage:true});
   passed('Missing required marketing file yields an error and no downloadable partial result');
 }

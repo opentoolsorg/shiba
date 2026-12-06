@@ -212,6 +212,27 @@ const RESULT: LocalRunResult = {
   signals: [{ kind: "exec.settled", at: 1, detail: '{"command":"npm test","exit":0}' }],
 };
 
+describe("local run envelope task argument", () => {
+  it("accepts an approved task longer than a path as its argv element", () => {
+    const task = '/workspace/sb-long/ Show the literal ${SHIBA_LOCAL_RUN_ROOT}. '.repeat(100);
+    expect(task.length).toBeGreaterThan(4_096);
+    const envelope = buildLocalRunEnvelope({
+      input: { sandboxId: "sb-long", repoUrl: "https://github.com/o/r", baseBranch: "main", task },
+      harnessName: "claude",
+      workdir: "/workspace/sb-long",
+      configFiles: [],
+      setupCommands: [],
+      argv: ["claude", "-p", task],
+      env: {},
+      dummyKey: DUMMY_PROVIDER_KEY,
+      execAllowlist: [],
+      setupAllowlist: [],
+      deadlineAt: Date.now() + 60_000,
+    });
+    expect(envelope.argv[2]).toBe(task);
+  });
+});
+
 describe("local immutable publication identity", () => {
   it("transports full-sized HTML and base64 PDF files while keeping legacy file limits", () => {
     const files = [
