@@ -22,8 +22,8 @@ function downloadPath(runId: string, index: number): string {
 }
 
 /**
- * Same acceptance rule as the authenticated download route: a version is only
- * listed when that route would serve it, so no listed row is a dead link.
+ * Mirror the download route's manifest checks. Storage and integrity checks
+ * happen when the owner downloads or compares the file.
  */
 function downloadable(run: DelegatedRun, index: number): boolean {
   const item = run.deliverables?.[index];

@@ -596,6 +596,19 @@ describe("employee goal routes", () => {
     expect(body.deliverables.find((item) => item.path === "research/sources.json")?.versions.map((item) => item.reviewStatus)).toEqual(["pending_review", "pending_review"]);
   });
 
+  it("returns 503 when a linked run lookup fails", async () => {
+    const f = await fixture();
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));
+    await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
+    routing.getAgentByName.mockResolvedValue({
+      fetch: vi.fn(async () => new Response(null, { status: 500 })),
+    });
+
+    const response = await handleEmployeeGoals(request(`/${created.goal.goalId}/deliverable-versions`, "GET"), f.env);
+    expect(response?.status).toBe(503);
+    expect(await must(response).json()).toMatchObject({ code: "versions_unavailable" });
+  });
+
   it("returns 404 for another owner's deliverable versions and omits runs outside the owner's run store", async () => {
     const f = await fixture();
     const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));

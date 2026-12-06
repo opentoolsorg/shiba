@@ -274,11 +274,13 @@ async function readGoalDeliverableVersions(env: Env, auth: GoalRequestAuth, deta
     // Goal execution queues into the owner's base run store; never search other sessions.
     const stub = await getAgentByName(env.WorkOrchestrator, auth.runStoreUserId);
     const found = await Promise.all(runLinks.map(async ({ goalId, runId }) => {
-      const response = await stub.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`).catch(() => null);
-      if (!response?.ok) return null;
-      const body = await response.json().catch(() => null) as { run?: DelegatedRun } | null;
+      const response = await stub.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`);
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error("Linked run could not be read.");
+      const body = await response.json() as { run?: DelegatedRun } | null;
       const run = body?.run;
-      return run && run.runId === runId && !isTeamScopedRecord(run) ? { goalId, run } : null;
+      if (run?.runId !== runId) throw new Error("Linked run response did not match its request.");
+      return isTeamScopedRecord(run) ? null : { goalId, run };
     }));
     for (const item of found) if (item) runs.push(item);
   }

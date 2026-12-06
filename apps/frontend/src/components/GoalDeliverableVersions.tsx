@@ -82,7 +82,7 @@ function DeliverableVersionHistory({ item }: { item: EmployeeGoalDeliverableHist
       <code className="break-all text-[var(--fg)]">{item.path}</code>
       <label className={`flex flex-wrap items-center gap-2 ${MUTED}`}>
         Version
-        <select aria-label={`Version of ${item.path}`} className={SELECT} value={selected} onChange={(event) => { setSelected(Number(event.target.value)); setDiff(null); setDiffMessage(""); }}>
+        <select aria-label={`Version of ${item.path}`} className={SELECT} value={selected} disabled={comparing} onChange={(event) => { setSelected(Number(event.target.value)); setDiff(null); setDiffMessage(""); }}>
           {item.versions.map((version) => (
             <option key={`${version.runId}:${version.index}`} value={version.version}>
               v{version.version} · {version.reviewStatus.replaceAll("_", " ")}
@@ -102,7 +102,7 @@ function DeliverableVersionHistory({ item }: { item: EmployeeGoalDeliverableHist
           <div className="flex flex-wrap items-center gap-2">
             <label className={`flex items-center gap-2 ${MUTED}`}>
               Compare with
-              <select aria-label={`Compare ${item.path} with version`} className={SELECT} value={base} onChange={(event) => { setBase(Number(event.target.value)); setDiff(null); setDiffMessage(""); }}>
+              <select aria-label={`Compare ${item.path} with version`} className={SELECT} value={base} disabled={comparing} onChange={(event) => { setBase(Number(event.target.value)); setDiff(null); setDiffMessage(""); }}>
                 {item.versions.map((version) => (
                   <option key={`${version.runId}:${version.index}`} value={version.version}>v{version.version}</option>
                 ))}

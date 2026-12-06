@@ -175,7 +175,8 @@ full employee-level artifact and provenance model described above.
 Goal deliverable versions are a read-only projection over the goal link
 ledger and the owner's run store. Version numbers follow run creation order
 across the goal and its owned `parent_goal` chain (depth 8, newest 32 runs);
-a row is listed only when the authenticated download route would serve it.
+each listed row meets the download route's manifest checks. The authenticated
+download checks file availability and integrity when requested.
 The per-run `artifactId`/`version` (task-lineage identity) and frozen
 approval hashes are unchanged; the goal ordinal is a separate field. The route
 is owner-only: other owners and team viewers get 404, and runs absent from the
