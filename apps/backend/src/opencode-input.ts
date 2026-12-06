@@ -210,7 +210,7 @@ const codingTaskResultSchema = z.object({
   baseRevision: z.string().regex(/^[a-f0-9]{40}$/).optional(),
   exitCode: z.number(),
   stderrTail: z.string(),
-  /** Raw technical failure text (secret-redacted) when summary carries a plain-language projection. */
+  /** Preserved raw technical failure text (secret-redacted) for debugging; never a projection trigger — composed guidance may occupy summary/error while detail preserves the raw transcript. */
   errorDetail: z.string().max(4000).optional(),
   changedFiles: z.array(z.string()),
   diff: z.string(),

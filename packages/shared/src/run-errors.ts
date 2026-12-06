@@ -161,8 +161,7 @@ export function terminalStatusForError(code: RunErrorCode): "error" | "cancelled
  * text Shiba composed itself with operator guidance — `outcome_unknown`
  * (restart, deadline reclaim: "inspect the mailbox before re-sending"),
  * `budget_exceeded`, `cancelled` — or are a default bucket (`executor_failed`
- * is what every bare "error" transition gets), and must not be overwritten
- * unless the writer attests the text is raw by supplying errorDetail.
+ * is what every bare "error" transition gets), and must never be overwritten.
  */
 const RAW_TEXT_CODES: ReadonlySet<RunErrorCode> = new Set<RunErrorCode>([
   "authentication_error",
@@ -188,12 +187,13 @@ const GENERIC_FAILURE_SENTENCE =
 
 /**
  * Write-time failure projection, applied at the reducer seam on terminal
- * error/unknown writes: when the text is raw (a raw-text classification, or
- * the writer passed errorDetail), the user-facing error/summary become the
- * plain-language sentence for the classified failure and the raw technical
- * text is preserved — secret-redacted — in errorDetail, never deleted.
- * Non-user-facing classifications degrade to one honest generic sentence;
- * specificity is never invented. Composed operator text is left untouched.
+ * error/unknown writes: for raw-text classifications the user-facing
+ * error/summary become the plain-language sentence for the classified failure
+ * and the raw technical text is preserved — secret-redacted — in errorDetail,
+ * never deleted. errorDetail is preserved-debugging metadata, never a
+ * projection trigger: composed operator text is left untouched even when
+ * detail is present. Non-user-facing classifications degrade to one honest
+ * generic sentence; specificity is never invented.
  */
 export function projectRunFailurePatch<T extends { errorCode?: RunErrorCode; error?: string; summary?: string; errorDetail?: string }>(
   patch: T,
