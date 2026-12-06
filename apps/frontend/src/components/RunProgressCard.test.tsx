@@ -160,4 +160,30 @@ describe("RunProgressCard", () => {
     rerender(<RunProgressCard run={baseRun({ status: "error", approval, error: "boom" })} />);
     expect(items()[2]).toBe("→ExecutionError");
   });
+
+  it("shows the plain-language reason with collapsed technical details when the run preserved them", () => {
+    render(<RunProgressCard run={baseRun({
+      status: "error",
+      error: "The provider key didn't work — check it in Settings and try again.",
+      errorDetail: "401 Unauthorized: invalid x-api-key [redacted]",
+    })} />);
+    expect(screen.getByRole("alert").textContent).toBe("The provider key didn't work — check it in Settings and try again.");
+    const details = screen.getByTestId("run-failure-details");
+    expect(details.hasAttribute("open")).toBe(false);
+    expect(within(details).getByText("Show technical details")).toBeTruthy();
+    expect(within(details).getByLabelText("Technical failure details").textContent).toBe("401 Unauthorized: invalid x-api-key [redacted]");
+  });
+
+  it("omits the technical details disclosure when the run has none", () => {
+    render(<RunProgressCard run={baseRun({ status: "error", error: "An internal error occurred." })} />);
+    expect(screen.getByRole("alert").textContent).toBe("An internal error occurred.");
+    expect(screen.queryByTestId("run-failure-details")).toBeNull();
+  });
+
+  it("keeps composed operator guidance verbatim beside preserved detail", () => {
+    const guidance = "Execution interrupted by orchestrator restart — outcome unknown. Inspect the mailbox before re-sending.";
+    render(<RunProgressCard run={baseRun({ status: "unknown", error: guidance, errorDetail: "socket hang up" })} />);
+    expect(screen.getByRole("alert").textContent).toBe(guidance);
+    expect(within(screen.getByTestId("run-failure-details")).getByLabelText("Technical failure details").textContent).toBe("socket hang up");
+  });
 });

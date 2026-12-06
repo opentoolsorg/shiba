@@ -8,6 +8,7 @@ import { RunLivePanel } from "./RunLivePanel";
 import { RunStageRail, runStages } from "./RunStageRail";
 import { RunComputerPanel } from "./RunComputerPanel";
 import { SaveRunSkill } from "./SaveRunSkill";
+import { RunFailureDetails } from "./RunFailureDetails";
 
 /** Latest retained run for the active task thread — honest status, not a spinner that never ends. */
 export function RunProgressCard({
@@ -89,6 +90,7 @@ export function RunProgressCard({
       {failed && run.error ? (
         <p className="text-xs text-[var(--destructive)] break-words" role="alert">{run.error}</p>
       ) : null}
+      {failed ? <RunFailureDetails detail={run.errorDetail} reason={run.error} /> : null}
       {run.pullUrl ? (
         <a
           className="min-h-11 inline-flex items-center text-xs font-medium text-[var(--text-link)] underline underline-offset-4 break-all rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
