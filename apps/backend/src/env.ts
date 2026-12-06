@@ -686,6 +686,8 @@ export interface Env {
   WorkspaceEvents?: DurableObjectNamespace;
   AUTH_RATE_LIMIT?: RateLimit;
   UPLOAD_RATE_LIMIT?: RateLimit;
+  /** Optional per-connection limit on live "Test connection" probes; absent falls back to an in-isolate cooldown. */
+  CONNECTION_TEST_RATE_LIMIT?: RateLimit;
   /** Maximum single file upload bytes (default 50 MB). */
   FILES_MAX_UPLOAD_BYTES?: string;
   /** Optional deployment OIDC sign-in; enabled only with the value "1". */

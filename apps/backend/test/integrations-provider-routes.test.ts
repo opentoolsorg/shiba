@@ -1,7 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { handleIntegrationProviderRoutes } from "../src/integrations-provider-routes.js";
 import { isPublicRequest } from "../src/public-routes.js";
+import { createConnectorProvider } from "../src/ports/connector/registry.js";
+
+vi.mock("../src/gmail-routes.js", () => ({ gmailOwner: async () => "alice" }));
+vi.mock("../src/request-auth.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/request-auth.js")>(),
+  isAuthorizedRequest: async () => true,
+}));
 
 describe("integration provider OAuth callback", () => {
   it("allows only the exact GET callback through the public request gate", () => {
@@ -27,5 +34,28 @@ describe("integration provider OAuth callback", () => {
     expect(nonce).toBeTruthy();
     expect(response?.headers.get("content-security-policy")).toContain(`script-src 'nonce-${nonce}'`);
     expect(response?.headers.get("content-security-policy")).toContain("default-src 'none'");
+  });
+});
+
+describe("integration provider connection test", () => {
+  it("tests only the authenticated owner's account, same-origin, and rate limits per connection", async () => {
+    const userIds: string[] = [];
+    const provider = createConnectorProvider({ CONNECTOR_PROVIDER: "composio", COMPOSIO_API_KEY: "fixture-key", COMPOSIO_API_BASE_URL: "http://127.0.0.1" } as Env, {
+      fetchImpl: async (input) => {
+        userIds.push(...new URL(String(input)).searchParams.getAll("user_ids"));
+        return Response.json({ items: [{ id: "ca_1", toolkit: { slug: "notion" }, auth_config: { id: "ac_1", auth_scheme: "OAUTH2" }, status: "ACTIVE" }], next_cursor: null });
+      },
+    });
+    const test = (origin = "https://app.example.test") => handleIntegrationProviderRoutes(new Request("https://app.example.test/api/integrations/provider/test", {
+      method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ providerKey: "notion" }),
+    }), {} as Env, provider);
+    expect((await test("https://evil.example.test"))?.status).toBe(403);
+    const first = await test();
+    expect(first?.status).toBe(200);
+    expect(await first?.json()).toMatchObject({ ok: true, status: "passed" });
+    expect(new Set(userIds).size).toBe(1);
+    const second = await test();
+    expect(second?.status).toBe(429);
+    expect(await second?.json()).toMatchObject({ ok: false, code: "rate_limited" });
   });
 });

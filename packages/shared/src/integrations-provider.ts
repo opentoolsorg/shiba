@@ -137,3 +137,30 @@ export function parseIntegrationsProviderId(raw: string | undefined): Integratio
   const normalized = raw?.trim().toLowerCase();
   return normalized === "openconnector" || normalized === "none" ? normalized : "composio";
 }
+
+/** Plain-language failure classes for a live, read-only connection test. */
+export const connectionTestCodeSchema = z.enum([
+  "not_connected",
+  "not_configured",
+  "expired_or_revoked",
+  "missing_scope",
+  "account_changed",
+  "unreachable",
+  "rate_limited",
+  "unsupported",
+]);
+export type ConnectionTestCode = z.infer<typeof connectionTestCodeSchema>;
+
+/**
+ * Result of one user-requested "Test connection". `passed` means one read-only
+ * live call succeeded at `checkedAt`; it does not prove any write action or
+ * employee grant. `unsupported` means no safe read-only probe exists.
+ */
+export const connectionTestResultSchema = z.object({
+  ok: z.boolean(),
+  status: z.enum(["passed", "failed", "unsupported"]),
+  checkedAt: z.number().int().nonnegative(),
+  detail: z.string(),
+  code: connectionTestCodeSchema.optional(),
+});
+export type ConnectionTestResult = z.infer<typeof connectionTestResultSchema>;

@@ -229,6 +229,14 @@
         "limit": 20,
         "period": 60
       }
+    },
+    {
+      "name": "CONNECTION_TEST_RATE_LIMIT",
+      "namespace_id": "1005",
+      "simple": {
+        "limit": 6,
+        "period": 60
+      }
     }
   ],
   "queues": {

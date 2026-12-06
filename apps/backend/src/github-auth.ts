@@ -4,6 +4,8 @@
  */
 import type { Env } from "./env.js";
 import { parseGitHubRepoUrl } from "./security.js";
+import type { ConnectionTestResult } from "@shiba/shared";
+import { failed, passed } from "./connection-test.js";
 
 export type GitHubCredentialMode = "pat" | "app";
 
@@ -161,6 +163,72 @@ export async function resolveGitHubCredential(
     return { mode: "pat", token: pat, apiBase };
   }
   return null;
+}
+
+function githubTestFailure(response: Response, subject: string): ConnectionTestResult {
+  if (response.status === 401) return failed("expired_or_revoked", `GitHub rejected the deployment's ${subject}. It has expired or was revoked; an operator must replace it.`);
+  if (response.status === 429 || (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")) {
+    return failed("rate_limited", "GitHub is rate limiting requests. Try again in a minute.");
+  }
+  if (response.status === 403) return failed("missing_scope", `GitHub refused the deployment's ${subject}. It may be missing a required permission.`);
+  if (response.status === 404) return failed("not_connected", `GitHub could not find the ${subject}. The App may have been uninstalled.`);
+  return failed("unreachable", "GitHub could not be reached. Try again shortly.");
+}
+
+/**
+ * Live, read-only check of the deployment GitHub credential: `GET /user` for a
+ * PAT, or `GET /app/installations/{id}` with the App JWT. Never mints an
+ * installation token, never writes, and returns no identifiers or secrets.
+ */
+export async function testGitHubCredential(env: Env, fetchImpl: typeof fetch = fetch): Promise<ConnectionTestResult> {
+  const apiBase = (env.GITHUB_API_BASE ?? API_DEFAULT).replace(/\/$/, "");
+  const appId = env.GITHUB_APP_ID?.trim();
+  const privateKey = env.GITHUB_APP_PRIVATE_KEY?.trim();
+  const pat = env.GITHUB_TOKEN?.trim();
+  let path: string;
+  let authorization: string;
+  let subject: string;
+  if (appId && privateKey) {
+    const installationId = resolveInstallationId(env);
+    if (!installationId) {
+      return failed("unsupported", "Only per-repository GitHub App installations are configured; they are checked when a run uses that repository.");
+    }
+    try {
+      authorization = `Bearer ${await createGitHubAppJwt(appId, privateKey)}`;
+    } catch {
+      return failed("not_configured", "The GitHub App private key could not be read. An operator must check GITHUB_APP_PRIVATE_KEY.");
+    }
+    path = `/app/installations/${installationId}`;
+    subject = "GitHub App installation";
+  } else if (pat) {
+    path = "/user";
+    authorization = `Bearer ${pat}`;
+    subject = "GitHub token";
+  } else {
+    return failed("not_configured", "No GitHub credential is configured on this deployment.");
+  }
+  let response: Response;
+  try {
+    response = await fetchImpl(`${apiBase}${path}`, {
+      method: "GET",
+      headers: { Accept: "application/vnd.github+json", Authorization: authorization, "User-Agent": "shiba", "X-GitHub-Api-Version": "2022-11-28" },
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return failed("unreachable", "GitHub could not be reached. Try again shortly.");
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    return githubTestFailure(response, subject);
+  }
+  if (subject === "GitHub App installation") {
+    const body = (await response.json().catch(() => null)) as { suspended_at?: string | null } | null;
+    if (body?.suspended_at) return failed("expired_or_revoked", "The GitHub App installation is suspended. An organization owner must unsuspend it.");
+  } else {
+    await response.body?.cancel().catch(() => {});
+  }
+  return passed(`GitHub accepted the deployment's ${subject} just now. Repository access is still limited to each approved run.`);
 }
 
 /** Synchronous token when only a PAT is configured (App mode must use async resolver). */

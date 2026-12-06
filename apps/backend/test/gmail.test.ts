@@ -8,7 +8,8 @@ import { createToken, type TokenRecord } from "../src/agent-tokens.js";
 import { beginGmailConnect, decryptGmailToken, disconnectGmail, encryptGmailToken,
   finishGmailConnect, GMAIL_BASE, GMAIL_SCOPE, gmailStatus, grantGmail, readGmail,
   revokeGmailGrant, searchGmail, searchGmailResourceCandidates, resolveGmailResourceCandidates,
-  readGmailForEmployee } from "../src/gmail.js";
+  readGmailForEmployee, testGmailConnection } from "../src/gmail.js";
+import { resetConnectionTestCooldownForTests } from "../src/connection-test.js";
 import { gmailOwner, handleGmail } from "../src/gmail-routes.js";
 import { createToolRegistry, principalFor } from "../src/mcp-gateway.js";
 import worker from "../src/index.js";
@@ -676,5 +677,78 @@ describe("Gmail explicit grants, bounded tools, disconnect", () => {
     expect(readFileSync(new URL("../src/mcp-gateway.ts", import.meta.url), "utf8")).toContain("registerAllMcpTools(registry, env)");
     const entry = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
     expect(entry.indexOf("!(await isAuthorizedRequest(request, env))")).toBeLessThan(entry.indexOf("await handleGmail(request, env)"));
+  });
+});
+
+describe("Gmail live connection test", () => {
+  beforeEach(() => resetConnectionTestCooldownForTests());
+
+  /** Connect with the fake Google, then serve later calls with one endpoint overridden. */
+  async function connectedWith(override?: (url: URL) => Response | undefined) {
+    const { env, sql } = environment();
+    const google = mockGoogle(); vi.stubGlobal("fetch", google);
+    await connect(env);
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => override?.(new URL(String(input))) ?? google(input, init)));
+    return { env, sql };
+  }
+  const profile = (url: URL) => url.pathname === "/gmail/v1/users/me/profile";
+  const token = (url: URL) => url.href === "https://oauth2.googleapis.com/token";
+
+  it("passes after reading only the mailbox address through the owner route, then rate limits", async () => {
+    const { env } = await connectedWith();
+    signIn();
+    const response = await handleGmail(request("/test", "POST"), env);
+    expect(response?.status).toBe(200);
+    const body = await response?.json() as Record<string, unknown>;
+    expect(body).toMatchObject({ ok: true, status: "passed" });
+    expect(JSON.stringify(body)).not.toContain(ACCESS);
+    expect(JSON.stringify(body)).not.toContain(REFRESH);
+    expect(vi.mocked(fetch).mock.calls.map(([input]) => new URL(String(input)).pathname)).toEqual(["/token", "/gmail/v1/users/me/profile"]);
+    expect((await handleGmail(request("/test", "POST"), env))?.status).toBe(429);
+  });
+
+  it("reports a missing connection and a missing configuration", async () => {
+    const { env } = environment();
+    expect(await testGmailConnection(env, OWNER)).toMatchObject({ ok: false, code: "not_connected" });
+    expect(await testGmailConnection({ ...env, GMAIL_CLIENT_ID: undefined }, OWNER)).toMatchObject({ code: "not_configured" });
+  });
+
+  it("reports a revoked sign-in when Google refuses the refresh token", async () => {
+    const { env } = await connectedWith((url) => token(url) ? Response.json({ error: "invalid_grant" }, { status: 400 }) : undefined);
+    expect(await testGmailConnection(env, OWNER)).toMatchObject({ ok: false, code: "expired_or_revoked" });
+  });
+
+  it("reports unreadable stored credentials without calling Google", async () => {
+    const { env, sql } = await connectedWith();
+    sql.prepare("UPDATE gmail_connections SET refresh_cipher = 'corrupt'").run();
+    expect(await testGmailConnection(env, OWNER)).toMatchObject({ code: "expired_or_revoked" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing scope when the refreshed grant is no longer read-only Gmail", async () => {
+    const { env } = await connectedWith((url) => token(url) ? Response.json({ access_token: ACCESS, token_type: "Bearer", scope: "openid" }) : undefined);
+    expect(await testGmailConnection(env, OWNER)).toMatchObject({ code: "missing_scope" });
+  });
+
+  it("reports a missing scope when Google refuses the profile read", async () => {
+    const { env } = await connectedWith((url) => profile(url) ? new Response("forbidden", { status: 403 }) : undefined);
+    expect(await testGmailConnection(env, OWNER)).toMatchObject({ code: "missing_scope" });
+  });
+
+  it("reports Google rate limiting", async () => {
+    const { env } = await connectedWith((url) => profile(url) ? new Response("slow down", { status: 429 }) : undefined);
+    expect(await testGmailConnection(env, OWNER)).toMatchObject({ code: "rate_limited" });
+  });
+
+  it("reports an unreachable Google without echoing the failure", async () => {
+    const { env } = await connectedWith((url) => { if (profile(url)) throw new Error(ACCESS); return undefined; });
+    const result = await testGmailConnection(env, OWNER);
+    expect(result).toMatchObject({ code: "unreachable" });
+    expect(JSON.stringify(result)).not.toContain(ACCESS);
+  });
+
+  it("fails when Google answers for a different mailbox", async () => {
+    const { env } = await connectedWith((url) => profile(url) ? Response.json({ emailAddress: "other@example.test" }) : undefined);
+    expect(await testGmailConnection(env, OWNER)).toMatchObject({ code: "account_changed" });
   });
 });
