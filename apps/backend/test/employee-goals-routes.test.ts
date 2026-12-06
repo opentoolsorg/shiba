@@ -292,6 +292,27 @@ describe("employee goal routes", () => {
     expect(completed.execution?.state).toBe("completed");
   });
 
+  it("projects a failed run's preserved technical detail beside its plain-language error", async () => {
+    const f = await fixture();
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));
+    await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
+    routing.getAgentByName.mockResolvedValue({
+      fetch: vi.fn(async (url: string) => url.includes("/api/approvals")
+        ? Response.json({ approvals: [], decided: [{ approvalId: "approval-1", status: "approved" }] })
+        : Response.json({
+          run: {
+            runId: "agent-tool:approval-1",
+            status: "error",
+            error: "The provider key didn't work — check it in Settings and try again.",
+            errorDetail: "401 Unauthorized: invalid x-api-key sk-ant-abcdefghijklmnopqrstuvwxyz",
+          },
+        })),
+    });
+    const body = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env)));
+    expect(body.execution?.error).toBe("The provider key didn't work — check it in Settings and try again.");
+    expect(body.execution?.errorDetail).toBe("401 Unauthorized: invalid x-api-key [redacted]");
+  });
+
   it("returns a rejected approval to planning without erasing immutable lineage", async () => {
     const f = await fixture();
     const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));

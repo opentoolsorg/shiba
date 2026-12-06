@@ -14,6 +14,7 @@ import { EMPLOYEE_TEMPLATES, type EmployeeTemplate } from "../employee-templates
 import type { JourneyStepId, JourneyStatus } from "../onboarding-journey";
 import { resolveAgentLook } from "../agent-mascots";
 import { AgentMascot } from "./AgentMascot";
+import { RunFailureDetails } from "./RunFailureDetails";
 
 export interface JourneyWorkspace {
   id: string;
@@ -60,11 +61,14 @@ export interface JourneyApproval {
   repoUrl?: string;
 }
 
+const FAILED_JOURNEY_STATUSES = new Set(["error", "failed", "aborted", "unknown", "cancelled"]);
+
 export interface JourneyRun {
   runId: string;
   status: string;
   summary?: string;
   error?: string;
+  errorDetail?: string;
   deliverables?: { path: string; bytes?: number }[];
 }
 
@@ -436,6 +440,7 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
               </dd>
             </div>
           </dl>
+          {FAILED_JOURNEY_STATUSES.has(run.status) ? <RunFailureDetails detail={run.errorDetail} reason={run.error} /> : null}
           <StageActions>
             {run.status === "completed" ? (
               <>

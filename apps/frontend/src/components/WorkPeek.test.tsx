@@ -448,6 +448,11 @@ describe("WorkPeek diff states", () => {
     peek({ run: { ...base, diff: "diff --git a/f.txt b/f.txt\n--- a/f.txt\n+++ b/f.txt\n@@ -1 +1 @@\n-old\n+EXACT_CAPTURED_LINE\n" } });
     expect(screen.getAllByText(/EXACT_CAPTURED_LINE/).length).toBeGreaterThan(0);
   });
+  it("shows a failed run's technical details collapsed beneath its plain-language reason", () => {
+    peek({ tab: "steps", run: { ...base, status: "error", error: "An internal error occurred.", errorDetail: "TypeError: x is undefined" } });
+    expect(screen.getByRole("alert").textContent).toBe("An internal error occurred.");
+    expect(screen.getByLabelText("Technical failure details").textContent).toBe("TypeError: x is undefined");
+  });
 
 });
 

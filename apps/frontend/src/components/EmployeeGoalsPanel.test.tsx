@@ -119,6 +119,18 @@ describe("EmployeeGoalsPanel", () => {
   });
 
 
+  it("shows a failed execution's technical details collapsed beneath its plain-language error", async () => {
+    stubGoals(detail({
+      execution: {
+        approvalId: "approval-1", runId: "agent-tool:approval-1", state: "failed", runStatus: "error",
+        error: "The provider key didn't work — check it in Settings and try again.",
+        errorDetail: "401 Unauthorized: invalid x-api-key [redacted]",
+      },
+    }));
+    await openGoals();
+    expect(await screen.findByText("The provider key didn't work — check it in Settings and try again.")).toBeTruthy();
+    expect(screen.getByLabelText("Technical failure details").textContent).toBe("401 Unauthorized: invalid x-api-key [redacted]");
+  });
   it("requests approval-backed execution for a ready personal artifact-workspace goal", async () => {
     const readyDetail = detail({
       links: [],

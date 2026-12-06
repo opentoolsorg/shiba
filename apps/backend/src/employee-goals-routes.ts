@@ -5,6 +5,7 @@ import {
   employeeGoalPlanUpdateInputSchema,
   isTeamWorkspaceId,
   parseEmployeeGoalCreateInput,
+  redactSecrets,
   type DelegatedRun,
   type EmployeeGoal,
   type EmployeeGoalExecution,
@@ -188,6 +189,12 @@ async function readExecutionProjection(env: Env, auth: GoalRequestAuth, detail: 
       ...(run?.status ? { runStatus: run.status } : {}),
       ...(run?.summary ? { summary: run.summary } : {}),
       ...(run?.error ? { error: run.error } : {}),
+      // Owner-scoped: the run is read from the caller's own run store, and
+      // goal execution is personal-only, so the preserved technical detail
+      // never crosses owners. Re-redacted as defense in depth.
+      ...(run?.errorDetail && detail.goal.ownerUserId === auth.actorUserId && !auth.teamWorkspaceId
+        ? { errorDetail: redactSecrets(run.errorDetail).slice(0, 4000) }
+        : {}),
       ...(run?.diff !== undefined ? { diff: run.diff } : {}),
       ...(run?.changedFiles ? { changedFiles: run.changedFiles } : {}),
       ...(run?.testEvidence ? { testEvidence: run.testEvidence } : {}),
