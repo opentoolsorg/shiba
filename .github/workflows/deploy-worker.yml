@@ -1,4 +1,4 @@
-name: Deploy worker (alchemy)
+name: Deploy worker
 
 on:
   # Every merge to main ships the web app + API to production. Docs- and
@@ -91,10 +91,14 @@ jobs:
           OPEN_CONNECTOR_WORKER: ${{ vars.OPEN_CONNECTOR_WORKER || '' }}
           BETTER_AUTH_URL: ${{ inputs.stage == 'dogfood' && format('https://shiba-ai-coworker-dogfood.{0}.workers.dev', secrets.WORKERS_SUBDOMAIN) || 'https://app.tryshiba.dev' }}
           DEPLOY_OPERATION: ${{ inputs.operation || 'deploy' }}
+        # The live and dogfood Workers are wrangler-managed (no Alchemy state
+        # exists for them, and the container app is wrangler's
+        # `<worker>-sandbox-do`), so CI deploys with the same engine. Wrangler
+        # keeps existing Worker secrets and vars (`keep_vars`), so it cannot
+        # wipe secrets that are not mapped here.
         run: |
-          node scripts/check-live-worker-secrets.mjs
           if [ "$DEPLOY_OPERATION" = "plan" ]; then
-            node scripts/deploy.mjs --stage="$ALCHEMY_STAGE" --plan
+            node scripts/deploy.mjs --stage="$ALCHEMY_STAGE" --wrangler --plan
           else
-            node scripts/deploy.mjs --stage="$ALCHEMY_STAGE"
+            node scripts/deploy.mjs --stage="$ALCHEMY_STAGE" --wrangler
           fi
