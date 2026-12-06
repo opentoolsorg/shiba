@@ -1465,6 +1465,8 @@ export function withResearchLedgerContract(input: CodingTaskInput): CodingTaskIn
   // contract instructions even when its stored template never embedded them.
   const canonical = expected.map((path) => (path.startsWith("out/") ? path.slice(4) : path));
   if (input.verifierKind !== "research_source_ledger" && !canonical.includes("research/sources.json")) return input;
+  // Role templates already embed the contract; appending it twice only bloats the task.
+  if (input.task.includes(RESEARCH_LEDGER_INSTRUCTIONS)) return input;
   return { ...input, task: `${input.task}\n\n${RESEARCH_LEDGER_INSTRUCTIONS}` };
 }
 
@@ -1474,6 +1476,7 @@ export function withMarketingClaimsContract(input: CodingTaskInput): CodingTaskI
   const expected = expectedDeliverablesSchema.parse(input.expectedDeliverables ?? []);
   const canonical = expected.map((path) => (path.startsWith("out/") ? path.slice(4) : path));
   if (input.verifierKind !== "marketing_claim_ledger" && !canonical.includes("marketing/claims.json")) return input;
+  if (input.task.includes(MARKETING_CLAIMS_INSTRUCTIONS)) return input;
   return { ...input, task: `${input.task}\n\n${MARKETING_CLAIMS_INSTRUCTIONS}` };
 }
 
