@@ -214,7 +214,7 @@ const RESULT: LocalRunResult = {
 
 describe("local run envelope task argument", () => {
   it("accepts an approved task longer than a path as its argv element", () => {
-    const task = "Draft the campaign. ".repeat(300);
+    const task = '/workspace/sb-long/ Show the literal ${SHIBA_LOCAL_RUN_ROOT}. '.repeat(100);
     expect(task.length).toBeGreaterThan(4_096);
     const envelope = buildLocalRunEnvelope({
       input: { sandboxId: "sb-long", repoUrl: "https://github.com/o/r", baseBranch: "main", task },
