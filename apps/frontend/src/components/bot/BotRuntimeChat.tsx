@@ -124,6 +124,9 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const [loadError, setLoadError] = useState<string | null>(null);
   const [replyAnnouncement, setReplyAnnouncement] = useState("");
   const loadRequest = useRef(0);
+  const mounted = useRef(true);
+  const currentDraftKey = useRef(draftKey);
+  currentDraftKey.current = draftKey;
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
   const replyFailedMessage = `${displayName} couldn't reply. Try again.`;
@@ -162,6 +165,13 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
       if (request === loadRequest.current) setLoading(false);
     }
   }, [conversationId, runtimePath, workspaceId]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!onDraftChange) setLocalDraft(runtimeDrafts.get(draftKey) ?? "");
@@ -257,6 +267,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
       try {
         const streamError = await consumeExecutionStream({ path: "/chat/stream/resume", body: { conversationId, executionId: running.id, afterSeq: 0 } }, running.id);
         if (streamError) setError(streamError);
+        else setReplyAnnouncement(`${displayName} replied.`);
         await finishTurn();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Runtime stream could not be resumed.");
@@ -265,7 +276,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         setBusy(false);
       }
     })();
-  }, [activeExecution, busy, consumeExecutionStream, conversationId, executions, finishTurn, loading]);
+  }, [activeExecution, busy, consumeExecutionStream, conversationId, displayName, executions, finishTurn, loading]);
 
   const send = async () => {
     const text = draft.trim();
@@ -281,15 +292,14 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     setPendingUser(runtimeMessage(`local-user-${Date.now()}`, "user", text));
     setStreamingText("");
     setToolEvents([]);
-    // A failed turn hands the typed text back unless the person already started a new draft.
+    // A transport failure hands the typed text back unless the person already started a new draft.
     const restoreDraft = () => {
-      if (!latestDraft.current.trim()) setDraft(text);
+      if (mounted.current && currentDraftKey.current === draftKey && !latestDraft.current.trim()) setDraft(text);
     };
     try {
       const streamError = await consumeExecutionStream({ path: "/chat/stream", body: { conversationId, message: text, mode: "chat" } });
       if (streamError) {
         setError(streamError);
-        restoreDraft();
       } else {
         setReplyAnnouncement(`${displayName} replied.`);
       }

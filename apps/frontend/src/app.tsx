@@ -6385,7 +6385,7 @@ export function App(): React.JSX.Element {
                         {conversationMode === "chat" ? (
                           <RemoteAgentStream stream={realtimeRemoteStream} />
                         ) : null}
-                        {privateDataEnabled && chatAgentName && conversationMode !== "chat" ? (
+                        {privateDataEnabled && chatAgentName ? (
                           <UiBlockQuestions
                             key={chatAgentName}
                             runId={chatAgentName}
