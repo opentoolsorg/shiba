@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   agent: {
     connectionError: null,
     identified: true,
+    name: "ada@example.com",
+    readyState: 1,
   },
   chat: {
     messages: [] as Array<{ id: string; role: string; parts: unknown[] }>,
