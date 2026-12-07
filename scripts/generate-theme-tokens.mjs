@@ -25,8 +25,8 @@ function colorAliases() {
   --text: var(--foreground);
   --ink-2: var(--muted);
   --muted-foreground-1: var(--muted);
-  --muted-foreground-2: var(--muted);
-  --muted-foreground-3: var(--muted-light);
+  --muted-foreground-2: var(--muted-light);
+  --muted-foreground-3: var(--muted-faint);
   --icon-muted: var(--muted);
   --knowledge-muted: var(--muted);
   --line: var(--border);

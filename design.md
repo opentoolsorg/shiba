@@ -9,6 +9,7 @@ colors:
     foreground: "#0a0a0a"
     muted: "#4a4d60"
     muted-light: "#636879"
+    muted-faint: "#8e94a6"
     border: "#dfe2ea"
     border-strong: "#c7ccd9"
     surface-elevated: "#ffffff"
@@ -28,8 +29,8 @@ colors:
     accent-tint-strong: "#cfc6ff"
     accent-soft: "rgba(59, 50, 232, 0.1)"
     spot: "#f0127f"
-    success: "#7CB342"
-    success-fg: "#4f7d1f"
+    success: "#10b981"
+    success-fg: "#047857"
     warning: "#f59e0b"
     warning-fg: "#b45309"
     danger: "#ef4444"
@@ -43,16 +44,17 @@ colors:
     canvas-deep: "#060607"
     foreground: "#f5f5f5"
     muted: "#a1a1aa"
-    muted-light: "#71717a"
+    muted-light: "#8a8a94"
+    muted-faint: "#62626d"
     border: "#27272a"
     border-strong: "#3f3f46"
     surface-elevated: "#111113"
     surface-muted: "#151518"
     surface-subtle: "#1c1c20"
     sidebar-surface: "#111113"
-    button-primary-bg: "#3b3b42"
-    button-primary-hover: "#484850"
-    button-primary-text: "#ededf0"
+    button-primary-bg: "#4a41f0"
+    button-primary-hover: "#5a52f2"
+    button-primary-text: "#ffffff"
     input-background: "#111113"
     input-border: "#62626d"
     accent: "#b1a6ff"
@@ -63,8 +65,8 @@ colors:
     accent-tint-strong: "#cfc6ff"
     accent-soft: "rgba(177, 166, 255, 0.14)"
     spot: "#f0127f"
-    success: "#7CB342"
-    success-fg: "#a6d785"
+    success: "#10b981"
+    success-fg: "#34d399"
     warning: "#f59e0b"
     warning-fg: "#fbbf24"
     danger: "#ef4444"
@@ -75,12 +77,12 @@ colors:
     scrim-foreground: "#ffffff"
 elevation:
   light:
-    card: "0 1px 2px rgba(5, 5, 7, 0.05), 0 18px 45px -30px rgba(5, 5, 7, 0.24)"
-    overlay: "0 10px 30px rgba(5, 5, 7, 0.12), 0 2px 8px rgba(5, 5, 7, 0.06)"
+    card: "0 1px 3px 0 rgba(5, 5, 7, 0.1), 0 1px 2px -1px rgba(5, 5, 7, 0.1)"
+    overlay: "0 10px 15px -3px rgba(5, 5, 7, 0.1), 0 4px 6px -4px rgba(5, 5, 7, 0.1)"
     overlayBlur: 6px
   dark:
-    card: "0 1px 2px rgba(0, 0, 0, 0.42), 0 18px 45px -30px rgba(0, 0, 0, 0.72)"
-    overlay: "0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28)"
+    card: "0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px -1px rgba(0, 0, 0, 0.4)"
+    overlay: "0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.5)"
     overlayBlur: 6px
 typography:
   display:
@@ -200,16 +202,21 @@ values, not token names.
 - `surface-muted` and `surface-subtle` separate nested regions without heavy
   borders.
 - `sidebar-surface` is the navigation fill.
-- `foreground` is primary text. `muted` and `muted-light` are secondary text.
+- `foreground` is primary text. Three muted levels, each distinct in both
+  themes: `muted` is secondary text (`--muted-foreground-1`), `muted-light` is
+  tertiary text (`--muted-foreground-2`), and `muted-faint` is placeholder,
+  disabled, and decorative marks only (`--muted-foreground-3`). `muted` and
+  `muted-light` are at least 4.5:1 on every surface; `muted-faint` is not
+  readable text.
 - `border` is reserved for inputs, the composer, and rare separation that fill
   cannot communicate.
 - `accent` is the one brand accent: indigo `#3b32e8` in light theme and tint
   `#b1a6ff` in dark theme for links, active states, key emphasis, and primary
-  calls to action. `accent-deep`, `accent-tint`, and `accent-tint-strong` are
+  calls to action (the dark-theme primary button keeps the indigo family: `#4a41f0` with white text). `accent-deep`, `accent-tint`, and `accent-tint-strong` are
   the only accent family extensions.
 - `spot` is magenta reserved for rare emphasis moments, never chrome or large
   fills.
-- `success`, `warning`, and `danger` carry status only. Use the paired `-fg`
+- `success` is a cool emerald green that sits with the indigo accent. `success`, `warning`, and `danger` carry status only. Use the paired `-fg`
   tokens for status text because the raw status fills are not always accessible
   text colors.
 - `provider-claude` and future provider colors exist only inside provider marks
@@ -248,9 +255,11 @@ or backdrop blur by default. Let the content hierarchy separate the header.
 ## Elevation & Depth
 
 Most in-page surfaces are flat or carry the soft card shadow. Use fill changes
-instead of resting borders. Use `shadow-card` for cards that need lift and
-`shadow-overlay` for menus, popovers, dialogs, sheets, and floating navigation.
-Floating overlays use exactly `--overlay-blur: 6px`. Focus rings remain visible
+instead of resting borders. Use `shadow-card` (Tailwind `shadow-sm` scale) for cards that need lift and
+`shadow-overlay` (Tailwind `shadow-lg` scale) for menus, popovers, dialogs, sheets, and floating navigation.
+Floating overlays use exactly `--overlay-blur: 6px`. The canonical pair is `--shadow-card` / `--shadow-overlay`; `--sh-card` and
+`--sh-overlay` are aliases kept for older dashboard code. Do not use shadow or
+glow as the primary affordance. Focus rings remain visible
 for keyboard focus.
 
 ## Shapes

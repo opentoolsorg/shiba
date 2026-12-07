@@ -6331,7 +6331,7 @@ export function App(): React.JSX.Element {
                       <details
                         className={`${runtimeMainEmployee || (taskHistoryItems.length === 0 && !taskHistoryLoading && !taskHistoryError) ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}
                       >
-                        <summary className="cursor-pointer select-none text-[12px] font-medium text-[var(--muted-foreground-3)] transition-colors hover:text-[var(--fg)]">
+                        <summary className="cursor-pointer select-none text-[12px] font-medium text-[var(--muted-foreground-2)] transition-colors hover:text-[var(--fg)]">
                           Task history · {taskHistoryItems.length}
                         </summary>
                         <div className="mt-3 max-h-[35vh] overflow-y-auto">
@@ -6554,7 +6554,7 @@ export function App(): React.JSX.Element {
                               type="button"
                               onClick={() => setShowClearModal(true)}
                               disabled={clearing || isSubmitting}
-                              className="text-[12px] text-[var(--muted-foreground-3)] hover:text-[var(--fg)] disabled:opacity-50"
+                              className="text-[12px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] disabled:opacity-50"
                             >
                               Clear conversation
                             </button>

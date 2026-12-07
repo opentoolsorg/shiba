@@ -585,7 +585,7 @@ select:focus-visible,
   font-family: var(--font-mono);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--muted-foreground-3);
+  color: var(--muted-foreground-2);
 }
 
 /* Status: data-status = backlog | todo | in_progress | in_review | done (hyphen forms too) */
