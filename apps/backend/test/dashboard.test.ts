@@ -266,10 +266,14 @@ describe("dashboard rendering", () => {
         decisions: {},
         onDecideApproval: vi.fn(),
         storedApprovals: [],
-        storedDecisions: {},
+        storedApprovalDecisions: {
+          decisions: {},
+          conflicts: {},
+          receipts: {},
+          decide: async () => ({ status: "ignored" as const }),
+        },
         decidedStoredApprovals: [],
         storedApprovalsError: null,
-        onDecideStoredApproval: vi.fn(),
       })
     );
     expect(approvalsMarkup).toContain("Approvals");

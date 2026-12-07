@@ -1,5 +1,6 @@
 import { CheckCheck, ChevronRight, PanelLeft, Search } from "lucide-react";
 import { type JSX, useMemo, useState } from "react";
+import type { StoredApprovalDecisions } from "../state/approvals";
 import type { StoredApproval } from "../types";
 import type { PendingApproval } from "../ui-helpers";
 import { ApprovalCard } from "./ApprovalCard";
@@ -14,11 +15,10 @@ export interface ApprovalsViewProps {
   decisions: Record<string, boolean>;
   onDecideApproval: (id: string, ok: boolean) => void;
   storedApprovals: StoredApproval[];
-  storedDecisions: Record<string, boolean>;
+  /** The approvals owner's decision state; cards decide through it. */
+  storedApprovalDecisions: StoredApprovalDecisions;
   decidedStoredApprovals: StoredApproval[];
   storedApprovalsError: string | null;
-  onDecideStoredApproval: (approval: StoredApproval, ok: boolean, claimAction?: "queue" | "new_branch" | "cancel") => void;
-  claimConflicts?: Record<string, { actorId: string; branch: string; repo: string; runId: string }>;
   orchestratorName?: string | null;
   onRefresh?: () => void;
   reviewAfterPublishById?: Record<string, boolean>;
@@ -47,11 +47,9 @@ export function ApprovalsView({
   decisions,
   onDecideApproval,
   storedApprovals,
-  storedDecisions,
+  storedApprovalDecisions,
   decidedStoredApprovals,
   storedApprovalsError,
-  onDecideStoredApproval,
-  claimConflicts,
   orchestratorName,
   onRefresh,
   reviewAfterPublishById,
@@ -65,6 +63,11 @@ export function ApprovalsView({
   onToggleSidebar,
   className = "",
 }: ApprovalsViewProps): JSX.Element {
+  const {
+    decisions: storedDecisions,
+    decide: onDecideStoredApproval,
+    conflicts: claimConflicts,
+  } = storedApprovalDecisions;
   const [outcomeFilter, setOutcomeFilter] = useState<OutcomeFilter>("all");
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -249,7 +252,7 @@ export function ApprovalsView({
                           decided={storedDecisions[approval.approvalId] !== undefined}
                           decision={storedDecisions[approval.approvalId]}
                           onDecide={onDecideStoredApproval}
-                          conflict={claimConflicts?.[approval.approvalId] ?? null}
+                          conflict={claimConflicts[approval.approvalId] ?? null}
                           onClaimChoice={(choice) => onDecideStoredApproval(approval, choice !== "cancel", choice)}
                         />
                       </div>

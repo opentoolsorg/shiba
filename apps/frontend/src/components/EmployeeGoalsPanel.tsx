@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
-import { storedApprovalInputHash } from "@shiba/shared";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from "react";
 import type {
   EmployeeGoalDetail,
   EmployeeGoalExecutionLaneKind,
   EmployeeGoalListItem,
   CustomAgentRoleTemplateId,
 } from "@shiba/shared";
+import type { StoredApproval } from "../types";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { GoalDeliverableVersions } from "./GoalDeliverableVersions";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunFailureDetails } from "./RunFailureDetails";
 import { StoredApprovalCard } from "./WorkspacePanel";
-import type { StoredApproval } from "../types";
+import { PERSONAL_APPROVAL_SCOPE, useApprovalsState, type ApprovalScope, type ClaimAction } from "../state/approvals";
 import { confirmAction } from "./ui/ConfirmDialog";
 
 const MUTED = "text-[var(--muted-foreground-2)]";
@@ -84,8 +84,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [goalApproval, setGoalApproval] = useState<StoredApproval | null>(null);
-  const [goalApprovalDecision, setGoalApprovalDecision] = useState<boolean | undefined>(undefined);
+  const decisionsInFlight = useRef(0);
 
   const initialPaths = useMemo(() => defaultPaths(employee.config.roleTemplateId, employee.config.expectedDeliverables), [employee.config.roleTemplateId, employee.config.expectedDeliverables]);
   const [outcome, setOutcome] = useState("");
@@ -159,45 +158,39 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
     return () => controller.abort();
   }, [selectedGoalId, workspaceId, refresh]);
 
-  useEffect(() => {
-    setGoalApproval(null);
-    setGoalApprovalDecision(undefined);
-    if (detail?.execution?.state !== "approval_pending") return;
-    const approvalId = detail.execution.approvalId;
-    const controller = new AbortController();
-    void fetch("/api/approvals", {
-      credentials: "same-origin", cache: "no-store", signal: controller.signal, headers: headers(workspaceId),
-    }).then(async (response) => {
-      const body = await readJson<{ approvals?: StoredApproval[] }>(response);
-      if (!controller.signal.aborted && response.ok) {
-        setGoalApproval(body.approvals?.find((approval) => approval.approvalId === approvalId) ?? null);
+  // Reads and decisions go through the one approvals owner, scoped to the
+  // same inbox the goal routes use, so this card gets the dashboard's input
+  // hash binding, claim-conflict handling and double-submit guard.
+  const approvalScope = useMemo<ApprovalScope>(
+    () => (workspaceId ? { kind: "team", workspaceId } : PERSONAL_APPROVAL_SCOPE),
+    [workspaceId],
+  );
+  const pendingApprovalId = detail?.execution?.state === "approval_pending" ? detail.execution.approvalId : null;
+  const goalApprovals = useApprovalsState(refresh, pendingApprovalId !== null, false, {
+    scope: approvalScope,
+    onDecisionOutcome: (outcome) => {
+      if (outcome.status === "conflict") setError("Someone is already working on this branch. Queue, start a new branch, or cancel.");
+      else if (outcome.status === "failed") setError(outcome.message);
+      else if (outcome.status === "recorded") {
+        setError(null);
+        setRefresh((value) => value + 1);
       }
-    }).catch(() => {});
-    return () => controller.abort();
-  }, [detail?.execution, workspaceId]);
+    },
+  });
+  const goalApproval = pendingApprovalId
+    ? goalApprovals.approvals.find((approval) => approval.approvalId === pendingApprovalId) ?? null
+    : null;
+  const goalApprovalDecision = goalApproval ? goalApprovals.decisions.decisions[goalApproval.approvalId] : undefined;
 
-  const decideGoalApproval = async (approval: StoredApproval, approved: boolean) => {
+  const decideGoalApproval = async (approval: StoredApproval, approved: boolean, claimAction?: ClaimAction) => {
+    decisionsInFlight.current += 1;
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch("/api/approvals", {
-        method: "POST", credentials: "same-origin", cache: "no-store", headers: headers(workspaceId, true),
-        body: JSON.stringify({
-          threadKey: approval.threadKey, approvalId: approval.approvalId, approved,
-          // Bind the decision to the frozen inputs the card rendered, exactly
-          // like the canonical dashboard path; without it these approvals are
-          // not hash-bound.
-          ...(storedApprovalInputHash(approval) ? { expectedInputHash: storedApprovalInputHash(approval) ?? undefined } : {}),
-        }),
-      });
-      const body = await readJson<{ result?: string }>(response);
-      if (!response.ok || body.result === "unknown") throw new Error(body.error ?? "Approval decision failed.");
-      setGoalApprovalDecision(approved);
-      setRefresh((value) => value + 1);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Approval decision failed.");
+      await goalApprovals.decisions.decide(approval, approved, claimAction);
     } finally {
-      setBusy(false);
+      decisionsInFlight.current -= 1;
+      setBusy(decisionsInFlight.current > 0);
     }
   };
 
@@ -401,8 +394,11 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
                 decided={goalApprovalDecision !== undefined}
                 decision={goalApprovalDecision}
                 onDecide={(approval, approved) => void decideGoalApproval(approval, approved)}
+                conflict={goalApprovals.decisions.conflicts[goalApproval.approvalId] ?? null}
+                onClaimChoice={(choice) => void decideGoalApproval(goalApproval, choice !== "cancel", choice)}
               /> : null}
-              {detail.execution.state === "approval_pending" && !goalApproval ? <p className={`text-xs ${MUTED}`}>The approval is queued. Open Approvals if it does not appear here.</p> : null}
+              {detail.execution.state === "approval_pending" && !goalApproval && goalApprovals.error ? <p role="alert" className="text-xs text-[var(--danger-fg)]">Approvals are unavailable: {goalApprovals.error}</p> : null}
+              {detail.execution.state === "approval_pending" && !goalApproval && !goalApprovals.error ? <p className={`text-xs ${MUTED}`}>The approval is queued. Open Approvals if it does not appear here.</p> : null}
               {detail.execution.summary ? <p className={`text-xs ${MUTED}`}>{detail.execution.summary}</p> : null}
               {detail.execution.error ? <p className="text-xs text-[var(--danger-fg)]">{detail.execution.error}</p> : null}
               {detail.execution.state === "failed" ? <RunFailureDetails detail={detail.execution.errorDetail} reason={detail.execution.error} /> : null}

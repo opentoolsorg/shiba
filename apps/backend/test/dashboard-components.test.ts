@@ -275,7 +275,12 @@ describe("dashboard components SSR (T14 sweep)", () => {
             threadKey: "mail-thread-1",
           },
         ],
-        storedDecisions: {},
+        storedApprovalDecisions: {
+          decisions: {},
+          conflicts: {},
+          receipts: {},
+          decide: async () => ({ status: "ignored" as const }),
+        },
         decidedStoredApprovals: [
           {
             approvalId: "apv-done",
@@ -289,7 +294,6 @@ describe("dashboard components SSR (T14 sweep)", () => {
           },
         ],
         storedApprovalsError: null,
-        onDecideStoredApproval: () => {},
       })
     );
     expect(html).toContain(">Approvals<");
