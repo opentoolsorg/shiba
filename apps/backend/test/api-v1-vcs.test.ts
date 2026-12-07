@@ -188,7 +188,6 @@ const cases: Array<[string, string, Opts?]> = [
   ["pr review retry get", "/threads/r1/pr/review/retry"],
   ["pr review retry with body", "/threads/r1/pr/review/retry", { method: "POST", body: json({ clientOperationId: "" }) }],
   ["pr review run missing", "/threads/r1/pr/review", { run: null }],
-  ["pr ready retry", "/threads/r1/pr/ready/retry", { method: "POST" }],
   ["pr review-loop get", "/threads/r1/pr/review-loop"],
   ["pr review-loop patch", "/threads/r1/pr/review-loop", { method: "PATCH", body: json({ enabled: true, autoMerge: false, pullRequestId: "p" }) }],
   ["pr review-loop patch empty", "/threads/r1/pr/review-loop", { method: "PATCH" }],
@@ -207,9 +206,6 @@ const cases: Array<[string, string, Opts?]> = [
   ["triage encoded ids", "/threads/r%201/pr/review/findings/f%2F1/triage", { method: "PATCH", body: "{}" }],
   ["triage bad thread encoding", "/threads/%E0/pr/review/findings/f1/triage", { method: "PATCH", body: "{}" }],
   ["triage bad finding encoding", "/threads/r1/pr/review/findings/%E0/triage", { method: "PATCH", body: "{}" }],
-  ["triage get", "/threads/r1/pr/review/findings/f1/triage"],
-  ["triage post", "/threads/r1/pr/review/findings/f1/triage", { method: "POST", body: "{}" }],
-  ["triage put", "/threads/r1/pr/review/findings/f1/triage", { method: "PUT", body: "{}" }],
 
   ["preview get", "/threads/r1/preview"],
   ["preview named", "/threads/r1/preview?name=web&port=3000"],
@@ -267,5 +263,17 @@ const cases: Array<[string, string, Opts?]> = [
 describe("v1 vcs group wire parity", () => {
   it.each(cases)("%s", async (_name, path, opts) => {
     expect(await call(path, opts)).toMatchSnapshot();
+  });
+});
+
+describe("v1 vcs group: paths the legacy regexes matched by accident", () => {
+  it("no longer serves /pr/ready/retry, which was an alias of /pr/ready", async () => {
+    expect(await call("/threads/r1/pr/ready/retry", { method: "POST" })).toMatchObject({ status: 404, body: { error: "Not found." } });
+  });
+  it("answers other methods on the triage path with 405 rather than a fallthrough 404", async () => {
+    for (const method of ["GET", "POST", "PUT"]) {
+      expect(await call("/threads/r1/pr/review/findings/f1/triage", { method, body: method === "GET" ? undefined : "{}" }))
+        .toMatchObject({ status: 405, body: { ok: false, error: "method_not_allowed" } });
+    }
   });
 });

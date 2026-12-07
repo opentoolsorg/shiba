@@ -1567,30 +1567,6 @@ exports[`v1 vcs group wire parity > pr ready not draft 1`] = `
 }
 `;
 
-exports[`v1 vcs group wire parity > pr ready retry 1`] = `
-{
-  "body": {
-    "ok": true,
-    "result": {
-      "changed": true,
-      "draft": false,
-      "number": 7,
-      "repoFullName": "acme/repo",
-      "state": "open",
-    },
-  },
-  "contentType": "application/json",
-  "forwarded": [
-    {
-      "body": null,
-      "method": "GET",
-      "path": "/api/runs/r1",
-    },
-  ],
-  "status": 200,
-}
-`;
-
 exports[`v1 vcs group wire parity > pr review get 1`] = `
 {
   "body": {
@@ -3285,17 +3261,6 @@ exports[`v1 vcs group wire parity > triage encoded ids 1`] = `
 }
 `;
 
-exports[`v1 vcs group wire parity > triage get 1`] = `
-{
-  "body": {
-    "error": "Not found.",
-  },
-  "contentType": "application/json",
-  "forwarded": [],
-  "status": 404,
-}
-`;
-
 exports[`v1 vcs group wire parity > triage malformed 1`] = `
 {
   "body": {
@@ -3305,27 +3270,5 @@ exports[`v1 vcs group wire parity > triage malformed 1`] = `
   "contentType": "application/json",
   "forwarded": [],
   "status": 400,
-}
-`;
-
-exports[`v1 vcs group wire parity > triage post 1`] = `
-{
-  "body": {
-    "error": "Not found.",
-  },
-  "contentType": "application/json",
-  "forwarded": [],
-  "status": 404,
-}
-`;
-
-exports[`v1 vcs group wire parity > triage put 1`] = `
-{
-  "body": {
-    "error": "Not found.",
-  },
-  "contentType": "application/json",
-  "forwarded": [],
-  "status": 404,
 }
 `;
