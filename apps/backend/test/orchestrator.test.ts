@@ -171,6 +171,30 @@ describe("local run cleanup", () => {
     return { records, fetch, dispatch };
   }
 
+  it.each([
+    { mailboxStatus: "claimed", expectedStatus: "cancelled", claimRetained: true },
+    { mailboxStatus: "settled", expectedStatus: "settled", claimRetained: false },
+  ] as const)("releases a local run's repo claim only after executor settlement ($mailboxStatus)", async ({
+    mailboxStatus, expectedStatus, claimRetained,
+  }) => {
+    const instance = agent();
+    const db = customAgentD1();
+    Object.assign(instance.env, { AGENT_AUDIT: db.database });
+    const approval = runApproval("approval-local-cancel");
+    const run = { ...retained(), runtime: "local" as const, approval };
+    const local = mailbox(instance, run, mailboxStatus);
+    instance.setState({ runs: [run] });
+    await claimRepoWork(repoClaimEnv(db), { workspaceId: "personal", repo: "o/r", branch: "main", runId: approval.approvalId, actorId: approval.decidedBy });
+
+    await instance.cancelRun(run.runId);
+
+    expect(instance.state.runs[0]?.status).toBe("cancelled");
+    expect(local.records.get(`run:${run.sandboxId}`)).toMatchObject({ status: expectedStatus });
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.toEqual(
+      claimRetained ? expect.objectContaining({ runId: approval.approvalId }) : null,
+    );
+  });
+
   it("prunes another actor's copied leak using positive mailbox identity without a retained local run", async () => {
     const instance = agent();
     const run = { ...retained("completed"), runtime: "local" as const };
@@ -463,6 +487,31 @@ describe("terminal run release order", () => {
       finishDestroy();
       await cancellation;
     }
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.toBeNull();
+  });
+
+  it("keeps a budget-held run's repo claim after teardown until the run is cancelled", async () => {
+    const instance = agent();
+    const db = customAgentD1();
+    Object.assign(instance, { name: owner });
+    Object.assign(instance.env, { AGENT_AUDIT: db.database });
+    const approval = runApproval("approval-budget-hold");
+    const run: DelegatedRun = { ...retained(), signals: [{ kind: "sandbox.ready", at: Date.now() }], approval };
+    instance.setState({ runs: [run] });
+    await claimRepoWork(repoClaimEnv(db), { workspaceId: "personal", repo: "o/r", branch: "main", runId: approval.approvalId, actorId: owner });
+    const host = instance as unknown as {
+      holdRunForBudget(run: DelegatedRun, periods: "run"[], now: number): Promise<void>;
+    };
+
+    await host.holdRunForBudget(run, ["run"], Date.now());
+
+    expect(mocks.destroy).toHaveBeenCalledOnce();
+    expect(instance.state.runs[0]).toMatchObject({ status: "pending", budgetHold: { blockedPeriods: ["run"] } });
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.toMatchObject({ runId: approval.approvalId });
+
+    await instance.cancelRun(run.runId);
+
+    expect(instance.state.runs[0]?.status).toBe("cancelled");
     await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.toBeNull();
   });
 });
