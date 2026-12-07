@@ -8,6 +8,9 @@ export interface OnboardingDraft {
   schemaVersion: 2;
   version: number;
   currentStep: OutcomeStepId;
+  heardFrom: string;
+  name: string;
+  team: string;
   goal: string;
   audience: string;
   acceptance: string;
@@ -41,7 +44,7 @@ export function isOnboardingDraftRef(value: unknown): value is OnboardingDraftRe
 }
 
 export const EMPTY_ONBOARDING_DRAFT: OnboardingDraft = {
-  schemaVersion: 2, sourceRefs: [], version: 0, currentStep: "goal", goal: "", audience: "", acceptance: "", roleAnswer: "", helpAnswer: "",
+  schemaVersion: 2, sourceRefs: [], version: 0, currentStep: "goal", heardFrom: "", name: "", team: "", goal: "", audience: "", acceptance: "", roleAnswer: "", helpAnswer: "",
   employeeAnswer: "", contextAnswer: "", connectionAnswer: "", employeeId: null, employeeVersion: null,
   employeeTemplateId: null, employeeTemplateVersion: null, sourceIds: [], completedSteps: [], skippedSteps: [], preparedAt: null,
 };
