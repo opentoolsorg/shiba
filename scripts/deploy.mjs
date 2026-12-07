@@ -28,6 +28,19 @@ export function options(args, env) {
   if (args.includes("--wrangler") && (stage.startsWith("pr-") || operation === "destroy")) throw new Error("Wrangler fallback is live/dogfood deploy or plan only");
   return { stage: stage === "prod" ? "live" : stage, operation };
 }
+export function wranglerDeployConfig(config, { sandboxImage, canvasOwners }, name = "config") {
+  const next = structuredClone(config);
+  if (sandboxImage) {
+    const sandbox = next.containers?.find((container) => container.class_name === "Sandbox");
+    if (!sandbox?.images?.sandbox) throw new Error(`No Sandbox image entry in ${name}`);
+    sandbox.images.sandbox = { image: sandboxImage };
+  }
+  if (canvasOwners) next.vars = { ...next.vars, SLACK_CANVAS_OWNERS: canvasOwners };
+  return next;
+}
+export function shouldBuild({ operation, wrangler, skipBuild }) {
+  return (operation === "deploy" || wrangler) && !skipBuild;
+}
 export function normalizePlanValue(v, runtime, key = "") {
   const { Output, Resource, Redacted, Effect } = runtime;
   const normalize = (x, k = key) => normalizePlanValue(x, runtime, k);
@@ -75,7 +88,7 @@ export async function main(args = process.argv.slice(2)) {
     pr: JSON.parse(command("gh", ["pr", "view", stage.slice(3), "--repo", process.env.GITHUB_REPOSITORY,
       "--json", "number,state,headRefOid,headRepository,labels"])) });
   if (preview) validateContext(context());
-  if ((operation === "deploy" || wrangler) && !args.includes("--skip-build")) {
+  if (shouldBuild({ operation, wrangler, skipBuild: args.includes("--skip-build") })) {
     // Build without deployment or application credentials, just as in CI.
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(PATH|HOME|CI|TMPDIR|NODE_OPTIONS|PNPM_HOME)$/.test(k)));
     console.log(command("pnpm", ["build"], env));
@@ -115,12 +128,7 @@ export async function main(args = process.argv.slice(2)) {
       const { default: ts } = await import("typescript");
       const parsed = ts.parseConfigFileTextToJson(config, readFileSync(resolve(root, config), "utf8"));
       if (parsed.error) throw new Error(`Cannot parse ${config}: ${ts.flattenDiagnosticMessageText(parsed.error.messageText, "\n")}`);
-      if (sandboxImage) {
-        const sandbox = parsed.config.containers?.find((container) => container.class_name === "Sandbox");
-        if (!sandbox?.images?.sandbox) throw new Error(`No Sandbox image entry in ${config}`);
-        sandbox.images.sandbox = { image: sandboxImage };
-      }
-      if (canvasOwners) parsed.config.vars.SLACK_CANVAS_OWNERS = canvasOwners;
+      parsed.config = wranglerDeployConfig(parsed.config, { sandboxImage, canvasOwners }, config);
       // Wrangler resolves entrypoints and assets relative to the config.
       deployConfig = `apps/backend/.wrangler-deploy-${randomUUID()}.jsonc`;
       writeFileSync(resolve(root, deployConfig), JSON.stringify(parsed.config), { flag: "wx" });

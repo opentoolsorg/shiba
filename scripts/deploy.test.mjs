@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { options } from "./deploy.mjs";
+import { options, shouldBuild, wranglerDeployConfig } from "./deploy.mjs";
+import ts from "typescript";
 import { identities } from "./preview-guard.mjs";
 
 for (const stage of ["prod", "live", "dogfood", "pr-1", "pr-277"]) {
@@ -28,6 +29,32 @@ test("Wrangler fallback cannot deploy previews or destroy any stage", () => {
   assert.throws(() => options(["--stage=pr-277", "--wrangler"], {}), /fallback/);
   assert.throws(() => options(["--stage=prod", "--wrangler", "--destroy"], {}), /fallback/);
   assert.equal(options(["--stage=dogfood", "--wrangler", "--plan"], {}).operation, "plan");
+});
+const wranglerConfig = (name) => ts.parseConfigFileTextToJson(name, readFileSync(new URL(`../apps/backend/${name}`, import.meta.url), "utf8")).config;
+test("Wrangler deploy carries the Slack canvas ownership policy into both stage configs", () => {
+  const policy = JSON.stringify([{ team: "T1", owners: ["U1"] }]);
+  for (const name of ["wrangler.jsonc", "wrangler.dogfood.jsonc"]) {
+    const config = wranglerConfig(name);
+    assert.equal(wranglerDeployConfig(config, { canvasOwners: policy }, name).vars.SLACK_CANVAS_OWNERS, policy);
+    assert.equal(wranglerDeployConfig(config, {}, name).vars.SLACK_CANVAS_OWNERS, config.vars.SLACK_CANVAS_OWNERS);
+    assert.equal(config.vars.SLACK_CANVAS_OWNERS, "[]");
+  }
+});
+test("Wrangler deploy replaces the Sandbox container image with the supplied prebuilt image", () => {
+  const image = `registry.cloudflare.com/${"a".repeat(32)}/sandbox@sha256:${"b".repeat(64)}`;
+  for (const name of ["wrangler.jsonc", "wrangler.dogfood.jsonc"]) {
+    const config = wranglerConfig(name);
+    const next = wranglerDeployConfig(config, { sandboxImage: image }, name);
+    assert.deepEqual(next.containers.find((c) => c.class_name === "Sandbox").images.sandbox, { image });
+    assert.deepEqual(wranglerDeployConfig(config, {}, name).containers, config.containers);
+  }
+  assert.throws(() => wranglerDeployConfig({ containers: [] }, { sandboxImage: image }, "x"), /No Sandbox image entry in x/);
+});
+test("Wrangler plans build the app assets first, like deploys", () => {
+  assert.equal(shouldBuild({ operation: "plan", wrangler: true, skipBuild: false }), true);
+  assert.equal(shouldBuild({ operation: "deploy", wrangler: true, skipBuild: false }), true);
+  assert.equal(shouldBuild({ operation: "plan", wrangler: false, skipBuild: false }), false);
+  assert.equal(shouldBuild({ operation: "plan", wrangler: true, skipBuild: true }), false);
 });
 for (const script of ["ephemeral-stack.mjs", "preview-update-existing.mjs"]) {
   test(`${script} cannot execute its former deploy path`, () => {
