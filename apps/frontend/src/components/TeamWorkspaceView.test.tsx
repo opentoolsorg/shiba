@@ -209,7 +209,11 @@ describe("team workspace settings", () => {
     const url = new URL(copied);
     expect(url.search).toBe("?view=team&invite=1");
     expect(url.hash).toBe("#invite=raw-token");
-    expect(localStorage.length).toBe(0);
+    // The raw token must never persist in storage; onboarding checklist progress keys may.
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      expect(key === null ? null : localStorage.getItem(key)).not.toContain("raw-token");
+    }
     await waitFor(() =>
       expect(
         (

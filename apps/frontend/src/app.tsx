@@ -175,6 +175,7 @@ import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
 import { EMPTY_ONBOARDING_DRAFT, OUTCOME_STEPS, nextUnresolvedOnboardingStep, type OnboardingDraftPatch, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
 import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
+import { CHECKLIST_ITEMS, enableChecklist, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
 import {
   type FirstRunProgressUpdate,
   OnboardingProgressClient,
@@ -182,7 +183,7 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { useProjectWorkspaceRoute } from "./project-links";
-import { CHECKLIST_ITEMS, enableChecklist, markChecklistDone, type ChecklistItemId } from "./onboarding-checklist";
+import { CHECKLIST_ITEMS, enableChecklist, markChecklistDone, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
  * Complete End-to-End Shiba Dashboard.
@@ -5077,8 +5078,10 @@ export function App(): React.JSX.Element {
   if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
   // A paired machine is the installed desktop/companion app; pairing is real state, a click is not.
   if (pairedLocalComputers.length > 0) checklistDerived.push("desktop");
+  const teamFirstChecklist = firstRunProgress?.draftTask?.team === "With a team" || Boolean(teamWorkspaceId);
   const openChecklistItem = (id: ChecklistItemId) => {
     if (id === "first-task") openFirstRun();
+    else if (id === "invite") openView("team");
     else if (id === "provider") openView("providers");
     else if (id === "employee") openView("custom-agents");
     else if (id === "slack") openView("integrations");
@@ -5128,7 +5131,7 @@ export function App(): React.JSX.Element {
             onOpenItem={openChecklistItem}
             // Automations are personal-only and Slack installation is team-only; omit steps that
             // could never finish in the active scope.
-            items={CHECKLIST_ITEMS.filter((item) => (teamWorkspaceId ? item.id !== "automations" : item.id !== "slack"))}
+            items={orderChecklistItems(teamFirstChecklist).filter((item) => (teamWorkspaceId ? item.id !== "automations" : item.id !== "slack"))}
           />
         }
         pendingApprovalCount={
