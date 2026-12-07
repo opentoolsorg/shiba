@@ -1,5 +1,5 @@
 import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
-import { ArrowUp, AtSign, BookOpen, Globe2, ListEnd, LoaderCircle, Mic, Monitor, Paperclip, Pencil, Plus, Square, X } from "lucide-react";
+import { ArrowUp, AtSign, BookOpen, Globe2, ListChecks, ListEnd, LoaderCircle, Mic, Monitor, Paperclip, Pencil, Plus, Square, X } from "lucide-react";
 import type { ChatLookupId, ChatLookupOption } from "../chat-lookups";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import type { MenuController } from "@ui-sdk/react/menu";
@@ -143,7 +143,7 @@ export function ChatMessageComposer({
             onSubmit(event, { computerRunId });
           } else onSubmit(event);
         }}
-        className="w-full [container-type:inline-size] rounded-[var(--radius-card-lg)] border border-[var(--input-border)] bg-[var(--input)] shadow-composer flex flex-col gap-0.5 px-2 py-2 relative group focus-within:border-[var(--ring)] transition-colors"
+        className="w-full [container-type:inline-size] rounded-[24px] border border-[var(--input-border)] bg-[var(--input)] shadow-composer flex flex-col gap-1 px-2.5 pt-2 pb-2 relative group transition-[border-color,box-shadow] focus-within:border-[color-mix(in_oklch,var(--ring)_60%,var(--input-border))] focus-within:shadow-[0_0_0_4px_color-mix(in_oklch,var(--ring)_14%,transparent),0_8px_24px_-12px_color-mix(in_oklch,var(--fg)_18%,transparent)]"
       >
         {queue && queue.items.length > 0 ? (
           <div role="group" aria-label="Queued messages" data-testid="chat-queue" className="flex flex-col gap-0.5 border-b border-[var(--line)] pb-2">
@@ -196,7 +196,7 @@ export function ChatMessageComposer({
           placeholder={placeholder}
           rows={1}
           maxLength={8000}
-          className="max-h-40 min-h-12 w-full min-w-0 resize-none bg-transparent px-2 py-2.5 text-sm leading-5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:opacity-60 focus:ring-1 focus:ring-[var(--ring)]"
+          className="max-h-48 min-h-14 w-full min-w-0 resize-none bg-transparent px-2 pt-2 pb-1 text-[15px] leading-6 text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:opacity-60"
         />
         <div className="flex items-center gap-1 px-0.5 text-[var(--muted-foreground-1)]">
           <Menu>
@@ -294,7 +294,7 @@ export function ChatMessageComposer({
                 <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
                 {agentName} is responding
               </span>
-            ) : "Enter to send · Shift+Enter for a new line"}
+            ) : null}
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {failed ? (
@@ -324,17 +324,18 @@ export function ChatMessageComposer({
                 type="button"
                 onClick={onPrepareWork}
                 disabled={busy || streaming || !value.trim()}
-                title="Review this draft's target, employee and instructions in Work. Execution requires human approval."
-                className="inline-flex min-h-8 items-center rounded-full px-2.5 text-[12px] font-medium text-[var(--text-link)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11"
+                title="Review the employee, target and instructions before anything runs. Execution requires human approval."
+                className="inline-flex min-h-9 min-w-9 justify-center items-center gap-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-2.5 [@container(min-width:26rem)]:px-3 text-[13px] font-medium text-[var(--fg)] transition-colors hover:border-[color-mix(in_oklch,var(--primary)_40%,var(--border-1))] hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11"
               >
-                Review as work
+                <ListChecks className="size-3.5" aria-hidden="true" />
+                <span className="sr-only [@container(min-width:26rem)]:not-sr-only">Turn into task</span>
               </button>
             ) : null}
             <button
               type="submit"
               disabled={value.trim() === "" || (streaming ? !queue : busy)}
               title={streaming && queue ? "Queue this message to send when the response finishes" : undefined}
-              className="inline-flex size-11 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
               aria-label={streaming && queue ? "Queue message" : "Send message"}
             >
               <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />

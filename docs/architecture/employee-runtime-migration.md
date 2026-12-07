@@ -178,6 +178,9 @@ Remaining:
   the compatibility lane so profile edits do not hide their history; Work mode,
   teams, and default threads remain on the compatibility orchestrator until
   their migration lanes are verified.
+- **Turn into task** in a personal runtime thread opens the approval-gated
+  Work composer with the current draft. **Back to chat** returns to the same
+  thread with the draft intact; neither action starts a run.
 - Make streams resumable after disconnects through the Agents SDK chat patterns
   or an equivalent checkpointed transport. Implemented first slice: streamed
   events now carry durable sequence IDs in EmployeeRuntime SQLite, network
