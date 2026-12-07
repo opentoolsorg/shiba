@@ -27,6 +27,25 @@ exports[`v1 threads and messages group (frozen wire format) > DELETE /threads/r1
 }
 `;
 
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/%2541/export undefined 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/%2541",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
 exports[`v1 threads and messages group (frozen wire format) > GET /threads/%E0/export undefined 1`] = `
 {
   "body": {
@@ -66,6 +85,25 @@ exports[`v1 threads and messages group (frozen wire format) > GET /threads/%E0/q
     "content-type": "application/json",
   },
   "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/a%2Fb/messages undefined 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/a%2Fb",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
 }
 `;
 
@@ -741,6 +779,19 @@ exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/me
 }
 `;
 
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages/ undefined 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
 exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?activityLimit=x undefined 1`] = `
 {
   "body": {
@@ -1079,6 +1130,25 @@ exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/%E0
 }
 `;
 
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/a%2Fb {"archived":true} 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/a%2Fb",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
 exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/boom {"archived":true} 1`] = `
 {
   "body": "store down",
@@ -1233,6 +1303,27 @@ exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 
 `;
 
 exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"archived":false} 1`] = `
+{
+  "body": {
+    "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"archived":true,"archived":false} 1`] = `
 {
   "body": {
     "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry.",
@@ -1707,6 +1798,19 @@ exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 
 }
 `;
 
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1/ {} 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
 exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1/questions/a1 {} 1`] = `
 {
   "body": {
@@ -1746,6 +1850,25 @@ exports[`v1 threads and messages group (frozen wire format) > POST /threads/%E0/
     "content-type": "application/json",
   },
   "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/a%2Fb/questions/c%2Fd {} 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/a%2Fb",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
 }
 `;
 

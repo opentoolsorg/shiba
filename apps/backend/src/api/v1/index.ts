@@ -20,13 +20,14 @@ export async function handleApiV1(
   request: Request,
   env: Env,
   principal: V1Principal,
-  execution?: ExecutionContext,
+  execution: ExecutionContext | undefined,
+  forward: V1RequestServices["forward"],
 ): Promise<Response | null> {
   const owned = ownedV1Path(new URL(request.url).pathname);
   if (!owned) return null;
-  if (!owned.methods.has(request.method)) return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+  if (!owned.methods.has(request.method)) return owned.legacyMethods.has(request.method) ? null : Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
   // The router rejects malformed percent-encoding itself; keep the documented 400 body.
   try { decodeURIComponent(new URL(request.url).pathname); }
-  catch { return Response.json({ ok: false, error: "invalid_operation" }, { status: 400 }); }
-  return handle(request, { env, principal, ...(execution ? { execution } : {}) });
+  catch { return Response.json({ ok: false, error: new URL(request.url).pathname.startsWith("/api/v1/threads/") ? "invalid_thread" : "invalid_operation" }, { status: 400 }); }
+  return handle(request, { env, principal, forward, ...(execution ? { execution } : {}) });
 }

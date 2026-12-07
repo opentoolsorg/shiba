@@ -21,9 +21,9 @@ const runs: Record<string, DelegatedRun> = {
   failarchive: { ...run, runId: "failarchive" },
 };
 const env = { CODING_MODEL: "x" } as unknown as Env;
-const principal = (scopes = ["api:read", "api:write"]): V1Principal => ({ principal: "user-1", orgId: "org-1", scopes });
+const principal = (scopes: V1Principal["scopes"] = ["api:read", "api:write"]): V1Principal => ({ principal: "user-1", orgId: "org-1", scopes });
 
-async function call(path: string, method = "GET", body?: string, scopes?: string[]) {
+async function call(path: string, method = "GET", body?: string, scopes?: V1Principal["scopes"]) {
   const forwarded: Array<{ method: string; path: string; body: string }> = [];
   const getStub = async () => ({ fetch: async (request: Request) => {
     const url = new URL(request.url);
@@ -52,7 +52,7 @@ async function call(path: string, method = "GET", body?: string, scopes?: string
 }
 
 const cursor = btoa(JSON.stringify({ id: "r1:assistant", createdAt: new Date(4000).toISOString() })).replace(/=+$/, "");
-const cases: Array<[string, string, string?, string[]?]> = [
+const cases: Array<[string, string, string?, V1Principal["scopes"]?]> = [
   ["GET", "/threads/r1/messages"], ["GET", "/threads/r1/messages?limit=1"], ["GET", `/threads/r1/messages?cursor=${cursor}`],
   ["GET", "/threads/r1/messages?cursor=bad"], ["GET", "/threads/r1/messages?limit=0"], ["GET", "/threads/r1/messages?limit=abc"],
   ["GET", "/threads/r1/messages?activityLimit=x"], ["GET", "/threads/r1/messages?limit=1&limit=2"], ["GET", "/threads/r1/messages?limit=9999"],
@@ -81,6 +81,8 @@ const cases: Array<[string, string, string?, string[]?]> = [
   ["PATCH", "/threads/missing", '{"archived":true}'], ["PATCH", "/threads/missing", "{bad"], ["PATCH", "/threads/boom", '{"archived":true}'],
   ["PATCH", "/threads/failarchive", '{"archived":true}'], ["PATCH", "/threads/%E0", "{}"], ["PATCH", "/threads/nosummary", '{"archived":true}'],
   ["GET", "/threads/r1"], ["GET", "/threads/missing"], ["DELETE", "/threads/r1"], ["PUT", "/threads/r1", "{}"], ["POST", "/threads/r1", "{}"],
+  ["GET", "/threads/a%2Fb/messages"], ["GET", "/threads/%2541/export"], ["GET", "/threads/r1/messages/"], ["PATCH", "/threads/a%2Fb", '{"archived":true}'],
+  ["POST", "/threads/a%2Fb/questions/c%2Fd", "{}"], ["PATCH", "/threads/r1/", "{}"], ["PATCH", "/threads/r1", '{"archived":true,"archived":false}'],
   ["PATCH", "/threads/r1", '{"archived":true}', ["api:read"]], ["GET", "/threads/r1/messages", undefined, []],
 ];
 

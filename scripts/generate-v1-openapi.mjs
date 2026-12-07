@@ -17,6 +17,11 @@ const { v1EffectOpenApi } = await jiti.import(resolve(root, "apps/backend/src/ap
 
 const baseText = readFileSync(specPath, "utf8");
 const base = JSON.parse(baseText);
+// Operations from an earlier generation are rebuilt below, so a renamed or removed Effect path cannot linger.
+for (const [path, item] of Object.entries(base.paths ?? {})) {
+  const kept = Object.fromEntries(Object.entries(item).filter(([, operation]) => operation?.["x-generated-by"] !== "effect-httpapi"));
+  if (Object.keys(kept).length) base.paths[path] = kept; else delete base.paths[path];
+}
 // Effect owns the paths its contract declares (relative to the `/api/v1` server URL). An entry
 // without the generated marker is hand-written; two sources for one path must fail, not overwrite.
 const prefix = "/api/v1";
@@ -28,15 +33,18 @@ const effectPaths = Object.fromEntries(Object.entries(v1EffectOpenApi.paths ?? {
   [path.startsWith(prefix) ? path.slice(prefix.length) : path, withGlobalSecurity(item)]));
 const effectSchemas = v1EffectOpenApi.components?.schemas ?? {};
 const conflicts = [
-  ...Object.keys(effectPaths).filter((path) => path in (base.paths ?? {})
-    && !Object.values(base.paths[path]).every((operation) => operation?.["x-generated-by"] === "effect-httpapi")),
+  ...Object.entries(effectPaths).flatMap(([path, item]) => Object.keys(item)
+    .filter((method) => base.paths?.[path]?.[method] && base.paths[path][method]["x-generated-by"] !== "effect-httpapi")
+    .map((method) => `${method.toUpperCase()} ${path}`)),
   ...Object.keys(effectSchemas).filter((name) => name in (base.components?.schemas ?? {}) && JSON.stringify(base.components.schemas[name]) !== JSON.stringify(effectSchemas[name])),
 ];
 if (conflicts.length) {
   console.error(`Declared by both the Effect contract and the hand-written spec: ${conflicts.join(", ")}. Remove the hand-written entry.`);
   process.exit(1);
 }
-base.paths = { ...(base.paths ?? {}), ...v1MobileOpenApiAddition.paths, ...effectPaths };
+base.paths = { ...(base.paths ?? {}), ...v1MobileOpenApiAddition.paths };
+// A path may mix methods: legacy operations stay hand-written until their group moves to Effect.
+for (const [path, item] of Object.entries(effectPaths)) base.paths[path] = { ...(base.paths[path] ?? {}), ...item };
 base.components = base.components ?? {};
 base.components.schemas = { ...(base.components.schemas ?? {}), ...v1MobileOpenApiAddition.schemas, ...effectSchemas };
 base.components.securitySchemes = {

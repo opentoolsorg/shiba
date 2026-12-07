@@ -9,6 +9,7 @@ import type { V1Principal } from "../src/v1-auth.js";
 const services = (id: string): V1RequestServices => ({
   env: { CODING_MODEL: id } as unknown as Env,
   principal: { principal: id, orgId: `org-${id}`, scopes: ["api:read"] } as V1Principal,
+  forward: async () => new Response(null),
 });
 
 function harness(options: { failBuilds?: number; gate?: Deferred.Deferred<void> } = {}) {
