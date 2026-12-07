@@ -1,6 +1,7 @@
 import { Loader2, Plus } from "lucide-react";
 import type React from "react";
 import { useId, useRef, useState } from "react";
+import { isImeComposing } from "../ime";
 import type { WorkTaskPatch } from "../work-mutations";
 
 export interface WorkQuickAddProps {
@@ -69,7 +70,7 @@ export function WorkQuickAdd({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !isImeComposing(e.nativeEvent)) {
       e.preventDefault();
       void submit();
     } else if (e.key === "Escape") {

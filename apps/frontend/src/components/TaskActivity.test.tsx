@@ -92,4 +92,17 @@ describe("TaskActivity", () => {
     fireEvent.click(button);
     expect(onComment).toHaveBeenCalledWith("line one");
   });
+
+  it("ignores the Safari IME commit Enter (keyCode 229) and sends plain Enter", () => {
+    const onComment = vi.fn();
+    render(<TaskActivity task={{ updatedAt: Date.now() }} onComment={onComment} />);
+
+    const box = screen.getByRole("textbox", { name: "Leave a comment" });
+    fireEvent.change(box, { target: { value: "Looks good" } });
+    fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
+    expect(onComment).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(box, { key: "Enter", keyCode: 13 });
+    expect(onComment).toHaveBeenCalledWith("Looks good");
+  });
 });

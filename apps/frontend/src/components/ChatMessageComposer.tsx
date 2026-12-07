@@ -2,6 +2,7 @@ import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefO
 import { ArrowUp, AtSign, BookOpen, Globe2, ListEnd, LoaderCircle, Mic, Monitor, Paperclip, Pencil, Plus, Square, X } from "lucide-react";
 import type { ChatLookupId, ChatLookupOption } from "../chat-lookups";
 import { useVoiceInput } from "../hooks/useVoiceInput";
+import { isImeComposing } from "../ime";
 import type { MenuController } from "@ui-sdk/react/menu";
 import { Menu, MenuCheckboxItem, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/Menu";
 
@@ -112,7 +113,7 @@ export function ChatMessageComposer({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event.nativeEvent)) {
       event.preventDefault();
       if (streaming) {
         enqueueDraft();
