@@ -45,7 +45,7 @@ function Shell({ item, selectMode, selected, onToggle, className, children }: Pi
     {children}
     {selectMode ? <>
       <button type="button" aria-pressed={selected} aria-label={`Select ${item.title}`} onClick={onToggle} className="absolute inset-0 z-10 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-3)]" />
-      <span aria-hidden="true" className={`pointer-events-none absolute right-2 top-2 z-20 inline-flex size-5 items-center justify-center rounded-full border ${selected ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]" : "border-[var(--border-3)] bg-[var(--overlay-media)]"}`}>{selected ? <Check size={12} /> : null}</span>
+      <span aria-hidden="true" className={`pointer-events-none absolute right-2 top-2 z-20 inline-flex size-5 items-center justify-center rounded-full border ${selected ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]" : "border-[var(--border-3)] bg-[var(--overlay-media)]"}`}>{selected ? <Check size={12} /> : null}</span>
     </> : null}
   </div>;
 }
