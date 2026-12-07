@@ -65,7 +65,7 @@ describe("v1 runs group", () => {
     expect(await fixture(withFiles).call("/threads/r1/run-state")).toMatchSnapshot();
   });
   it("validates run list query", async () => {
-    for (const query of ["limit=0", "limit=101", "limit=abc", "limit=", "limit=-1", "cursor=x", "cursor=", "limit=5&unknown=1"]) {
+    for (const query of ["limit=0", "limit=101", "limit=abc", "limit=", "limit=-1", "cursor=x", "cursor=", "limit=5&unknown=1", "limit=1&limit=500", "limit=500&limit=1", "limit=%20"]) {
       expect(await fixture().call(`/threads/r1/runs?${query}`), query).toMatchSnapshot(query);
     }
   });
@@ -90,7 +90,7 @@ describe("v1 runs group", () => {
     expect(await f.call("/threads/r1/runs/r1/activity?limit=1&cursor=r1%3Asignal%3A0")).toMatchSnapshot();
     expect(await f.call("/threads/r1/runs/r1/activity?cursor=r1%3Asignal%3A1")).toMatchSnapshot();
     expect(await f.call("/threads/r1/runs/r1/activity?cursor=foreign")).toMatchSnapshot();
-    for (const query of ["limit=0", "limit=101", "limit=abc", "pagination=offset", "limit=1&pagination="]) {
+    for (const query of ["limit=0", "limit=101", "limit=abc", "pagination=offset", "limit=1&pagination=", "limit=1&limit=500", "pagination=cursor&pagination=offset", "limit=2&limit=x"]) {
       expect(await f.call(`/threads/r1/runs/r1/activity?${query}`), query).toMatchSnapshot(query);
     }
     expect(await fixture({ ...run, signals: [] }).call("/threads/r1/runs/r1/activity")).toMatchSnapshot();

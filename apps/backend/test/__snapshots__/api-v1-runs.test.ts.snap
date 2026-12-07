@@ -277,6 +277,33 @@ exports[`v1 runs group > pages activity > limit=0 1`] = `
 }
 `;
 
+exports[`v1 runs group > pages activity > limit=1&limit=500 1`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": 1000,
+    "hasMore": true,
+    "items": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "description": "sandbox.ready",
+        "id": "r1:signal:0",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "sandbox.ready",
+      },
+    ],
+    "nextCursor": "r1:signal:0",
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
 exports[`v1 runs group > pages activity > limit=1&pagination= 1`] = `
 {
   "body": {
@@ -285,6 +312,43 @@ exports[`v1 runs group > pages activity > limit=1&pagination= 1`] = `
   },
   "contentType": "application/json",
   "status": 400,
+}
+`;
+
+exports[`v1 runs group > pages activity > limit=2&limit=x 1`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": 1000,
+    "hasMore": false,
+    "items": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "description": "sandbox.ready",
+        "id": "r1:signal:0",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "sandbox.ready",
+      },
+      {
+        "createdAt": "1970-01-01T00:00:03.000Z",
+        "description": "harness.started",
+        "id": "r1:signal:1",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "harness.started",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
 }
 `;
 
@@ -307,6 +371,43 @@ exports[`v1 runs group > pages activity > limit=abc 1`] = `
   },
   "contentType": "application/json",
   "status": 400,
+}
+`;
+
+exports[`v1 runs group > pages activity > pagination=cursor&pagination=offset 1`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": 1000,
+    "hasMore": false,
+    "items": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "description": "sandbox.ready",
+        "id": "r1:signal:0",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "sandbox.ready",
+      },
+      {
+        "createdAt": "1970-01-01T00:00:03.000Z",
+        "description": "harness.started",
+        "id": "r1:signal:1",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "harness.started",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
 }
 `;
 
@@ -1804,6 +1905,17 @@ exports[`v1 runs group > validates run list query > limit= 1`] = `
 }
 `;
 
+exports[`v1 runs group > validates run list query > limit=%20 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
 exports[`v1 runs group > validates run list query > limit=-1 1`] = `
 {
   "body": {
@@ -1823,6 +1935,27 @@ exports[`v1 runs group > validates run list query > limit=0 1`] = `
   },
   "contentType": "application/json",
   "status": 400,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit=1&limit=500 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "completed",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
 }
 `;
 
@@ -1848,6 +1981,17 @@ exports[`v1 runs group > validates run list query > limit=5&unknown=1 1`] = `
 `;
 
 exports[`v1 runs group > validates run list query > limit=101 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit=500&limit=1 1`] = `
 {
   "body": {
     "error": "invalid_limit",
