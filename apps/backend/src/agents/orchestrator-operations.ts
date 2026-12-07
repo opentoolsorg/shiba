@@ -173,7 +173,7 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
   {
     // Same authority tier and handler gates as approval.list: it serves one
     // record from that listing's principal-scoped view. No MCP tool —
-    // list_approvals already returns every record an agent may see.
+    // list_approvals already returns the whole visible set.
     id: "approval.read",
     version: 1,
     level: "read",
