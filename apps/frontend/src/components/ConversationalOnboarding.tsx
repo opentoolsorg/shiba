@@ -279,7 +279,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
                 setPending(null); setError(null); setConflict(false);
                 if (target !== step) void perform({ action: "save-draft", draftTask: { currentStep: target } }, `Return to ${QUESTIONS[target].label.toLowerCase()}`);
                 window.setTimeout(() => inputRef.current?.focus());
-              }} className={BUTTON}>Edit answer</button> : null}<button type="button" disabled={busy} onClick={() => { if (pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
+              }} className={BUTTON}>Edit answer</button> : null}<button type="button" disabled={busy} onClick={() => { if (pendingIsAnswer && pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
             <button type="button" disabled={busy} onClick={onClose} className="mt-3 block text-xs underline">Leave without saving</button>
           </section> : null}
           <div ref={endRef} />
