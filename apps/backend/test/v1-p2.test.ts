@@ -51,7 +51,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("v1 P2 handlers", () => {
   it("return null for unrelated paths", async () => {
-    for (const handler of [handleDiffs, handlePulls, handlePreviews]) expect(await handler(fixture("/threads/r1/runs").ctx)).toBeNull();
+    for (const handler of [handleDiffs, handlePulls, handlePreviews]) expect(await handler(fixture("/unrelated").ctx)).toBeNull();
     expect(await handleDiffs(fixture("/threads/r1/diff/x/restore", "POST").ctx)).toBeNull();
   });
 

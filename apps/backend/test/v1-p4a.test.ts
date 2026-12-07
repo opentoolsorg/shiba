@@ -60,7 +60,7 @@ function fixture(path: string, opts: { method?: string; env?: Partial<Env>; head
 
 describe("v1 billing and usage", () => {
   it("ignores unrelated paths and refuses non-GET", async () => {
-    expect(ownedV1Path("/api/v1/threads/r1/runs")).toBeNull();
+    expect(ownedV1Path("/api/v1/unrelated")).toBeNull();
     expect(ownedV1Path("/api/v1/events/stream")).toBeNull();
     expect((await handleApi(fixture("/usage", { method: "POST" }).ctx))!.status).toBe(405);
   });

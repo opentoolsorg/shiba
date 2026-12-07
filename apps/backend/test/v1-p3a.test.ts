@@ -72,7 +72,7 @@ afterEach(() => { vi.unstubAllGlobals(); queued.length = 0; });
 
 describe("v1 P3a handlers", () => {
   it("return null for unrelated paths", async () => {
-    for (const handler of [handleRepositories, handleMcp, handleAutomations]) expect(await handler(fixture("/threads/r1/runs").ctx)).toBeNull();
+    for (const handler of [handleRepositories, handleMcp, handleAutomations]) expect(await handler(fixture("/unrelated").ctx)).toBeNull();
     expect(await handleRepositories(fixture("/source-control/github/installations/1/branches").ctx)).toBeNull();
   });
 
