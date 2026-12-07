@@ -4,7 +4,7 @@ export const CHECKLIST_ITEMS = [
   { id: "employee", label: "Set up an employee" },
   { id: "slack", label: "Connect Slack" },
   { id: "automations", label: "Explore automations" },
-  { id: "desktop", label: "Get the desktop app" },
+  { id: "desktop", label: "Connect a computer" },
 ] as const;
 export type ChecklistItemId = typeof CHECKLIST_ITEMS[number]["id"];
 export type ChecklistState = { enabled: boolean; dismissed: boolean; tooltipSeen: boolean; done: ChecklistItemId[] };
