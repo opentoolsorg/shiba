@@ -2509,8 +2509,8 @@ describe("first-run setup reminders", () => {
     const control = await screen.findByRole("button", { name: /Get started, \d+ of 7 done/ });
     fireEvent.click(control);
     const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
-    const desktopItem = within(dialog).getByRole("button", { name: /Get the desktop app/ });
-    expect(desktopItem.textContent).toContain("Get the desktop app");
+    const desktopItem = within(dialog).getByRole("button", { name: /Connect a computer/ });
+    expect(desktopItem.textContent).toContain("Connect a computer");
     expect(desktopItem.querySelector(".line-through")).not.toBeNull();
     delete window.shibaDesktop;
   });

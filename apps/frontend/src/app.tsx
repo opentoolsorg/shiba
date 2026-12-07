@@ -4885,8 +4885,8 @@ export function App(): React.JSX.Element {
   if (firstRunProgress?.draftTaskId || firstRunProgress?.firstSuccessfulRunAt) checklistDerived.push("first-task");
   if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
   if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
-  // Inside the desktop shell the desktop step is already satisfied by definition.
-  if (isDesktopShell()) checklistDerived.push("desktop");
+  // The desktop step is already satisfied inside the shell or once any computer is paired.
+  if (isDesktopShell() || pairedLocalComputers.length > 0) checklistDerived.push("desktop");
   const teamFirstChecklist = firstRunProgress?.draftTask?.team === "With a team" || Boolean(teamWorkspaceId);
   const openChecklistItem = (id: ChecklistItemId) => {
     if (id === "first-task") openFirstRun();
