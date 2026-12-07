@@ -17,34 +17,62 @@ import { pathToFileURL } from "node:url";
 
 const CHECKPOINT_PREFIX = "refs/shiba/checkpoints/";
 
-/** @typedef {"approval-required" | "accept-edits" | "plan" | "bypass"} PermissionMode */
-/** @typedef {"codex" | "claude"} ProviderName */
+type PermissionMode = "approval-required" | "accept-edits" | "plan" | "bypass";
+type ProviderName = "codex" | "claude";
 
-/**
- * @typedef {object} SessionEvent
- * @property {string} type
- * @property {string} [text]
- * @property {string} [name]
- * @property {string} [requestId]
- * @property {string} [kind]
- * @property {string} [title]
- * @property {string} [detail]
- * @property {string} [decision]
- * @property {string} [status]
- * @property {string} [summary]
- * @property {string} [threadId]
- * @property {string} [turnId]
- * @property {string} [ref]
- * @property {string} [patch]
- * @property {string} [message]
- * @property {string} [sessionId]
- * @property {boolean} [usageLimited]
- */
+export interface SessionEvent {
+  type: string;
+  text?: string;
+  name?: string;
+  requestId?: string;
+  kind?: string;
+  title?: string;
+  detail?: string;
+  decision?: string;
+  status?: string;
+  summary?: string;
+  threadId?: string;
+  turnId?: string;
+  ref?: string;
+  patch?: string;
+  message?: string;
+  sessionId?: string;
+  usageLimited?: boolean;
+}
+
+export interface SessionHandle {
+  id: string;
+  threadId: string;
+  logPath: string;
+  turn(prompt: string): Promise<{ status: string; summary: string; usageLimited?: boolean }>;
+  resume(threadId: string): Promise<void>;
+  close(): Promise<void>;
+  interrupt(): Promise<void>;
+  checkpoint(): Promise<unknown>;
+  diff(): Promise<string>;
+}
+
+export interface SessionJobResult {
+  exitCode: number;
+  status: string;
+  summary: string;
+  threadId: string;
+  diff: string;
+  events: SessionEvent[];
+  logPath: string;
+}
+
+export interface SessionSpec extends Record<string, any> {
+  reasoningEffort?: "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+  /** Full native payload is hashed before projection; unsafe reviews deny locally. */
+  exactApprovalReview?: boolean;
+  validateApprovalReview?: (completeReview: string) => boolean | Promise<boolean>;
+}
 
 /**
  * @param {SessionEvent} event
  */
-export function eventText(event) {
+export function eventText(event: SessionEvent): string {
   switch (event.type) {
     case "message.delta":
     case "message.completed":
@@ -78,7 +106,7 @@ export function eventText(event) {
  * @param {string} line
  * @returns {SessionEvent | null}
  */
-export function parseSessionLine(line) {
+export function parseSessionLine(line: string): SessionEvent | null {
   const trimmed = line.trim();
   if (trimmed === "") return null;
   const record = JSON.parse(trimmed);
@@ -89,7 +117,7 @@ export function parseSessionLine(line) {
   return record.event;
 }
 
-function bound(value, max) {
+function bound(value: any, max: any) {
   const text = String(value ?? "");
   // Worker sanitization needs complete values. Never emit an unmatchable prefix.
   return text.length <= max ? text : `[Output exceeded ${max} characters.]`;
@@ -98,13 +126,13 @@ function bound(value, max) {
 const APPROVAL_TITLE_LIMIT = 200;
 const APPROVAL_DETAIL_LIMIT = 2000;
 
-function approvalReviewText(value, max) {
+function approvalReviewText(value: any, max: any) {
   const text = String(value ?? "");
   return { text: bound(text, max), reviewIncomplete: text.length > max };
 }
 
-function exactApproval(provider, method, payload) {
-  const sorted = value => Array.isArray(value) ? value.map(sorted) : value && typeof value === "object"
+function exactApproval(provider: any, method: any, payload: any) {
+  const sorted = (value: any): any => Array.isArray(value) ? value.map(sorted) : value && typeof value === "object"
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value;
   const complete = JSON.stringify(sorted({ version: 1, provider, method, payload }));
   return { actionHash: createHash("sha256").update(complete).digest("hex"),
@@ -115,7 +143,7 @@ function exactApproval(provider, method, payload) {
 /**
  * @param {PermissionMode} mode
  */
-function codexPolicy(mode) {
+function codexPolicy(mode: PermissionMode) {
   switch (mode) {
     case "approval-required":
       return {
@@ -147,7 +175,7 @@ function codexPolicy(mode) {
 /**
  * @param {PermissionMode} mode
  */
-function claudePermissionMode(mode) {
+function claudePermissionMode(mode: PermissionMode) {
   switch (mode) {
     case "approval-required":
       return "default";
@@ -164,7 +192,7 @@ function claudePermissionMode(mode) {
  * @param {PermissionMode} mode
  * @param {{ kind: string, name?: string }} request
  */
-function autoDecision(mode, request) {
+function autoDecision(mode: PermissionMode, request: { kind: string, name?: string }) {
   if (mode === "plan") {
     const name = request.name ?? "";
     if (request.kind === "command" || request.kind === "file_change") return "deny";
@@ -175,8 +203,8 @@ function autoDecision(mode, request) {
   return "allow";
 }
 
-function git(cwd, args, env) {
-  return new Promise((resolve, reject) => {
+function git(cwd: any, args: any, env: any): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
     const child = spawn("git", args, { cwd, env });
     let stdout = "";
     let stderr = "";
@@ -194,7 +222,7 @@ function git(cwd, args, env) {
   });
 }
 
-function checkpointRef(sessionId, seq) {
+function checkpointRef(sessionId: any, seq: any) {
   const safe = sessionId.replace(/[^A-Za-z0-9_-]/g, "_");
   return `${CHECKPOINT_PREFIX}${safe}/${seq}`;
 }
@@ -206,7 +234,7 @@ function checkpointRef(sessionId, seq) {
  * @param {number} seq
  * @param {NodeJS.ProcessEnv} env
  */
-export async function captureWorktreeCheckpoint(cwd, sessionId, seq, env) {
+export async function captureWorktreeCheckpoint(cwd: string, sessionId: string, seq: number, env: Record<string, string | undefined>): Promise<string> {
   const ref = checkpointRef(sessionId, seq);
   const gitDir = (await git(cwd, ["rev-parse", "--git-dir"], env)).trim();
   const tmpIndex = path.join(cwd, gitDir, `shiba-checkpoint-index-${seq}`);
@@ -234,14 +262,14 @@ export async function captureWorktreeCheckpoint(cwd, sessionId, seq, env) {
  * @param {string} toRef
  * @param {NodeJS.ProcessEnv} env
  */
-export async function diffCheckpointRefs(cwd, fromRef, toRef, env) {
+export async function diffCheckpointRefs(cwd: string, fromRef: string, toRef: string, env: Record<string, string | undefined>): Promise<string> {
   for (const ref of [fromRef, toRef]) {
     if (!ref.startsWith(CHECKPOINT_PREFIX)) throw new Error(`Refused checkpoint ref ${ref}`);
   }
   return git(cwd, ["diff", "--no-color", fromRef, toRef], env);
 }
 
-function spawnChild(bin, args, cwd, env, detached = false) {
+function spawnChild(bin: any, args: any, cwd: any, env: any, detached = false) {
   const child = spawn(bin, args, { cwd, env, detached, stdio: ["pipe", "pipe", "pipe"] });
   return child;
 }
@@ -249,10 +277,10 @@ function spawnChild(bin, args, cwd, env, detached = false) {
 /**
  * @param {import("node:child_process").ChildProcessWithoutNullStreams} child
  */
-function attachLines(child, onLine) {
+function attachLines(child: import("node:child_process").ChildProcessWithoutNullStreams, onLine: any) {
   let buffer = "";
   child.stdout.setEncoding("utf8");
-  child.stdout.on("data", (chunk) => {
+  child.stdout.on("data", (chunk: any) => {
     buffer += chunk;
     for (;;) {
       const nl = buffer.indexOf("\n");
@@ -270,19 +298,19 @@ function attachLines(child, onLine) {
  * later notifications still arrive.
  * @param {import("node:child_process").ChildProcessWithoutNullStreams} child
  */
-function attachJsonRpc(child) {
+function attachJsonRpc(child: import("node:child_process").ChildProcessWithoutNullStreams): any {
   let nextId = 1;
-  /** @type {Map<number, { resolve: (value: unknown) => void, reject: (error: Error) => void }>} */
+  /** @type {Map<number, { resolve: (value: any) => void, reject: (error: Error) => void }>} */
   const pending = new Map();
   /** @type {Array<(msg: Record<string, unknown>) => void>} */
-  const onNotification = [];
+  const onNotification: any[] = [];
   /** @type {Array<(msg: Record<string, unknown>) => void>} */
-  const onRequest = [];
-  const failPending = (error) => {
+  const onRequest: any[] = [];
+  const failPending = (error: any) => {
     for (const slot of pending.values()) slot.reject(error);
     pending.clear();
   };
-  attachLines(child, (line) => {
+  attachLines(child, (line: any) => {
     let msg;
     try {
       msg = JSON.parse(line);
@@ -315,37 +343,37 @@ function attachJsonRpc(child) {
     }
   });
   child.on("close", () => failPending(new Error("codex app-server closed")));
-  child.on("error", (error) => failPending(error));
-  const send = (msg) => {
+  child.on("error", (error: any) => failPending(error));
+  const send = (msg: any) => {
     child.stdin.write(`${JSON.stringify(msg)}\n`);
   };
   return {
-    request(method, params) {
+    request(method: any, params: any) {
       const id = nextId++;
-      return new Promise((resolve, reject) => {
+      return new Promise<any>((resolve, reject) => {
         pending.set(id, { resolve, reject });
         send({ jsonrpc: "2.0", id, method, params: params ?? {} });
       });
     },
-    notify(method, params) {
+    notify(method: any, params: any) {
       send({ jsonrpc: "2.0", method, ...(params === undefined ? {} : { params }) });
     },
-    respond(id, result) {
+    respond(id: any, result: any) {
       send({ jsonrpc: "2.0", id, result });
     },
-    respondError(id, message) {
+    respondError(id: any, message: any) {
       send({ jsonrpc: "2.0", id, error: { code: -32000, message } });
     },
-    onNotification(handler) {
+    onNotification(handler: any) {
       onNotification.push(handler);
     },
-    onRequest(handler) {
+    onRequest(handler: any) {
       onRequest.push(handler);
     },
   };
 }
 
-function codexApproval(method, params) {
+function codexApproval(method: any, params: any) {
   const record =
     params && typeof params === "object" ? /** @type {Record<string, unknown>} */ (params) : {};
   const command = typeof record.command === "string" ? record.command : "";
@@ -374,7 +402,7 @@ function codexApproval(method, params) {
  * @param {object} spec
  * @param {(event: SessionEvent) => void} emit
  */
-async function openCodex(spec, emit) {
+async function openCodex(spec: any, emit: (event: SessionEvent) => void) {
   const policy = codexPolicy(spec.permissionMode ?? "approval-required");
   const bin = spec.bin || "codex";
   const args = [...(spec.binArgs ?? []), "app-server", "--listen", "stdio://"];
@@ -385,16 +413,16 @@ async function openCodex(spec, emit) {
   let threadId = spec.resumeThreadId ?? "";
   let turnId = "";
   /** @type {((outcome: { status: string, summary: string, usageLimited: boolean }) => void) | null} */
-  let settle = null;
+  let settle: any = null;
   let interrupted = false;
-  const stderr = [];
+  const stderr: any[] = [];
   child.stderr.setEncoding("utf8");
   child.stderr.on("data", (chunk) => {
     stderr.push(chunk);
     if (stderr.length > 20) stderr.shift();
   });
 
-  const finish = (status, summary) => {
+  const finish = (status: any, summary: any) => {
     if (!settle) return;
     const done = settle;
     settle = null;
@@ -407,7 +435,7 @@ async function openCodex(spec, emit) {
   child.once("error", () => finish(spec.signal?.aborted || interrupted ? "interrupted" : "failed", "Codex session process failed."));
   child.once("close", () => finish(spec.signal?.aborted || interrupted ? "interrupted" : "failed", "Codex session process closed."));
 
-  rpc.onNotification((msg) => {
+  rpc.onNotification((msg: any) => {
     const params =
       msg.params && typeof msg.params === "object"
         ? /** @type {Record<string, unknown>} */ (msg.params)
@@ -466,7 +494,7 @@ async function openCodex(spec, emit) {
     }
   });
 
-  rpc.onRequest((msg) => {
+  rpc.onRequest((msg: any) => {
     const method = String(msg.method);
     if (method === "account/chatgptAuthTokens/refresh") {
       rpc.respondError(msg.id, "refresh stays outside the sandbox");
@@ -521,7 +549,7 @@ async function openCodex(spec, emit) {
     const resumed = await rpc.request("thread/resume", { ...threadParams, threadId });
     const thread =
       resumed && typeof resumed === "object"
-        ? /** @type {Record<string, unknown>} */ (resumed).thread
+        ? (resumed as any).thread
         : undefined;
     if (
       thread &&
@@ -551,9 +579,9 @@ async function openCodex(spec, emit) {
     get threadId() {
       return threadId;
     },
-    startTurn(prompt) {
+    startTurn(prompt: any) {
       interrupted = false;
-      const pending = new Promise((resolve) => {
+      const pending = new Promise<any>((resolve) => {
         settle = resolve;
       });
       return rpc
@@ -567,10 +595,10 @@ async function openCodex(spec, emit) {
           approvalsReviewer: "user",
           input: [{ type: "text", text: prompt }],
         })
-        .then((result) => {
+        .then((result: any) => {
           const turn =
             result && typeof result === "object"
-              ? /** @type {Record<string, unknown>} */ (result).turn
+              ? (result as any).turn
               : undefined;
           if (turn && typeof turn === "object") {
             const record = /** @type {Record<string, unknown>} */ (turn);
@@ -588,7 +616,7 @@ async function openCodex(spec, emit) {
       if (!turnId) return;
       await rpc.request("turn/interrupt", { threadId, turnId });
     },
-    async resume(nextThreadId) {
+    async resume(nextThreadId: any) {
       threadId = nextThreadId;
       await rpc.request("thread/resume", { ...threadParams, threadId: nextThreadId });
       emit({ type: "thread.updated", threadId, status: "ready" });
@@ -606,7 +634,7 @@ async function openCodex(spec, emit) {
  * @param {(event: SessionEvent) => void} emit
  * @param {{ requestId: string, kind: string, name?: string, title: string, detail: string }} request
  */
-async function resolveDecision(spec, emit, request) {
+async function resolveDecision(spec: any, emit: (event: SessionEvent) => void, request: { requestId: string, kind: string, name?: string, title: string, detail: string, reviewIncomplete?: boolean, actionHash?: string }) {
   const mode = spec.permissionMode ?? "approval-required";
   if (spec.exactApprovalReview === true) {
     let safe = false;
@@ -635,7 +663,7 @@ async function resolveDecision(spec, emit, request) {
  * @param {object} spec
  * @param {(event: SessionEvent) => void} emit
  */
-async function openClaude(spec, emit) {
+async function openClaude(spec: any, emit: (event: SessionEvent) => void) {
   const bin = spec.bin || "claude";
   const args = [
     ...(spec.binArgs ?? []),
@@ -662,15 +690,15 @@ async function openClaude(spec, emit) {
   let prompted = false;
   let promptText = "";
   /** @type {((outcome: { status: string, summary: string, usageLimited: boolean }) => void) | null} */
-  let settle = null;
+  let settle: any = null;
   let interrupted = false;
   /** @type {string[]} */
-  const assistant = [];
+  const assistant: any[] = [];
 
-  const send = (msg) => {
+  const send = (msg: any) => {
     child.stdin.write(`${JSON.stringify(msg)}\n`);
   };
-  const finish = (status, summary) => {
+  const finish = (status: any, summary: any) => {
     if (!settle) return;
     const done = settle;
     settle = null;
@@ -685,7 +713,7 @@ async function openClaude(spec, emit) {
     });
   };
 
-  attachLines(child, (line) => {
+  attachLines(child, (line: any) => {
     let msg;
     try {
       msg = JSON.parse(line);
@@ -809,11 +837,11 @@ async function openClaude(spec, emit) {
     get threadId() {
       return threadId;
     },
-    startTurn(prompt) {
+    startTurn(prompt: any) {
       interrupted = false;
       promptText = prompt;
       prompted = false;
-      const pending = new Promise((resolve) => {
+      const pending = new Promise<any>((resolve) => {
         settle = resolve;
       });
       emit({ type: "turn.started", threadId, turnId: "" });
@@ -832,7 +860,7 @@ async function openClaude(spec, emit) {
         request: { subtype: "interrupt" },
       });
     },
-    async resume(nextThreadId) {
+    async resume(nextThreadId: any) {
       threadId = nextThreadId;
       emit({ type: "thread.updated", threadId, status: "ready" });
     },
@@ -847,7 +875,7 @@ async function openClaude(spec, emit) {
 /**
  * @param {object} spec
  */
-async function openProvider(spec, emit) {
+async function openProvider(spec: any, emit: any) {
   if (spec.provider === "codex") return openCodex(spec, emit);
   if (spec.provider === "claude") return openClaude(spec, emit);
   throw new Error(`Unknown session provider ${spec.provider}`);
@@ -857,7 +885,7 @@ async function openProvider(spec, emit) {
  * One session: its own child process, event log, and checkpoint refs.
  * @param {object} spec
  */
-async function openLoggedSession(spec) {
+async function openLoggedSession(spec: any) {
   const id = spec.id || randomUUID();
   // Never the worktree: `git add -A` would otherwise record the JSONL as a change.
   const logDir = spec.logDir || path.join(os.tmpdir(), "shiba-sessions");
@@ -866,12 +894,12 @@ async function openLoggedSession(spec) {
   spec.signal?.throwIfAborted();
   const logPath = path.join(logDir, `${id.replace(/[^A-Za-z0-9_-]/g, "_")}.jsonl`);
   /** @type {Array<{ seq: number, at: number, event: SessionEvent }>} */
-  const records = [];
+  const records: any[] = [];
   let seq = 0;
   /** @type {string[]} */
-  const refs = [];
+  const refs: any[] = [];
   let writeChain = Promise.resolve();
-  const emit = (event) => {
+  const emit = (event: any) => {
     const record = { seq: ++seq, at: Date.now(), event };
     records.push(record);
     writeChain = writeChain
@@ -898,7 +926,7 @@ async function openLoggedSession(spec) {
     get records() {
       return records;
     },
-    async turn(prompt) {
+    async turn(prompt: any) {
       emit({ type: "session.updated", sessionId: id, status: "running" });
       const outcome = await provider.startTurn(prompt);
       emit({
@@ -914,7 +942,7 @@ async function openLoggedSession(spec) {
     interrupt() {
       return provider.interrupt();
     },
-    async resume(threadId) {
+    async resume(threadId: any) {
       await provider.resume(threadId);
       emit({ type: "thread.updated", threadId, status: "ready" });
     },
@@ -940,11 +968,16 @@ async function openLoggedSession(spec) {
 }
 
 /** Several sessions at once — each has its own CLI process and JSONL log. */
-export function createSessionManager() {
+export function createSessionManager(): {
+  open(spec: SessionSpec): Promise<SessionHandle>;
+  list(): string[];
+  get(id: string): SessionHandle | null;
+  closeAll(): Promise<void>;
+} {
   /** @type {Map<string, Awaited<ReturnType<typeof openLoggedSession>>>} */
   const sessions = new Map();
   return {
-    async open(spec) {
+    async open(spec: SessionSpec) {
       const session = await openLoggedSession(spec);
       sessions.set(session.id, session);
       return session;
@@ -952,7 +985,7 @@ export function createSessionManager() {
     list() {
       return [...sessions.keys()];
     },
-    get(id) {
+    get(id: any) {
       return sessions.get(id) ?? null;
     },
     async closeAll() {
@@ -967,7 +1000,7 @@ export function createSessionManager() {
  * Read a session JSONL log back in sequence order.
  * @param {string} logPath
  */
-export async function readEventLog(logPath) {
+export async function readEventLog(logPath: string): Promise<{ seq: number; event: SessionEvent }[]> {
   const text = await fs.readFile(logPath, "utf8").catch(() => "");
   return text
     .split("\n")
@@ -979,10 +1012,10 @@ export async function readEventLog(logPath) {
  * Run one turn: optional resume, checkpoint, provider turn, checkpoint, diff.
  * @param {object} job
  */
-export async function runSessionJob(job) {
+export async function runSessionJob(job: SessionSpec): Promise<SessionJobResult> {
   const manager = createSessionManager();
   /** @type {SessionEvent[]} */
-  const events = [];
+  const events: any[] = [];
   const emitStdout = job.emitStdout ?? job.onEvent === undefined;
   /** @type {Awaited<ReturnType<typeof manager.open>> | null} */
   let session = null;
@@ -991,7 +1024,7 @@ export async function runSessionJob(job) {
   try {
     session = await manager.open({
       ...job,
-      onEvent(event) {
+      onEvent(event: any) {
         events.push(event);
         if (emitStdout) {
           process.stdout.write(

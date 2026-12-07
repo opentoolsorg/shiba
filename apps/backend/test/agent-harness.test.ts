@@ -5,6 +5,7 @@
 import { repositorySnapshotFixture } from "./repository-snapshot-fixture.js";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { LocalRunResult } from "@shiba/shared";
@@ -540,12 +541,12 @@ describe("session stdout", () => {
 });
 
 describe("sandbox and local wiring", () => {
-  it("embeds the same script the daemon imports", async () => {
+  it("embeds the type-stripped script the daemon imports", async () => {
     const source = await readFile(
       new URL("../../../scripts/agent-harness.ts", import.meta.url),
       "utf8",
     );
-    expect(AGENT_HARNESS_SOURCE).toBe(source);
+    expect(AGENT_HARNESS_SOURCE).toBe(stripTypeScriptTypes(source));
   });
 
   it("runs the cloud job through node and keeps secrets out of the job file", async () => {

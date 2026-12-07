@@ -3,8 +3,23 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import process from "node:process";
 
+export interface ReasonNetworkCompanionOperation {
+  operationId: string;
+  claimToken: string;
+  sessionId: string;
+  destination: string;
+  message: string;
+  idempotencyKey: string;
+  replyTo?: string;
+}
+export interface ReasonNetworkMcpClient {
+  listTools(): Promise<{ tools: Array<{ name: string }> }>;
+  callTool(request: { name: string; arguments: Record<string, unknown>; _meta: { sessionId: string } }): Promise<{ isError?: boolean; content: Array<{ type: string; text?: string }> }>;
+  close(): Promise<void>;
+}
+
 /** Minimal JSON-RPC client for the upstream documented MCP stdio transport. */
-export async function connectReasonNetworkStdio({ executablePath, timeoutMs = 120_000, onSendAttempt = () => {} }) {
+export async function connectReasonNetworkStdio({ executablePath, timeoutMs = 120_000, onSendAttempt = () => {} }: { executablePath: string; timeoutMs?: number; onSendAttempt?: () => void }): Promise<ReasonNetworkMcpClient> {
   if (typeof executablePath !== "string" || !executablePath.startsWith("/")) throw new TypeError("Reason Network executable must be an absolute path.");
   const child = spawn(executablePath, ["mcp"], {
     shell: false,
@@ -16,8 +31,8 @@ export async function connectReasonNetworkStdio({ executablePath, timeoutMs = 12
   const pending = new Map();
   let nextId = 1;
   let closed = false;
-  const rejectPending = (error) => { for (const entry of pending.values()) { clearTimeout(entry.timer); entry.reject(error); } pending.clear(); };
-  const failTransport = (error) => { closed = true; rejectPending(error); };
+  const rejectPending = (error: any) => { for (const entry of pending.values()) { clearTimeout(entry.timer); entry.reject(error); } pending.clear(); };
+  const failTransport = (error: any) => { closed = true; rejectPending(error); };
   child.stdin.on("error", failTransport);
   child.once("error", failTransport);
   child.once("close", (code) => failTransport(new Error(`Reason Network MCP process closed (${code}).`)));
@@ -33,7 +48,7 @@ export async function connectReasonNetworkStdio({ executablePath, timeoutMs = 12
     if (message.error) entry.reject(new Error(`MCP ${message.error.code ?? "error"}: ${String(message.error.message ?? "request failed")}`));
     else entry.resolve(message.result);
   });
-  const write = (message, onWrite = () => {}) => new Promise((resolve, reject) => {
+  const write = (message: any, onWrite: () => void = () => {}) => new Promise<void>((resolve, reject) => {
     if (closed || !child.stdin.writable) return reject(new Error("Reason Network MCP process is unavailable."));
     try {
       const line = `${JSON.stringify(message)}\n`;
@@ -44,7 +59,7 @@ export async function connectReasonNetworkStdio({ executablePath, timeoutMs = 12
       });
     } catch (error) { failTransport(error); reject(error); }
   });
-  const request = (method, params, onWrite = () => {}) => new Promise((resolve, reject) => {
+  const request = (method: any, params: any, onWrite = () => {}) => new Promise<any>((resolve, reject) => {
     if (closed || !child.stdin.writable) return reject(new Error("Reason Network MCP process is unavailable."));
     const id = nextId++;
     const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Reason Network MCP ${method} timed out.`)); }, timeoutMs);
@@ -52,7 +67,7 @@ export async function connectReasonNetworkStdio({ executablePath, timeoutMs = 12
     pending.set(id, { resolve, reject, timer });
     void write({ jsonrpc: "2.0", id, method, params }, onWrite).catch(failTransport);
   });
-  const notify = (method, params = {}) => write({ jsonrpc: "2.0", method, params });
+  const notify = (method: any, params = {}) => write({ jsonrpc: "2.0", method, params });
   try {
     await request("initialize", {
       protocolVersion: "2025-03-26",
@@ -65,7 +80,7 @@ export async function connectReasonNetworkStdio({ executablePath, timeoutMs = 12
   }
   return {
     async listTools() { return await request("tools/list", {}); },
-    async callTool(input) { return await request("tools/call", input, input.name === "send_message" ? onSendAttempt : undefined); },
+    async callTool(input: any) { return await request("tools/call", input, input.name === "send_message" ? onSendAttempt : undefined); },
     async close() {
       if (child.exitCode === null && child.signalCode === null) {
         lines.close();
@@ -78,12 +93,15 @@ export async function connectReasonNetworkStdio({ executablePath, timeoutMs = 12
 }
 
 /** Protocol core is injectable so tests can run a deterministic in-process companion. */
-export function createReasonNetworkCompanion({ connect, beforeSend = async () => true }) {
-  return async function send(operation) {
+export function createReasonNetworkCompanion({ connect, beforeSend = async () => true }: {
+  connect(): Promise<ReasonNetworkMcpClient>;
+  beforeSend?(operation: ReasonNetworkCompanionOperation): Promise<boolean | "expired">;
+}): (operation: ReasonNetworkCompanionOperation) => Promise<{ state: "accepted" | "unknown" | "cancelled" | "expired"; messageId?: string }> {
+  return async function send(operation: ReasonNetworkCompanionOperation) {
     const client = await connect();
     try {
       const tools = await client.listTools();
-      if (!tools.tools.some((tool) => tool.name === "send_message")) throw new Error("Reason Network MCP server has no send_message tool.");
+      if (!tools.tools.some((tool: any) => tool.name === "send_message")) throw new Error("Reason Network MCP server has no send_message tool.");
       const gate=await beforeSend(operation);
       if (gate==="expired") return { state: "expired" };
       if (!gate) return { state: "cancelled" };
@@ -93,7 +111,7 @@ export function createReasonNetworkCompanion({ connect, beforeSend = async () =>
         _meta: { sessionId: operation.sessionId },
       });
       if (response.isError) return { state: "unknown" };
-      const text = response.content.filter((part) => part.type === "text").map((part) => part.text).join("\n");
+      const text = response.content.filter((part: any) => part.type === "text").map((part: any) => part.text).join("\n");
       const id = text.match(/\bmessage id\s+([A-Za-z0-9._:-]+)\b/i)?.[1];
       return id ? { state: "accepted", messageId: id } : { state: "unknown" };
     } finally {

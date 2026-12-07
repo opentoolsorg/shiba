@@ -20,7 +20,7 @@ async function version() {
   return JSON.parse(await fs.readFile(new URL("../node_modules/wrangler/package.json", import.meta.url), "utf8")).version;
 }
 
-async function canonical(input, mustExist = true) {
+async function canonical(input: any, mustExist = true) {
   const absolute = path.resolve(input);
   if (mustExist) {
     if (!(await fs.lstat(absolute)).isDirectory()) throw new Error("Expected a real directory.");
@@ -29,13 +29,13 @@ async function canonical(input, mustExist = true) {
   try {
     await fs.lstat(absolute);
     throw new Error("Destination already exists; choose a new isolated directory.");
-  } catch (error) {
+  } catch (error: any) {
     if (error.code !== "ENOENT") throw error;
   }
   return path.join(await fs.realpath(path.dirname(absolute)), path.basename(absolute));
 }
 
-function disjoint(a, b) {
+function disjoint(a: any, b: any) {
   if (a === b || a.startsWith(`${b}${path.sep}`) || b.startsWith(`${a}${path.sep}`)) {
     throw new Error("Source and destination must be separate, non-overlapping directories.");
   }
@@ -43,37 +43,37 @@ function disjoint(a, b) {
 
 // `lsof +D` scans host mounts before reporting only the inspected tree. Warnings
 // for mounts outside that tree are noise; overlapping or malformed diagnostics stay fatal.
-function pathContains(parent, child) {
+function pathContains(parent: any, child: any) {
   const relative = path.relative(parent, child);
   return relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`));
 }
 
-function pathsOverlap(a, b) {
+function pathsOverlap(a: any, b: any) {
   const first = path.resolve(a);
   const second = path.resolve(b);
   return pathContains(first, second) || pathContains(second, first);
 }
 
-function onlyNonOverlappingStatWarnings(stderr, root) {
+function onlyNonOverlappingStatWarnings(stderr: any, root: any) {
   const lines = String(stderr ?? "").split("\n").map((line) => line.replace(/\r$/, "")).filter(Boolean);
   if (lines.length === 0) return true;
   for (let index = 0; index < lines.length; index += 2) {
-    const warning = /^lsof: WARNING: can't stat\(\) \S+ file system (.+)$/.exec(lines[index]);
+    const warning = /^lsof: WARNING: can't stat\(\) \S+ file system (.+)$/.exec(lines[index] ?? "");
     if (!warning || !/^\s*Output information may be incomplete\.$/.test(lines[index + 1] ?? "")) return false;
-    const filesystem = warning[1];
+    const filesystem = warning[1] ?? "";
     if (!path.isAbsolute(filesystem) || pathsOverlap(filesystem, root)) return false;
   }
   return true;
 }
 
-export function lsofNoMatchIsBenign(error, root) {
+export function lsofNoMatchIsBenign(error: { code?: unknown; stdout?: string; stderr?: string } | undefined, root: string): boolean {
   return error?.code === 1 && !error.stdout?.trim() && onlyNonOverlappingStatWarnings(error.stderr, root);
 }
 
-async function offline(root) {
+async function offline(root: any) {
   try {
     await exec(process.platform === "darwin" ? "/usr/sbin/lsof" : "lsof", ["-F", "p", "+D", root], { timeout: 10_000, killSignal: "SIGKILL", maxBuffer: 1024 * 1024 });
-  } catch (error) {
+  } catch (error: any) {
     if (error.stdout?.trim()) throw new Error("Persistence files are open. Stop Wrangler and all other readers/writers first.");
     if (lsofNoMatchIsBenign(error, root)) return;
     throw new Error(`Cannot establish offline state: lsof inspection failed (${error.code ?? "unknown"}). Stop writers and check permissions.`);
@@ -81,13 +81,13 @@ async function offline(root) {
   throw new Error("Persistence files are open. Stop Wrangler and all other readers/writers first.");
 }
 
-async function digest(file) {
+async function digest(file: any) {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(file)) hash.update(chunk);
   return hash.digest("hex");
 }
 
-async function quickCheck(file) {
+async function quickCheck(file: any) {
   // Read-only SQLite may need a writable WAL index. Confine that to a private disposable copy.
   const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "shiba-sqlite-check-"));
   await fs.chmod(scratch, 0o700);
@@ -99,7 +99,7 @@ async function quickCheck(file) {
         if (!stat.isFile() || stat.nlink !== 1) throw new Error("Unsupported SQLite sidecar.");
         await fs.copyFile(`${file}${suffix}`, `${database}${suffix}`);
         await fs.chmod(`${database}${suffix}`, 0o600);
-      } catch (error) {
+      } catch (error: any) {
         if (suffix && error.code === "ENOENT") continue;
         throw error;
       }
@@ -113,9 +113,9 @@ async function quickCheck(file) {
   }
 }
 
-async function inventory(root, privateFiles = false, checkDatabases = true) {
-  const directories = [];
-  const files = [];
+async function inventory(root: any, privateFiles = false, checkDatabases = true) {
+  const directories: any[] = [];
+  const files: any[] = [];
   let bytes = 0;
   let sqliteDatabases = 0;
   async function walk(relative = "") {
@@ -156,9 +156,9 @@ async function inventory(root, privateFiles = false, checkDatabases = true) {
   return { directories, files, counts: { files: files.length, bytes, sqliteDatabases } };
 }
 
-async function privateCopy(source, target) {
+async function privateCopy(source: any, target: any) {
   await fs.cp(source, target, { recursive: true, force: false, errorOnExist: true });
-  async function tighten(directory) {
+  async function tighten(directory: any) {
     await fs.chmod(directory, 0o700);
     for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
       const child = path.join(directory, entry.name);
@@ -170,11 +170,11 @@ async function privateCopy(source, target) {
   await tighten(target);
 }
 
-function equal(expected, actual) {
+function equal(expected: any, actual: any) {
   if (JSON.stringify(expected) !== JSON.stringify(actual)) throw new Error("Integrity manifest mismatch: files, hashes, or counts changed.");
 }
 
-export async function verifyBundle(input) {
+export async function verifyBundle(input: any) {
   const root = await canonical(input);
   const manifestStat = await fs.lstat(path.join(root, "manifest.json"));
   if (((await fs.stat(root)).mode & 0o777) !== 0o700 || !manifestStat.isFile() || manifestStat.nlink !== 1 || (manifestStat.mode & 0o777) !== 0o600) throw new Error("Bundle must be private with an ordinary manifest (0700 directories, 0600 files).");
@@ -191,7 +191,7 @@ export async function verifyBundle(input) {
   return { root, manifest, actual };
 }
 
-export async function backupState(input, output, acknowledgedOffline) {
+export async function backupState(input: any, output: any, acknowledgedOffline: any) {
   if (!acknowledgedOffline) throw new Error("--offline is required: stop all services using this persistence root.");
   const source = await canonical(input);
   const target = await canonical(output, false);
@@ -207,13 +207,13 @@ export async function backupState(input, output, acknowledgedOffline) {
     const manifest = { format: FORMAT, createdAt: new Date().toISOString(), wranglerVersion: await version(), ...before };
     await fs.writeFile(path.join(target, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600, flag: "wx" });
     return manifest.counts;
-  } catch (error) {
+  } catch (error: any) {
     await fs.rm(target, { recursive: true, force: true });
     throw error;
   }
 }
 
-export async function restoreState(input, output, acknowledgedOffline) {
+export async function restoreState(input: any, output: any, acknowledgedOffline: any) {
   if (!acknowledgedOffline) throw new Error("--offline is required: do not start services during verification or restore.");
   const target = await canonical(output, false);
   const { root, manifest, actual } = await verifyBundle(input);
@@ -230,7 +230,7 @@ export async function restoreState(input, output, acknowledgedOffline) {
     equal(actual, await inventory(target, true, false));
     equal(actual, await inventory(path.join(root, "state"), true, false));
     return manifest.counts;
-  } catch (error) {
+  } catch (error: any) {
     await fs.rm(target, { recursive: true, force: true });
     throw error;
   }
@@ -249,7 +249,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
       else throw new Error(HELP);
       console.log(JSON.stringify({ operation: command, counts }));
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error(`local-state-recovery: ${error.message}`);
     process.exitCode = 1;
   }
