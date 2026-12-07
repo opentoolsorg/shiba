@@ -58,7 +58,7 @@ describe("v1 runs group", () => {
   it("lists runs without milestones and with deliverables", async () => {
     expect(await fixture({ ...run, signals: [] }).call("/threads/r1/runs?limit=100")).toMatchSnapshot();
     const withFiles = { ...run, expectedDeliverables: ["a.md"], deliverables: [
-      { path: "a.md", mediaType: "text/markdown", bytes: 3, sha256: "x".repeat(64), artifactId: "art", version: 2, sourceRunId: "r0", provenance: "run", review: "approved" },
+      { path: "a.md", mediaType: "text/markdown", bytes: 3, sha256: "x".repeat(64), artifactId: "art", version: 2, sourceRunId: "r0", provenance: { skills: [{ skillId: "s", version: 1, name: "n" }], customAgent: { id: "c", version: 3 } }, review: { status: "approved", revision: 2, updatedAt: 9, note: "ok" } },
       { path: "b.md", mediaType: "text/markdown", bytes: 1, sha256: "y".repeat(64) },
     ] } as unknown as DelegatedRun;
     expect(await fixture(withFiles).call("/threads/r1/runs")).toMatchSnapshot();

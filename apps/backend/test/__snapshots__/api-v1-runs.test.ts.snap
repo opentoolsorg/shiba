@@ -35,8 +35,25 @@ exports[`v1 runs group > lists runs without milestones and with deliverables 2`]
             "bytes": 3,
             "mediaType": "text/markdown",
             "path": "a.md",
-            "provenance": "run",
-            "review": "approved",
+            "provenance": {
+              "customAgent": {
+                "id": "c",
+                "version": 3,
+              },
+              "skills": [
+                {
+                  "name": "n",
+                  "skillId": "s",
+                  "version": 1,
+                },
+              ],
+            },
+            "review": {
+              "note": "ok",
+              "revision": 2,
+              "status": "approved",
+              "updatedAt": 9,
+            },
             "sha256": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
             "sourceRunId": "r0",
             "version": 2,
@@ -84,8 +101,25 @@ exports[`v1 runs group > lists runs without milestones and with deliverables 3`]
           "bytes": 3,
           "mediaType": "text/markdown",
           "path": "a.md",
-          "provenance": "run",
-          "review": "approved",
+          "provenance": {
+            "customAgent": {
+              "id": "c",
+              "version": 3,
+            },
+            "skills": [
+              {
+                "name": "n",
+                "skillId": "s",
+                "version": 1,
+              },
+            ],
+          },
+          "review": {
+            "note": "ok",
+            "revision": 2,
+            "status": "approved",
+            "updatedAt": 9,
+          },
           "sha256": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
           "sourceRunId": "r0",
           "version": 2,
