@@ -9,6 +9,10 @@ import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
 import { activateSkill, createSkill, disableSkill, reviewSkill } from "../src/skills-store.js";
 import { LocalDispatch } from "../src/local-dispatch.js";
 import { createRun, RunStore, RUN_DEADLINE_MS, type DelegatedRun } from "../src/runs.js";
+import type { Env } from "../src/env.js";
+import { claimRepoWork, peekRepoClaim } from "../src/repo-work-claims.js";
+import { insertAutomationWorkflowRun, patchAutomationWorkflowRun } from "../src/platform/automation-workflow-store.js";
+import { parentRecoveryKey } from "../src/parent-execution-recovery.js";
 import { formatAgentResult, parseAgentToolInput } from "../src/opencode-input.js";
 import { createPendingApproval, resolvePendingApproval } from "../src/pending-approvals.js";
 import { artifactIdentity, prepareRunArtifacts } from "../src/artifact-metadata.js";
@@ -76,6 +80,68 @@ function agent() {
 function retained(status: "running" | "completed" = "running") {
   return { ...createRun({ runId: "r1", sandboxId: "s1", repoUrl: "https://github.com/o/r",
     task: "fix", baseBranch: "main", publishPullRequest: false, now: Date.now() - RUN_DEADLINE_MS - 1 }), status };
+}
+
+function slackAgent(slackReply: Record<string, unknown> = { ok: true, channel: "C9", ts: "1700.0002" }) {
+  const instance = agent();
+  const pending: Promise<unknown>[] = [];
+  const waitUntil = vi.fn((p: Promise<unknown>) => { pending.push(p); });
+  Object.assign(instance, { name: "slack:T1:C9:1700.0001", ctx: { waitUntil } });
+  Object.assign(instance.env, { SLACK_BOT_TOKEN: "xoxb-test" });
+  const posts: { text: string }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: { body?: unknown }) => {
+    if (String(url).includes("conversations.info")) {
+      return Response.json({ ok: true, channel: { id: "C9", is_ext_shared: false } });
+    }
+    posts.push(JSON.parse(String(init?.body)) as { text: string });
+    return Response.json(slackReply);
+  }));
+  return { instance, posts, waitUntil, settled: () => Promise.all(pending) };
+}
+
+function repoClaimEnv(db: ReturnType<typeof customAgentD1>): Pick<Env, "AGENT_AUDIT"> {
+  return { AGENT_AUDIT: db.database } as unknown as Pick<Env, "AGENT_AUDIT">;
+}
+
+function seedApprovedInvocation(db: ReturnType<typeof customAgentD1>, approvalId: string, invocationId: string): void {
+  db.sqlite.prepare(`INSERT INTO capability_invocations (invocation_id,org_id,principal,tool,args_hash,status,approval_id,created_at,updated_at)
+    VALUES (?,?,?,?,?,'approved',?,1,1)`).run(invocationId, "org-settle", "principal-settle", "tool.settle", "a".repeat(64), approvalId);
+}
+
+async function seedRoutineRow(db: ReturnType<typeof customAgentD1>, automationId: string, approvalId: string, runId: string): Promise<string> {
+  const env = { AGENT_AUDIT: db.database } as unknown as Env;
+  const row = await insertAutomationWorkflowRun(env, { automationId, commandId: `command-${runId}` });
+  await patchAutomationWorkflowRun(env, row.id, { status: "dispatched", approval_id: approvalId, run_id: runId });
+  return row.id;
+}
+
+function reviewRound(codingRunId: string, reviewRunId: string) {
+  return {
+    roundId: `${codingRunId}:head`, codingRunId, reviewRunId,
+    pull: { owner: "o", repo: "r", number: 1, headSha: "abc", url: "https://github.com/o/r/pull/1" },
+    status: "running" as const, findings: [], summary: "",
+  };
+}
+
+async function seedLinkedRoomHandoff(db: ReturnType<typeof customAgentD1>, link: { handoffId: string; employeeId: string; approvalId: string; runId: string }) {
+  const collaborationEnv = { AGENT_AUDIT: db.database };
+  const scope = { tenantId: COLLAB_TENANT_ID, workspaceId: COLLAB_WORKSPACE_ID, userId: "owner@example.test" };
+  const roomId = `room_${Buffer.from(link.handoffId).toString("hex").slice(0, 24)}`;
+  await createCollaborationRoom(collaborationEnv, scope, { roomId, title: "Room", visibility: "private", createdAt: Date.now() });
+  await addCollaborationMember(collaborationEnv, scope, roomId, {
+    userId: scope.userId, displayName: "Employee", actorId: `agent:${link.employeeId}`,
+    kind: "agent", profileVersion: 1, createdAt: Date.now(),
+  });
+  await createRootCollaborationHandoff(collaborationEnv, scope, {
+    handoffId: link.handoffId, tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId,
+    taskId: `task-${link.handoffId}`, senderUserId: scope.userId, senderActorId: humanActorId(scope.userId),
+    recipientUserId: scope.userId, recipientActorId: `agent:${link.employeeId}`, parentHandoffId: null,
+    rootHandoffId: link.handoffId, depth: 0, ancestorHandoffIds: [], remainingBudget: 1,
+    grantedCapabilities: ["room.read", "handoff.create"], profileVersion: 1,
+    status: "active", createdAt: Date.now(), cancelledAt: null,
+  });
+  await linkCollaborationHandoffRun(collaborationEnv, scope, link.handoffId, link.approvalId, link.runId);
+  return scope;
 }
 
 beforeEach(() => { vi.resetAllMocks(); mocks.destroy.mockResolvedValue(undefined); });
@@ -319,7 +385,80 @@ describe("output archive capacity release", () => {
   });
 });
 
+describe("terminal run release order", () => {
+  const owner = "owner@example.test";
+  const reservationRow = (db: ReturnType<typeof customAgentD1>, runId: string) =>
+    db.sqlite.prepare("SELECT released_at FROM run_output_archive_reservations WHERE run_id = ?").get(runId) as { released_at: number | null };
+
+  async function seedSharedSandbox() {
+    const instance = agent();
+    const db = customAgentD1();
+    const held: Promise<unknown>[] = [];
+    Object.assign(instance, { name: owner, ctx: { waitUntil: (promise: Promise<unknown>) => held.push(promise) } });
+    Object.assign(instance.env, { AGENT_AUDIT: db.database, ConversationRoom: { getByName: () => ({ releaseRunOutputArchive: vi.fn(async () => undefined) }) } });
+    const archive = newRunOutputArchivePolicy(Date.now(), "native-owner");
+    const parent = { ...createRun({ runId: "agent-tool:shared-parent", sandboxId: "shared-box", repoUrl: "https://github.com/o/r",
+      task: "fix", baseBranch: "main", publishPullRequest: false, now: Date.now() }), status: "running" as const, outputArchive: archive, approval: { approvalId: "approval-shared-parent" } } as DelegatedRun;
+    const child = { ...createRun({ runId: "agent-tool:shared-child", sandboxId: "shared-box", repoUrl: "https://github.com/o/r",
+      task: "fix", baseBranch: "main", publishPullRequest: false, now: Date.now() }), status: "running" as const, outputArchive: archive, parentRunId: parent.runId, approval: { approvalId: "approval-shared-child" } } as DelegatedRun;
+    instance.setState({ runs: [parent, child] });
+    for (const [index, run] of [parent, child].entries()) {
+      db.sqlite.prepare(`INSERT INTO run_output_archive_reservations
+        (id,owner_id,owner_account_id,session_id,run_id,sandbox_id,job_id,digest,contract_json,max_bytes,expires_at,state,created_at)
+        VALUES(?,?,?,'default',?,'shared-box',?,?,'{}',8388608,?,'reserved',?)`)
+        .run(String(index + 1).repeat(64), owner, "native-owner", run.runId, String(index + 3).repeat(64), String(index + 5).repeat(64), Date.now() + 60_000, Date.now());
+      await claimRepoWork(repoClaimEnv(db), { workspaceId: "personal", repo: "o/r", branch: `branch-${index}`, runId: run.approval!.approvalId, actorId: owner });
+    }
+    return { instance, db, held, parent, child };
+  }
+
+  it("releases both archive reservations and repo claims after one confirmed destroy of a shared sandbox", async () => {
+    const { instance, db, held, parent, child } = await seedSharedSandbox();
+    await instance.cancelRun(parent.runId);
+    await Promise.all(held);
+
+    expect(mocks.destroy).toHaveBeenCalledOnce();
+    expect(reservationRow(db, parent.runId).released_at).toEqual(expect.any(Number));
+    expect(reservationRow(db, child.runId).released_at).toEqual(expect.any(Number));
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "branch-0")).resolves.toBeNull();
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "branch-1")).resolves.toBeNull();
+  });
+
+  it("keeps both archive reservations and repo claims when the shared destroy leaves a leak", async () => {
+    const { instance, db, held, parent, child } = await seedSharedSandbox();
+    mocks.destroy.mockRejectedValueOnce(new Error("destroy failed"));
+    await instance.cancelRun(parent.runId);
+    await Promise.all(held);
+
+    expect(leakedContainers().map((leak) => leak.sandboxId)).toEqual(["shared-box"]);
+    expect(reservationRow(db, parent.runId).released_at).toBeNull();
+    expect(reservationRow(db, child.runId).released_at).toBeNull();
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "branch-0")).resolves.not.toBeNull();
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "branch-1")).resolves.not.toBeNull();
+  });
+
+  it("keeps a run's repo claim until a pending destroy confirms the container is gone", async () => {
+    const instance = agent();
+    const db = customAgentD1();
+    Object.assign(instance.env, { AGENT_AUDIT: db.database });
+    const run = { ...retained(), runId: "agent-tool:pending-destroy", sandboxId: "pending-box", status: "running" as const, approval: { approvalId: "approval-pending-destroy" } } as DelegatedRun;
+    instance.setState({ runs: [run] });
+    await claimRepoWork(repoClaimEnv(db), { workspaceId: "personal", repo: "o/r", branch: "main", runId: "approval-pending-destroy", actorId: "owner@example.test" });
+    let finishDestroy!: () => void;
+    mocks.destroy.mockReturnValueOnce(new Promise<void>((resolve) => { finishDestroy = resolve; }));
+
+    const cancellation = instance.cancelRun(run.runId);
+    await vi.waitFor(() => expect(mocks.destroy).toHaveBeenCalledOnce());
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.not.toBeNull();
+    finishDestroy();
+    await cancellation;
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.toBeNull();
+  });
+});
+
 describe("room handoff dispatch fences", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
   it("does not dispatch an approval after the linked room lineage was cancelled", async () => {
     const instance = agent();
     const db = customAgentD1();
@@ -474,6 +613,105 @@ describe("room handoff dispatch fences", () => {
       status: "rejected",
       decidedBy: "collaboration-cancellation",
     });
+  });
+  it("settles a room handoff run that is no longer dispatchable as cancelled, across its thread, room, routine and invocation rows", async () => {
+    const { instance, posts, settled } = slackAgent();
+    const db = customAgentD1();
+    const notifyCollaborationChange = vi.fn(async () => undefined);
+    Object.assign(instance.env, { AGENT_AUDIT: db.database, ConversationRoom: { getByName: () => ({ notifyCollaborationChange }) } });
+    const approvalId = "approval-dispatch-settle", runId = "agent-tool:approval-dispatch-settle";
+    const scope = await seedLinkedRoomHandoff(db, { handoffId: "handoff-dispatch-settle", employeeId: "employee-dispatch-settle", approvalId, runId });
+    const routineId = await seedRoutineRow(db, "automation-dispatch-settle", approvalId, runId);
+    seedApprovedInvocation(db, approvalId, "inv-dispatch-settle");
+    await claimRepoWork(repoClaimEnv(db), { workspaceId: "personal", repo: "o/r", branch: "main", runId: approvalId, actorId: scope.userId });
+    await cancelCollaborationHandoff({ AGENT_AUDIT: db.database }, scope, "handoff-dispatch-settle", Date.now());
+    const run = {
+      ...createRun({
+        runId, sandboxId: "sandbox-dispatch-settle", repoUrl: "https://github.com/o/r", task: "Write a report",
+        baseBranch: "main", publishPullRequest: false, customAgentId: "employee-dispatch-settle", customAgentVersion: 1,
+        collaborationHandoffId: "handoff-dispatch-settle",
+      }),
+      routineRun: { automationId: "automation-dispatch-settle", test: false },
+      approval: { approvalId },
+    } as DelegatedRun;
+    instance.setState({ runs: [run] });
+    const dispatch = Reflect.get(instance, "dispatchApprovedRun") as (
+      run: DelegatedRun, approval: Record<string, unknown>, approvalId: string,
+    ) => void;
+    dispatch.call(instance, run, { approvalId, status: "approved", threadKey: scope.userId }, approvalId);
+    await vi.waitFor(() => expect(instance.state.runs[0]?.status).toBe("cancelled"));
+    await settled();
+
+    expect(mocks.execute).not.toHaveBeenCalled();
+    expect(instance.state.runs[0]).toMatchObject({ checkpoint: "terminal", errorCode: "cancelled" });
+    expect(notifyCollaborationChange).toHaveBeenCalledOnce();
+    expect(posts.map((post) => post.text)).toEqual([expect.stringContaining("cancelled the o/r run")]);
+    expect(db.sqlite.prepare("SELECT status, error_code FROM capability_invocations WHERE approval_id = ?").get(approvalId))
+      .toEqual({ status: "failed", error_code: "run_cancelled" });
+    expect(db.sqlite.prepare("SELECT status, failure_reason FROM automation_workflow_runs WHERE id = ?").get(routineId))
+      .toEqual({ status: "failed", failure_reason: expect.any(String) });
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.toBeNull();
+  });
+
+  it("stops a budget-blocked room handoff run once: one room notice, a failed routine row, and nothing more on a repeat stop", async () => {
+    const { instance, posts, settled } = slackAgent();
+    const db = customAgentD1();
+    const notifyCollaborationChange = vi.fn(async () => undefined);
+    Object.assign(instance.env, { AGENT_AUDIT: db.database, ConversationRoom: { getByName: () => ({ notifyCollaborationChange }) } });
+    const approvalId = "approval-budget-room", runId = "agent-tool:approval-budget-room";
+    await seedLinkedRoomHandoff(db, { handoffId: "handoff-budget-room", employeeId: "employee-budget-room", approvalId, runId });
+    const routineId = await seedRoutineRow(db, "automation-budget-room", approvalId, runId);
+    const run = {
+      ...createRun({
+        runId, sandboxId: "sandbox-budget-room", repoUrl: "https://github.com/o/r", task: "Write a report",
+        baseBranch: "main", publishPullRequest: false, customAgentId: "employee-budget-room", customAgentVersion: 1,
+        collaborationHandoffId: "handoff-budget-room",
+      }),
+      status: "running" as const,
+      routineRun: { automationId: "automation-budget-room", test: false },
+      approval: { approvalId },
+    } as DelegatedRun;
+    instance.setState({ runs: [run] });
+    const stopRunForBudget = (instance as unknown as { stopRunForBudget(run: DelegatedRun): Promise<void> }).stopRunForBudget.bind(instance);
+
+    await stopRunForBudget(run);
+    await stopRunForBudget(run);
+    await settled();
+
+    expect(instance.state.runs[0]).toMatchObject({ status: "cancelled", errorCode: "budget_exceeded" });
+    expect(notifyCollaborationChange).toHaveBeenCalledOnce();
+    expect(posts).toHaveLength(1);
+    expect(db.sqlite.prepare("SELECT status FROM automation_workflow_runs WHERE id = ?").get(routineId)).toEqual({ status: "failed" });
+  });
+
+  it("settles an executing room run unknown on cancel, fails its review round, and keeps the repo claim while the destroy is unconfirmed", async () => {
+    const { instance, posts, settled } = slackAgent();
+    const db = customAgentD1();
+    Object.assign(instance.env, { AGENT_AUDIT: db.database });
+    const reviewer = {
+      ...createRun({
+        runId: "agent-tool:reviewer-room", sandboxId: "reviewer-room-box", repoUrl: "https://github.com/o/r",
+        task: "Review", baseBranch: "main", publishPullRequest: false, reviewOf: "coding-room",
+        collaborationHandoffId: "handoff-reviewer-room", customAgentId: "reviewer-employee", customAgentVersion: 1,
+      }),
+      status: "running" as const, checkpoint: "executing" as const, approval: { approvalId: "approval-reviewer-room" },
+    };
+    instance.setState({ runs: [reviewer], reviewRounds: [reviewRound("coding-room", reviewer.runId)] });
+    await claimRepoWork(repoClaimEnv(db), { workspaceId: "personal", repo: "o/r", branch: "main", runId: "approval-reviewer-room", actorId: "owner@example.test" });
+    mocks.destroy.mockRejectedValueOnce(new Error("container unreachable"));
+
+    const response = await instance.onRequest(new Request("https://internal/internal/collaboration-handoff-cancel", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ handoffId: "handoff-reviewer-room" }),
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ cancelled: false, executorCancellationPending: false, outcomeUnknown: true });
+    await settled();
+
+    expect(instance.state.runs[0]).toMatchObject({ status: "unknown", errorCode: "outcome_unknown" });
+    expect(instance.state.reviewRounds?.[0]?.status).toBe("failed");
+    expect(posts.map((post) => post.text).join("\n")).toContain("not sure how");
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.not.toBeNull();
   });
 });
 
@@ -1030,6 +1268,32 @@ describe("orchestrator run routes", () => {
         expect(instance.state.runs).toEqual([]);
       } finally {
         log.mockRestore();
+      }
+    });
+
+    it("fails the review round and marks the reviewer invocation unknown at deadline, releasing the repo claim only after destroy is confirmed", async () => {
+      const { instance, settled } = slackAgent();
+      const db = customAgentD1();
+      Object.assign(instance.env, { AGENT_AUDIT: db.database });
+      const reviewer = { ...retained(), runId: "agent-tool:reviewer-deadline", sandboxId: "reviewer-deadline-box", reviewOf: "coding-deadline", approval: { approvalId: "approval-reviewer-deadline" } } as DelegatedRun;
+      instance.setState({ runs: [reviewer], reviewRounds: [reviewRound("coding-deadline", reviewer.runId)] });
+      seedApprovedInvocation(db, "approval-reviewer-deadline", "inv-reviewer-deadline");
+      await claimRepoWork(repoClaimEnv(db), { workspaceId: "personal", repo: "o/r", branch: "main", runId: "approval-reviewer-deadline", actorId: "owner@example.test" });
+      let finishDestroy!: () => void;
+      mocks.destroy.mockReturnValueOnce(new Promise<void>((resolve) => { finishDestroy = resolve; }));
+      try {
+        const sweep = instance.reclaimRuns();
+        await vi.waitFor(() => expect(mocks.destroy).toHaveBeenCalledOnce());
+        expect(instance.state.reviewRounds?.[0]?.status).toBe("failed");
+        expect(db.sqlite.prepare("SELECT status FROM capability_invocations WHERE approval_id = ?").get("approval-reviewer-deadline")).toEqual({ status: "unknown_outcome" });
+        await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.not.toBeNull();
+        finishDestroy();
+        await sweep;
+        await settled();
+        await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.toBeNull();
+      } finally {
+        finishDestroy();
+        vi.unstubAllGlobals();
       }
     });
   });
@@ -2090,23 +2354,6 @@ describe("run reliability", () => {
   const INPUT = { repoUrl: "https://github.com/o/r", task: "fix", baseBranch: "main", publishPullRequest: false };
 
   /** Slack-thread orchestrator whose post-backs and waitUntil work are captured. */
-  function slackAgent(slackReply: Record<string, unknown> = { ok: true, channel: "C9", ts: "1700.0002" }) {
-    const instance = agent();
-    const pending: Promise<unknown>[] = [];
-    const waitUntil = vi.fn((p: Promise<unknown>) => { pending.push(p); });
-    Object.assign(instance, { name: "slack:T1:C9:1700.0001", ctx: { waitUntil } });
-    Object.assign(instance.env, { SLACK_BOT_TOKEN: "xoxb-test" });
-    const posts: { text: string }[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: { body?: unknown }) => {
-      if (String(url).includes("conversations.info")) {
-        return Response.json({ ok: true, channel: { id: "C9", is_ext_shared: false } });
-      }
-      posts.push(JSON.parse(String(init?.body)) as { text: string });
-      return Response.json(slackReply);
-    }));
-    return { instance, posts, waitUntil, settled: () => Promise.all(pending) };
-  }
-
   afterEach(() => { vi.unstubAllGlobals(); });
 
   it("runs an approved dispatch under keepAliveWhile so the DO cannot idle out mid-run", async () => {
@@ -2184,6 +2431,25 @@ describe("run reliability", () => {
       const notice = posts.find((post) => post.text.includes("not sure how the o/r run ended"));
       expect(notice?.text).toContain("orchestrator restart");
     });
+  });
+
+  it("does not settle a run a second time when it turns terminal during restart recovery", async () => {
+    const { instance, posts, waitUntil, settled } = slackAgent();
+    const run = { ...createRun({ runId: "agent-tool:restart-race", sandboxId: "s-restart-race", repoUrl: "https://github.com/o/r",
+      task: "fix", baseBranch: "main", publishPullRequest: false }), status: "running" as const };
+    instance.setState({ runs: [run] });
+    // The recovery read is the await between the active snapshot and the unknown transition: cancel lands there.
+    Object.assign(instance, { ctx: { waitUntil, storage: {
+      list: async () => new Map(),
+      get: async (key: string) => {
+        if (key === parentRecoveryKey(run.runId)) await instance.cancelRun(run.runId);
+        return undefined;
+      },
+    } } });
+    await instance.onStart();
+    await settled();
+    expect(instance.state.runs[0]?.status).toBe("cancelled");
+    expect(posts.map((post) => post.text)).toEqual([expect.stringContaining("cancelled the o/r run")]);
   });
 
   it("posts the PR link and a short summary even when a long diff precedes it in the log", async () => {
