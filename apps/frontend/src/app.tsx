@@ -1921,20 +1921,23 @@ export function App(): React.JSX.Element {
     [updateFirstRunProgress],
   );
   const checklistScope = teamWorkspaceId || orchestratorName;
+  // First-task completion means a prepared task: saving any answer already assigns a draft ID,
+  // so the draft's ID alone must never count as a started task.
+  const draftTaskPrepared = firstRunProgress?.draftTask?.preparedAt != null;
   const dismissFirstRunProgress = useCallback(
     (currentStep: FirstRunStepId) => {
       // Skipping the advanced setup guide earns the checklist just like skipping the setup conversation.
-      if (checklistScope) enableChecklist(checklistScope, Boolean(firstRunProgress?.draftTaskId));
+      if (checklistScope) enableChecklist(checklistScope, draftTaskPrepared);
       return updateFirstRunProgress({ action: "dismiss", currentStep });
     },
-    [checklistScope, firstRunProgress?.draftTaskId, updateFirstRunProgress],
+    [checklistScope, draftTaskPrepared, updateFirstRunProgress],
   );
   const dismissOutcomeSetup = useCallback(
     () => {
-      if (checklistScope) enableChecklist(checklistScope, Boolean(firstRunProgress?.draftTaskId));
+      if (checklistScope) enableChecklist(checklistScope, draftTaskPrepared);
       return updateFirstRunProgress({ action: "dismiss" });
     },
-    [checklistScope, firstRunProgress?.draftTaskId, updateFirstRunProgress],
+    [checklistScope, draftTaskPrepared, updateFirstRunProgress],
   );
   // Finishing setup (a prepared first task) or skipping it both earn the checklist.
   const draftPreparedAt = firstRunProgress?.draftTask?.preparedAt ?? null;
@@ -1942,8 +1945,8 @@ export function App(): React.JSX.Element {
     // Only credit progress owned by the current orchestrator; a stale snapshot from the previous
     // workspace must not enable or complete the new workspace's checklist.
     if (checklistScope && draftPreparedAt !== null && firstRunProgressOwner === orchestratorName)
-      enableChecklist(checklistScope, Boolean(firstRunProgress?.draftTaskId));
-  }, [checklistScope, draftPreparedAt, firstRunProgress?.draftTaskId, firstRunProgressOwner, orchestratorName]);
+      enableChecklist(checklistScope, true);
+  }, [checklistScope, draftPreparedAt, firstRunProgressOwner, orchestratorName]);
   const openFirstRun = useCallback(() => {
     journeyAutoOpened.current = false;
     refreshProviderReadiness();
