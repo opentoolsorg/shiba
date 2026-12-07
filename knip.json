@@ -41,7 +41,11 @@
         "test/**/*.test.ts",
         "test/cloudflare-stub.ts",
         "vitest.config.ts",
-        "src/v1/openapi-mobile.ts"
+        "src/v1/openapi-mobile.ts",
+        "src/founder-*-manifest.ts",
+        "src/founder/founder-*-manifest.ts",
+        "test/acceptance/*.node-test.ts",
+        "test/acceptance/*.node-check.ts"
       ],
       "project": [
         "src/**/*.ts",
@@ -53,6 +57,7 @@
         "src/main.ts",
         "src/preload.ts",
         "src/diff-preload.ts",
+        "src/setup.ts",
         "test/**/*.test.ts",
         "test/**/*.e2e.ts"
       ],

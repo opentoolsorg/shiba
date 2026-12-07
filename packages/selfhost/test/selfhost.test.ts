@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { parseArgs, helpText } from "../lib/cli.js";
+import { parseArgs, helpText } from "../src/lib/cli.ts";
 import {
   childEnv,
   inferWorkerHostname,
@@ -14,8 +14,8 @@ import {
   readInstallState,
   resolveRelease,
   sourceArtifactUrl,
-} from "../lib/installer.js";
-import { buildTar, extractTarGz } from "../lib/tar.js";
+} from "../src/lib/installer.ts";
+import { buildTar, extractTarGz } from "../src/lib/tar.ts";
 
 function tempdir() {
   return mkdtempSync(join(tmpdir(), "shiba-selfhost-"));
