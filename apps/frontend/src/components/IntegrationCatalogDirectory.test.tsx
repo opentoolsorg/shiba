@@ -16,6 +16,10 @@ vi.mock("./IntegrationsBrowseCatalogDialog", async (importOriginal) => ({
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+const domainChip = (label: string) => within(screen.getByRole("group", { name: "Filter by domain" })).getByRole("button", { name: new RegExp(`^${label} \\d+$`) });
+const chooseDomain = (label: string) => fireEvent.click(domainChip(label));
+const chooseSetup = (label: string) => fireEvent.click(within(screen.getByRole("tablist", { name: "Filter integration setup" })).getByRole("tab", { name: label }));
+
 describe("IntegrationCatalogDirectory OAuth redirects", () => {
   it.each(["linkedin", "instagram", "youtube"])("keeps social cards and account state separate when %s is connected", async (connectedKey) => {
     const listings = [
@@ -31,7 +35,7 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     }));
     const onRequestConnect = vi.fn();
     render(<IntegrationCatalogDirectory actorId="alice" onRequestConnect={onRequestConnect} bindingInputs={{ setupLoading: false, mailboxCount: 0, mailboxLoading: false, gmailConnected: false, gmailLoading: false, externalMcpServerCount: 0, externalMcpCatalogConnections: [], externalMcpLoading: false }} />);
-    fireEvent.change(screen.getByLabelText("Filter by domain"), { target: { value: "marketing" } });
+    chooseDomain("Marketing");
     await screen.findByText("Account configured");
     for (const app of listings) {
       const row = await screen.findByTestId(`integration-catalog-row-${app.id}`);
@@ -64,10 +68,10 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "Far away" } });
     expect(await screen.findByText("Far away app")).toBeTruthy();
     expect(fetcher.mock.calls.some(([url]) => String(url).includes("query=Far+away"))).toBe(true);
-    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "ready" } });
+    chooseSetup("Ready to connect");
     await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).includes("query=Far+away") && String(url).includes("readiness=ready"))).toBe(true));
     expect(await screen.findByText("Far away app")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "reference" } });
+    chooseSetup("Reference");
     expect(screen.queryByText("Far away app")).toBeNull();
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "GitHub" } });
     expect(screen.queryByTestId("integration-catalog-row-github")).toBeNull();
@@ -75,7 +79,7 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     expect(screen.getByTestId("integration-catalog-row-salesforce")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect((screen.getByLabelText("Search integrations") as HTMLInputElement).value).toBe("");
-    expect((screen.getByLabelText("Filter integration setup") as HTMLSelectElement).value).toBe("all");
+    expect(screen.getByRole("tab", { name: "All" }).getAttribute("aria-selected")).toBe("true");
   });
   it("keeps non-connectable provider listings out of supported results and in the reference section", async () => {
     const item = { id: "operator-only", providerKey: "operator-only", name: "Operator only app", description: "Needs operator setup", source: "openconnector", connectable: false, isConnected: false, setupState: "unsupported" };
@@ -90,9 +94,9 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     expect(await screen.findByText("Operator only app")).toBeTruthy();
     const reference = screen.getByText("Reference catalog").closest("section");
     expect(reference && within(reference).getByText("Operator only app")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "supported" } });
+    chooseSetup("Supported");
     await waitFor(() => expect(screen.queryByText("Operator only app")).toBeNull());
-    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "reference" } });
+    chooseSetup("Reference");
     expect(await screen.findByText("Operator only app")).toBeTruthy();
   });
 
@@ -145,14 +149,14 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     vi.stubGlobal("fetch", fetcher);
     const view = render(<IntegrationCatalogDirectory actorId="alice" bindingInputs={bindingInputs} connectionRevision={0} />);
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "Revision fixture" } });
-    fireEvent.change(screen.getByLabelText("Filter by domain"), { target: { value: "marketing" } });
+    chooseDomain("Marketing");
     await screen.findByText("Revision fixture");
     view.rerender(<IntegrationCatalogDirectory actorId="alice" bindingInputs={bindingInputs} connectionRevision={1} />);
     expect(firstSignal?.aborted).toBe(true);
     await screen.findByText("Revision fixture");
     await act(async () => { settleOld(Response.json({ ok: true, provider: "openconnector", connections: [account] })); });
     expect((screen.getByLabelText("Search integrations") as HTMLInputElement).value).toBe("Revision fixture");
-    expect((screen.getByLabelText("Filter by domain") as HTMLSelectElement).value).toBe("marketing");
+    expect(domainChip("Marketing").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "Connect app" })).toBeTruthy();
     expect(screen.queryByText("Account configured")).toBeNull();
   });
@@ -161,14 +165,14 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     render(<IntegrationCatalogDirectory bindingInputs={{ setupLoading: false, mailboxCount: 0, mailboxLoading: false, gmailConnected: false, gmailLoading: false, externalMcpServerCount: 0, externalMcpCatalogConnections: [], externalMcpLoading: false }} />);
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "Live campaign stats" } });
     expect(await screen.findByText("Live campaign stats")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Filter by domain"), { target: { value: "ops" } });
+    chooseDomain("Operations");
     expect(screen.queryByText("Live campaign stats")).toBeNull();
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "Telegram" } });
     const telegram = screen.getByTestId("integration-catalog-row-telegram");
     expect(within(telegram).getByText("Available via deployment")).toBeTruthy();
     expect(within(telegram).queryByText("Connected")).toBeNull();
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Filter by domain"), { target: { value: "all" } });
+    chooseDomain("All");
     fireEvent.change(screen.getByLabelText("Recommendations for role"), { target: { value: "finance" } });
     expect(screen.getByTestId("integration-catalog-row-stripe")).toBeTruthy();
     expect(screen.queryByTestId("integration-catalog-row-github")).toBeNull();
@@ -183,7 +187,7 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
       return Response.json({ items: [gmail], hasMore: false });
     }));
     render(<IntegrationCatalogDirectory actorId="alice" bindingInputs={{ setupLoading: false, mailboxCount: 0, mailboxLoading: false, gmailConnected: true, gmailLoading: false, externalMcpServerCount: 0, externalMcpCatalogConnections: [], externalMcpLoading: false }} />);
-    fireEvent.change(screen.getByLabelText("Filter by domain"), { target: { value: "sales" } });
+    chooseDomain("Sales");
     await screen.findByTestId("integration-catalog-row-gmail-calendar");
     const app = await screen.findByTestId("integration-catalog-row-provider-gmail");
     await waitFor(() => expect(within(app).getByText("Account configured")).toBeTruthy());
@@ -205,7 +209,7 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     });
     vi.stubGlobal("fetch", fetcher);
     render(<IntegrationCatalogDirectory actorId="alice" bindingInputs={{ setupLoading: false, mailboxCount: 0, mailboxLoading: false, gmailConnected: false, gmailLoading: false, externalMcpServerCount: 0, externalMcpCatalogConnections: [], externalMcpLoading: false }} />);
-    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "supported" } });
+    chooseSetup("Supported");
     await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).includes("/catalog?") && String(url).includes("readiness=ready"))).toBe(true));
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "GitHub" } });
     expect(await screen.findByTestId("integration-catalog-row-github")).toBeTruthy();
@@ -225,7 +229,7 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     render(<IntegrationCatalogDirectory actorId="alice" bindingInputs={{ setupLoading: false, mailboxCount: 0, mailboxLoading: false, gmailConnected: false, gmailLoading: false, externalMcpServerCount: 0, externalMcpCatalogConnections: [], externalMcpLoading: false }} />);
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "Google Drive" } });
     expect(await screen.findByTestId("integration-catalog-row-provider-googledrive")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "supported" } });
+    chooseSetup("Supported");
     await waitFor(() => expect(screen.queryByText("Searching the provider catalog…")).toBeNull());
     expect(screen.queryByTestId("integration-catalog-row-provider-googledrive")).toBeNull();
     expect(screen.queryByTestId("integration-catalog-row-google-drive-docs-sheets")).toBeNull();
@@ -260,8 +264,8 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
     render(<IntegrationCatalogDirectory actorId="alice" bindingInputs={{ setupLoading: false, mailboxCount: 0, mailboxLoading: false, gmailConnected: false, gmailLoading: false, externalMcpServerCount: 0, externalMcpCatalogConnections: [], externalMcpLoading: false }} />);
     await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).includes("/catalog?"))).toBe(true));
     await waitFor(() => expect(screen.queryByText("Searching the provider catalog…")).toBeNull());
-    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "ready" } });
-    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "supported" } });
+    chooseSetup("Ready to connect");
+    chooseSetup("Supported");
     await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).includes("readiness=ready"))).toBe(true));
     await waitFor(() => expect(screen.queryByText("Searching the provider catalog…")).toBeNull());
   });
@@ -279,7 +283,7 @@ describe("IntegrationCatalogDirectory OAuth redirects", () => {
       return Response.json({ items: [...apps, { id: "googlecalendar", providerKey: "googlecalendar", name: "Google Calendar", description: "Calendar app", source: "openconnector", connectable: true, isConnected: false, setupState: "ready" }], hasMore: false });
     }));
     render(<IntegrationCatalogDirectory actorId="alice" bindingInputs={{ setupLoading: false, mailboxCount: 0, mailboxLoading: false, gmailConnected: false, gmailLoading: false, externalMcpServerCount: 0, externalMcpCatalogConnections: [], externalMcpLoading: false }} />);
-    fireEvent.change(screen.getByLabelText("Filter integration setup"), { target: { value: "ready" } });
+    chooseSetup("Ready to connect");
     await screen.findByTestId("integration-catalog-row-provider-googlesheets");
     expect(await screen.findByTestId("integration-catalog-row-provider-googledrive")).toBeTruthy();
     expect(await screen.findByTestId("integration-catalog-row-provider-googledocs")).toBeTruthy();

@@ -281,7 +281,7 @@ describe("IntegrationsView native catalog", () => {
     expect(screen.queryByTestId("integration-catalog-row-slack")).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Filter by domain"), { target: { value: "ops" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Filter by domain" })).getByRole("button", { name: /^Operations \d+$/ }));
     expect(screen.getByTestId("integration-catalog-row-slack")).toBeTruthy();
     expect(screen.queryByTestId("integration-catalog-row-stripe")).toBeNull();
   });
