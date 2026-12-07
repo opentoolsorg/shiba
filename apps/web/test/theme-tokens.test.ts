@@ -18,6 +18,7 @@ test("canonical theme tokens match the design contract", () => {
     "#cfc6ff",
     "#f0127f",
     "#10b981",
+    "#059669",
     "#f59e0b",
     "#d97757",
     "#09090b",
