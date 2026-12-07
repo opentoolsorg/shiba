@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHECKLIST_ITEMS, enableChecklist, readChecklist } from "../onboarding-checklist";
+import { CHECKLIST_ITEMS, enableChecklist, markChecklistDone, orderChecklistItems, readChecklist } from "../onboarding-checklist";
 import { OnboardingChecklist } from "./OnboardingChecklist";
 
 afterEach(cleanup);
 beforeEach(() => window.localStorage.clear());
 
-const open = () => fireEvent.click(screen.getByRole("button", { name: /Get started, \d+ of 6 done/ }));
+const open = () => fireEvent.click(screen.getByRole("button", { name: /Get started, \d+ of 7 done/ }));
 
 describe("OnboardingChecklist", () => {
   it("stays hidden until setup is finished or skipped", () => {
@@ -30,7 +30,7 @@ describe("OnboardingChecklist", () => {
     enableChecklist("acct", true);
     const onOpenItem = vi.fn();
     render(<OnboardingChecklist scope="acct" derivedDone={["provider"]} onOpenItem={onOpenItem} />);
-    expect(screen.getByRole("button", { name: "Get started, 2 of 6 done" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Get started, 2 of 7 done" })).toBeTruthy();
     open();
     fireEvent.click(screen.getByRole("button", { name: /Connect Slack/ }));
     expect(onOpenItem).toHaveBeenCalledWith("slack");
@@ -60,5 +60,26 @@ describe("OnboardingChecklist", () => {
     enableChecklist("acct", false);
     render(<OnboardingChecklist scope="acct" derivedDone={CHECKLIST_ITEMS.map((item) => item.id)} onOpenItem={() => {}} />);
     expect(screen.queryByRole("button", { name: /Get started/ })).toBeNull();
+  });
+
+  it("leads with inviting a teammate when the supplied order puts it first", () => {
+    enableChecklist("acct", false);
+    render(<OnboardingChecklist scope="acct" derivedDone={[]} onOpenItem={() => {}} items={orderChecklistItems(true)} />);
+    open();
+    const entries = screen.getByRole("dialog").querySelectorAll("li button");
+    expect(entries[0]?.textContent).toBe("Invite a teammate");
+    expect(orderChecklistItems(false)[0]?.id).toBe("first-task");
+  });
+
+  it("never completes the invite item by clicking it, only by a created invitation", () => {
+    enableChecklist("acct", false);
+    const onOpenItem = vi.fn();
+    render(<OnboardingChecklist scope="acct" derivedDone={[]} onOpenItem={onOpenItem} />);
+    open();
+    fireEvent.click(screen.getByRole("button", { name: /Invite a teammate/ }));
+    expect(onOpenItem).toHaveBeenCalledWith("invite");
+    expect(readChecklist("acct").done).toEqual([]);
+    markChecklistDone("acct", "invite");
+    expect(readChecklist("acct").done).toEqual(["invite"]);
   });
 });
