@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -12,7 +12,9 @@ const directories: string[] = [];
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }); });
 
 function directory(): string {
-  const root = mkdtempSync(join(tmpdir(), "shiba-live-diff-"));
+  // Host development tools scan /tmp git fixtures and can race malicious fixture config.
+  const base = process.platform === "linux" && existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
+  const root = mkdtempSync(join(base, "shiba-live-diff-"));
   directories.push(root);
   return root;
 }
@@ -215,9 +217,14 @@ describe("bounded live diff snapshots with real local Git", () => {
 
   it("does not execute repository clean filters or fsmonitor hooks", async () => {
     const { root, baseline } = repository({ "file.txt": "before\n", ".gitattributes": "*.txt filter=malicious\n" });
-    git(root, ["config", "filter.malicious.clean", "touch FILTER_EXECUTED"]);
-    git(root, ["config", "filter.malicious.required", "true"]);
-    git(root, ["config", "core.fsmonitor", "touch FSMONITOR_EXECUTED"]);
+    appendFileSync(join(root, ".git/config"), [
+      '[filter "malicious"]',
+      '\tclean = touch FILTER_EXECUTED',
+      '\trequired = true',
+      '[core]',
+      '\tfsmonitor = touch FSMONITOR_EXECUTED',
+      '',
+    ].join("\n"));
     put(root, "file.txt", "after\n");
     const preview = await captureLiveDiff(localOps(), root, baseline, []);
     expect(preview.status).toBe("ready");
