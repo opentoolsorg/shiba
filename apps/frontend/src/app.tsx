@@ -2962,6 +2962,8 @@ export function App(): React.JSX.Element {
             : fields.executionTarget;
         const key = JSON.stringify({
           ...fields,
+          // The sealed blob is re-minted per attempt; the digest is the intent.
+          ...(directSealedEnv ? { environment: directSealedEnv.digest } : {}),
           executionTarget: keyTarget,
           owner: orchestratorName,
           runtime: runTarget,
@@ -3756,6 +3758,13 @@ export function App(): React.JSX.Element {
       ),
     ];
   }, [savedRepos, allRuns]);
+  // A repository task cannot be sent without a repository, so someone with none
+  // set or remembered starts on the artifact workspace instead.
+  const repositoryKnown = Boolean(repoUrl.trim()) || repoSuggestions.length > 0;
+  useEffect(() => {
+    if (executionTargetChosen.current) return;
+    setExecutionTargetKind(repositoryKnown ? "repository" : "artifact-workspace");
+  }, [repositoryKnown]);
 
   // Named web sessions are selectable chat contexts; retained delegated runs remain inspectable.
   const sessions = useMemo<SessionItem[]>(() => {
