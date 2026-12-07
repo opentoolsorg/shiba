@@ -1584,7 +1584,425 @@
           "error",
           "detail"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadBadRequest": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "invalid_thread",
+              "invalid_cursor",
+              "invalid_export_options"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadUpdate": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "thread": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "archivedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "projectId",
+              "title",
+              "status",
+              "archivedAt",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "thread"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "archived",
+                  "ready"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendLimitMicros": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedArchiveVersion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedTitleVersion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedVersion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clientOperationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadQuestionAnswer": {
+        "type": "object",
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1QuestionNotFound": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "question_not_found"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadQuestions": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "questions": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "questions"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadExport": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "enum": [
+              1
+            ]
+          },
+          "exportedAt": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "includeSubagents": {
+            "type": "boolean"
+          },
+          "thread": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "createdAt",
+                "entries"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "exportedAt",
+          "level",
+          "includeSubagents",
+          "thread",
+          "runs"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadMessages": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "threadId": {
+                  "type": "string"
+                },
+                "runId": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "threadId",
+                "runId",
+                "role",
+                "kind",
+                "content",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "activityHasMore": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "messages",
+          "hasMore",
+          "activityHasMore",
+          "nextCursor"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
       },
       "V1InvalidOperation": {
         "type": "object",
@@ -1606,7 +2024,8 @@
           "ok",
           "error"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
       },
       "V1ModelProviders": {
         "type": "object",
@@ -1747,7 +2166,8 @@
           "models",
           "runConfig"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
       },
       "V1Capabilities": {
         "type": "object",
@@ -1975,416 +2395,8 @@
           "availability",
           "limits"
         ],
-        "additionalProperties": false
-      },
-      "V1ThreadBadRequest": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              false
-            ]
-          },
-          "error": {
-            "type": "string",
-            "enum": [
-              "invalid_request",
-              "invalid_thread",
-              "invalid_cursor",
-              "invalid_export_options"
-            ]
-          }
-        },
-        "required": [
-          "ok",
-          "error"
-        ],
-        "additionalProperties": false
-      },
-      "V1ThreadUpdate": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "thread": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "projectId": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string"
-              },
-              "archivedAt": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "createdAt": {
-                "type": "string"
-              },
-              "updatedAt": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "projectId",
-              "title",
-              "status",
-              "archivedAt",
-              "createdAt",
-              "updatedAt"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "ok",
-          "thread"
-        ],
-        "additionalProperties": false
-      },
-      "V1ThreadUpdateRequest": {
-        "type": "object",
-        "properties": {
-          "archived": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "archived",
-                  "ready"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "spendLimitMicros": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string",
-                "enum": [
-                  "Infinity",
-                  "-Infinity",
-                  "NaN"
-                ]
-              },
-              {
-                "type": "null"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "expectedArchiveVersion": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string",
-                "enum": [
-                  "Infinity",
-                  "-Infinity",
-                  "NaN"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "expectedTitleVersion": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string",
-                "enum": [
-                  "Infinity",
-                  "-Infinity",
-                  "NaN"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "expectedVersion": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string",
-                "enum": [
-                  "Infinity",
-                  "-Infinity",
-                  "NaN"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "clientOperationId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "V1ThreadQuestionAnswer": {
-        "type": "object"
-      },
-      "V1QuestionNotFound": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              false
-            ]
-          },
-          "error": {
-            "type": "string",
-            "enum": [
-              "question_not_found"
-            ]
-          }
-        },
-        "required": [
-          "ok",
-          "error"
-        ],
-        "additionalProperties": false
-      },
-      "V1ThreadQuestions": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "questions": {
-            "type": "array"
-          }
-        },
-        "required": [
-          "ok",
-          "questions"
-        ],
-        "additionalProperties": false
-      },
-      "V1ThreadExport": {
-        "type": "object",
-        "properties": {
-          "schemaVersion": {
-            "type": "number",
-            "enum": [
-              1
-            ]
-          },
-          "exportedAt": {
-            "type": "string"
-          },
-          "level": {
-            "type": "string"
-          },
-          "includeSubagents": {
-            "type": "boolean"
-          },
-          "thread": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "createdAt": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "createdAt"
-            ],
-            "additionalProperties": false
-          },
-          "runs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "status": {
-                  "type": "string"
-                },
-                "createdAt": {
-                  "type": "string"
-                },
-                "entries": {
-                  "type": "array",
-                  "items": {
-                    "type": "object"
-                  }
-                }
-              },
-              "required": [
-                "id",
-                "status",
-                "createdAt",
-                "entries"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "schemaVersion",
-          "exportedAt",
-          "level",
-          "includeSubagents",
-          "thread",
-          "runs"
-        ],
-        "additionalProperties": false
-      },
-      "V1ThreadMessages": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "messages": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "threadId": {
-                  "type": "string"
-                },
-                "runId": {
-                  "type": "string"
-                },
-                "role": {
-                  "type": "string"
-                },
-                "kind": {
-                  "type": "string"
-                },
-                "content": {
-                  "type": "string"
-                },
-                "createdAt": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "threadId",
-                "runId",
-                "role",
-                "kind",
-                "content",
-                "createdAt"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "hasMore": {
-            "type": "boolean"
-          },
-          "activityHasMore": {
-            "type": "boolean"
-          },
-          "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "ok",
-          "messages",
-          "hasMore",
-          "activityHasMore",
-          "nextCursor"
-        ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
       }
     }
   },

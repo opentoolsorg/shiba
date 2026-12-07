@@ -1684,72 +1684,6 @@ export type components = {
             error: "not_implemented";
             detail: string;
         };
-        V1InvalidOperation: {
-            /** @enum {boolean} */
-            ok: false;
-            /** @enum {string} */
-            error: "invalid_operation";
-        };
-        V1ModelProviders: {
-            /** @enum {boolean} */
-            ok: true;
-            modelConfigurationRevision: string;
-            providers: {
-                provider: string;
-                label: string;
-                defaultModelId: string;
-            }[];
-            models: {
-                id: string;
-                name: string;
-                provider: string;
-            }[];
-            runConfig: {
-                defaultModelId: string;
-                defaultReasoning: string;
-                defaultSpeed: string;
-                defaultsVersion: number | ("Infinity" | "-Infinity" | "NaN");
-                providerMappingsVersion: number | ("Infinity" | "-Infinity" | "NaN");
-                modelFallbackIds: string[];
-                reasoningOptions: string[];
-                speedOptions: string[];
-            };
-        };
-        V1Capabilities: {
-            /** @enum {boolean} */
-            ok: true;
-            principalId: string;
-            video: {
-                enabled: boolean;
-                reason: string | null;
-            };
-            orgId: string;
-            projectIds: null;
-            permissions: null;
-            operations: {
-                operationId: string;
-                method: string;
-                path: string;
-                permissions: string[];
-            }[];
-            availability: {
-                runs: boolean;
-                models: boolean;
-                questions: boolean;
-                compaction: boolean;
-                fullTranscripts: boolean;
-                operationReceipts: boolean;
-                threadMetadata: boolean;
-            };
-            limits: {
-                eventRetentionDays: number | ("Infinity" | "-Infinity" | "NaN");
-                idempotencyRetentionDays: number | ("Infinity" | "-Infinity" | "NaN");
-                credentialLifetimeDays: number | ("Infinity" | "-Infinity" | "NaN");
-                credentialOverlapHours: number | ("Infinity" | "-Infinity" | "NaN");
-                attachmentMaxBytes: number | ("Infinity" | "-Infinity" | "NaN");
-                commandReceiptMaxCount: number | ("Infinity" | "-Infinity" | "NaN");
-            };
-        };
         V1ThreadBadRequest: {
             /** @enum {boolean} */
             ok: false;
@@ -1824,6 +1758,72 @@ export type components = {
             hasMore: boolean;
             activityHasMore: boolean;
             nextCursor: string | null;
+        };
+        V1InvalidOperation: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "invalid_operation";
+        };
+        V1ModelProviders: {
+            /** @enum {boolean} */
+            ok: true;
+            modelConfigurationRevision: string;
+            providers: {
+                provider: string;
+                label: string;
+                defaultModelId: string;
+            }[];
+            models: {
+                id: string;
+                name: string;
+                provider: string;
+            }[];
+            runConfig: {
+                defaultModelId: string;
+                defaultReasoning: string;
+                defaultSpeed: string;
+                defaultsVersion: number | ("Infinity" | "-Infinity" | "NaN");
+                providerMappingsVersion: number | ("Infinity" | "-Infinity" | "NaN");
+                modelFallbackIds: string[];
+                reasoningOptions: string[];
+                speedOptions: string[];
+            };
+        };
+        V1Capabilities: {
+            /** @enum {boolean} */
+            ok: true;
+            principalId: string;
+            video: {
+                enabled: boolean;
+                reason: string | null;
+            };
+            orgId: string;
+            projectIds: null;
+            permissions: null;
+            operations: {
+                operationId: string;
+                method: string;
+                path: string;
+                permissions: string[];
+            }[];
+            availability: {
+                runs: boolean;
+                models: boolean;
+                questions: boolean;
+                compaction: boolean;
+                fullTranscripts: boolean;
+                operationReceipts: boolean;
+                threadMetadata: boolean;
+            };
+            limits: {
+                eventRetentionDays: number | ("Infinity" | "-Infinity" | "NaN");
+                idempotencyRetentionDays: number | ("Infinity" | "-Infinity" | "NaN");
+                credentialLifetimeDays: number | ("Infinity" | "-Infinity" | "NaN");
+                credentialOverlapHours: number | ("Infinity" | "-Infinity" | "NaN");
+                attachmentMaxBytes: number | ("Infinity" | "-Infinity" | "NaN");
+                commandReceiptMaxCount: number | ("Infinity" | "-Infinity" | "NaN");
+            };
         };
     };
     responses: never;

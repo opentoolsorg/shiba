@@ -52,3 +52,14 @@ describe("v1 system group", () => {
     expect(await call("/capabilities", "GET", null)).toEqual({ status: 401, body: { _tag: "shiba/Unauthorized" } });
   });
 });
+
+describe("v1 system group path parity", () => {
+  it.each([
+    ["a long receipt id", `/operations/${"x".repeat(200)}`],
+    ["a leading semicolon", "/operations/;draft"],
+    ["an encoded id", "/operations/queue%3Aonce"],
+  ])("answers %s with the JSON 501", async (_name, path) => {
+    expect(await call(path)).toEqual({ status: 501, body: {
+      ok: false, error: "not_implemented", detail: "Command receipts are not exposed by the orchestrator read API." } });
+  });
+});
