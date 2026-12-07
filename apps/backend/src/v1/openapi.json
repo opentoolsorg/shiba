@@ -2898,6 +2898,29 @@
         "additionalProperties": false,
         "x-generated-by": "effect-httpapi"
       },
+      "V1ThreadNotFound": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "thread_not_found"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
       "V1ThreadBadRequest": {
         "type": "object",
         "properties": {
@@ -5389,6 +5412,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ThreadNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadNotFound"
                 }
               }
             }
@@ -8469,6 +8502,60 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "activityLimit",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -8491,6 +8578,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "V1ThreadNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadNotFound"
+                }
+              }
+            }
           }
         },
         "x-generated-by": "effect-httpapi"
@@ -8510,6 +8607,60 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "subagents",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -8534,6 +8685,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ThreadNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadNotFound"
                 }
               }
             }
@@ -8588,6 +8749,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "V1ThreadNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadNotFound"
+                }
+              }
+            }
           }
         },
         "x-generated-by": "effect-httpapi"
@@ -8639,11 +8810,18 @@
             }
           },
           "404": {
-            "description": "V1QuestionNotFound",
+            "description": "V1ThreadNotFound | V1QuestionNotFound",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/V1QuestionNotFound"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/V1ThreadNotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/V1QuestionNotFound"
+                    }
+                  ]
                 }
               }
             }
@@ -8695,6 +8873,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ThreadNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadNotFound"
                 }
               }
             }
@@ -10192,6 +10380,9 @@
                     "type": "string"
                   }
                 },
+                "required": [
+                  "runId"
+                ],
                 "allOf": [
                   {
                     "type": "object",

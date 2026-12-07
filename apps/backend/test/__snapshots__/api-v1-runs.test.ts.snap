@@ -638,7 +638,8 @@ exports[`v1 runs group > pages activity 9`] = `
 exports[`v1 runs group > passes through run lookup failures > /threads/x/active-run 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "run_not_found",
+    "ok": false,
   },
   "contentType": "application/json",
   "status": 404,
@@ -656,7 +657,8 @@ exports[`v1 runs group > passes through run lookup failures > /threads/x/active-
 exports[`v1 runs group > passes through run lookup failures > /threads/x/retry 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "run_not_found",
+    "ok": false,
   },
   "contentType": "application/json",
   "status": 404,
@@ -674,7 +676,8 @@ exports[`v1 runs group > passes through run lookup failures > /threads/x/retry 5
 exports[`v1 runs group > passes through run lookup failures > /threads/x/run-state 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "run_not_found",
+    "ok": false,
   },
   "contentType": "application/json",
   "status": 404,
@@ -692,7 +695,8 @@ exports[`v1 runs group > passes through run lookup failures > /threads/x/run-sta
 exports[`v1 runs group > passes through run lookup failures > /threads/x/runs 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "run_not_found",
+    "ok": false,
   },
   "contentType": "application/json",
   "status": 404,
@@ -710,7 +714,8 @@ exports[`v1 runs group > passes through run lookup failures > /threads/x/runs 50
 exports[`v1 runs group > passes through run lookup failures > /threads/x/runs/x/activity 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "run_not_found",
+    "ok": false,
   },
   "contentType": "application/json",
   "status": 404,
@@ -728,7 +733,8 @@ exports[`v1 runs group > passes through run lookup failures > /threads/x/runs/x/
 exports[`v1 runs group > passes through run lookup failures > /threads/x/runs/x/failure 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "run_not_found",
+    "ok": false,
   },
   "contentType": "application/json",
   "status": 404,
@@ -746,7 +752,8 @@ exports[`v1 runs group > passes through run lookup failures > /threads/x/runs/x/
 exports[`v1 runs group > passes through run lookup failures > /threads/x/stop 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "run_not_found",
+    "ok": false,
   },
   "contentType": "application/json",
   "status": 404,
