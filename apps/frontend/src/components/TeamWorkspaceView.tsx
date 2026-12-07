@@ -28,6 +28,8 @@ const PANEL =
 export interface TeamWorkspaceViewProps {
   actorId: string | null;
   workspaceId?: string;
+  /** Scope key of the onboarding checklist the viewer is working from; invitation completion credits it. */
+  checklistScope?: string;
   invitationToken?: string;
   onInvitationAccepted?: (workspaceId: string) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -64,6 +66,7 @@ export function TeamWorkspaceView(props: TeamWorkspaceViewProps): JSX.Element {
 function TeamWorkspaceSurface({
   actorId,
   workspaceId,
+  checklistScope,
   invitationToken,
   onInvitationAccepted,
   onSelectWorkspace,
@@ -284,8 +287,8 @@ function TeamWorkspaceSurface({
         invitationId: created.invitation.invitationId,
       });
       // The checklist invite item completes only here: an invitation exists, verified.
-      const checklistScope = workspaceId || actorId?.trim().toLowerCase() || "";
-      if (checklistScope) markChecklistDone(checklistScope, "invite");
+      const completionScope = checklistScope ?? workspaceId ?? actorId?.trim().toLowerCase() ?? "";
+      if (completionScope) markChecklistDone(completionScope, "invite");
       setEmail("");
       setNotice(
         "Invitation created. Copy and share its link with the exact email address below. No email was sent.",
