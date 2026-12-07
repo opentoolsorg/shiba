@@ -4421,6 +4421,17 @@ export function App(): React.JSX.Element {
   const busy = isSubmitting || clearing || chatResponseActive;
 
   const pickSuggestion = (prompt: string) => focusComposerDraft(setTask, prompt);
+  // "Turn into task": an empty chat draft takes the seed (the latest reply) so the
+  // task composer never opens blank after a normal exchange. Nothing runs here.
+  const prepareWork = (seed?: string) => {
+    if (seed && !task.trim()) setTask(seed);
+    setConversationMode("work");
+    window.setTimeout(() => {
+      document
+        .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
+        ?.focus();
+    }, 0);
+  };
 
   if (orchestratorName === null && identityIssue === null) {
     return <SessionPending onRetry={retryIdentity} />;
@@ -6105,7 +6116,7 @@ export function App(): React.JSX.Element {
                             variant="main"
                             draft={task}
                             onDraftChange={setTask}
-                            onPrepareWork={() => setConversationMode("work")}
+                            onPrepareWork={prepareWork}
                             employeeNames={employeeNameById}
                             employee={{
                               ...chatAgent,
@@ -6124,7 +6135,7 @@ export function App(): React.JSX.Element {
                         {conversationMode === "chat" ? (
                           <RemoteAgentStream stream={realtimeRemoteStream} />
                         ) : null}
-                        {privateDataEnabled && chatAgentName && conversationMode !== "chat" ? (
+                        {privateDataEnabled && chatAgentName ? (
                           <UiBlockQuestions
                             key={chatAgentName}
                             runId={chatAgentName}
@@ -6349,7 +6360,7 @@ export function App(): React.JSX.Element {
                               agents={mentionableAgents}
                               value={composerVisible ? task : ""}
                               onChange={setTask}
-                              onPrepareWork={() => setConversationMode("work")}
+                              onPrepareWork={() => prepareWork()}
                               onSubmit={submitTask}
                               onVideoHandoff={
                                 composerVisible && videoHandoffScope === composerScope

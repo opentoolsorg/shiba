@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EmployeeRuntimeDelegation, EmployeeRuntimeExecution, EmployeeRuntimeMessage } from "@shiba/shared";
 import { BotRuntimeChat } from "./BotRuntimeChat";
@@ -120,6 +121,77 @@ describe("BotRuntimeChat", () => {
     expect(await screen.findByText("Hello there")).toBeTruthy();
     await waitFor(() => expect(resumeBodies).toEqual([{ conversationId: "thread-1", executionId: "run_1", afterSeq: 0 }]));
     await waitFor(() => expect(stateReads).toBeGreaterThan(1));
+    expect(screen.getByText("Employee replied.")).toBeTruthy();
+  });
+
+  it("does not restore a failed send over the newly selected thread's draft", async () => {
+    const streamControl: { current: ReadableStreamDefaultController<Uint8Array> | null } = { current: null };
+    let stateReads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.includes("/runtime/state")) {
+        stateReads += 1;
+        return json({ conversationId: new URL(path, "https://x").searchParams.get("conversationId") ?? "thread-1", messages: [], memories: [], executions: [] });
+      }
+      if (path.includes("/runtime/chat/stream")) {
+        return new Response(new ReadableStream<Uint8Array>({
+          start(controller) {
+            streamControl.current = controller;
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "execution", execution })}\n\n`));
+          },
+        }), { headers: { "content-type": "text/event-stream" } });
+      }
+      throw new Error(`unexpected fetch ${path}`);
+    }));
+
+    function Harness() {
+      const [conversationId, setConversationId] = useState("thread-1");
+      const [draft, setDraft] = useState("");
+      return <>
+        <button type="button" onClick={() => setConversationId("thread-2")}>Switch thread</button>
+        <BotRuntimeChat agentId="agent-1" conversationId={conversationId} draft={draft} onDraftChange={setDraft} />
+      </>;
+    }
+
+    render(<Harness />);
+    const box = () => screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement;
+    fireEvent.change(box(), { target: { value: "old thread prompt" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
+    await waitFor(() => expect(streamControl.current).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Switch thread" }));
+    fireEvent.change(box(), { target: { value: "new thread draft" } });
+    streamControl.current?.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "error", error: "Employee inference failed.", execution: { ...execution, status: "failed" } })}\n\n`));
+    streamControl.current?.close();
+    await waitFor(() => expect(stateReads).toBe(3));
+    expect(box().value).toBe("new thread draft");
+  });
+
+  it("does not restore a prompt the runtime already persisted when inference fails", async () => {
+    let stateReads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.includes("/runtime/state")) {
+        stateReads += 1;
+        return json(stateReads === 1
+          ? { conversationId: "thread-1", messages: [], memories: [], executions: [] }
+          : { conversationId: "thread-1", messages: [user], memories: [], executions: [{ ...execution, status: "failed" }] });
+      }
+      if (path.includes("/runtime/chat/stream")) {
+        return streamResponse([
+          { type: "execution", execution },
+          { type: "error", error: "Employee inference failed.", execution: { ...execution, status: "failed" } },
+        ]);
+      }
+      throw new Error(`unexpected fetch ${path}`);
+    }));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    const box = screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "hello?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
+    expect(await screen.findByText("Employee couldn't reply. Try again.")).toBeTruthy();
+    await waitFor(() => expect(stateReads).toBeGreaterThan(1));
+    expect(box.value).toBe("");
+    expect(screen.getByText("hello?")).toBeTruthy();
   });
 
   it("keeps drafts separate when the selected thread changes or the surface unmounts", async () => {
@@ -198,8 +270,8 @@ describe("BotRuntimeChat", () => {
       throw new Error(`unexpected fetch ${path}`);
     }));
     render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Clear runtime conversation" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Clear chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear all messages" }));
     await waitFor(() => expect(clearBodies).toEqual([{ conversationId: "thread-1" }]));
   });
 
