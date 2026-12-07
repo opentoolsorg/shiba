@@ -107,6 +107,26 @@ function runApproval(approvalId: string): NonNullable<DelegatedRun["approval"]> 
   return { approvalId, decidedBy: "owner@example.test", decidedAt: Date.now(), inputHash: "test-input" };
 }
 
+const ARCHIVE_OWNER = "owner@example.test";
+
+function useArchiveOwner(instance: ReturnType<typeof agent>, db: ReturnType<typeof customAgentD1>): Promise<unknown>[] {
+  const held: Promise<unknown>[] = [];
+  Object.assign(instance, { name: ARCHIVE_OWNER, ctx: { waitUntil: (promise: Promise<unknown>) => held.push(promise) } });
+  Object.assign(instance.env, { AGENT_AUDIT: db.database, ConversationRoom: { getByName: () => ({ releaseRunOutputArchive: vi.fn(async () => undefined) }) } });
+  return held;
+}
+
+function seedArchiveReservation(db: ReturnType<typeof customAgentD1>, runId: string, sandboxId: string): void {
+  db.sqlite.prepare(`INSERT INTO run_output_archive_reservations
+    (id,owner_id,owner_account_id,session_id,run_id,sandbox_id,job_id,digest,contract_json,max_bytes,expires_at,state,created_at)
+    VALUES(?,?,?,'default',?,?,?,?,'{}',8388608,?,'reserved',?)`)
+    .run(runId.padEnd(64, "0").slice(0, 64), ARCHIVE_OWNER, "native-owner", runId, sandboxId, "b".repeat(64), "c".repeat(64), Date.now() + 60_000, Date.now());
+}
+
+function archiveReleasedAt(db: ReturnType<typeof customAgentD1>, runId: string): number | null {
+  return (db.sqlite.prepare("SELECT released_at FROM run_output_archive_reservations WHERE run_id = ?").get(runId) as { released_at: number | null }).released_at;
+}
+
 function seedApprovedInvocation(db: ReturnType<typeof customAgentD1>, approvalId: string, invocationId: string): void {
   db.sqlite.prepare(`INSERT INTO capability_invocations (invocation_id,org_id,principal,tool,args_hash,status,approval_id,created_at,updated_at)
     VALUES (?,?,?,?,?,'approved',?,1,1)`).run(invocationId, "org-settle", "principal-settle", "tool.settle", "a".repeat(64), approvalId);
@@ -193,6 +213,42 @@ describe("local run cleanup", () => {
     await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.toEqual(
       claimRetained ? expect.objectContaining({ runId: approval.approvalId }) : null,
     );
+  });
+
+  it("releases the archive reservation and repo claim of a local run that was never dispatched", async () => {
+    const instance = agent();
+    const db = customAgentD1();
+    const held = useArchiveOwner(instance, db);
+    const approval = runApproval("approval-local-undispatched");
+    const run = { ...retained(), runtime: "local" as const, approval, outputArchive: newRunOutputArchivePolicy(Date.now(), "native-owner") };
+    const local = mailbox(instance, run);
+    local.records.clear();
+    instance.setState({ runs: [run] });
+    seedArchiveReservation(db, run.runId, run.sandboxId);
+    await claimRepoWork(repoClaimEnv(db), { workspaceId: "personal", repo: "o/r", branch: "main", runId: approval.approvalId, actorId: approval.decidedBy });
+
+    await instance.cancelRun(run.runId);
+    await Promise.all(held);
+
+    expect(instance.state.runs[0]?.status).toBe("cancelled");
+    expect(archiveReleasedAt(db, run.runId)).toEqual(expect.any(Number));
+    await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.toBeNull();
+  });
+
+  it("keeps the archive reservation of a cancelled local run until the executor settles", async () => {
+    const instance = agent();
+    const db = customAgentD1();
+    const held = useArchiveOwner(instance, db);
+    const run = { ...retained(), runtime: "local" as const, approval: runApproval("approval-local-running"), outputArchive: newRunOutputArchivePolicy(Date.now(), "native-owner") };
+    mailbox(instance, run);
+    instance.setState({ runs: [run] });
+    seedArchiveReservation(db, run.runId, run.sandboxId);
+
+    await instance.cancelRun(run.runId);
+    await Promise.all(held);
+
+    expect(instance.state.runs[0]?.status).toBe("cancelled");
+    expect(archiveReleasedAt(db, run.runId)).toBeNull();
   });
 
   it("prunes another actor's copied leak using positive mailbox identity without a retained local run", async () => {
@@ -488,6 +544,45 @@ describe("terminal run release order", () => {
       await cancellation;
     }
     await expect(peekRepoClaim(repoClaimEnv(db), "personal", "o/r", "main")).resolves.toBeNull();
+  });
+
+  it("releases the archive reservation when an approved dispatch fails before the run starts", async () => {
+    const instance = agent();
+    const db = customAgentD1();
+    const held = useArchiveOwner(instance, db);
+    const run = { ...retained(), runId: "agent-tool:dispatch-pre-start", sandboxId: "dispatch-pre-start-box", status: "pending" as const,
+      approval: runApproval("approval-dispatch-pre-start"), outputArchive: newRunOutputArchivePolicy(Date.now(), "native-owner") };
+    instance.setState({ runs: [run] });
+    seedArchiveReservation(db, run.runId, run.sandboxId);
+    Object.assign(instance, { approvedRunDelegate: () => { throw new Error("provider route unavailable"); } });
+    const dispatch = Reflect.get(instance, "dispatchApprovedRun") as (run: DelegatedRun, approval: Record<string, unknown>, approvalId: string) => void;
+
+    dispatch.call(instance, run, { approvalId: run.approval.approvalId, status: "approved", threadKey: owner }, run.approval.approvalId);
+    await vi.waitFor(() => expect(instance.state.runs[0]?.status).toBe("error"));
+    await Promise.all(held);
+
+    expect(mocks.destroy).not.toHaveBeenCalled();
+    expect(archiveReleasedAt(db, run.runId)).toEqual(expect.any(Number));
+  });
+
+  it("releases the archive reservation when a fresh run fails its pre-start checks", async () => {
+    const instance = agent();
+    const db = customAgentD1();
+    const held = useArchiveOwner(instance, db);
+    instance.env.GITHUB_TOKEN = "";
+    const input = { repoUrl: "https://github.com/o/r", task: "fix", baseBranch: "main", publishPullRequest: true };
+    approveDirect(instance, "archive-pre-start", input);
+    const seeded = instance.state.runs[0]!;
+    instance.setState({ ...instance.state, runs: [{ ...seeded, outputArchive: newRunOutputArchivePolicy(Date.now(), "native-owner") }] });
+    seedArchiveReservation(db, seeded.runId, seeded.sandboxId);
+    const delegate = instance.getTools()["delegate_coding_task"] as { execute: (input: unknown, options?: unknown) => Promise<unknown> };
+
+    await expect(delegate.execute(input, { toolCallId: "archive-pre-start" })).rejects.toMatchObject({ code: "internal_error" });
+    await Promise.all(held);
+
+    expect(instance.state.runs[0]?.status).toBe("error");
+    expect(mocks.execute).not.toHaveBeenCalled();
+    expect(archiveReleasedAt(db, seeded.runId)).toEqual(expect.any(Number));
   });
 
   it("keeps a budget-held run's repo claim after teardown until the run is cancelled", async () => {
