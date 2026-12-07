@@ -69,7 +69,7 @@ it.each([false, true, "artifact" as const])("executes a local run (session=%s) w
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address() as { port: number };
-  const daemon = spawn(process.execPath, [path.resolve("../../scripts/shiba-local-daemon.mjs"), "--once"], {
+  const daemon = spawn(process.execPath, [path.resolve("../../scripts/shiba-local-daemon.ts"), "--once"], {
     env: {
       ...process.env, PATH: `${bin}:${process.env.PATH}`,
       SHIBA_LOCAL_RUN_ROOT: path.join(root, "run"),

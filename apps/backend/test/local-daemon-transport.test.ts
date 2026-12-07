@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { expect, it } from "vitest";
 
 const exec = promisify(execFile);
-const daemon = path.resolve("../../scripts/shiba-local-daemon.mjs");
+const daemon = path.resolve("../../scripts/shiba-local-daemon.ts");
 
 async function listen(server: Server): Promise<string> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

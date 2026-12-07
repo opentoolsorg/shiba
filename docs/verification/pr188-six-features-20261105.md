@@ -104,7 +104,7 @@ Exact application-head validation (`22f790cf`):
 | Shared computer | [online boundary](../shared-computer-online-boundary.md) | [access/leases](../../apps/backend/test/shared-computers.test.ts), [security](../../apps/backend/test/shared-computer.security-v3.test.ts) |
 | Funding | [store](../../apps/backend/src/team-model-store.ts), [text adapters](../../apps/backend/src/team-model-adapters.ts) | [caps/approvals](../../apps/backend/test/team-model-sessions.test.ts), [adapters](../../apps/backend/test/team-model-adapters.test.ts) |
 | Recovery | [retained archive](../../apps/backend/src/run-output-archive-store.ts) | [integrity/recovery](../../apps/backend/test/run-output-archives.test.ts) |
-| Claude/artifacts | [fail-closed login](../../apps/backend/src/harness/claude-login.ts), [daemon](../../scripts/shiba-local-daemon.ts) | [input contract](../../apps/backend/test/opencode-input.test.ts), [daemon deliverables](../../apps/backend/test/local-daemon-deliverables.test.ts) |
+| Claude/artifacts | [fail-closed login](../../apps/backend/src/harness/claude-login.ts), [daemon](../../scripts/shiba-local-daemon.mjs) | [input contract](../../apps/backend/test/opencode-input.test.ts), [daemon deliverables](../../apps/backend/test/local-daemon-deliverables.test.ts) |
 | Reports | [rolling windows](../../apps/backend/src/founder-reconciliation-rolling.ts) | [metric/window rules](../../apps/backend/test/founder-reconciliation-rolling.test.ts) |
 
 ## Security and review state

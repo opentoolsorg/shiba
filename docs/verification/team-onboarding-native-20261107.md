@@ -6,7 +6,7 @@ Source under test: PR #199, `22edd8b709a9f14176bc5a5ee6a5463eb1bdf256`, plus the
 
 The saved-goal-to-team-employee path passes through actual local Worker HTTP ingress, Better Auth signed cookies, D1 and Durable Objects. Execution is a deterministic paired-adapter fixture: it writes no repository, starts no model, provider, coding CLI or Cloudflare Container, and returns explicitly synthetic output. This is not live end-to-end acceptance or browser visual QA.
 
-The new `apps/backend/test/acceptance/team-onboarding-dispatch.test.ts` verifies one continuous flow:
+The new `apps/backend/test/acceptance/team-onboarding-dispatch.test.mjs` verifies one continuous flow:
 
 1. Create the native bootstrap owner, pair a synthetic local adapter, create a team workspace and its employee.
 2. Save the owner's goal, audience, acceptance criteria and supplied context in that workspace.
@@ -47,9 +47,9 @@ Use the repository-pinned **pnpm 10.34.4** on `PATH`, then install the locked de
 ```sh
 pnpm --version # must be 10.34.4
 pnpm install --frozen-lockfile
-node --test apps/backend/test/acceptance/team-onboarding-dispatch.test.ts
-node --test apps/backend/test/acceptance/worker-dispatch.test.ts
-node --test apps/backend/test/acceptance/worker-fixture-startup.node-check.ts
+node --test apps/backend/test/acceptance/team-onboarding-dispatch.test.mjs
+node --test apps/backend/test/acceptance/worker-dispatch.test.mjs
+node --test apps/backend/test/acceptance/worker-fixture-startup.node-check.mjs
 ```
 
 The isolated Worker fixture now sets `CLOUDFLARE_CF_FETCH_ENABLED=false`, preventing Miniflare's optional host-metadata lookup. Before this setting, local startup logged failed DNS attempts to `workers.cloudflare.com`; no provider call or external write was made. Fixtures retain their existing whitelist of local bindings, synthetic credentials and owned temporary-state cleanup.

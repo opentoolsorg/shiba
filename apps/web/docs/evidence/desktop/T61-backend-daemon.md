@@ -5,9 +5,9 @@ Worker: worker-4 · task 6 · team build-shiba-desktop-t-0816a73b
 ## Files changed
 - `apps/backend/src/computers-routes.ts` — `isAuthenticated` → `await isAuthorizedRequest(request, env)` (import + gate at ~:70); minimal additive diff on the USER-edited file, matches approvals-routes.ts:32.
 - `alchemy.run.ts` — added `"/api/local/*"` to `ACCESS_BYPASS_PATHS` (same self-authenticating class as /mcp; request-auth.ts:76 already exempts it).
-- `scripts/check-alchemy-drift.ts` check (e) — added `hasLocalRuntimeRule` (`/isLocalRuntimePath\s*\(/`) and a continue for `/api/local` + `/api/local/*` so the bypass entry is not flagged.
+- `scripts/check-alchemy-drift.mjs` check (e) — added `hasLocalRuntimeRule` (`/isLocalRuntimePath\s*\(/`) and a continue for `/api/local` + `/api/local/*` so the bypass entry is not flagged.
 - `apps/backend/test/local-fleet.test.ts` — new `describe("auth gate")`: better-auth sign-up (node:sqlite D1 stand-in) → `GET /api/computers` 200 with session cookie, 401 anonymous; `call` helper gained an optional `cookie` field.
-- `scripts/shiba-local-daemon.ts` — additive hardening:
+- `scripts/shiba-local-daemon.mjs` — additive hardening:
   - `report` hook via `process.parentPort?.postMessage({type:"status",...})` — called at polling start, claim, result settle (posted:true/false), and every heartbeat.
   - Corrected the reapDeadWorkspaces comment: nothing re-queues a claimed run; the record stays claimed until the adapter deadline.
   - `<runRoot>/daemon.lock` {pid,at}: `fs.open(…,"wx")`, acquired right after `parseArgs` (so `--help` skips it) and before pairing/loop; EEXIST → live pid → `fail(…,75)`, dead pid → unlink + one retry; released by sync `unlinkSync` in `process.on("exit")`.
@@ -15,8 +15,8 @@ Worker: worker-4 · task 6 · team build-shiba-desktop-t-0816a73b
 - `apps/desktop/test/daemon.test.ts` (new) — spawns the real script with temp `SHIBA_LOCAL_RUN_ROOT` and `SHIBA_WORKER_URL=http://127.0.0.1:9`: second instance exits 75, lock removed after SIGTERM (exit 143), `--help` exits 0 with no lock.
 
 ## Checks run
-- `node --check scripts/shiba-local-daemon.ts` → SYNTAX-OK
-- `node scripts/check-alchemy-drift.ts` → `alchemy.run.ts in sync with wrangler.jsonc (25 declared, 24 env entries)`
+- `node --check scripts/shiba-local-daemon.mjs` → SYNTAX-OK
+- `node scripts/check-alchemy-drift.mjs` → `alchemy.run.ts in sync with wrangler.jsonc (25 declared, 24 env entries)`
 - `cd apps/backend && npx vitest run test/local-fleet.test.ts test/local-runtime.test.ts` → 2 files, 38 tests passed
 - `cd apps/desktop && npx vitest run test/daemon.test.ts` → 1 file, 2 tests passed (~4.8s)
 - `tsc --noEmit` in apps/desktop and apps/backend → clean

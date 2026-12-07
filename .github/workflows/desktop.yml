@@ -55,7 +55,7 @@ jobs:
         env:
           CI: true
           VERIFY_DESKTOP: 1
-        run: node .cursor/skills/verify-shiba/scripts/run-employee-ci.mjs
+        run: node .cursor/skills/verify-shiba/scripts/run-employee-ci.ts
       # Unsigned build: signing secrets are never present on PRs.
       # dist/ is gitignored — compile main.js before packaging (REVIEW3 F4).
       - run: pnpm --filter @shiba/desktop build

@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 
-// Run after: node .cursor/skills/verify-shiba/scripts/seed-bot-panel.mjs
+// Run after: node .cursor/skills/verify-shiba/scripts/seed-bot-panel.ts
 // Worker must be the local one (apps/backend/wrangler.jsonc, --local, --enable-containers=false).
 const BASE = process.env.VERIFY_APP_URL ?? "http://127.0.0.1:8788";
 const USER = "me@local.test";

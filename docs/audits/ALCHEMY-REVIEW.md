@@ -32,7 +32,7 @@ The `alchemy.run.ts` stack is carefully written and mostly faithful to `wrangler
 Alchemy's domain reconciliation refuses to steal a hostname owned by another worker rather than re-routing traffic: `node_modules/alchemy/lib/Cloudflare/Workers/WorkerProvider.js` (`reconcileDomains`, ~line 1048-1058) — "Cannot attach hostname 'app.tryshiba.dev' to Worker '<stage>': it is already attached to Worker 'shiba-ai-coworker'…" via `Effect.die`. Consequences:
 
 - `ALCHEMY_STAGE=test-* npx alchemy deploy` (the flow documented in `deployment.md` step "For an isolated test deployment, set ALCHEMY_STAGE…") fails mid-deploy once live owns the domain — which it does (`wrangler.jsonc:24-26` declares the custom domain).
-- `pnpm test:ephemeral` (`package.json:32` → `scripts/ephemeral-stack.ts --alchemy`) can never succeed in its current form.
+- `pnpm test:ephemeral` (`package.json:32` → `scripts/ephemeral-stack.mjs --alchemy`) can never succeed in its current form.
 - If a test deploy ever runs while live does *not* own the domain (post-`destroy`, fresh account), the test worker takes `app.tryshiba.dev`, and the *live* deploy then dies — the inverse poisoning. Compounding: `REQUIRE_ACCESS` is only bound on live stages (line 286), so a test stage holding the real hostname serves with no Access requirement at all.
 - Every test stage also registers the `*/5 * * * *` cron, so test workers tick automations, the stale-draft sweep, and the audit prune every five minutes against their suffixed stores.
 
@@ -50,7 +50,7 @@ Fix: either map the remaining secrets into the workflow env under GitHub-safe na
 
 `wrangler.jsonc:108-110` declares `"worker_loaders": [{ "binding": "LOADER" }]`; `apps/backend/src/codemode.ts:76` — `if (!env.LOADER) return null` — so the `codemode` MCP tool (the single model-facing "write JS to chain tools" surface) silently disappears under `alchemy deploy` while working under `wrangler deploy`. `env.ts:17` types it optional (`LOADER?: WorkerLoader`), so nothing type-fails. Alchemy supports the binding: `lib/Cloudflare/Workers/WorkerLoader.d.ts` documents `Cloudflare.WorkerLoader` emitting a `worker_loader` binding (`WorkerAsyncBindings.js:612` — `type: "worker_loader"`).
 
-Fix: add `LOADER: Cloudflare.WorkerLoader("LOADER")` to `env` in `alchemy.run.ts` (confirm exact prop name against `WorkerLoader` API), and add `["worker_loaders", "Worker Loader", (b) => b.binding]` to `BINDING_ARRAY_FIELDS` in `check-alchemy-drift.ts:139-154` — the guard currently cannot see this binding class at all (see blind spots below).
+Fix: add `LOADER: Cloudflare.WorkerLoader("LOADER")` to `env` in `alchemy.run.ts` (confirm exact prop name against `WorkerLoader` API), and add `["worker_loaders", "Worker Loader", (b) => b.binding]` to `BINDING_ARRAY_FIELDS` in `check-alchemy-drift.mjs:139-154` — the guard currently cannot see this binding class at all (see blind spots below).
 
 **C4 — `REQUIRE_ACCESS` without `ACCESS_AUD` fails *open* to a forged identity header (verified defect, conditional on the warned-against misconfiguration).**
 
@@ -66,9 +66,9 @@ Fix: strip `CF-Access-Authenticated-User-Email` at ingress whenever `ACCESS_AUD`
 
 Fix: `wrangler kv namespace list` to check the real title; if mismatched, rename the live namespace to `shiba-agent-tokens` once (Cloudflare KV titles are mutable, `updateNamespace`) before the first alchemy deploy, or change the alchemy title to the existing one.
 
-**H2 — `ephemeral-stack.ts` wrangler mode deploys the live route and live data stores (verified defect).**
+**H2 — `ephemeral-stack.mjs` wrangler mode deploys the live route and live data stores (verified defect).**
 
-The temp config only rewrites `name` and `preview_urls` (`scripts/ephemeral-stack.ts:201-206`). `routes: [{ pattern: "app.tryshiba.dev", custom_domain: true }]` survives → `wrangler deploy` attempts to attach the live custom domain to the ephemeral worker (fails, or worse repoints it). `workers_dev: false` survives → the deploy emits no workers.dev URL → `pickWorkerUrl` returns null → smoke silently skipped. And `kv_namespaces`/`d1_databases`/`r2_buckets`/`vectorize` stay pinned to the live resource IDs — test traffic writes into production stores.
+The temp config only rewrites `name` and `preview_urls` (`scripts/ephemeral-stack.mjs:201-206`). `routes: [{ pattern: "app.tryshiba.dev", custom_domain: true }]` survives → `wrangler deploy` attempts to attach the live custom domain to the ephemeral worker (fails, or worse repoints it). `workers_dev: false` survives → the deploy emits no workers.dev URL → `pickWorkerUrl` returns null → smoke silently skipped. And `kv_namespaces`/`d1_databases`/`r2_buckets`/`vectorize` stay pinned to the live resource IDs — test traffic writes into production stores.
 
 Fix: in wrangler mode also set `cfg.routes = []`, `cfg.workers_dev = true` (gives the smoke URL), and delete or suffix the store bindings; in alchemy mode this is moot until C1's domain gate exists.
 
@@ -90,7 +90,7 @@ Worker-exempt but not in `ACCESS_BYPASS_PATHS`: `/.well-known/oauth-authorizatio
 
 **M3 — `pnpm test:ephemeral` smoke is vacuous even where reachable (verified).**
 
-`smoke()` counts any HTTP status including 401/404/5xx as success (`ephemeral-stack.ts:225-242`); combined with no reachable URL on test stages (C1), the smoke proves nothing — a Cloudflare edge error page also returns a status.
+`smoke()` counts any HTTP status including 401/404/5xx as success (`ephemeral-stack.mjs:225-242`); combined with no reachable URL on test stages (C1), the smoke proves nothing — a Cloudflare edge error page also returns a status.
 
 **M4 — `REQUIRE_ACCESS` literal can be overridden by `.env` (verified footgun).**
 
@@ -107,9 +107,9 @@ Worker-exempt but not in `ACCESS_BYPASS_PATHS`: `/.well-known/oauth-authorizatio
 
 ## Drift-guard blind spots (concrete counterexamples)
 
-`scripts/check-alchemy-drift.ts` verifies what's in its tables well — but whole classes of divergence pass green:
+`scripts/check-alchemy-drift.mjs` verifies what's in its tables well — but whole classes of divergence pass green:
 
-1. **`worker_loaders` uncollected** (`BINDING_ARRAY_FIELDS`/`BINDING_OBJECT_FIELDS`, lines 139-161): the missing `LOADER` binding exists in the repo today and is invisible to the guard — proven by C3. `check-env-types.ts` has the same omission.
+1. **`worker_loaders` uncollected** (`BINDING_ARRAY_FIELDS`/`BINDING_OBJECT_FIELDS`, lines 139-161): the missing `LOADER` binding exists in the repo today and is invisible to the guard — proven by C3. `check-env-types.mjs` has the same omission.
 2. **`routes`/`domain` never compared**: delete `domain: { name: "app.tryshiba.dev" }` from `alchemy.run.ts` → green, and the worker deploys with no public route.
 3. **`workersDev.enabled` unchecked**: only `previewsEnabled` is compared when `preview_urls === false` (lines 461-464). Flip `enabled` to `true` → green, `workers.dev` goes live against `workers_dev: false`.
 4. **Binding `name`/properties unverified for non-container resources**: `AGENT_AUDIT: Cloudflare.D1.Database("AGENT_AUDIT", { name: "other-db" })` → green (presence check only, lines 474-479). Same for KV `title`, R2 `name`, Vectorize `index_name`/`dimensions`/`metric`, `ratelimits` limit/period/namespace_id, `send_email` `destination_addresses`.
@@ -159,7 +159,7 @@ PLAN.md is unusually honest — its status table matches the tree far better tha
 | T57 | role routing proven e2e | ✅ | `apps/backend/test/roles.test.ts` + `roles-e2e.test.ts` exist (113 test files) |
 | T58 | CLI pins aligned | ✅ | `Dockerfile:20` — `@anthropic-ai/claude-code@2.1.284`, `@openai/codex@0.157.1` match claims |
 | T48–T50 | subscription harnesses landed | ✅ files; live-probe caveat honestly recorded | `harness/{claude,codex,antigravity}-subscription.ts`; `packages/auth`; `packages/shared/src/{codex-home,antigravity,auth}.ts` |
-| T51 | local runtime adapter | ✅ | `local-routes.ts`, `local-dispatch.ts` (`LocalDispatch` DO, migration v9), `scripts/shiba-local-daemon.ts`, `/api/local/*` routes |
+| T51 | local runtime adapter | ✅ | `local-routes.ts`, `local-dispatch.ts` (`LocalDispatch` DO, migration v9), `scripts/shiba-local-daemon.mjs`, `/api/local/*` routes |
 | T52–T55 | fleet registry + pairing + view + docs | ✅ | `local-fleet.ts`, `local-fleet-schema.ts`, `computers-routes.ts`, `local-fleet.test.ts`, `remote-access.md`, `RemoteAccessView` wired |
 | T40–T47 | decider/receipts/signals/checkpoints/auth core | ✅ | `packages/shared/src/{decide,command-receipts,run-signals,events,projector,auth}.ts`, `git-checkpoint.ts`, `exec-allowlist.ts`, `packages/auth` |
 | T27 | GOAL.md reconciled | ✅ | `spec/GOAL.md` now blesses the monorepo + Slack + automations + desktop |
@@ -215,7 +215,7 @@ Re-checked after the review completed, against the live tree:
 | C3 | `grep -c "LOADER\|WorkerLoader" alchemy.run.ts` | **0** — binding absent |
 | C3 | `grep -n worker_loaders apps/backend/wrangler.jsonc` | Present at lines 108-110 |
 | C3 | `sed -n '70,80p' apps/backend/src/codemode.ts` | Confirmed — `if (!env.LOADER) return null` at line 76 |
-| C3 | `grep -n worker_loaders scripts/check-alchemy-drift.ts` | **No match** — guard blind spot confirmed |
+| C3 | `grep -n worker_loaders scripts/check-alchemy-drift.mjs` | **No match** — guard blind spot confirmed |
 | C3 | `ls node_modules/alchemy/lib/Cloudflare/Workers/` | `WorkerLoader.js` exists — alchemy supports the binding |
 | C4 | `sed -n '25,50p' apps/backend/src/access-jwt.ts` | Confirmed — `if (!env.ACCESS_AUD) return request;` returns untouched |
 | H1 | `grep -n AGENT_TOKENS -A3 alchemy.run.ts` | Confirmed — title `shiba-agent-tokens${resSuffix}` vs wrangler id `59cf73c3...` |

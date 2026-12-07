@@ -23,7 +23,7 @@ const slackVerify = await page.request.post(`${apiBase}/api/integrations/slack/v
 // expect JSON checks.signatureSelfTest when SLACK_SIGNING_SECRET is set in .dev.vars
 ```
 
-Run: `node .cursor/skills/verify-shiba/scripts/drive.mjs --feature phase5-integrations-automations`
+Run: `node .cursor/skills/verify-shiba/scripts/drive.ts --feature phase5-integrations-automations`
 
 ## Gotchas
 

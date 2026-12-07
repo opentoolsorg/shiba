@@ -15,7 +15,7 @@
 ## Driving it with Playwright
 
 ```bash
-.cursor/skills/verify-shiba/scripts/drive.mjs --feature review-lifecycle
+.cursor/skills/verify-shiba/scripts/drive.ts --feature review-lifecycle
 ```
 
 - `getByTestId('review-findings')` and `locator('[data-finding-id]').first().getByLabel(/Triage/)`.

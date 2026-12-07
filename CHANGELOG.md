@@ -81,7 +81,7 @@ How to use this file:
   fail-closed capability boundaries. It is documented as experimental because the
   full backend artifact/capability producer is not yet available.
 - `SETUP_PROMPT.md` with copy-paste install prompts for agentic coding tools.
-- Tagged releases: `scripts/release.ts`, the `release.yml` one-button workflow,
+- Tagged releases: `scripts/release.mjs`, the `release.yml` one-button workflow,
   stable vs edge channels, source-release artifact publication, scoped npm
   dist-tags, and this changelog. See `docs/RELEASES.md`.
 

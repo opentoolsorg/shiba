@@ -4,7 +4,7 @@ Validated on 2026-10-28, using Node 24.19.0, repository-pinned pnpm 10.34.4, Wra
 
 ## Reproducible fixes
 
-1. `scripts/local-dev.ts` spread `opts` after its merged environment. For OAuth subprocesses, `opts.env` replaced the whole inherited environment, losing `PATH`; startup failed with `spawn node ENOENT`. The launcher now uses `localDevProcessOptions`, which merges individual overrides after other process options. Spawn failures shut down the launcher with an error.
+1. `scripts/local-dev.mjs` spread `opts` after its merged environment. For OAuth subprocesses, `opts.env` replaced the whole inherited environment, losing `PATH`; startup failed with `spawn node ENOENT`. The launcher now uses `localDevProcessOptions`, which merges individual overrides after other process options. Spawn failures shut down the launcher with an error.
 2. The same launcher ignored local D1 migration failures and continued launching services against unprepared storage. It now preserves the migration's exit status and starts no services on failure.
 3. The container-disabled plan lacked Wrangler's explicit `--local` switch. With the production binding configuration it attempted a remote proxy session and demanded a Cloudflare token. The container-disabled plan now uses `--local --enable-containers=false`. This prepares the documented API/UI smoke workflow; it does not configure remote Workers AI or Vectorize.
 4. The browser harness assumed it could download Chromium. The environment's network policy rejected the Playwright CDNs with HTTP 403. `VERIFY_BROWSER_EXECUTABLE_PATH` now lets both launcher and driver use an existing compatible browser without downloading one or disabling verification.

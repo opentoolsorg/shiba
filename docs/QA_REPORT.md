@@ -56,7 +56,7 @@ Cases that need a live model, Docker, or GitHub are recorded as **blocked**, not
 | I10 | Wrangler dry-run | `npx wrangler deploy --dry-run` | Documented to need Docker; record the actual error |
 | C1 | CLI dry-run | `pnpm shiba dev --dry-run` | Prints the local plan, does not deploy, does not print secrets |
 | C2 | Doctor | `pnpm shiba doctor` (or setup status) | Names missing GitHub, model, and Docker without crashing |
-| C3 | Dev vars example | `node scripts/check-dev-vars-example.ts` and `node scripts/validate-credentials.ts --offline` | Exit 0 |
+| C3 | Dev vars example | `node scripts/check-dev-vars-example.mjs` and `node scripts/validate-credentials.mjs --offline` | Exit 0 |
 | S1 | Worker startup | `wrangler dev --local --port 8788 --enable-containers=false --local-upstream localhost` after local D1 migrations | Process stays up |
 | S2 | Ready probes | `GET /api/setup/status` is JSON; `GET /app/` is HTML 200; `GET /api/whoami` is JSON | Not the SPA shell on `/api/*` |
 | S3 | Config surface | Read setup status booleans | `github.token=false`, `gateway.token=false`, harness/model defaults shown, no secret values echoed |

@@ -8,7 +8,7 @@ integrity metadata; `.agents/skills/morph-skills-source.json` records the source
 version, declared MIT license, archive integrity and each file's SHA-256.
 
 Downloaded skills are intentionally ignored by this repository. Restore them
-in a fresh checkout with `node scripts/setup-morph-skills.ts`; the saved cloud
+in a fresh checkout with `node scripts/setup-morph-skills.mjs`; the saved cloud
 install script runs it too. The command pins the archive integrity, checks all
 destinations before copying, and refuses to overwrite locally modified skills
 or follow destination symlinks. It does not run the upstream account/model

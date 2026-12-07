@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Fresh-state Marketing journey for CI, after pnpm build and browser installation.
- * node .cursor/skills/verify-shiba/scripts/run-employee-ci.mjs
+ * node .cursor/skills/verify-shiba/scripts/run-employee-ci.ts
  * VERIFY_DESKTOP=1 selects Electron; VERIFY_EMPLOYEE_PORT overrides localhost:8794.
  * Retain the private fixture directory for diagnosis. Upload only worker.log,
  * migrate.log and result.json, plus the driver's ui-employee-{web,desktop} evidence.
@@ -224,7 +224,7 @@ export async function main(){
     assert(readiness,'Local Worker failed functional dashboard/auth readiness within 90s; inspect worker.log.');
     result={...result,phase:'marketing-journey',readiness};await save();
     const driverStarted=Date.now();
-    const driver=owned(process.execPath,[path.join(ROOT,'.cursor/skills/verify-shiba/scripts/drive-local-runtime.mjs')],result.workerLog,{echo:true,env:{...env,VERIFY_LOCAL_WORKER_URL:origin,VERIFY_LOCAL_AUTH_FILE:path.join(fixture,'auth.json'),VERIFY_EMPLOYEE_ROLE:'marketing',VERIFY_EMPLOYEE_MISSING_DELIVERABLE:'1',...(desktop?{VERIFY_DESKTOP:'1'}:{})}});
+    const driver=owned(process.execPath,[path.join(ROOT,'.cursor/skills/verify-shiba/scripts/drive-local-runtime.ts')],result.workerLog,{echo:true,env:{...env,VERIFY_LOCAL_WORKER_URL:origin,VERIFY_LOCAL_AUTH_FILE:path.join(fixture,'auth.json'),VERIFY_EMPLOYEE_ROLE:'marketing',VERIFY_EMPLOYEE_MISSING_DELIVERABLE:'1',...(desktop?{VERIFY_DESKTOP:'1'}:{})}});
     await checked(driver,'Marketing UI/native daemon journey',300000);
     assert(!worker.closed,'Local Worker exited during the Marketing journey.');
     const evidenceStat=await stat(evidenceFile);

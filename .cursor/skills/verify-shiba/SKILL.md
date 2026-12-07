@@ -37,7 +37,7 @@ Features live in `features/`.
 
 ## Journeys
 
-For custom bots and named threads, start `pnpm dev` and run `node .cursor/skills/verify-shiba/scripts/drive-agent-threads.mjs` (optionally set `VERIFY_APP_URL` to another loopback origin). This creates local fixture records through the UI, starts a profile-associated thread, checks rename failure and retry, refresh persistence, default-session isolation, and mobile overflow. It writes `.verify/agent-threads/result.json`, screenshots, and a trace. This journey makes no model, GitHub, or container calls and does not prove message streaming or model execution.
+For custom bots and named threads, start `pnpm dev` and run `node .cursor/skills/verify-shiba/scripts/drive-agent-threads.ts` (optionally set `VERIFY_APP_URL` to another loopback origin). This creates local fixture records through the UI, starts a profile-associated thread, checks rename failure and retry, refresh persistence, default-session isolation, and mobile overflow. It writes `.verify/agent-threads/result.json`, screenshots, and a trace. This journey makes no model, GitHub, or container calls and does not prove message streaming or model execution.
 
 | Feature | Mode | Proves |
 | --- | --- | --- |
@@ -59,8 +59,8 @@ Containers on (real sandbox — needs Docker + model credentials):
 
 ```bash
 VERIFY_ENABLE_CONTAINERS=1 VERIFY_FEATURE=sandbox-run-and-diff bash .cursor/skills/verify-shiba/scripts/launch.sh
-node .cursor/skills/verify-shiba/scripts/drive.mjs --feature sandbox-run-and-diff
-node .cursor/skills/verify-shiba/scripts/assert-journey.mjs
+node .cursor/skills/verify-shiba/scripts/drive.ts --feature sandbox-run-and-diff
+node .cursor/skills/verify-shiba/scripts/assert-journey.ts
 ```
 
 For the configured Bot lifecycle, set `VERIFY_AGENT_LIFECYCLE=1` with the mock CI runner. `drive-agent-lifecycle.ts` requires declared mock GitHub, disabled containers, enabled stand-in, `VERIFY_AGENT_LIFECYCLE_MOCK=1`, and an HTTP loopback origin matching the recorded Worker port. Its 11 checks use visible navigation, Create bot, Launch bot, composer Send task and human Approve clicks. They prove failed-submit draft recovery, the same command ID on retry, exact session/configuration and approval ownership, frozen version/instructions/model on the synthetic completed run, visible provenance, and archive/restore preserving history. Successful Bot queueing uses the actual product UI, without an API submission seam. Read-only API assertions and negative authorization probes remain explicit. It writes `.verify/agent-lifecycle/` evidence and cleans only IDs it created. This is not live model or container execution proof.

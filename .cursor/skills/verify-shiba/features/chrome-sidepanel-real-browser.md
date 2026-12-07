@@ -4,7 +4,7 @@ Run after `VERIFY_BETTER_AUTH=1 bash .cursor/skills/verify-shiba/scripts/launch.
 
 ```bash
 VERIFY_BROWSER_EXECUTABLE_PATH=/path/to/chrome \
-node .cursor/skills/verify-shiba/scripts/drive-chrome-sidepanel.mjs
+node .cursor/skills/verify-shiba/scripts/drive-chrome-sidepanel.ts
 ```
 
 The driver uses Playwright's persistent real-Chrome context, loads the unpacked

@@ -31,9 +31,9 @@ Source of truth: DESKTOP-PLAN.md §3–§7. I re-checked everything below myself
 | T60 | `.dev.vars.example` keys | VERIFIED | apps/backend/.dev.vars.example:55-57 |
 | T61 | `/api/computers` uses `await isAuthorizedRequest` | VERIFIED | apps/backend/src/computers-routes.ts:69 |
 | T61 | better-auth 200 test | VERIFIED (exists) | apps/backend/test/local-fleet.test.ts:206 |
-| T61 | `/api/local/*` Access bypass + drift check (e) | VERIFIED | alchemy.run.ts:122; scripts/check-alchemy-drift.ts:588 |
-| T61 | daemon lock (`wx`, EEXIST→pid alive→75, dead→unlink retry once, sync unlink on exit) | VERIFIED | scripts/shiba-local-daemon.ts:136-166 |
-| T61 | graceful stop (kill child, 3s result POST, release lease, 143/130) | VERIFIED | shiba-local-daemon.ts gracefulStop (end of file) |
+| T61 | `/api/local/*` Access bypass + drift check (e) | VERIFIED | alchemy.run.ts:122; scripts/check-alchemy-drift.mjs:588 |
+| T61 | daemon lock (`wx`, EEXIST→pid alive→75, dead→unlink retry once, sync unlink on exit) | VERIFIED | scripts/shiba-local-daemon.mjs:136-166 |
+| T61 | graceful stop (kill child, 3s result POST, release lease, 143/130) | VERIFIED | shiba-local-daemon.mjs gracefulStop (end of file) |
 | T61 | `daemon.test.ts`: second instance 75, lock gone after SIGTERM, `--help` without lock | VERIFIED | apps/desktop/test/daemon.test.ts:39-58 (real spawn, meaningful) |
 | T61 | Manual Access-bypass equivalent for wrangler deploys documented in T66 docs | GAP | not in remote-access.md (grep finds no bypass instructions) |
 | T62 | `desktop-bridge.ts` types | VERIFIED | packages/shared/src/desktop-bridge.ts; exported from index.ts:29 |

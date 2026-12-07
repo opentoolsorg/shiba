@@ -561,7 +561,7 @@ Approvals become one module, `apps/backend/src/approvals/` (service, policy, rep
   1. `wrangler d1 export` prod into an artifact. This is read-only against prod.
   2. Import it into a scratch D1, `shiba-rehearsal-<run>`.
   3. Apply the pending migrations.
-  4. Run `scripts/schema-snapshot.ts`, then the backfill scripts in `--dry-run` and then for real.
+  4. Run `scripts/schema-snapshot.mjs`, then the backfill scripts in `--dry-run` and then for real.
   5. Run the invariant and acceptance suites against a Worker bound to the scratch D1.
   6. Destroy the scratch D1.
 
@@ -721,7 +721,7 @@ Rollback before step 6 means turning the flag off. After step 6, rollback means 
 - **Data:** none. **Rollback:** revert the workflow.
 
 **M02: Schema guards and migration rehearsal.** Launch
-- **Files:** `scripts/check-migrations.ts` (unique prefixes, `0036` allowlist, no new runtime DDL), `scripts/schema-snapshot.ts`, `.github/workflows/migration-rehearsal.yml`, `ci.yml`
+- **Files:** `scripts/check-migrations.mjs` (unique prefixes, `0036` allowlist, no new runtime DDL), `scripts/schema-snapshot.mjs`, `.github/workflows/migration-rehearsal.yml`, `ci.yml`
 - **Size:** about 600 lines
 - **Depends on:** nothing
 - **Acceptance:** the rehearsal workflow runs on a prod export, applies the migrations to a scratch D1, prints the schema diff, and destroys the scratch D1. CI fails on a duplicate prefix or a new `CREATE TABLE` in `src/`.

@@ -28,11 +28,11 @@ Shiba Desktop is a thin Electron shell made of three parts:
 1. **A dashboard window.** It loads `https://<your-worker>/app/`, the operator's
    own deployment. The UI, auth lanes and version are the same as in the
    browser. The app ships no copy of the SPA.
-2. **The local daemon.** `scripts/shiba-local-daemon.ts` runs as a supervised
+2. **The local daemon.** `scripts/shiba-local-daemon.mjs` runs as a supervised
    background process, so approved `runtime:"local"` runs execute on this
    machine with the operator's own `claude` / `codex` / `opencode` CLIs.
    Caveat (existing T51 behavior): each run gets a fresh `HOME`
-   (`shiba-local-daemon.ts:300`). Env-var API keys reach the harness, and so
+   (`shiba-local-daemon.mjs:300`). Env-var API keys reach the harness, and so
    does Keychain-backed auth. File-based logins under the real `~` (such as
    `~/.codex/auth.json`) don't. T62 checks this with real logins (§8).
    Second caveat: `/claim` hands the oldest pending run to whichever paired
@@ -54,7 +54,7 @@ operator's machine opens no ports.
 | A1 | Electron `44.7.0`, `electron-builder` `26.15.3`, `electron-updater` `6.8.9` | Pin the Electron toolchain to exact versions. It's a security-sensitive runtime, though the repo has no repo-wide exact-pin rule. Re-check with `npm view` when T60 starts. |
 | A2 | Remote-loaded UI | The window loads `<origin>/app/`. Cookies (Cloudflare Access `CF_Authorization`, better-auth session) behave exactly as in a browser. |
 | A3 | Daemon via `utilityProcess.fork` | The script stays dependency-free and runnable standalone. The app adds only two additive hooks (T61). |
-| A4 | Pairing mode only | The app always runs the daemon from `~/.shiba-local/config.json`. It strips `SHIBA_WORKER_URL` / `LOCAL_ADAPTER_TOKEN` from the daemon env so a stray shell export can't override pairing. The daemon uses `??`, so even an exported empty value would win (`shiba-local-daemon.ts:495-498`). Env-var mode stays a CLI-only feature. |
+| A4 | Pairing mode only | The app always runs the daemon from `~/.shiba-local/config.json`. It strips `SHIBA_WORKER_URL` / `LOCAL_ADAPTER_TOKEN` from the daemon env so a stray shell export can't override pairing. The daemon uses `??`, so even an exported empty value would win (`shiba-local-daemon.mjs:495-498`). Env-var mode stays a CLI-only feature. |
 | A5 | Main process owns notifications | Main polls `GET /api/approvals` with `session.defaultSession.fetch(..., { credentials: "include" })`. Electron blocks cookies on `fetch` unless credentials are set explicitly. No frontend change is needed for notifications. |
 | A6 | CommonJS build output | Sandboxed preloads must be CommonJS. Main uses the same format, so there's one `tsc` config and no bundler. |
 | A7 | **macOS only** (arm64 + x64) | Decided 2026-10-08. Linux and Windows are out of scope for v1 (§9). There's one CI runner, one signing pipeline, and one tray and login-item model to support. |
@@ -76,7 +76,7 @@ operator's machine opens no ports.
 │  ├─ setup.html ── first-run "Your Shiba URL" (only bundled page)                 │
 │  ├─ Tray + app menu ── status, Open, Approvals, Connect/Disconnect, toggles      │
 │  ├─ approvals poller ── session.fetch /api/approvals every 30s → Notification    │
-│  └─ supervisor ── utilityProcess.fork(shiba-local-daemon.ts)                    │
+│  └─ supervisor ── utilityProcess.fork(shiba-local-daemon.mjs)                    │
 │          ├─ env = login-shell env − {SHIBA_WORKER_URL, LOCAL_ADAPTER_TOKEN, …}   │
 │          ├─ parentPort status messages → state machine (§3.4)                    │
 │          └─ spawns claude / codex / opencode with the operator's own logins      │
@@ -157,7 +157,7 @@ Exits `130` and `143` (signals the app sent) never trigger a restart.
 **Pairing forks are special.** A fork started with `--connect/--pair` that exits
 before its first `polling` message is a failed pairing. It doesn't restart, the
 state goes back to `unpaired`, and the stderr line becomes the error. The daemon
-exits 1 for a bad token and for a crash alike (`shiba-local-daemon.ts:54,470`),
+exits 1 for a bad token and for a crash alike (`shiba-local-daemon.mjs:54,470`),
 and pairing tokens are single-use. Restarts never re-pass `--pair`, because
 once paired the daemon runs from `config.json`.
 
@@ -334,13 +334,13 @@ session, `GET /api/computers` returns 200.
 whole host (`:127-131`). On Access-fronted deploys the daemon gets the Access
 login page. Add `"/api/local/*"`. It's the same class as `/mcp`: the Worker
 self-authenticates it (bearer or HMAC pairing token), and `request-auth.ts`
-already exempts it. Extend drift check (e) (`scripts/check-alchemy-drift.ts:587-596`)
+already exempts it. Extend drift check (e) (`scripts/check-alchemy-drift.mjs:587-596`)
 to recognize `isLocalRuntimePath`. Without that it reports "has no Worker auth
-exemption". Then run `node scripts/check-alchemy-drift.ts`. Document the
+exemption". Then run `node scripts/check-alchemy-drift.mjs`. Document the
 manual equivalent for wrangler deploys with an external Access app in the T66
 docs.
 
-**Daemon (`scripts/shiba-local-daemon.ts`).** It stays dependency-free, and CLI
+**Daemon (`scripts/shiba-local-daemon.mjs`).** It stays dependency-free, and CLI
 behavior is unchanged except for exit code 75 and the graceful stop.
 - Status hook: `const report = (msg) => process.parentPort?.postMessage({ type: "status", ...msg });`.
   It's a no-op under plain `node`. Call it at:
@@ -402,7 +402,7 @@ behavior is unchanged except for exit code 75 and the graceful stop.
   - The state machine from §3.4.
   - `utilityProcess.fork(daemonPath, args, { env, stdio: "pipe", serviceName: "shiba-local-daemon" })`.
   - stdout and stderr go to `daemon.log`.
-  - Daemon path: `process.resourcesPath/daemon/shiba-local-daemon.ts` when
+  - Daemon path: `process.resourcesPath/daemon/shiba-local-daemon.mjs` when
     packaged, else the repo's `scripts/` file.
 - Tray: a status line plus Open Shiba, Approvals, Connect / Disconnect this
   computer, Notifications ✓, Start at login ✓ (macOS
@@ -515,7 +515,7 @@ behavior is unchanged except for exit code 75 and the graceful stop.
 ### T65 · Packaging, signing, updates, CI (~2d)
 - `electron-builder.yml`:
   - `appId`, `productName`, `directories.output: release`, `files: [dist/**, assets/**]`.
-  - `extraResources: [{ from: ../../scripts/shiba-local-daemon.ts, to: daemon/shiba-local-daemon.ts }]`.
+  - `extraResources: [{ from: ../../scripts/shiba-local-daemon.mjs, to: daemon/shiba-local-daemon.mjs }]`.
     It sits outside the asar but is sealed by the macOS code signature.
   - `electronFuses` (D8).
   - mac: `target: [dmg, zip]` for arm64 and x64, `hardenedRuntime: true`,
@@ -529,7 +529,7 @@ behavior is unchanged except for exit code 75 and the graceful stop.
   - Errors are logged and never crash the app. Unsigned mac builds can't
     self-update.
 - `.github/workflows/desktop.yml`:
-  - On PRs touching `apps/desktop/**`, `scripts/shiba-local-daemon.ts` or
+  - On PRs touching `apps/desktop/**`, `scripts/shiba-local-daemon.mjs` or
     `packages/shared/src/desktop-bridge.ts`: one `macos-latest` job runs
     install → desktop typecheck/lint/test →
     `electron-builder --publish never` (unsigned:
@@ -692,7 +692,7 @@ Pair exactly one computer for this run (the `/claim` targeting caveat, §1).
 Every Worker call the desktop app causes, traced to the code that serves it.
 Citations are `path:line` against the working tree on 2026-10-08. Paths
 without a prefix are under `apps/backend/src/`; `daemon:` means
-`scripts/shiba-local-daemon.ts`.
+`scripts/shiba-local-daemon.mjs`.
 
 **Actors.** **Main** is the Electron main process. **Renderer** is the
 remote-loaded dashboard. **Daemon** is the daemon under `utilityProcess`.
@@ -1027,7 +1027,7 @@ fix and a deploy-config fix, plus one frontend gap.
 | # | Kind | Change | Evidence | Effect if not done |
 |---|---|---|---|---|
 | FIX-1 | **REQUIRED BACKEND FIX** (existing route, one line; plan: T61) | `computers-routes.ts:69` becomes `if (!(await isAuthorizedRequest(request, env)))`, matching `approvals-routes.ts:32` and `runs-routes.ts:58`. Add a `local-fleet` test with a better-auth env. | The sync `isAuthenticated` never reads the better-auth cookie. With only that lane configured, it returns false for any path outside `/api/auth` (`request-auth.ts:80-88`). The fleet was only smoke-tested on loopback `wrangler dev` (`VERIFICATION.md:350`). | On a better-auth-only deployment, a signed-in user gets 401 on `GET /api/computers`, `POST /pairing-token` and `POST /revoke`. The probe sits in `signed-out`, pairing and revoke fail, and the browser Remote Access view breaks the same way. |
-| FIX-2 | **REQUIRED CONFIG FIX** (deploy config, not an endpoint) | Add `"/api/local/*"` to `ACCESS_BYPASS_PATHS` (`alchemy.run.ts:113-125`). This is the same class as `/mcp`: Access is bypassed at the edge, and the Worker authenticates the request itself (exempt at `request-auth.ts:74-76`; checked at `local-routes.ts:39-84`). Extend drift check (e) to recognize `isLocalRuntimePath` (`scripts/check-alchemy-drift.ts:587-596`), or it reports "has no Worker auth exemption". | `DashboardAccess` covers the whole host (`alchemy.run.ts:126-134`). The drift check's own note says a machine path missing from the bypass "403s at the edge" (`check-alchemy-drift.ts:564-567`). | On Access-fronted alchemy deploys, the daemon (CLI or app) gets the Access login instead of the Worker: pairing exits 1, and claims and heartbeats fail. |
+| FIX-2 | **REQUIRED CONFIG FIX** (deploy config, not an endpoint) | Add `"/api/local/*"` to `ACCESS_BYPASS_PATHS` (`alchemy.run.ts:113-125`). This is the same class as `/mcp`: Access is bypassed at the edge, and the Worker authenticates the request itself (exempt at `request-auth.ts:74-76`; checked at `local-routes.ts:39-84`). Extend drift check (e) to recognize `isLocalRuntimePath` (`scripts/check-alchemy-drift.mjs:587-596`), or it reports "has no Worker auth exemption". | `DashboardAccess` covers the whole host (`alchemy.run.ts:126-134`). The drift check's own note says a machine path missing from the bypass "403s at the edge" (`check-alchemy-drift.mjs:564-567`). | On Access-fronted alchemy deploys, the daemon (CLI or app) gets the Access login instead of the Worker: pairing exits 1, and claims and heartbeats fail. |
 | FIX-2b | **Operator step (docs)** | On wrangler-path deploys, or any deployment fronted by an externally managed Access app, the operator must add the same path-scoped Bypass for `<host>/api/local/*`. Document this in `remote-access.md` "Turn it on" (`:10-17`) and in the desktop docs (T66). | alchemy manages only its own apps (`alchemy.run.ts:126-142`). `wrangler.jsonc` defines no Access app. | Same as FIX-2 |
 | GAP-3 | Frontend (not backend) | A Sandbox/Local control in the composer that adds a `Runtime: local` line to the chat text, or POSTs to the existing `/api/runs` | `TaskComposer.tsx:48-51`; `app.tsx:788-805` | §7 step 3 relies on the model inferring `runtime:"local"` from prose |
 
@@ -1060,6 +1060,6 @@ fix and a deploy-config fix, plus one frontend gap.
 | F9 | `local-runtime.test.ts:231` "reaps a claim whose holder went stale"; `:221` "cancel marks the record and a settled record stays settled"; `:553` "cancels the record when the run is aborted mid-poll"; `:565` "fails closed when the record is cancelled under it"; `local-fleet.test.ts:89` (expiry) | the deadline-timeout path; result 409 after cancel; the planned graceful stop (SIGTERM → child killed → failed result accepted by the DO → adapter fails fast) |
 | F10 | n/a | all |
 
-No test runs `scripts/shiba-local-daemon.ts`. Its exit codes (1, 78, 130,
+No test runs `scripts/shiba-local-daemon.mjs`. Its exit codes (1, 78, 130,
 143), retry cadence and single-shot result POST are untested. T61's lock test
 would be the first.

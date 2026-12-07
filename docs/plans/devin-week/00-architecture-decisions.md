@@ -129,7 +129,7 @@ Record which one, and the duration. What must not happen: you answering question
 | `SETUP_PROMPT.md` (repo root) | 24 | `22.13.0+` |
 | `apps/web/src/content/docs/docs/self-hosting.md` | 20 | `22.23.4+` (correct) |
 
-`scripts/check-node-docs.ts` must scan **both** the docs directory and the repo-root `SETUP_PROMPT.md`, or the same drift reappears outside its view.
+`scripts/check-node-docs.mjs` must scan **both** the docs directory and the repo-root `SETUP_PROMPT.md`, or the same drift reappears outside its view.
 
 ---
 
@@ -158,10 +158,10 @@ If the manifest is absent — which happens on a manual `npm publish`, because o
 
 | Purpose | Command |
 |---|---|
-| Release (stamps version, tags, publishes the installer) | **Actions → Release** with `version` + `channel`; preview locally: `node scripts/release.ts plan 0.1.0 stable` |
+| Release (stamps version, tags, publishes the installer) | **Actions → Release** with `version` + `channel`; preview locally: `node scripts/release.mjs plan 0.1.0 stable` |
 | Installer smoke | `pnpm selfhost:smoke` |
-| Bootstrap a deployment | `pnpm bootstrap` (→ `scripts/setup.ts`); `--dry-run` first |
-| Deploy the worker | `pnpm deploy:alchemy` (→ `scripts/deploy.ts`) |
+| Bootstrap a deployment | `pnpm bootstrap` (→ `scripts/setup.mjs`); `--dry-run` first |
+| Deploy the worker | `pnpm deploy:alchemy` (→ `scripts/deploy.mjs`) |
 | Live provider tests | `pnpm test:live` |
 | Acceptance suite | `pnpm test:acceptance` |
 | Route table drift | `pnpm routes:check` (regenerate: `pnpm routes:generate`) |

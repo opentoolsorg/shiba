@@ -156,7 +156,7 @@ on TTL; `keep_alive` survives.
 - `/internal/*` behind Cloudflare Access service token where applicable.
 - `deploy-cloudflare.yml`: prod on main; `ALCHEMY_STAGE=pr-<n>` preview on PRs
   (alchemy stage-suffix naming already prevents collisions — verify
-  `check-alchemy-drift.ts` covers new bindings).
+  `check-alchemy-drift.mjs` covers new bindings).
 - R2/vectorize/D1/KV bindings: confirm all mirrored in `alchemy.run.ts` (drift
   gate covers this).
 
