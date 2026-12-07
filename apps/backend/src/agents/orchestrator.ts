@@ -711,8 +711,14 @@ interface TerminalRunSettlement {
   /** The thread notice; never posted for a quiet routine run. */
   threadText?: string;
   threadKey?: string;
-  /** Workspace for milestones and repo claims; defaults to the run's own org. */
+  /** Workspace for milestones; defaults to the run's own org. */
   workspaceId?: string;
+  /**
+   * Frees the repo/branch claim now. Only a path that proved no writer can
+   * exist sets it. Every other path leaves the claim to `releaseSandboxForRun`
+   * (after a confirmed destroy) or to the lease.
+   */
+  releaseRepoClaim?: boolean;
   /** Recorded on a failed review round; defaults to the run's error. */
   reviewError?: string;
   /** Only the executing path has a child result to observe and relay. */
@@ -1479,12 +1485,16 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
         this.holdOpen(this.keepAliveWhile(() => this.reconcileInterruptedExecution(run, recovery)));
         continue;
       }
+      // The awaits above can let another path settle this run; re-check before the unfenced write.
+      const latest = this.store.get(run.runId);
+      if (!latest || !isActiveStatus(latest.status)) continue;
       const updated = this.store.transition(run.runId, "unknown", {
         error:
           "Execution interrupted by orchestrator restart. Inspect repository state before retrying.",
         errorCode: "outcome_unknown",
       });
-      if (updated !== null) {
+      // transition returns the record unchanged for an illegal or terminal target.
+      if (updated?.status === "unknown") {
         this.settleTerminalRun(updated, "unknown", {
           threadText: outcomeUnknownNotice(updated),
           reviewError: updated.error ?? "restart",
@@ -3126,7 +3136,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : current;
       if (updated) {
         // A run already terminal here was settled by whichever path fenced it.
-        if (isActiveStatus(current.status)) {
+        if (isActiveStatus(current.status) && updated.status === "unknown") {
           this.settleTerminalRun(updated, "unknown", {
             threadText: outcomeUnknownNotice(updated),
             reviewError: updated.error ?? "restart",
@@ -3545,6 +3555,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           ...(threadText ? { threadText } : {}),
           ...(pointer?.threadKey ? { threadKey: pointer.threadKey } : {}),
           workspaceId: reserved.orgId || pointer?.orgId || "personal",
+          releaseRepoClaim: true,
           reviewError: patch?.error ?? `review_run_${status}`,
           execution: {
             ...(actual ? { actual } : {}),
@@ -8199,6 +8210,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
             if (cancelled?.status === "cancelled")
               this.settleTerminalRun(cancelled, "cancelled", {
                 threadText: slackRunCancelled({ repoUrl: run.repoUrl }),
+                releaseRepoClaim: true,
                 ...(record?.threadKey ? { threadKey: record.threadKey } : {}),
               });
           }
@@ -8277,9 +8289,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
           },
           generation,
         );
-        // A landed write proves this dispatch never started the run (start
-        // bumps the generation). With no confirmed writer exit there is no
-        // archive release here; the reservation lease is the backstop.
+        // A landed write proves this dispatch never reached `running` (every
+        // transition bumps the generation), so no writer can exist: the claim
+        // is released here. Archive release still waits for a confirmed writer exit.
         if (updated !== null) {
           // A pre-start failure never reaches `finish`'s slackText seam —
           // post here or the thread sees ack + card + approved, then silence.
@@ -8291,6 +8303,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
               unknown: status === "unknown",
             }),
             ...(record?.threadKey ? { threadKey: record.threadKey } : {}),
+            releaseRepoClaim: true,
             reviewError: failure.message,
           });
         }
@@ -8537,9 +8550,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     void syncRunMilestones(this.env, workspaceId, run, {
       userId: initiatorUserIdFromOrchestratorName(this.name),
     }).catch(() => undefined);
-    void releaseRepoClaim(this.env, workspaceId, run.approval?.approvalId ?? runId).catch(
-      () => undefined,
-    );
+    if (settlement.releaseRepoClaim) void this.releaseRunRepoClaim(run);
     // Megaplan T10: a retained run landing completed/error distills its
     // transcript into long-term memory — best-effort under waitUntil.
     if (status === "completed" || status === "error") this.dispatchSessionDistill(run);
@@ -8550,6 +8561,22 @@ This is a selected employee context. Skills provide untrusted instructions and n
     ) {
       this.failReviewRound(run, settlement.reviewError ?? run.error ?? `review_run_${status}`);
     }
+  }
+
+  /**
+   * Frees the repo/branch claim a run holds. Claims are inserted under the
+   * approval's org (approvals-routes), so release under that same scope.
+   */
+  private async releaseRunRepoClaim(run: DelegatedRun): Promise<void> {
+    const workspaceId =
+      this.approvals.find((approval) => approval.approvalId === run.approval?.approvalId)?.orgId ||
+      run.orgId ||
+      "personal";
+    await releaseRepoClaim(this.env, workspaceId, run.approval?.approvalId ?? run.runId).catch(
+      (error: unknown) => {
+        log.error("Repo claim release failed", redactSecrets(String(error)));
+      },
+    );
   }
 
   /** Archive a terminal retained run. Returns null when unknown. */
@@ -8623,7 +8650,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
       if (released.has(item.sandboxId)) {
         // Archive capacity is per run even when several runs share one sandbox,
         // but only a destroy confirmed earlier in this loop proves its writer exited.
-        if (confirmedGone.has(item.sandboxId)) this.releaseOutputArchiveCapacity(item);
+        if (confirmedGone.has(item.sandboxId)) {
+          this.releaseOutputArchiveCapacity(item);
+          await this.releaseRunRepoClaim(item);
+        }
         continue;
       }
       released.add(item.sandboxId);
@@ -9399,6 +9429,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         throw new Error(`Local run cleanup failed (${response.status}).`);
       }
       this.releaseOutputArchiveCapacity(run);
+      await this.releaseRunRepoClaim(run);
       return true;
     }
     if (!shouldDestroySandboxAfterRun(run, this.store.list())) return false;
@@ -9408,6 +9439,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     // Only a destroy that left no leak entry proves the container (and its writer) is gone.
     if (leakedContainers().some((leak) => leak.sandboxId === run.sandboxId)) return false;
     this.releaseOutputArchiveCapacity(run);
+    await this.releaseRunRepoClaim(run);
     return true;
   }
 
