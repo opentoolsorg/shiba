@@ -34,7 +34,13 @@ import {
 } from "./employee-goals-store.js";
 import { computeEmployeeGoalReadiness } from "./role-journey-contracts.js";
 import { assessRepositoryRunEvidence } from "./role-verifiers.js";
-import { queueCollaborationRun } from "./runs-routes.js";
+import { isTeamScopedRecord, queueCollaborationRun } from "./runs-routes.js";
+import {
+  deriveGoalDeliverableVersions,
+  GOAL_DELIVERABLE_LINEAGE_DEPTH,
+  GOAL_DELIVERABLE_MAX_RUNS,
+  type GoalLineageRun,
+} from "./employee-goal-deliverable-versions.js";
 
 const PREFIX = "/api/employee-goals";
 const BODY_LIMIT = 393_216;
@@ -235,6 +241,55 @@ async function listWithReadiness(env: Env, auth: GoalRequestAuth, goals: Employe
   return visible;
 }
 
+/**
+ * Owned follow-up chain, newest goal last. Only goals the caller owns join the
+ * lineage, so a parent created by someone else never contributes versions.
+ */
+async function ownedGoalLineage(env: Env, auth: GoalRequestAuth, detail: GoalDetail): Promise<GoalDetail[]> {
+  const chain: GoalDetail[] = [detail];
+  const seen = new Set([detail.goal.goalId]);
+  let current = detail;
+  while (chain.length < GOAL_DELIVERABLE_LINEAGE_DEPTH) {
+    const parentGoalId = current.links.find((link) => link.kind === "parent_goal")?.parentGoalId;
+    if (!parentGoalId || seen.has(parentGoalId)) break;
+    seen.add(parentGoalId);
+    const parent = await readEmployeeGoalDetail(env, auth, parentGoalId);
+    if (!parent || parent.goal.ownerUserId !== auth.actorUserId) break;
+    chain.unshift(parent);
+    current = parent;
+  }
+  return chain;
+}
+
+/** Version metadata only; private bodies stay behind the authenticated run download route. */
+async function readGoalDeliverableVersions(env: Env, auth: GoalRequestAuth, detail: GoalDetail) {
+  const lineage = await ownedGoalLineage(env, auth, detail);
+  const runLinks = lineage
+    .flatMap((goal) => goal.links.flatMap((link) => link.kind === "run" && link.runId ? [{ goalId: goal.goal.goalId, runId: link.runId }] : []))
+    .slice(-GOAL_DELIVERABLE_MAX_RUNS);
+  const runs: GoalLineageRun[] = [];
+  if (runLinks.length > 0) {
+    // Goal execution queues into the owner's base run store; never search other sessions.
+    const stub = await getAgentByName(env.WorkOrchestrator, auth.runStoreUserId);
+    const found = await Promise.all(runLinks.map(async ({ goalId, runId }) => {
+      const response = await stub.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`);
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error("Linked run could not be read.");
+      const body = await response.json() as { run?: DelegatedRun } | null;
+      const run = body?.run;
+      if (run?.runId !== runId) throw new Error("Linked run response did not match its request.");
+      return isTeamScopedRecord(run) ? null : { goalId, run };
+    }));
+    for (const item of found) if (item) runs.push(item);
+  }
+  return deriveGoalDeliverableVersions(
+    detail.goal.goalId,
+    lineage.map((goal) => goal.goal.goalId),
+    detail.goal.deliverableContract.requiredPaths,
+    runs,
+  );
+}
+
 function employeeGoalExecutionTask(detail: GoalDetail): string {
   const plan = detail.currentPlan.plan;
   const lines = [
@@ -334,7 +389,7 @@ export async function handleEmployeeGoals(request: Request, env: Env): Promise<R
       return json({ error: "Method not allowed.", code: "method_not_allowed" }, 405);
     }
 
-    const match = /^\/api\/employee-goals\/([^/]+)(?:\/(plan|update-plan|cancel|execute|links\/handoff))?\/?$/.exec(path);
+    const match = /^\/api\/employee-goals\/([^/]+)(?:\/(plan|update-plan|cancel|execute|links\/handoff|deliverable-versions))?\/?$/.exec(path);
     if (!match) return json({ error: "Employee goal route not found.", code: "not_found" }, 404);
     const encodedGoalId = match[1];
     if (!encodedGoalId) return json({ error: "Invalid employee goal id.", code: "invalid_input" }, 400);
@@ -356,6 +411,18 @@ export async function handleEmployeeGoals(request: Request, env: Env): Promise<R
 
     if (!action && (request.method === "GET" || request.method === "HEAD")) {
       return json({ ok: true, ...(await detailWithReadiness(env, auth, existing)) });
+    }
+    if (action === "deliverable-versions") {
+      if (request.method !== "GET") return json({ error: "Method not allowed.", code: "method_not_allowed" }, 405);
+      // Owner-scoped: runs live in the owner's private run store, so team viewers get the same 404 as strangers.
+      if (existing.goal.ownerUserId !== auth.actorUserId) {
+        return json({ error: "Employee goal not found.", code: "not_found" }, 404);
+      }
+      try {
+        return json({ ok: true, ...(await readGoalDeliverableVersions(env, auth, existing)) });
+      } catch {
+        return json({ error: "Deliverable versions are temporarily unavailable.", code: "versions_unavailable" }, 503);
+      }
     }
     if ((action === "plan" || action === "update-plan") && (request.method === "POST" || request.method === "PATCH" || request.method === "PUT")) {
       const parsed = employeeGoalPlanUpdateInputSchema.safeParse(await readBody(request));

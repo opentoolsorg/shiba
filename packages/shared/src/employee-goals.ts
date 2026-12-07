@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isSafeDeliverablePath, MAX_EXPECTED_DELIVERABLES, type RunDeliverable } from "./deliverables.js";
+import { isSafeDeliverablePath, MAX_EXPECTED_DELIVERABLES, type ArtifactReviewStatus, type RunDeliverable } from "./deliverables.js";
 import type { RunStatus, RunTestEvidence } from "./runs.js";
 
 /**
@@ -326,6 +326,40 @@ export interface EmployeeGoalDetail {
   links: EmployeeGoalTaskLink[];
   readiness: EmployeeGoalReadiness;
   execution?: EmployeeGoalExecution;
+}
+
+/**
+ * One captured version of a goal deliverable path. `version` is the derived
+ * goal-lineage ordinal; `artifactId`/`artifactVersion` are the unchanged
+ * run-store identity. Bodies stay behind the authenticated run download route.
+ */
+export interface EmployeeGoalDeliverableVersion {
+  version: number;
+  goalId: string;
+  runId: string;
+  index: number;
+  createdAt: number;
+  bytes: number;
+  sha256: string;
+  mediaType: string;
+  reviewStatus: ArtifactReviewStatus;
+  artifactId?: string;
+  artifactVersion?: number;
+  downloadPath: string;
+}
+
+export interface EmployeeGoalDeliverableHistory {
+  path: string;
+  /** True for md/txt/json/csv, which the dashboard can diff as text. */
+  textDiffable: boolean;
+  versions: EmployeeGoalDeliverableVersion[];
+}
+
+export interface EmployeeGoalDeliverableVersionsResponse {
+  goalId: string;
+  /** Owned goals whose runs feed the lineage, oldest ancestor first. */
+  lineageGoalIds: string[];
+  deliverables: EmployeeGoalDeliverableHistory[];
 }
 
 export interface EmployeeGoalListItem {
