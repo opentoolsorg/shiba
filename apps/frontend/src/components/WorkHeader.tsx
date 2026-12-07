@@ -97,7 +97,7 @@ export function WorkHeader({
         </Tooltip>
 
         {newTaskDisabled && newTaskDisabledReason ? (
-          <span role="status" className="max-w-[16rem] truncate text-xs text-[var(--muted-foreground-2)]">
+          <span role="status" className="max-w-[16rem] text-pretty break-words text-xs text-[var(--muted-foreground-2)]">
             {newTaskDisabledReason}
           </span>
         ) : null}

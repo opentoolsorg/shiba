@@ -72,6 +72,8 @@ export interface WorkViewProps {
   sharedTasks?: readonly TeamWorkItem[];
   sharedTasksLoading?: boolean;
   sharedTasksError?: string;
+  /** Reloads shared tasks after a failed load; the list shows Retry only when given. */
+  onRetrySharedTasks?: () => void;
   onOpenSharedTask?: (task: TeamWorkItem) => void;
   /** Opens the approval review for a task; the detail panel itself never decides. Falls back to onOpenSharedTask. */
   onReviewDecision?: (task: TeamWorkItem) => void;
@@ -528,7 +530,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
             ref={focusSearch}
-            className="min-h-11 lg:min-h-8 w-full bg-transparent text-sm outline-none placeholder:text-[var(--muted-foreground-3)] text-[var(--fg)]"
+            className="min-h-11 lg:min-h-8 w-full bg-transparent text-base sm:text-sm outline-none placeholder:text-[var(--muted-foreground-3)] text-[var(--fg)]"
           />
           <button
             type="button"
@@ -564,9 +566,16 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
               <h3 className="text-sm font-bold text-[var(--fg)]">
                 No tasks yet
               </h3>
-              <p className="mt-1 text-sm text-[var(--muted-foreground-1)]">
-                Add a task below to start a thread.
-              </p>
+              {onNewTask ? (
+                <>
+                  <p className="mt-1 text-sm text-[var(--muted-foreground-1)]">
+                    Each task starts its own thread.
+                  </p>
+                  <button type="button" onClick={onNewTask} className={`mt-3 ${viewButtonClass}`}>
+                    Describe a new task
+                  </button>
+                </>
+              ) : null}
             </div>
           ) : (
             <div className="flex flex-col gap-4">
@@ -680,6 +689,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
     sharedTasks = [],
     sharedTasksLoading = false,
     sharedTasksError,
+    onRetrySharedTasks,
     view = "list",
     onViewChange = () => {},
     sidebarCollapsed = false,
@@ -757,7 +767,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             ref={focusSearch}
-            className="min-h-11 w-full bg-transparent text-sm text-[var(--fg)] outline-none placeholder:text-[var(--muted-foreground-3)] lg:min-h-8"
+            className="min-h-11 w-full bg-transparent text-base sm:text-sm text-[var(--fg)] outline-none placeholder:text-[var(--muted-foreground-3)] lg:min-h-8"
           />
           <button
             type="button"
@@ -772,12 +782,14 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
           </button>
         </div>
       ) : null}
-      {sharedTasksError ? <p role="alert" className="px-4 pt-3 text-sm text-[var(--destructive-fg)]">{sharedTasksError}</p> : null}
-      {sharedTasksLoading ? <p role="status" className="px-4 pt-3 text-sm text-[var(--muted-foreground-2)]">Loading work…</p> : null}
+      {/* The list view renders its own loading and error states. */}
+      {sharedTasksError && view !== "list" ? <p role="alert" className="px-4 pt-3 text-sm text-[var(--destructive-fg)]">{sharedTasksError}</p> : null}
+      {sharedTasksLoading && view !== "list" ? <p role="status" className="px-4 pt-3 text-sm text-[var(--muted-foreground-2)]">Loading work…</p> : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {view === "list" ? (
             <section aria-label="List view" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-              <WorkListView agents={agents} tasks={tasks} selectedId={selected?.id} onOpen={onTaskChange} onToggleDone={toggleDone} onNewTask={onCreateTask || onNewTask ? newTask : undefined} />
+              <WorkListView agents={agents} tasks={tasks} selectedId={selected?.id} onOpen={onTaskChange} onToggleDone={toggleDone} onNewTask={onCreateTask || onNewTask ? newTask : undefined}
+                loading={sharedTasksLoading} error={sharedTasksError} onRetry={onRetrySharedTasks} query={query} onClearQuery={() => setQuery("")} />
             </section>
           ) : view === "board" ? (
             <section aria-label="Board view" className="flex min-h-0 flex-1 flex-col overflow-hidden">

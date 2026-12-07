@@ -323,7 +323,7 @@ const menuCheckClass = "size-3.5 text-[var(--text-link)] shrink-0";
 const sectionLabelClass =
   "text-xs font-medium text-[var(--muted-foreground-1)]";
 const inputClass =
-  "min-w-0 min-h-11 bg-[var(--input)] border border-[var(--border-1)] rounded-[var(--radius-sm)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[var(--primary)] placeholder-[var(--muted-foreground-1)] transition-colors";
+  "min-w-0 min-h-11 bg-[var(--input)] border border-[var(--border-1)] rounded-[var(--radius-sm)] text-[var(--fg)] px-2.5 py-1.5 text-base sm:text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[var(--primary)] placeholder-[var(--muted-foreground-1)] transition-colors";
 
 export function TaskComposer({
   onRepeat,
@@ -787,6 +787,9 @@ export function TaskComposer({
   );
 
 
+  // Research and documents can use an artifact workspace; only code work needs a repository.
+  const canChooseTarget = Boolean(onAppToolsWorkChange || onExecutionTargetKindChange);
+
   const workTargetPicker = onAppToolsWorkChange ? (
     <label className="flex items-center gap-2 text-xs text-[var(--muted-foreground-2)]">
       Work target
@@ -813,7 +816,7 @@ export function TaskComposer({
         <textarea ref={textareaRef} aria-label="Task description" value={task}
           onChange={(event) => onTaskChange(event.target.value)} onKeyDown={handleKeyDown}
           placeholder="Describe the outcome using the app resources granted to this employee"
-          className="min-h-24 w-full resize-y bg-transparent text-sm text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
+          className="min-h-24 w-full resize-y bg-transparent text-base sm:text-sm text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
         {blockedReason || appToolsWorkIssue ? <p role="status" className="text-xs text-[var(--warning-fg)]">{blockedReason ?? appToolsWorkIssue}</p> : null}
         <div className="flex items-center justify-between gap-3">
           {onOpenEmployeeTools ? <button type="button" onClick={onOpenEmployeeTools} className="text-xs text-[var(--text-link)]">Review app permissions</button> : <span />}
@@ -865,7 +868,9 @@ export function TaskComposer({
       <p className="text-xs text-[var(--muted-foreground-2)]">
         {executionTargetKind === "artifact-workspace"
           ? "Outputs are saved in an artifact workspace. No repository required."
-          : repoUrl.trim() ? "Repository selected for execution." : "Connect a repository — required for execution, including reports and research."}
+          : repoUrl.trim() ? "Repository selected for execution." : canChooseTarget
+            ? "Choose a GitHub repository for code, or switch to Artifact workspace for documents and research. No repository needed there."
+            : "Choose a GitHub repository for this code task."}
       </p>
       <div className="flex min-w-0 items-center gap-1.5 flex-wrap">
 
@@ -901,7 +906,7 @@ export function TaskComposer({
                 onChange={(event) => setRepoFilter(event.target.value)}
                 placeholder="Search repositories…"
                 aria-label="Search repositories"
-                className="flex-1 bg-transparent text-xs text-[var(--fg)] placeholder-[var(--muted-foreground-1)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
+                className="flex-1 bg-transparent text-base sm:text-xs text-[var(--fg)] placeholder-[var(--muted-foreground-1)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
               />
             </div>
             <div className="max-h-56 overflow-y-auto py-1">
@@ -968,7 +973,7 @@ export function TaskComposer({
         </div> : (
           <div className="flex items-center gap-2 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--secondary)] px-2.5 py-1.5 text-xs text-[var(--fg)]">
             <span className="text-[var(--muted-foreground-2)]">Workspace</span>
-            <input aria-label="Artifact workspace name" maxLength={100} value={artifactWorkspaceName} onChange={(event) => onArtifactWorkspaceNameChange?.(event.target.value)} className="w-28 bg-transparent font-medium focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
+            <input aria-label="Artifact workspace name" maxLength={100} value={artifactWorkspaceName} onChange={(event) => onArtifactWorkspaceNameChange?.(event.target.value)} className="w-28 bg-transparent text-base font-medium sm:text-xs focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
           </div>
         )}
 
@@ -1668,7 +1673,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                 onChange={(event) => setModelFilter(event.target.value)}
                 placeholder="Search models…"
                 aria-label="Search models"
-                className="flex-1 bg-transparent text-xs text-[var(--fg)] placeholder-[var(--muted-foreground-1)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
+                className="flex-1 bg-transparent text-base sm:text-xs text-[var(--fg)] placeholder-[var(--muted-foreground-1)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
               />
             </div>
             <div className="max-h-64 overflow-y-auto py-1">
@@ -1937,7 +1942,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
         <div className="text-center px-2">
           <h2 className="text-2xl font-medium tracking-tight leading-tight text-[var(--fg)]">What would you like to get done?</h2>
           <p className="mt-3 max-w-md mx-auto text-sm leading-relaxed text-[var(--muted-foreground-1)]">
-            Plan a campaign, prepare sales materials, research a question, or build something. Connect a repository for execution. Planning can start before approval; standard sandbox execution requires approval.
+            Plan a campaign, prepare sales materials, research a question, or build something. {canChooseTarget ? "Choose where results go: a GitHub repository for code, or files for documents." : executionTargetKind === "artifact-workspace" ? "Results are saved as files; no repository needed." : "This task runs in a GitHub repository."} Planning can start before approval; standard sandbox execution requires approval.
           </p>
           <p className="mt-2 max-w-md mx-auto text-xs text-[var(--muted-foreground-2)]">Two separate decisions: creating a task, and approving execution.</p>
         </div>
