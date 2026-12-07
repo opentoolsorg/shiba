@@ -79,18 +79,7 @@ export function mintSubagentRun(args: {
     ...(args.input.role !== undefined ? { role: args.input.role } : {}),
   };
   const approval = args.childApproval;
-  if (!approval?.decidedBy || approval.inputHash !== runInputHash({
-    repoUrl: fields.repoUrl,
-    task: fields.task,
-    baseBranch: fields.baseBranch,
-    publishPullRequest: false,
-    ...(fields.route ? { route: fields.route } : {}),
-    parentRunId: fields.parentRunId,
-    subagentPath: fields.subagentPath,
-    subagentSandbox: fields.subagentSandbox,
-    ...denIdWireFields(denId),
-    ...(fields.role !== undefined ? { role: fields.role } : {}),
-  })) {
+  if (!approval?.decidedBy || approval.inputHash !== runInputHash(fields)) {
     return { ok: false, error: "This child task requires explicit human approval of its frozen input.", status: 403 };
   }
   const run = createRun({

@@ -92,6 +92,8 @@ export interface QueuedRunInput extends OnboardingRunFields {
   parentRunId?: string;
   subagentPath?: string;
   subagentSandbox?: import("./subagent.js").SubagentSandboxMode;
+  subagentBudget?: number;
+  denId?: string;
   captainId?: string;
   role?: import("./roles.js").AgentRole;
   /** T68: names + digest are approval-hashed; `envSealed` carries the values. */
@@ -342,6 +344,8 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
           ...(command.input.subagentSandbox !== undefined
             ? { subagentSandbox: command.input.subagentSandbox }
             : {}),
+          ...(command.input.subagentBudget !== undefined ? { subagentBudget: command.input.subagentBudget } : {}),
+          ...(command.input.denId !== undefined ? { denId: command.input.denId } : {}),
           ...(command.input.captainId !== undefined ? { captainId: command.input.captainId } : {}),
           ...(command.input.role !== undefined ? { role: command.input.role } : {}),
           ...(command.input.envNames !== undefined ? { envNames: command.input.envNames } : {}),
@@ -439,6 +443,8 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
           run.parentRunId === command.input.parentRunId &&
           run.subagentPath === command.input.subagentPath &&
           run.subagentSandbox === command.input.subagentSandbox &&
+          run.subagentBudget === command.input.subagentBudget &&
+          run.denId === command.input.denId &&
           run.captainId === command.input.captainId &&
           run.role === command.input.role &&
           run.envDigest === command.input.envDigest &&

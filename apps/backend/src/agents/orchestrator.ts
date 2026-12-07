@@ -21,7 +21,6 @@ import {
   canSpawnSubagentAt,
   canStartRunWithBudget,
   computerDisplaySchema,
-  denIdWireFields,
   directChildPaths,
   type ExecutionTarget,
   exactPayloadApprovalInputHash,
@@ -72,7 +71,6 @@ import {
   type RunCommand,
   type RunDecision,
   type RunSignal,
-  resolveDenId,
   resolveMaxConcurrentRuns,
   runApprovalInput,
   runInputHash,
@@ -7054,9 +7052,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : {}),
       ...(record.forkedFrom !== undefined ? { forkedFrom: record.forkedFrom } : {}),
       ...(record.subagentBudget !== undefined
-        ? { subagentBudgetRemaining: record.subagentBudget }
+        ? { subagentBudget: record.subagentBudget }
         : {}),
-      ...denIdWireFields(resolveDenId(record)),
+      ...(record.denId !== undefined ? { denId: record.denId } : {}),
+      ...(record.captainId !== undefined ? { captainId: record.captainId } : {}),
       ...(record.parentRunId !== undefined ? { parentRunId: record.parentRunId } : {}),
       ...(record.subagentPath !== undefined ? { subagentPath: record.subagentPath } : {}),
       ...(record.subagentSandbox !== undefined ? { subagentSandbox: record.subagentSandbox } : {}),
