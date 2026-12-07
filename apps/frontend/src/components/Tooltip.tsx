@@ -188,19 +188,24 @@ export function Tooltip({
     if (!isOpen) return;
 
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") hide();
+      if (e.key !== "Escape") return;
+      // An open tooltip is the topmost layer; consume the first Escape before
+      // dialog bubble handlers close the surface underneath it.
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
     };
 
     const handleScrollOrResize = () => {
       updatePosition();
     };
 
-    window.addEventListener("keydown", handleKey);
+    window.addEventListener("keydown", handleKey, true);
     window.addEventListener("scroll", handleScrollOrResize, true);
     window.addEventListener("resize", handleScrollOrResize);
 
     return () => {
-      window.removeEventListener("keydown", handleKey);
+      window.removeEventListener("keydown", handleKey, true);
       window.removeEventListener("scroll", handleScrollOrResize, true);
       window.removeEventListener("resize", handleScrollOrResize);
     };
