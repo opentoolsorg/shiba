@@ -12,6 +12,7 @@ import {
   TeamWorkspaceRequestError,
 } from "../team-workspaces-client";
 import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
+import { confirmAction } from "./ui/ConfirmDialog";
 
 const BUTTON_PRIMARY =
   "h-9 px-3.5 rounded-lg bg-[var(--fg)] text-[var(--bg)] hover:bg-[#27272a] dark:hover:bg-zinc-200 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
@@ -59,6 +60,15 @@ function lostWorkspaceAccess(cause: unknown): boolean {
   if (cause instanceof TeamWorkspaceRequestError) return [401, 403, 404].includes(cause.status);
   // readWorkspace's membership mismatch is a plain Error; a network failure is a TypeError.
   return cause instanceof Error && !(cause instanceof TypeError);
+}
+
+/**
+ * Readable label for a workspace member. Memberships carry only `userId` (the verified email
+ * today); anything else gets a short fallback so a raw id never stretches the row.
+ */
+function memberLabel(userId: string): string {
+  if (userId.includes("@")) return userId;
+  return `Member · ${userId.length > 10 ? `${userId.slice(0, 8)}…` : userId}`;
 }
 
 function ActionError({
@@ -131,6 +141,8 @@ function TeamWorkspaceSurface({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [acceptedToken, setAcceptedToken] = useState<string | null>(null);
+  /** Role picked in a row's select but not yet saved, keyed by member userId. */
+  const [draftRoles, setDraftRoles] = useState<Record<string, TeamWorkspaceRole>>({});
   const [actionError, setActionError] = useState<{ target: ActionTarget; message: string } | null>(
     null,
   );
@@ -339,6 +351,46 @@ function TeamWorkspaceSurface({
     });
   };
 
+  /** Remove, leave and promote-to-owner ask first; other role changes save on the explicit click. */
+  const confirmMemberChange = (
+    member: TeamWorkspaceMembership,
+    role?: TeamWorkspaceRole,
+  ): Promise<boolean> => {
+    if (!workspace) return Promise.resolve(false);
+    const label = memberLabel(member.userId);
+    if (!role && member.userId === workspace.membership.userId)
+      return confirmAction({
+        title: `Leave ${workspace.name}?`,
+        description: "You lose access until someone invites you again.",
+        confirmLabel: "Leave workspace",
+        cancelLabel: "Cancel",
+      });
+    if (!role)
+      return confirmAction({
+        title: `Remove ${label} from ${workspace.name}?`,
+        description: "They lose access to its chats and tasks.",
+        confirmLabel: "Remove member",
+        cancelLabel: "Cancel",
+      });
+    if (role === "owner")
+      return confirmAction({
+        title: `Make ${label} an owner?`,
+        description: "Owners can remove anyone, including you.",
+        confirmLabel: "Make owner",
+        cancelLabel: "Cancel",
+      });
+    return Promise.resolve(true);
+  };
+
+  const requestMemberChange = async (member: TeamWorkspaceMembership, role?: TeamWorkspaceRole) => {
+    if (busyRef.current || !(await confirmMemberChange(member, role)) || !active()) return;
+    if (role)
+      setDraftRoles((previous) =>
+        Object.fromEntries(Object.entries(previous).filter(([userId]) => userId !== member.userId)),
+      );
+    changeMember(member, role);
+  };
+
   const changeMember = (member: TeamWorkspaceMembership, role?: TeamWorkspaceRole) => {
     if (!workspace) return;
     void mutate(`member:${member.userId}`, async () => {
@@ -505,7 +557,7 @@ function TeamWorkspaceSurface({
               >
                 <span>{tab.label}</span>
                 {"count" in tab && tab.count !== undefined ? (
-                  <span className="text-[12px] text-[var(--muted-foreground-1)] font-mono">({tab.count})</span>
+                  <span className="text-[12px] tabular-nums text-[var(--muted-foreground-1)]">{tab.count}</span>
                 ) : null}
               </button>
             ))}
@@ -513,7 +565,8 @@ function TeamWorkspaceSurface({
         ) : null}
       </header>
 
-      <div className="mx-auto grid w-full max-w-4xl gap-5 p-6">
+      <div className="px-6 py-6">
+      <div className="mx-auto grid w-full max-w-4xl gap-5">
         {error ? (
           <p
             role="alert"
@@ -712,14 +765,17 @@ function TeamWorkspaceSurface({
                     (workspace.membership.role === "admin" && member.role === "member");
                   const canLeave = member.userId === workspace.membership.userId;
                   const rowError = errorFor(`member:${member.userId}`);
+                  const label = memberLabel(member.userId);
+                  const draftRole = draftRoles[member.userId];
+                  const roleChanged = draftRole !== undefined && draftRole !== member.role;
                   return (
                     <li
                       key={member.userId}
                       className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-3 bg-[var(--card)]"
                     >
                       <div className="min-w-0">
-                        <p className="break-all text-xs font-medium text-[var(--fg)]">
-                          {member.userId}
+                        <p className="break-all text-xs font-medium text-[var(--fg)]" title={member.userId}>
+                          {label}
                           {canLeave ? " (you)" : ""}
                         </p>
                         <p className="mt-0.5 font-mono text-[12px] text-[var(--muted-foreground-1)] capitalize">
@@ -731,13 +787,14 @@ function TeamWorkspaceSurface({
                         {canManage ? (
                           <select
                             className={FIELD}
-                            aria-label={`Role for ${member.userId}`}
+                            aria-label={`Role for ${label}`}
                             aria-describedby={rowError?.id}
-                            value={member.role}
+                            value={draftRole ?? member.role}
                             disabled={busy || lastOwner}
-                            onChange={(event) =>
-                              changeMember(member, event.target.value as TeamWorkspaceRole)
-                            }
+                            onChange={(event) => {
+                              const next = event.target.value as TeamWorkspaceRole;
+                              setDraftRoles((previous) => ({ ...previous, [member.userId]: next }));
+                            }}
                           >
                             {roles.map((role) => (
                               <option key={role} value={role}>
@@ -746,15 +803,28 @@ function TeamWorkspaceSurface({
                             ))}
                           </select>
                         ) : null}
+                        {canManage && roleChanged ? (
+                          <button
+                            type="button"
+                            className={BUTTON_PRIMARY}
+                            disabled={busy || lastOwner}
+                            onClick={() => void requestMemberChange(member, draftRole)}
+                            aria-label={`Save role for ${label}`}
+                            aria-describedby={rowError?.id}
+                          >
+                            Save role
+                          </button>
+                        ) : null}
                         {canManage || canLeave ? (
                           <button
                             type="button"
                             className={canLeave ? BUTTON_SECONDARY : BUTTON_DANGER}
                             disabled={busy || lastOwner}
-                            onClick={() => changeMember(member)}
+                            onClick={() => void requestMemberChange(member)}
+                            aria-label={canLeave ? undefined : `Remove ${label}`}
                             aria-describedby={rowError?.id}
                           >
-                            {canLeave ? "Leave workspace" : `Remove ${member.userId}`}
+                            {canLeave ? "Leave workspace" : "Remove"}
                           </button>
                         ) : null}
                       </div>
@@ -832,14 +902,35 @@ function TeamWorkspaceSurface({
                       Invitation for {createdLink.email}
                     </p>
                     <p className="mt-1 text-[12px] text-[var(--muted-foreground-1)]">
-                      Copy now. This link is shown only in this session and disappears when you
-                      change workspace.
+                      This link is shown only in this session and disappears when you change
+                      workspace.
                     </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" className={BUTTON_PRIMARY} disabled={busy} onClick={copyLink}>
+                    <label
+                      htmlFor={`${errorIdBase}-invite-link`}
+                      className="mt-3 block text-xs font-medium text-[var(--fg)]"
+                    >
+                      Invitation link
+                    </label>
+                    <div className="mt-1.5 flex min-w-0 gap-2">
+                      <input
+                        id={`${errorIdBase}-invite-link`}
+                        readOnly
+                        className={`${FIELD} flex-1 font-mono`}
+                        value={createdLink.url}
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
+                      <button
+                        type="button"
+                        className={BUTTON_PRIMARY}
+                        disabled={busy}
+                        onClick={copyLink}
+                        aria-label="Copy invitation link"
+                      >
                         <Copy className="size-3.5" aria-hidden="true" />
-                        Copy invitation link
+                        Copy
                       </button>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
                       <button
                         type="button"
                         className={BUTTON_SECONDARY}
@@ -879,9 +970,10 @@ function TeamWorkspaceSurface({
                                 className={BUTTON_DANGER}
                                 disabled={busy}
                                 onClick={() => revoke(invitation.invitationId)}
+                                aria-label={`Revoke invitation for ${invitation.email}`}
                                 aria-describedby={rowError?.id}
                               >
-                                Revoke invitation for {invitation.email}
+                                Revoke
                               </button>
                             ) : null}
                             <ActionError error={rowError} className="basis-full" />
@@ -953,6 +1045,7 @@ function TeamWorkspaceSurface({
             </div>
           </>
         )}
+      </div>
       </div>
     </section>
   );

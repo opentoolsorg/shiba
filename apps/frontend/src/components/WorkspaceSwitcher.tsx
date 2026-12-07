@@ -1,4 +1,4 @@
-import { useId, type JSX } from "react";
+import { useId, useState, type JSX } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
 import { useShellWorkspaceMenu } from "../layouts/AppShell";
@@ -34,7 +34,12 @@ export function WorkspaceSwitcher({
 }: WorkspaceSwitcherProps): JSX.Element {
   const selectorId = useId();
   const unknownSelection = Boolean(selectedWorkspaceId && !workspaces.some((item) => item.workspaceId === selectedWorkspaceId));
-  const knownSelection = selectedWorkspaceId;
+  // The select only stages a choice; switching waits for the explicit Switch click, so arrow
+  // keys moving through options (Windows fires change per step) never switch repeatedly.
+  const [staged, setStaged] = useState<{ from: string; to: string } | null>(null);
+  const pending = staged && staged.from === selectedWorkspaceId ? staged.to : null;
+  const knownSelection = pending ?? selectedWorkspaceId;
+  const changed = pending !== null && pending !== selectedWorkspaceId;
   return (
     <div className="min-w-0 border-b border-[var(--line)] p-3 text-[var(--ink)]">
       <label
@@ -48,7 +53,7 @@ export function WorkspaceSwitcher({
           id={selectorId}
           value={knownSelection}
           disabled={loading}
-          onChange={(event) => onSelect(event.target.value)}
+          onChange={(event) => setStaged({ from: selectedWorkspaceId, to: event.target.value })}
           aria-busy={loading}
           className="min-h-11 min-w-0 flex-1 border border-[var(--line)] bg-[var(--card)] px-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
         >
@@ -60,6 +65,19 @@ export function WorkspaceSwitcher({
             </option>
           ))}
         </select>
+        {changed ? (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              setStaged(null);
+              if (pending !== null) onSelect(pending);
+            }}
+            className="min-h-11 border border-[var(--line)] bg-[var(--fg)] px-2 text-xs text-[var(--bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
+          >
+            Switch
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onManage}
