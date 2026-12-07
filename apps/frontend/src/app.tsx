@@ -13,7 +13,6 @@ import {
   onboardingTaskText,
   type ReasoningEffort,
   type RunAttachment,
-  storedApprovalInputHash,
   type TeamOnboardingTask,
 } from "@shiba/shared";
 import { useRouter } from "@tanstack/react-router";
@@ -201,7 +200,7 @@ import {
   writeDraft,
 } from "./saved";
 import { useSocketLiveness } from "./socket-liveness";
-import { useApprovalsState } from "./state/approvals";
+import { PERSONAL_APPROVAL_SCOPE, useApprovalsState } from "./state/approvals";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { connectedTaskDefault } from "./supported-task-routes";
 import {
@@ -1061,10 +1060,6 @@ export function App(): React.JSX.Element {
   const workSearchReplace = useRef(false);
   // Back/Forward inside Work restores a selector without changing any loaded data.
   const [workLocationTick, setWorkLocationTick] = useState(0);
-  // What the server answered for decisions taken here, so a receipt never claims more than it recorded.
-  const [storedDecisionReceipts, setStoredDecisionReceipts] = useState<
-    Record<string, { kind?: string; result: string }>
-  >({});
   const applyWorkSelection = useCallback(
     (state: WorkSearchState, mode: "push" | "replace") => {
       const search = new URLSearchParams(window.location.search);
@@ -2510,7 +2505,35 @@ export function App(): React.JSX.Element {
     error: storedApprovalsError,
     settled: storedApprovalsSettled,
     loaded: storedApprovalsLoaded,
-  } = useApprovalsState(refreshToken, approvalsEnabled, workspaceLive);
+    decisions: storedApprovalDecisions,
+  } = useApprovalsState(refreshToken, approvalsEnabled, workspaceLive, {
+    scope: PERSONAL_APPROVAL_SCOPE,
+    // A receipt on screen outlives the list: its linked run may not exist yet,
+    // and forgetting it would clear the inspector and re-open the decision.
+    isRetained: (approvalId) =>
+      approvalId === parseWorkSearch(new URLSearchParams(window.location.search)).task,
+    onDecisionOutcome: (outcome, _approval, approved) => {
+      if (outcome.status === "ignored") return;
+      if (outcome.status === "conflict") {
+        setNotice("Someone is already working on this branch. Queue, start a new branch, or cancel.");
+        return;
+      }
+      if (outcome.status === "recorded") {
+        setApprovalAnnouncement(
+          approved
+            ? outcome.result === "queued"
+              ? "Approved — the request is queued behind another run on this branch."
+              : "Approved — the request is executing."
+            : "Rejected — nothing will execute.",
+        );
+        setNotice(null);
+      } else {
+        setNotice(`${approved ? "Approval" : "Rejection"} could not be recorded: ${outcome.message}`);
+      }
+      refreshRuns();
+    },
+  });
+  const storedDecisionReceipts = storedApprovalDecisions.receipts;
   // An approval receipt resolves to its own linked run from the URL alone, so a
   // refresh, Back or a fresh tab lands where the original decision did. Exact
   // approvalId match only: no substitute run, and nothing to replay.
@@ -2594,7 +2617,6 @@ export function App(): React.JSX.Element {
   );
 
   const decidedRef = useRef<Set<string>>(new Set());
-  const decidedStoredRef = useRef<Set<string>>(new Set());
 
   // Waking from background or regaining network: reconnect now instead of
   // waiting out the socket's backoff, and refetch runs/approvals/identity.
@@ -2697,138 +2719,6 @@ export function App(): React.JSX.Element {
       }
     },
     [chat, pendingApprovals],
-  );
-
-  const [storedDecisions, setStoredDecisions] = useState<Record<string, boolean>>({});
-
-  // Drop decision bookkeeping for stored approvals that left the list, but
-  // never forget the receipt on screen: its linked run may not exist yet, and
-  // forgetting it would clear the inspector and re-open the decision.
-  useEffect(() => {
-    const known = new Set([
-      ...storedApprovals.map((approval) => approval.approvalId),
-      ...decidedStoredApprovals.map((approval) => approval.approvalId),
-    ]);
-    const onScreen =
-      typeof window !== "undefined"
-        ? parseWorkSearch(new URLSearchParams(window.location.search)).task
-        : null;
-    const keep = (id: string) => known.has(id) || id === onScreen;
-    for (const id of Array.from(decidedStoredRef.current)) {
-      if (!keep(id)) decidedStoredRef.current.delete(id);
-    }
-    setStoredDecisions((current) => {
-      const next: Record<string, boolean> = {};
-      let changed = false;
-      for (const [id, approved] of Object.entries(current)) {
-        if (keep(id)) {
-          next[id] = approved;
-        } else {
-          changed = true;
-        }
-      }
-      return changed ? next : current;
-    });
-    setStoredDecisionReceipts((current) =>
-      Object.keys(current).every(keep)
-        ? current
-        : Object.fromEntries(Object.entries(current).filter(([id]) => keep(id))),
-    );
-  }, [storedApprovals, decidedStoredApprovals]);
-
-  // Decide a DO-state approval pointer: POST resolves it in place — the
-  // frozen payload executes or the queued draft is released.
-  const [claimConflicts, setClaimConflicts] = useState<
-    Record<string, { actorId: string; branch: string; repo: string; runId: string }>
-  >({});
-  const decideStoredApproval = useCallback(
-    async (
-      approval: StoredApproval,
-      approved: boolean,
-      claimAction?: "queue" | "new_branch" | "cancel",
-    ) => {
-      const approvalId = approval.approvalId;
-      if (!claimAction && decidedStoredRef.current.has(approvalId)) return;
-      decidedStoredRef.current.add(approvalId);
-      setStoredDecisions((current) => ({ ...current, [approvalId]: approved }));
-      try {
-        const response = await fetch("/api/approvals", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            threadKey: approval.threadKey,
-            approvalId,
-            approved,
-            ...(storedApprovalInputHash(approval)
-              ? { expectedInputHash: storedApprovalInputHash(approval) }
-              : {}),
-            ...(claimAction ? { claimAction } : {}),
-          }),
-        });
-        const body = (await response.json().catch(() => ({}))) as {
-          result?: string;
-          error?: string;
-          code?: string;
-          conflict?: { actorId: string; branch: string; repo: string; runId: string };
-        };
-        if (response.status === 409 && body.code === "repo_claim_conflict" && body.conflict) {
-          decidedStoredRef.current.delete(approvalId);
-          setStoredDecisions((current) => {
-            const next = { ...current };
-            delete next[approvalId];
-            return next;
-          });
-          setClaimConflicts((current) => ({ ...current, [approvalId]: body.conflict! }));
-          setNotice(
-            "Someone is already working on this branch. Queue, start a new branch, or cancel.",
-          );
-          return;
-        }
-        setClaimConflicts((current) => {
-          if (!current[approvalId]) return current;
-          const next = { ...current };
-          delete next[approvalId];
-          return next;
-        });
-        if (!response.ok) {
-          throw new Error(body.error ?? `Approval request failed: ${response.status}`);
-        }
-        if (body.result === "unknown") {
-          throw new Error("The approval is gone — it expired or was already decided elsewhere.");
-        }
-        // The receipt stays in the URL; the linked run is resolved from it on
-        // every render, so no in-memory handoff can be lost to a refresh.
-        setStoredDecisionReceipts((current) => ({
-          ...current,
-          [approvalId]: {
-            kind: approval.kind,
-            result: body.result ?? (approved ? "approved" : "rejected"),
-          },
-        }));
-        setApprovalAnnouncement(
-          approved
-            ? body.result === "queued"
-              ? "Approved — the request is queued behind another run on this branch."
-              : "Approved — the request is executing."
-            : "Rejected — nothing will execute.",
-        );
-        setNotice(null);
-      } catch (decisionError) {
-        decidedStoredRef.current.delete(approvalId);
-        setStoredDecisions((current) => {
-          const next = { ...current };
-          delete next[approvalId];
-          return next;
-        });
-        setNotice(
-          `${approved ? "Approval" : "Rejection"} could not be recorded: ${
-            decisionError instanceof Error ? decisionError.message : String(decisionError)
-          }`,
-        );
-      }
-      refreshRuns();
-    },
-    [refreshRuns],
   );
 
   // Sends one chat turn. Shared by the composer submit path and the queued
@@ -5760,15 +5650,8 @@ export function App(): React.JSX.Element {
                     pendingApprovals={pendingApprovals}
                     requestedState={workInspectionRequest}
                     onDecideApproval={decideApproval}
-                    onDecideStoredApproval={decideStoredApproval}
-                    claimConflicts={claimConflicts}
-                    approvalDecisions={{ ...decisions, ...storedDecisions }}
-                    approvalDecisionResults={Object.fromEntries(
-                      Object.entries(storedDecisionReceipts).map(([id, receipt]) => [
-                        id,
-                        receipt.result,
-                      ]),
-                    )}
+                    toolApprovalDecisions={decisions}
+                    storedApprovalDecisions={storedApprovalDecisions}
                     runsError={runsError}
                     peekSessionId={selectedSessionId}
                     peekNotice={notice}
@@ -5952,9 +5835,7 @@ export function App(): React.JSX.Element {
                 storedApprovals={visibleStoredApprovals}
                 decisions={decisions}
                 onDecideApproval={decideApproval}
-                storedDecisions={storedDecisions}
-                onDecideStoredApproval={decideStoredApproval}
-                claimConflicts={claimConflicts}
+                storedApprovalDecisions={storedApprovalDecisions}
                 orchestratorName={orchestratorName}
                 agents={agentPrincipals}
                 workspaceId={teamWorkspaceId || undefined}
@@ -6952,12 +6833,10 @@ export function App(): React.JSX.Element {
                 decisions={decisions}
                 onDecideApproval={decideApproval}
                 storedApprovals={visibleStoredApprovals}
-                storedDecisions={storedDecisions}
+                storedApprovalDecisions={storedApprovalDecisions}
                 decidedStoredApprovals={decidedStoredApprovals}
                 storedApprovalsError={storedApprovalsError}
                 storedApprovalsLoading={approvalsEnabled && !storedApprovalsSettled}
-                onDecideStoredApproval={decideStoredApproval}
-                claimConflicts={claimConflicts}
                 orchestratorName={orchestratorName}
                 onRefresh={refreshRuns}
                 reviewAfterPublishById={reviewAfterPublishById}

@@ -3,6 +3,7 @@ import { routineCadence, routineInfo, type RoutineInfo } from "../routines";
 import { ListChecks, Search, X } from "lucide-react";
 import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTeamWorkAssignedToViewer, selectTeamWorkItems, type TeamWorkItem, teamWorkNeedsViewer } from "../team-work-items";
+import type { StoredApprovalDecisions } from "../state/approvals";
 import type { RetainedRun, StoredApproval } from "../types";
 import { type PendingApproval as ChatPendingApproval, parseRepoName, statusLabel } from "../ui-helpers";
 import type { WorkTaskPatch } from "../work-mutations";
@@ -104,11 +105,10 @@ export interface WorkViewProps {
   user?: OrganizationUser;
   /** Existing approval handlers are passed through unchanged to the existing cards. */
   onDecideApproval?: WorkPeekProps["onDecideApproval"];
-  onDecideStoredApproval?: WorkPeekProps["onDecideStoredApproval"];
-  claimConflicts?: Record<string, { actorId: string; branch: string; repo: string; runId: string }>;
-  approvalDecisions?: Record<string, boolean>;
-  /** Server answers for decisions taken here (`approved`, `queued`, `rejected`). */
-  approvalDecisionResults?: Record<string, string>;
+  /** Decisions on tool-call approvals taken in this session. */
+  toolApprovalDecisions?: Record<string, boolean>;
+  /** The approvals owner's decision state: optimistic decisions, claim conflicts and server receipts. */
+  storedApprovalDecisions?: StoredApprovalDecisions;
   /** The runs owner's load error, so the inspector never mistakes a failed load for no diff. */
   runsError?: string | null;
   /** Scope used by existing deliverable links; never guessed from a run id. */
@@ -370,11 +370,21 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   const ambiguousRun =
     props.selection.taskKind !== "run" && props.selection.taskKind !== "session" && Boolean(props.selection.task) &&
     runs.filter((item) => item.approval?.approvalId === props.selection.task).length > 1;
+  const storedDecisions = props.storedApprovalDecisions?.decisions;
+  const storedReceipts = props.storedApprovalDecisions?.receipts;
+  const approvalDecisions = useMemo(
+    () => ({ ...props.toolApprovalDecisions, ...storedDecisions }),
+    [props.toolApprovalDecisions, storedDecisions],
+  );
+  const approvalDecisionResults = useMemo(
+    () => Object.fromEntries(Object.entries(storedReceipts ?? {}).map(([id, receipt]) => [id, receipt.result])),
+    [storedReceipts],
+  );
   // A decision taken in this session is itself a receipt: the approval leaves
   // the pending queue before its run exists, so the selection must survive
   // that gap instead of being cleared as unknown.
   const decidedLocally = props.selection.task
-    ? props.approvalDecisions?.[props.selection.task] !== undefined
+    ? approvalDecisions[props.selection.task] !== undefined
     : false;
   // Ambiguous run linkage is a known state too: keep the selector and its notice.
   const selectionKnown = Boolean(selected) || decidedLocally || ambiguousRun;
@@ -655,13 +665,13 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
       onOpenRun={props.onOpenRunTab}
       sessionId={props.peekSessionId}
       notice={ambiguousRun ? ambiguityNotice : props.peekNotice}
-      decisions={props.approvalDecisions}
-      decisionResults={props.approvalDecisionResults}
+      decisions={approvalDecisions}
+      decisionResults={approvalDecisionResults}
       diffReady={props.runsDetailReady !== false}
       diffError={props.runsError}
       onDecideApproval={props.onDecideApproval}
-      onDecideStoredApproval={props.onDecideStoredApproval}
-      claimConflict={selected.kind === "approval" ? props.claimConflicts?.[selected.id] ?? null : null}
+      onDecideStoredApproval={props.storedApprovalDecisions?.decide}
+      claimConflict={selected.kind === "approval" ? props.storedApprovalDecisions?.conflicts[selected.id] ?? null : null}
       renderContent={props.renderPeekContent}
     /> : null}
   </>;

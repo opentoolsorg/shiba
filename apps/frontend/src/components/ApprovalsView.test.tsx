@@ -34,10 +34,9 @@ function renderApprovals(extra?: Partial<Parameters<typeof ApprovalsView>[0]>) {
       decisions={{}}
       onDecideApproval={vi.fn()}
       storedApprovals={[]}
-      storedDecisions={{}}
+      storedApprovalDecisions={{ decisions: {}, conflicts: {}, receipts: {}, decide: vi.fn() }}
       decidedStoredApprovals={[]}
       storedApprovalsError={null}
-      onDecideStoredApproval={vi.fn()}
       onRefresh={onRefresh}
       {...extra}
     />,
@@ -98,7 +97,7 @@ describe("ApprovalsView", () => {
   });
 
   it("does not count locally resolved approvals as open", () => {
-    renderApprovals({ storedApprovals: [pending], storedDecisions: { "ap-1": false } });
+    renderApprovals({ storedApprovals: [pending], storedApprovalDecisions: { decisions: { "ap-1": false }, conflicts: {}, receipts: {}, decide: vi.fn() } });
     expect(screen.getByText("0 open")).toBeTruthy();
     expect(screen.getByText("Denied. This decision is final.").getAttribute("role")).toBe("status");
   });
