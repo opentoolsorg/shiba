@@ -22,6 +22,7 @@ vi.mock("agents/routing", () => ({ getAgentByName: routing.getAgentByName }));
 
 const alice = "alice@example.test";
 const bob = "bob@example.test";
+const requestUrl = (input: string | Request) => typeof input === "string" ? input : input.url;
 
 function plan(summary = "Research the brief"): EmployeeGoalPlan {
   return { summary, executionLaneKind: "artifact-workspace", tasks: [], requiredResources: [], questions: [] };
@@ -256,9 +257,9 @@ describe("employee goal routes", () => {
     auth.userId = "Alice@Example.Test";
     await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
     let reviewStatus: "pending_review" | "approved" = "pending_review";
-    const fetchStub = vi.fn(async (url: string) => {
-      if (url.includes("/api/approvals")) {
-        return Response.json({ approvals: [], decided: [{ approvalId: "approval-1", status: "approved" }] });
+    const fetchStub = vi.fn(async (input: string | Request) => {
+      if (requestUrl(input).includes("/api/approvals/approval-1")) {
+        return Response.json({ approval: { approvalId: "approval-1", status: "approved" } });
       }
       return Response.json({
         run: {
@@ -297,8 +298,8 @@ describe("employee goal routes", () => {
     const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));
     await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
     routing.getAgentByName.mockResolvedValue({
-      fetch: vi.fn(async (url: string) => url.includes("/api/approvals")
-        ? Response.json({ approvals: [], decided: [{ approvalId: "approval-1", status: "approved" }] })
+      fetch: vi.fn(async (input: string | Request) => requestUrl(input).includes("/api/approvals/approval-1")
+        ? Response.json({ approval: { approvalId: "approval-1", status: "approved" } })
         : Response.json({
           run: {
             runId: "agent-tool:approval-1",
@@ -318,8 +319,8 @@ describe("employee goal routes", () => {
     const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));
     await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
     routing.getAgentByName.mockResolvedValue({
-      fetch: vi.fn(async (url: string) => url.includes("/api/approvals")
-        ? Response.json({ approvals: [], decided: [{ approvalId: "approval-1", status: "rejected" }] })
+      fetch: vi.fn(async (input: string | Request) => requestUrl(input).includes("/api/approvals/approval-1")
+        ? Response.json({ approval: { approvalId: "approval-1", status: "rejected" } })
         : Response.json({ error: "Run not found." }, { status: 404 })),
     });
     const response = await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env);
@@ -432,8 +433,8 @@ describe("employee goal routes", () => {
     await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
     let reviewStatus: "pending_review" | "approved" = "pending_review";
     routing.getAgentByName.mockResolvedValue({
-      fetch: vi.fn(async (url: string) => url.includes("/api/approvals")
-        ? Response.json({ approvals: [], decided: [{ approvalId: "approval-1", status: "approved" }] })
+      fetch: vi.fn(async (input: string | Request) => requestUrl(input).includes("/api/approvals/approval-1")
+        ? Response.json({ approval: { approvalId: "approval-1", status: "approved" } })
         : Response.json({
             run: {
               runId: "agent-tool:approval-1",
@@ -476,8 +477,8 @@ describe("employee goal routes", () => {
     const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", repositoryInput(f.engineer.id)), f.env)));
     await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", { expectedRevision: created.goal.revision }), f.env);
     routing.getAgentByName.mockResolvedValue({
-      fetch: vi.fn(async (url: string) => url.includes("/api/approvals")
-        ? Response.json({ approvals: [], decided: [{ approvalId: "approval-1", status: "rejected" }] })
+      fetch: vi.fn(async (input: string | Request) => requestUrl(input).includes("/api/approvals/approval-1")
+        ? Response.json({ approval: { approvalId: "approval-1", status: "rejected" } })
         : Response.json({ error: "Run not found." }, { status: 404 })),
     });
     const rejected = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET"), f.env)));

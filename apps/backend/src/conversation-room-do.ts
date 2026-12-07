@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { getAgentByName } from "agents/routing";
+import { readOrchestratorApproval } from "./agents/orchestrator-operations.js";
 import type { CollaborationAgentPresenceStatus, CollaborationHumanPresenceStatus, CollaborationPresenceViewer } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { isRunRoomEvent, MAX_RUN_ROOM_EVENTS, MAX_RUN_JOURNAL_FRAMES, MAX_RUN_JOURNAL_EVENTS, MAX_RUN_JOURNAL_CHARS, MAX_RUN_JOURNAL_BATCH_EVENTS, MAX_RUN_JOURNAL_BATCH_CHARS, type RunJournalIdentity, type RunJournalBatch, type RunRoomEvent, type RunRoomFrame, type RunRoomIdentity } from "./run-room-events.js";
@@ -441,14 +442,11 @@ export class ConversationRoom extends DurableObject<Env> {
     if (!this.env.WorkOrchestrator) return {};
     try {
       const owner = await getAgentByName(this.env.WorkOrchestrator, executorAgentName);
-      const [approvalResponse, runResponse] = await Promise.all([
-        owner.fetch("https://internal/api/approvals"),
+      const [approvalRead, runResponse] = await Promise.all([
+        readOrchestratorApproval(owner, approvalId),
         runId ? owner.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`) : Promise.resolve(null),
       ]);
-      const approvalBody = approvalResponse.ok
-        ? await approvalResponse.json().catch(() => ({})) as { approvals?: Array<{ approvalId?: string; status?: string }>; decided?: Array<{ approvalId?: string; status?: string }> }
-        : {};
-      const approval = [...(approvalBody.approvals ?? []), ...(approvalBody.decided ?? [])].find((item) => item.approvalId === approvalId);
+      const approval = approvalRead.status === "found" ? approvalRead.approval : undefined;
       const runBody = runResponse?.ok
         ? await runResponse.json().catch(() => ({})) as { run?: { status?: string } }
         : {};

@@ -88,10 +88,8 @@ function orchestratorEvidence(state: { approvalStatus?: string; runStatus?: stri
     get: (_name: string) => ({
       fetch: async (input: Request | string) => {
         const path = new URL(typeof input === "string" ? input : input.url).pathname;
-        if (path === "/api/approvals") {
-          return Response.json(state.approvalStatus === "pending"
-            ? { approvals: [{ approvalId: "approval-presence", status: "pending" }], decided: [] }
-            : { approvals: [], decided: state.approvalStatus ? [{ approvalId: "approval-presence", status: state.approvalStatus }] : [] });
+        if (path === "/api/approvals/approval-presence" && state.approvalStatus) {
+          return Response.json({ approval: { approvalId: "approval-presence", status: state.approvalStatus } });
         }
         if (path === "/api/runs/run-presence" && state.runStatus) return Response.json({ run: { runId: "run-presence", status: state.runStatus } });
         return Response.json({}, { status: 404 });

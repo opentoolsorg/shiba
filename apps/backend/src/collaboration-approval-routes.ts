@@ -1,5 +1,6 @@
 import { isApprovalExpired, isTeamWorkspaceId, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, runInputHash, type PendingApproval } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
+import { readOrchestratorApproval } from "./agents/orchestrator-operations.js";
 import { isCollaborationApprovalDispatchable } from "./collaboration-context.js";
 import { collaborationExecutorIdentity } from "./collaboration-executor.js";
 import { canReadCollaborationRoom } from "./collaboration-room-access.js";
@@ -109,12 +110,13 @@ export async function handleCollaborationApproval(request: Request, env: Env): P
     const member = await getCollaborationMembership(env, scope, handoff.roomId, humanActorId(scope.userId));
     if (!member || member.actorKind !== "human" || !member.capabilities.includes("approval.decide")) return unavailable(404);
     const stub = await getAgentByName(env.WorkOrchestrator, executor.agentName);
-    const lookup = new Request("https://internal/api/approvals", { headers: { [LOCAL_INTAKE_HEADER]: LOCAL_INTAKE_DASHBOARD } });
-    await signInternalRequest(lookup, env);
-    const found = await stub.fetch(lookup); if (!found.ok) return unavailable(503);
-    const body = await found.json() as { approvals?: PendingApproval[] };
-    const candidates = body.approvals?.filter((item) => item.approvalId === handoff.approvalId) ?? [];
-    const approval = candidates.length === 1 ? candidates[0] : undefined;
+    if (!handoff.approvalId) return unavailable();
+    const found = await readOrchestratorApproval(stub, handoff.approvalId, {
+      headers: { [LOCAL_INTAKE_HEADER]: LOCAL_INTAKE_DASHBOARD },
+      prepare: (lookup) => signInternalRequest(lookup, env),
+    });
+    if (found.status === "unavailable") return unavailable(503);
+    const approval = found.status === "found" && found.approval.status === "pending" ? found.approval : undefined;
     if (!boundApproval(approval, scope, executor.agentName, handoff) || !await current(request, env, scope, owner, handoff, approval)) return unavailable();
     const inputHash = runInputHash({ ...approval, baseBranch: approval.baseBranch ?? "main", publishPullRequest: approval.publishPullRequest ?? false });
     if (!decision) {

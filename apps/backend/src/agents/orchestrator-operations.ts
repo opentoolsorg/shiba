@@ -2,6 +2,7 @@ import {
   listRunsInputSchema,
   queueRunInputSchema,
   runStatusInputSchema,
+  type PendingApproval,
   type RunCommand,
   MAX_PENDING_APPROVALS,
 } from "@shiba/shared";
@@ -170,6 +171,18 @@ export const ORCHESTRATOR_OPERATIONS: readonly OrchestratorOperationDefinition[]
     },
   },
   {
+    // Same authority tier and handler gates as approval.list: it serves one
+    // record from that listing's principal-scoped view. No MCP tool —
+    // list_approvals already returns every record an agent may see.
+    id: "approval.read",
+    version: 1,
+    level: "read",
+    effect: "read",
+    callers: ["ui"],
+    ceiling: { outputItems: 1 },
+    http: { method: "GET", path: "/api/approvals/:approvalId" },
+  },
+  {
     id: "approval.resolve",
     version: 1,
     level: "human-approval",
@@ -254,11 +267,68 @@ export async function handleOrchestratorOperation(
     }
     case "approval.list":
       return host.listApprovals(agentPrincipal);
+    case "approval.read": {
+      const approvalId = decodePathParam(params.approvalId ?? "", "approval ID");
+      return approvalId instanceof Response
+        ? approvalId
+        : approvalFromListing(await host.listApprovals(agentPrincipal), approvalId);
+    }
     case "approval.resolve":
       return host.resolveApproval(request, agentPrincipal);
     default:
       return Response.json({ error: "Operation not implemented." }, { status: 500 });
   }
+}
+
+/**
+ * Narrow the approval.list response to one record so a read by id can never
+ * see more, or anything other, than the listing would show the same
+ * principal: the pending arm plus the decided tail is the whole visible set.
+ */
+async function approvalFromListing(listing: Response, approvalId: string): Promise<Response> {
+  if (!listing.ok) return listing;
+  const body = (await listing.json()) as { approvals?: PendingApproval[]; decided?: PendingApproval[] };
+  const matches = [...(body.approvals ?? []), ...(body.decided ?? [])]
+    .filter((item) => item.approvalId === approvalId);
+  if (matches.length === 0) return Response.json({ error: "Approval not found." }, { status: 404 });
+  // An id is a pointer to exactly one frozen input; never pick among duplicates.
+  if (matches.length > 1) return Response.json({ error: "Approval ID is ambiguous." }, { status: 409 });
+  return Response.json({ approval: matches[0] }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** Fetch-shaped orchestrator stub: the DO namespace stub and the injected test seams both fit. */
+export interface OrchestratorFetcher {
+  fetch(request: Request): Promise<Response>;
+}
+
+export type OrchestratorApprovalRead =
+  | { status: "found"; approval: PendingApproval }
+  | { status: "missing" }
+  | { status: "unavailable"; httpStatus: number };
+
+/**
+ * Read one approval through the orchestrator's HTTP operation path, never DO
+ * RPC, which would skip the principal, signature, and deleted-session gates.
+ * `prepare` runs on the built request before it is sent (for callers that
+ * sign it); `headers` carries surface markers such as the local-intake header.
+ */
+export async function readOrchestratorApproval(
+  orchestrator: OrchestratorFetcher,
+  approvalId: string,
+  options: { headers?: HeadersInit; prepare?: (request: Request) => Promise<void> } = {},
+): Promise<OrchestratorApprovalRead> {
+  const request = new Request(
+    `https://internal/api/approvals/${encodeURIComponent(approvalId)}`,
+    options.headers ? { headers: options.headers } : undefined,
+  );
+  await options.prepare?.(request);
+  const response = await orchestrator.fetch(request);
+  if (response.status === 404) return { status: "missing" };
+  if (!response.ok) return { status: "unavailable", httpStatus: response.status };
+  const body = (await response.json().catch(() => null)) as { approval?: PendingApproval } | null;
+  return body?.approval?.approvalId === approvalId
+    ? { status: "found", approval: body.approval }
+    : { status: "unavailable", httpStatus: response.status };
 }
 
 export function operationForMcpTool(name: string): OrchestratorOperationDefinition | undefined {

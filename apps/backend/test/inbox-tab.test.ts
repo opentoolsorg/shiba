@@ -926,7 +926,7 @@ describe("dashboard approval routes", () => {
       }), env, ctx);
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ result });
-      expect(probes()).toEqual(["dev@example.com /internal/web-sessions", "dev@example.com /api/approvals", "dev@example.com /api/approvals"]);
+      expect(probes()).toEqual(["dev@example.com /internal/web-sessions", "dev@example.com /api/approvals/personal-run", "dev@example.com /api/approvals"]);
     } finally { orchestratorCalls.handlers = {}; }
   });
 
@@ -1028,7 +1028,7 @@ describe("dashboard approval routes", () => {
       expect((await response.json()) as { result: string }).toEqual({ result: "approved" });
       expect(probes()).toEqual([
         "dev@example.com /internal/web-sessions",
-        "dev@example.com /api/approvals",
+        "dev@example.com /api/approvals/apv-default-1",
         "dev@example.com /api/approvals",
         "default /api/approvals",
       ]);
@@ -1046,7 +1046,7 @@ describe("dashboard approval routes", () => {
       "dev@example.com": async (request) => {
         const path = new URL(request.url).pathname;
         if (path === "/internal/web-sessions") return Response.json({ sessions: [] });
-        if (request.method === "GET") return Response.json({ approvals: [{ approvalId: "run-1", threadKey: "dev@example.com", kind, orgId: "self-hosted", repoUrl: "https://github.com/o/r", baseBranch: "main" }] });
+        if (request.method === "GET") return Response.json({ approval: { approvalId: "run-1", threadKey: "dev@example.com", status: "pending", kind, orgId: "self-hosted", repoUrl: "https://github.com/o/r", baseBranch: "main" } });
         return Response.json({ result: "approved" });
       },
     };
@@ -1076,7 +1076,7 @@ describe("dashboard approval routes", () => {
       "dev@example.com": async (request) => {
         const path = new URL(request.url).pathname;
         if (path === "/internal/web-sessions") return Response.json({ sessions: [] });
-        if (request.method === "GET") return Response.json({ approvals: [{ approvalId: "run-1", threadKey: "dev@example.com", kind: "run", repoUrl: "https://github.com/o/r", baseBranch: "main" }] });
+        if (request.method === "GET") return Response.json({ approval: { approvalId: "run-1", threadKey: "dev@example.com", status: "pending", kind: "run", repoUrl: "https://github.com/o/r", baseBranch: "main" } });
         return Response.json({ result: "approved" });
       },
     };

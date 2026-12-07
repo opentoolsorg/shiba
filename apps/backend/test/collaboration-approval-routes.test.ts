@@ -27,7 +27,10 @@ vi.mock("agents/routing", () => ({ getAgentByName: async (_namespace: unknown, n
     state.calls.push(request);
     if (request.method === "GET") {
       await state.duringRead?.();
-      return Response.json({ approvals: [state.approval, { approvalId: "private-other", task: "Private unrelated approval", threadKey: "other@example.test" }] });
+      const approvalId = decodeURIComponent(new URL(request.url).pathname.split("/").pop()!);
+      const approval = [state.approval, { approvalId: "private-other", task: "Private unrelated approval", threadKey: "other@example.test" }]
+        .find((item) => item?.approvalId === approvalId);
+      return approval ? Response.json({ approval }) : Response.json({ error: "Approval not found." }, { status: 404 });
     }
     await state.duringWrite?.();
     const body = await request.clone().json() as { expectedInputHash: string; approved: boolean };

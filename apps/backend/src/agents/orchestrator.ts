@@ -11073,7 +11073,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (this.state?.personalExecutionOnly) {
       const allowed =
         (request.method === "GET" &&
-          /^\/api\/(?:runs(?:\/[^/]+)?|approvals|tasks)$/.test(url.pathname)) ||
+          /^\/api\/(?:runs(?:\/[^/]+)?|approvals(?:\/[^/]+)?|tasks)$/.test(url.pathname)) ||
         (request.method === "POST" &&
           (url.pathname === "/api/runs" ||
             url.pathname === "/api/approvals" ||

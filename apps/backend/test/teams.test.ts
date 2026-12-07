@@ -56,8 +56,8 @@ function makeDeps(overrides: Partial<TeamsDeps> = {}) {
   let lastThreadKey = "";
   const stub: OrchestratorStub = {
     fetch: async (request: Request) => {
-      if (request.method === "GET" && request.url.endsWith("/api/approvals")) {
-        return Response.json({ approvals: [{ threadKey: lastThreadKey || `teams:task-fixture`, approvalId: APPROVAL_ID, repoUrl: REPO, task: "fix it", status: "pending", createdAt: 1 }], decided: [] });
+      if (request.method === "GET" && request.url.endsWith(`/api/approvals/${APPROVAL_ID}`)) {
+        return Response.json({ approval: { threadKey: lastThreadKey || `teams:task-fixture`, approvalId: APPROVAL_ID, repoUrl: REPO, task: "fix it", status: "pending", createdAt: 1 } });
       }
       const body = (await request.json()) as Record<string, unknown>;
       if (request.url.endsWith("/api/runs")) {

@@ -77,8 +77,9 @@ function makeDeps(overrides: Partial<TelegramDeps> = {}) {
   const stub: OrchestratorStub = {
     fetch: async (request: Request) => {
       const url = request.url;
-      if (request.method === "GET" && url.endsWith("/api/approvals")) {
-        return Response.json({ approvals: [{ threadKey: lastThreadKey || `telegram:${CHAT_ID}`, approvalId: APPROVAL_ID, repoUrl: REPO, task: "fix it", status: "pending", createdAt: 1 }, { threadKey: lastThreadKey || `telegram:${CHAT_ID}`, approvalId: `pr-publish:agent-tool:${APPROVAL_ID}`, repoUrl: REPO, task: "publish", status: "pending", createdAt: 1, kind: "pr_publish", payload: { sha256: "a".repeat(64) } }], decided: [] });
+      if (request.method === "GET" && url.includes("/api/approvals/")) {
+        const approvalId = decodeURIComponent(url.split("/").pop()!);
+        return Response.json({ approval: [{ threadKey: lastThreadKey || `telegram:${CHAT_ID}`, approvalId: APPROVAL_ID, repoUrl: REPO, task: "fix it", status: "pending", createdAt: 1 }, { threadKey: lastThreadKey || `telegram:${CHAT_ID}`, approvalId: `pr-publish:agent-tool:${APPROVAL_ID}`, repoUrl: REPO, task: "publish", status: "pending", createdAt: 1, kind: "pr_publish", payload: { sha256: "a".repeat(64) } }].find((item) => item.approvalId === approvalId) });
       }
       const body = (await request.json()) as Record<string, unknown>;
       if (url.endsWith("/api/runs")) {
@@ -452,7 +453,9 @@ describe("handleTelegramWebhook callbacks", () => {
   it("reports an already-resolved pointer instead of editing the card", async () => {
     const { deps, calls } = makeDeps({
       resolveOrchestrator: async () => ({
-        fetch: async () => Response.json({ result: "unknown" }),
+        fetch: async (request: Request) => request.method === "GET"
+          ? Response.json({ error: "Approval not found." }, { status: 404 })
+          : Response.json({ result: "unknown" }),
       }),
     });
     await handleTelegramWebhook(

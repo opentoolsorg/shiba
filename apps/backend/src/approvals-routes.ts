@@ -1,5 +1,6 @@
 import { readRoutines, routineForRecord } from "./routine-metadata.js";
 import { getAgentByName } from "agents/routing";
+import { readOrchestratorApproval } from "./agents/orchestrator-operations.js";
 import type { Env } from "./env.js";
 import { DECIDED_APPROVALS_LIMIT, type PendingApproval } from "./pending-approvals.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
@@ -147,12 +148,9 @@ export async function handleApprovals(request: Request, env: Env): Promise<Respo
         const name = names[index]!;
         if (name === ORCHESTRATOR_NAME || !isAuthorizedSessionAgent(name, decidedBy)) continue;
         const stub = stubs[index]!;
-        const response = await stub.fetch("https://internal/api/approvals");
-        if (!response.ok) return Response.json({ error: "Approval lookup failed." }, { status: 503 });
-        const stored = await response.json() as { approvals?: PendingApproval[]; decided?: PendingApproval[] };
-        if ([...(stored.approvals ?? []), ...(stored.decided ?? [])].some(
-          (approval) => approval.approvalId === body.approvalId && approval.threadKey === body.threadKey,
-        )) decisionStubs.push(stub);
+        const read = await readOrchestratorApproval(stub, body.approvalId);
+        if (read.status === "unavailable") return Response.json({ error: "Approval lookup failed." }, { status: 503 });
+        if (read.status === "found" && read.approval.threadKey === body.threadKey) decisionStubs.push(stub);
       }
       if (decisionStubs.length === 0) {
         return Response.json({ error: "Approval not found." }, { status: 404 });
@@ -164,9 +162,8 @@ export async function handleApprovals(request: Request, env: Env): Promise<Respo
       );
     }
     if (body.approved === true) {
-      const listed = await userStub.fetch(new Request("https://internal/api/approvals"));
-      const stored = listed.ok ? await listed.json() as { approvals?: Array<Pick<PendingApproval, "approvalId" | "kind" | "orgId" | "repoUrl" | "baseBranch" | "task">> } : { approvals: [] };
-      const approval = (stored.approvals ?? []).find((item) => item.approvalId === body.approvalId);
+      const read = await readOrchestratorApproval(userStub, body.approvalId);
+      const approval = read.status === "found" && read.approval.status === "pending" ? read.approval : undefined;
       const workspaceId = approval?.orgId || "personal";
       const repo = approval && (approval.kind ?? "run") === "run" ? approval.repoUrl?.trim() : undefined;
       const branch = approval?.baseBranch?.trim() || "main";
