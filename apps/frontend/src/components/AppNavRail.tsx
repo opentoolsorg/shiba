@@ -74,6 +74,7 @@ export interface AppNavRailProps {
   workspaces?: TeamWorkspaceSummary[];
   selectedWorkspaceId?: string;
   onSelectWorkspace?: (workspaceId: string) => void;
+  onCreateWorkspace?: () => void;
   remoteLabel?: string;
 }
 
@@ -143,6 +144,7 @@ export function AppNavRail({
   workspaces,
   selectedWorkspaceId = "",
   onSelectWorkspace,
+  onCreateWorkspace,
   remoteLabel,
   connectionLabel = "Connecting",
   connectionTone = "pending",
@@ -509,7 +511,7 @@ export function AppNavRail({
                   onSelectWorkspace(id);
                   if (sheet) onClose?.();
                 }}
-                onCreate={() => go("team")}
+                onCreate={onCreateWorkspace ?? (() => go("team"))}
               />
             ) : null}
             {!workspaces && workspaceSwitcher && !sheet ? (

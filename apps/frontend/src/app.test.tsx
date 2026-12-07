@@ -1276,6 +1276,30 @@ describe("app Work and Threads routing", () => {
     expect(fetch).toHaveBeenCalledWith("/api/collaboration/rooms", expect.objectContaining({ headers: expect.objectContaining({ "X-Shiba-Workspace": id }) }));
   });
 
+  it("opens the workspace creation form from the workspace menu while a team is selected", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+
+    await screen.findByRole("group", { name: "Work views" });
+    fireEvent.click(await screen.findByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
+    expect(screen.getByRole("menuitemradio", { name: "Design team" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Create workspace" }));
+
+    await screen.findByRole("heading", { name: "Create a team workspace" });
+    expect(screen.getByRole("button", { name: "Create workspace" })).toBeDefined();
+  });
+
   it("uses workspace actor IDs to assign and edit a team task with employee profiles", async () => {
     const workspaceId = `ws_${"a".repeat(24)}`;
     const actor = "owner@example.com";
