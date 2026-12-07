@@ -37,7 +37,7 @@ The backend **refuses** `docker-local` unless `SHIBA_SANDBOX_ALLOW_UNENFORCED_EG
 A separate OpenBot-style Docker runner service is not a Cloudflare Containers
 replacement. Shiba already has two narrower lanes that cover coherent use cases:
 
-- the paired **Local Machine Host** (`scripts/shiba-local-daemon.mjs` plus
+- the paired **Local Machine Host** (`scripts/shiba-local-daemon.ts` plus
   `LocalDispatch`) is an outbound-only, device-authenticated execution lane for
   operator-approved machines; and
 - `docker-local` is a trusted single-box development adapter with the explicit

@@ -8,7 +8,7 @@ import { expect, it } from "vitest";
 
 const ts: typeof import("typescript") = createRequire(resolve(import.meta.dirname, "../../../package.json"))("typescript");
 const root = resolve(import.meta.dirname, "../../..");
-const script = join(root, "apps/backend/scripts/check-migrations.mjs");
+const script = join(root, "apps/backend/scripts/check-migrations.ts");
 const migrations = join(root, "apps/backend/migrations");
 
 it("rejects runtime D1 DDL, new duplicates and gaps; permits local DO SQLite", () => {
@@ -65,7 +65,7 @@ it("applies the entire migration history to fresh local D1 and covers queried ta
       await db.batch(statements.map((statement: string) => db.prepare(statement)));
     }
     const tables = new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view')").all()).results.map((row: { name: string }) => row.name));
-    const { sourceFiles } = await import("../scripts/check-migrations.mjs");
+    const { sourceFiles } = await import("../scripts/check-migrations.ts");
     const missing = new Set<string>();
     for (const base of ["apps/backend/src", "packages/auth/src"]) {
       for (const file of sourceFiles(join(root, base))) {

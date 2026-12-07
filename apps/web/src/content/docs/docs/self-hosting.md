@@ -50,7 +50,7 @@ Shiba currently configures **`INSTANCE_TYPE=standard-3`** in its deployment defa
    npx wrangler vectorize create-metadata-index shiba-memory --property-name=agent --type=string
    ```
 
-3. **Paste resource IDs** into `apps/backend/wrangler.jsonc` (`database_id`, KV `id`, Vectorize index name, R2 bucket). Keep `alchemy.run.ts` in sync — run `node scripts/check-alchemy-drift.mjs` after edits.
+3. **Paste resource IDs** into `apps/backend/wrangler.jsonc` (`database_id`, KV `id`, Vectorize index name, R2 bucket). Keep `alchemy.run.ts` in sync — run `node scripts/check-alchemy-drift.ts` after edits.
 4. **AI Gateway** — in the dashboard, open AI Gateway → your gateway (default id `default` matches `GATEWAY_ID`) → **Provider keys** → add Google / Anthropic / OpenAI (or the provider your harness uses). This is the BYOK path; do not put those keys in the repo or in the container.
 5. **Access (recommended for any public hostname)** — Cloudflare One → Access → Applications. Allow only your team’s emails. You will bind `ACCESS_AUD` and set `REQUIRE_ACCESS=1` as secrets/vars on deploy. Machine callbacks (`/api/github/webhook`, `/api/slack/*`, `/mcp`, …) use narrow bypass rules authenticated inside the Worker — see [Security](/docs/security/).
 
@@ -71,7 +71,7 @@ Non-secret defaults (`CODING_MODEL`, `GATEWAY_ID`, harness flags, …) live in *
 
 ### Secret checklist (typical coding + PR + review install)
 
-Set only what you use. Names must match `apps/backend/src/env.ts` and `apps/backend/.dev.vars.example` (checked by `node scripts/check-dev-vars-example.mjs`).
+Set only what you use. Names must match `apps/backend/src/env.ts` and `apps/backend/.dev.vars.example` (checked by `node scripts/check-dev-vars-example.ts`).
 
 | Order | Name | Purpose |
 | --- | --- | --- |
@@ -92,8 +92,8 @@ Local copy template (`pnpm shiba dev` creates this file and mints safe local sec
 ```sh
 pnpm shiba dev          # or: bash scripts/dev.sh
 # Edit apps/backend/.dev.vars — add GITHUB_TOKEN and gateway/BYOK as needed.
-node scripts/check-dev-vars-example.mjs
-node scripts/validate-credentials.mjs --offline
+node scripts/check-dev-vars-example.ts
+node scripts/validate-credentials.ts --offline
 ```
 
 The complete local state directory is `.shiba/local-state`; it contains local D1 and Durable Object persistence. Stop Wrangler before copying it. Back it up outside the repository and encrypt backups because task and conversation data may be sensitive. `.dev.vars` contains credentials and key material and must be protected separately. The [local development guide](/docs/local-development/#local-data-backup-and-restore) has copy/restore commands. Those filesystem instructions do not cover remote Cloudflare resources. The repository has no coordinated remote backup/restore command, so operators must plan product-specific backups and a recovery rehearsal for each enabled remote service.
@@ -125,7 +125,7 @@ Re-deploy: `pnpm run deploy:alchemy`. Preview plan: `pnpm deploy:preview`. Detai
 For wrangler-only rollback installs, finish migrations with the account-local helper (it does not trust the checked-in upstream database id):
 
 ```sh
-node scripts/apply-remote-d1-migrations.mjs
+node scripts/apply-remote-d1-migrations.ts
 ```
 
 Open `https://<your-host>/app/`, sign in via Access, check `/api/setup/status`.
@@ -140,7 +140,7 @@ pnpm install && pnpm build
 npx wrangler secret put GITHUB_TOKEN --config apps/backend/wrangler.jsonc
 npx wrangler secret put ACCESS_AUD --config apps/backend/wrangler.jsonc
 # …
-node scripts/apply-remote-d1-migrations.mjs
+node scripts/apply-remote-d1-migrations.ts
 npx wrangler deploy --config apps/backend/wrangler.jsonc
 ```
 
@@ -175,7 +175,7 @@ The repository also contains `apps/installer`, a standalone browser-driven insta
 - [ ] Keep the default deny gate enabled (`REQUIRE_ACCESS=1` with the matching `ACCESS_AUD`) unless you have deliberately configured the built-in dashboard auth lane and its owner bootstrap controls.
 - [ ] Use a fine-grained GitHub credential scoped to the repositories this installation needs. Keep it in the selected deploy secret store; never put it in a task, log, URL, or sandbox.
 - [ ] Add only the integrations and model credentials you intend to use. Check `/api/setup/status` after signing in; a configured flag is not proof that a third-party task succeeded.
-- [ ] Confirm D1 migrations completed (automatic for bootstrap; `node scripts/apply-remote-d1-migrations.mjs` for wrangler-only rollback), then create a test run with publishing disabled. Confirm approval is required before execution.
+- [ ] Confirm D1 migrations completed (automatic for bootstrap; `node scripts/apply-remote-d1-migrations.ts` for wrangler-only rollback), then create a test run with publishing disabled. Confirm approval is required before execution.
 - [ ] Decide retention and deletion needs, protect local backups or configure product-specific Cloudflare backups, and rehearse recovery before storing important work.
 
 ## Related pages

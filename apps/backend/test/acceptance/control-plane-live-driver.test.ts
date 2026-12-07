@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 it("keeps the live observer opt-in, identity, revision and replay safety gates in aggregate CI", () => {
   const root = fileURLToPath(new URL("../../../../", import.meta.url));
-  const result = spawnSync(process.execPath, ["--test", "scripts/control-plane-live-acceptance.test.mjs"], {
+  const result = spawnSync(process.execPath, ["--test", "scripts/control-plane-live-acceptance.test.ts"], {
     cwd: root,
     encoding: "utf8",
     timeout: 15_000,

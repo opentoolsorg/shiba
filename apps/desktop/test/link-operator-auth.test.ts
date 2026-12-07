@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const { copyOperatorAuth } = createRequire(import.meta.url)(
-  "../../../scripts/link-operator-auth.mjs",
+  "../../../scripts/link-operator-auth.ts",
 ) as {
   copyOperatorAuth: (homeDir: string, userHome: string | undefined) => Promise<string[]>;
 };

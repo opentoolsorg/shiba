@@ -3,11 +3,12 @@
 // rejection copy comes from fixed strings, including when an older main sends a
 // code without a sentence.
 import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 
-const SOURCE = readFileSync(join(__dirname, "..", "src", "setup.js"), "utf8");
+const SOURCE = stripTypeScriptTypes(readFileSync(join(__dirname, "..", "src", "setup.ts"), "utf8"));
 
 type Page = {
   readonly error: string | null;

@@ -67,7 +67,7 @@ describe('separate scheduled reconciliation Slack disclosure',()=>{
   const list=await call(''),value=await list!.json() as {grants:Array<{id:string}>};expect(value.grants.map(g=>g.id)).toContain(id);expect(JSON.stringify(value)).not.toContain('acct_Fixture');
   const result=await call(`/${id}/revoke`,f.decision(row));expect(result?.status).toBe(200);const body=await result!.json();expect(body).toMatchObject({grant:{id,digest:row.digest,state:'revoked'}});expect(JSON.stringify(body)).not.toContain('acct_Fixture');
  });
- it('keeps the projection and contract source pin synchronized',()=>{execFileSync(process.execPath,[new URL('../src/founder-reconciliation-slack-manifest.mjs',import.meta.url).pathname,'--check']);});
+ it('keeps the projection and contract source pin synchronized',()=>{execFileSync(process.execPath,[new URL('../src/founder-reconciliation-slack-manifest.ts',import.meta.url).pathname,'--check']);});
 });
 describe('reconciliation Slack fences',()=>{
  it('blocks an oversized qualified projection without truncation or creating a grant',async()=>{

@@ -18,7 +18,7 @@ export function McpCoworkerPanel({
   const origin = typeof window !== "undefined" ? window.location.origin : "https://app.tryshiba.dev";
   const mintCommand = useMemo(
     () =>
-      `node scripts/mint-token.mjs --agent coworker --scopes sandbox:exec,runs:read --ttl-days 30 --host ${host} --namespace-id <agentTokensNamespace> --write`,
+      `node scripts/mint-token.ts --agent coworker --scopes sandbox:exec,runs:read --ttl-days 30 --host ${host} --namespace-id <agentTokensNamespace> --write`,
     [host],
   );
   const mcpUrl = `${origin}/mcp`;

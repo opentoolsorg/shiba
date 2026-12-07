@@ -35,7 +35,7 @@ const launch = (env: Record<string, string>, links: string[] = [], userData = mk
   userDataDirs.push(userData);
   return electron.launch({
     chromiumSandbox: true,
-    args: ["test/electron-bootstrap.cjs", ...links],
+    args: ["test/electron-bootstrap.cts", ...links],
     env: {
       ...(process.env as Record<string, string>),
       ...env,

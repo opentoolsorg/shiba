@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { expect, it } from "vitest";
 
 const exec = promisify(execFile);
-const DAEMON = fileURLToPath(new URL("../../../scripts/shiba-local-daemon.mjs", import.meta.url));
+const DAEMON = fileURLToPath(new URL("../../../scripts/shiba-local-daemon.ts", import.meta.url));
 
 it.each(["connect-fail", "stdin-closed", "list-fail", "check-fail", "cancelled", "send-loss"])(
   "records the actual send_message boundary for %s without joining a network", async (mode) => {

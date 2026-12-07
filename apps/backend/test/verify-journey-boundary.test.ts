@@ -51,7 +51,7 @@ console.log(JSON.stringify(path.endsWith('/comments') ? review.comments : path.e
     approveViaApi: true, approveApiStatus: 200, reviewFindingsVisible: true, codingRunId: "agent-tool:a1",
   }));
   try {
-    const proc = spawn("node", [join(scripts, "assert-journey.mjs")], {
+    const proc = spawn("node", [join(scripts, "assert-journey.ts")], {
       env: { ...process.env, VERIFY_DIR: dir, PATH: `${dir}:${process.env.PATH}` }, stdio: "ignore",
     });
     const code = await new Promise<number | null>((done) => proc.on("exit", done));

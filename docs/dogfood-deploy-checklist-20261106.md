@@ -4,7 +4,7 @@
 
 ## Source audit (done, no drift found)
 
-- `pnpm check:deploy` passes: `alchemy.run.ts` and `apps/backend/wrangler.jsonc` agree (67 declared bindings/vars), `env.ts` matches, and `deploy-config.test.mjs` passes 7/7.
+- `pnpm check:deploy` passes: `alchemy.run.ts` and `apps/backend/wrangler.jsonc` agree (67 declared bindings/vars), `env.ts` matches, and `deploy-config.test.ts` passes 7/7.
 - Durable Object migration tags are append-only in git history: `v1…v9, alchemy:v10, alchemy:v11, v12, alchemy:v22, v13, v14, v15`. No tag was edited or removed.
 - `ConversationRoom` (v15), `ChatGptAuth` (v12), `UserProviderOAuth` (v13) and `LocalDispatch` (v9) are bound in both deploy files. `ARTIFACTS` is an R2 bucket (`shiba-artifacts${suffix}`) in both.
 - **`ComputerSession` is intentionally not bound.** It is exported from `src/index.ts` and typed as optional in `env.ts`, but has no `durable_objects` binding or migration tag in either deploy file. Per `ARCHITECTURE.md` the default stack does not provision it, and it needs a reviewed container image (`SHIBA_SHARED_COMPUTER_IMAGE`). A deploy from this source will **not** add it. Adding it needs a new `v16` tag in both files plus the image; it is not part of this checklist.
@@ -121,7 +121,7 @@ Use the printed `workers.dev` origin for `dogfood`.
 4. Open a session in two tabs: the `ConversationRoom` presence indicator appears (see `docs/ROOM-REALTIME.md`).
 5. Connect the ChatGPT plan: exercises `ChatGptAuth`. Connect a provider via OAuth: exercises `UserProviderOAuth`.
 6. Download a run artifact: exercises `ARTIFACTS` and `ARTIFACT_SIGNING_KEY`.
-7. Local runtime (if enabled): `POST /api/local/claim` with a wrong bearer returns 401. Only then, with an explicit target and a throwaway run root, `SHIBA_WORKER_URL=https://shiba-ai-coworker-dogfood.<subdomain>.workers.dev LOCAL_ADAPTER_TOKEN=<dogfood token> SHIBA_LOCAL_RUN_ROOT=$(mktemp -d) node scripts/shiba-local-daemon.mjs --once`. `--once` can claim and execute a real pending run, so run it only when the queue is known empty; never point it at a saved config that may target live.
+7. Local runtime (if enabled): `POST /api/local/claim` with a wrong bearer returns 401. Only then, with an explicit target and a throwaway run root, `SHIBA_WORKER_URL=https://shiba-ai-coworker-dogfood.<subdomain>.workers.dev LOCAL_ADAPTER_TOKEN=<dogfood token> SHIBA_LOCAL_RUN_ROOT=$(mktemp -d) node scripts/shiba-local-daemon.ts --once`. `--once` can claim and execute a real pending run, so run it only when the queue is known empty; never point it at a saved config that may target live.
 8. Slack (if enabled): a test message reaches the Worker with a valid signature and a forged one returns 401.
 9. Queue a throwaway task with publishing disabled and confirm no sandbox starts before approval.
 10. Confirm the live Worker `shiba-ai-coworker` is unchanged (version list in the dashboard).

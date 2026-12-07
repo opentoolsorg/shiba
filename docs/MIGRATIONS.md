@@ -28,7 +28,7 @@ Main also shipped `0061_learning_review.sql` (a second 0061) and then `0068`/`00
 `IF NOT EXISTS` so databases already initialized by older Workers retain data.
 Missing additive columns are installed by migrations rather than repaired on reads.
 
-Run `node apps/backend/scripts/check-migrations.mjs` to check filename ordering,
+Run `node apps/backend/scripts/check-migrations.ts` to check filename ordering,
 the exact legacy exception, and runtime D1 DDL. Root `pnpm test` runs this check.
 The fresh D1 migration test applies the complete history under Miniflare and
 checks tables referenced by D1 application SQL.

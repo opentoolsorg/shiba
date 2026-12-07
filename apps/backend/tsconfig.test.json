@@ -19,10 +19,22 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "noFallthroughCasesInSwitch": true,
     "types": ["vite/client"]
   },
   // Tests assert SSR of components from apps/frontend and apps/web — those
   // sources join this program through imports, not this project's include.
-  "include": ["test", "src/worker-types.d.ts"]
+  "include": ["test", "src/worker-types.d.ts"],
+  // node:test and CLI harnesses were plain JavaScript and are only executed, not typechecked.
+  "exclude": [
+    "test/acceptance/*.node-test.ts",
+    "test/acceptance/*.node-check.ts",
+    "test/acceptance/managed-context.ts",
+    "test/acceptance/research-room-fixture.ts",
+    "test/acceptance/run-browser.ts",
+    "test/acceptance/run.ts",
+    "test/acceptance/worker-journal-fixture.ts",
+    "test/fixtures/*.ts"
+  ]
 }

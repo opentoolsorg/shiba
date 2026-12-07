@@ -42,7 +42,7 @@ jobs:
           restore-keys: |
             turbo-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
-      - run: node --test scripts/preview-guard.test.mjs scripts/deploy.test.mjs
+      - run: node --test scripts/preview-guard.test.ts scripts/deploy.test.ts
       - name: Guard and deploy or destroy the exact PR stage
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,4 +59,4 @@ jobs:
           INTERNAL_SIGNING_KEY: ${{ secrets.PREVIEW_INTERNAL_SIGNING_KEY }}
           ARTIFACT_SIGNING_KEY: ${{ secrets.PREVIEW_ARTIFACT_SIGNING_KEY }}
           WRANGLER_SEND_METRICS: "false"
-        run: node scripts/deploy.mjs --stage="$ALCHEMY_STAGE" $PREVIEW_OPERATION
+        run: node scripts/deploy.ts --stage="$ALCHEMY_STAGE" $PREVIEW_OPERATION

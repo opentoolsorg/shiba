@@ -86,7 +86,7 @@ it("names the same principal in the mint command and setup instruction", async (
   render(<AgentsView />);
   await screen.findByText("No clients yet");
   fireEvent.click(screen.getByRole("button", { name: "Mint token CLI" }));
-  expect(screen.getByText(/node scripts\/mint-token.mjs --agent scout --scopes email:read/)).toBeTruthy();
+  expect(screen.getByText(/node scripts\/mint-token.ts --agent scout --scopes email:read/)).toBeTruthy();
   expect(screen.getByText("scout").closest("p")?.textContent).toContain("Replace scout with the principal assigned in Inbox");
 });
 it("guides client setup in three steps and warns to keep tokens out of screenshots", async () => {

@@ -12,4 +12,4 @@ export GITHUB_STUB_PORT=${GITHUB_STUB_PORT:-8799}
 cleanup() { bash "$SCRIPT_DIR/cleanup.sh" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 bash "$SCRIPT_DIR/launch.sh"
-node "$SCRIPT_DIR/drive-chrome-sidepanel.mjs"
+node "$SCRIPT_DIR/drive-chrome-sidepanel.ts"

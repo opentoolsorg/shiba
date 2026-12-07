@@ -39,7 +39,7 @@ Reviewed Shiba base: `35f765f8198f0604420b3a0f3e5efe673f86bb70`, containing the
 PR #199 provenance rejection on top of `fcd1404`. Upstream remains v1.9.4 at
 `d89dc9f24f5a057bb500272d7dbf333837c77c68`.
 
-1. `infra/openconnector-read-gateway.mjs` generates direct imports of
+1. `infra/openconnector-read-gateway.ts` generates direct imports of
    `D1RuntimeDatabase`, `RuntimeTokenService` and `ActionPolicySnapshot`.
    `connectionStore.get(service, alias)` returns the runtime-created revision
    and decrypted credential. The wrapper can compare the actual revision and

@@ -27,24 +27,24 @@ protocols:
       - shiba
 extraResources:
   # Outside the asar so main can fork it, but sealed by the macOS signature.
-  - from: ../../scripts/shiba-local-daemon.mjs
-    to: daemon/shiba-local-daemon.mjs
-  - from: ../../scripts/docker-runner.mjs
-    to: daemon/docker-runner.mjs
-  - from: ../../scripts/reason-network-companion.mjs
-    to: daemon/reason-network-companion.mjs
-  - from: ../../scripts/link-operator-auth.mjs
-    to: daemon/link-operator-auth.mjs
-  - from: ../../scripts/agent-harness.mjs
-    to: daemon/agent-harness.mjs
-  - from: ../../scripts/local-deliverables.mjs
-    to: daemon/local-deliverables.mjs
-  - from: ../../scripts/local-repository-snapshot.mjs
-    to: daemon/local-repository-snapshot.mjs
-  - from: ../../scripts/personal-cli-auth.mjs
-    to: daemon/personal-cli-auth.mjs
-  - from: ../../scripts/personal-execution-guard.mjs
-    to: daemon/personal-execution-guard.mjs
+  - from: ../../scripts/shiba-local-daemon.ts
+    to: daemon/shiba-local-daemon.ts
+  - from: ../../scripts/docker-runner.ts
+    to: daemon/docker-runner.ts
+  - from: ../../scripts/reason-network-companion.ts
+    to: daemon/reason-network-companion.ts
+  - from: ../../scripts/link-operator-auth.ts
+    to: daemon/link-operator-auth.ts
+  - from: ../../scripts/agent-harness.ts
+    to: daemon/agent-harness.ts
+  - from: ../../scripts/local-deliverables.ts
+    to: daemon/local-deliverables.ts
+  - from: ../../scripts/local-repository-snapshot.ts
+    to: daemon/local-repository-snapshot.ts
+  - from: ../../scripts/personal-cli-auth.ts
+    to: daemon/personal-cli-auth.ts
+  - from: ../../scripts/personal-execution-guard.ts
+    to: daemon/personal-execution-guard.ts
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false

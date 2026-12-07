@@ -16,7 +16,7 @@ function run(script: string, args: string[] = []) {
 
 describe("plan-deploy", () => {
   it("parses a clean dry-run fixture and exits 0", () => {
-    const out = run("plan-deploy.mjs", [
+    const out = run("plan-deploy.ts", [
       `--fixture=${join(FIXTURES, "dryrun-ok.txt")}`,
       `--wrangler=${join(FIXTURES, "plan-wrangler.jsonc")}`,
     ]);
@@ -28,7 +28,7 @@ describe("plan-deploy", () => {
   });
 
   it("warns but exits 0 on a removed binding and an unexpected var", () => {
-    const out = run("plan-deploy.mjs", [
+    const out = run("plan-deploy.ts", [
       `--fixture=${join(FIXTURES, "dryrun-drifted.txt")}`,
       `--wrangler=${join(FIXTURES, "plan-wrangler.jsonc")}`,
     ]);
@@ -40,7 +40,7 @@ describe("plan-deploy", () => {
   });
 
   it("exits 1 on the same drift with --strict", () => {
-    const out = run("plan-deploy.mjs", [
+    const out = run("plan-deploy.ts", [
       `--fixture=${join(FIXTURES, "dryrun-drifted.txt")}`,
       `--wrangler=${join(FIXTURES, "plan-wrangler.jsonc")}`,
       "--strict",
@@ -49,14 +49,14 @@ describe("plan-deploy", () => {
   });
 
   it("detects a kind change: declared KV shown as Environment Variable (M3)", () => {
-    const out = run("plan-deploy.mjs", [
+    const out = run("plan-deploy.ts", [
       `--fixture=${join(FIXTURES, "dryrun-kind-drift.txt")}`,
       `--wrangler=${join(FIXTURES, "plan-wrangler-kv.jsonc")}`,
     ]);
     expect(out.status).toBe(0);
     expect(out.stderr).toContain("changed");
     expect(out.stderr).toContain("MY_KV");
-    const strict = run("plan-deploy.mjs", [
+    const strict = run("plan-deploy.ts", [
       `--fixture=${join(FIXTURES, "dryrun-kind-drift.txt")}`,
       `--wrangler=${join(FIXTURES, "plan-wrangler-kv.jsonc")}`,
       "--strict",
@@ -65,7 +65,7 @@ describe("plan-deploy", () => {
   });
 
   it("prints help", () => {
-    const out = run("plan-deploy.mjs", ["--help"]);
+    const out = run("plan-deploy.ts", ["--help"]);
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("--fixture");
     expect(out.stdout).toContain("--strict");
@@ -74,7 +74,7 @@ describe("plan-deploy", () => {
 
 describe("ephemeral-stack", () => {
   it("--dry-run prints the planned lifecycle without writing the temp config", () => {
-    const out = run("ephemeral-stack.mjs", ["--dry-run", "--prefix=ci7"]);
+    const out = run("ephemeral-stack.ts", ["--dry-run", "--prefix=ci7"]);
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("shiba-ai-coworker-ci7");
     expect(out.stdout).toContain(".wrangler-ephemeral-ci7.jsonc");
@@ -84,20 +84,20 @@ describe("ephemeral-stack", () => {
   });
 
   it("defaults the prefix to test-<unix-ts>", () => {
-    const out = run("ephemeral-stack.mjs", ["--dry-run"]);
+    const out = run("ephemeral-stack.ts", ["--dry-run"]);
     expect(out.status).toBe(0);
     expect(out.stdout).toMatch(/shiba-ai-coworker-test-\d+/);
   });
 
   it("documents the honest smoke target: GET / where any status counts (L4)", () => {
-    const out = run("ephemeral-stack.mjs", ["--dry-run", "--prefix=ci8"]);
+    const out = run("ephemeral-stack.ts", ["--dry-run", "--prefix=ci8"]);
     expect(out.status).toBe(0);
     expect(out.stdout).toMatch(/workers\.dev\/ /);
     expect(out.stdout).toContain("any HTTP status");
   });
 
   it("--alchemy --dry-run prints the staged alchemy lifecycle", () => {
-    const out = run("ephemeral-stack.mjs", ["--alchemy", "--dry-run", "--prefix=ci7"]);
+    const out = run("ephemeral-stack.ts", ["--alchemy", "--dry-run", "--prefix=ci7"]);
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("shiba-ai-coworker-ci7");
     expect(out.stdout).toContain("ALCHEMY_STAGE=ci7");
@@ -107,23 +107,23 @@ describe("ephemeral-stack", () => {
   });
 
   it("--alchemy honors --keep and rejects bad prefixes", () => {
-    const kept = run("ephemeral-stack.mjs", ["--alchemy", "--dry-run", "--keep", "--prefix=ci9"]);
+    const kept = run("ephemeral-stack.ts", ["--alchemy", "--dry-run", "--keep", "--prefix=ci9"]);
     expect(kept.status).toBe(0);
     expect(kept.stdout).toContain("--keep: teardown skipped");
-    const bad = run("ephemeral-stack.mjs", ["--alchemy", "--dry-run", "--prefix=Bad_Prefix"]);
+    const bad = run("ephemeral-stack.ts", ["--alchemy", "--dry-run", "--prefix=Bad_Prefix"]);
     expect(bad.status).toBe(1);
   });
 });
 
 describe("check-alchemy-drift", () => {
   it("alchemy.run.ts mirrors wrangler.jsonc in the real repo files", () => {
-    const out = run("check-alchemy-drift.mjs");
+    const out = run("check-alchemy-drift.ts");
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("in sync");
   });
 
   it("exits 1 when wrangler.jsonc gains a binding alchemy.run.ts lacks", () => {
-    const out = run("check-alchemy-drift.mjs", [
+    const out = run("check-alchemy-drift.ts", [
       `--wrangler=${join(FIXTURES, "drift-wrangler.jsonc")}`,
     ]);
     expect(out.status).toBe(1);
@@ -132,7 +132,7 @@ describe("check-alchemy-drift", () => {
   });
 
   it("exits 1 when alchemy.run.ts drops a var, renames the worker, or adds a non-secret entry", () => {
-    const out = run("check-alchemy-drift.mjs", [
+    const out = run("check-alchemy-drift.ts", [
       `--alchemy=${join(FIXTURES, "drift-alchemy-run.txt")}`,
     ]);
     expect(out.status).toBe(1);
@@ -142,7 +142,7 @@ describe("check-alchemy-drift", () => {
   });
 
   it("recognizes the current artifact download Access-bypass evidence", () => {
-    const out = run("check-alchemy-drift.mjs");
+    const out = run("check-alchemy-drift.ts");
     expect([0, 1]).toContain(out.status);
     expect(out.stderr).not.toContain('ACCESS_BYPASS_PATHS "/api/artifacts/download"');
     for (const line of out.stderr.trim().split("\n").filter(Boolean)) expect(line).toMatch(/^check-alchemy-drift:/);
@@ -161,13 +161,13 @@ fs.readFileSync = function(path, ...args) {
   return Buffer.isBuffer(body) ? Buffer.from(stripped) : stripped;
 };
 syncBuiltinESMExports();`;
-    const out = spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(hook)}`, "scripts/check-alchemy-drift.mjs"], { cwd: ROOT, encoding: "utf8" });
+    const out = spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(hook)}`, "scripts/check-alchemy-drift.ts"], { cwd: ROOT, encoding: "utf8" });
     expect(out.status).toBe(1);
     expect(out.stderr).toContain('ACCESS_BYPASS_PATHS "/api/artifacts/download" has no Worker auth exemption');
   });
 
   it("prints help", () => {
-    const out = run("check-alchemy-drift.mjs", ["--help"]);
+    const out = run("check-alchemy-drift.ts", ["--help"]);
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("--alchemy");
   });
@@ -228,7 +228,7 @@ describe("validate-credentials", () => {
 
   it("exits 0 when bindings, vars, and provisioned secrets all resolve", () => {
     const out = run(
-      "validate-credentials.mjs",
+      "validate-credentials.ts",
       writeFixture({ devVars: "SLACK_BOT_TOKEN=x0xb-redacted\n" }),
     );
     expect(out.status).toBe(0);
@@ -238,26 +238,26 @@ describe("validate-credentials", () => {
   });
 
   it("exits 1 when a DO binding class is not exported under src/", () => {
-    const out = run("validate-credentials.mjs", writeFixture({ missingClass: true }));
+    const out = run("validate-credentials.ts", writeFixture({ missingClass: true }));
     expect(out.status).toBe(1);
     expect(out.stdout).toContain("Missing");
   });
 
   it("handles a missing .dev.vars file (wrangler-only secrets)", () => {
-    const out = run("validate-credentials.mjs", writeFixture({}));
+    const out = run("validate-credentials.ts", writeFixture({}));
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("SLACK_BOT_TOKEN not provisioned");
   });
 
   it("marks script_name DO bindings as external, not missing exports (L5)", () => {
-    const out = run("validate-credentials.mjs", writeFixture({ externalClass: true }));
+    const out = run("validate-credentials.ts", writeFixture({ externalClass: true }));
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("external worker");
     expect(out.stdout).toContain("FarAway@other-worker");
   });
 
   it("does not flag whole-word false positives like MONKEY as secrets (L5)", () => {
-    const out = run("validate-credentials.mjs", writeFixture({}));
+    const out = run("validate-credentials.ts", writeFixture({}));
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("SLACK_BOT_TOKEN not provisioned");
     expect(out.stdout).not.toMatch(/MONKEY.*not provisioned/);
@@ -265,7 +265,7 @@ describe("validate-credentials", () => {
 
   it("audits bindings and vars inside env.<name> sections", () => {
     const out = run(
-      "validate-credentials.mjs",
+      "validate-credentials.ts",
       writeFixture({
         extraBindings: `"env": { "staging": { "vars": { "STG_MISSING": "x" } } },`,
       }),
@@ -283,7 +283,7 @@ describe("shiba-dev-lib", () => {
       mkdirSync(join(dir, "scripts"));
       mkdirSync(join(dir, "apps/backend"), { recursive: true });
       writeFileSync(join(dir, "apps/backend/.dev.vars.example"), "# fixture\n");
-      for (const script of ["local-dev.mjs", "shiba-dev-lib.mjs"]) {
+      for (const script of ["local-dev.ts", "shiba-dev-lib.ts"]) {
         copyFileSync(join(ROOT, "scripts", script), join(dir, "scripts", script));
       }
       const hook = `import cp from "node:child_process";
@@ -293,7 +293,7 @@ cp.spawn = () => { console.error("SERVICE_STARTED_AFTER_FAILED_MIGRATION"); proc
 syncBuiltinESMExports();`;
       const out = spawnSync(process.execPath, [
         "--import", `data:text/javascript,${encodeURIComponent(hook)}`,
-        join(dir, "scripts/local-dev.mjs"),
+        join(dir, "scripts/local-dev.ts"),
       ], { encoding: "utf8" });
       expect(out.status).toBe(47);
       expect(out.stderr).toContain("local D1 migration failed");
@@ -304,7 +304,7 @@ syncBuiltinESMExports();`;
   });
 
   it("keeps executable lookup and inherited configuration when a service adds environment variables", () => {
-    const lib = join(ROOT, "scripts", "shiba-dev-lib.mjs");
+    const lib = join(ROOT, "scripts", "shiba-dev-lib.ts");
     const out = spawnSync(process.execPath, ["--input-type=module", "-e", `
 import { spawnSync } from "node:child_process";
 import { localDevProcessOptions } from ${JSON.stringify(lib)};
@@ -322,7 +322,7 @@ process.exit(child.status ?? 1);
     writeFileSync(example, "# GITHUB_TOKEN=\nINTERNAL_SIGNING_KEY=\n");
     const devVars = join(dir, ".dev.vars");
     writeFileSync(devVars, "GITHUB_TOKEN=keep-me\nINTERNAL_SIGNING_KEY=existing\n", { mode: 0o600 });
-    const lib = join(ROOT, "scripts", "shiba-dev-lib.mjs");
+    const lib = join(ROOT, "scripts", "shiba-dev-lib.ts");
     const out = spawnSync(
       "node",
       [
@@ -357,7 +357,7 @@ console.log(JSON.stringify({
   });
 
   it("dry-run plan lists migrate, image build, and wrangler dev", () => {
-    const lib = join(ROOT, "scripts", "shiba-dev-lib.mjs");
+    const lib = join(ROOT, "scripts", "shiba-dev-lib.ts");
     const out = spawnSync(
       "node",
       [
@@ -374,14 +374,14 @@ console.log(text);`,
     expect(out.stdout).toContain("container-build");
     expect(out.stdout).toContain("wrangler-dev");
     expect(out.stdout).toContain("8788/app/");
-    const cli = run("shiba.mjs", ["dev", "--dry-run", "--skip-install", "--skip-build"]);
+    const cli = run("shiba.ts", ["dev", "--dry-run", "--skip-install", "--skip-build"]);
     expect(cli.status).toBe(0);
     expect(cli.stdout).toContain("dry run");
     expect(cli.stdout).toContain("GITHUB_TOKEN");
   });
 
   it("disables containers without dropping the migrate and dev steps", () => {
-    const lib = join(ROOT, "scripts", "shiba-dev-lib.mjs");
+    const lib = join(ROOT, "scripts", "shiba-dev-lib.ts");
     const out = spawnSync(
       "node",
       [
@@ -404,7 +404,7 @@ console.log("ok");`,
 
 describe("first-run setup wizard", () => {
   it("walks a fresh clone with no dead ends and keeps tokens out of the record", () => {
-    const lib = join(ROOT, "scripts", "shiba-setup-lib.mjs");
+    const lib = join(ROOT, "scripts", "shiba-setup-lib.ts");
     const out = spawnSync(
       "node",
       [
@@ -442,10 +442,10 @@ console.log(walked.log);`,
   });
 
   it("setup --help and dev --dry-run do not prompt", { timeout: 20_000 }, () => {
-    const help = run("shiba.mjs", ["setup", "--help"]);
+    const help = run("shiba.ts", ["setup", "--help"]);
     expect(help.status).toBe(0);
     expect(help.stdout).toContain("setup fix");
-    const dry = run("shiba.mjs", ["setup", "--dry-run"]);
+    const dry = run("shiba.ts", ["setup", "--dry-run"]);
     expect(dry.status).toBe(0);
     expect(dry.stdout).toContain("nothing written");
     expect(dry.stdout).toContain("guide.github");
@@ -454,7 +454,7 @@ console.log(walked.log);`,
 
 describe("check-dev-vars-example", () => {
   it("exits 0 when the repo example matches env.ts and .env.schema", () => {
-    const out = run("check-dev-vars-example.mjs");
+    const out = run("check-dev-vars-example.ts");
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("documents");
   });
@@ -463,7 +463,7 @@ describe("check-dev-vars-example", () => {
     const dir = mkdtempSync(join(tmpdir(), "dev-vars-check-"));
     const example = join(dir, ".dev.vars.example");
     writeFileSync(example, "# GITHUB_TOKEN=\n");
-    const out = run("check-dev-vars-example.mjs", [`--example=${example}`]);
+    const out = run("check-dev-vars-example.ts", [`--example=${example}`]);
     expect(out.status).toBe(1);
     expect(out.stderr).toContain("missing");
   });
@@ -487,13 +487,13 @@ describe("scripts/ built-ins-only guard (L6)", () => {
     ].map((m) => m[1]!);
 
   const SCRIPTS = [
-    "check-env-types.mjs",
-    "check-dev-vars-example.mjs",
-    "plan-deploy.mjs",
-    "ephemeral-stack.mjs",
-    "validate-credentials.mjs",
-    "check-alchemy-drift.mjs",
-    "shiba-dev-lib.mjs",
+    "check-env-types.ts",
+    "check-dev-vars-example.ts",
+    "plan-deploy.ts",
+    "ephemeral-stack.ts",
+    "validate-credentials.ts",
+    "check-alchemy-drift.ts",
+    "shiba-dev-lib.ts",
   ];
 
   for (const script of SCRIPTS) {

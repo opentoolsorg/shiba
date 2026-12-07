@@ -124,7 +124,7 @@ jobs:
             echo 'Point the Worker deploy at it (Workers Builds only references this digest):'
             echo ''
             echo '```sh'
-            echo "node scripts/pin-dogfood-image.mjs $REFERENCE"
+            echo "node scripts/pin-dogfood-image.ts $REFERENCE"
             echo '```'
             echo ''
             echo '`pnpm check:deploy` fails until apps/backend/wrangler.dogfood.jsonc pins it.'

@@ -12,7 +12,7 @@ it.each(["drive", "assert-journey", "drive-agent-threads", "drive-agent-lifecycl
   mkdirSync(scripts, { recursive: true });
   copyFileSync(resolve(import.meta.dirname, "../../../.cursor/skills/verify-shiba/scripts/run-ci.sh"), join(scripts, "run-ci.sh"));
   for (const name of ["launch", "doctor"]) writeFileSync(join(scripts, `${name}.sh`), "exit 0\n");
-  for (const name of ["drive", "assert-journey", "drive-agent-threads", "drive-agent-lifecycle"]) writeFileSync(join(scripts, `${name}.mjs`), `process.exit(${name === failure ? 7 : 0});\n`);
+  for (const name of ["drive", "assert-journey", "drive-agent-threads", "drive-agent-lifecycle"]) writeFileSync(join(scripts, `${name}.ts`), `process.exit(${name === failure ? 7 : 0});\n`);
   writeFileSync(join(scripts, "evidence.sh"), `echo evidence >> '${root}/order'; echo '${root}/evidence'\n`);
   writeFileSync(join(scripts, "cleanup.sh"), `echo cleanup >> '${root}/order'\n`);
   try {

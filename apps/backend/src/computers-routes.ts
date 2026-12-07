@@ -161,7 +161,7 @@ export async function mintDaemonPairing(
     expiresAt,
     // The token goes through the environment: argv is readable by other local
     // processes, and the daemon refuses an inline value.
-    command: `SHIBA_PAIRING_TOKEN='${token}' node scripts/shiba-local-daemon.mjs --connect ${origin} --pair`,
+    command: `SHIBA_PAIRING_TOKEN='${token}' node scripts/shiba-local-daemon.ts --connect ${origin} --pair`,
   };
 }
 

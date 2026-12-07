@@ -225,7 +225,7 @@ Fixture success is not proof of a configured account or vendor availability.
   no warnings in the new test file. `git diff --check` passed.
 - Independent code/design review reported no remaining blocker after explicit
   zero-dispatch assertions were added outside the fixture transport functions.
-- Full repository build/aggregate gates were not run. `scripts/check-docs.mjs`
+- Full repository build/aggregate gates were not run. `scripts/check-docs.ts`
   could not run because this isolated checkout has no generated `public/` build
   output. No live API-key account, production credential, provider request,
   deployment, or complete new enrollment path was exercised.

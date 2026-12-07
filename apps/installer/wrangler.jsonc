@@ -2,6 +2,8 @@
   "$schema": "https://developers.cloudflare.com/workers/wrangler/configuration-schema.json",
   "name": "shiba-installer",
   "main": "src/index.ts",
+  // public/app.js is generated from browser/app.ts (types stripped).
+  "build": { "command": "node scripts/build-public.ts" },
   "compatibility_date": "2026-06-01",
   "assets": {
     "binding": "ASSETS",

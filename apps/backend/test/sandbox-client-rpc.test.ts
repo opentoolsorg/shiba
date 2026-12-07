@@ -9,7 +9,7 @@ test("sandbox client invokes actual workerd RPC methods after registering its na
   const { build } = require("esbuild");
   const { Miniflare, convertV4MiniflareOptions } = require("miniflare");
   const bundle = await build({
-    entryPoints: [fileURLToPath(new URL("./fixtures/sandbox-rpc-worker.mjs", import.meta.url))],
+    entryPoints: [fileURLToPath(new URL("./fixtures/sandbox-rpc-worker.ts", import.meta.url))],
     bundle: true,
     write: false,
     format: "esm",
@@ -72,7 +72,7 @@ async function checkContainerProbe(context: TestContext, image: string, path: st
   const { build } = require("esbuild");
   const { Miniflare, convertV4MiniflareOptions } = require("miniflare");
   const bundle = await build({
-    entryPoints: [fileURLToPath(new URL("./fixtures/sandbox-container-worker.mjs", import.meta.url))],
+    entryPoints: [fileURLToPath(new URL("./fixtures/sandbox-container-worker.ts", import.meta.url))],
     bundle: true,
     write: false,
     format: "esm",

@@ -219,7 +219,7 @@ not require that optional binding; see the upstream guide to expose the sibling'
 `/mcp` endpoint directly to OAuth clients.
 
 For an upgrade, review upstream release notes/license, update both the tag and
-commit pin in `infra/openconnector.mjs`, prepare the new checkout, configure the
+commit pin in `infra/openconnector.ts`, prepare the new checkout, configure the
 same resources, apply its D1 migrations, then deploy (the helper repeats the
 idempotent migration apply before building). Keep the encryption
 key stable. Back up D1 before schema upgrades; rolling back Worker code does not

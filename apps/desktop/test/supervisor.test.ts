@@ -45,7 +45,7 @@ describe("restart policy", () => {
 
   it("resolves packaged vs repo daemon path", () => {
     const o = { resourcesPath: "/R", repoRoot: "/repo" };
-    expect(resolveDaemonPath({ ...o, packaged: true })).toBe("/R/daemon/shiba-local-daemon.mjs");
-    expect(resolveDaemonPath({ ...o, packaged: false })).toBe("/repo/scripts/shiba-local-daemon.mjs");
+    expect(resolveDaemonPath({ ...o, packaged: true })).toBe("/R/daemon/shiba-local-daemon.ts");
+    expect(resolveDaemonPath({ ...o, packaged: false })).toBe("/repo/scripts/shiba-local-daemon.ts");
   });
 });

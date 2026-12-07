@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(__dirname, "..", "..", "..");
 
 function runCheck(extraArgs: string[] = []) {
-  return spawnSync("node", ["scripts/check-env-types.mjs", ...extraArgs], {
+  return spawnSync("node", ["scripts/check-env-types.ts", ...extraArgs], {
     cwd: ROOT,
     encoding: "utf8",
   });

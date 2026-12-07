@@ -11,7 +11,7 @@ Evidence: `runtime.ts:683-690` — `onData` does `buffer += data` then `buffer.i
 
 Reachability: the buffer holds stdout of a coding agent running inside the sandbox — text the agent process controls. Any long line (minified JSON, a base64 blob, a stack dump, or output with no trailing newline) grows it without bound for the whole exec; delivery fragmented into small chunks makes every `onData` rescan the accumulated string.
 
-Impact estimate: leader benchmark of the source-extracted loop (`docs/performance/stream-buffer-benchmark.mjs` in leader cwd) — 1 KiB no-newline fragments, median of 3: 256 KiB → 4.7 ms, 1 MiB → 81.7 ms, 2 MiB → 329 ms; clearly quadratic. DO isolates are single-threaded: a multi-MiB line stalls every other request/alarm on that orchestrator DO, and the retained string is unbounded memory inside the 128 MiB isolate.
+Impact estimate: leader benchmark of the source-extracted loop (`docs/performance/stream-buffer-benchmark.ts` in leader cwd) — 1 KiB no-newline fragments, median of 3: 256 KiB → 4.7 ms, 1 MiB → 81.7 ms, 2 MiB → 329 ms; clearly quadratic. DO isolates are single-threaded: a multi-MiB line stalls every other request/alarm on that orchestrator DO, and the retained string is unbounded memory inside the 128 MiB isolate.
 
 Fix (no behavior change for well-formed streams): cap the pending-line buffer (e.g., 64–256 KiB); on overflow emit/flush one truncated line and reset, or track a scan offset instead of re-running `indexOf` from 0. Do NOT stop parsing after the progress cap — usage/error events must still be consumed (current code already keeps parsing after `emitted >= MAX`; a truncation fix must preserve that or a trailing usage line is lost).
 

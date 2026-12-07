@@ -14,7 +14,7 @@ entitlement or hardware attestation.
 Inspect one locally authenticated account without logging in or running a model:
 
 ```sh
-node scripts/shiba-local-daemon.mjs --inspect-personal-auth codex
+node scripts/shiba-local-daemon.ts --inspect-personal-auth codex
 ```
 
 The command prints only the versioned receipt and nonsecret hashes. Select that
@@ -109,7 +109,7 @@ Primary interfaces checked on 2026-11-05:
 Deterministic verification commands:
 
 ```sh
-node --test scripts/personal-cli-auth.test.mjs scripts/personal-daemon.test.mjs
+node --test scripts/personal-cli-auth.test.ts scripts/personal-daemon.test.ts
 pnpm -C apps/desktop test test/daemon.test.ts test/link-operator-auth.test.ts
 pnpm -C apps/backend test test/agent-harness.test.ts
 ```

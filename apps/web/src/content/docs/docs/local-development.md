@@ -110,11 +110,11 @@ Choose explicit paths; both output directories below must be absent. No default 
 
 ```sh
 mkdir -p -m 700 "$HOME/shiba-backups"
-node scripts/local-state-recovery.mjs backup --offline \
+node scripts/local-state-recovery.ts backup --offline \
   .shiba/local-state "$HOME/shiba-backups/local-snapshot-001"
-node scripts/local-state-recovery.mjs verify \
+node scripts/local-state-recovery.ts verify \
   "$HOME/shiba-backups/local-snapshot-001"
-node scripts/local-state-recovery.mjs restore --offline \
+node scripts/local-state-recovery.ts restore --offline \
   "$HOME/shiba-backups/local-snapshot-001" .shiba/local-state-recovered
 ```
 
@@ -141,8 +141,8 @@ Optional scripted harness: `.cursor/skills/verify-shiba/scripts/launch.sh` (uses
 Validate local secret documentation:
 
 ```sh
-node scripts/check-dev-vars-example.mjs
-node scripts/validate-credentials.mjs --offline
+node scripts/check-dev-vars-example.ts
+node scripts/validate-credentials.ts --offline
 ```
 
 For account deployment after local proof, see [Self-hosting on Cloudflare](/docs/self-hosting/).

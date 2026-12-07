@@ -19,13 +19,12 @@
     ".": {
       "entry": [
         "alchemy.run.ts",
-        "scripts/**/*.mjs",
-        "eslint.config.mjs"
+        "scripts/**/*.ts",
+        "eslint.config.ts"
       ],
       "project": [
-        "scripts/**/*.mjs",
-        "*.ts",
-        "*.mjs"
+        "scripts/**/*.ts",
+        "*.ts"
       ],
       "ignoreBinaries": [
         "check",
@@ -43,7 +42,11 @@
         "test/cloudflare-stub.ts",
         "vitest.config.ts",
         "src/v1/openapi-mobile.ts",
-        "src/api/v1/openapi.ts"
+        "src/api/v1/openapi.ts",
+        "src/founder-*-manifest.ts",
+        "src/founder/founder-*-manifest.ts",
+        "test/acceptance/*.node-test.ts",
+        "test/acceptance/*.node-check.ts"
       ],
       "project": [
         "src/**/*.ts",
@@ -55,6 +58,7 @@
         "src/main.ts",
         "src/preload.ts",
         "src/diff-preload.ts",
+        "src/setup.ts",
         "test/**/*.test.ts",
         "test/**/*.e2e.ts"
       ],
@@ -64,13 +68,13 @@
       ]
     },
     "apps/frontend": {
-      "entry": ["src/app.tsx", "src/router.tsx", "src/routeTree.gen.ts", "vite.config.ts", "tailwind.config.js", "postcss.config.js"],
+      "entry": ["src/app.tsx", "src/router.tsx", "src/routeTree.gen.ts", "vite.config.ts", "tailwind.config.ts"],
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["@shiba/theme"]
     },
     "apps/web": {
-      "entry": ["astro.config.mjs", "src/content.config.ts", "src/content/**/*.{md,mdx}", "src/pages/**/*", "postcss.config.js"],
-      "project": ["src/**/*.{ts,tsx,astro,mjs}"],
+      "entry": ["astro.config.ts", "src/content.config.ts", "src/content/**/*.{md,mdx}", "src/pages/**/*"],
+      "project": ["src/**/*.{ts,tsx,astro}"],
       "ignoreDependencies": ["@shiba/theme"]
     },
     "apps/installer": {
@@ -98,12 +102,12 @@
       ]
     },
     "packages/sdk": {
-      "entry": ["src/index.ts", "scripts/*.mjs", "vitest.config.ts", "examples/*.ts"],
+      "entry": ["src/index.ts", "scripts/*.ts", "vitest.config.ts", "examples/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts"]
     },
     "packages/selfhost": {
-      "entry": ["bin/shiba.js", "test/**/*.test.mjs"],
-      "project": ["bin/**/*.js", "lib/**/*.js", "test/**/*.mjs"]
+      "entry": ["src/bin/shiba.ts", "scripts/build.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
     }
   }
 }

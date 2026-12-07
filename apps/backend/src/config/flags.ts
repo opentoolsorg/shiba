@@ -154,7 +154,7 @@ const DEFINITIONS = [
     name: "SHIBA_COMPUTESDK_RUNNER_URL",
     source: "var",
     description:
-      "When set, the Worker proxies ComputeSDK sandbox ops to this Node/Bun runner (scripts/computesdk-runner.mjs) instead of loading computesdk in-process.",
+      "When set, the Worker proxies ComputeSDK sandbox ops to this Node/Bun runner (scripts/computesdk-runner.ts) instead of loading computesdk in-process.",
   },
   {
     name: "SHIBA_COMPUTESDK_RUNNER_TOKEN",
@@ -196,7 +196,7 @@ const DEFINITIONS = [
     name: "SHIBA_DEV_OAUTH_LOOPBACK_SECRET",
     source: "secret",
     description:
-      "Local dev only: shared secret (>=16 chars) between scripts/oauth-loopback.mjs and POST /api/dev/oauth-loopback. Minted into .dev.vars by pnpm dev.",
+      "Local dev only: shared secret (>=16 chars) between scripts/oauth-loopback.ts and POST /api/dev/oauth-loopback. Minted into .dev.vars by pnpm dev.",
   },
   {
     name: "SHIBA_CHATGPT_SIWC_SANDBOX_OAUTH",

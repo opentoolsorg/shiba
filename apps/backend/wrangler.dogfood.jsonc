@@ -330,8 +330,8 @@
       // means the deploy uploads the Worker and no image.
       //
       // .github/workflows/build-sandbox-image.yml builds and pushes the image;
-      // `node scripts/pin-dogfood-image.mjs <digest>` moves the pin to what it
-      // published, and scripts/check-dogfood-image-pin.mjs makes a commit that
+      // `node scripts/pin-dogfood-image.ts <digest>` moves the pin to what it
+      // published, and scripts/check-dogfood-image-pin.ts makes a commit that
       // changes the image inputs move this pin with them. Until that workflow
       // can push (the Actions token currently gets 403 from the container
       // registry), the pin is the account's only managed-registry image, which

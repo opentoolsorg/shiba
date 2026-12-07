@@ -59,7 +59,7 @@ export function AgentsView({ workspace, sidebarCollapsed, onToggleSidebar }: { w
   const workerHost = typeof window !== "undefined" && !["localhost", "127.0.0.1"].includes(window.location.hostname) ? window.location.host : "<worker-host>";
   const claudeConfig = JSON.stringify({ mcpServers: { shiba: { url: mcpEndpoint, headers: { Authorization: "Bearer <YOUR_AGENT_TOKEN>" } } } }, null, 2);
   const cursorConfig = ["// In Cursor Settings -> MCP Servers:", "Name: shiba", "Transport: Streamable HTTP", `URL: ${mcpEndpoint}`, "Header: Authorization: Bearer <YOUR_AGENT_TOKEN>"].join("\n");
-  const mintCommand = `node scripts/mint-token.mjs --agent scout --scopes email:read --host ${workerHost} --namespace-id <agentTokensNamespace> --write`;
+  const mintCommand = `node scripts/mint-token.ts --agent scout --scopes email:read --host ${workerHost} --namespace-id <agentTokensNamespace> --write`;
   const snippet = mcpTab === "claude" ? claudeConfig : mcpTab === "cursor" ? cursorConfig : mintCommand;
   const filtered = principals.filter((p) => `${p.principal} ${p.scopes.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase()));
 

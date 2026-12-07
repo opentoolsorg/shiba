@@ -44,7 +44,7 @@ async function fixture(){
  return{db,env,owner,admin,ownerSession,adminSession,grant,sample,input,makeReceipt,prepare,decision,enabled,post,verifyInstallation,verify};
 }
 describe('separate Stripe standing Slack authority',()=>{
- it('keeps the reviewed renderer code pin synchronized',()=>{execFileSync(process.execPath,[new URL('../src/founder-stripe-slack-manifest.mjs',import.meta.url).pathname,'--check']);});
+ it('keeps the reviewed renderer code pin synchronized',()=>{execFileSync(process.execPath,[new URL('../src/founder-stripe-slack-manifest.ts',import.meta.url).pathname,'--check']);});
  it('requires exact owner disclosure and different human approval; sends a qualified future receipt once',async()=>{
   const f=await fixture(),id=await f.prepare(),row=await readStripeSlackGrant(f.env,f.owner,id),view=await stripeSlackView(f.env,f.owner,row,f.verify,f.ownerSession);
   expect(view.sampleContent).toContain('dataset completeness unknown');expect(view.sampleContent).toContain('net_minor=97');expect(view.sampleContent).toContain(f.sample.digest);

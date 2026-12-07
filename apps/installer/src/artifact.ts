@@ -714,7 +714,7 @@ export function assertArtifactSupported(artifact: InstallerArtifact): void {
     `The artifact requires capabilities the raw Cloudflare API installer does not provision: ${unsupported.join("; ")}.`,
     [
       "Provision the listed capability with the repository lock-first CLI or Cloudflare dashboard before using this artifact.",
-      "For the Shiba backend, run the complementary CLI path (`node scripts/deploy.mjs --stage=prod --lock-first`) for containers, workflows, untyped queue-consumer requirements, static assets, and secrets.",
+      "For the Shiba backend, run the complementary CLI path (`node scripts/deploy.ts --stage=prod --lock-first`) for containers, workflows, untyped queue-consumer requirements, static assets, and secrets.",
       "Alternatively provide an artifact whose manifest omits those capabilities. The installer will not pretend unsupported bindings or consumers exist.",
     ],
   );
