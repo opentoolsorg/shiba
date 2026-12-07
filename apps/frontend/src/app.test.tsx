@@ -287,8 +287,10 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/collaboration/");
     render(<App />);
     await screen.findByRole("complementary", { name: "Chats" });
-    expect(screen.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
+    // Scope to the rail: the open area directory also lists same-named destinations.
+    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
+    expect(rail.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
+    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
   });
 
   it("keeps the roster at its own address instead of landing on a conversation", async () => {
@@ -989,10 +991,12 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
     await screen.findByText(/What should Shiba work on\?/);
-    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page"));
-    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
+    // Scope to the rail: the open area directory also lists same-named destinations.
+    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
+    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(rail.getByRole("button", { name: "Chats" }));
+    await waitFor(() => expect(rail.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page"));
+    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
   });
 
   it.each(["/work/", "/tasks/"])("does not redirect explicit %s when first-run progress resolves late", async (path) => {
@@ -1402,7 +1406,8 @@ describe("app Work and Threads routing", () => {
 
     render(<App />);
     await screen.findByRole("heading", { name: "Room A" });
-    fireEvent.click(screen.getByRole("button", { name: "Chats directory" }));
+    // The area directory starts open, so Rooms is already listed.
+    expect(screen.getByRole("button", { name: "Chats directory" }).getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Rooms" }));
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     expect(window.location.search).toBe("?tab=collaboration");
