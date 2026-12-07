@@ -27,7 +27,7 @@ describe("v1 system group", () => {
     expect(body).toMatchSnapshot();
   });
   it("serves /capabilities for an API key", async () => {
-    const { status, body } = await call("/capabilities", "GET", principal({ apiKey: { id: "k1" } } as Partial<V1Principal>));
+    const { status, body } = await call("/capabilities", "GET", principal({ apiKey: { id: "k1" } } as unknown as Partial<V1Principal>));
     expect(status).toBe(200);
     expect(body).toMatchSnapshot();
   });
