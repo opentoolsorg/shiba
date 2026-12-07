@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
+import { writeChecklist } from "./onboarding-checklist";
 import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
@@ -2240,6 +2241,26 @@ describe("first-run setup reminders", () => {
     await screen.findByRole("region", { name: "First task setup" });
     expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "heard" } }));
     expect(screen.getByRole("textbox", { name: "Your answer: How you found Shiba" })).toBeTruthy();
+  });
+
+  it("does not count an unprepared setup draft as a started first task in the checklist", { timeout: 20000 }, async () => {
+    writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
+    installProgress({
+      draftTaskId: "draft-1",
+      draftTask: {
+        schemaVersion: 2, version: 1, currentStep: "goal",
+        heardFrom: "", name: "", team: "", goal: "", audience: "", acceptance: "",
+        roleAnswer: "", helpAnswer: "", employeeAnswer: "", contextAnswer: "", connectionAnswer: "",
+        employeeId: null, employeeVersion: null, employeeTemplateId: null, employeeTemplateVersion: null,
+        sourceIds: [], sourceRefs: [], completedSteps: [], skippedSteps: [], preparedAt: null,
+      },
+    });
+    render(<App />);
+    const control = await screen.findByRole("button", { name: /Get started, 0 of \d+ done/ });
+    fireEvent.click(control);
+    const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
+    const firstTaskItem = within(dialog).getByRole("button", { name: /Prepare your first task/ });
+    expect(firstTaskItem.querySelector(".line-through")).toBeNull();
   });
 
   it("opens an offered review directly even when the saved position is earlier", async () => {
