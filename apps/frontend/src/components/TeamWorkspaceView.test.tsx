@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeamWorkspaceDetail, TeamWorkspaceRole } from "@shiba/shared";
+import { readChecklist } from "../onboarding-checklist";
 import { TeamWorkspaceView } from "./TeamWorkspaceView";
 import { ConfirmHost } from "./ui/ConfirmDialog";
 
@@ -255,6 +256,8 @@ describe("team workspace settings", () => {
     const url = new URL(copied);
     expect(url.search).toBe("?view=team&invite=1");
     expect(url.hash).toBe("#invite=raw-token");
+    expect(readChecklist(idA).done).toContain("invite");
+    expect(readChecklist("owner@example.com").done).toContain("invite");
     // The raw token must never persist in storage; onboarding checklist progress keys may.
     for (let index = 0; index < localStorage.length; index += 1) {
       const key = localStorage.key(index);

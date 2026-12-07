@@ -346,8 +346,10 @@ function TeamWorkspaceSurface({
         invitationId: created.invitation.invitationId,
       });
       // The checklist invite item completes only here: an invitation exists, verified.
-      const checklistScope = workspaceId || actorId?.trim().toLowerCase() || "";
-      if (checklistScope) markChecklistDone(checklistScope, "invite");
+      // Credit both the team checklist and the actor's personal checklist when they differ.
+      const actorScope = actorId?.trim().toLowerCase();
+      if (workspaceId) markChecklistDone(workspaceId, "invite");
+      if (actorScope && actorScope !== workspaceId) markChecklistDone(actorScope, "invite");
       setEmail("");
       setNotice(
         "Invitation created. Copy and share its link with the exact email address below. No email was sent.",
