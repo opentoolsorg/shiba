@@ -260,7 +260,7 @@ export function ExternalMcpManagement(): JSX.Element {
     );
 
   return (
-    <section className="space-y-4 border border-[var(--border-1)] bg-[var(--card)] p-5 rounded-[var(--radius-button)]">
+    <section className="space-y-4 border border-[var(--border-1)] bg-[var(--card)] p-5 rounded-button">
       <div>
         <h3 className="text-sm font-semibold text-[var(--fg)]">External MCP servers</h3>
         <p className="mt-1 max-w-3xl text-xs text-[var(--muted-foreground-2)]">

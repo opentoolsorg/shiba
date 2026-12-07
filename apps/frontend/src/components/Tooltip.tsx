@@ -271,13 +271,13 @@ export function Tooltip({
               transform: coords.transform,
             }}
             className={
-              "z-[9999] pointer-events-none select-none px-2 py-1 text-[12px] font-medium text-[var(--fg)] bg-[var(--popover)] border border-[var(--border-2)] rounded-[var(--radius-sm)] shadow-[var(--sh-overlay)] flex items-center gap-1.5 tracking-normal transition-opacity duration-150 animate-in fade-in zoom-in-95 max-w-[calc(100vw-16px)] " +
+              "z-50 pointer-events-none select-none px-2 py-1 text-[12px] font-medium text-[var(--fg)] bg-[var(--popover)] border border-[var(--border-2)] rounded-sm shadow-overlay flex items-center gap-1.5 tracking-normal transition-opacity duration-150 animate-in fade-in zoom-in-95 max-w-[calc(100vw-16px)] " +
               className
             }
           >
             <span className="truncate">{content}</span>
             {shortcut ? (
-              <kbd className="font-mono text-[12px] font-medium text-[var(--muted-foreground-2)] bg-[var(--secondary)] border border-[var(--border-1)] px-1.5 py-0.5 rounded-[var(--radius-kbd)] leading-none">
+              <kbd className="font-mono text-[12px] font-medium text-[var(--muted-foreground-2)] bg-[var(--secondary)] border border-[var(--border-1)] px-1.5 py-0.5 rounded-kbd leading-none">
                 {shortcut}
               </kbd>
             ) : null}

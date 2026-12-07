@@ -18,7 +18,7 @@ const FIELD =
 const BUTTON =
   "border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--fg)] rounded-lg hover:bg-[var(--panel)] disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const PRIMARY =
-  "bg-[var(--fg)] text-[var(--bg)] px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "bg-[var(--fg)] text-[var(--bg)] px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shadow-card inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const DANGER =
   "border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/60 disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
@@ -405,7 +405,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             onClick={() => handleSelectView("facts")}
             className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
               viewMode === "facts"
-                ? "bg-[var(--card)] text-[var(--fg)] shadow-xs font-semibold"
+                ? "bg-[var(--card)] text-[var(--fg)] shadow-card font-semibold"
                 : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
             }`}
           >
@@ -416,7 +416,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             onClick={() => handleSelectView("sessions")}
             className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
               viewMode === "sessions"
-                ? "bg-[var(--card)] text-[var(--fg)] shadow-xs font-semibold"
+                ? "bg-[var(--card)] text-[var(--fg)] shadow-card font-semibold"
                 : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
             }`}
           >
@@ -427,7 +427,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             onClick={() => handleSelectView("wiki")}
             className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
               viewMode === "wiki"
-                ? "bg-[var(--card)] text-[var(--fg)] shadow-xs font-semibold"
+                ? "bg-[var(--card)] text-[var(--fg)] shadow-card font-semibold"
                 : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
             }`}
           >
@@ -438,7 +438,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
             onClick={() => handleSelectView("sources")}
             className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
               viewMode === "sources"
-                ? "bg-[var(--card)] text-[var(--fg)] shadow-xs font-semibold"
+                ? "bg-[var(--card)] text-[var(--fg)] shadow-card font-semibold"
                 : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
             }`}
           >
@@ -453,7 +453,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
               event.preventDefault();
               void runRecall();
             }}
-            className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--surface-subtle)] p-3 shadow-xs"
+            className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--surface-subtle)] p-3 shadow-card"
           >
             <div className="flex items-center gap-2">
               <div className="relative flex-1 min-w-0">
@@ -506,7 +506,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                         onClick={() => setSourceFilter(src)}
                         className={`px-2 py-0.5 rounded-md border text-xs font-mono transition-colors  touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
                           sourceFilter === src
-                            ? "bg-[var(--card)] text-[var(--fg)] border-[#0a0a0a] dark:border-zinc-400 font-semibold shadow-xs"
+                            ? "bg-[var(--card)] text-[var(--fg)] border-[var(--fg)] font-semibold shadow-card"
                             : "bg-transparent border-transparent hover:border-[var(--border-1)] text-[var(--muted-foreground-1)]"
                         }`}
                       >
@@ -875,7 +875,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
                       key={session.id}
                       className={`border rounded-xl bg-[var(--card)] overflow-hidden transition-colors ${
                         expanded
-                          ? "border-[#0a0a0a] dark:border-zinc-500 shadow-xs"
+                          ? "border-[var(--fg)] shadow-card"
                           : "border-[var(--border-1)] hover:border-[var(--border-3)]"
                       }`}
                     >

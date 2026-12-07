@@ -63,7 +63,7 @@ function WizardShell({
             <DialogClose
               disabled={busy}
               aria-label="Close setup"
-              className="size-8 min-h-8 shrink-0 rounded-[var(--radius-button)] text-[var(--muted-foreground-2)] hover:bg-[var(--border-1)] hover:text-[var(--text)]"
+              className="size-8 min-h-8 shrink-0 rounded-button text-[var(--muted-foreground-2)] hover:bg-[var(--border-1)] hover:text-[var(--text)]"
             >
               ✕
             </DialogClose>
@@ -114,7 +114,7 @@ function Footer({
             type="button"
             onClick={() => setStep(step - 1)}
             disabled={saving}
-            className="rounded-[var(--radius-overlay)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 font-mono text-[12px] font-medium text-[var(--muted-foreground-2)] hover:border-[var(--border-2)] hover:text-[var(--text)]"
+            className="rounded-overlay border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 font-mono text-[12px] font-medium text-[var(--muted-foreground-2)] hover:border-[var(--border-2)] hover:text-[var(--text)]"
           >
             Back
           </button>
@@ -123,7 +123,7 @@ function Footer({
           type="button"
           onClick={() => (last ? void onFinish() : setStep(step + 1))}
           disabled={saving}
-          className="rounded-[var(--radius-button)] bg-[var(--primary)] px-4 py-1.5 font-mono text-[12px] font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition-colors hover:bg-[var(--primary)] active:translate-y-px"
+          className="rounded-button bg-[var(--primary)] px-4 py-1.5 font-mono text-[12px] font-semibold text-[var(--primary-text)] shadow-card transition-colors hover:bg-[var(--primary)] active:translate-y-px"
         >
           {last ? (activated ? "Finish" : "Close for now") : "Next"}
         </button>
@@ -395,7 +395,7 @@ export function FirstRunWizard({
       {step === 0 ? (
         <div>
           <p className="mb-2 text-[12px] text-[var(--muted-foreground-2)]">Start with a role and one task. Channels and model routing can wait.</p>
-          <button type="button" disabled={savingProgress} onClick={() => changeStep(3)} className="mb-3 rounded-[var(--radius-button)] bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--primary-text)]">Choose a role →</button>
+          <button type="button" disabled={savingProgress} onClick={() => changeStep(3)} className="mb-3 rounded-button bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--primary-text)]">Choose a role →</button>
           <ChannelRow
             name="GitHub"
             status={

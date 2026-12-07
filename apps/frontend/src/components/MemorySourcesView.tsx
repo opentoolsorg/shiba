@@ -62,7 +62,7 @@ const FIELD =
 const BUTTON =
   "border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--fg)] rounded-lg hover:bg-[var(--panel)] disabled:opacity-50 transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const PRIMARY =
-  "bg-[var(--fg)] text-[var(--bg)] px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shadow-xs touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "bg-[var(--fg)] text-[var(--bg)] px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shadow-card touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const KINDS: SourceKind[] = ["note", "document", "conversation", "reference", "other"];
 
 export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChange?: (counts: { sources: number }) => void; onNavigate?: (view: AppNavView) => void } = {}): JSX.Element {
@@ -401,7 +401,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
         }
         if (event.key === "Escape" && editing && !busy) resetForm();
       }}
-      className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-xs"
+      className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-card"
     >
       <h3 className="text-base font-semibold text-[var(--fg)]">{editing ? "Edit source" : "Add to memory"}</h3>
       {editingVersion !== null ? <p className="text-xs text-[var(--muted-foreground-1)]">Current source version: {editingVersion}. Saving corrections creates a new immutable version.</p> : null}
@@ -489,7 +489,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
       aria-label="Workspace memory sources"
       className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 text-[var(--ink)]"
     >
-      <header className="overflow-hidden border border-[var(--line)] bg-[var(--card)] shadow-[var(--shadow-card)]">
+      <header className="overflow-hidden border border-[var(--line)] bg-[var(--card)] shadow-card">
         <div className="flex items-center justify-between border-b border-[var(--border-1)] bg-[var(--surface-subtle)] px-4 py-2.5 text-xs font-mono text-[var(--muted-foreground-1)]">
           <span>WORKSPACE MEMORY · OWNER PRIVATE</span>
           <button className="text-[12px] underline hover:text-[var(--fg)] transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]" onClick={() => void load()} type="button">
@@ -546,7 +546,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
         setNotice(`Saved “${source.title}” as a private, versioned source.${redacted ? ` ${redacted} key-shaped value${redacted === 1 ? " was" : "s were"} redacted.` : ""}`);
       }} />
 
-      <form ref={uploadSection} tabIndex={-1} aria-label="Upload source file" onSubmit={(event) => void upload(event)} className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-xs">
+      <form ref={uploadSection} tabIndex={-1} aria-label="Upload source file" onSubmit={(event) => void upload(event)} className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-card">
         <h3 className="text-base font-semibold text-[var(--fg)]">Upload source file</h3>
         <p className="text-xs text-[var(--muted-foreground-1)]">TXT and Markdown only, UTF-8, at most 40000 bytes. PDF, Office, archives, HTML and SVG are unsupported. Files become ready after validation and private storage succeed. Recall expiry excludes text; original files remain stored until Delete.</p>
         <label className="text-xs font-medium text-[var(--muted-foreground-1)] flex flex-col gap-1.5">TXT or Markdown file
@@ -576,7 +576,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
           <form
             ref={recallSection} tabIndex={-1} aria-label="Recall from memory"
             onSubmit={(event) => void recall(event)}
-            className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-xs"
+            className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-card"
           >
             <h3 className="text-base font-semibold text-[var(--fg)]">Recall from memory</h3>
             <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
@@ -621,7 +621,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
                 hits.map((hit) => (
                   <article
                     key={hit.id}
-                    className="border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-3.5 shadow-xs"
+                    className="border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-3.5 shadow-card"
                   >
                     <div className="flex justify-between gap-2">
                       <h4 className="font-semibold text-[13px] text-[var(--fg)]">{hit.title}</h4>
@@ -655,7 +655,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
       <section
         ref={projectSection} tabIndex={-1}
         aria-label="Workspace projects"
-        className="flex flex-col gap-3 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-xs"
+        className="flex flex-col gap-3 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-card"
       >
         <div>
           <h3 className="text-base font-semibold text-[var(--fg)]">Project context</h3>
@@ -807,7 +807,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
               <article
                 key={source.id}
                 data-testid="memory-source-row"
-                className="border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-xs"
+                className="border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-card"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">

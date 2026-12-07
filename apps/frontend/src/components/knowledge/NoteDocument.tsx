@@ -38,7 +38,7 @@ export function NoteDocument({ editor, notes, title, loading, saveStatus, readOn
         {onToggleChat ? <button type="button" aria-label="Toggle note chat" aria-pressed={chatOpen} title="Toggle note chat" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={onToggleChat}><MessageSquare size={14} /></button> : null}
       </span>
     </header>
-    <div className="absolute bottom-5 right-5 z-30 flex max-w-[calc(100%-2.5rem)] items-center gap-1 overflow-x-auto rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-1.5 shadow-lg">
+    <div className="absolute bottom-5 right-5 z-30 flex max-w-[calc(100%-2.5rem)] items-center gap-1 overflow-x-auto rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-1.5 shadow-overlay">
       <button type="button" aria-label={formatOpen ? "Close formatting toolbar" : "Open formatting toolbar"} aria-expanded={formatOpen} title={formatOpen ? "Close formatting toolbar" : "Formatting"} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]" onClick={() => setFormatOpen((open) => !open)}>
         {formatOpen ? <ChevronRight size={16} /> : <Pencil size={16} />}
       </button>

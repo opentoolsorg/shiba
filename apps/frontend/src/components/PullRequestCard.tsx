@@ -108,7 +108,7 @@ export function PullRequestCard({
   };
 
   const panelClass =
-    "border border-[var(--border-1)] rounded-[10px] bg-[var(--bg)] p-4 flex flex-col gap-3";
+    "border border-[var(--border-1)] rounded-lg bg-[var(--bg)] p-4 flex flex-col gap-3";
 
   if (fetchState.kind === "loading") {
     return (
@@ -155,7 +155,7 @@ export function PullRequestCard({
     <section data-testid="pr-card" data-state="ready" className={panelClass}>
       <div className="flex items-center justify-between gap-2">
         <a className="min-h-11 inline-flex items-center text-sm font-medium text-[var(--fg)] underline underline-offset-4 break-words min-w-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]" href={url}>{title}</a>
-        <span className="text-xs font-medium border border-[var(--border-1)] px-2 py-0.5 rounded-[var(--radius-button)] shrink-0">
+        <span className="text-xs font-medium border border-[var(--border-1)] px-2 py-0.5 rounded-button shrink-0">
           {status?.state ?? "linked"}
         </span>
       </div>

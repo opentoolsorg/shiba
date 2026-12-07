@@ -61,7 +61,7 @@ function PairingModal({ pairing, onClose }: { pairing: PairingTokenResponse; onC
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop />
-      <DialogContent className="max-w-xl gap-4 rounded-xl border-[var(--border-1)] bg-[var(--card)] p-5 shadow-xl">
+      <DialogContent className="max-w-xl gap-4 rounded-xl border-[var(--border-1)] bg-[var(--card)] p-5 shadow-overlay">
         <div className="flex items-start justify-between gap-4">
           <div>
             <DialogTitle className="text-[var(--fg)]">Add computer</DialogTitle>
@@ -83,7 +83,7 @@ function PairingModal({ pairing, onClose }: { pairing: PairingTokenResponse; onC
             type="button"
             onClick={copy}
             disabled={expired}
-            className="h-8 px-3 rounded-lg text-xs font-medium bg-[var(--fg)] text-[var(--bg)] hover:bg-[#27272a] dark:hover:bg-zinc-200 transition-colors disabled:opacity-40"
+            className="h-8 px-3 rounded-lg text-xs font-medium bg-[var(--fg)] text-[var(--bg)] hover:opacity-90 transition-colors disabled:opacity-40"
           >
             Copy command
           </button>
@@ -240,7 +240,7 @@ export function RemoteAccessView(): JSX.Element {
               type="button"
               onClick={() => void connectThisComputer()}
               disabled={pairingBusy}
-              className="h-8 px-3 rounded-lg text-xs font-medium bg-[var(--fg)] text-[var(--bg)] hover:bg-[#27272a] dark:hover:bg-zinc-200 transition-colors disabled:opacity-40"
+              className="h-8 px-3 rounded-lg text-xs font-medium bg-[var(--fg)] text-[var(--bg)] hover:opacity-90 transition-colors disabled:opacity-40"
             >
               {pairingBusy ? "Connecting…" : "Connect this computer"}
             </button>
@@ -250,7 +250,7 @@ export function RemoteAccessView(): JSX.Element {
               type="button"
               onClick={() => void addComputer()}
               disabled={fleet.kind !== "ready" || pairingBusy}
-              className="h-8 px-3 rounded-lg text-xs font-medium bg-[var(--fg)] text-[var(--bg)] hover:bg-[#27272a] dark:hover:bg-zinc-200 transition-colors disabled:opacity-40"
+              className="h-8 px-3 rounded-lg text-xs font-medium bg-[var(--fg)] text-[var(--bg)] hover:opacity-90 transition-colors disabled:opacity-40"
             >
               {pairingBusy ? "Generating…" : "Add computer"}
             </button>
@@ -264,7 +264,7 @@ export function RemoteAccessView(): JSX.Element {
             <div className="pb-1 border-b border-[var(--border-1)]">
               <h3 id="connections-heading" className="text-sm font-semibold text-[var(--fg)]">Connections</h3>
             </div>
-            <div className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-xs grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="flex items-center gap-2">
                 <span
                   className={`size-2 rounded-full ${identity.kind === "ok" ? "bg-emerald-500" : identity.kind === "down" ? "bg-red-500" : "bg-zinc-400"}`}
@@ -356,7 +356,7 @@ export function RemoteAccessView(): JSX.Element {
                 {computers.map((c) => (
                   <li
                     key={c.machineId}
-                    className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-xs flex flex-col gap-2"
+                    className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card flex flex-col gap-2"
                   >
                     <div className="flex items-center gap-2">
                       <span className={`size-2 rounded-full shrink-0 ${STATUS_DOT[c.status]}`} title={c.status} aria-hidden="true" />
@@ -387,7 +387,7 @@ export function RemoteAccessView(): JSX.Element {
                         ))
                       )}
                     </div>
-                    <div className="flex justify-end gap-2 pt-1 border-t border-[#e4e4e7]/60 dark:border-zinc-800/60 mt-1">
+                    <div className="flex justify-end gap-2 pt-1 border-t border-[var(--border-1)] mt-1">
                       {confirmRevoke === c.machineId ? (
                         <>
                           <span className="text-[12px] text-red-500 self-center">Revoke {c.hostname}?</span>

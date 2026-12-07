@@ -37,7 +37,7 @@ export function ContextPanel({ title, actions, children, className = "", scope, 
       {beforeTitle}
       {showAreaNavigation ? <AppAreaNavigation /> : null}
       <div className="flex shrink-0 items-center justify-between min-h-12 px-4 py-2">
-        <h2 className="text-[13px] font-medium tracking-tight text-[var(--fg)]">{title}</h2>
+        <h2 className="text-[13px] font-medium text-[var(--fg)]">{title}</h2>
         <div className="panel-action-cluster flex items-center gap-1">{actions}</div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4">{children}</div>

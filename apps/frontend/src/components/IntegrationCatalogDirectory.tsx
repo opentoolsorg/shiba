@@ -193,11 +193,11 @@ const READINESS_TABS: ReadonlyArray<readonly [ReadinessFilter, string]> = [
 const VISIBLE_DOMAIN_CHIPS = 4;
 const HOME_CATEGORY_PREVIEW = 3;
 const ACTION =
-  "inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--text-link)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50";
+  "inline-flex min-h-11 shrink-0 items-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--text-link)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50";
 const PRIMARY_ACTION =
-  "inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-button)] bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] transition-opacity hover:opacity-90 disabled:opacity-50";
+  "inline-flex min-h-11 shrink-0 items-center rounded-button bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] transition-opacity hover:opacity-90 disabled:opacity-50";
 const TOOLBAR_BUTTON =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] disabled:opacity-50";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] disabled:opacity-50";
 
 function rowDomain(row: DisplayRow): IntegrationDomain | undefined {
   return row.providerItem?.domain ?? row.entry?.domain;
@@ -286,7 +286,7 @@ type CardProps = CardActions & { row: DisplayRow; titleAs?: "h4" | "h5" };
 /** Compact catalog card: identity, two-line summary, status, then actions on one footer line. */
 function IntegrationCard({ row, titleAs: Title = "h4", ...actions }: CardProps): JSX.Element {
   return (
-    <article data-testid={row.testId} className="flex min-w-0 flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
+    <article data-testid={row.testId} className="flex min-w-0 flex-col gap-3 rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card">
       <div className="flex min-w-0 items-start gap-3">
         <IntegrationLogo providerKey={row.providerItem?.providerKey ?? row.entry?.id ?? row.name} logoUrl={row.logoUrl} />
         <div className="min-w-0 flex-1">
@@ -308,7 +308,7 @@ function IntegrationCard({ row, titleAs: Title = "h4", ...actions }: CardProps):
 function FeaturedIntegrationCard({ row, titleAs: Title = "h4", ...actions }: CardProps): JSX.Element {
   const authTypes = row.providerItem?.authTypes?.filter(Boolean) ?? [];
   return (
-    <article data-testid={row.testId} className="flex min-w-0 flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-[var(--sh-card)]">
+    <article data-testid={row.testId} className="flex min-w-0 flex-col gap-4 rounded-card border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-card">
       <div className="flex min-w-0 items-start gap-3">
         <IntegrationLogo providerKey={row.providerItem?.providerKey ?? row.entry?.id ?? row.name} logoUrl={row.logoUrl} />
         <div className="min-w-0 flex-1">
@@ -319,7 +319,7 @@ function FeaturedIntegrationCard({ row, titleAs: Title = "h4", ...actions }: Car
       <p className="line-clamp-3 break-words text-sm leading-relaxed text-[var(--muted-foreground-2)]">{row.description}</p>
       <RowStatus row={row} />
       {authTypes.length > 0 ? (
-        <p className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-[12px] leading-relaxed text-[var(--muted-foreground-1)]">
+        <p className="rounded-button border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-[12px] leading-relaxed text-[var(--muted-foreground-1)]">
           <span className="font-medium text-[var(--fg)]">Data access:</span> signs in with {authTypes.join(", ")}. Employees get no access until you grant it.
         </p>
       ) : null}
@@ -376,7 +376,7 @@ function IntegrationSection({
       <SectionHeading id={id} title={title} count={rows.length} hint={hint} />
       <div className={featured ? "grid gap-3 md:grid-cols-2" : CARD_GRID}>
         {visible.length === 0 ? (
-          <p className="col-span-full rounded-[var(--radius-card)] border border-dashed border-[var(--border-1)] px-4 py-6 text-center text-sm text-[var(--muted-foreground-2)]">{emptyLabel}</p>
+          <p className="col-span-full rounded-card border border-dashed border-[var(--border-1)] px-4 py-6 text-center text-sm text-[var(--muted-foreground-2)]">{emptyLabel}</p>
         ) : (
           visible.map((row) => <Card key={row.key} row={row} {...actions} />)
         )}
@@ -616,7 +616,7 @@ function ScopedIntegrationCatalogDirectory({
   let results: JSX.Element;
   if (!isHome && !catalogLoading && allRows.length === 0) {
     results = (
-      <section aria-labelledby="integration-empty-title" className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-[var(--border-1)] bg-[var(--card)] px-6 py-14 text-center">
+      <section aria-labelledby="integration-empty-title" className="flex flex-col items-center rounded-card border border-dashed border-[var(--border-1)] bg-[var(--card)] px-6 py-14 text-center">
         <span className="mb-3 inline-flex size-11 items-center justify-center rounded-xl bg-[var(--panel)] text-[var(--muted-foreground-2)]"><Search className="size-5" aria-hidden="true" /></span>
         <h3 id="integration-empty-title" className="text-sm font-semibold text-[var(--fg)]">{trimmedSearch ? `No integrations match “${trimmedSearch}”` : "No integrations match these filters"}</h3>
         <p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--muted-foreground-2)]">Check the spelling, pick another category, or open the provider catalog for every available service.</p>
@@ -633,7 +633,7 @@ function ScopedIntegrationCatalogDirectory({
         <section aria-labelledby="integration-section-discover" className="flex flex-col gap-6">
           <SectionHeading id="integration-section-discover" title="Discover and set up" count={supportedRows.length} hint={discoverHint} />
           {homeCategories.length === 0 ? (
-            <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border-1)] px-4 py-6 text-center text-sm text-[var(--muted-foreground-2)]">{catalogLoading ? "Checking additional provider entries…" : "No supported integrations yet. Review the reference catalog below."}</p>
+            <p className="rounded-card border border-dashed border-[var(--border-1)] px-4 py-6 text-center text-sm text-[var(--muted-foreground-2)]">{catalogLoading ? "Checking additional provider entries…" : "No supported integrations yet. Review the reference catalog below."}</p>
           ) : homeCategories.map(({ key, rows }) => {
             const label = key === "other" ? "More apps" : DOMAIN_LABELS[key];
             const limit = key === "other" ? availableVisible : HOME_CATEGORY_PREVIEW;
@@ -695,7 +695,7 @@ function ScopedIntegrationCatalogDirectory({
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search HubSpot, Slack, Stripe…"
-                className="h-12 w-full rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] pl-10 pr-3 text-sm text-[var(--fg)] outline-none focus:border-[var(--accent-border)]"
+                className="h-12 w-full rounded-button border border-[var(--border-1)] bg-[var(--card)] pl-10 pr-3 text-sm text-[var(--fg)] outline-none focus:border-[var(--accent-border)]"
                 aria-label="Search integrations"
               />
             </label>
@@ -708,7 +708,7 @@ function ScopedIntegrationCatalogDirectory({
             {mergedRows.length} apps · {connectedTotal} connected · {readyTotal} ready to connect
           </p>
           {providerHealth ? (
-            <p className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--muted-foreground-2)]">
+            <p className="rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--muted-foreground-2)]">
               {providerHealth.message ??
                 (providerHealth.status === "healthy" ? "Service reports healthy. App accounts, live actions and employee grants require separate verification." : "The connector provider is not ready. Ask the operator to verify provider credentials and OAuth app setup.")}
             </p>

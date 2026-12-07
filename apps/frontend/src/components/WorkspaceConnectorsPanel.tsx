@@ -262,7 +262,7 @@ function OwnedAppAccounts({
                   key={connection.id}
                   id={`app-account-${connection.providerKey}`}
                   tabIndex={-1}
-                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--line)] p-4 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-card border border-[var(--line)] p-4 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2"><IntegrationLogo providerKey={connection.providerKey} /><h4 className="break-words text-sm font-semibold">{connection.providerKey}</h4></div>
@@ -308,7 +308,7 @@ function OwnedAppAccounts({
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-[var(--muted-foreground-1)]">Discover</p>
-              <h3 className="mt-1 text-xl font-semibold tracking-[-0.015em]">Integration catalog</h3>
+              <h3 className="mt-1 text-xl font-semibold">Integration catalog</h3>
               <p className="mt-1 text-sm text-[var(--ink-2)]">Browse reference integrations below, or open the provider catalog for all available services.</p>
             </div>
             <a className={BUTTON} href="/settings/?tab=integrations&integration=mcp">Set up MCP servers</a>

@@ -81,7 +81,7 @@ export function WorkLeftPanel({
       </div>
       <AppAreaNavigation />
       <div className="flex shrink-0 items-center justify-between px-1">
-        <h2 className="text-[14px] font-semibold tracking-tight">Work</h2>
+        <h2 className="text-[14px] font-semibold">Work</h2>
         {onSearch ? (
           <button
             type="button"

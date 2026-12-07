@@ -174,10 +174,10 @@ export function AccountSettings({
           <label className="text-[12px] font-semibold text-[var(--muted-foreground-2)]">
             Display name
             <input value={name} onChange={(event) => setName(event.target.value)}
-              className="mt-1 w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)]" />
+              className="mt-1 w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)]" />
           </label>
           <button type="button" disabled={savingProfile} onClick={() => void saveProfile()}
-            className="self-start min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
+            className="self-start min-h-11 rounded-button border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
             {savingProfile ? "Saving…" : "Save profile"}
           </button>
           {profileNotice ? <p className="text-xs text-[var(--muted-foreground-2)]">{profileNotice}</p> : null}
@@ -189,13 +189,13 @@ export function AccountSettings({
         <div className="flex flex-col gap-2 px-4 py-3">
           <input type="password" autoComplete="current-password" placeholder="Current password" aria-label="Current password" value={currentPassword}
             onChange={(event) => setCurrentPassword(event.target.value)}
-            className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm" />
+            className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm" />
           <input type="password" autoComplete="new-password" placeholder="New password" aria-label="New password" value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
-            className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm" />
+            className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm" />
           <button type="button" disabled={changingPassword || !currentPassword || newPassword.length < 8}
             onClick={() => void changePassword()}
-            className="self-start min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
+            className="self-start min-h-11 rounded-button border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
             {changingPassword ? "Updating…" : "Change password"}
           </button>
           {passwordNotice ? <p className="text-xs text-[var(--muted-foreground-2)]">{passwordNotice}</p> : null}
@@ -215,7 +215,7 @@ export function AccountSettings({
                   <div className="truncate text-[12px] text-[var(--muted-foreground-2)]">{session.ipAddress ?? "Unknown network"}</div>
                 </div>
                 <button type="button" disabled={revoking === session.token} onClick={() => void revokeSession(session.token)}
-                  className="shrink-0 min-h-9 rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 text-[12px] font-semibold disabled:opacity-60">
+                  className="shrink-0 min-h-9 rounded-button border border-[var(--border-1)] px-2 text-[12px] font-semibold disabled:opacity-60">
                   {revoking === session.token ? "Revoking…" : "Revoke"}
                 </button>
               </li>
@@ -230,7 +230,7 @@ export function AccountSettings({
           <div className="flex flex-wrap gap-2 px-4 py-3">
             {socialProviders.map((provider) => (
               <button key={provider} type="button" disabled={linking !== null} onClick={() => void linkSocial(provider)}
-                className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
+                className="min-h-11 rounded-button border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
                 {linking === provider ? "Opening…" : `Link ${provider === "google" ? "Google" : "Slack"}`}
               </button>
             ))}
@@ -253,7 +253,7 @@ export function AccountSettings({
             Verification status is shown after you open the link in the email. A verified sender must be configured before a verification email can be sent.
           </p>
           <button type="button" disabled={verification === "sending" || !identity.agent.includes("@")} onClick={() => void resendVerification()}
-            className="self-start min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
+            className="self-start min-h-11 rounded-button border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
             {verification === "sending" ? "Sending…" : "Resend verification email"}
           </button>
           {verification === "sent" ? <p role="status" className="text-xs text-[var(--muted-foreground-2)]">Verification email requested. Check your inbox and open the link.</p> : null}
@@ -265,7 +265,7 @@ export function AccountSettings({
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="text-xs text-[var(--muted-foreground-2)]">Sign out of this dashboard session.</div>
           <button type="button" onClick={() => void signOut()} disabled={signingOut}
-            className="shrink-0 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] bg-[var(--destructive-soft)] px-3 py-1.5 text-[12px] font-semibold text-[var(--destructive)] disabled:opacity-60">
+            className="shrink-0 rounded-button border border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] bg-[var(--destructive-soft)] px-3 py-1.5 text-[12px] font-semibold text-[var(--destructive)] disabled:opacity-60">
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
         </div>

@@ -181,10 +181,10 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
   return (
     <section aria-labelledby={titleId} hidden={idle} data-browser-expanded={active && expanded ? "" : undefined}
       className={active
-        ? "mx-3 mt-3 max-h-[35dvh] min-w-0 shrink-0 overflow-y-auto overscroll-contain rounded-[var(--radius-card-sm)] border border-[var(--border-1)] bg-[var(--card)] sm:mx-5 sm:max-h-[44dvh] xl:mx-8"
+        ? "mx-3 mt-3 max-h-[35dvh] min-w-0 shrink-0 overflow-y-auto overscroll-contain rounded-lg border border-[var(--border-1)] bg-[var(--card)] sm:mx-5 sm:max-h-[44dvh] xl:mx-8"
         : "mx-3 mt-2 min-w-0 shrink-0 overflow-hidden sm:mx-5 xl:mx-8"}>
       <div className={active
-        ? "sticky top-0 z-[1] flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-[var(--card)] px-3 py-2"
+        ? "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-[var(--card)] px-3 py-2"
         : "flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 py-1"}>
         <div className={active ? "flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1" : "flex min-w-0 flex-1 items-center gap-x-2 gap-y-1"}>
           <h2 id={titleId} className={active

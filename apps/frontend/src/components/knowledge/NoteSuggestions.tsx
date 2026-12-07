@@ -125,7 +125,7 @@ export function NoteSuggestions({ editor, notes }: { editor: Editor; notes: Know
   const rowClass = (selected: boolean) => `flex w-full items-center gap-2.5 rounded-md p-1 text-left ${selected ? "bg-[var(--surface-subtle)]" : "hover:bg-[var(--surface-subtle)]"}`;
   return createPortal(
     <div ref={menuRef} data-testid={trigger.kind === "/" ? "note-slash-menu" : "note-mention-menu"}
-      className="fixed z-50 max-h-[340px] w-[300px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-1 text-[13px] shadow-lg"
+      className="fixed z-50 max-h-[340px] w-[300px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-1 text-[13px] shadow-overlay"
       style={{ top: trigger.top, left: trigger.left }} onMouseDown={(event) => event.preventDefault()}>
       {trigger.kind === "/" ? <ListboxRoot activation="manual" aria-label="Insert block" value={matchingBlocks[index]?.[0] ?? null} onValueChange={() => undefined}>
         {trigger.query && <p className="border-b border-[var(--border-1)] px-2 py-1.5 text-xs text-[var(--muted-foreground-2)]">Filter: {trigger.query}</p>}

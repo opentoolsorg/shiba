@@ -76,7 +76,7 @@ export function AgentsView({ workspace, sidebarCollapsed, onToggleSidebar }: { w
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mx-auto flex max-w-5xl flex-col gap-6">
           <section aria-label="About MCP" className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-xl"><h3 className="text-lg font-medium tracking-tight">Bring Shiba to your tools.</h3><p className="mt-2 text-[13px] leading-relaxed text-[var(--muted-foreground-2)]">Configure an MCP client to use Shiba’s gateway with a scoped agent token. These are technical client credentials, not your reusable employee agents.</p></div>
+            <div className="max-w-xl"><h3 className="text-lg font-medium">Bring Shiba to your tools.</h3><p className="mt-2 text-[13px] leading-relaxed text-[var(--muted-foreground-2)]">Configure an MCP client to use Shiba’s gateway with a scoped agent token. These are technical client credentials, not your reusable employee agents.</p></div>
             <span className="rounded-full border border-[var(--border-1)] bg-[var(--section)] px-3 py-1.5 text-xs text-[var(--muted-foreground-2)]">Connection not verified</span>
           </section>
           {error ? <p role="alert" className="rounded-lg bg-[var(--destructive-soft)] p-3 text-sm text-[var(--fg)]">{error}</p> : null}

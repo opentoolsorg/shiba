@@ -123,7 +123,7 @@ function FounderLibraryContent({ workspaceId, actorId, canManage, savedSkills, o
   };
 
   return (
-    <section aria-labelledby="founder-skill-library-heading" className="rounded-[var(--radius-button)] border border-[var(--border-2)] bg-[var(--section)] p-4 flex flex-col gap-3">
+    <section aria-labelledby="founder-skill-library-heading" className="rounded-button border border-[var(--border-2)] bg-[var(--section)] p-4 flex flex-col gap-3">
       <div>
         <h3 id="founder-skill-library-heading" className="text-sm font-semibold text-[var(--fg)]">Founder skill library</h3>
         <p className="text-xs text-[var(--muted-foreground-2)] mt-1">Six setup templates. Install draft instructions and review current versions. Private review drafts never execute work. Workspace app action plans schedule one fixed action for separate human review and requester execution; they do not generate the template's full report or Slack digest. Audited scheduled reads and future Slack delivery use separate opt-in setup and consent.</p>
@@ -134,7 +134,7 @@ function FounderLibraryContent({ workspaceId, actorId, canManage, savedSkills, o
       {skills === null ? <p className="text-xs text-[var(--muted-foreground-2)]">Loading library…</p> : (
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {visibleSkills?.map((skill) => (
-            <li key={skill.id} className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-3 flex flex-col gap-2">
+            <li key={skill.id} className="rounded-button border border-[var(--border-1)] bg-[var(--card)] p-3 flex flex-col gap-2">
               <span className="text-xs font-semibold text-[var(--fg)]">{skill.name}</span>
               <p className="text-[12px] text-[var(--muted-foreground-2)] leading-relaxed flex-1">{skill.description}</p>
               <p className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Suggested cadence: {skill.schedule.label} · configure separately</p>

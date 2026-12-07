@@ -49,7 +49,7 @@ function CommandDialogOpen({
         initialFocus="input"
         finalFocus={() => (opener?.isConnected ? opener : null)}
         aria-label={label}
-        className={`fixed left-1/2 top-[15vh] z-50 w-[calc(100%-2rem)] -translate-x-1/2 overflow-hidden rounded-[var(--radius-button)] p-0 ${wide ? "max-w-xl" : "max-w-md"}`}
+        className={`fixed left-1/2 top-[15vh] z-50 w-[calc(100%-2rem)] -translate-x-1/2 overflow-hidden rounded-button p-0 ${wide ? "max-w-xl" : "max-w-md"}`}
       >
         {children}
         <DialogClose className="min-h-11 w-full border-t border-[var(--border-1)] px-4 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">

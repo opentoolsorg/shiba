@@ -83,7 +83,7 @@ export function ShortcutsDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop />
-      <DialogContent className="max-w-lg rounded-xl border-[var(--border-1)] bg-[var(--card)] shadow-xl">
+      <DialogContent className="max-w-lg rounded-xl border-[var(--border-1)] bg-[var(--card)] shadow-overlay">
         <DialogHeader className="border-[var(--border-1)]">
           <div>
             <DialogTitle className="text-[var(--fg)]">
@@ -109,7 +109,7 @@ export function ShortcutsDialog({
               <h4 className="text-[12px] font-semibold text-[var(--muted-foreground-1)] mb-2">
                 {group.group}
               </h4>
-              <ul className="divide-y divide-[#e4e4e7]/60 dark:divide-zinc-800/60 rounded-lg border border-[var(--border-1)] bg-[var(--panel)]">
+              <ul className="divide-y divide-[var(--border-1)] rounded-lg border border-[var(--border-1)] bg-[var(--panel)]">
                 {group.items.map((row) => (
                   <li
                     key={row.id}
@@ -118,7 +118,7 @@ export function ShortcutsDialog({
                     <span className="text-[var(--fg)]">
                       {row.label}
                     </span>
-                    <kbd className="inline-flex items-center justify-center min-w-6 px-1.5 py-0.5 font-mono text-[12px] font-medium text-[var(--fg)] bg-[var(--card)] border border-[var(--border-1)] rounded shadow-2xs">
+                    <kbd className="inline-flex items-center justify-center min-w-6 px-1.5 py-0.5 font-mono text-[12px] font-medium text-[var(--fg)] bg-[var(--card)] border border-[var(--border-1)] rounded shadow-card">
                       {row.keys}
                     </kbd>
                   </li>
@@ -129,7 +129,7 @@ export function ShortcutsDialog({
         </DialogBody>
 
         <DialogFooter className="border-[var(--border-1)] bg-[var(--panel)] px-5 py-3">
-          <DialogClose className="min-h-11 rounded-lg bg-[var(--fg)] px-3.5 text-xs font-medium text-[var(--bg)] transition-colors hover:bg-[#27272a] dark:hover:bg-zinc-200">
+          <DialogClose className="min-h-11 rounded-lg bg-[var(--fg)] px-3.5 text-xs font-medium text-[var(--bg)] transition-colors hover:opacity-90">
             Done
           </DialogClose>
         </DialogFooter>

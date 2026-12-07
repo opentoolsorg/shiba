@@ -92,11 +92,11 @@ export interface CapabilityMarketplaceCatalogProps {
 
 function LogoTile({ name, logo }: { name: string; logo: MarketplaceLogo }): JSX.Element {
   if (logo.kind === "node") {
-    return <span className="inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border-1)] bg-[var(--card)]">{logo.node}</span>;
+    return <span className="inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-1)] bg-[var(--card)]">{logo.node}</span>;
   }
   const Icon = logo.icon;
   return (
-    <span aria-hidden="true" className="inline-flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--panel)] text-[var(--fg)]">
+    <span aria-hidden="true" className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--panel)] text-[var(--fg)]">
       <Icon className="size-[18px]" strokeWidth={1.6} />
     </span>
   );
@@ -131,7 +131,7 @@ function MarketplaceGrid({ entries, onSelect }: { entries: MarketplaceEntry[]; o
 }
 
 function SectionView({ title, count, onOpen, children }: { title: string; count?: number; onOpen?: () => void; children: ReactNode }): JSX.Element {
-  const heading = <h2 className="text-base font-semibold tracking-[-0.01em] text-[var(--fg)]">{title}</h2>;
+  const heading = <h2 className="text-base font-semibold text-[var(--fg)]">{title}</h2>;
   return (
     <section className="pt-[22px]">
       {onOpen ? (
@@ -200,7 +200,7 @@ function MarketplaceDetail({ entry, onClose }: { entry: MarketplaceEntry; onClos
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop className="bg-black/35" />
-      <DialogContent className="max-w-xl rounded-2xl p-5 shadow-[var(--sh-card)]">
+      <DialogContent className="max-w-xl rounded-2xl p-5 shadow-card">
         <div className="flex items-start gap-3">
           <LogoTile name={entry.name} logo={entry.logo} />
           <div className="min-w-0 flex-1">
@@ -410,7 +410,7 @@ export function CapabilityMarketplaceCatalog({
         <span className="mb-3.5 inline-flex size-11 items-center justify-center rounded-xl bg-[var(--panel)] text-[var(--muted-foreground-2)]"><Sparkles className="size-5" aria-hidden="true" /></span>
         <h3 className="text-[15px] font-semibold">No installed skills yet</h3>
         <p className="mt-1 max-w-[380px] text-[13px] leading-normal text-[var(--muted-foreground-2)]">Installed skills appear here as drafts. Connected apps, MCP servers, memory and employees remain managed in their own explicit surfaces.</p>
-        <button type="button" onClick={() => setTab("browse")} className="mt-4 min-h-9 rounded-[10px] border border-[var(--border-1)] px-3 text-[13px] font-medium hover:bg-[var(--panel)]">Browse capabilities</button>
+        <button type="button" onClick={() => setTab("browse")} className="mt-4 min-h-9 rounded-lg border border-[var(--border-1)] px-3 text-[13px] font-medium hover:bg-[var(--panel)]">Browse capabilities</button>
       </div>
     );
   }
@@ -425,18 +425,18 @@ export function CapabilityMarketplaceCatalog({
             </button>
           ) : null}
           <div className="min-w-0">
-            <h1 className="text-[22px] font-semibold leading-8 tracking-[-0.015em] text-[var(--fg)]">{inCategory ? openSection!.title : "Capability marketplace"}</h1>
+            <h1 className="text-[22px] font-semibold leading-8 text-[var(--fg)]">{inCategory ? openSection!.title : "Capability marketplace"}</h1>
             <p className="mt-0.5 text-sm text-[var(--muted-foreground-2)]">{inCategory ? `${openSection!.entries.length} entries` : `${scopeLabel} discovery for employees, skills, MCP servers, connectors and memory.`}</p>
           </div>
         </div>
         <div className="flex w-full shrink-0 items-center gap-2 pt-0.5 lg:w-auto">
           <div className="relative flex flex-1 items-center lg:w-60 lg:flex-none">
             <Search className="pointer-events-none absolute left-[11px] size-[15px] text-[var(--muted-foreground-2)]" aria-hidden="true" />
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search capabilities" aria-label="Search capabilities" className="h-9 w-full rounded-[10px] border border-[var(--border-1)] bg-transparent pl-[33px] pr-[30px] text-[13px] text-[var(--fg)] outline-none focus:border-[var(--primary)]" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search capabilities" aria-label="Search capabilities" className="h-9 w-full rounded-lg border border-[var(--border-1)] bg-transparent pl-[33px] pr-[30px] text-[13px] text-[var(--fg)] outline-none focus:border-[var(--primary)]" />
             {query ? <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 inline-flex size-6 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--panel)]"><X className="size-3.5" aria-hidden="true" /></button> : null}
           </div>
           <Menu>
-            <MenuTrigger className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border-1)] bg-[var(--button)] px-0 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--button-hover)] md:w-auto md:px-3 md:justify-start" aria-label="Add capability">
+            <MenuTrigger className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-1)] bg-[var(--button)] px-0 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--button-hover)] md:w-auto md:px-3 md:justify-start" aria-label="Add capability">
               <Plus className="size-[15px]" aria-hidden="true" /><span className="hidden md:inline">Add</span><ChevronDown className="-ml-px hidden size-[13px] text-[var(--muted-foreground-2)] md:inline" aria-hidden="true" />
             </MenuTrigger>
             <MenuContent align="end" sideOffset={4} className="min-w-48">
@@ -459,7 +459,7 @@ export function CapabilityMarketplaceCatalog({
           ))}
         </SegmentedControlRoot>
       ) : null}
-      {notice ? <p role="status" className="mb-3 rounded-[10px] border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--muted-foreground-1)]">{notice}</p> : null}
+      {notice ? <p role="status" className="mb-3 rounded-lg border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--muted-foreground-1)]">{notice}</p> : null}
       {skillsLoading && !q && !inCategory && tab === "browse" ? <p className="text-xs text-[var(--muted-foreground-2)]">Loading curated skills…</p> : null}
       {body}
       {selected ? <MarketplaceDetail entry={selected} onClose={() => setSelected(null)} /> : null}

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from "react";
 import { BootstrapVerificationError, confirmBootstrapVerification, getBootstrapVerificationStatus, requestBootstrapVerification, type BootstrapVerificationStatus } from "../bootstrap-verification-client";
 
-const button = "min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 text-sm disabled:opacity-50";
+const button = "min-h-11 rounded-button border border-[var(--border-1)] px-3 text-sm disabled:opacity-50";
 const safeError = (error: unknown) => error instanceof BootstrapVerificationError ? error.message : "Verification could not be reached. Try again after checking your account.";
 
 export function BootstrapVerificationPanel({ identityKey, onVerified }: { identityKey: string; onVerified?: () => void }): JSX.Element {
@@ -43,7 +43,7 @@ function VerificationPanel({ onVerified }: { onVerified?: () => void }): JSX.Ele
     } }
     finally { if (scope.current === controller && !controller.signal.aborted) setPending(false); }
   };
-  return <section aria-label="Bootstrap email verification" className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-4 text-sm">
+  return <section aria-label="Bootstrap email verification" className="rounded-button border border-[var(--border-1)] bg-[var(--card)] p-4 text-sm">
     <h3 className="font-semibold">Verify your dashboard email</h3>
     <p className="mt-2 text-[var(--muted-foreground-2)]">Verification enables features that require confirmed email ownership. Existing dashboard access stays available.</p>
     {status ? <p className="mt-2 break-all">{status.email} · {status.emailVerified ? "Verified" : "Not verified"}</p> : pending ? <p role="status">Checking account verification…</p> : null}
@@ -86,7 +86,7 @@ export function BootstrapVerificationCallback(): JSX.Element {
     finally { if (request.current === controller && !controller.signal.aborted) { secret.current = null; setReady(false); setPending(false); } }
   };
   return <main className="flex min-h-dvh items-center justify-center bg-[var(--bg)] p-4 text-[var(--fg)]">
-    <section className="w-full max-w-md rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-6">
+    <section className="w-full max-w-md rounded-button border border-[var(--border-1)] bg-[var(--card)] p-6">
       <h1 className="text-xl font-semibold">Confirm your dashboard email</h1>
       <p className="mt-3 text-sm">This verifies only the existing account named by your email link. It does not sign you in or change permissions.</p>
       {verified ? <p role="status" className="mt-3">Email verified. Sign in or refresh your dashboard verification status.</p>

@@ -44,7 +44,7 @@ const backdropClass =
   "fixed inset-0 z-50 bg-[var(--scrim)] transition-opacity duration-150 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
 
 const contentVisualClass =
-  "flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg flex-col overflow-hidden rounded-[var(--radius-overlay)] border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] shadow-[var(--sh-overlay)] outline-none transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
+  "flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg flex-col overflow-hidden rounded-overlay border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] shadow-overlay outline-none transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
 const contentCenterClass = "fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2";
 
 export function DialogTrigger({ className, ...props }: TriggerProps): JSX.Element {
@@ -75,7 +75,7 @@ export function DialogIconClose({ className, "aria-label": ariaLabel = "Close", 
   return (
     <DialogClose
       aria-label={ariaLabel}
-      className={cx("flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-button)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--secondary-hover)] hover:text-[var(--fg)]", className)}
+      className={cx("flex size-11 shrink-0 items-center justify-center rounded-button text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--secondary-hover)] hover:text-[var(--fg)]", className)}
       {...props}
     >
       <X aria-hidden="true" className="size-4" />

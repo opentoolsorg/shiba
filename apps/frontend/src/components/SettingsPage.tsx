@@ -510,7 +510,7 @@ function SettingsOverview({
     ["appearance", "Appearance"], ["notifications", "Notifications"], ["api-keys", "API keys"], ["archived", "Archived"], ["environments", "Environments"],
     ["sandbox", "Sandbox"], ["slack", "Slack"], ["admin", "Admin"], ["deployment", "Deployment"],
   ];
-  const actionClass = "inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-semibold text-[var(--fg)] transition-colors hover:bg-[var(--button-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  const actionClass = "inline-flex min-h-11 items-center gap-1.5 rounded-button border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-semibold text-[var(--fg)] transition-colors hover:bg-[var(--button-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
   return (
     <div className="flex flex-col gap-6">
@@ -540,11 +540,11 @@ function SettingsOverview({
               <li key={category.id} className="min-w-0">
                 <article
                   aria-labelledby={headingId}
-                  className="flex h-full flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-[var(--sh-card)] transition-colors hover:border-[var(--border-3)]"
+                  className="flex h-full flex-col gap-3 rounded-card border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-card transition-colors hover:border-[var(--border-3)]"
                 >
                   <span
                     aria-hidden="true"
-                    className="flex size-9 touch:size-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] text-[var(--fg)]"
+                    className="flex size-9 touch:size-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--panel)] text-[var(--fg)]"
                   >
                     <Icon className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
                   </span>
@@ -581,7 +581,7 @@ function SettingsOverview({
       <section
         role="note"
         aria-labelledby="settings-approval-boundary"
-        className="flex gap-3 rounded-[var(--radius-card)] border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] p-4 sm:p-5"
+        className="flex gap-3 rounded-card border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] p-4 sm:p-5"
       >
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" strokeWidth={1.8} aria-hidden="true" />
         <div className="min-w-0">

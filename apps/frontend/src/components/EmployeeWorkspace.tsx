@@ -30,8 +30,8 @@ const TABS = [["conversation", "Conversation"], ["goals", "Goals"], ["role", "Ro
 type TabId = (typeof TABS)[number][0];
 
 const MUTED = "text-[var(--muted-foreground-2)]";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
-const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
 type PolicyState = { status: "loading" } | { status: "failed" } | { status: "ready"; tools: string[] };
 
@@ -84,7 +84,7 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
     <header className="flex items-center gap-4">
       <AgentAvatar id={employee.slug} name={config.name} mascotPreset={config.mascotPreset} look={config.look} avatar={config.avatar} role={role} size={56} decorative />
       <div className="min-w-0">
-        <h2 className="break-words font-[family-name:var(--font-display)] text-xl font-semibold tracking-tight text-[var(--fg)]">{config.name}</h2>
+        <h2 className="break-words font-[family-name:var(--font-display)] text-xl font-semibold text-[var(--fg)]">{config.name}</h2>
         <p className={`text-xs ${MUTED}`}>{[config.title, employeeRoleLabel(role)].filter(Boolean).join(" · ")}</p>
         {department && department.toLowerCase() !== employeeRoleLabel(role).toLowerCase() ? <p className={`text-xs capitalize ${MUTED}`}>{department} department</p> : null}
         <p className={`mt-1 text-xs ${MUTED}`}>acts as: {actorId ?? "the invoking member"} · tools: {toolAuthority}</p>
@@ -107,7 +107,7 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
         <div><dt className={MUTED}>Reports to</dt><dd>{manager ?? "Not set"}</dd></div>
       </dl> : null}
       {tab === "work" ? <>
-        {recentWork.length === 0 ? <p className={`text-xs ${MUTED}`}>No recent assigned work is visible in this scope.</p> : <ul aria-label="Recent work" className="flex flex-col gap-2">{recentWork.map((task) => <li key={task.id} className="rounded-[var(--radius-button)] border border-[var(--border-1)] p-3"><p className="break-words text-sm font-medium text-[var(--fg)]">{task.title}</p><p className={`mt-1 text-xs ${MUTED}`}>{task.status} · updated {formatTimeAgo(task.updatedAt)}</p></li>)}</ul>}
+        {recentWork.length === 0 ? <p className={`text-xs ${MUTED}`}>No recent assigned work is visible in this scope.</p> : <ul aria-label="Recent work" className="flex flex-col gap-2">{recentWork.map((task) => <li key={task.id} className="rounded-button border border-[var(--border-1)] p-3"><p className="break-words text-sm font-medium text-[var(--fg)]">{task.title}</p><p className={`mt-1 text-xs ${MUTED}`}>{task.status} · updated {formatTimeAgo(task.updatedAt)}</p></li>)}</ul>}
       </> : null}
       {tab === "memory" ? <>
         <p className={`text-xs ${MUTED}`}>Memory is scoped. This page never widens personal, employee, or team memory access.</p>
@@ -131,7 +131,7 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
         {onOpenToolPolicy && !workspaceId ? <div><button type="button" className={ACTION} onClick={() => onOpenToolPolicy(employee.id)}>Manage access</button></div> : null}
       </> : null}
       {tab === "runs" ? <>
-        {employeeRuns.length === 0 ? <p className={`text-xs ${MUTED}`}>No runs are visible for this employee in the current scope.</p> : <ul aria-label="Employee runs" className="flex flex-col gap-2">{employeeRuns.map((run) => <li key={run.runId} className="rounded-[var(--radius-button)] border border-[var(--border-1)] p-3"><p className="break-words text-sm font-medium text-[var(--fg)]">{run.task}</p><p className={`mt-1 text-xs ${MUTED}`}>{statusLabel(run.status)} · updated {formatTimeAgo(run.updatedAt)}</p>{onInspectRun ? <button type="button" className={`mt-2 ${ACTION}`} onClick={() => onInspectRun(run.runId)}>Open evidence bundle</button> : null}</li>)}</ul>}
+        {employeeRuns.length === 0 ? <p className={`text-xs ${MUTED}`}>No runs are visible for this employee in the current scope.</p> : <ul aria-label="Employee runs" className="flex flex-col gap-2">{employeeRuns.map((run) => <li key={run.runId} className="rounded-button border border-[var(--border-1)] p-3"><p className="break-words text-sm font-medium text-[var(--fg)]">{run.task}</p><p className={`mt-1 text-xs ${MUTED}`}>{statusLabel(run.status)} · updated {formatTimeAgo(run.updatedAt)}</p>{onInspectRun ? <button type="button" className={`mt-2 ${ACTION}`} onClick={() => onInspectRun(run.runId)}>Open evidence bundle</button> : null}</li>)}</ul>}
       </> : null}
       {tab === "outputs" ? <>
         <p className={`text-xs ${MUTED}`}>Outputs and handoffs are listed in the Outputs page.</p>

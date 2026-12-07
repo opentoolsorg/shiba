@@ -101,7 +101,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
   return (
     <Dialog defaultOpen onOpenChange={(next) => { if (!next) onCancel(); }} dismissible={!busy}>
       <DialogBackdrop className="bg-[var(--overlay)]" />
-      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-none shadow-[var(--sh-sheet)]">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-none shadow-sheet">
         <DialogHeader className="px-4 py-3">
           <div className="min-w-0">
             <DialogTitle className="text-balance text-[15px] leading-tight">Edit avatar</DialogTitle>

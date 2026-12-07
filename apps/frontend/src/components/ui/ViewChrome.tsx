@@ -12,7 +12,7 @@ export function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onT
         onClick={onToggle}
         aria-label={label}
         aria-expanded={!collapsed}
-        className="hidden size-7 touch:size-11 shrink-0 items-center justify-center rounded-md text-[var(--icon-muted,#71717a)] transition-colors hover:bg-[var(--secondary,rgba(0,0,0,0.05))] hover:text-[var(--fg,#0a0a0a)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] lg:flex"
+        className="hidden size-7 touch:size-11 shrink-0 items-center justify-center rounded-md text-[var(--icon-muted)] transition-colors hover:bg-[var(--secondary,rgba(0,0,0,0.05))] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] lg:flex"
       >
         <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
       </button>
@@ -30,9 +30,9 @@ export function Breadcrumbs({ crumbs, count, heading = false }: { crumbs: readon
           const Crumb = heading && isLast ? "h1" : "span";
           return (
             <li key={`${crumb}-${idx}`} className="flex min-w-0 items-center gap-1.5">
-              {idx > 0 ? <ChevronRight className="size-3.5 shrink-0 text-[var(--muted-foreground-3,#a5a69b)]" strokeWidth={1.5} aria-hidden="true" /> : null}
+              {idx > 0 ? <ChevronRight className="size-3.5 shrink-0 text-[var(--muted-foreground-3)]" strokeWidth={1.5} aria-hidden="true" /> : null}
               <Crumb
-                className={isLast ? "max-w-[12rem] truncate text-[14px] font-medium text-[var(--fg,#0a0a0a)] sm:max-w-[20rem]" : "truncate text-[14px] text-[var(--muted-foreground-2,#71717a)]"}
+                className={isLast ? "max-w-[12rem] truncate text-[14px] font-medium text-[var(--fg)] sm:max-w-[20rem]" : "truncate text-[14px] text-[var(--muted-foreground-2)]"}
                 title={crumb}
                 aria-current={isLast ? "page" : undefined}
               >
@@ -42,7 +42,7 @@ export function Breadcrumbs({ crumbs, count, heading = false }: { crumbs: readon
           );
         })}
       </ol>
-      {count ? <span className="ml-1 shrink-0 text-[12px] font-normal tabular-nums text-[var(--muted-foreground-3,#a5a69b)]">{count}</span> : null}
+      {count ? <span className="ml-1 shrink-0 text-[12px] font-normal tabular-nums text-[var(--muted-foreground-3)]">{count}</span> : null}
     </nav>
   );
 }

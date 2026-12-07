@@ -12,7 +12,7 @@ const TONE_CLASS: Record<BadgeTone, string> = {
   neutral: "bg-[var(--surface-subtle)] text-[var(--muted-foreground-2)]",
 };
 
-const frameClass = "relative overflow-hidden rounded-[14px] border bg-[var(--card)]";
+const frameClass = "relative overflow-hidden rounded-lg border bg-[var(--card)]";
 const actionClass = "absolute inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] opacity-0 outline-none transition-opacity hover:text-[var(--fg)] focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-[var(--border-3)] group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 touch:size-11";
 
 type TileProps = { item: LibraryItem; workspaceId?: string | null; view: LibraryView; selectMode: boolean; selected: boolean; onToggle: () => void };
@@ -44,8 +44,8 @@ function Shell({ item, selectMode, selected, onToggle, className, children }: Pi
   return <div data-selected={selected || undefined} className={`group relative ${className}`}>
     {children}
     {selectMode ? <>
-      <button type="button" aria-pressed={selected} aria-label={`Select ${item.title}`} onClick={onToggle} className="absolute inset-0 z-10 rounded-[14px] outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-3)]" />
-      <span aria-hidden="true" className={`pointer-events-none absolute right-2 top-2 z-20 inline-flex size-5 items-center justify-center rounded-full border ${selected ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg,#fff)]" : "border-[var(--border-3)] bg-[var(--overlay-media)]"}`}>{selected ? <Check size={12} /> : null}</span>
+      <button type="button" aria-pressed={selected} aria-label={`Select ${item.title}`} onClick={onToggle} className="absolute inset-0 z-10 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-[var(--border-3)]" />
+      <span aria-hidden="true" className={`pointer-events-none absolute right-2 top-2 z-20 inline-flex size-5 items-center justify-center rounded-full border ${selected ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]" : "border-[var(--border-3)] bg-[var(--overlay-media)]"}`}>{selected ? <Check size={12} /> : null}</span>
     </> : null}
   </div>;
 }

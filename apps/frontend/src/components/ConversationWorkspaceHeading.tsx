@@ -180,7 +180,7 @@ export function ConversationWorkspaceHeading({
   // Compact heading mode (default)
   return (
     <div className={`min-w-0 flex flex-col gap-0.5 select-none ${className}`.trim()}>
-      <h1 className="text-base font-semibold text-[var(--fg)] tracking-tight truncate">
+      <h1 className="text-base font-semibold text-[var(--fg)] truncate">
         {title}
       </h1>
       {targetStatusNode}

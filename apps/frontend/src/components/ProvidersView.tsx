@@ -49,14 +49,14 @@ function actionLabel(
 }
 
 const PRIMARY =
-  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full bg-[var(--primary)] px-4 py-2 font-mono text-[12px] font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full bg-[var(--primary)] px-4 py-2 font-mono text-[12px] font-semibold text-[var(--primary-text)] shadow-card transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40";
 const SECONDARY =
   "inline-flex min-h-9 touch:min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3.5 py-2 font-mono text-[12px] font-medium text-[var(--fg)] transition hover:bg-[var(--secondary)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
 
 function ProviderSkeleton(): JSX.Element {
   return (
     <div
-      className="border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]"
+      className="border border-[var(--border-1)] bg-[var(--card)] shadow-card"
       aria-hidden="true"
     >
       <div className="flex items-center justify-between border-b border-[var(--border-1)] bg-[var(--panel)] px-3 py-2.5">

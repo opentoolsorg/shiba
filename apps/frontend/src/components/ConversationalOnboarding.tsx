@@ -21,7 +21,7 @@ const QUESTIONS: Record<OutcomeStepId, { label: string; question: string; field?
   review: { label: "Review", question: "Review your first task draft. Creating it will not start work.", choices: [] },
 };
 const REQUIRED = new Set<OutcomeStepId>(["goal", "audience", "acceptance"]);
-const BUTTON = "min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-40";
+const BUTTON = "min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-40";
 
 function answerFor(draft: OnboardingDraft, step: OutcomeStepId): string {
   const field = QUESTIONS[step].field;
@@ -205,7 +205,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
             {OUTCOME_STEPS.filter((item) => item !== "review" && (draft.completedSteps.includes(item) || draft.skippedSteps.includes(item))).map((item) => (
               <article key={item} aria-label={`${QUESTIONS[item].label} answer`} className="flex flex-col gap-2">
                 <p className="text-sm text-[var(--fg)]"><span className="mr-2 font-semibold">Shiba</span>{QUESTIONS[item].question}</p>
-                <div className="ml-4 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-sm text-[var(--fg)] sm:ml-10">
+                <div className="ml-4 rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-3 text-sm text-[var(--fg)] sm:ml-10">
                   <div className="flex justify-between gap-2"><span className="text-xs font-semibold text-[var(--muted-foreground-2)]">You</span><button type="button" disabled={busy || Boolean(pending)} onClick={() => moveTo(item)} className="text-xs text-[var(--text-link)]">Edit {QUESTIONS[item].label.toLowerCase()}</button></div>
                   <p className="mt-1 whitespace-pre-wrap break-words">{answerFor(draft, item) || "Skipped for now"}{draft.skippedSteps.includes(item) && answerFor(draft, item) ? " · setup deferred" : ""}</p>
                 </div>
@@ -247,7 +247,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
                 <div className="flex flex-col gap-2"><h3 className="font-semibold text-[var(--fg)]">Set employee permissions</h3><p className="text-[var(--muted-foreground-2)]">Select the employee's app tools and allowed resources separately. Source sharing and external actions keep their own approval requirements.</p><button type="button" disabled={busy || Boolean(pending)} onClick={() => { void leave("employee-tools"); }} className={`${BUTTON} mt-auto`}>Review employee permissions, then return</button></div>
               </section>
             </> : null}
-            {step === "review" ? <section aria-label="First task draft review" className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-4 text-sm text-[var(--fg)]">
+            {step === "review" ? <section aria-label="First task draft review" className="rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-4 text-sm text-[var(--fg)]">
               <h3 className="font-semibold">{prepared ? "First task draft saved" : "Your first task draft"}</h3>
               <dl className="mt-3 grid gap-3 break-words"><div><dt className="font-semibold">Goal</dt><dd className="whitespace-pre-wrap">{draft.goal || "Required"}</dd></div><div><dt className="font-semibold">Audience</dt><dd>{draft.audience || "Required"}</dd></div><div><dt className="font-semibold">Acceptance</dt><dd>{draft.acceptance || "Required"}</dd></div><div><dt className="font-semibold">Employee</dt><dd>{selectedEmployee ? `${selectedEmployee.config.name} · saved version ${draft.employeeVersion}` : selectedTemplate ? `${selectedTemplate.label} template · employee configuration pending` : "Employee configuration pending"}</dd></div><div><dt className="font-semibold">Context</dt><dd className="whitespace-pre-wrap">{draft.contextAnswer || "No background supplied yet"}{draft.sourceIds.length ? ` · ${draft.sourceIds.length} private source${draft.sourceIds.length === 1 ? "" : "s"} selected` : ""}</dd></div><div><dt className="font-semibold">Connections</dt><dd>{draft.connectionAnswer || "Deferred; current access checked when work starts"}</dd></div></dl>
               <p className="mt-3 text-xs text-[var(--muted-foreground-2)]">This saves a task brief only. It creates no employee, grant, invitation, run, or external action. Source access and readiness are checked when you explicitly start work.</p>
@@ -257,7 +257,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
             </section> : null}
           </article>
           </>}
-          {error ? <section aria-label="Setup recovery" className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-sm text-[var(--fg)]">
+          {error ? <section aria-label="Setup recovery" className="rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-3 text-sm text-[var(--fg)]">
             <p role="alert">{error}</p>{pending ? <><p className="mt-2 whitespace-pre-wrap break-words">Your pending answer: {pending.summary}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => { void perform(pending.update, pending.summary, pending.scope); }} className={BUTTON}>{conflict ? "Retry my answer after review" : "Retry save"}</button><button type="button" disabled={busy} onClick={() => { if (pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
             <button type="button" disabled={busy} onClick={onClose} className="mt-3 block text-xs underline">Leave without saving</button>
           </section> : null}
@@ -267,7 +267,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
       <footer className="shrink-0 border-t border-[var(--border-1)] bg-[var(--bg)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto w-full max-w-2xl">
           <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span role="status" aria-live="polite" className="text-[var(--muted-foreground-2)]">{busy ? "Saving your setup…" : draft.preparedAt ? "Task draft retained. Work has not started." : progress ? "Submitted answers saved to your account" : "Loading saved setup…"}</span><div className="flex gap-3">{previousStep ? <button type="button" disabled={busy || Boolean(pending)} onClick={() => moveTo(previousStep)} className="text-[var(--text-link)]">Back</button> : null}{!REQUIRED.has(step) && step !== "review" ? <button type="button" disabled={busy || Boolean(pending)} onClick={skipQuestion} className="text-[var(--text-link)]">Skip question</button> : null}</div></div>
-          {!showChoices && step !== "review" ? <form onSubmit={submit} aria-label="Setup answer composer" className="flex items-end gap-2 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-2">
+          {!showChoices && step !== "review" ? <form onSubmit={submit} aria-label="Setup answer composer" className="flex items-end gap-2 rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-2">
             <textarea ref={inputRef} aria-label={`Your answer: ${current.label}`} aria-describedby="setup-current-question" maxLength={4000} rows={2} value={input} disabled={busy || Boolean(pending)} onChange={(event) => { setInput(event.target.value); if (scope) writeDraft(scope, event.target.value); }} onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); if (!pending && !busy) saveAnswer(input); } }} placeholder="Choose a suggestion or write your own answer" className="min-w-0 flex-1 resize-y bg-transparent p-2 text-sm text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
             <button type="submit" disabled={busy || Boolean(pending) || !input.trim()} className={BUTTON}>Send answer</button>
           </form> : null}
