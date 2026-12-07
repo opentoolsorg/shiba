@@ -9,7 +9,7 @@ describe("approvals single owner", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { result } = renderHook(() => useApprovalsState(1, true, true));
     await waitFor(() => expect(result.current.approvals.length).toBe(1));
-    expect(fetchMock).toHaveBeenCalledWith("/api/approvals");
+    expect(fetchMock).toHaveBeenCalledWith("/api/approvals", { credentials: "same-origin", cache: "no-store", headers: {} });
     vi.unstubAllGlobals();
   });
 });

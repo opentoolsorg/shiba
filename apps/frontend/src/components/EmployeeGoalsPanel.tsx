@@ -5,11 +5,12 @@ import type {
   EmployeeGoalListItem,
   CustomAgentRoleTemplateId,
 } from "@shiba/shared";
+import type { StoredApproval } from "../types";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunFailureDetails } from "./RunFailureDetails";
 import { StoredApprovalCard } from "./WorkspacePanel";
-import { PERSONAL_APPROVAL_SCOPE, useApprovalsState, type ApprovalScope } from "../state/approvals";
+import { PERSONAL_APPROVAL_SCOPE, useApprovalsState, type ApprovalScope, type ClaimAction, type StoredDecisionOutcome } from "../state/approvals";
 import { confirmAction } from "./ui/ConfirmDialog";
 
 const MUTED = "text-[var(--muted-foreground-2)]";
@@ -178,6 +179,18 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
     ? goalApprovals.approvals.find((approval) => approval.approvalId === pendingApprovalId) ?? null
     : null;
   const goalApprovalDecision = goalApproval ? goalApprovals.decisions.decisions[goalApproval.approvalId] : undefined;
+
+  const decideGoalApproval = async (approval: StoredApproval, approved: boolean, claimAction?: ClaimAction) => {
+    setBusy(true);
+    setError(null);
+    let outcome: StoredDecisionOutcome | undefined;
+    try {
+      outcome = await goalApprovals.decisions.decide(approval, approved, claimAction);
+    } finally {
+      // An ignored double-submit returns while the first POST is still running; that POST releases busy.
+      if (outcome?.status !== "ignored") setBusy(false);
+    }
+  };
 
   const createGoal = async (event: FormEvent) => {
     event.preventDefault();
@@ -378,9 +391,9 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
                 approval={goalApproval}
                 decided={goalApprovalDecision !== undefined}
                 decision={goalApprovalDecision}
-                onDecide={(approval, approved) => void goalApprovals.decisions.decide(approval, approved)}
+                onDecide={(approval, approved) => void decideGoalApproval(approval, approved)}
                 conflict={goalApprovals.decisions.conflicts[goalApproval.approvalId] ?? null}
-                onClaimChoice={(choice) => void goalApprovals.decisions.decide(goalApproval, choice !== "cancel", choice)}
+                onClaimChoice={(choice) => void decideGoalApproval(goalApproval, choice !== "cancel", choice)}
               /> : null}
               {detail.execution.state === "approval_pending" && !goalApproval && goalApprovals.error ? <p role="alert" className="text-xs text-[var(--danger-fg)]">Approvals are unavailable: {goalApprovals.error}</p> : null}
               {detail.execution.state === "approval_pending" && !goalApproval && !goalApprovals.error ? <p className={`text-xs ${MUTED}`}>The approval is queued. Open Approvals if it does not appear here.</p> : null}

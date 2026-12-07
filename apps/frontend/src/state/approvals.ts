@@ -112,10 +112,11 @@ export function useApprovalsState(
     let applied = 0;
     const load = () => {
       const seq = ++sent;
-      const request = workspaceId
-        ? fetch("/api/approvals", { headers: scopeHeaders(workspaceId, false) })
-        : fetch("/api/approvals");
-      return request
+      return fetch("/api/approvals", {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: scopeHeaders(workspaceId, false),
+      })
         .then(async (response) => {
           if (!response.ok) throw new Error(`Approvals request failed: ${response.status}`);
           const body = (await response.json()) as { approvals?: StoredApproval[]; decided?: StoredApproval[] };
@@ -213,7 +214,7 @@ function useStoredApprovalDecisions(
   const decide = useCallback<DecideStoredApproval>(
     async (approval, approved, claimAction) => {
       const approvalId = approval.approvalId;
-      if (!claimAction && inFlight.current.has(approvalId)) return { status: "ignored" };
+      if (inFlight.current.has(approvalId)) return { status: "ignored" };
       inFlight.current.add(approvalId);
       setDecisions((current) => ({ ...current, [approvalId]: approved }));
       let outcome: StoredDecisionOutcome;
