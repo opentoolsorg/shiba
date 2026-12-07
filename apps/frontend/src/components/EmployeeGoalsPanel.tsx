@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from "react";
 import type {
   EmployeeGoalDetail,
   EmployeeGoalExecutionLaneKind,
@@ -10,7 +10,7 @@ import type { CustomAgentWire } from "./CustomAgentsView";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunFailureDetails } from "./RunFailureDetails";
 import { StoredApprovalCard } from "./WorkspacePanel";
-import { PERSONAL_APPROVAL_SCOPE, useApprovalsState, type ApprovalScope, type ClaimAction, type StoredDecisionOutcome } from "../state/approvals";
+import { PERSONAL_APPROVAL_SCOPE, useApprovalsState, type ApprovalScope, type ClaimAction } from "../state/approvals";
 import { confirmAction } from "./ui/ConfirmDialog";
 
 const MUTED = "text-[var(--muted-foreground-2)]";
@@ -83,6 +83,8 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
+  // Decisions this panel has started and not yet settled; an ignored double-submit still settles here.
+  const decisionsInFlight = useRef(0);
 
   const initialPaths = useMemo(() => defaultPaths(employee.config.roleTemplateId, employee.config.expectedDeliverables), [employee.config.roleTemplateId, employee.config.expectedDeliverables]);
   const [outcome, setOutcome] = useState("");
@@ -181,14 +183,14 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
   const goalApprovalDecision = goalApproval ? goalApprovals.decisions.decisions[goalApproval.approvalId] : undefined;
 
   const decideGoalApproval = async (approval: StoredApproval, approved: boolean, claimAction?: ClaimAction) => {
+    decisionsInFlight.current += 1;
     setBusy(true);
     setError(null);
-    let outcome: StoredDecisionOutcome | undefined;
     try {
-      outcome = await goalApprovals.decisions.decide(approval, approved, claimAction);
+      await goalApprovals.decisions.decide(approval, approved, claimAction);
     } finally {
-      // An ignored double-submit returns while the first POST is still running; that POST releases busy.
-      if (outcome?.status !== "ignored") setBusy(false);
+      decisionsInFlight.current -= 1;
+      setBusy(decisionsInFlight.current > 0);
     }
   };
 

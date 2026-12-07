@@ -244,6 +244,17 @@ describe("EmployeeGoalsPanel", () => {
     expect((screen.getByRole("button", { name: "Approved" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("does not re-send a recorded decision and leaves the goal's controls enabled", async () => {
+    const fetchMock = stubPendingGoal(() => Response.json({ result: "approved" }));
+    await openGoals("ws_team");
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Approved" }));
+    expect(decisionPosts(fetchMock)).toHaveLength(1);
+    expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Refresh goal state" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it.each([
     ["a repo claim conflict", () => Response.json({ error: "Branch is claimed.", code: "repo_claim_conflict", conflict: { actorId: "maya", branch: "main", repo: "acme/shop", runId: "run-9" } }, { status: 409 })],
     ["a failed decision", () => Response.json({ error: "Approval store is down." }, { status: 500 })],
