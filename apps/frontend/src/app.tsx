@@ -1931,6 +1931,14 @@ export function App(): React.JSX.Element {
     () => updateFirstRunProgress({ action: "dismiss" }),
     [updateFirstRunProgress],
   );
+  // Finishing setup (a prepared first task) or skipping it both earn the checklist.
+  const draftPreparedAt = firstRunProgress?.draftTask?.preparedAt ?? null;
+  useEffect(() => {
+    // Only credit progress owned by the current orchestrator; a stale snapshot from the previous
+    // workspace must not enable or complete the new workspace's checklist.
+    if (checklistScope && draftPreparedAt !== null && firstRunProgressOwner === orchestratorName)
+      enableChecklist(checklistScope, Boolean(firstRunProgress?.draftTaskId));
+  }, [checklistScope, draftPreparedAt, firstRunProgress?.draftTaskId, firstRunProgressOwner, orchestratorName]);
   const openFirstRun = useCallback(() => {
     journeyAutoOpened.current = false;
     refreshProviderReadiness();
