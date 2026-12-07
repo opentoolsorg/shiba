@@ -151,7 +151,7 @@ import {
   type ConversationRoomMessage,
   useConversationRoomRealtime,
 } from "./conversation-room-realtime";
-import { useDesktopStatus } from "./desktop-status";
+import { isDesktopShell, useDesktopStatus } from "./desktop-status";
 import type { EmployeeTemplate } from "./employee-templates";
 import { employeeRole, employeeRoleLabel } from "./employee-templates";
 import {
@@ -5079,7 +5079,8 @@ export function App(): React.JSX.Element {
   if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
   if (automationList.length > 0) checklistDerived.push("automations");
   // A paired machine is the installed desktop/companion app; pairing is real state, a click is not.
-  if (pairedLocalComputers.length > 0) checklistDerived.push("desktop");
+  // Inside the desktop shell the step is already satisfied by definition.
+  if (pairedLocalComputers.length > 0 || isDesktopShell()) checklistDerived.push("desktop");
   const teamFirstChecklist = firstRunProgress?.draftTask?.team === "With a team" || Boolean(teamWorkspaceId);
   const openChecklistItem = (id: ChecklistItemId) => {
     if (id === "first-task") openFirstRun();
