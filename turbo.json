@@ -32,6 +32,11 @@
       "inputs": ["$TURBO_DEFAULT$", "../backend/src/v1/openapi.json"],
       "outputs": ["dist/**", ".astro/**"]
     },
+    // The selfhost build emits the runnable CLI outside dist/.
+    "@shiba/selfhost#build": {
+      "dependsOn": ["^build"],
+      "outputs": ["bin/**", "lib/**"]
+    },
     // These checks do not emit application bundles. Restoring dist here can
     // replace a fresh build with unrelated files left by an earlier build.
     "@shiba/web#typecheck": {
