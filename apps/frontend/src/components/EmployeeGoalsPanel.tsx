@@ -83,7 +83,6 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
-  // Decisions this panel has started and not yet settled; an ignored double-submit still settles here.
   const decisionsInFlight = useRef(0);
 
   const initialPaths = useMemo(() => defaultPaths(employee.config.roleTemplateId, employee.config.expectedDeliverables), [employee.config.roleTemplateId, employee.config.expectedDeliverables]);

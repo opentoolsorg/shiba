@@ -6,6 +6,19 @@ import type { EmployeeGoalDetail } from "@shiba/shared";
 import { EmployeeWorkspace } from "./EmployeeWorkspace";
 import type { CustomAgentWire } from "./CustomAgentsView";
 
+vi.mock("./WorkspacePanel", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./WorkspacePanel")>();
+  return {
+    ...original,
+    StoredApprovalCard: (props: Parameters<typeof original.StoredApprovalCard>[0]) => (
+      <>
+        <original.StoredApprovalCard {...props} />
+        <button type="button" onClick={() => props.onDecide(props.approval, true)}>Repeat decision</button>
+      </>
+    ),
+  };
+});
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const employee: CustomAgentWire = {
@@ -249,7 +262,7 @@ describe("EmployeeGoalsPanel", () => {
     await openGoals("ws_team");
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     await waitFor(() => expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole("button", { name: "Approved" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Repeat decision" })));
     expect(decisionPosts(fetchMock)).toHaveLength(1);
     expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole("button", { name: "Refresh goal state" }) as HTMLButtonElement).disabled).toBe(false);
