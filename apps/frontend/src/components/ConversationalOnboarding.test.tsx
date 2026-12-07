@@ -286,6 +286,23 @@ describe("conversational first task setup", () => {
     expect(h.server.draftTask?.goal).toBe("Keep my answer");
   });
 
+  it("lets the writer edit a rejected pending answer before saving it again", async () => {
+    let attempts = 0;
+    const h = harness({ fail: async () => { if (++attempts === 1) throw new Error("Invalid draft task answers, references or completion state."); }, draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "goal", skippedSteps: ["heard", "name", "role", "team", "help"] } });
+    render(<h.Harness />);
+    await send("Goal", "Keep my answer");
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Edit answer" }));
+    const composer = screen.getByRole("textbox", { name: "Your answer: Goal" }) as HTMLTextAreaElement;
+    expect(composer.disabled).toBe(false);
+    expect(composer.value).toBe("Keep my answer");
+    fireEvent.change(composer, { target: { value: "Keep my edited answer" } });
+    fireEvent.keyDown(composer, { key: "Enter", ctrlKey: true });
+    await screen.findByRole("textbox", { name: "Your answer: Audience" });
+    expect(h.updates).toHaveLength(2);
+    expect(h.updates[1]).toMatchObject({ action: "save-draft", draftTask: { goal: "Keep my edited answer" } });
+  });
+
   it("blocks double creation, keeps preparation separate from execution, and resumes prepared review", async () => {
     let finish: (() => void) | undefined;
     const h = harness({ draft: reviewDraft, fail: (update) => update.action === "prepare-task" ? new Promise<void>((resolve) => { finish = resolve; }) : Promise.resolve() });
