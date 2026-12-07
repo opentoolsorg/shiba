@@ -1,0 +1,301 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`v1 system group > serves /capabilities 1`] = `
+{
+  "availability": {
+    "compaction": false,
+    "fullTranscripts": false,
+    "models": true,
+    "operationReceipts": false,
+    "questions": false,
+    "runs": true,
+    "threadMetadata": false,
+  },
+  "limits": {
+    "attachmentMaxBytes": 0,
+    "commandReceiptMaxCount": 256,
+    "credentialLifetimeDays": 0,
+    "credentialOverlapHours": 0,
+    "eventRetentionDays": 0,
+    "idempotencyRetentionDays": 0,
+  },
+  "ok": true,
+  "operations": [
+    {
+      "method": "GET",
+      "operationId": "listThreadMessages",
+      "path": "/api/v1/threads/{id}/messages",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "exportThreadTranscript",
+      "path": "/api/v1/threads/{id}/export",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "listThreadRuns",
+      "path": "/api/v1/threads/{id}/runs",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getThreadRunState",
+      "path": "/api/v1/threads/{id}/run-state",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getActiveRun",
+      "path": "/api/v1/threads/{id}/active-run",
+      "permissions": [],
+    },
+    {
+      "method": "POST",
+      "operationId": "stopRun",
+      "path": "/api/v1/threads/{id}/stop",
+      "permissions": [],
+    },
+    {
+      "method": "POST",
+      "operationId": "retryThread",
+      "path": "/api/v1/threads/{id}/retry",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getRunFailure",
+      "path": "/api/v1/threads/{id}/runs/{runId}/failure",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "listRunActivity",
+      "path": "/api/v1/threads/{id}/runs/{runId}/activity",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getRunActivityBounds",
+      "path": "/api/v1/threads/{id}/runs/{runId}/activity/bounds",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "listThreadQuestions",
+      "path": "/api/v1/threads/{id}/questions",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getModelProviders",
+      "path": "/api/v1/model-providers",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getCapabilities",
+      "path": "/api/v1/capabilities",
+      "permissions": [],
+    },
+  ],
+  "orgId": "org-1",
+  "permissions": null,
+  "principalId": "user-1",
+  "projectIds": null,
+  "video": {
+    "enabled": false,
+    "reason": "Video generation is disabled. Set SHIBA_VIDEO_GENERATION=1.",
+  },
+}
+`;
+
+exports[`v1 system group > serves /capabilities for an API key 1`] = `
+{
+  "availability": {
+    "compaction": false,
+    "fullTranscripts": false,
+    "models": true,
+    "operationReceipts": false,
+    "questions": false,
+    "runs": false,
+    "threadMetadata": false,
+  },
+  "limits": {
+    "attachmentMaxBytes": 0,
+    "commandReceiptMaxCount": 256,
+    "credentialLifetimeDays": 0,
+    "credentialOverlapHours": 0,
+    "eventRetentionDays": 0,
+    "idempotencyRetentionDays": 0,
+  },
+  "ok": true,
+  "operations": [
+    {
+      "method": "GET",
+      "operationId": "listThreadMessages",
+      "path": "/api/v1/threads/{id}/messages",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "exportThreadTranscript",
+      "path": "/api/v1/threads/{id}/export",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "listThreadRuns",
+      "path": "/api/v1/threads/{id}/runs",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getThreadRunState",
+      "path": "/api/v1/threads/{id}/run-state",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getActiveRun",
+      "path": "/api/v1/threads/{id}/active-run",
+      "permissions": [],
+    },
+    {
+      "method": "POST",
+      "operationId": "stopRun",
+      "path": "/api/v1/threads/{id}/stop",
+      "permissions": [],
+    },
+    {
+      "method": "POST",
+      "operationId": "retryThread",
+      "path": "/api/v1/threads/{id}/retry",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getRunFailure",
+      "path": "/api/v1/threads/{id}/runs/{runId}/failure",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "listRunActivity",
+      "path": "/api/v1/threads/{id}/runs/{runId}/activity",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getRunActivityBounds",
+      "path": "/api/v1/threads/{id}/runs/{runId}/activity/bounds",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "listThreadQuestions",
+      "path": "/api/v1/threads/{id}/questions",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getModelProviders",
+      "path": "/api/v1/model-providers",
+      "permissions": [],
+    },
+    {
+      "method": "GET",
+      "operationId": "getCapabilities",
+      "path": "/api/v1/capabilities",
+      "permissions": [],
+    },
+  ],
+  "orgId": "org-1",
+  "permissions": null,
+  "principalId": "user-1",
+  "projectIds": null,
+  "video": {
+    "enabled": false,
+    "reason": "Video generation is disabled. Set SHIBA_VIDEO_GENERATION=1.",
+  },
+}
+`;
+
+exports[`v1 system group > serves /model-providers 1`] = `
+{
+  "modelConfigurationRevision": "6de0fed196a910a1296d15077d0ef37b6275679bd025236c5b58a0364826a302",
+  "models": [
+    {
+      "id": "google/gemini-3.5-flash-lite",
+      "name": "google/gemini-3.5-flash-lite",
+      "provider": "google",
+    },
+    {
+      "id": "anthropic/claude-sonnet-4-6",
+      "name": "anthropic/claude-sonnet-4-6",
+      "provider": "anthropic",
+    },
+    {
+      "id": "openai/gpt-5.3-codex",
+      "name": "openai/gpt-5.3-codex",
+      "provider": "openai",
+    },
+    {
+      "id": "xai/grok-4.6",
+      "name": "xai/grok-4.6",
+      "provider": "xai",
+    },
+    {
+      "id": "deepseek/deepseek-chat",
+      "name": "deepseek/deepseek-chat",
+      "provider": "deepseek",
+    },
+    {
+      "id": "google/gemini-3.5-flash",
+      "name": "google/gemini-3.5-flash",
+      "provider": "google",
+    },
+  ],
+  "ok": true,
+  "providers": [
+    {
+      "defaultModelId": "openai/gpt-5.3-codex",
+      "label": "openai",
+      "provider": "openai",
+    },
+    {
+      "defaultModelId": "anthropic/claude-sonnet-4-6",
+      "label": "anthropic",
+      "provider": "anthropic",
+    },
+    {
+      "defaultModelId": "google/gemini-3.5-flash-lite",
+      "label": "google",
+      "provider": "google",
+    },
+    {
+      "defaultModelId": "xai/grok-4.6",
+      "label": "xai",
+      "provider": "xai",
+    },
+    {
+      "defaultModelId": "deepseek/deepseek-chat",
+      "label": "deepseek",
+      "provider": "deepseek",
+    },
+  ],
+  "runConfig": {
+    "defaultModelId": "anthropic/claude-sonnet-5-5",
+    "defaultReasoning": "off",
+    "defaultSpeed": "standard",
+    "defaultsVersion": 1,
+    "modelFallbackIds": [],
+    "providerMappingsVersion": 1,
+    "reasoningOptions": [],
+    "speedOptions": [
+      "standard",
+    ],
+  },
+}
+`;
