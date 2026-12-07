@@ -8,10 +8,12 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./api/v1": "./src/api/v1/index.ts",
     "./curated-mcp-vendors": "./src/curated-mcp-vendors.ts",
     "./integration-catalog": "./src/integration-catalog.ts"
   },
   "dependencies": {
+    "effect": "catalog:",
     "zod": "catalog:"
   },
   "scripts": {

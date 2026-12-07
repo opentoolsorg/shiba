@@ -42,7 +42,8 @@
         "test/**/*.test.ts",
         "test/cloudflare-stub.ts",
         "vitest.config.ts",
-        "src/v1/openapi-mobile.ts"
+        "src/v1/openapi-mobile.ts",
+        "src/api/v1/openapi.ts"
       ],
       "project": [
         "src/**/*.ts",

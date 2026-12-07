@@ -1559,6 +1559,427 @@
           }
         },
         "additionalProperties": false
+      },
+      "V1NotImplemented": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "not_implemented"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "error",
+          "detail"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1InvalidOperation": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "invalid_operation"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ModelProviders": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "modelConfigurationRevision": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "defaultModelId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "provider",
+                "label",
+                "defaultModelId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "provider"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "runConfig": {
+            "type": "object",
+            "properties": {
+              "defaultModelId": {
+                "type": "string"
+              },
+              "defaultReasoning": {
+                "type": "string"
+              },
+              "defaultSpeed": {
+                "type": "string"
+              },
+              "defaultsVersion": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "providerMappingsVersion": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "modelFallbackIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "reasoningOptions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "speedOptions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "defaultModelId",
+              "defaultReasoning",
+              "defaultSpeed",
+              "defaultsVersion",
+              "providerMappingsVersion",
+              "modelFallbackIds",
+              "reasoningOptions",
+              "speedOptions"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "modelConfigurationRevision",
+          "providers",
+          "models",
+          "runConfig"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1Capabilities": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "principalId": {
+            "type": "string"
+          },
+          "video": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "enabled",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "orgId": {
+            "type": "string"
+          },
+          "projectIds": {
+            "type": "null"
+          },
+          "permissions": {
+            "type": "null"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "operationId": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "operationId",
+                "method",
+                "path",
+                "permissions"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "availability": {
+            "type": "object",
+            "properties": {
+              "runs": {
+                "type": "boolean"
+              },
+              "models": {
+                "type": "boolean"
+              },
+              "questions": {
+                "type": "boolean"
+              },
+              "compaction": {
+                "type": "boolean"
+              },
+              "fullTranscripts": {
+                "type": "boolean"
+              },
+              "operationReceipts": {
+                "type": "boolean"
+              },
+              "threadMetadata": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "runs",
+              "models",
+              "questions",
+              "compaction",
+              "fullTranscripts",
+              "operationReceipts",
+              "threadMetadata"
+            ],
+            "additionalProperties": false
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "eventRetentionDays": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "idempotencyRetentionDays": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "credentialLifetimeDays": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "credentialOverlapHours": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "attachmentMaxBytes": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "commandReceiptMaxCount": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "eventRetentionDays",
+              "idempotencyRetentionDays",
+              "credentialLifetimeDays",
+              "credentialOverlapHours",
+              "attachmentMaxBytes",
+              "commandReceiptMaxCount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "principalId",
+          "video",
+          "orgId",
+          "projectIds",
+          "permissions",
+          "operations",
+          "availability",
+          "limits"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
       }
     }
   },
@@ -3658,6 +4079,101 @@
             }
           }
         }
+      }
+    },
+    "/capabilities": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "operationId": "system.capabilities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "V1Capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Capabilities"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/model-providers": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "operationId": "system.modelProviders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "V1ModelProviders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ModelProviders"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/operations/{operationId}": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "operationId": "system.operation",
+        "parameters": [
+          {
+            "name": "operationId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "not": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidOperation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidOperation"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplemented"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
       }
     }
   }

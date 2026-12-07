@@ -26,7 +26,7 @@
     "@shiba/shared": "workspace:*",
     "agents": "0.23.0",
     "ai": "7.0.102",
-    "effect": "4.0.0",
+    "effect": "catalog:",
     "fflate": "0.8.3",
     "jose": "6.2.12",
     "mdast-util-from-markdown": "2.0.3",

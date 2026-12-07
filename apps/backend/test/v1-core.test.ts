@@ -5,7 +5,6 @@ import type { V1Context } from "../src/v1/context.js";
 import { handleMessages } from "../src/v1/messages.js";
 import { handleRuns } from "../src/v1/runs.js";
 import { handleThreads } from "../src/v1/threads.js";
-import { handleSystem } from "../src/v1/system.js";
 
 const run: DelegatedRun = { runId: "r1", sandboxId: "s1", repoUrl: "https://github.com/acme/repo", task: "Fix bugs",
   baseBranch: "main", publishPullRequest: false, generation: 2, status: "completed", createdAt: 1000, updatedAt: 4000,
@@ -29,7 +28,7 @@ function fixture(path: string, method = "GET", body?: unknown, current = run) {
 
 describe("v1 core run facade", () => {
   it("returns null for unrelated groups", async () => {
-    for (const handler of [handleRuns, handleMessages, handleThreads, handleSystem]) expect(await handler(fixture("/unrelated").ctx)).toBeNull();
+    for (const handler of [handleRuns, handleMessages, handleThreads]) expect(await handler(fixture("/unrelated").ctx)).toBeNull();
   });
   it.each([["pending", "queued"], ["running", "running"], ["error", "failed"], ["unknown", "failed"], ["aborted", "cancelled"], ["completed", "completed"]] as const)("maps %s without inventing start timestamps", async (status, expected) => {
     const response = await handleRuns(fixture("/threads/r1/runs", "GET", undefined, { ...run, status, signals: [] }).ctx);
@@ -127,8 +126,5 @@ describe("v1 messages and thread mutations", () => {
     expect((await handleThreads(f.ctx))!.status).toBe(404);
     expect(f.forward).toHaveBeenCalledTimes(1);
     expect((await handleThreads(fixture("/threads/r1/compact", "POST", {}).ctx))!.status).toBe(501);
-  });
-  it("does not pretend private receipts have a public read endpoint", async () => {
-    expect((await handleSystem(fixture("/operations/queue%3Aonce").ctx))!.status).toBe(501);
   });
 });
