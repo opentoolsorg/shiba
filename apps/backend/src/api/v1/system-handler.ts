@@ -2,10 +2,10 @@ import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { MAX_COMMAND_RECEIPTS, stableHash } from "@shiba/shared";
 import { ShibaApiV1 } from "@shiba/shared/api/v1";
-import { tryRunPromise } from "../../../effect/runtime.js";
-import { agentCliCatalog } from "../../../harness/catalog.js";
-import { videoCapabilityForUser } from "../../../tools/video-gen.js";
-import { CurrentPrincipal, WorkerEnv } from "../services.js";
+import { tryRunPromise } from "../../effect/runtime.js";
+import { agentCliCatalog } from "../../harness/catalog.js";
+import { videoCapabilityForUser } from "../../tools/video-gen.js";
+import { CurrentPrincipal, WorkerEnv } from "./services.js";
 
 const OPERATIONS = [
   ["listThreadMessages", "GET", "/threads/{id}/messages"],
