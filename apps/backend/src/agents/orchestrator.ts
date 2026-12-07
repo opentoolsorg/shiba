@@ -8824,6 +8824,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : reason === "unavailable"
           ? "Stopped because this workspace's credit balance could not be read. Try again in a moment."
           : runErrorWire("budget_exceeded").userMessage;
+    // A terminal run reads back unchanged from transition; it was already settled.
+    const current = this.store.get(run.runId);
+    if (!current || !isActiveStatus(current.status)) return;
     const updated = this.store.transition(run.runId, "cancelled", {
       error: userMessage,
       errorCode: "budget_exceeded",
