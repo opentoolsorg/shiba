@@ -175,6 +175,7 @@ import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
 import { EMPTY_ONBOARDING_DRAFT, OUTCOME_STEPS, nextUnresolvedOnboardingStep, type OnboardingDraftPatch, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
 import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
+import { enableChecklist, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
 import {
   type FirstRunProgressUpdate,
   OnboardingProgressClient,
@@ -182,7 +183,6 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { useProjectWorkspaceRoute } from "./project-links";
-import { enableChecklist, type ChecklistItemId } from "./onboarding-checklist";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
  * Complete End-to-End Shiba Dashboard.
@@ -5071,8 +5071,10 @@ export function App(): React.JSX.Element {
   if (draftTaskPrepared || firstRunProgress?.firstSuccessfulRunAt) checklistDerived.push("first-task");
   if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
   if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
+  const teamFirstChecklist = firstRunProgress?.draftTask?.team === "With a team" || Boolean(teamWorkspaceId);
   const openChecklistItem = (id: ChecklistItemId) => {
     if (id === "first-task") openFirstRun();
+    else if (id === "invite") openView("team");
     else if (id === "provider") openView("providers");
     else if (id === "employee") openView("custom-agents");
     else if (id === "slack") openView("integrations");
@@ -5120,6 +5122,7 @@ export function App(): React.JSX.Element {
             scope={checklistScope}
             derivedDone={checklistDerived}
             onOpenItem={openChecklistItem}
+            items={orderChecklistItems(teamFirstChecklist)}
           />
         }
         pendingApprovalCount={

@@ -11,6 +11,7 @@ import {
   teamWorkspaceRequest,
   TeamWorkspaceRequestError,
 } from "../team-workspaces-client";
+import { markChecklistDone } from "../onboarding-checklist";
 import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
 
 const BUTTON_PRIMARY =
@@ -282,6 +283,9 @@ function TeamWorkspaceSurface({
         email: created.invitation.email,
         invitationId: created.invitation.invitationId,
       });
+      // The checklist invite item completes only here: an invitation exists, verified.
+      const checklistScope = workspaceId || actorId?.trim().toLowerCase() || "";
+      if (checklistScope) markChecklistDone(checklistScope, "invite");
       setEmail("");
       setNotice(
         "Invitation created. Copy and share its link with the exact email address below. No email was sent.",
