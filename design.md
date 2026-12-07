@@ -20,7 +20,7 @@ colors:
     button-primary-hover: "#2a1aa8"
     button-primary-text: "#ffffff"
     input-background: "#ffffff"
-    input-border: "#8e94a6"
+    input-border: "#767c8f"
     accent: "#3b32e8"
     accent-hover: "#2a1aa8"
     accent-contrast: "#ffffff"
@@ -29,10 +29,10 @@ colors:
     accent-tint-strong: "#cfc6ff"
     accent-soft: "rgba(59, 50, 232, 0.1)"
     spot: "#f0127f"
-    success: "#10b981"
+    success: "#059669"
     success-fg: "#047857"
     warning: "#f59e0b"
-    warning-fg: "#b45309"
+    warning-fg: "#a1480a"
     danger: "#ef4444"
     danger-fg: "#b91c1c"
     provider-claude: "#d97757"
@@ -218,7 +218,12 @@ values, not token names.
   fills.
 - `success` is a cool emerald green that sits with the indigo accent. `success`, `warning`, and `danger` carry status only. Use the paired `-fg`
   tokens for status text because the raw status fills are not always accessible
-  text colors.
+  text colors. Status dots and borders use the base token only where it reaches
+  3:1 on every surface; light `warning` does not, so its dots and borders use
+  `warning-fg`. `--destructive` maps to `danger-fg` so destructive text, badges,
+  and filled buttons stay at 4.5:1; filled labels use `--destructive-text`.
+- `input-border` reaches 3:1 on every surface. Focus rings use `--ring`, never
+  a border token.
 - `provider-claude` and future provider colors exist only inside provider marks
   or logos. They must not become UI chrome accents.
 - `scrim`, `scrim-strong`, and `scrim-foreground` are overlay chrome only. They
