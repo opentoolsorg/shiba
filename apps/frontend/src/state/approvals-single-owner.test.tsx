@@ -145,6 +145,21 @@ describe("approvals single owner", () => {
     expect((postsOf(fetchMock)[0][1] as RequestInit).headers).toEqual({ "Content-Type": "application/json" });
   });
 
+  it("releases the double-submit guard once a decision is recorded", async () => {
+    const fetchMock = stubApprovalsFetch();
+    const { result } = renderHook(() => useApprovalsState(1, true, false, { scope: teamScope }));
+    await waitFor(() => expect(result.current.approvals.length).toBe(1));
+    await act(async () => {
+      await result.current.decisions.decide(pending, true);
+    });
+    let second: unknown;
+    await act(async () => {
+      second = await result.current.decisions.decide(pending, true);
+    });
+    expect(second).toEqual({ status: "recorded", result: "approved" });
+    expect(postsOf(fetchMock)).toHaveLength(2);
+  });
+
   it("drops decision bookkeeping for an approval that left both lists", async () => {
     let lists: Lists = { approvals: [pending], decided: [] };
     stubApprovalsFetch(undefined, () => lists);

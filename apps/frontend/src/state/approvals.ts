@@ -239,7 +239,6 @@ function useStoredApprovalDecisions(
         };
         if (response.status === 409 && body.code === "repo_claim_conflict" && body.conflict) {
           const conflict = body.conflict;
-          inFlight.current.delete(approvalId);
           setDecisions((current) => withoutKey(current, approvalId));
           setConflicts((current) => ({ ...current, [approvalId]: conflict }));
           outcome = { status: "conflict", conflict };
@@ -256,13 +255,14 @@ function useStoredApprovalDecisions(
           outcome = { status: "recorded", result };
         }
       } catch (decisionError) {
-        inFlight.current.delete(approvalId);
         setDecisions((current) => withoutKey(current, approvalId));
         outcome = {
           status: "failed",
           message: decisionError instanceof Error ? decisionError.message : String(decisionError),
         };
       }
+      // Every settled attempt releases the guard, so a later decision on the same approval is sent.
+      inFlight.current.delete(approvalId);
       callbacks.current.onDecisionOutcome?.(outcome, approval, approved);
       return outcome;
     },
