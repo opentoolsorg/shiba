@@ -28,9 +28,10 @@ allowlist, so the extension does not use it.
 Chrome no longer honours `--load-extension` (it was removed from the command
 line), so use the browser UI:
 
-1. Open `chrome://extensions`.
-2. Turn on **Developer mode**.
-3. **Load unpacked** and pick this folder.
+1. Run `node ../../scripts/build-extensions.ts` from this folder (or `node scripts/build-extensions.ts` from the repository root).
+2. Open `chrome://extensions`.
+3. Turn on **Developer mode**.
+4. **Load unpacked** and pick this folder.
 
 Then open the extension's options, and set the dashboard origin —
 `https://shiba.example.com` for a deployment, or `http://localhost:8788` for a

@@ -644,6 +644,7 @@ function extensionItems(root: string): MarketplaceItem[] {
 					primary: { label: 'View the source', href: treeUrl(path), external: true },
 					steps: [
 						'Clone the Shiba repository.',
+						'Run `node scripts/build-extensions.ts` from the repository root.',
 						'Open `chrome://extensions` and turn on **Developer mode**.',
 						`Choose **Load unpacked** and pick the \`${path}\` folder.`,
 						folder === 'chrome-sidepanel-browser'
@@ -652,7 +653,7 @@ function extensionItems(root: string): MarketplaceItem[] {
 								? 'Open the extension’s options and set your dashboard origin.'
 								: 'Pin the extension and open it from the toolbar.',
 					],
-					selfHost: { lead: 'Get the folder:', code: `git clone ${REPO_URL}.git\ncd shiba/${path}` },
+					selfHost: { lead: 'Get the folder:', code: `git clone ${REPO_URL}.git\ncd shiba\nnode scripts/build-extensions.ts\ncd ${path}` },
 				},
 				featured: FEATURED_SLUGS.includes(`extension-${folder}`),
 				noindex: false,
