@@ -284,7 +284,10 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
     const body = connectorAccountTestInputSchema.safeParse(await readJsonBody(request));
     if (!body.success) return json({ ok: false, error: "A valid providerKey and connectionId are required." }, 400);
     const { connectionId, providerKey } = body.data;
-    const refused = await admitConnectionTest(env, JSON.stringify(["app", owner, selectedId, providerKey, connectionId]));
+    const refused = await admitConnectionTest(env, [
+      JSON.stringify(["app", owner, selectedId]),
+      JSON.stringify(["app", owner, selectedId, providerKey, connectionId]),
+    ]);
     if (refused) return connectionTestResponse(refused);
     return connectionTestResponse(await testConnectorAccount(provider, { userId: owner, ...body.data }));
   }

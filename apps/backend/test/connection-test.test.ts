@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../src/env.js";
 import { admitConnectionTest, resetConnectionTestCooldownForTests, testConnectorAccount } from "../src/connection-test.js";
 import { createConnectorProvider } from "../src/ports/connector/registry.js";
+import { OpenConnectorIntegrationProvider, openConnectorConnectionName } from "../src/integrations/openconnector-provider.js";
 
 const composioEnv = { CONNECTOR_PROVIDER: "composio", COMPOSIO_API_KEY: "fixture-composio-key", COMPOSIO_API_BASE_URL: "http://127.0.0.1" } as Env;
 const account = { id: "ca_alice", toolkit: { slug: "github" }, auth_config: { id: "ac_github", auth_scheme: "OAUTH2" }, status: "ACTIVE" };
@@ -50,6 +51,21 @@ describe("testConnectorAccount", () => {
 
   it("reports a missing account as not connected", async () => {
     expect(await testConnectorAccount(composio({ items: [] }).provider, args)).toMatchObject({ ok: false, code: "not_connected" });
+  });
+
+  it.each(["api_key", "custom_credential"])("does not report an operator-managed %s account as revoked or reconnectable", async (authType) => {
+    const row = { id: "operator-row", service: "linear", connectionName: await openConnectorConnectionName(args.userId), configured: true,
+      virtual: false, source: "local", status: "active", authType, profile: { displayName: "Operator account" } };
+    const provider = new OpenConnectorIntegrationProvider({
+      env: { OPEN_CONNECTOR_URL: "https://connector.example.test", OPEN_CONNECTOR_ADMIN_TOKEN: "fixture-admin", OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime" } as Env,
+      fetchImpl: async () => Response.json([row]),
+    });
+    const [connection] = await provider.listConnections({ userId: args.userId, includeUnavailable: true });
+    const result = await testConnectorAccount(provider, { ...args, providerKey: "linear", connectionId: connection!.id });
+    expect(result).toMatchObject({ ok: false, status: "unsupported", code: "unsupported" });
+    expect(result.detail).toContain("operator enrollment");
+    expect(result.detail).not.toContain("revoked");
+    expect(result.detail).not.toContain("Reconnect");
   });
 
   it("is honestly unsupported when connectors are disabled", async () => {

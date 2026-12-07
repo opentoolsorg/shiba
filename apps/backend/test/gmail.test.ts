@@ -718,6 +718,14 @@ describe("Gmail live connection test", () => {
     expect(await testGmailConnection(env, OWNER)).toMatchObject({ ok: false, code: "expired_or_revoked" });
   });
 
+  it("reports a rejected OAuth client as deployment configuration, not mailbox revocation", async () => {
+    const { env } = await connectedWith((url) => token(url) ? Response.json({ error: "invalid_client" }, { status: 401 }) : undefined);
+    const result = await testGmailConnection(env, OWNER);
+    expect(result).toMatchObject({ ok: false, code: "not_configured" });
+    expect(result.detail).toContain("operator");
+    expect(result.detail).not.toContain("reconnect Gmail");
+  });
+
   it("reports unreadable stored credentials without calling Google", async () => {
     const { env, sql } = await connectedWith();
     sql.prepare("UPDATE gmail_connections SET refresh_cipher = 'corrupt'").run();

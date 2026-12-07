@@ -3,8 +3,8 @@
  *
  * A probe makes one read-only call with an existing credential path and
  * reports a plain-language outcome. It never returns credentials or upstream
- * response bodies, and it is rate limited per connection so a button cannot
- * become an upstream quota drain.
+ * response bodies, and it is rate limited per connection behind an owner-scoped
+ * aggregate ceiling so a button cannot become an upstream quota drain.
  */
 import type { ConnectionTestCode, ConnectionTestResult, ConnectorAccountTestInput, IntegrationProviderConnection } from "@shiba/shared";
 import type { Env } from "./env.js";
@@ -34,23 +34,28 @@ export function connectionTestResponse(result: ConnectionTestResult): Response {
 }
 
 /**
- * Admit one probe for `connectionKey` (already owner/workspace scoped by the
- * caller). Returns a refusal result when the connection was tested too recently.
+ * Admit one probe for `connectionKeys` (already owner/workspace scoped by the
+ * caller). Multiple keys apply hierarchical limits, such as an owner aggregate
+ * plus the selected connection. Returns a refusal when any bucket was used too recently.
  */
 export async function admitConnectionTest(
   env: Pick<Env, "CONNECTION_TEST_RATE_LIMIT">,
-  connectionKey: string,
+  connectionKeys: string | readonly string[],
   now = Date.now(),
 ): Promise<ConnectionTestResult | null> {
-  const key = `connection-test:${await sha256Hex(connectionKey)}`;
+  const keys = [...new Set(Array.isArray(connectionKeys) ? connectionKeys : [connectionKeys])];
   const refusal = failed("rate_limited", "This connection was tested moments ago. Wait a minute and try again.", now);
-  if (env.CONNECTION_TEST_RATE_LIMIT) {
-    return (await env.CONNECTION_TEST_RATE_LIMIT.limit({ key })).success ? null : refusal;
+  for (const connectionKey of keys) {
+    const key = `connection-test:${await sha256Hex(connectionKey)}`;
+    if (env.CONNECTION_TEST_RATE_LIMIT) {
+      if (!(await env.CONNECTION_TEST_RATE_LIMIT.limit({ key })).success) return refusal;
+      continue;
+    }
+    const last = recentTests.get(key);
+    if (last !== undefined && now - last < FALLBACK_COOLDOWN_MS) return refusal;
+    if (recentTests.size >= FALLBACK_MAX_KEYS) recentTests.clear();
+    recentTests.set(key, now);
   }
-  const last = recentTests.get(key);
-  if (last !== undefined && now - last < FALLBACK_COOLDOWN_MS) return refusal;
-  if (recentTests.size >= FALLBACK_MAX_KEYS) recentTests.clear();
-  recentTests.set(key, now);
   return null;
 }
 
@@ -65,6 +70,9 @@ function connectorLabel(provider: ConnectorProvider): string {
 
 function stateResult(provider: ConnectorProvider, connection: IntegrationProviderConnection, checkedAt: number): ConnectionTestResult {
   const label = connectorLabel(provider);
+  if (connection.reconnectSupported === false && (connection.executionReady === false || connection.connectionState !== "active")) {
+    return failed("unsupported", connection.unavailableReason ?? `${label} cannot verify the ${connection.providerKey} account through a user reconnect. Ask the operator who manages the account to check it.`, checkedAt);
+  }
   if (connection.connectionState === "reauth_required") {
     return failed("expired_or_revoked", `${label} reports the ${connection.providerKey} sign-in has expired. Reconnect to restore access.`, checkedAt);
   }

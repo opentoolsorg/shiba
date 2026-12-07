@@ -396,6 +396,9 @@ function gmailTestFailure(error: unknown, phase: "token" | "profile"): Connectio
     return failed("expired_or_revoked", "Saved Gmail credentials could not be read. Disconnect and reconnect Gmail.");
   }
   if (status === 429) return failed("rate_limited", "Google is rate limiting requests. Try again in a minute.");
+  if (phase === "token" && status === 401) {
+    return failed("not_configured", "Google rejected this deployment's Gmail OAuth client credentials. An operator must update the deployment configuration; reconnecting your mailbox will not fix this.");
+  }
   if (status === 401 || (phase === "token" && status === 400)) {
     return failed("expired_or_revoked", "Google rejected the saved Gmail sign-in. It has expired or was revoked; reconnect Gmail.");
   }
