@@ -6349,6 +6349,7 @@ export function App(): React.JSX.Element {
                             variant="main"
                             draft={task}
                             onDraftChange={setTask}
+                            onPrepareWork={() => setConversationMode("work")}
                             employeeNames={employeeNameById}
                             employee={{
                               ...chatAgent,
