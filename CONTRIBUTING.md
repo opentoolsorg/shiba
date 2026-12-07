@@ -47,6 +47,30 @@ Thank you for helping build Shiba, an **open-source, self-hostable** workspace f
    (Added/Changed/Fixed/Deprecated/Removed/Security). Internal-only changes
    need no entry. The release contract lives in `docs/RELEASES.md`.
 
+## TypeScript only
+
+All repository code is TypeScript. Scripts, test runners, and config run with Node's
+native type stripping (`node scripts/foo.ts`, Node >=22.18; no flag, no loader), so
+use erasable syntax only (no `enum`, `namespace`, parameter properties, or `<T>expr`
+casts) and import sibling modules with their `.ts` extension. Use `.cts` where CommonJS
+is required (Electron bootstraps, desktop build scripts).
+
+Code that a browser, Chrome, or npm consumer loads as plain JavaScript keeps a `.ts`
+source and a generated, gitignored `.js` built by stripping types:
+
+| Source | Generated | Built by |
+| --- | --- | --- |
+| `apps/frontend/browser/*.ts` | `/app/push-sw.js`, `/assets/theme-bootstrap.js` in the dashboard bundle | `apps/frontend/vite.config.ts` |
+| `apps/web/src/browser/theme-bootstrap.ts` | `/assets/theme-bootstrap.js` | Astro endpoint `src/pages/assets/theme-bootstrap.js.ts` |
+| `apps/installer/browser/app.ts` | `apps/installer/public/app.js` | `pnpm -C apps/installer build:public` (wrangler `build`) |
+| `extensions/*/*.ts` | sibling `*.js` | `node scripts/build-extensions.ts` |
+| `packages/selfhost/src/**` | `bin/`, `lib/` | `node packages/selfhost/scripts/build.ts` (`prepack`) |
+| `apps/backend/src/harness/agent-harness-source.ts` | embedded sandbox script | `node scripts/embed-agent-harness.ts` |
+
+Exceptions, because the tool only reads JavaScript config: `apps/mobile/babel.config.cjs`,
+`apps/mobile/metro.config.cjs`, and `.codex/skills/jev-computer-use/dom-extractor.js`
+(a skill asset injected verbatim into pages).
+
 ## PR validation labels
 
 Pull requests do not spend CI runner minutes when opened or updated. A maintainer opts in with labels; once applied, the label stays active for later pushes so checks always describe the current head.
