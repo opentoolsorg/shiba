@@ -13,12 +13,27 @@ const require = createRequire(import.meta.url);
 const { createJiti } = require("jiti");
 const jiti = createJiti(import.meta.url, { interopDefault: true });
 const { v1MobileOpenApiAddition } = await jiti.import(sourcePath);
+const { v1EffectOpenApi } = await jiti.import(resolve(root, "apps/backend/src/api/v1/openapi.ts"));
 
 const baseText = readFileSync(specPath, "utf8");
 const base = JSON.parse(baseText);
-base.paths = { ...(base.paths ?? {}), ...v1MobileOpenApiAddition.paths };
+// Effect owns the paths its contract declares (relative to the `/api/v1` server URL). A hand-written
+// entry that differs from the generated one means two sources disagree, so fail instead of overwriting.
+const prefix = "/api/v1";
+const effectPaths = Object.fromEntries(Object.entries(v1EffectOpenApi.paths ?? {}).map(([path, item]) =>
+  [path.startsWith(prefix) ? path.slice(prefix.length) : path, item]));
+const effectSchemas = v1EffectOpenApi.components?.schemas ?? {};
+const conflicts = [
+  ...Object.keys(effectPaths).filter((path) => path in (base.paths ?? {}) && JSON.stringify(base.paths[path]) !== JSON.stringify(effectPaths[path])),
+  ...Object.keys(effectSchemas).filter((name) => name in (base.components?.schemas ?? {}) && JSON.stringify(base.components.schemas[name]) !== JSON.stringify(effectSchemas[name])),
+];
+if (conflicts.length) {
+  console.error(`Declared by both the Effect contract and the hand-written spec: ${conflicts.join(", ")}. Remove the hand-written entry.`);
+  process.exit(1);
+}
+base.paths = { ...(base.paths ?? {}), ...v1MobileOpenApiAddition.paths, ...effectPaths };
 base.components = base.components ?? {};
-base.components.schemas = { ...(base.components.schemas ?? {}), ...v1MobileOpenApiAddition.schemas };
+base.components.schemas = { ...(base.components.schemas ?? {}), ...v1MobileOpenApiAddition.schemas, ...effectSchemas };
 base.components.securitySchemes = {
   ...(base.components.securitySchemes ?? {}),
   cookieAuth: { type: "apiKey", in: "cookie", name: "better-auth.session_token", description: "Dashboard same-origin session; org API keys remain the machine-client contract." },

@@ -1171,6 +1171,54 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["system.capabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/model-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["system.modelProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operations/{operationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["system.operation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 };
 export type webhooks = Record<string, never>;
 export type components = {
@@ -1547,6 +1595,79 @@ export type components = {
             /** @default {} */
             channels: {
                 [key: string]: boolean;
+            };
+        };
+        V1NotImplemented: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "not_implemented";
+            detail: string;
+        };
+        V1InvalidOperation: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "invalid_operation";
+        };
+        V1ModelProviders: {
+            /** @enum {boolean} */
+            ok: true;
+            modelConfigurationRevision: string;
+            providers: {
+                provider: string;
+                label: string;
+                defaultModelId: string;
+            }[];
+            models: {
+                id: string;
+                name: string;
+                provider: string;
+            }[];
+            runConfig: {
+                defaultModelId: string;
+                defaultReasoning: string;
+                defaultSpeed: string;
+                defaultsVersion: number | ("Infinity" | "-Infinity" | "NaN");
+                providerMappingsVersion: number | ("Infinity" | "-Infinity" | "NaN");
+                modelFallbackIds: string[];
+                reasoningOptions: string[];
+                speedOptions: string[];
+            };
+        };
+        V1Capabilities: {
+            /** @enum {boolean} */
+            ok: true;
+            principalId: string;
+            video: {
+                enabled: boolean;
+                reason: string | null;
+            };
+            orgId: string;
+            projectIds: null;
+            permissions: null;
+            operations: {
+                operationId: string;
+                method: string;
+                path: string;
+                permissions: string[];
+            }[];
+            availability: {
+                runs: boolean;
+                models: boolean;
+                questions: boolean;
+                compaction: boolean;
+                fullTranscripts: boolean;
+                operationReceipts: boolean;
+                threadMetadata: boolean;
+            };
+            limits: {
+                eventRetentionDays: number | ("Infinity" | "-Infinity" | "NaN");
+                idempotencyRetentionDays: number | ("Infinity" | "-Infinity" | "NaN");
+                credentialLifetimeDays: number | ("Infinity" | "-Infinity" | "NaN");
+                credentialOverlapHours: number | ("Infinity" | "-Infinity" | "NaN");
+                attachmentMaxBytes: number | ("Infinity" | "-Infinity" | "NaN");
+                commandReceiptMaxCount: number | ("Infinity" | "-Infinity" | "NaN");
             };
         };
     };
@@ -2708,6 +2829,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["V1Error"];
+                };
+            };
+        };
+    };
+    "system.capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1Capabilities */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1Capabilities"];
+                };
+            };
+        };
+    };
+    "system.modelProviders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1ModelProviders */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ModelProviders"];
+                };
+            };
+        };
+    };
+    "system.operation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description V1InvalidOperation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidOperation"];
+                };
+            };
+            /** @description V1NotImplemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplemented"];
                 };
             };
         };
