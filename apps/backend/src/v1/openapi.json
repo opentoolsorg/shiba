@@ -4084,7 +4084,6 @@
         ],
         "operationId": "system.capabilities",
         "parameters": [],
-        "security": [],
         "responses": {
           "200": {
             "description": "V1Capabilities",
@@ -4096,7 +4095,8 @@
               }
             }
           }
-        }
+        },
+        "x-generated-by": "effect-httpapi"
       }
     },
     "/model-providers": {
@@ -4106,7 +4106,6 @@
         ],
         "operationId": "system.modelProviders",
         "parameters": [],
-        "security": [],
         "responses": {
           "200": {
             "description": "V1ModelProviders",
@@ -4118,7 +4117,8 @@
               }
             }
           }
-        }
+        },
+        "x-generated-by": "effect-httpapi"
       }
     },
     "/operations/{operationId}": {
@@ -4137,7 +4137,6 @@
             "required": true
           }
         ],
-        "security": [],
         "responses": {
           "200": {
             "description": "Success",
@@ -4169,7 +4168,8 @@
               }
             }
           }
-        }
+        },
+        "x-generated-by": "effect-httpapi"
       }
     }
   }

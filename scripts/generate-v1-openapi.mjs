@@ -17,14 +17,19 @@ const { v1EffectOpenApi } = await jiti.import(resolve(root, "apps/backend/src/ap
 
 const baseText = readFileSync(specPath, "utf8");
 const base = JSON.parse(baseText);
-// Effect owns the paths its contract declares (relative to the `/api/v1` server URL). A hand-written
-// entry that differs from the generated one means two sources disagree, so fail instead of overwriting.
+// Effect owns the paths its contract declares (relative to the `/api/v1` server URL). An entry
+// without the generated marker is hand-written; two sources for one path must fail, not overwrite.
 const prefix = "/api/v1";
+// Effect emits `security: []` (anonymous) for operations it does not secure; here auth is the global
+// bearer/cookie requirement enforced by handleV1, so drop the override and inherit it.
+const withGlobalSecurity = (item) => Object.fromEntries(Object.entries(item).map(([method, operation]) =>
+  [method, { ...Object.fromEntries(Object.entries(operation).filter(([key]) => key !== "security" || operation.security.length > 0)), "x-generated-by": "effect-httpapi" }]));
 const effectPaths = Object.fromEntries(Object.entries(v1EffectOpenApi.paths ?? {}).map(([path, item]) =>
-  [path.startsWith(prefix) ? path.slice(prefix.length) : path, item]));
+  [path.startsWith(prefix) ? path.slice(prefix.length) : path, withGlobalSecurity(item)]));
 const effectSchemas = v1EffectOpenApi.components?.schemas ?? {};
 const conflicts = [
-  ...Object.keys(effectPaths).filter((path) => path in (base.paths ?? {}) && JSON.stringify(base.paths[path]) !== JSON.stringify(effectPaths[path])),
+  ...Object.keys(effectPaths).filter((path) => path in (base.paths ?? {})
+    && !Object.values(base.paths[path]).every((operation) => operation?.["x-generated-by"] === "effect-httpapi")),
   ...Object.keys(effectSchemas).filter((name) => name in (base.components?.schemas ?? {}) && JSON.stringify(base.components.schemas[name]) !== JSON.stringify(effectSchemas[name])),
 ];
 if (conflicts.length) {
