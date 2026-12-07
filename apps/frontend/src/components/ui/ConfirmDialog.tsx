@@ -26,9 +26,9 @@ export function ConfirmHost(): JSX.Element {
           return (
           <div className="flex flex-col gap-4 p-5">
             <div className="flex flex-col gap-1.5">
-              <AlertDialogTitle className="text-base text-balance">{payload?.title}</AlertDialogTitle>
+              <AlertDialogTitle className="text-base text-balance break-words">{payload?.title}</AlertDialogTitle>
               {payload?.description ? (
-                <AlertDialogDescription className="text-sm text-pretty">{payload.description}</AlertDialogDescription>
+                <AlertDialogDescription className="text-sm text-pretty break-words">{payload.description}</AlertDialogDescription>
               ) : null}
             </div>
             <div className="flex flex-wrap justify-end gap-2">
