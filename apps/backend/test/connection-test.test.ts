@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../src/env.js";
 import { admitConnectionTest, resetConnectionTestCooldownForTests, testConnectorAccount } from "../src/connection-test.js";
 import { createConnectorProvider } from "../src/ports/connector/registry.js";
@@ -20,9 +20,14 @@ function composio(reply: { items?: unknown[]; status?: number; unreachable?: boo
   return { provider: createConnectorProvider(composioEnv, { fetchImpl }), calls };
 }
 
-const args = { userId: "alice", providerKey: "github" };
+const args = { userId: "alice", providerKey: "github", connectionId: "" };
 
 describe("testConnectorAccount", () => {
+  beforeAll(async () => {
+    const [row] = await composio({ items: [account] }).provider.listConnections({ userId: args.userId });
+    args.connectionId = row!.id;
+  });
+
   it("passes an active account using only a read of the connected-account list", async () => {
     const fake = composio({ items: [account] });
     const result = await testConnectorAccount(fake.provider, args, () => 42);

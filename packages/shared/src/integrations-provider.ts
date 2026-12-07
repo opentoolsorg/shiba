@@ -151,6 +151,12 @@ export const connectionTestCodeSchema = z.enum([
 ]);
 export type ConnectionTestCode = z.infer<typeof connectionTestCodeSchema>;
 
+export const connectorAccountTestInputSchema = z.object({
+  providerKey: z.string().trim().min(1).max(100),
+  connectionId: z.string().min(1).max(256),
+});
+export type ConnectorAccountTestInput = z.infer<typeof connectorAccountTestInputSchema>;
+
 /**
  * Result of one user-requested "Test connection". `passed` means one read-only
  * live call succeeded at `checkedAt`; it does not prove any write action or

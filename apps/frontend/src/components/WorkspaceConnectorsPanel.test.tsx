@@ -235,7 +235,7 @@ describe("owned OpenConnector accounts through normal HTTP paths", () => {
     expect(outcome.closest("[role=status]")?.textContent).toContain("confirmed the hubspot account is active");
     expect(outcome.closest("[role=status]")?.querySelector("time")?.getAttribute("datetime")).toBe("2026-01-01T09:30:00.000Z");
     const call = fetcher.mock.calls.find(([path]) => String(path).endsWith("/provider/test"));
-    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ providerKey: "hubspot" });
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ providerKey: "hubspot", connectionId: account.id });
     expect(fetcher.mock.calls.some(([path]) => String(path).includes("/execute"))).toBe(false);
   });
   it("shows the server's plain-language failure reason and never claims success on a malformed reply", async () => {

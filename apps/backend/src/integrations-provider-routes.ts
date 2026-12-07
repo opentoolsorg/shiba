@@ -1,6 +1,7 @@
 import {
   INTEGRATIONS_PROVIDER_PAGE_SIZE_DEFAULT,
   SHIBA_INTEGRATIONS_OAUTH_CHANNEL,
+  connectorAccountTestInputSchema,
   integrationProviderSetupStateSchema,
   mergeFeaturedWithLive,
   parseIntegrationCollection,
@@ -280,12 +281,12 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
   if (suffix === "/test" && request.method === "POST") {
     const sameOrigin = requireSameOrigin(request);
     if (sameOrigin) return sameOrigin;
-    const body = await readJsonBody(request);
-    const providerKey = typeof body?.providerKey === "string" ? body.providerKey.trim() : "";
-    if (!providerKey || providerKey.length > 100) return json({ ok: false, error: "providerKey is required." }, 400);
-    const refused = await admitConnectionTest(env, `app\0${owner}\0${selectedId}\0${providerKey}`);
+    const body = connectorAccountTestInputSchema.safeParse(await readJsonBody(request));
+    if (!body.success) return json({ ok: false, error: "A valid providerKey and connectionId are required." }, 400);
+    const { connectionId, providerKey } = body.data;
+    const refused = await admitConnectionTest(env, JSON.stringify(["app", owner, selectedId, providerKey, connectionId]));
     if (refused) return connectionTestResponse(refused);
-    return connectionTestResponse(await testConnectorAccount(provider, { userId: owner, providerKey }));
+    return connectionTestResponse(await testConnectorAccount(provider, { userId: owner, ...body.data }));
   }
 
   if (suffix === "/disconnect" && request.method === "POST") {

@@ -6,7 +6,7 @@
  * response bodies, and it is rate limited per connection so a button cannot
  * become an upstream quota drain.
  */
-import type { ConnectionTestCode, ConnectionTestResult, IntegrationProviderConnection } from "@shiba/shared";
+import type { ConnectionTestCode, ConnectionTestResult, ConnectorAccountTestInput, IntegrationProviderConnection } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { sha256Hex } from "./agent-tokens.js";
 import type { ConnectorProvider } from "./ports/connector/provider.js";
@@ -83,7 +83,7 @@ function stateResult(provider: ConnectorProvider, connection: IntegrationProvide
  */
 export async function testConnectorAccount(
   provider: ConnectorProvider,
-  args: { userId: string; providerKey: string; workspaceId?: string },
+  args: ConnectorAccountTestInput & { userId: string; workspaceId?: string },
   now: () => number = Date.now,
 ): Promise<ConnectionTestResult> {
   if (provider.adapterId === "none" || !provider.capabilities.configured) {
@@ -95,10 +95,8 @@ export async function testConnectorAccount(
       includeUnavailable: true,
       ...(args.workspaceId !== undefined ? { workspaceId: args.workspaceId } : {}),
     });
-    const owned = rows.filter((row) => row.providerKey === args.providerKey);
     const checkedAt = now();
-    // Any usable row passes; otherwise report the first unusable one.
-    const selected = owned.find((row) => row.executionReady !== false && row.connectionState !== "reauth_required" && row.connectionState !== "unavailable") ?? owned[0];
+    const selected = rows.find((row) => row.id === args.connectionId && row.providerKey === args.providerKey);
     if (!selected) {
       return failed("not_connected", `No ${args.providerKey} account was found. It may have been disconnected or revoked; connect it again.`, checkedAt);
     }
