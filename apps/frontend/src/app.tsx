@@ -5,7 +5,6 @@ import {
   type ComputerDisplay,
   DEFAULT_COMPUTER_DISPLAY,
   deriveOnboardingStatus,
-  HARNESS_REASONING_EFFORTS,
   MAX_RUN_ATTACHMENT_BYTES,
   MAX_RUN_ATTACHMENTS,
   MAX_RUN_ATTACHMENTS_TOTAL_BYTES,
@@ -154,10 +153,8 @@ import { useDesktopStatus } from "./desktop-status";
 import type { EmployeeTemplate } from "./employee-templates";
 import { employeeRole, employeeRoleLabel } from "./employee-templates";
 import {
-  buildExecutionTargetFields,
   type DashboardExecutionTargetFields,
   hasComposerInput,
-  parseArtifactDeliverables,
 } from "./execution-target-input";
 import { useFirstRunSeed } from "./first-run-seed";
 import { AppAreaSidebar, AppShell } from "./layouts/AppShell";
@@ -181,7 +178,7 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { useProjectWorkspaceRoute } from "./project-links";
-import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
+import { REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
  * Complete End-to-End Shiba Dashboard.
  * Approval-gated coding tasks delegated to isolated Cloudflare Sandbox containers running OpenCode.
@@ -201,6 +198,14 @@ import {
 } from "./saved";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import {
+  type ComposerSubmissionInput,
+  composerTargetFields,
+  decideComposerSubmission,
+  orchestratorTaskMessage,
+  resolveComposerTarget,
+  type SealedEnvironment,
+} from "./composer-submission";
 import { useApprovalsState } from "./state/approvals";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { connectedTaskDefault } from "./supported-task-routes";
@@ -2943,38 +2948,63 @@ export function App(): React.JSX.Element {
         setNotice("Wait for your conversation draft to reconnect before sending.");
         return;
       }
-      if (
-        attachments.length > 0 &&
-        ((!options?.forceWork && conversationMode === "chat") || appToolsWork)
-      ) {
-        setNotice(
-          "Attachments are supported for sandbox work tasks. Switch to Work mode or remove the files first.",
-        );
+      const submissionInput: ComposerSubmissionInput = {
+        task,
+        conversationMode,
+        forceWork: options?.forceWork === true,
+        chatInFlight,
+        appToolsWork,
+        appToolsIssue: appToolsWorkIssue(appToolsContext),
+        selectedOnboardingDraftRef,
+        activeOnboardingRef,
+        onboardingExecutionIssue,
+        customAgentId: selectedCustomAgentId,
+        customAgentsLoading,
+        customAgentsError: Boolean(customAgentsError),
+        customAgentAvailable: customAgentRecords.some(
+          (profile) => profile.id === selectedCustomAgentId,
+        ),
+        executionTargetKind,
+        repoUrl,
+        baseBranch,
+        artifactWorkspaceName,
+        artifactDeliverables,
+        attachments,
+        envVars,
+        runSetup,
+        useCloudComputer,
+        computerDisplay,
+        teamWorkspaceId,
+        runTarget,
+        selectedLocalMachineId,
+        localComputersLoading,
+        localComputersError,
+        sessionApiAvailable,
+        selectedSessionId,
+        orchestratorName,
+        identityError,
+        agentConnectionError: agent.connectionError,
+        agentIdentified: agent.identified,
+        harness,
+        codingModel,
+        connectionId,
+        reasoningEffort,
+        publishPullRequest,
+        reviewAfterPublish,
+        projectContextId,
+        skillPins: selectableSkills
+          .filter((skill) => selectedSkillIds.includes(skill.id))
+          .map(activeSkillPin),
+      };
+      const submission = decideComposerSubmission(submissionInput);
+      if (submission.kind === "blocked") {
+        setNotice(submission.notice);
         return;
       }
-      if (!options?.forceWork && conversationMode === "chat") {
+      if (submission.kind === "chat") {
         return sendChatText(task, options);
       }
-      if (selectedOnboardingDraftRef && !activeOnboardingRef) {
-        setNotice(
-          "The linked first task draft is unavailable or changed. Review its saved version before sending.",
-        );
-        return;
-      }
-      if (onboardingExecutionIssue) {
-        setNotice(onboardingExecutionIssue);
-        return;
-      }
-      if (appToolsWork) {
-        if (chatInFlight) {
-          setNotice("Wait for the current app task to finish before sending another.");
-          return;
-        }
-        const issue = appToolsWorkIssue(appToolsContext);
-        if (issue || !task.trim()) {
-          setNotice(issue ?? "Enter a task first.");
-          return;
-        }
+      if (submission.kind === "app-tools") {
         const draft = task;
         const draftSession = composerScope;
         submitInFlight.current = true;
@@ -2988,9 +3018,7 @@ export function App(): React.JSX.Element {
             draft,
             (message) => chat.sendMessage(message),
             activeOnboardingRef,
-            selectableSkills
-              .filter((skill) => selectedSkillIds.includes(skill.id))
-              .map(activeSkillPin),
+            submissionInput.skillPins,
           );
           if (submitFailed.current) restoreDraft(draftSession, draft, activeOnboardingRef);
         } catch (error) {
@@ -3004,129 +3032,13 @@ export function App(): React.JSX.Element {
         }
         return;
       }
-      if (
-        selectedCustomAgentId &&
-        (customAgentsLoading ||
-          customAgentsError ||
-          !customAgentRecords.some((profile) => profile.id === selectedCustomAgentId))
-      ) {
-        setNotice(
-          customAgentsLoading
-            ? "Wait for the selected employee to load before sending."
-            : "The selected employee is unavailable. Choose an available employee before sending.",
-        );
-        return;
-      }
-      if (!task.trim() || (executionTargetKind === "repository" && !repoUrl.trim())) {
-        setNotice(
-          executionTargetKind === "repository"
-            ? "Enter a repository URL and a task first."
-            : "Enter a task first.",
-        );
-        return;
-      }
-      const normalizedRepoUrl = normalizeRepositoryInput(repoUrl);
-      if (executionTargetKind === "repository" && !normalizedRepoUrl) {
-        setNotice(REPOSITORY_INPUT_ERROR);
-        return;
-      }
-      const parsedArtifactDeliverables = parseArtifactDeliverables(artifactDeliverables);
-      if (executionTargetKind === "artifact-workspace" && !parsedArtifactDeliverables.success) {
-        setNotice("Use 1–8 safe relative .md, .txt, .json, or .csv output paths.");
-        return;
-      }
-      const branch = baseBranch.trim() || "main";
-      if (
-        useCloudComputer &&
-        (teamWorkspaceId || envVars.some((entry) => entry.name.trim() !== ""))
-      ) {
-        setNotice(
-          "Cloud computers are only available for private runs without environment variables.",
-        );
-        return;
-      }
-      const effort =
-        reasoningEffort && (HARNESS_REASONING_EFFORTS[harness] ?? []).includes(reasoningEffort)
-          ? reasoningEffort
-          : "";
-      const attachedSkills = selectableSkills.filter((skill) =>
-        selectedSkillIds.includes(skill.id),
-      );
-      if (
-        runTarget === "local" ||
-        selectedCustomAgentId ||
-        executionTargetKind === "artifact-workspace"
-      ) {
-        if (
-          runTarget === "local" &&
-          (!selectedLocalMachineId || localComputersLoading || localComputersError)
-        ) {
-          setNotice(
-            localComputersError ??
-              (localComputersLoading
-                ? "Wait for paired computers to be checked before sending."
-                : "Choose an online paired computer that supports this employee before sending."),
-          );
-          return;
-        }
-        if (!sessionApiAvailable && selectedSessionId !== "default") {
-          setNotice(
-            "This conversation cannot queue tasks until its session connection is available. Retry after reconnecting.",
-          );
-          return;
-        }
-        const directTarget = runTarget === "local" ? "runs on this computer" : "cloud runs";
-        if (envVars.some((v) => v.name.trim() !== "")) {
-          setNotice(`Environment variables aren't supported for ${directTarget} yet.`);
-          return;
-        }
-        if (runSetup) {
-          setNotice(`Repo setup isn't supported for ${directTarget} yet.`);
-          return;
-        }
-        if (attachments.length > 0) {
-          setNotice("Attachments aren't supported for runs on this computer yet.");
-          return;
-        }
+      if (submission.kind === "queue-run") {
         setNotice(null);
         // A selected bot is already a configured execution route. Queue it
         // directly, just like a local task, without a separate planner call.
         // The Worker resolves its saved profile and requires human approval
         // of the frozen task before dispatching either runtime.
-        const targetFields =
-          executionTargetKind === "repository"
-            ? buildExecutionTargetFields({
-                kind: "repository",
-                repoUrl: normalizedRepoUrl ?? repoUrl.trim(),
-                baseBranch: branch,
-              })
-            : buildExecutionTargetFields({
-                kind: "artifact-workspace",
-                workspaceName: artifactWorkspaceName,
-                expectedDeliverables: parsedArtifactDeliverables.success
-                  ? parsedArtifactDeliverables.data
-                  : [],
-              });
-        const fields = {
-          ...targetFields,
-          task: task.trim(),
-          ...(activeOnboardingRef
-            ? {
-                draftTaskId: activeOnboardingRef.draftTaskId,
-                draftTaskVersion: activeOnboardingRef.version,
-              }
-            : {}),
-          skillPins: attachedSkills.map(activeSkillPin),
-          ...(harness ? { harness } : {}),
-          ...(codingModel.trim() ? { codingModel: codingModel.trim() } : {}),
-          ...(connectionId.trim() ? { connectionId: connectionId.trim() } : {}),
-          ...(effort ? { reasoningEffort: effort } : {}),
-          publishPullRequest,
-          ...(useCloudComputer ? { computer: true, computerDisplay } : {}),
-          ...(publishPullRequest && reviewAfterPublish ? { reviewAfterPublish: true } : {}),
-          ...(selectedCustomAgentId ? { customAgentId: selectedCustomAgentId } : {}),
-          ...(projectContextId ? { projectContextId } : {}),
-        };
+        const { fields } = submission;
         // A retry retains its command ID across daemon re-pairing, but a
         // different owner, conversation or runtime is a distinct command.
         // The automatic workspace ID is generated state, not changed intent.
@@ -3197,7 +3109,7 @@ export function App(): React.JSX.Element {
           if (useCloudComputer)
             setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
           if (executionTargetKind === "repository")
-            saveRepo(normalizedRepoUrl ?? repoUrl.trim(), orchestratorName);
+            saveRepo(submission.target.repoUrl, orchestratorName);
           setNotice(
             runTarget === "local"
               ? "Queued — approve the run card to execute on this computer."
@@ -3224,29 +3136,8 @@ export function App(): React.JSX.Element {
         }
         return;
       }
-      if (!orchestratorName) {
-        setNotice(
-          identityError
-            ? `Task not sent: agent identity failed to resolve (${identityError}).`
-            : "Task not sent: still resolving your agent identity.",
-        );
-        return;
-      }
-      // Without a live agent connection sendMessage resolves silently, so the
-      // task would vanish as if it had been accepted.
-      if (agent.connectionError || !agent.identified) {
-        setNotice(
-          `Task not sent: ${
-            agent.connectionError
-              ? `connection error: ${agent.connectionError.message ?? "unknown"}`
-              : "still connecting to the orchestrator"
-          }.`,
-        );
-        return;
-      }
-      let sealedEnv: { sealed: string; names: string[]; digest: string } | null = null;
-      // Unnamed rows are dropped, like the direct-run guard above; parseRunEnv rejects a blank name.
-      const namedEnvVars = envVars.filter((v) => v.name.trim() !== "");
+      let sealedEnv: SealedEnvironment | null = null;
+      const { namedEnvVars } = submission;
       if (namedEnvVars.length > 0) {
         // Claim the submit before the seal round-trip so a double-click can't queue two runs.
         submitInFlight.current = true;
@@ -3301,26 +3192,7 @@ export function App(): React.JSX.Element {
         }
       }
       setNotice(null);
-      const text = [
-        `Repository: ${normalizedRepoUrl ?? repoUrl.trim()}`,
-        `Base branch: ${branch}`,
-        `Coding agent harness: ${harness || "workspace default"}`,
-        ...(codingModel.trim() ? [`Coding model: ${codingModel.trim()}`] : []),
-        ...(effort ? [`Reasoning effort: ${effort}`] : []),
-        ...(sealedEnv ? [`Environment variables: ${sealedEnv.names.join(", ")}`] : []),
-        ...(runSetup ? ["Run repo setup: yes"] : []),
-        ...(useCloudComputer ? [`Cloud computer: yes (${computerDisplay})`] : []),
-        ...(attachments.length
-          ? [`Attachments: ${attachments.map((a) => a.name).join(", ")}`]
-          : []),
-        ...(connectionId.trim() ? [`Model connection: ${connectionId.trim()}`] : []),
-        `Open a pull request with the result: ${publishPullRequest ? "yes" : "no"}`,
-        ...(publishPullRequest
-          ? [`Read-only review after the PR opens: ${reviewAfterPublish ? "yes" : "no"}`]
-          : []),
-        "",
-        `Task: ${task.trim()}`,
-      ].join("\n");
+      const message = orchestratorTaskMessage(submissionInput, submission, sealedEnv);
       const draft = task;
       const draftSession = composerScope;
       setTask("");
@@ -3328,45 +3200,12 @@ export function App(): React.JSX.Element {
       submitFailed.current = false;
       setIsSubmitting(true);
       try {
-        // Structured copy of the composer fields so the approval card doesn't
-        // depend on the LLM echoing them back from `text`.
-        await chat.sendMessage({
-          text,
-          metadata: {
-            shibaMode: "work",
-            shibaTask: {
-              repoUrl: normalizedRepoUrl ?? repoUrl.trim(),
-              task: task.trim(),
-              ...(activeOnboardingRef
-                ? {
-                    draftTaskId: activeOnboardingRef.draftTaskId,
-                    draftTaskVersion: activeOnboardingRef.version,
-                  }
-                : {}),
-              skillPins: attachedSkills.map(activeSkillPin),
-              baseBranch: branch,
-              ...(harness ? { harness } : {}),
-              publishPullRequest,
-              ...(publishPullRequest && reviewAfterPublish ? { reviewAfterPublish: true } : {}),
-              ...(codingModel.trim() ? { codingModel: codingModel.trim() } : {}),
-              ...(connectionId.trim() ? { connectionId: connectionId.trim() } : {}),
-              ...(effort ? { reasoningEffort: effort } : {}),
-              ...(sealedEnv
-                ? { environment: { sealed: sealedEnv.sealed, digest: sealedEnv.digest } }
-                : {}),
-              ...(runSetup ? { runSetup: true } : {}),
-              ...(useCloudComputer ? { computer: true, computerDisplay } : {}),
-              ...(selectedCustomAgentId ? { customAgentId: selectedCustomAgentId } : {}),
-              ...(projectContextId ? { projectContextId } : {}),
-              ...(attachments.length ? { attachments } : {}),
-            },
-          },
-        });
+        await chat.sendMessage(message);
         // onError already surfaces chat.error in the notice banner.
         if (submitFailed.current) {
           restoreDraft(draftSession, draft, activeOnboardingRef);
         } else {
-          saveRepo(normalizedRepoUrl ?? repoUrl.trim(), orchestratorName);
+          saveRepo(submission.target.repoUrl, orchestratorName);
           if (useCloudComputer)
             setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
           setEnvVars([]);
@@ -6635,40 +6474,25 @@ export function App(): React.JSX.Element {
                               runTarget === "sandbox" &&
                               !useCloudComputer
                                 ? () => {
-                                    const normalizedRepoUrl = normalizeRepositoryInput(repoUrl);
-                                    if (
-                                      executionTargetKind === "repository" &&
-                                      !normalizedRepoUrl
-                                    ) {
-                                      setNotice(REPOSITORY_INPUT_ERROR);
-                                      return;
-                                    }
-                                    const deliverables =
-                                      parseArtifactDeliverables(artifactDeliverables);
-                                    if (
-                                      executionTargetKind === "artifact-workspace" &&
-                                      !deliverables.success
-                                    ) {
+                                    const resolved = resolveComposerTarget({
+                                      executionTargetKind,
+                                      repoUrl,
+                                      baseBranch,
+                                      artifactWorkspaceName,
+                                      artifactDeliverables,
+                                    });
+                                    if (!resolved.ok) {
                                       setNotice(
-                                        "Choose valid deliverable paths before creating a routine.",
+                                        resolved.reason === "repository"
+                                          ? REPOSITORY_INPUT_ERROR
+                                          : "Choose valid deliverable paths before creating a routine.",
                                       );
                                       return;
                                     }
-                                    const fields =
-                                      executionTargetKind === "repository"
-                                        ? buildExecutionTargetFields({
-                                            kind: "repository",
-                                            repoUrl: normalizedRepoUrl ?? repoUrl.trim(),
-                                            baseBranch: baseBranch.trim() || "main",
-                                          })
-                                        : buildExecutionTargetFields({
-                                            kind: "artifact-workspace",
-                                            workspaceName: artifactWorkspaceName,
-                                            expectedDeliverables: deliverables.data ?? [],
-                                          });
                                     setRepeatSource({
                                       prompt: task.trim(),
-                                      executionTarget: fields.executionTarget,
+                                      executionTarget: composerTargetFields(resolved.target)
+                                        .executionTarget,
                                       customAgentId: customAgentId || undefined,
                                     });
                                   }
