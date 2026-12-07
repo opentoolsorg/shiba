@@ -330,6 +330,30 @@ describe("team workspace settings", () => {
     expect(screen.queryByLabelText("Teammate email")).toBeNull();
   });
 
+  it("keeps the page and typed email when an invite is refused but membership still verifies", async () => {
+    const changed = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) =>
+        init?.method === "POST"
+          ? Response.json({ error: "Same-origin request required." }, { status: 403 })
+          : Response.json({ workspace: detail() }),
+      ),
+    );
+    render(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} onChanged={changed} />);
+    await loaded();
+    const email = screen.getByLabelText("Teammate email");
+    fireEvent.change(email, { target: { value: "blocked@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Same-origin request required.");
+    expect(email.getAttribute("aria-describedby")).toBe(alert.id);
+    expect((email as HTMLInputElement).value).toBe("blocked@example.com");
+    expect(screen.queryByRole("heading", { name: "Workspace unavailable" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Acme team" })).toBeTruthy();
+    expect(changed).not.toHaveBeenCalled();
+  });
+
   it("creates a separate workspace only after explicit submit without sharing private context", async () => {
     const fetcher = vi.fn(async () => Response.json({ workspace: detail() }));
     vi.stubGlobal("fetch", fetcher);

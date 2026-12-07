@@ -1,7 +1,17 @@
 import { useId, type JSX } from "react";
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
-import { MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem } from "./ui/Menu";
+import { useShellWorkspaceMenu } from "../layouts/AppShell";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "./ui/Menu";
 
 export interface WorkspaceSwitcherProps {
   workspaces: TeamWorkspaceSummary[];
@@ -65,6 +75,65 @@ export function WorkspaceSwitcher({
         </p>
       )}
       <p className="mt-1 text-[12px] leading-4 text-[var(--ink-2)]">Changes apply across the app.</p>
+    </div>
+  );
+}
+
+/**
+ * Side-panel workspace header. Inside the app shell it opens the account menu's workspace list;
+ * without a shell workspace menu (isolated renders) it stays a plain label.
+ */
+export function WorkspaceHeaderSwitcher({
+  scope,
+  workspaceName,
+  className = "",
+}: {
+  scope: "personal" | "workspace";
+  workspaceName?: string;
+  className?: string;
+}): JSX.Element {
+  const menu = useShellWorkspaceMenu();
+  const selected = menu?.workspaces.find((item) => item.workspaceId === menu.selectedWorkspaceId);
+  const name =
+    scope === "workspace" ? workspaceName || selected?.name || "Team workspace" : "Personal workspace";
+  const label = (
+    <>
+      <span
+        className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--secondary)] text-[12px] font-semibold text-[var(--muted-foreground-1)]"
+        aria-hidden="true"
+      >
+        {name.slice(0, 1).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-left text-[13px] font-medium">{name}</span>
+    </>
+  );
+  return (
+    <div className={`shrink-0 ${className}`.trim()}>
+      {menu ? (
+        <Menu>
+          <MenuTrigger
+            aria-haspopup="menu"
+            aria-label={`Switch workspace, current: ${name}`}
+            className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md px-1 text-[var(--fg)] hover:bg-[var(--shiba-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:min-h-9 touch:min-h-11"
+          >
+            {label}
+            <ChevronDown
+              className="size-3.5 shrink-0 text-[var(--muted-foreground-2)]"
+              aria-hidden="true"
+            />
+          </MenuTrigger>
+          <MenuContent flush side="bottom" align="start" className="w-60">
+            <WorkspaceMenuList
+              workspaces={menu.workspaces}
+              selectedWorkspaceId={menu.selectedWorkspaceId}
+              onSelect={menu.onSelect}
+              onCreate={menu.onCreate}
+            />
+          </MenuContent>
+        </Menu>
+      ) : (
+        <div className="flex min-w-0 items-center gap-2 px-1">{label}</div>
+      )}
     </div>
   );
 }

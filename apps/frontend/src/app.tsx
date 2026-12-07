@@ -5045,6 +5045,16 @@ export function App(): React.JSX.Element {
       pendingApprovalCount={
         teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
       }
+      workspaceMenu={{
+        workspaces: teamDirectory.workspaces,
+        selectedWorkspaceId: teamWorkspaceId,
+        onSelect: (id) => {
+          flushDraft();
+          roomRoute.clearForWorkspaceSelection(id);
+          teamDirectory.selectWorkspace(id);
+        },
+        onCreate: () => openView("team"),
+      }}
     >
       <ChromeBrowserBridge sessionId={selectedSessionId} />
       {/* LEFT: app navigation rail (lg+; phones use the sheet below) */}

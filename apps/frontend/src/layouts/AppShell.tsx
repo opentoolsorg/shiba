@@ -1,13 +1,27 @@
 import { Blocks, BookOpen, Bot, Brain, ChevronDown, FileText, Folder, Images, LayoutGrid, Plug, Server, Sparkles, UserCheck, Users } from "lucide-react";
 import { createContext, type ReactNode, useContext, useId, useState } from "react";
+import type { TeamWorkspaceSummary } from "@shiba/shared";
 import { type AppNavView, areaForView, navigationLabel } from "../app-navigation";
+
+/** The same workspace choices the account menu offers, for side-panel headers. */
+export interface ShellWorkspaceMenu {
+  workspaces: TeamWorkspaceSummary[];
+  selectedWorkspaceId: string;
+  onSelect: (workspaceId: string) => void;
+  onCreate: () => void;
+}
 
 interface ShellNavigation {
   activeView: AppNavView;
   onNavigate: (view: AppNavView) => void;
   pendingApprovalCount: number;
+  workspaceMenu?: ShellWorkspaceMenu;
 }
 const ShellNavigationContext = createContext<ShellNavigation | null>(null);
+
+export function useShellWorkspaceMenu(): ShellWorkspaceMenu | undefined {
+  return useContext(ShellNavigationContext)?.workspaceMenu;
+}
 const AREA_VIEW_ICONS: Partial<Record<AppNavView, typeof FileText>> = {
   "custom-agents": Bot,
   "chief-of-staff": UserCheck,

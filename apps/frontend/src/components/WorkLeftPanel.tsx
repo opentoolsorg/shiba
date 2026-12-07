@@ -3,6 +3,7 @@ import { type JSX, useState } from "react";
 import { ChevronRight, Clock, Inbox, LayoutGrid, List, Network, Search } from "lucide-react";
 import { WorkStatusIcon, workListGroup } from "./WorkListView";
 import type { WorkHeaderViewMode } from "./WorkHeader";
+import { WorkspaceHeaderSwitcher } from "./WorkspaceSwitcher";
 
 export type WorkScope = "personal" | "workspace";
 
@@ -71,14 +72,7 @@ export function WorkLeftPanel({
 
   return (
     <aside aria-label="Work" className={`shiba-context-panel text-[var(--fg)] ${className}`.trim()}>
-      <div className="flex shrink-0 items-center gap-2 px-1 pb-1">
-        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--secondary)] text-[12px] font-semibold text-[var(--muted-foreground-1)]" aria-hidden="true">
-          {(scope === "workspace" ? workspaceName || "Team workspace" : "Personal workspace").slice(0, 1).toUpperCase()}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-          {scope === "workspace" ? workspaceName || "Team workspace" : "Personal workspace"}
-        </span>
-      </div>
+      <WorkspaceHeaderSwitcher scope={scope} workspaceName={workspaceName} className="pb-1" />
       <AppAreaNavigation />
       <div className="flex shrink-0 items-center justify-between px-1">
         <h2 className="text-[14px] font-semibold tracking-tight">Work</h2>
