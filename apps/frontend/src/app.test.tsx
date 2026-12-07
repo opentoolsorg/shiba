@@ -26,7 +26,7 @@ vi.mock("agents/react", () => ({
   useAgent: (options?: { name?: string; onIdentityChange?: () => void }) => {
     if (mocks.suspension) throw mocks.suspension;
     mocks.agentName = options?.name;
-    mocks.agent.name = mocks.socketAgentName ?? options?.name;
+    mocks.agent.name = mocks.socketAgentName;
     mocks.onIdentityChange = options?.onIdentityChange;
     return mocks.agent;
   },
@@ -463,7 +463,9 @@ describe("app Work and Threads routing", () => {
     render(<App />);
 
     const chat = await screen.findByTestId("chat-composer");
-    fireEvent.change(within(chat).getByRole("textbox", { name: "Task draft" }), { target: { value: "Summarize the release notes" } });
+    const draft = () => within(chat).getByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" });
+    await waitFor(() => expect(draft().disabled).toBe(false));
+    fireEvent.change(draft(), { target: { value: "Summarize the release notes" } });
     fireEvent.click(within(chat).getByRole("button", { name: "Turn into task" }));
     const work = await screen.findByTestId("task-composer");
     fireEvent.click(within(work).getByRole("button", { name: "Use local computer" }));
@@ -2905,10 +2907,10 @@ describe("bot run outputs across a thread switch", () => {
       return originalFetch(url, options);
     }));
     try {
+      mocks.socketAgentName = threadA.agentName;
       const { rerender } = render(<App />);
       await waitFor(() => expect(prReads.some((read) => read.pathname.endsWith("/pr/review") && read.searchParams.get("session") === THREAD_A)).toBe(true));
 
-      mocks.socketAgentName = threadA.agentName;
       fireEvent.click(await screen.findByRole("button", { name: /Second brief/ }));
       await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
       mocks.tools.runsById = { [lateRun.runId]: lateRun };
