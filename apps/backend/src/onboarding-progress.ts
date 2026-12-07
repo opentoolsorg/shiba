@@ -21,10 +21,12 @@ export const ONBOARDING_STEPS = ["channels", "agent", "models", "employee"] as c
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 export const OUTCOME_STEPS = ["goal", "audience", "acceptance", "role", "help", "employee", "context", "connections", "review"] as const;
 const answer = z.string().trim().max(4000);
+const shortAnswer = z.string().trim().max(200);
 const nullableId = z.string().trim().min(1).max(128).nullable();
 const stepList = z.array(z.enum(OUTCOME_STEPS)).max(OUTCOME_STEPS.length).refine((items) => new Set(items).size === items.length);
 const draftFields = z.object({
   currentStep: z.enum(OUTCOME_STEPS),
+  heardFrom: shortAnswer, name: shortAnswer, team: shortAnswer,
   goal: answer, audience: answer, acceptance: answer, roleAnswer: answer, helpAnswer: answer,
   contextAnswer: answer, employeeAnswer: answer, connectionAnswer: answer,
   employeeId: nullableId,
@@ -42,7 +44,7 @@ type DraftPatch = Partial<z.infer<typeof draftFields>>;
 type ProgressAction = { action: "step" | "dismiss" | "resume" | "save-draft" | "prepare-task"; expectedRevision: number; currentStep?: OnboardingStep; draftTask?: DraftPatch };
 
 function emptyDraft(): DraftTask {
-  return { schemaVersion: 2, version: 1, currentStep: "goal", goal: "", audience: "", acceptance: "", roleAnswer: "", helpAnswer: "",
+  return { schemaVersion: 2, version: 1, currentStep: "goal", heardFrom: "", name: "", team: "", goal: "", audience: "", acceptance: "", roleAnswer: "", helpAnswer: "",
     contextAnswer: "", employeeAnswer: "", connectionAnswer: "",
     employeeId: null, employeeVersion: null, employeeTemplateId: null, employeeTemplateVersion: null,
     sourceIds: [], completedSteps: [], skippedSteps: [], preparedAt: null, sourceRefs: [] };
@@ -109,7 +111,7 @@ function toProgress(row: StoredProgress, evidence: OnboardingProgress["evidence"
   const progress: Omit<OnboardingProgress, "status"> = {
     schemaVersion: 2,
     draftTaskId: row.draft_task_id,
-    draftTask: row.draft_task_json ? JSON.parse(row.draft_task_json) as DraftTask : null,
+    draftTask: row.draft_task_json ? { ...emptyDraft(), ...JSON.parse(row.draft_task_json) as DraftTask } : null,
     currentStep: isStep(row.current_step) ? row.current_step : "channels",
     dismissedAt: row.dismissed_at,
     connectionVerifiedAt: row.connection_verified_at,
@@ -304,7 +306,7 @@ async function updateDraft(env: Env, identity: OnboardingIdentity, action: Progr
   const userId = identity.userId;
   const row = await readStored(db, userId);
   if (!row || row.revision !== action.expectedRevision) return "conflict";
-  const previous = row.draft_task_json ? JSON.parse(row.draft_task_json) as DraftTask : null;
+  const previous = row.draft_task_json ? { ...emptyDraft(), ...JSON.parse(row.draft_task_json) as DraftTask } : null;
   const draft = { ...(previous ?? emptyDraft()), ...action.draftTask };
   const validPair = (id: unknown, version: unknown) => (id === null) === (version === null);
   if (!validPair(draft.employeeId, draft.employeeVersion) || !validPair(draft.employeeTemplateId, draft.employeeTemplateVersion) ||
