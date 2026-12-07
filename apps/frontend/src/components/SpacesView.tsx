@@ -235,7 +235,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
               <button type="submit" disabled={itemBusy || !itemRef.trim()} className="min-h-11 rounded bg-[var(--primary)] px-4 font-semibold text-[var(--primary-text)] disabled:opacity-50">Add</button>
             </form>
             <p className="text-xs text-[var(--muted-foreground-2)]">Adding an item links it to this space. It does not grant tool access.</p>
-            {itemError ? <p role="alert" className="text-xs text-[var(--danger,#b42318)]">{itemError}</p> : null}
+            {itemError ? <p role="alert" className="text-xs text-[var(--danger)]">{itemError}</p> : null}
           </div>
         </div>
       </MainCard>
@@ -276,7 +276,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
                 input.scrollIntoView({ behavior: "smooth", block: "center" });
               }
             }}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-sm hover:bg-zinc-800 dark:hover:bg-zinc-200"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-card hover:bg-zinc-800 dark:hover:bg-zinc-200"
           >
             <Plus className="size-3.5" /> New Space
           </button>
@@ -286,7 +286,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
       <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain bg-[var(--bg)] text-[var(--fg)]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
           <div>
-            <h2 className="text-lg font-semibold font-sans tracking-tight">Spaces</h2>
+            <h2 className="text-lg font-semibold font-sans">Spaces</h2>
             <p className="text-xs text-[var(--muted-foreground-2)] mt-0.5">
               Hosted mini-apps the coworker can extend. Sharing and run scoping arrive in a later slice.
             </p>
@@ -294,11 +294,11 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
 
           {error ? <LoadErrorState message={error} onRetry={() => { setError(null); void loadIndex(); }} /> : null}
 
-          <div className="rounded-[var(--radius-button)] border border-[var(--border-2)] bg-[var(--card)] p-4 flex flex-col gap-4 shadow-[var(--sh-card)]">
+          <div className="rounded-button border border-[var(--border-2)] bg-[var(--card)] p-4 flex flex-col gap-4 shadow-card">
             <h3 className="text-sm font-semibold">Create Space</h3>
             <label className="flex flex-col gap-1 text-xs">
               <span className="text-[var(--muted-foreground-2)]">Name</span>
-              <input value={name} onChange={(event) => setName(event.target.value)} className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--section)] px-3 py-2 text-sm" />
+              <input value={name} onChange={(event) => setName(event.target.value)} className="rounded-button border border-[var(--border-1)] bg-[var(--section)] px-3 py-2 text-sm" />
             </label>
             <fieldset className="flex flex-col gap-2">
               <legend className="text-xs text-[var(--muted-foreground-2)] mb-1">Template</legend>
@@ -314,7 +314,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
                 ))}
               </div>
             </fieldset>
-            <button type="button" disabled={busy} onClick={() => void createSpace()} className="self-start bg-[var(--primary)] text-[var(--primary-text)] min-h-10 rounded-[var(--radius-button)] text-[13px] font-semibold px-4 flex items-center gap-2 disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => void createSpace()} className="self-start bg-[var(--primary)] text-[var(--primary-text)] min-h-10 rounded-button text-[13px] font-semibold px-4 flex items-center gap-2 disabled:opacity-50">
               <Plus aria-hidden className="size-4" />
               Create Space
             </button>

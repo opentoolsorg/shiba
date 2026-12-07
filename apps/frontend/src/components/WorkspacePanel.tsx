@@ -186,7 +186,7 @@ export function StoredApprovalCard({
           </div>
         </div>
       ) : null}
-      <pre className="font-mono text-[12px] text-[var(--muted-foreground-2)] bg-[var(--card)] p-2 rounded-[var(--radius-button)] border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-32 overflow-auto mb-2">
+      <pre className="font-mono text-[12px] text-[var(--muted-foreground-2)] bg-[var(--card)] p-2 rounded-button border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-32 overflow-auto mb-2">
         {JSON.stringify(frozen, null, 2)}
       </pre>
       <p className="text-[12px] text-[var(--muted-foreground-2)] mb-2">
@@ -242,7 +242,7 @@ export function DecidedApprovalRow({ approval }: { approval: StoredApproval }): 
           {storedApprovalKind(approval)}
         </span>
         <span
-          className={`text-xs font-medium border rounded-[var(--radius-button)] px-2 py-0.5 shrink-0 ${chip.cls}`}
+          className={`text-xs font-medium border rounded-button px-2 py-0.5 shrink-0 ${chip.cls}`}
         >
           {chip.label}
         </span>

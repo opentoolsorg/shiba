@@ -532,7 +532,7 @@ export function AutomationsView({
                 className={
                   "rounded px-2.5 py-1 text-xs capitalize transition-colors  min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]" +
                   (tab === value
-                    ? "bg-[var(--card)] font-medium text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                    ? "bg-[var(--card)] font-medium text-[var(--fg)] shadow-card"
                     : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]")
                 }
               >

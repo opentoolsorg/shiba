@@ -72,7 +72,7 @@ function LiveHarnessRun({ run, load }: { run: HarnessRun; load: () => Promise<vo
     <section
       aria-label="Live agent session"
       data-sandbox-id={run.sandboxId}
-      className="flex flex-col gap-3 border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]"
+      className="flex flex-col gap-3 border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">

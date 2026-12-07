@@ -92,7 +92,7 @@ export function ThreadTitleEditor({
           onKeyDown={(event) => {
             if (event.key === "Escape" && !busy) { event.stopPropagation(); setEditing(false); }
           }}
-          className="absolute left-0 top-full z-30 mt-2 w-64 rounded-[var(--radius-button)] border border-[var(--border-2)] bg-[var(--panel)] p-3 shadow-[var(--sh-overlay)] sm:left-auto sm:right-0"
+          className="absolute left-0 top-full z-30 mt-2 w-64 rounded-button border border-[var(--border-2)] bg-[var(--panel)] p-3 shadow-overlay sm:left-auto sm:right-0"
         >
           <label className="flex flex-col gap-1 text-xs text-[var(--fg)]">
             Thread name
@@ -104,13 +104,13 @@ export function ThreadTitleEditor({
               onChange={(event) => setDraft(event.target.value)}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? "thread-title-error" : undefined}
-              className="w-full rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+              className="w-full rounded-button border border-[var(--border-1)] bg-[var(--bg)] px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
             />
           </label>
           {error ? <p id="thread-title-error" role="alert" className="mt-2 text-xs text-[var(--destructive)]">{error}</p> : null}
           <div className="mt-3 flex justify-end gap-2 text-xs">
             <button type="button" disabled={busy} onClick={() => setEditing(false)}>Cancel</button>
-            <button type="submit" disabled={busy || !draft.trim()} className="rounded-[var(--radius-button)] bg-[var(--primary)] px-2 py-1 text-[var(--primary-text)] disabled:opacity-50">
+            <button type="submit" disabled={busy || !draft.trim()} className="rounded-button bg-[var(--primary)] px-2 py-1 text-[var(--primary-text)] disabled:opacity-50">
               {busy ? "Saving…" : "Save name"}
             </button>
           </div>

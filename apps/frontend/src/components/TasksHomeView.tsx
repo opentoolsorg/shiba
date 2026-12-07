@@ -269,7 +269,7 @@ function SuggestionCards({ items, onDo, onDismiss }: { items: NeedsYouSuggestion
       </header>
       <div className="space-y-1.5">
         {items.map((item) => (
-          <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card-sm)] bg-[var(--panel)] px-3 py-2.5">
+          <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--panel)] px-3 py-2.5">
             <div className="min-w-0">
               <p className="truncate text-sm text-[var(--fg)]">{item.title}</p>
               <p className="text-xs text-[var(--muted-foreground-2)]">{item.detail}</p>
@@ -512,7 +512,7 @@ export function TasksHomeView({
             <CircleDot className="size-3 text-[var(--text-link)]" aria-hidden="true" />
             <span>Shiba team workspace</span>
           </div>
-          <h1 className="shiba-agent-display text-[clamp(1.8rem,3.4vw,2.4rem)] leading-[1.08] tracking-[-0.02em] text-[var(--fg)]">
+          <h1 className="shiba-agent-display text-[clamp(1.8rem,3.4vw,2.4rem)] leading-[1.08] text-[var(--fg)]">
             Hand off the work.<br />Come back to an answer.
           </h1>
           <p className="mx-auto mt-3 max-w-[34rem] text-[13px] leading-6 text-[var(--muted-foreground-2)]">
@@ -607,10 +607,10 @@ export function TasksHomeView({
                 Details
                 <ChevronDown className="size-3" aria-hidden="true" />
               </summary>
-              <div className="absolute right-0 top-[calc(100%+4px)] z-30 w-64 rounded-[var(--radius-card-sm)] border border-[var(--border-1)] bg-[var(--popover)] p-1.5 shadow-[var(--shadow-overlay)]">
+              <div className="absolute right-0 top-[calc(100%+4px)] z-30 w-64 rounded-lg border border-[var(--border-1)] bg-[var(--popover)] p-1.5 shadow-overlay">
                 <div className="flex flex-col gap-0.5">
-                  {onOpenModels ? <button type="button" onClick={onOpenModels} className="flex min-h-9 w-full items-center rounded-[var(--radius-button)] px-2.5 text-left text-xs text-[var(--fg)] transition hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11">Open Settings → Models</button> : null}
-                  <button type="button" onClick={setup.reload} disabled={setup.inFlight} className="flex min-h-9 w-full items-center rounded-[var(--radius-button)] px-2.5 text-left text-xs text-[var(--fg)] transition hover:bg-[var(--secondary)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11">Recheck setup</button>
+                  {onOpenModels ? <button type="button" onClick={onOpenModels} className="flex min-h-9 w-full items-center rounded-button px-2.5 text-left text-xs text-[var(--fg)] transition hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11">Open Settings → Models</button> : null}
+                  <button type="button" onClick={setup.reload} disabled={setup.inFlight} className="flex min-h-9 w-full items-center rounded-button px-2.5 text-left text-xs text-[var(--fg)] transition hover:bg-[var(--secondary)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11">Recheck setup</button>
                 </div>
               </div>
             </details>

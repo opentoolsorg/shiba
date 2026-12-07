@@ -28,7 +28,7 @@ const LIMITS = [
   "Disconnect removes local access and asks Google to revoke",
 ];
 const BUTTON =
-  "rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
 
 class ApiError extends Error {
   readonly status: number;
@@ -371,7 +371,7 @@ export function GmailConnection(): JSX.Element {
                 spellCheck={false}
                 data-1p-ignore=""
                 data-lpignore="true"
-                className="min-w-0 flex-1 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--secondary)] px-2.5 py-1.5 font-mono text-xs text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                className="min-w-0 flex-1 rounded-button border border-[var(--border-1)] bg-[var(--secondary)] px-2.5 py-1.5 font-mono text-xs text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
               />
               <button type="submit" disabled={busy !== null || token.trim() === ""} className={BUTTON}>
                 {busy === "grant" ? "Authorizing…" : "Authorize"}

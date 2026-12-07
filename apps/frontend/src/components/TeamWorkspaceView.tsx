@@ -14,7 +14,7 @@ import {
 import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
 
 const BUTTON_PRIMARY =
-  "h-9 px-3.5 rounded-lg bg-[var(--fg)] text-[var(--bg)] hover:bg-[#27272a] dark:hover:bg-zinc-200 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
+  "h-9 px-3.5 rounded-lg bg-[var(--fg)] text-[var(--bg)] hover:opacity-90 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
 const BUTTON_SECONDARY =
   "h-9 px-3 rounded-lg border border-[var(--border-1)] bg-[var(--card)] text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
 const BUTTON_DANGER =
@@ -22,7 +22,7 @@ const BUTTON_DANGER =
 const FIELD =
   "h-9 min-w-0 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs text-[var(--fg)] placeholder-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)] disabled:opacity-50";
 const PANEL =
-  "min-w-0 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-xs";
+  "min-w-0 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-card";
 
 export interface TeamWorkspaceViewProps {
   actorId: string | null;
@@ -382,12 +382,12 @@ function TeamWorkspaceSurface({
       <header className="border-b border-[var(--border-1)] bg-[var(--card)] px-6 py-5 shrink-0">
         <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-zinc-100 to-zinc-200 dark:from-zinc-800 dark:to-zinc-900 border border-[#e4e4e7] dark:border-zinc-700 text-[#0a0a0a] dark:text-zinc-100 font-semibold text-base shadow-2xs">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[var(--secondary)] border border-[var(--border-1)] text-[var(--fg)] font-semibold text-base shadow-card">
               {workspace?.name ? workspace.name.charAt(0).toUpperCase() : <Building2 className="size-5" aria-hidden="true" />}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold tracking-tight text-[var(--fg)] truncate">
+                <h2 className="text-lg font-semibold text-[var(--fg)] truncate">
                   {workspace?.name ?? "Your team workspace"}
                 </h2>
                 {workspace?.membership.role ? (
@@ -462,7 +462,7 @@ function TeamWorkspaceSurface({
         {notice ? (
           <p
             role="status"
-            className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-3.5 text-xs text-[var(--fg)] shadow-xs"
+            className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-3.5 text-xs text-[var(--fg)] shadow-card"
           >
             {notice}
           </p>
@@ -545,7 +545,7 @@ function TeamWorkspaceSurface({
           </div>
         ) : (
           <>
-            <section aria-label="Team coworker launchpad" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 text-[var(--fg)] shadow-[var(--sh-plate)]">
+            <section aria-label="Team coworker launchpad" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 text-[var(--fg)] shadow-plate">
               <h3 className="text-sm font-semibold">Workspace quick actions</h3>
               <p className="mt-1 text-xs text-[var(--ink-2)]">
                 Bring people, shared context, and Slack together. Your personal chats and credentials stay separate.
@@ -634,7 +634,7 @@ function TeamWorkspaceSurface({
                 Workspace membership does not automatically share private memory, app connections,
                 or chat history. A workspace must retain at least one owner.
               </p>
-              <ul className="mt-4 divide-y divide-[#e4e4e7]/60 dark:divide-zinc-800/60 border border-[var(--border-1)] rounded-lg overflow-hidden">
+              <ul className="mt-4 divide-y divide-[var(--border-1)] border border-[var(--border-1)] rounded-lg overflow-hidden">
                 {workspace.members.map((member) => {
                   const lastOwner = member.role === "owner" && owners < 2;
                   const canManage =
@@ -772,7 +772,7 @@ function TeamWorkspaceSurface({
                 <div className="mt-5 pt-4 border-t border-[var(--border-1)]">
                   <h4 className="text-xs font-medium text-[var(--fg)] mb-2">Pending invitations</h4>
                   {workspace.invitations && workspace.invitations.length > 0 ? (
-                    <ul className="divide-y divide-[#e4e4e7]/60 dark:divide-zinc-800/60 border border-[var(--border-1)] rounded-lg overflow-hidden">
+                    <ul className="divide-y divide-[var(--border-1)] border border-[var(--border-1)] rounded-lg overflow-hidden">
                       {workspace.invitations.map((invitation) => (
                         <li
                           key={invitation.invitationId}

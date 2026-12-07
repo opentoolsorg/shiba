@@ -21,7 +21,7 @@ export function TemplateDetailDialog({ template, busy, message, onHire, onCopy, 
   const recommended = [...template.skills, ...template.plugins].map((name) => name.replaceAll("-", " "));
   return <Dialog open onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
     <DialogBackdrop />
-    <DialogContent className="max-w-2xl rounded-[var(--radius-button)] bg-[var(--panel)] shadow-[var(--sh-card)]">
+    <DialogContent className="max-w-2xl rounded-button bg-[var(--panel)] shadow-card">
       <DialogHeader className="px-4 py-3">
         <div className="min-w-0"><DialogTitle className="text-base">{template.name}</DialogTitle><DialogDescription className="mt-1 text-sm">{template.description}</DialogDescription></div>
         <DialogClose className={`${secondaryBtn} shrink-0`}>Close</DialogClose>

@@ -263,7 +263,7 @@ export function SessionsSidebar({
     >
       {/* Header row: title + search/new thread icon buttons */}
       <div className="px-4 pt-3.5 pb-2.5 flex items-center justify-between shrink-0">
-        <h2 className="text-[14px] font-semibold text-[var(--fg)] tracking-tight">
+        <h2 className="text-[14px] font-semibold text-[var(--fg)]">
           {title}
         </h2>
         <div className="flex items-center gap-1">

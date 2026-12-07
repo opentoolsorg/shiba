@@ -161,7 +161,7 @@ function ChecklistRow({
     <div className="flex items-start gap-2.5 border-b border-[var(--border-1)] px-4 py-2.5 last:border-b-0">
       <span
         aria-hidden="true"
-        className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[var(--radius-button)] border text-[12px] font-bold ${
+        className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-button border text-[12px] font-bold ${
           ok === true
             ? "border-[color-mix(in_oklch,var(--success)_40%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
             : ok === false
@@ -675,7 +675,7 @@ function AccountSection({ onSignOut }: { onSignOut?: () => Promise<void> }): JSX
         <div className="flex items-center gap-3 px-4 py-3.5">
           <span
             aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--primary-soft)] text-sm font-bold uppercase text-[var(--text-link)]"
+            className="flex size-10 shrink-0 items-center justify-center rounded-button border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--primary-soft)] text-sm font-bold uppercase text-[var(--text-link)]"
           >
             {identity.agent.slice(0, 2)}
           </span>
@@ -721,9 +721,9 @@ function AppearanceSection(): JSX.Element {
               key={option.id}
               data-active={active || undefined}
               className={
-                "flex cursor-pointer flex-col items-start gap-1 rounded-[var(--radius-button)] border px-3 py-3 text-left transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ring)] " +
+                "flex cursor-pointer flex-col items-start gap-1 rounded-button border px-3 py-3 text-left transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ring)] " +
                 (active
-                  ? "border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] bg-[var(--primary-soft)] shadow-[var(--sh-card)]"
+                  ? "border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] bg-[var(--primary-soft)] shadow-card"
                   : "border-[var(--border-1)] bg-[var(--bg)] hover:border-[var(--border-2)] hover:bg-[var(--panel)]")
               }
             >
@@ -850,7 +850,7 @@ function SandboxOrgSettingsSection({
       title="Sandbox provider"
       description="Org-default sandbox backend. Capability matrix is computed from each registered provider — including ComputeSDK and custom adapters."
     >
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-button border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs">
         <span className="font-semibold text-[var(--fg)]">Selection order</span>
         <span className="font-mono text-[var(--muted-foreground-1)]">Task → Agent → Organization → Deployment</span>
       </div>
@@ -876,7 +876,7 @@ function SandboxOrgSettingsSection({
                 id="org-sandbox-provider"
                 value={providerId}
                 onChange={(e) => setProviderId(e.target.value)}
-                className="bg-[var(--input)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-xs px-2 py-1.5"
+                className="bg-[var(--input)] border border-[var(--border-1)] rounded-button text-xs px-2 py-1.5"
               >
                 {providers.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -892,14 +892,14 @@ function SandboxOrgSettingsSection({
                   onChange={(e) => setComputesdkBackend(e.target.value)}
                   placeholder="ComputeSDK backend — e2b, modal, daytona…"
                   aria-label="ComputeSDK backend"
-                  className="bg-[var(--input)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-xs px-2 py-1.5 font-mono"
+                  className="bg-[var(--input)] border border-[var(--border-1)] rounded-button text-xs px-2 py-1.5 font-mono"
                 />
               ) : null}
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void save()}
-                className="self-start text-[12px] font-semibold text-[var(--text-link)] border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2.5 py-1 rounded-[var(--radius-button)]"
+                className="self-start text-[12px] font-semibold text-[var(--text-link)] border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2.5 py-1 rounded-button"
               >
                 {saving ? "Saving…" : "Save org default"}
               </button>
@@ -1318,12 +1318,12 @@ function RepositoriesSection({
             onChange={(event) => { setDraft(event.target.value); setError(null); }}
             placeholder="owner/repo or full GitHub URL"
             aria-label="New repository URL"
-            className="min-h-11 min-w-0 flex-1 bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-[var(--muted-foreground-3)]/60 transition-colors sm:min-h-0 touch:min-h-11"
+            className="min-h-11 min-w-0 flex-1 bg-[var(--panel)] border border-[var(--border-1)] rounded-button text-[var(--fg)] px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-[var(--muted-foreground-3)]/60 transition-colors sm:min-h-0 touch:min-h-11"
           />
           <button
             type="button"
             onClick={add}
-            className="min-h-11 text-[12px] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] border border-[color-mix(in_oklch,var(--accent-border)_15%,transparent)] text-[var(--text-link)] font-medium py-1.5 px-3 rounded-[var(--radius-button)] transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
+            className="min-h-11 text-[12px] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] border border-[color-mix(in_oklch,var(--accent-border)_15%,transparent)] text-[var(--text-link)] font-medium py-1.5 px-3 rounded-button transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
           >
             Save repo
           </button>
@@ -1348,7 +1348,7 @@ function RepositoriesSection({
               type="button"
               onClick={() => removeRepo(repo)}
               aria-label={`Remove ${repo}`}
-              className="shrink-0 text-[12px] bg-transparent hover:bg-[var(--destructive-soft)] border border-[var(--border-1)] hover:border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] text-[var(--muted-foreground-2)] hover:text-[var(--destructive)] font-medium py-1 px-2.5 rounded-[var(--radius-button)] transition-colors"
+              className="shrink-0 text-[12px] bg-transparent hover:bg-[var(--destructive-soft)] border border-[var(--border-1)] hover:border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] text-[var(--muted-foreground-2)] hover:text-[var(--destructive)] font-medium py-1 px-2.5 rounded-button transition-colors"
             >
               Remove
             </button>

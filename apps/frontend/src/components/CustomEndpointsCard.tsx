@@ -6,7 +6,7 @@ const INPUT =
   "mt-1 w-full border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[12px] text-[var(--fg)]";
 const LABEL = "font-mono text-[12px] text-[var(--muted-foreground-2)]";
 const PRIMARY =
-  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full bg-[var(--primary)] px-4 py-2 font-mono text-[12px] font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full bg-[var(--primary)] px-4 py-2 font-mono text-[12px] font-semibold text-[var(--primary-text)] shadow-card transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40";
 const SECONDARY =
   "inline-flex min-h-9 touch:min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3.5 py-2 font-mono text-[12px] font-medium text-[var(--fg)] transition hover:bg-[var(--secondary)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
 

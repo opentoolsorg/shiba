@@ -92,7 +92,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
   };
 
   return (
-    <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--shadow-card)]">
+    <div className="overflow-hidden rounded-card border border-[var(--border-1)] bg-[var(--card)] shadow-card">
       <div className="flex min-h-10 items-center border-b border-[var(--border-1)] bg-[var(--panel)] px-4 text-[12px] text-[var(--muted-foreground-2)]" role="status">
         {decided && decision !== undefined
           ? decision ? browserSignIn ? "Approved — saved sign-in permitted" : videoGeneration ? "Approved — paid video generation permitted" : screenInput ? "Approved — screen input permitted" : "Approved — sandbox starting" : "Denied. This decision is final."
@@ -109,7 +109,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
           <span className="truncate">{browserSignIn ? "Confirm saved sign-in" : secretRequest ? "Enter masked secret" : approval.tool}</span>
         </div>
         {decided && decision !== undefined ? (
-          <span className={`text-[12px] font-medium tabular-nums border px-2 py-0.5 rounded-[var(--radius-button)] shrink-0 ${
+          <span className={`text-[12px] font-medium tabular-nums border px-2 py-0.5 rounded-button shrink-0 ${
             decision
               ? "bg-[color-mix(in_oklch,var(--success)_15%,transparent)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]"
               : "bg-[var(--destructive-soft)] border-[var(--destructive)] text-[var(--destructive)]"
@@ -117,7 +117,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
             {decision ? "Approved" : "Rejected"}
           </span>
         ) : (
-          <span className="text-[12px] font-medium tabular-nums bg-[color-mix(in_oklch,var(--warning-fg)_15%,transparent)] border border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] text-[var(--warning-fg)] px-2 py-0.5 rounded-[var(--radius-button)] shrink-0">
+          <span className="text-[12px] font-medium tabular-nums bg-[color-mix(in_oklch,var(--warning-fg)_15%,transparent)] border border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] text-[var(--warning-fg)] px-2 py-0.5 rounded-button shrink-0">
             {decided ? "Decision recorded" : "Needs approval"}
           </span>
         )}
@@ -164,7 +164,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
           </label>
           {secretError ? <p role="alert" className="text-xs text-[var(--destructive-fg)]">{secretError}</p> : null}
         </div>
-      ) : <pre className="whitespace-pre-wrap font-mono text-xs text-[var(--muted-foreground-2)] bg-[var(--card)] p-3 rounded-[var(--radius-button)] border border-[var(--border-1)] max-h-56 overflow-auto">
+      ) : <pre className="whitespace-pre-wrap font-mono text-xs text-[var(--muted-foreground-2)] bg-[var(--card)] p-3 rounded-button border border-[var(--border-1)] max-h-56 overflow-auto">
         {typeof approval.input === "string"
           ? approval.input
           : JSON.stringify(approval.input, null, 2)}

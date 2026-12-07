@@ -96,7 +96,7 @@ function SegmentedControl<T extends string>({
           className={
             "flex h-7 items-center justify-center rounded px-2.5 text-[12px] font-medium transition " +
             (value === option.value
-              ? "bg-[var(--card)] text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+              ? "bg-[var(--card)] text-[var(--fg)] shadow-card"
               : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]")
           }
         >
@@ -220,7 +220,7 @@ function ContributionSection({ days }: { days: { date: string; count: number }[]
                       key={cell?.date ?? `${column.key}-${dayIndex}`}
                       title={cell ? `${cell.count} runs on ${cell.date}` : undefined}
                       className={
-                        "rounded-[2px] " +
+                        "rounded-xs " +
                         (cell === null
                           ? "bg-[var(--panel)]"
                           : LEVEL_CLASSES[contributionLevel(cell.count, max)])
@@ -240,7 +240,7 @@ function ContributionSection({ days }: { days: { date: string; count: number }[]
             {LEVEL_CLASSES.map((cls) => (
               <span
                 key={cls}
-                className={`inline-block rounded-[2px] ${cls}`}
+                className={`inline-block rounded-xs ${cls}`}
                 style={{ width: CELL_PX, height: CELL_PX }}
               />
             ))}
@@ -262,7 +262,7 @@ function DailyPrBars({ days }: { days: { date: string; count: number }[] }): JSX
             key={day.date}
             title={`${day.count} pull requests on ${day.date}`}
             className={
-              "min-w-[4px] flex-1 rounded-t-[2px] " +
+              "min-w-[4px] flex-1 rounded-t-xs " +
               (day.count > 0 ? "bg-[var(--fg)]" : "bg-[var(--panel)]")
             }
             style={{ height: `${Math.max(2, (day.count / max) * 100)}%` }}

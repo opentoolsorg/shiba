@@ -26,7 +26,7 @@ export function McpCoworkerPanel({
   return (
     <section
       data-testid="mcp-coworker-panel"
-      className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]"
+      className="rounded-button border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card"
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
@@ -50,7 +50,7 @@ export function McpCoworkerPanel({
           <button
             type="button"
             onClick={onOpenAgents}
-            className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)]"
+            className="shrink-0 self-start rounded-button border border-[var(--border-1)] bg-[var(--bg)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)]"
           >
             Open Agents & MCP →
           </button>
@@ -58,7 +58,7 @@ export function McpCoworkerPanel({
       </div>
       <div className="mt-3 space-y-2">
         <p className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Mint token (repo root, correct CF account / KV namespace):</p>
-        <pre className="overflow-x-auto rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--bg)] p-3 text-[12px] font-mono leading-relaxed text-[var(--fg)]">
+        <pre className="overflow-x-auto rounded-button border border-[var(--border-1)] bg-[var(--bg)] p-3 text-[12px] font-mono leading-relaxed text-[var(--fg)]">
           {mintCommand}
         </pre>
         <p className="text-[12px] text-[var(--muted-foreground-2)]">

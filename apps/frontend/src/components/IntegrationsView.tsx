@@ -78,7 +78,7 @@ function IntegrationRow({
           href={action.href}
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
+          className="shrink-0 self-start rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
         >
           {action.label}
         </a>
@@ -86,7 +86,7 @@ function IntegrationRow({
         <button
           type="button"
           onClick={action.onClick}
-          className="shrink-0 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
+          className="shrink-0 self-start rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
         >
           {action.label}
         </button>
@@ -110,7 +110,7 @@ function IntegrationGroup({
         {title}
       </p>
       <p className="mb-2 text-xs text-[var(--muted-foreground-2)]">{hint}</p>
-      <div className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]">
+      <div className="rounded-button border border-[var(--border-1)] bg-[var(--card)] shadow-card">
         {children}
       </div>
     </section>
@@ -217,7 +217,7 @@ function WorkspaceCapabilityMarketplace({ workspaceId, onNavigate }: { workspace
       onImportPlugin={() => { setShowPluginImport(true); window.requestAnimationFrame(() => document.getElementById("workspace-plugin-import")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}
     />
     {showPluginImport ? <div id="workspace-plugin-import" className="mx-auto max-w-[920px] px-3.5 pb-8 md:px-6 lg:px-10">
-      <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
+      <div className="rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold">Import a static agent package</h3>
@@ -753,7 +753,7 @@ function PersonalIntegrationsView({
                   input.scrollIntoView({ behavior: "smooth", block: "center" });
                 }
               }}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-sm hover:opacity-90"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-button bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-card hover:opacity-90"
             >
               <Search className="size-3.5" aria-hidden="true" /> Search connectors
             </button>
@@ -764,7 +764,7 @@ function PersonalIntegrationsView({
         {activeTab !== "marketplace" ? <div className="min-w-0 border-b border-[var(--border-1)] bg-[var(--panel)] px-4 pb-5 pt-7 shrink-0 flex flex-col items-start justify-between gap-4 lg:px-8 lg:flex-row lg:items-end lg:gap-6">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-[var(--muted-foreground-1)]">{scopeCrumb} · Extensions</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[var(--fg)] text-balance">
+            <h1 className="mt-1 text-2xl font-semibold text-[var(--fg)] text-balance">
               {tabMeta[activeTab].title}
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--muted-foreground-2)] text-pretty">
@@ -780,7 +780,7 @@ function PersonalIntegrationsView({
                   mailboxes.reload();
                   setCatalogRefresh((value) => value + 1);
                 }}
-                className="min-h-11 max-w-full whitespace-normal rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
+                className="min-h-11 max-w-full whitespace-normal rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
                 aria-label="Refresh integration status"
               >
                 Refresh status
@@ -790,7 +790,7 @@ function PersonalIntegrationsView({
               <button
                 type="button"
                 onClick={() => setShowSetupDetails((shown) => !shown)}
-                className="min-h-11 max-w-full whitespace-normal rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
+                className="min-h-11 max-w-full whitespace-normal rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
                 aria-pressed={showSetupDetails}
               >
                 {showSetupDetails ? "Hide setup details" : "Show setup details"}
@@ -802,7 +802,7 @@ function PersonalIntegrationsView({
                 setShowCapabilityCatalog((shown) => !shown);
                 if (!showCapabilityCatalog) setShowSetupDetails(false);
               }}
-              className="min-h-11 max-w-full whitespace-normal rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
+              className="min-h-11 max-w-full whitespace-normal rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
               aria-pressed={showCapabilityCatalog}
             >
               {showCapabilityCatalog ? "Back to integration catalog" : "Browse capability catalog"}
@@ -832,13 +832,13 @@ function PersonalIntegrationsView({
           </TabsList>
           <TabsPanel key={activeTab} value={activeTab} className="flex min-h-0 flex-1 flex-col">
         {activeTab === "connectors" && !showCapabilityCatalog && showSetupDetails ? (
-          <section aria-labelledby="connection-management-heading" className="mx-4 mt-4 shrink-0 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)] lg:mx-8">
+          <section aria-labelledby="connection-management-heading" className="mx-4 mt-4 shrink-0 rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card lg:mx-8">
             <h3 id="connection-management-heading" className="text-sm font-semibold text-[var(--fg)]">Connection management</h3>
             <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">Connection status, account scope, and employee permissions are separate. Connecting an app does not grant any employee access.</p>
             {onOpenSettings && onNavigate ? (
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => onOpenSettings("connected-apps")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--button-hover)]">Review app setup</button>
-                <button type="button" onClick={() => onNavigate("employee-tools")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--button-hover)]">Review employee permissions</button>
+                <button type="button" onClick={() => onOpenSettings("connected-apps")} className="min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--button-hover)]">Review app setup</button>
+                <button type="button" onClick={() => onNavigate("employee-tools")} className="min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--button-hover)]">Review employee permissions</button>
               </div>
             ) : null}
           </section>
@@ -846,12 +846,12 @@ function PersonalIntegrationsView({
         {activeTab === "templates" ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
             <div className="mx-auto max-w-6xl">
-              <div className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
+              <div className="rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card">
                 <h3 className="text-sm font-semibold">Hire from reviewed role briefs</h3>
                 <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">These are the same templates available in the Employees directory. Hiring creates configuration only; model access, tools, repositories, schedules, and execution still require explicit setup and approval.</p>
                 <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {AGENT_TEMPLATES.map((template) => (
-                    <article key={template.id} className="flex min-h-44 flex-col rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-4">
+                    <article key={template.id} className="flex min-h-44 flex-col rounded-card border border-[var(--border-1)] bg-[var(--panel)] p-4">
                       <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[12px] uppercase text-[var(--muted-foreground-2)]">{template.categories[0]}</span></div>
                       <p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{template.description}</p>
                       <p className="mt-3 font-mono text-[12px] text-[var(--muted-foreground-2)]">{template.skills.slice(0, 3).join(" · ") || "Role instructions"}</p>
@@ -864,7 +864,7 @@ function PersonalIntegrationsView({
           </div>
         ) : activeTab === "plugins" ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
-            <div className="mx-auto max-w-4xl rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
+            <div className="mx-auto max-w-4xl rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card">
               <h3 className="text-sm font-semibold">Import a static agent package</h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">Works the same in a local self-hosted Worker and a cloud deployment because translation uses the same authenticated `/api/employee-bundles/manifest-preview` route. Remote MCP entries are requirements only until you connect and grant them separately.</p>
               {marketplaceMessage ? <p role="status" className="mt-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{marketplaceMessage}</p> : null}
@@ -879,8 +879,8 @@ function PersonalIntegrationsView({
                 ["Banked facts", "Add manual facts, edit them, search recall, and forget them when they should no longer shape employee work."],
                 ["Private sources", "Connect files, notes, and source material through the existing knowledge surfaces instead of installing memory code."],
                 ["Employee working memory", "Runtime memory stays inspectable through Shiba and is not copied silently by a template or plugin bundle."],
-              ].map(([title, copy]) => <article key={title} className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]"><h3 className="text-sm font-semibold">{title}</h3><p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{copy}</p></article>)}
-              <div className="md:col-span-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] p-4">
+              ].map(([title, copy]) => <article key={title} className="rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card"><h3 className="text-sm font-semibold">{title}</h3><p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{copy}</p></article>)}
+              <div className="md:col-span-3 rounded-card border border-[var(--border-1)] bg-[var(--panel)] p-4">
                 <p className="text-xs text-[var(--muted-foreground-2)]">Memory is built in and user-controlled. It is available in local and cloud deployments through the same Worker memory APIs; there is no third-party memory plugin runtime yet.</p>
                 <button type="button" onClick={() => onNavigate?.("memory")} disabled={!onNavigate} className="mt-3 min-h-11 border border-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary)] disabled:opacity-50">Open Memory</button>
               </div>
@@ -912,7 +912,7 @@ function PersonalIntegrationsView({
               value={setupSearch}
               onChange={(event) => setSetupSearch(event.target.value)}
               placeholder="Filter by name (GitHub, Slack, …)"
-              className="w-full max-w-md rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)]"
+              className="w-full max-w-md rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)]"
               aria-label="Search integrations"
             />
           </label>
@@ -1099,7 +1099,7 @@ function PersonalIntegrationsView({
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
               <IntegrationsSetupCard />
               {failed ? <LoadErrorState message={failed.message} onRetry={reloadAll} /> : null}
-              <section aria-labelledby="connection-management-heading" className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--panel)] px-4 py-3 md:flex-row md:items-center md:justify-between">
+              <section aria-labelledby="connection-management-heading" className="flex flex-col gap-3 rounded-card border border-[var(--border-1)] bg-[var(--panel)] px-4 py-3 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">
                   <h2 id="connection-management-heading" className="text-sm font-semibold text-[var(--fg)]">Connection management</h2>
                   <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">
@@ -1107,8 +1107,8 @@ function PersonalIntegrationsView({
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                  <button type="button" onClick={() => setShowSetupDetails(true)} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)]">Review app setup</button>
-                  <button type="button" onClick={() => onNavigate?.("employee-tools")} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)]">Review employee permissions</button>
+                  <button type="button" onClick={() => setShowSetupDetails(true)} className="min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)]">Review app setup</button>
+                  <button type="button" onClick={() => onNavigate?.("employee-tools")} className="min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)]">Review employee permissions</button>
                 </div>
               </section>
               <WorkspaceConnectorsPanel bindingInputs={bindingInputs} actorId={actorId} onManagePermissions={() => onNavigate?.("employee-tools")} onChooseWorkspace={onChooseWorkspace} onChanged={() => setCatalogRefresh((value) => value + 1)} />

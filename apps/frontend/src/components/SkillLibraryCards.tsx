@@ -72,18 +72,18 @@ export function SkillLibraryCards(): JSX.Element {
             Curated templates install as drafts — review and activate before runs use them.
           </p>
         </div>
-        <div className="flex rounded-[var(--radius-button)] border border-[var(--border-1)] p-0.5 text-[12px]">
+        <div className="flex rounded-button border border-[var(--border-1)] p-0.5 text-[12px]">
           <button
             type="button"
             onClick={() => setTab("library")}
-            className={`px-2.5 py-1 rounded-[var(--radius-button)] ${tab === "library" ? "bg-[var(--secondary)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)]"}`}
+            className={`px-2.5 py-1 rounded-button ${tab === "library" ? "bg-[var(--secondary)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)]"}`}
           >
             Library
           </button>
           <button
             type="button"
             onClick={() => setTab("installed")}
-            className={`px-2.5 py-1 rounded-[var(--radius-button)] ${tab === "installed" ? "bg-[var(--secondary)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)]"}`}
+            className={`px-2.5 py-1 rounded-button ${tab === "installed" ? "bg-[var(--secondary)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)]"}`}
           >
             Installed
           </button>
@@ -121,7 +121,7 @@ function LibraryCard({
   onUninstall: (slug: string) => void;
 }): JSX.Element {
   return (
-    <li className="min-w-0 max-w-full rounded-[var(--radius-button)] border border-[var(--border-2)] bg-[var(--card)] p-4 flex flex-col gap-2 shadow-[var(--sh-card)]">
+    <li className="min-w-0 max-w-full rounded-button border border-[var(--border-2)] bg-[var(--card)] p-4 flex flex-col gap-2 shadow-card">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="break-words text-sm font-medium text-[var(--fg)]">{skill.name}</div>
@@ -174,7 +174,7 @@ function InstalledSkillsList({ skills, loading }: { skills: SavedSkill[]; loadin
   return (
     <ul className="flex flex-col gap-2">
       {skills.map((skill) => (
-        <li key={skill.id} className="min-w-0 rounded-[var(--radius-button)] border border-[var(--border-2)] bg-[var(--card)] px-3 py-2 text-xs flex flex-wrap justify-between gap-2">
+        <li key={skill.id} className="min-w-0 rounded-button border border-[var(--border-2)] bg-[var(--card)] px-3 py-2 text-xs flex flex-wrap justify-between gap-2">
           <span className="break-words font-medium text-[var(--fg)]">{skill.name}</span>
           <span className="text-[var(--muted-foreground-2)]">{skill.status} · v{skill.version}</span>
         </li>

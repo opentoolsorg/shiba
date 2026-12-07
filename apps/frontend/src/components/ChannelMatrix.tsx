@@ -192,7 +192,7 @@ export function ChannelMatrix({
     <section
       aria-labelledby="channel-matrix-heading"
       data-testid="channel-matrix"
-      className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)] sm:p-5"
+      className="rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card sm:p-5"
     >
       <h2 id="channel-matrix-heading" className="text-base font-semibold text-[var(--fg)]">
         Channel capability matrix
@@ -247,7 +247,7 @@ export function ChannelMatrix({
                       href={entry.setupHref}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-11 items-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:min-h-8"
+                      className="inline-flex min-h-11 items-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:min-h-8"
                     >
                       {entry.setupLabel} ↗
                     </a>

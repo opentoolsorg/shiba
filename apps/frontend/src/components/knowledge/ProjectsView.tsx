@@ -11,9 +11,9 @@ import { LoadErrorState } from "../LoadErrorState";
 import { confirmAction } from "../ui/ConfirmDialog";
 
 const inputClass =
-  "h-9 min-h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--border-1)] bg-[var(--card)] px-3 text-sm text-[var(--fg)] outline-none transition-shadow focus-visible:border-[var(--border-3)] focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_oklch,var(--ring)_20%,transparent)]";
+  "h-9 min-h-9 min-w-0 flex-1 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 text-sm text-[var(--fg)] outline-none transition-shadow focus-visible:border-[var(--border-3)] focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_oklch,var(--ring)_20%,transparent)]";
 const buttonClass =
-  "h-9 min-h-9 shrink-0 rounded-[8px] border border-[var(--border-1)] bg-[var(--panel)] px-4 text-sm text-[var(--fg)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50";
+  "h-9 min-h-9 shrink-0 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-4 text-sm text-[var(--fg)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50";
 
 async function readJson<T>(response: Response, fallback: string): Promise<T> {
   const body = (await response.json().catch(() => ({}))) as T & { error?: string };
@@ -310,7 +310,7 @@ export function ProjectsView({
         </div>
         {error ? <LoadErrorState message={error} onRetry={() => void load()} /> : null}
         {loaded && !projects.length && !error ? (
-          <div className="rounded-[8px] border border-dashed border-[var(--border-1)] px-4 py-8 text-center text-sm">
+          <div className="rounded-md border border-dashed border-[var(--border-1)] px-4 py-8 text-center text-sm">
             <h2 className="font-medium">No projects yet</h2>
             <p className="mt-1 text-[var(--muted-foreground-2)]">
               Name your first project above. A created project appears in this list.
@@ -326,10 +326,10 @@ export function ProjectsView({
                   type="button"
                   onClick={() => selectProject(item.id)}
                   aria-current={item.id === selectedId ? "page" : undefined}
-                  className={`flex min-h-12 w-full items-center justify-between rounded-[8px] border px-4 text-left text-sm transition-colors ${item.id === selectedId ? "border-[var(--border-2)] bg-[var(--panel)] font-medium" : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--card-hover)]"}`}
+                  className={`flex min-h-12 w-full items-center justify-between rounded-md border px-4 text-left text-sm transition-colors ${item.id === selectedId ? "border-[var(--border-2)] bg-[var(--panel)] font-medium" : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--card-hover)]"}`}
                 >
                   <span className="truncate">{item.name}</span>
-                  <span className="ml-2 shrink-0 rounded-[6px] bg-[var(--surface-subtle)] px-2 py-1 text-xs leading-none text-[var(--muted-foreground-2)]">
+                  <span className="ml-2 shrink-0 rounded-md bg-[var(--surface-subtle)] px-2 py-1 text-xs leading-none text-[var(--muted-foreground-2)]">
                     {(item.fileCount ?? 0) + (item.noteCount ?? 0)}
                   </span>
                 </button>
@@ -337,7 +337,7 @@ export function ProjectsView({
             </aside>
             <section
               aria-label="Project detail"
-              className="min-w-0 rounded-[8px] border border-[var(--border-1)] p-4"
+              className="min-w-0 rounded-md border border-[var(--border-1)] p-4"
             >
               {project ? (
                 <>
@@ -415,7 +415,7 @@ export function ProjectsView({
                   <div className="grid gap-4 2xl:grid-cols-2">
                     <section
                       aria-label="Project files"
-                      className="rounded-[8px] border border-[var(--border-1)] p-4"
+                      className="rounded-md border border-[var(--border-1)] p-4"
                     >
                       <h2 className="mb-2 font-medium">
                         Files{" "}
@@ -473,7 +473,7 @@ export function ProjectsView({
                     </section>
                     <section
                       aria-label="Project notes"
-                      className="rounded-[8px] border border-[var(--border-1)] p-4"
+                      className="rounded-md border border-[var(--border-1)] p-4"
                     >
                       <h2 className="mb-2 font-medium">
                         Notes{" "}

@@ -70,7 +70,7 @@ export function WorkHeader({
                 onClick={() => onViewChange(mode)}
                 className={`min-h-11 flex-1 sm:flex-none lg:min-h-0 px-2 py-0.5 text-xs font-medium rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${
                   isActive
-                    ? "bg-[var(--card)] text-[var(--fg)] shadow-2xs"
+                    ? "bg-[var(--card)] text-[var(--fg)] shadow-card"
                     : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
                 }`}
               >
@@ -90,7 +90,7 @@ export function WorkHeader({
             aria-label="Filter tasks"
             aria-expanded={searchOpen}
             aria-controls="work-search"
-            className="size-11 lg:size-7 touch:size-11 rounded-md flex items-center justify-center text-[var(--icon-muted,#71717a)] hover:text-[var(--fg,#0a0a0a)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            className="size-11 lg:size-7 touch:size-11 rounded-md flex items-center justify-center text-[var(--icon-muted)] hover:text-[var(--fg)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
           >
             <Search className="size-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -106,7 +106,7 @@ export function WorkHeader({
           onClick={onNewTask}
           disabled={newTaskDisabled}
           aria-label="New task"
-          className="h-11 min-w-11 lg:h-8 lg:min-w-0 touch:h-11 px-2.5 rounded-lg bg-[var(--primary,#0a0a0a)] text-[var(--primary-text,#fff)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[13px] font-medium flex items-center justify-center gap-1.5 transition-opacity shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[var(--ring,#a1a1aa)]"
+          className="h-11 min-w-11 lg:h-8 lg:min-w-0 touch:h-11 px-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-text)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[13px] font-medium flex items-center justify-center gap-1.5 transition-opacity shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[var(--ring)]"
         >
           <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
           <span className="hidden sm:inline">New task</span>

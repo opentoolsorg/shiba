@@ -21,7 +21,7 @@ export function OnboardingNudgeBanner({ status, onResume, onDismiss }: Onboardin
           Steps
           <ChevronDown className="size-3 transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
-        <div className="absolute right-0 top-8 z-40 min-w-56 rounded-lg border border-[var(--border-1)] bg-[var(--popover)] p-2 shadow-[var(--shadow-overlay)]">
+        <div className="absolute right-0 top-8 z-40 min-w-56 rounded-lg border border-[var(--border-1)] bg-[var(--popover)] p-2 shadow-overlay">
           <ul aria-label="Remaining setup steps" className="flex flex-col gap-1 text-xs text-[var(--muted-foreground-2)]">
             {status.remaining.map((step) => <li key={step.id} className="rounded px-1.5 py-1">{step.label}</li>)}
           </ul>

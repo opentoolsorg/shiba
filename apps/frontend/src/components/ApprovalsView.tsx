@@ -123,7 +123,7 @@ export function ApprovalsView({
               </li>
               <li className="flex items-center gap-1.5 min-w-0">
                 <ChevronRight className="hidden size-3.5 shrink-0 text-[var(--muted-foreground-2)]  sm:block" strokeWidth={1.5} aria-hidden="true" />
-                <h1 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--fg)]" aria-current="page">
+                <h1 className="text-[15px] font-semibold text-[var(--fg)]" aria-current="page">
                   Approvals
                 </h1>
               </li>
@@ -200,7 +200,7 @@ export function ApprovalsView({
                   <div role="status" aria-busy="true" className="flex flex-col gap-4 px-2 py-6">
                     <span className="sr-only">Loading approvals…</span>
                     {[0, 1].map((row) => (
-                      <div key={row} className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4" aria-hidden="true">
+                      <div key={row} className="flex flex-col gap-3 rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4" aria-hidden="true">
                         <div className="skeleton h-4 w-1/3" />
                         <div className="skeleton h-3 w-4/5" />
                         <div className="skeleton h-3 w-2/3" />
@@ -297,7 +297,7 @@ export function ApprovalsView({
                       className={
                         "min-h-11 rounded px-3 text-xs capitalize transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] " +
                         (outcomeFilter === f
-                          ? "bg-[var(--surface-muted)] font-medium text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]  "
+                          ? "bg-[var(--surface-muted)] font-medium text-[var(--fg)] shadow-card  "
                           : "text-[var(--muted-foreground-2)] hover:text-[var(--fg)]")
                       }
                     >

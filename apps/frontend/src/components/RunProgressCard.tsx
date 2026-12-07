@@ -50,13 +50,13 @@ export function RunProgressCard({
     <section
       data-testid="run-progress"
       data-run-status={run.status}
-      className="border border-[var(--border-1)] rounded-[10px] bg-[var(--bg)] p-4 flex flex-col gap-3"
+      className="border border-[var(--border-1)] rounded-lg bg-[var(--bg)] p-4 flex flex-col gap-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-[var(--fg)]">Run progress</h3>
 <div className="flex items-center gap-2">
           <span
-            className={`text-xs font-medium border px-2 py-0.5 rounded-[var(--radius-button)] ${statusChipClass(run.status)}`}
+            className={`text-xs font-medium border px-2 py-0.5 rounded-button ${statusChipClass(run.status)}`}
           >
             {statusLabel(run.status)}
           </span>

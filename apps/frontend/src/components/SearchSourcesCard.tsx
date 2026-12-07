@@ -59,7 +59,7 @@ export function SearchSourcesCard({ tool, output }: { tool: string; output: unkn
   const Icon = tool === "web_search" ? Globe2 : BookOpen;
   const heading = tool === "web_search" ? "Web sources" : "Knowledge sources";
   return (
-    <section aria-label={heading} className="max-w-[92%] md:max-w-[85%] border border-[var(--border-1)] bg-[var(--card)] rounded-[var(--radius-button)]">
+    <section aria-label={heading} className="max-w-[92%] md:max-w-[85%] border border-[var(--border-1)] bg-[var(--card)] rounded-button">
       <header className="flex items-center gap-2 border-b border-[var(--border-1)] px-3 py-2 text-[12px] font-mono text-[var(--muted-foreground-2)]">
         <Icon aria-hidden="true" className="size-3.5" />
         {heading}

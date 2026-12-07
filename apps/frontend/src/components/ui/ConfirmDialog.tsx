@@ -13,7 +13,7 @@ export function confirmAction(options: ConfirmOptions): Promise<boolean> {
 }
 
 const buttonBase =
-  "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] px-3.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9";
+  "inline-flex min-h-11 items-center justify-center rounded-button px-3.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9";
 
 /** The single alert dialog that renders every `confirmAction()` question. */
 export function ConfirmHost(): JSX.Element {

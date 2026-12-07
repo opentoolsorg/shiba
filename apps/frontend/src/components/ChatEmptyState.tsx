@@ -98,7 +98,7 @@ export function ChatEmptyState({
     >
       <div className="flex flex-col items-center max-w-xl w-full">
         {/* Serif greeting */}
-        <h1 className="font-serif text-[34px] sm:text-[40px] font-normal tracking-tight text-[var(--fg)] mb-2">
+        <h1 className="font-serif text-[34px] sm:text-[40px] font-normal text-[var(--fg)] mb-2">
           {greeting}
         </h1>
         <p className="text-[14px] text-[var(--muted-foreground-1)] mb-6">
@@ -112,7 +112,7 @@ export function ChatEmptyState({
           <div
             role="alert"
             aria-label="Setup required"
-            className="w-full mb-6 p-4 rounded-xl border border-amber-300 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/20 text-left flex flex-col gap-2 shadow-sm"
+            className="w-full mb-6 p-4 rounded-xl border border-amber-300 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/20 text-left flex flex-col gap-2 shadow-card"
           >
             <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
               <AlertTriangle className="size-4 shrink-0" strokeWidth={2} />
@@ -169,7 +169,7 @@ export function ChatEmptyState({
                     key={item.label}
                     type="button"
                     onClick={() => onPick(item.task)}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--panel)] hover:border-[var(--border-3)] text-[13px] font-medium text-[var(--fg)] transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--panel)] hover:border-[var(--border-3)] text-[13px] font-medium text-[var(--fg)] transition-colors shadow-card focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
                   >
                     {Icon ? (
                       <Icon className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.75} />
