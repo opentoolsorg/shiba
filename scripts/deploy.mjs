@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { validateContext, validatePlan, proveExistingTargets } from "./preview-guard.mjs";
@@ -53,6 +54,13 @@ function command(cmd, args, env = process.env) {
 export async function main(args = process.argv.slice(2)) {
   const { stage, operation } = options(args, process.env);
   const preview = stage.startsWith("pr-");
+  const wrangler = args.includes("--wrangler");
+  const sandboxImage = wrangler ? process.env.SANDBOX_IMAGE : undefined;
+  const canvasOwners = wrangler ? process.env.SLACK_CANVAS_OWNERS : undefined;
+  if (sandboxImage) {
+    const { validateSandboxImage } = await import("../deploy-config.ts");
+    validateSandboxImage(sandboxImage, process.env.CLOUDFLARE_ACCOUNT_ID);
+  }
   let assetFingerprint;
   process.env.ALCHEMY_STAGE = stage;
   if (preview) {
@@ -67,7 +75,7 @@ export async function main(args = process.argv.slice(2)) {
     pr: JSON.parse(command("gh", ["pr", "view", stage.slice(3), "--repo", process.env.GITHUB_REPOSITORY,
       "--json", "number,state,headRefOid,headRepository,labels"])) });
   if (preview) validateContext(context());
-  if (operation === "deploy" && !args.includes("--skip-build")) {
+  if ((operation === "deploy" || wrangler) && !args.includes("--skip-build")) {
     // Build without deployment or application credentials, just as in CI.
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(PATH|HOME|CI|TMPDIR|NODE_OPTIONS|PNPM_HOME)$/.test(k)));
     console.log(command("pnpm", ["build"], env));
@@ -100,9 +108,28 @@ export async function main(args = process.argv.slice(2)) {
     if (pending.deployPhases.length === 0 && !pending.wake) console.log("lock-first: install already verified; nothing to resume");
     return;
   }
-  if (args.includes("--wrangler")) {
+  if (wrangler) {
     const config = stage === "dogfood" ? "apps/backend/wrangler.dogfood.jsonc" : "apps/backend/wrangler.jsonc";
-    console.log(command("pnpm", ["exec", "wrangler", "deploy", "--config", config, ...(operation === "plan" ? ["--dry-run"] : [])]));
+    let deployConfig = config;
+    if (sandboxImage || canvasOwners) {
+      const { default: ts } = await import("typescript");
+      const parsed = ts.parseConfigFileTextToJson(config, readFileSync(resolve(root, config), "utf8"));
+      if (parsed.error) throw new Error(`Cannot parse ${config}: ${ts.flattenDiagnosticMessageText(parsed.error.messageText, "\n")}`);
+      if (sandboxImage) {
+        const sandbox = parsed.config.containers?.find((container) => container.class_name === "Sandbox");
+        if (!sandbox?.images?.sandbox) throw new Error(`No Sandbox image entry in ${config}`);
+        sandbox.images.sandbox = { image: sandboxImage };
+      }
+      if (canvasOwners) parsed.config.vars.SLACK_CANVAS_OWNERS = canvasOwners;
+      // Wrangler resolves entrypoints and assets relative to the config.
+      deployConfig = `apps/backend/.wrangler-deploy-${randomUUID()}.jsonc`;
+      writeFileSync(resolve(root, deployConfig), JSON.stringify(parsed.config), { flag: "wx" });
+    }
+    try {
+      console.log(command("pnpm", ["exec", "wrangler", "deploy", "--config", deployConfig, ...(operation === "plan" ? ["--dry-run"] : [])]));
+    } finally {
+      if (deployConfig !== config) rmSync(resolve(root, deployConfig), { force: true });
+    }
     return;
   }
   // Use the pinned CLI's TypeScript loader, including its .js-to-.ts resolution.
