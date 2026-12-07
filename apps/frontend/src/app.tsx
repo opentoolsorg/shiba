@@ -1918,9 +1918,14 @@ export function App(): React.JSX.Element {
     (currentStep: FirstRunStepId) => updateFirstRunProgress({ action: "step", currentStep }),
     [updateFirstRunProgress],
   );
+  const checklistScope = teamWorkspaceId || orchestratorName;
   const dismissFirstRunProgress = useCallback(
-    (currentStep: FirstRunStepId) => updateFirstRunProgress({ action: "dismiss", currentStep }),
-    [updateFirstRunProgress],
+    (currentStep: FirstRunStepId) => {
+      // Skipping the advanced setup guide earns the checklist just like skipping the setup conversation.
+      if (checklistScope) enableChecklist(checklistScope, Boolean(firstRunProgress?.draftTaskId));
+      return updateFirstRunProgress({ action: "dismiss", currentStep });
+    },
+    [checklistScope, firstRunProgress?.draftTaskId, updateFirstRunProgress],
   );
   const dismissOutcomeSetup = useCallback(
     () => updateFirstRunProgress({ action: "dismiss" }),
