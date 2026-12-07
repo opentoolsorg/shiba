@@ -3,7 +3,7 @@
  * Schema, not zod: the shared module stays plain interfaces (see
  * packages/shared/src/local-fleet.ts) and the asserts below pin the two together.
  */
-import { Result, Schema } from "effect";
+import { Cause, Result, Schema } from "effect";
 import type { ConnectedComputer, HeartbeatRequest, PairRequest } from "@shiba/shared";
 
 const Bounded = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
@@ -54,6 +54,11 @@ assertSame<Same<Mutable<typeof ConnectedComputerSchema.Type>, ConnectedComputer>
 
 /** The decoded value or null — callers answer 400 on null. */
 export function decodeOrNull<S extends Schema.ConstraintDecoder<unknown>>(schema: S, input: unknown): S["Type"] | null {
-  const decoded = Schema.decodeUnknownResult(schema)(input);
-  return Result.isSuccess(decoded) ? decoded.success : null;
+  try {
+    const decoded = Schema.decodeUnknownResult(schema)(input);
+    return Result.isSuccess(decoded) ? decoded.success : null;
+  } catch (error) {
+    const defect = error instanceof Error && error.cause !== undefined ? Cause.findDefect(error.cause as Cause.Cause<unknown>) : undefined;
+    throw defect !== undefined && Result.isSuccess(defect) ? defect.success : error;
+  }
 }
