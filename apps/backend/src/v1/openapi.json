@@ -1560,6 +1560,450 @@
         },
         "additionalProperties": false
       },
+      "V1NotImplemented": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "not_implemented"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "error",
+          "detail"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadBadRequest": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "invalid_thread",
+              "invalid_cursor",
+              "invalid_export_options"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadUpdate": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "thread": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "archivedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "projectId",
+              "title",
+              "status",
+              "archivedAt",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "thread"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "archived",
+                  "ready"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendLimitMicros": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedArchiveVersion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedTitleVersion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedVersion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clientOperationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadQuestionAnswer": {
+        "type": "object",
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1QuestionNotFound": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "question_not_found"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadQuestions": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "questions": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "questions"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadExport": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "enum": [
+              1
+            ]
+          },
+          "exportedAt": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "includeSubagents": {
+            "type": "boolean"
+          },
+          "thread": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "createdAt",
+                "entries"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "exportedAt",
+          "level",
+          "includeSubagents",
+          "thread",
+          "runs"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadMessages": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "threadId": {
+                  "type": "string"
+                },
+                "runId": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "threadId",
+                "runId",
+                "role",
+                "kind",
+                "content",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "activityHasMore": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "messages",
+          "hasMore",
+          "activityHasMore",
+          "nextCursor"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
       "V1RunsConflict": {
         "type": "object",
         "properties": {
@@ -1631,33 +2075,6 @@
         "required": [
           "ok",
           "error"
-        ],
-        "additionalProperties": false,
-        "x-generated-by": "effect-httpapi"
-      },
-      "V1NotImplemented": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              false
-            ]
-          },
-          "error": {
-            "type": "string",
-            "enum": [
-              "not_implemented"
-            ]
-          },
-          "detail": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "ok",
-          "error",
-          "detail"
         ],
         "additionalProperties": false,
         "x-generated-by": "effect-httpapi"
@@ -2246,6 +2663,65 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.update",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1ThreadUpdate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadUpdate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplemented"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ThreadUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "x-generated-by": "effect-httpapi"
       }
     },
     "/org-agents": {
@@ -5397,6 +5873,274 @@
                     "additionalProperties": {}
                   }
                 ]
+              }
+            }
+          },
+          "required": true
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/messages": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.messages",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1ThreadMessages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadMessages"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/export": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.export",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1ThreadExport",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadExport"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplemented"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/questions": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.questions",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1ThreadQuestions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadQuestions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/questions/{questionId}": {
+      "post": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.answerQuestion",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "questionId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "not": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1QuestionNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1QuestionNotFound"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ThreadQuestionAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/compact": {
+      "post": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.compact",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "not": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplemented"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ThreadQuestionAnswer"
               }
             }
           },

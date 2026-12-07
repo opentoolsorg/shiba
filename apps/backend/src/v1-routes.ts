@@ -29,7 +29,6 @@ import { handleMcp } from "./v1/mcp.js";
 import { handleRepositories } from "./v1/repositories.js";
 import { handleDiffs } from "./v1/diffs.js";
 import { handleEvents } from "./v1/events.js";
-import { handleMessages } from "./v1/messages.js";
 import { handlePreviews } from "./v1/previews.js";
 import { handlePulls } from "./v1/pulls.js";
 import { runDeliverableFields } from "./v1/runs.js";
@@ -42,7 +41,6 @@ import { handleStreamTicketsV1, principalForStreamTicket } from "./v1/stream-tic
 import { handleMobileV1 } from "./v1/mobile.js";
 import { handleNotificationEndpointsV1 } from "./v1/notification-endpoints.js";
 import { handleOpenAiCompatible } from "./v1/openai-compatible.js";
-import { handleThreads } from "./v1/threads.js";
 import { publicRunMessage, runTimedOut } from "./public-error.js";
 import { rejectCrossSiteDashboardMutation } from "./request-auth.js";
 import { reviewerTask } from "./review/prompt.js";
@@ -165,8 +163,6 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
     handleQueuedMessagesList,
     handleSubagents,
     handleThreadStream,
-    handleThreads,
-    handleMessages,
     handleDiffs,
     handlePulls,
     handlePreviews,
